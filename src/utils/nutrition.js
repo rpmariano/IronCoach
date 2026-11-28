@@ -51,7 +51,7 @@ export const DAY_STATUS_STYLE = {
 export const MICROS = [
   { key: 'fiber', label: 'Fibra', unit: 'g' },
   { key: 'sugar', label: 'Açúcar', unit: 'g' },
-  { key: 'sodium', label: 'Sódio', unit: 'mg', note: 'Em repouso, menos de 2 000 mg. Quem treina e transpira perde sódio, não é um limite para dias de treino.' },
+  { key: 'sodium', label: 'Sódio', unit: 'mg', note: 'Em repouso, menos de 2 000 mg. Quem treina e transpira perde sódio: não é um limite para dias de treino.' },
   { key: 'iron_mg', label: 'Ferro', unit: 'mg' },
   { key: 'calcium_mg', label: 'Cálcio', unit: 'mg' },
   { key: 'vitamin_c_mg', label: 'Vit. C', unit: 'mg' },

@@ -313,7 +313,7 @@ export function describeRaceOutcome(outcome, race) {
   if (outcome.basis === 'objetivo') {
     const d = formatDelta(outcome.deltaTargetSeconds);
     if (outcome.verdict === 'superado') parts.push(outcome.deltaTargetSeconds === 0 ? 'Objetivo cumprido ao segundo.' : `Objetivo batido por ${d}.`);
-    else if (outcome.verdict === 'perto') parts.push(`Ficaste a ${d} do objetivo, foi por pouco.`);
+    else if (outcome.verdict === 'perto') parts.push(`Ficaste a ${d} do objetivo: foi por pouco.`);
     else parts.push(`Ficaste a ${d} do objetivo.`);
   } else if (outcome.basis === 'previsao') {
     const d = formatDelta(outcome.deltaPredictionSeconds);

@@ -642,7 +642,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } catch (err) {
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo, não fica repetido.');
+      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
     } finally {

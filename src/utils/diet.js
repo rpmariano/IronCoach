@@ -40,7 +40,7 @@ export const DIETARY_RESTRICTIONS = [
     description: 'Sem qualquer produto de origem animal, nem ovos nem lacticínios.',
     substitutes: ['tofu', 'tempeh', 'seitan', 'proteína de ervilha ou arroz', 'soja texturizada', 'leguminosas com cereais'],
     criticalNutrients: [
-      'B12: suplementação obrigatória: 250 µg/dia ou 2000 µg/semana. Não é opcional nem substituível por alimentos.',
+      'B12: suplementação obrigatória (250 µg/dia ou 2000 µg/semana). Não é opcional nem substituível por alimentos.',
       'Ferro: precisa de 1,8× o valor de um omnívoro. Com vitamina C à refeição, sem café/chá/cálcio à mesma hora.',
       'Proteína: +10-20% face ao alvo normal, pela menor digestibilidade e teor de leucina.',
       'Creatina 3-5 g/dia e ómega-3 de microalgas.',

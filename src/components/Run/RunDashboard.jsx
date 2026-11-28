@@ -643,7 +643,7 @@ export default function RunDashboard() {
                 <p data-testid="relogio-cadencia-nota" className="text-[11px] text-[var(--text-4)] mt-2">
                   {wm.cadenceWeighted
                     ? 'Cadência: média ponderada pelo tempo das corridas com dados.'
-                    : 'Cadência: média simples: nenhuma das corridas com cadência tem tempo registado.'}
+                    : 'Cadência (média simples): nenhuma das corridas com cadência tem tempo registado.'}
                 </p>
               )}
             </div>
