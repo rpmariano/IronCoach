@@ -159,3 +159,21 @@ Deno.test("carolRecordAnalysisRules: rótulo de correção e tamanho próprios (
   assertEquals(r.includes(`**${RECORD_ANALYSIS_LABELS.fix}**`), false);
   assertStringIncludes(r, "Entre 5 e 8 frases");
 });
+
+import { CAROL_PT_PT_RULE, CAROL_TONE_RULES } from "./carolTone.ts";
+
+Deno.test("PT-PT (2026-11-28): o gerúndio brasileiro fica de fora em todos os prompts na voz dela", async () => {
+  // A regra diz o certo e o errado, com exemplos dos dois.
+  assertStringIncludes(CAROL_PT_PT_RULE, "português de Portugal, nunca do Brasil");
+  assertStringIncludes(CAROL_PT_PT_RULE, "«estou a fazer»");
+  assertStringIncludes(CAROL_PT_PT_RULE, "«estou fazendo»");
+  // Entra nos dois blocos de tom (chat; resumo diário, análises e push) e no
+  // prompt das sapatilhas, que fala na voz dela sem os usar.
+  assertStringIncludes(CAROL_TONE_RULES, CAROL_PT_PT_RULE);
+  assertStringIncludes(CAROL_TONE_RULES_SHORT, CAROL_PT_PT_RULE);
+  const shoe = await Deno.readTextFile(new URL("../estimate-shoe-lifespan/index.ts", import.meta.url));
+  assertStringIncludes(shoe, "`- ${CAROL_PT_PT_RULE}`");
+  // Uma regra, não duas: nenhum bloco a repete.
+  assertEquals(CAROL_TONE_RULES.split(CAROL_PT_PT_RULE).length, 2);
+  assertEquals(CAROL_TONE_RULES_SHORT.split(CAROL_PT_PT_RULE).length, 2);
+});

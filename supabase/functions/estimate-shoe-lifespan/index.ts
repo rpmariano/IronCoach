@@ -23,7 +23,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { REFERENCE_WEIGHT_KG } from "../_shared/formulas/shoes.ts";
-import { upstreamErrorText } from "../_shared/carolTone.ts";
+import { CAROL_PT_PT_RULE, upstreamErrorText } from "../_shared/carolTone.ts";
 import { usageFromGemini } from "../_shared/geminiUsage.ts";
 import { attemptTimeoutMs, geminiHeaders, geminiUrl, geminiWithFallback, thinkingConfig } from "../_shared/geminiModel.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
@@ -97,6 +97,7 @@ function buildPrompt(brand: string, model: string): string {
     `- "lifespan_km": inteiro, os quilómetros de vida útil típica DESTE modelo para um corredor de ${REFERENCE_WEIGHT_KG} kg, em asfalto, com técnica de passada normal. Assume SEMPRE este peso de referência — o ajuste ao peso real do atleta é feito noutro sítio, não é contigo. Só preencher se recognized for true.`,
     '- "category": categoria curta do modelo em português (ex.: "treino diário", "competição com placa de carbono", "trail", "estabilidade", "treino rápido"). Só preencher se recognized for true.',
     '- "rationale": UMA frase curta (máx. 200 caracteres) a explicar de onde vem o número — o tipo de espuma, a categoria, o propósito do modelo. Escreve na primeira pessoa, tom direto e prático, como se falasses com o atleta. Só preencher se recognized for true.',
+    `- ${CAROL_PT_PT_RULE}`,
     "",
     "Regras:",
     `- lifespan_km tem de estar entre ${MIN_PLAUSIBLE_KM} e ${MAX_PLAUSIBLE_KM}. Sapatilhas de treino diário andam tipicamente pelos 600-800 km; modelos de competição com placa de carbono pelos 200-350 km; trail pelos 500-700 km.`,
