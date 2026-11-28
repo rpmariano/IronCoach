@@ -150,12 +150,12 @@ describe('whatSentences — o que é, sem jargão', () => {
 
   it('carga com a prova concluída a puxar (acuteFromRace)', () => {
     const s = { ...base, state: 'carga', acuteFromRace: { name: 'Corrida do Tejo', km: 10 } };
-    expect(whatSentences(s)).toEqual(['Carga: comparo os teus últimos 7 dias (26,6 km) com o teu habitual (~17 km). A prova «Corrida do Tejo» (10 km) subiu a conta — esta semana, mais leve.']);
+    expect(whatSentences(s)).toEqual(['Carga: comparo os teus últimos 7 dias (26,6 km) com o teu habitual (~17 km). A prova «Corrida do Tejo» (10 km) subiu a conta: esta semana, mais leve.']);
   });
 
   it('carga sem prova: subiu depressa; sem histórico, só os km', () => {
-    expect(loadSentence({ ...base, state: 'carga' })).toMatch(/Subiu depressa — esta semana, mais leve\.$/);
-    expect(loadSentence({ ...base, ratio: null })).toBe('Carga: nos últimos 7 dias correste 26,6 km. Subiu depressa — esta semana, mais leve.');
+    expect(loadSentence({ ...base, state: 'carga' })).toMatch(/Subiu depressa: esta semana, mais leve\.$/);
+    expect(loadSentence({ ...base, ratio: null })).toBe('Carga: nos últimos 7 dias correste 26,6 km. Subiu depressa: esta semana, mais leve.');
   });
 
   it('volume, conflito (começa pela carga) e perfil (a que pesa)', () => {

@@ -112,7 +112,7 @@ describe('OndeEstasScreen', () => {
     // Tocar mostra o percentil desse grupo, e diz que não é o dele.
     fireEvent.click(screen.getByTestId('onde-estas-alargar-modalidade'));
     await waitFor(() => expect(screen.getByTestId('onde-estas-percentil')).toBeInTheDocument());
-    expect(screen.getByTestId('onde-estas-outro-grupo')).toHaveTextContent('o escalão M40, em trail — não é o teu escalão');
+    expect(screen.getByTestId('onde-estas-outro-grupo')).toHaveTextContent('o escalão M40, em trail. Não é o teu escalão');
 
     // Voltar dá o mesmo ecrã de antes, com a mesma lista.
     fireEvent.click(screen.getByTestId('onde-estas-voltar-meu'));

@@ -404,7 +404,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                 Prontidão {cfg.label}
               </span>
               {nextRace && (
-                <span className="text-[11px] text-[var(--text-3)] font-medium"> — {nextRace.distance_km || '?'}km</span>
+                <span className="text-[11px] text-[var(--text-3)] font-medium">, {nextRace.distance_km || '?'}km</span>
               )}
             </div>
             {HeaderComponent === 'button' && (

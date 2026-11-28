@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { v2DateTicks } from '../../utils/chartAxisV2';
 import { runHex, runRgb } from '../../utils/designV2';
 import { Chart } from 'react-chartjs-2';
 import ChartJS from '../../lib/chartSetup';
@@ -209,7 +210,8 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
       }
     },
     scales: {
-      x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+      // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
+      x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
       load: {
         type: 'linear',
         position: 'left',

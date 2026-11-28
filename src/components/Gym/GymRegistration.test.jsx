@@ -122,8 +122,8 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Extensões de pernas' } });
     fireEvent.change(screen.getByLabelText(/^Objetivo/), { target: { value: 'chegar às 12' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\) —/), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -138,8 +138,8 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\) —/), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '80' } });
     fireEvent.click(screen.getByRole('button', { name: /^\+\s*Série$/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de .* feita$/ }));
     // A série feita fecha-se numa linha verde com os valores confirmados (#95).
@@ -148,8 +148,8 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(feitas[0]).toHaveTextContent('Série 2 · 10 reps × 80 kg');
     // Desmarcar reabre-a com os valores.
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de .* feita$/ }));
-    expect(screen.getByLabelText(/^Repetições da série 2 —/)).toHaveValue(10);
-    expect(screen.getByLabelText(/^Peso da série 2 \(kg\) —/)).toHaveValue(80);
+    expect(screen.getByLabelText(/^Repetições da série 2,/)).toHaveValue(10);
+    expect(screen.getByLabelText(/^Peso da série 2 \(kg\),/)).toHaveValue(80);
   });
 
   it('cardio: "Bicicleta" muda sozinha para cardio e manda tempo e km', async () => {
@@ -157,8 +157,8 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Bicicleta' } });
-    fireEvent.change(screen.getByLabelText('Tempo (min) — Bicicleta'), { target: { value: '20' } });
-    fireEvent.change(screen.getByLabelText('Distância (km) — Bicicleta'), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText('Tempo (min), Bicicleta'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Distância (km), Bicicleta'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -186,7 +186,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Supino' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '8' } });
     fireEvent.change(screen.getByPlaceholderText('Ex: 45m'), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
@@ -1067,7 +1067,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     reps.forEach(r => { expect(r).toHaveValue(null); expect(r).toHaveAttribute('placeholder', '12'); });
     // O kg vem da última execução (Armário), que chega depois.
     await waitFor(() => screen.getAllByLabelText(/Peso da série/).forEach(w => expect(w).toHaveAttribute('placeholder', '40')));
-    expect(screen.getByLabelText('Tempo (min) — Bicicleta')).toHaveAttribute('placeholder', '20');
+    expect(screen.getByLabelText('Tempo (min), Bicicleta')).toHaveAttribute('placeholder', '20');
     expect(screen.getByText(/Os números do plano são sugestão/)).toBeInTheDocument();
     // Os exercícios vêm colapsados (#91): abre-se o da Extensões de pernas.
     fireEvent.click(screen.getByRole('button', { name: /^Abrir Extensões de pernas$/ }));
@@ -1119,7 +1119,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   it('"Treino livre": campos vazios, e gravar risca o item do dia como automático', async () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Treino livre' }));
-    expect(screen.getByText(/Treino livre — conto-o como o treino do plano de hoje/)).toBeInTheDocument();
+    expect(screen.getByText(/Treino livre: conto-o como o treino do plano de hoje/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Nome do exercício')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
@@ -1281,7 +1281,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     await waitFor(() => expect(screen.getAllByLabelText(/Peso da série/)[0]).toHaveAttribute('placeholder', '100'));
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
@@ -1385,7 +1385,7 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     expect(screen.getByTestId('gr-unfinished-dialog')).toHaveTextContent('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /Cancelar e continuar/ }));
@@ -1400,7 +1400,7 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: /^Série 1 de Prensa feita$/ }));
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
@@ -1549,7 +1549,7 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
       .mockResolvedValueOnce({ data: { session: { id: 'sess-x' }, sets: [] }, error: null });
     render(<GymRegistration onClose={onClose} />);
     preencherEGravar();
-    expect(await screen.findByText(/tentar outra vez não o repete/)).toBeInTheDocument();
+    expect(await screen.findByText(/tentar outra vez não o repete/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));

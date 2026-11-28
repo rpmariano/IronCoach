@@ -161,7 +161,7 @@ describe('BadgesCard — a Vitrina só mostra o que já foi ganho', () => {
     render(<BadgesCard />);
 
     const linha = screen.getByTestId('badges-onde-estas');
-    expect(linha).toHaveTextContent('Onde estás — o teu percentil no escalão');
+    expect(linha).toHaveTextContent('Onde estás: o teu percentil no escalão');
 
     fireEvent.click(linha);
     expect(screen.getByTestId('onde-estas-screen')).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('BadgesCard — a Vitrina só mostra o que já foi ganho', () => {
     // O Solstício está mais perto (ring 0,9 contra 0,5) e mesmo assim não é
     // ele: um amuleto nunca vai para esta linha, porque esta linha é um
     // empurrão e empurrar para um amuleto estraga-o (doutrina 6 #6).
-    expect(progresso).toHaveTextContent('A Escalada — faltam 5 000 m para bronze');
+    expect(progresso).toHaveTextContent('A Escalada: faltam 5 000 m para bronze');
     fireEvent.click(progresso);
     expect(screen.getByTestId('badge-detalhe-escalada')).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe('BadgesCard — a Vitrina só mostra o que já foi ganho', () => {
       familia: 'desempenho', estado: 'won',
     });
     // A mensagem é do atleta e tem de soar a pessoa — não a formulário.
-    expect(intent.pergunta).toBe('Explica-me o badge Mestre da Z2 — o que é que ele quer dizer, e o que posso fazer para ir mais longe nele?');
+    expect(intent.pergunta).toBe('Explica-me o badge Mestre da Z2: o que é que ele quer dizer, e o que posso fazer para ir mais longe nele?');
     expect(useAppStore.getState().activeTab).toBe('coach');
     // E o ecrã fecha-se: o chat toma o lugar do separador.
     expect(screen.queryByTestId('badge-detalhe-z2_mestre')).not.toBeInTheDocument();
@@ -334,7 +334,7 @@ describe('BadgesPorGanharSheet — o que falta, com as regras à vista', () => {
     fireEvent.click(screen.getByTestId('badge-detalhe-carol'));
     const intent = useAppStore.getState().coachIntent;
     expect(intent).toMatchObject({ kind: 'badge', badgeKey: 'semana_100', familia: 'disciplina', estado: 'empty' });
-    expect(intent.pergunta).toBe('Explica-me o badge Semana 100% — o que é que ele quer dizer, e o que posso fazer para o ganhar?');
+    expect(intent.pergunta).toBe('Explica-me o badge Semana 100%: o que é que ele quer dizer, e o que posso fazer para o ganhar?');
     expect(useAppStore.getState().activeTab).toBe('coach');
     expect(screen.queryByTestId('badge-detalhe-semana_100')).not.toBeInTheDocument();
     expect(screen.queryByTestId('badges-por-ganhar-sheet')).not.toBeInTheDocument();
@@ -354,7 +354,7 @@ describe('BadgesPorGanharSheet — o que falta, com as regras à vista', () => {
       fireEvent.click(screen.getByTestId('badge-detalhe-carol'));
       const intent = useAppStore.getState().coachIntent;
       expect(intent, key).toMatchObject({ kind: 'badge', badgeKey: key, familia });
-      expect(intent.pergunta).toBe(`Explica-me o badge ${nome} — o que é que ele quer dizer e como é que se ganha?`);
+      expect(intent.pergunta).toBe(`Explica-me o badge ${nome}: o que é que ele quer dizer e como é que se ganha?`);
       // Nem uma palavra que peça um empurrão.
       expect(intent.pergunta, key).not.toMatch(/melhorar|mais longe|o que posso fazer/);
       useAppStore.setState({ coachIntent: null, activeTab: 'perfil' });

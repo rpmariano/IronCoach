@@ -164,7 +164,7 @@ export function widerSegments(own) {
       return {
         step, segment,
         label: `Quem prepara provas de ${TERRAIN_LABELS[segment.terrain]}`,
-        detail: `Mesmo escalão, mas a modalidade muda — ${TERRAIN_LABELS[segment.terrain]} em vez de ${TERRAIN_LABELS[own.terrain]}.`,
+        detail: `Mesmo escalão, mas a modalidade muda: ${TERRAIN_LABELS[segment.terrain]} em vez de ${TERRAIN_LABELS[own.terrain]}.`,
       };
     }
     if (step === 'escalao') {

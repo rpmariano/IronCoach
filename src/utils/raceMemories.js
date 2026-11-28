@@ -82,7 +82,7 @@ export async function pickPhotos(files, currentCount) {
   if (!list.length) return { added: [], error: '' };
   const remaining = MAX_RACE_PHOTOS - currentCount;
   if (remaining <= 0) return { added: [], error: `Já tens ${MAX_RACE_PHOTOS} fotografias. Remove uma para acrescentar outra.` };
-  let error = list.length > remaining ? `Guardei as primeiras ${remaining} — o limite é de ${MAX_RACE_PHOTOS} fotografias.` : '';
+  let error = list.length > remaining ? `Guardei as primeiras ${remaining}, o limite é de ${MAX_RACE_PHOTOS} fotografias.` : '';
   const added = [];
   for (const file of list.slice(0, remaining)) {
     try {

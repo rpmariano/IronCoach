@@ -176,7 +176,7 @@ describe('Evolução — Design v2', () => {
     const frames = within(screen.getByTestId('evo-v2-body')).getAllByTestId('chart-frame');
     expect(frames.length).toBeGreaterThan(0);
     for (const f of frames) {
-      expect(within(f).getByTestId('explain-chart')).toHaveAccessibleName(/Pedir à Carol que explique/);
+      expect(within(f).getByTestId('explain-chart')).toHaveAccessibleName(/Carol explica/);
     }
   });
 

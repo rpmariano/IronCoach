@@ -160,6 +160,6 @@ describe('RaceHubView — um hub por momento', () => {
     expect(i).toHaveAttribute('aria-expanded', 'true');
     expect(ajuda).toBeVisible();
     expect(ajuda.textContent).toMatch(/Riegel/);
-    expect(ajuda.textContent).toMatch(/km — a distância real mais o desnível/);
+    expect(ajuda.textContent).toMatch(/km: a distância real mais o desnível/);
   });
 });

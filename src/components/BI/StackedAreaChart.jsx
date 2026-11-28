@@ -181,7 +181,7 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
             {emptyText
               ? emptyText
               : n === 1
-                ? 'Preciso de 2 avaliações com gordura medida para mostrar a evolução — tens 1.'
+                ? 'Preciso de 2 avaliações com gordura medida para mostrar a evolução. Tens 1.'
                 : 'Ainda não há avaliações com gordura medida neste período.'}
             {emptyAction?.label && typeof emptyAction.onClick === 'function' && (
               <>

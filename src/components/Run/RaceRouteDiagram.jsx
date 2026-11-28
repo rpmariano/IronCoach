@@ -56,7 +56,7 @@ export default function RaceRouteDiagram({ segments }) {
     <div className="space-y-2">
       <p className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5">
         <Info size={11} className="shrink-0" />
-        Esquema aproximado reconstruído a partir da descrição do site — não é um mapa geograficamente exato.
+        Esquema aproximado reconstruído a partir da descrição do site, não é um mapa geograficamente exato.
       </p>
 
       <div className="rounded-xl border border-[var(--border-glass)] bg-[var(--surface-raised)] py-3 overflow-hidden">

@@ -519,7 +519,7 @@ export function detectCoachInsights(dataIn, profile) {
         insights.push({
           id: 'acwr_caution', severity: 'warning',
           title: 'Carga de treino elevada',
-          message: `O teu ACWR está em ${fmtDec(acwr.ratio, 2)} — na zona de cautela. Monitoriza a fadiga e não aumentes a intensidade.`,
+          message: `O teu ACWR está em ${fmtDec(acwr.ratio, 2)}, na zona de cautela. Monitoriza a fadiga e não aumentes a intensidade.`,
           metric: 'ACWR', value: acwr.ratio, threshold: Constants.ACWR_CAUTION_MAX, module: 'corrida'
         });
       }
@@ -583,7 +583,7 @@ export function detectCoachInsights(dataIn, profile) {
         insights.push({
           id: 'bf_low', severity: 'critical',
           title: 'Gordura corporal criticamente baixa',
-          message: `Na avaliação de ${fmtDiaMes(bfAssessment.date)}, a tua gordura corporal estava em ${fmtDec(bfAssessment.body_fat_pct, 1).replace(/,0$/, '')}% — abaixo do limiar seguro de ${bfAlarm}%. Risco hormonal e de saúde óssea (RED-S).`,
+          message: `Na avaliação de ${fmtDiaMes(bfAssessment.date)}, a tua gordura corporal estava em ${fmtDec(bfAssessment.body_fat_pct, 1).replace(/,0$/, '')}%, abaixo do limiar seguro de ${bfAlarm}%. Risco hormonal e de saúde óssea (RED-S).`,
           metric: 'BF%', value: bfAssessment.body_fat_pct, threshold: bfAlarm, module: 'corpo'
         });
       }
@@ -599,14 +599,14 @@ export function detectCoachInsights(dataIn, profile) {
         insights.push({
           id: 'visceral_high', severity: 'critical',
           title: 'Gordura visceral em risco elevado',
-          message: `Na avaliação de ${fmtDiaMes(visceralAssessment.date)}, a tua gordura visceral estava em ${visceralAssessment.visceral_fat} — na faixa de risco elevado (≥${VISCERAL_FAT_HIGH_RISK_MIN}, escala Renpho). Risco cardiovascular aumentado.`,
+          message: `Na avaliação de ${fmtDiaMes(visceralAssessment.date)}, a tua gordura visceral estava em ${visceralAssessment.visceral_fat}, na faixa de risco elevado (≥${VISCERAL_FAT_HIGH_RISK_MIN}, escala Renpho). Risco cardiovascular aumentado.`,
           metric: 'Visceral', value: visceralAssessment.visceral_fat, threshold: VISCERAL_FAT_HIGH_RISK_MIN, module: 'corpo'
         });
       } else if (visceralZone === 'alert') {
         insights.push({
           id: 'visceral_alert', severity: 'warning',
           title: 'Gordura visceral em alerta',
-          message: `Na avaliação de ${fmtDiaMes(visceralAssessment.date)}, a tua gordura visceral estava em ${visceralAssessment.visceral_fat} — na faixa de alerta (${VISCERAL_FAT_ALERT_MIN}-${VISCERAL_FAT_HIGH_RISK_MIN - 1}, escala Renpho).`,
+          message: `Na avaliação de ${fmtDiaMes(visceralAssessment.date)}, a tua gordura visceral estava em ${visceralAssessment.visceral_fat}, na faixa de alerta (${VISCERAL_FAT_ALERT_MIN}-${VISCERAL_FAT_HIGH_RISK_MIN - 1}, escala Renpho).`,
           metric: 'Visceral', value: visceralAssessment.visceral_fat, threshold: VISCERAL_FAT_ALERT_MIN, module: 'corpo'
         });
       }
@@ -654,14 +654,14 @@ export function detectCoachInsights(dataIn, profile) {
         insights.push({
           id: 'reds_risk', severity: 'critical',
           title: 'Risco de RED-S detetado',
-          message: `A tua disponibilidade energética média é de ${fmtDec(ea.average, 1)} kcal/kg FFM — abaixo do limiar crítico de ${Constants.EA_CRITICAL}. Isto pode causar supressão hormonal e perda óssea. Aumenta a ingestão calórica.`,
+          message: `A tua disponibilidade energética média é de ${fmtDec(ea.average, 1)} kcal/kg FFM, abaixo do limiar crítico de ${Constants.EA_CRITICAL}. Isto pode causar supressão hormonal e perda óssea. Aumenta a ingestão calórica.`,
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
       } else if (ea && ea.average > 0 && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
         insights.push({
           id: 'ea_subclinical', severity: 'info',
           title: 'Disponibilidade energética subótima',
-          message: `A tua EA média é ${fmtDec(ea.average, 1)} kcal/kg FFM — entre 30 e 45. Aceitável a curto prazo mas monitoriza de perto.`,
+          message: `A tua EA média é ${fmtDec(ea.average, 1)} kcal/kg FFM, entre 30 e 45. Aceitável a curto prazo mas monitoriza de perto.`,
           metric: 'EA', value: ea.average, threshold: Constants.EA_OPTIMAL, module: 'nutricao'
         });
       }
@@ -873,8 +873,8 @@ export function detectCoachInsights(dataIn, profile) {
           severity: excedida ? 'warning' : 'info',
           title: excedida ? 'Sapatilhas fora de prazo' : 'Sapatilhas perto do fim',
           message: excedida
-            ? `As ${shoeLabel(worst.shoe)} já levam ${String(worst.wear.km).replace('.', ',')} km — passaste os ${worst.wear.lifespanKm} km de vida útil estimada para o teu peso. A entressola já não absorve como devia; trocar de par é das formas mais baratas de evitar uma lesão.`
-            : `As ${shoeLabel(worst.shoe)} vão em ${String(worst.wear.km).replace('.', ',')} km dos ~${worst.wear.lifespanKm} km estimados para o teu peso. Faltam cerca de ${String(worst.wear.remainingKm).replace('.', ',')} km — compra já o par seguinte, para o amaciares antes de estas acabarem.`,
+            ? `As ${shoeLabel(worst.shoe)} já levam ${String(worst.wear.km).replace('.', ',')} km: passaste os ${worst.wear.lifespanKm} km de vida útil estimada para o teu peso. A entressola já não absorve como devia; trocar de par é das formas mais baratas de evitar uma lesão.`
+            : `As ${shoeLabel(worst.shoe)} vão em ${String(worst.wear.km).replace('.', ',')} km dos ~${worst.wear.lifespanKm} km estimados para o teu peso. Faltam cerca de ${String(worst.wear.remainingKm).replace('.', ',')} km. Compra já o par seguinte, para o amaciares antes de estas acabarem.`,
           metric: 'Km das sapatilhas', value: worst.wear.km, threshold: worst.wear.lifespanKm, module: 'corrida'
         });
       }

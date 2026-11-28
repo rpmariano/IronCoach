@@ -76,7 +76,7 @@ export default function StatusCard({ gauges, empty = false, onRegisterMeal, meal
         <button type="button" data-testid="status-card-history" onClick={onOpenHistory} className="flex items-center justify-between w-full min-h-[44px] mt-2 text-left text-[12px] font-bold" style={{ color: 'var(--text-3)', borderTop: '1px solid rgba(255,255,255,.09)' }}>
           <span className="flex items-center gap-2">
             <CalendarDays size={15} style={{ color: 'var(--neon-kcal)' }} className="shrink-0" />
-            Ver dias anteriores — o objetivo e se o atingiste
+            Ver dias anteriores: o objetivo e se o atingiste
           </span>
           <ChevronRight size={15} style={{ color: 'var(--text-4)' }} className="shrink-0" />
         </button>

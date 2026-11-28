@@ -72,7 +72,7 @@ export default function CourseElevationChart({ profile, raceName = null }) {
       axis={{ min: '0 km', max: `${fmtNumber(dist, 1)} km` }}
       height={170}
       explain={{
-        title: `Perfil de altitude${raceName ? ` — ${raceName}` : ''}`,
+        title: `Perfil de altitude${raceName ? `: ${raceName}` : ''}`,
         period: `${fmtNumber(dist, 1)} km`,
         series: [{ label: 'Altitude (m) por km', values: pts.map((p) => p[1]), decimals: 0 }],
         note: `D+ ${fmtNumber(profile.gain_m, 0)} m, D− ${fmtNumber(profile.loss_m, 0)} m, do GPX do percurso.`,

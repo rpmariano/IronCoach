@@ -176,7 +176,7 @@ describe('PlanProposalBottomSheet — a que prova o plano se refere', () => {
 
   it('o subtítulo diz para que prova o plano se destina', () => {
     render(<PlanProposalBottomSheet plan={planParaProvaA} items={itensParciais} raceEvents={raceEvents} onRespondPlan={() => {}} onClose={() => {}} />);
-    expect(screen.getByText(/Período: 2026-09-21 a 2026-11-29 — para Meia dos Descobrimentos/)).toBeInTheDocument();
+    expect(screen.getByText(/Período: 2026-09-21 a 2026-11-29, para Meia dos Descobrimentos/)).toBeInTheDocument();
   });
 
   it('a frase do plano nomeia a prova, em vez de só o número de dias', () => {

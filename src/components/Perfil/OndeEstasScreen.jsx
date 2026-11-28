@@ -267,7 +267,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Onde estás — o teu percentil"
+      aria-label="Onde estás: o teu percentil"
       data-testid="onde-estas-screen"
       // z-55: acima da nav (40) e do FAB (50), ABAIXO das persianas e popups
       // (Sheet/Dialog, z-60/70, também em portal no body) que este ecrã abre —
@@ -314,7 +314,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
               Ainda não entraste na média
             </h3>
             <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
-              Para veres onde estás, o teu índice tem de contar para a média do teu escalão — e isso é uma decisão tua.
+              Para veres onde estás, o teu índice tem de contar para a média do teu escalão, e isso é uma decisão tua.
               Não passa a haver nome nenhum: entras num denominador, não numa lista.
             </p>
             <Button variant="module" moduleColor="var(--ok)" className="w-full mt-3" onClick={() => onOpenTabelas()}>Ver o que isso implica</Button>
@@ -322,7 +322,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
         ) : !segmentoProprio ? (
           <Warning tone="warn" title="Falta saber o teu segmento">
             Para te comparar é preciso a data de nascimento e o género (no Perfil) e uma prova marcada ou corrida
-            nos últimos 90 dias — é a prova que diz se preparas estrada ou trail.
+            nos últimos 90 dias: é a prova que diz se preparas estrada ou trail.
           </Warning>
         ) : snapshots === null ? (
           <p className="text-[12px] m-0 pt-2" style={{ color: 'var(--text-4)' }} role="status">A ler as distribuições…</p>
@@ -337,8 +337,8 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
               Ainda não há distribuições publicadas
             </h3>
             <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
-              Só se publica um segmento com 20 atletas ou mais — abaixo disso, uma média já falava de pessoas em
-              concreto — e ainda nenhum lá chegou. O teu é {segmentPhrase(segmentoProprio)}: quando ele, ou um dos
+              Só se publica um segmento com 20 atletas ou mais (abaixo disso, uma média já falava de pessoas em
+              concreto), e ainda nenhum lá chegou. O teu é {segmentPhrase(segmentoProprio)}: quando ele, ou um dos
               grupos ao lado, tiver atletas suficientes, vês aqui onde estás.
             </p>
             <div className="mt-3">{linhaProxima}</div>
@@ -352,7 +352,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
             </h3>
             <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
               Não há distribuição publicada para {segmentPhrase(segmento)}.
-              Só se publica um segmento com 20 atletas ou mais — abaixo disso, uma média já falava de pessoas em concreto.
+              Só se publica um segmento com 20 atletas ou mais: abaixo disso, uma média já falava de pessoas em concreto.
             </p>
             {comDados.length > 0 && (
               <>
@@ -391,7 +391,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
             {!ehProprio && (
               <div data-testid="onde-estas-outro-grupo" style={{ ...CARD_SECUNDARIO, padding: '10px 14px' }}>
                 <p className="m-0 text-[12px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
-                  Estás a comparar-te com {segmentPhrase(segmento)} — não é o teu escalão.
+                  Estás a comparar-te com {segmentPhrase(segmento)}. Não é o teu escalão.
                 </p>
                 {voltarAoMeu}
               </div>
@@ -409,7 +409,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
               </div>
               {isTruncated(percentil) && (
                 <div className="text-[11px] font-extrabold uppercase mt-1" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)' }}>
-                  {percentil === 95 ? 'ou mais' : 'ou menos'} — os extremos não se dizem ao certo
+                  {percentil === 95 ? 'ou mais' : 'ou menos'}, os extremos não se dizem ao certo
                 </div>
               )}
               <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
@@ -467,7 +467,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
         <Sheet eyebrow="Onde estás" eyebrowTone="race" onClose={() => setSeletor(null)} testId="onde-estas-sheet-escalao">
           <SectionLabel style={{ margin: '12px 2px 0' }}>Escalão</SectionLabel>
           <p className="text-[11.5px] mt-1 mb-2" style={{ color: 'var(--text-4)' }}>
-            Mudar o escalão muda o grupo com quem te comparas — fica sempre escrito no cartão.
+            Mudar o escalão muda o grupo com quem te comparas. Fica sempre escrito no cartão.
           </p>
           <div className="flex flex-col gap-2 pb-1">
             {(AGE_BANDS_BY_GENDER[segmento?.gender] || []).map((band) => (

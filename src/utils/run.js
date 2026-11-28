@@ -1,4 +1,5 @@
 import { formatPaceMinKm as sharedFormatPaceMinKm } from '@formulas/paceFormat.ts';
+import { isDesignV2 } from './designV2';
 import { categorizeDistance, categorizeElevationRatio } from '@formulas/vocabulary.ts';
 import { pickRaceRun } from '@formulas/raceRun.ts';
 // Conversões de tempo e ritmo da Corrida, e os tipos de prova.
@@ -69,9 +70,9 @@ export const RACE_DISTANCE_OPTIONS = [
 // Chaves têm de bater certo com o check de race_events.race_priority — ver
 // supabase/migrations/20260809120000_resting_hr_race_priority.sql.
 export const RACE_PRIORITIES = [
-  { key: 'a', label: 'Principal', description: 'Objetivo da época — leva taper completo.' },
-  { key: 'b', label: 'Secundária', description: 'Importante, mas não é o foco — taper curto.' },
-  { key: 'c', label: 'Treino', description: 'Corrida a sério dentro do plano — taper curto (2-4 dias).' },
+  { key: 'a', label: 'Principal', description: 'Objetivo da época: leva taper completo.' },
+  { key: 'b', label: 'Secundária', description: 'Importante, mas não é o foco: taper curto.' },
+  { key: 'c', label: 'Treino', description: 'Corrida a sério dentro do plano: taper curto (2-4 dias).' },
 ];
 
 export function racePriorityLabel(key) {
@@ -79,7 +80,9 @@ export function racePriorityLabel(key) {
 }
 
 export function racePriorityDescription(key) {
-  return (RACE_PRIORITIES.find(p => p.key === key) || {}).description || '';
+  const d = (RACE_PRIORITIES.find(p => p.key === key) || {}).description || '';
+  // No v2, sem inglês: «taper» é «afinação» (2.ª crítica).
+  return isDesignV2() ? d.replace(/\btaper completo\b/g, 'afinação completa').replace(/\btaper curto\b/g, 'afinação curta').replace(/\btaper\b/g, 'afinação') : d;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,10 +90,10 @@ export function racePriorityDescription(key) {
 // specs/nivel-por-prova.md e src/coach-knowledge/08-nivel-por-prova-trail.md.
 // ---------------------------------------------------------------------------
 export const ELEVATION_RATIO_BANDS = [
-  { key: 'rolante', label: 'Rolante', description: '< 25 m de D+ por km — transição fácil vindo da estrada.' },
-  { key: 'ondulado', label: 'Ondulado', description: '25-50 m/km — caminhada tática nas subidas mais íngremes.' },
-  { key: 'montanha', label: 'Montanha', description: '50-80 m/km — forte exigência excêntrica nas descidas.' },
-  { key: 'alta_montanha', label: 'Alta Montanha', description: '> 80 m/km — terreno técnico, progressão lenta.' },
+  { key: 'rolante', label: 'Rolante', description: '< 25 m de D+ por km: transição fácil vindo da estrada.' },
+  { key: 'ondulado', label: 'Ondulado', description: '25-50 m/km: caminhada tática nas subidas mais íngremes.' },
+  { key: 'montanha', label: 'Montanha', description: '50-80 m/km: forte exigência excêntrica nas descidas.' },
+  { key: 'alta_montanha', label: 'Alta Montanha', description: '> 80 m/km: terreno técnico, progressão lenta.' },
 ];
 
 export function elevationRatioLabel(key) {

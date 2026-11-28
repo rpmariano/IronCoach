@@ -89,7 +89,7 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
         </div>
 
         <label className="block" htmlFor="exercise-settings">
-          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Afinação da máquina (opcional) — ex.: banco furo 3, pino 6</span>
+          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Afinação da máquina (opcional), ex.: banco furo 3, pino 6</span>
           <FieldInput id="exercise-settings" value={settings} maxLength={MAX_MACHINE_SETTINGS} onChange={(e) => setSettings(e.target.value)}
              style={field} />
         </label>

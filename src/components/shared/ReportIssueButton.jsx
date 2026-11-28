@@ -166,7 +166,7 @@ export default function ReportIssueButton() {
     }
     const userId = session?.user?.id;
     if (!userId) {
-      showToast('Sessão inválida — inicia sessão novamente para reportar.', 'error');
+      showToast('Sessão inválida. Inicia sessão novamente para reportar.', 'error');
       return;
     }
 
@@ -316,7 +316,7 @@ export default function ReportIssueButton() {
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descreve o problema — o que fizeste e o que esperavas que acontecesse..."
+              placeholder="Descreve o problema: o que fizeste e o que esperavas que acontecesse..."
               className="resize-none"
               maxLength={5000}
               disabled={submitting}

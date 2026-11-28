@@ -51,7 +51,7 @@ describe('ExerciseEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0].weight).toBe('97.5');
     for (const b of screen.getAllByRole('button', { name: /^(Mais|Menos) / })) expect(b.className).toMatch(/tap-44/);
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '8' } });
     expect(state()[0].sets[0].reps).toBe('8');
   });
 
@@ -104,7 +104,7 @@ describe('ExerciseEditor', () => {
     try {
       render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
       abrir('Prensa');
-      fireEvent.focus(screen.getByLabelText('Objetivo — Prensa'));
+      fireEvent.focus(screen.getByLabelText('Objetivo, Prensa'));
       vi.advanceTimersByTime(400);
       expect(rolar).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
     } finally {
@@ -116,19 +116,19 @@ describe('ExerciseEditor', () => {
   it('#93: objetivo e afinação são caixas de texto com etiqueta (quebram a linha, sem scroll lateral)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', goal: 'descida controlada em 3 segundos, pausa de 1 s em baixo e subida rápida' })]} />);
     abrir('Prensa');
-    const objetivo = screen.getByLabelText('Objetivo — Prensa');
+    const objetivo = screen.getByLabelText('Objetivo, Prensa');
     expect(objetivo.tagName).toBe('TEXTAREA');
     expect(screen.getByText('Objetivo (opcional)')).toBeTruthy();
-    expect(screen.getByLabelText(/^Afinação da máquina — Prensa/).tagName).toBe('TEXTAREA');
+    expect(screen.getByLabelText(/^Afinação da máquina, Prensa/).tagName).toBe('TEXTAREA');
     expect(objetivo.className).toMatch(/rounded-xl/);
   });
 
   it('nome, objetivo, reps e kg', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
     abrir('Prensa');
-    fireEvent.change(screen.getByLabelText('Objetivo — Prensa'), { target: { value: 'descida em 3 s' } });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\) —/), { target: { value: '85' } });
+    fireEvent.change(screen.getByLabelText('Objetivo, Prensa'), { target: { value: 'descida em 3 s' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '85' } });
     expect(state()[0]).toMatchObject({ goal: 'descida em 3 s', sets: [{ reps: '12', weight: '85' }] });
   });
 
@@ -146,10 +146,10 @@ describe('ExerciseEditor', () => {
     render(<Harness initial={[newExercise({ name: 'Remo', type: 'forca', sets: [newSet()] })]} />);
     abrir('Remo');
     fireEvent.click(screen.getByRole('button', { name: 'Cardio' }));
-    expect(screen.getByLabelText('Tempo (min) — Remo')).toBeTruthy();
-    expect(screen.getByLabelText('Distância (m) — Remo')).toBeTruthy();
+    expect(screen.getByLabelText('Tempo (min), Remo')).toBeTruthy();
+    expect(screen.getByLabelText('Distância (m), Remo')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '+ voltas' }));
-    expect(screen.getByLabelText('Voltas — Remo')).toBeTruthy();
+    expect(screen.getByLabelText('Voltas, Remo')).toBeTruthy();
   });
 
   it('remover exercício e série', () => {
@@ -180,7 +180,7 @@ describe('ExerciseEditor', () => {
   it('afinação (decisão 10): mostra a do Armário e só vai no registo se a mudar', () => {
     const LOCKER2 = [{ id: 'l1', name: 'Leg Press', name_key: 'leg press', category: 'Pernas', block_type: 'forca', last_weight: 100, last_reps: 10, machine_settings: 'banco furo 3' }];
     render(<Harness initial={[newExercise({ name: 'Leg Press', type: 'forca' })]} lockerRows={LOCKER2} />);
-    const campo = screen.getByLabelText(/^Afinação da máquina — Leg Press/);
+    const campo = screen.getByLabelText(/^Afinação da máquina, Leg Press/);
     expect(campo).toHaveValue('banco furo 3');
     expect(state()[0].machineSettings).toBeUndefined();
     fireEvent.change(campo, { target: { value: 'banco furo 5' } });
@@ -225,9 +225,9 @@ describe('ExerciseEditor — stepper sem valores absurdos', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Menos 1 repetição da série 1/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
-    fireEvent.change(screen.getByLabelText(/^Repetições da série 1 —/), { target: { value: '-5' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '-5' } });
     expect(state()[0].sets[0].reps).toBe('5');
-    expect(screen.getByLabelText(/^Peso da série 1 \(kg\) —/)).toHaveAttribute('min', '0');
+    expect(screen.getByLabelText(/^Peso da série 1 \(kg\),/)).toHaveAttribute('min', '0');
   });
 });
 
@@ -266,14 +266,14 @@ describe('ExerciseEditor — isométricos em segundos (#118)', () => {
     render(<Harness initial={[newExercise({ name: 'Hollow hold', sets: [newSet()] })]} />);
     abrir('Hollow hold');
     expect(screen.getByRole('button', { name: 'Segundos' })).toHaveAttribute('aria-pressed', 'true');
-    const campo = screen.getByLabelText('Segundos da série 1 — Hollow hold');
+    const campo = screen.getByLabelText('Segundos da série 1, Hollow hold');
     fireEvent.change(campo, { target: { value: '30' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Mais 5 segundos da série 1 — Hollow hold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mais 5 segundos da série 1, Hollow hold' }));
     expect(state()[0].sets[0].reps).toBe('35');
     expect(screen.getByText(/1 série × 35 s/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reps' }));
     expect(state()[0].repUnit).toBe('reps');
-    expect(screen.getByLabelText('Repetições da série 1 — Hollow hold')).toBeTruthy();
+    expect(screen.getByLabelText('Repetições da série 1, Hollow hold')).toBeTruthy();
   });
 
   it('um exercício de força normal vem em reps, e pode passar a segundos', () => {
@@ -282,6 +282,6 @@ describe('ExerciseEditor — isométricos em segundos (#118)', () => {
     expect(screen.getByRole('button', { name: 'Reps' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Segundos' }));
     expect(state()[0].repUnit).toBe('s');
-    expect(screen.getByLabelText('Segundos da série 1 — Supino')).toBeTruthy();
+    expect(screen.getByLabelText('Segundos da série 1, Supino')).toBeTruthy();
   });
 });

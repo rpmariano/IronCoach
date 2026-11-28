@@ -191,7 +191,7 @@ export function graphicUnavailableReason(key, { data, candidates = [], template 
       // Um dado só, e ele é o tempo: dizer "sem dados" seria falso.
       return data.diplomaCellCount > 0
         ? 'O diploma só deu o tempo, que já aparece em grande'
-        : 'Sem dados do diploma — junta-o nas Memórias da prova';
+        : 'Sem dados do diploma: junta-o nas Memórias da prova';
     case 'medalhao':
       if (template === 'trofeu') return 'O Troféu já tem a medalha ao centro';
       // Sem fotos, o texto ocupa quase a tela toda — não há canto de cima

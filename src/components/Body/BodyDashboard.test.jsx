@@ -72,7 +72,7 @@ describe('seletor e navegador (D1, R1)', () => {
     fireEvent.click(within(summary()).getByRole('button', { name: 'Trimestre anterior' }));
     expect(within(summary()).getByText('desde 5 jul · 8 avaliações')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Voltar a este trimestre' })).toBeInTheDocument();
-    expect(screen.getByText('Primeiro trimestre com registos — ainda não há outro para comparar.')).toBeInTheDocument();
+    expect(screen.getByText('Primeiro trimestre com registos. Ainda não há outro para comparar.')).toBeInTheDocument();
   });
 });
 
@@ -206,7 +206,7 @@ describe('resumo: última leitura do período com data (C5)', () => {
     setPeriod('trimestre', -2);
     monta();
     expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Este trimestre é anterior à tua primeira avaliação (5 jul).');
-    expect(screen.getByText('Sem avaliações neste período — a primeira é de 5 jul.')).toBeInTheDocument();
+    expect(screen.getByText('Sem avaliações neste período. A primeira é de 5 jul.')).toBeInTheDocument();
   });
 });
 
@@ -275,7 +275,7 @@ describe('gráficos', () => {
     const est = h.lines.at(-1).data.datasets[0];
     expect(est.borderDash).toEqual([6, 5]);
     expect(est.data).toHaveLength(2);
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Subiste 0,6 kg em 3 dias. Com só duas pesagens é uma estimativa pouco fiável — mais uma pesagem entre 11 e 15 out e passo a dar-te a tendência a sério.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Subiste 0,6 kg em 3 dias. Com só duas pesagens é uma estimativa pouco fiável: mais uma pesagem entre 11 e 15 out e passo a dar-te a tendência a sério.');
     expect(within(summary()).getByTestId('verdict-line').textContent).not.toMatch(/três pesagens/);
   });
 
@@ -331,7 +331,7 @@ describe('gráficos', () => {
     const list = [av('2026-08-02', { weight_kg: 79, body_fat_pct: 21.5 }), av('2026-09-20', { weight_kg: 77, body_fat_pct: 20 }), av('2026-09-24', { weight_kg: 76.8 })];
     setPeriod('mes', -1);
     const { unmount } = monta(list);
-    expect(frame('Composição corporal')).toHaveTextContent('Só houve 1 avaliação com gordura medida em setembro — a evolução precisa de 2.');
+    expect(frame('Composição corporal')).toHaveTextContent('Só houve 1 avaliação com gordura medida em setembro. A evolução precisa de 2.');
     unmount();
     resetEvolutionCache();
     setPeriod('semana', -1); // 21 – 27 set: só a de 24 set, sem gordura; e nenhuma com gordura em 2025
@@ -347,7 +347,7 @@ describe('gráficos', () => {
     setPeriod('mes', -1);
     monta(list);
     const f = frame('Composição corporal');
-    expect(f).toHaveTextContent('Só houve 1 avaliação com gordura medida em setembro — a evolução precisa de 2. No 3.º trimestre há 2:');
+    expect(f).toHaveTextContent('Só houve 1 avaliação com gordura medida em setembro. A evolução precisa de 2. No 3.º trimestre há 2:');
     fireEvent.click(within(f).getByRole('button', { name: /Ver trimestre/ }));
     expect(usePeriodStore.getState().tabs.corpo).toEqual({ kind: 'trimestre', offset: -1 });
     expect(within(summary()).getByTestId('period-title')).toHaveTextContent('jul – set 2026');
@@ -356,7 +356,7 @@ describe('gráficos', () => {
   it('período vazio: diz de quando é a avaliação anterior (C6)', () => {
     setPeriod('mes', -1);
     monta([av('2026-07-28', { weight_kg: 79 }), av('2026-10-02', { weight_kg: 77 })]);
-    expect(screen.getByText('Sem avaliações em setembro — a anterior é de 28 jul.')).toBeInTheDocument();
+    expect(screen.getByText('Sem avaliações em setembro. A anterior é de 28 jul.')).toBeInTheDocument();
   });
 });
 

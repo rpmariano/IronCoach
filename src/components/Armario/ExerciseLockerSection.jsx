@@ -58,7 +58,7 @@ export default function ExerciseLockerSection() {
       {visible.length === 0 ? (
         <p className="text-[12px] leading-relaxed py-2" style={{ color: 'var(--text-muted)' }}>
           {rows.length === 0
-            ? 'Ainda vazio. Cada exercício que registares fica cá, com a última carga — ou junta um com o "+".'
+            ? 'Ainda vazio. Cada exercício que registares fica cá, com a última carga, ou junta um com o "+".'
             : 'Nada com esse nome ou grupo.'}
         </p>
       ) : (

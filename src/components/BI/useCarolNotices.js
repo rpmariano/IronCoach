@@ -399,7 +399,7 @@ export default function useCarolNotices() {
       if (!(await dismissProfileIntervention(profile))) {
         setShowDismiss(false);
         useAppStore.getState().refreshProfile?.();
-        showToast('Entretanto chegou outro assunto da Carol — não o dispensei.', 'info');
+        showToast('Entretanto chegou outro assunto da Carol. Não o dispensei.', 'info');
         return;
       }
       setProfile(resolvedProfile(profile));

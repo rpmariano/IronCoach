@@ -1030,7 +1030,7 @@ describe('O Passo — o passo mais rápido de sempre', () => {
 
     const b = bad(compute({ runs: [treino('2026-05-01', { distance_km: 10, duration_seconds: 2550 })] }), 'melhor_passo');
     expect(b.centro).toBe('4:15');
-    expect(b.linha).toBe('Ouro — o degrau mais alto');
+    expect(b.linha).toBe('Ouro, o degrau mais alto');
   });
 
   it('a caminho do bronze diz quantos segundos por km faltam', () => {

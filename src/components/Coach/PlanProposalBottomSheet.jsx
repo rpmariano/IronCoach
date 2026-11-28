@@ -93,7 +93,7 @@ export function PlanProposalBottomSheet({
   const subtitle = both
     ? 'Objetivos e plano por rever'
     : plan
-      ? `Período: ${plan.period_start} a ${plan.period_end}${raceTarget ? ` — para ${raceTarget.name}` : ''}`
+      ? `Período: ${plan.period_start} a ${plan.period_end}${raceTarget ? `, para ${raceTarget.name}` : ''}`
       : undefined;
 
   return (
@@ -246,7 +246,7 @@ export function PlanProposalBottomSheet({
             {partInfo && (
               <p role="note" data-testid="plan-part-note" className="text-[12px] leading-relaxed rounded-xl px-3 py-2.5"
                 style={{ background: 'var(--surface-soft)', color: 'var(--text-2)', border: '1px solid var(--border-glass)' }}>
-                <b style={{ color: 'var(--text-1)' }}>Parte {partInfo.part} de {partInfo.of}</b> — recebes o plano {PLAN_PART_DAYS} dias de cada vez.
+                <b style={{ color: 'var(--text-1)' }}>Parte {partInfo.part} de {partInfo.of}</b>. Recebes o plano {PLAN_PART_DAYS} dias de cada vez.
                 {' '}Esta parte: {formatDayMonth(partInfo.from)} a {formatDayMonth(partInfo.to)}.
                 {' '}{partInfo.last
                   ? 'É a última: ao aceitar, o plano todo fica gravado.'

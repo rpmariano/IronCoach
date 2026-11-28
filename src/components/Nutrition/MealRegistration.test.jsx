@@ -194,7 +194,7 @@ describe('MealRegistration — um só ecrã: fotos e alimentos juntos', () => {
      registo por foto nomeava «a IA» ao lado da Carol. Aqui fala só ela. */
   it('fala na voz da Carol, sem nomear a IA', () => {
     render(<MealRegistration onClose={onClose} />);
-    expect(screen.getByText(/Tira foto ao prato, escreve os alimentos, ou as duas coisas — eu junto tudo\./)).toBeInTheDocument();
+    expect(screen.getByText(/Tira foto ao prato, escreve os alimentos, ou as duas coisas: eu junto tudo\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bIA\b/);
   });
 

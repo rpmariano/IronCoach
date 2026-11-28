@@ -173,7 +173,7 @@ describe('peso: ritmo com dados que cheguem (C1/C2), estável, perigo só para p
     const list = ['21', '22', '23', '24', '25', '26', '27'].map((d, i) => av(`2026-09-${d}`, { weight_kg: 80 - i * 0.3 }));
     const v = view('semana', -1, { list });
     expect(v.weight.sufficient).toBe(false);
-    expect(v.verdict.text).toBe('Tenho sete pesagens na semana passada, de 80,0 a 78,2 kg; nas duas semanas até à última havia 7, em 6 dias — para a tendência eram precisos pelo menos 10 dias entre a primeira e a última.');
+    expect(v.verdict.text).toBe('Tenho sete pesagens na semana passada, de 80,0 a 78,2 kg; nas duas semanas até à última havia 7, em 6 dias, e para a tendência eram precisos pelo menos 10 dias entre a primeira e a última.');
     expect(v.verdict.text).not.toContain('três pesagens');
     // Período fechado: nada de "o que falta" (já não se completa).
     expect(v.weight.need).toBeNull();
@@ -270,7 +270,7 @@ describe('veredicto coerente com o período', () => {
     const v = view('mes', 0, { list }).verdict;
     expect(v.tone).toBe('neutral');
     // −0,2 kg fica abaixo do ruído da balança: "quase não mexeu", não "desceste".
-    expect(v.text).toBe('Entre a primeira e a última pesagem o peso quase não mexeu: 76,4 e 76,2 kg, em 3 dias. Com só duas pesagens é uma estimativa pouco fiável — mais uma pesagem entre 11 e 15 out e passo a dar-te a tendência a sério.');
+    expect(v.text).toBe('Entre a primeira e a última pesagem o peso quase não mexeu: 76,4 e 76,2 kg, em 3 dias. Com só duas pesagens é uma estimativa pouco fiável: mais uma pesagem entre 11 e 15 out e passo a dar-te a tendência a sério.');
     expect(v.text).not.toContain('três pesagens');
   });
 
@@ -353,7 +353,7 @@ describe('peso sem tendência: estimativa e o que falta', () => {
     expect(w.line).toEqual([]);
     expect(w.estimate).toMatchObject({ n: 2, diff: -1.1, days: 12 });
     expect(w.need).toEqual({ more: 1, start: HOJE, from: HOJE, until: HOJE, fresh: false });
-    expect(view('ano', 0, { list }).verdict.text).toBe('Desceste 1,1 kg em 12 dias (≈0,6 kg por semana). Com só duas pesagens é uma estimativa pouco fiável — mais uma pesagem até 4 out e passo a dar-te a tendência a sério.');
+    expect(view('ano', 0, { list }).verdict.text).toBe('Desceste 1,1 kg em 12 dias (≈0,6 kg por semana). Com só duas pesagens é uma estimativa pouco fiável: mais uma pesagem até 4 out e passo a dar-te a tendência a sério.');
     // Fechado: o facto, sem pedido.
     const q3 = view('trimestre', -1, { list: [av('2026-09-02', { weight_kg: 77.3 }), av('2026-09-14', { weight_kg: 76.2 })] });
     expect(q3.weight.need).toBeNull();

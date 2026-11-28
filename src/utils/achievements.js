@@ -121,7 +121,7 @@ export function evaluateRace({ raceEvents = [], runs = [], profile = {}, today }
      passavam de leitura a repreensão. */
   if (acimaDoTreino(outcome)) {
     earned.push(item('acima_do_treino', 'Acima do treino', 'Treino', 'gym', Rocket,
-      `${formatDuration(outcome.officialSeconds)} — ${formatDelta(outcome.deltaPredictionSeconds)} abaixo do que o treino previa (${formatDuration(outcome.predictedSeconds)})`));
+      `${formatDuration(outcome.officialSeconds)}, ${formatDelta(outcome.deltaPredictionSeconds)} abaixo do que o treino previa (${formatDuration(outcome.predictedSeconds)})`));
   }
 
   if (bateuRecordePessoal(outcome)) {

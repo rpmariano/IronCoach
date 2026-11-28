@@ -97,8 +97,8 @@ export function gymVerdict({
     const closedOk = !isCurrent && earlyState === 'ok';
     return {
       text: closedOk
-        ? `Nenhuma sessão de força ${scope} — o alvo são duas por semana.`
-        : `Nenhuma sessão de força ${scope} até agora — o alvo são duas por semana.`,
+        ? `Nenhuma sessão de força ${scope}. O alvo são duas por semana.`
+        : `Nenhuma sessão de força ${scope} até agora. O alvo são duas por semana.`,
       tone: closedOk ? 'warn' : 'neutral',
     };
   }
@@ -131,7 +131,7 @@ export function gymVerdict({
     }
     // A semana ainda não acabou: ainda dá para chegar às duas.
     return {
-      text: `${capitalize(spellFem(n))} sessão de força até agora ${scope} — a semana ainda não acabou e o alvo são duas.`,
+      text: `${capitalize(spellFem(n))} sessão de força até agora ${scope}: a semana ainda não acabou e o alvo são duas.`,
       tone: 'neutral',
     };
   }
@@ -142,8 +142,8 @@ export function gymVerdict({
     return {
       // "Só 0 semanas fechadas" lê-se mal: sem nenhuma, diz-se que ainda não há.
       text: (weeks === 0
-        ? `Ainda não há semanas fechadas ${scope} — ainda é cedo para conclusões.`
-        : `Só ${semanasFechadas(weeks)} ${scope} — ainda é cedo para conclusões.`)
+        ? `Ainda não há semanas fechadas ${scope}, ainda é cedo para conclusões.`
+        : `Só ${semanasFechadas(weeks)} ${scope}, ainda é cedo para conclusões.`)
         // M2: onde estão os dados (o botão "Ver setembro ›" está no ecrã).
         + (earlyHint ? ` ${earlyHint}` : ''),
       tone: 'neutral',
@@ -191,7 +191,7 @@ export function gymVerdict({
   // 4. Duas por semana com carga a subir — o cenário bom.
   if (load.direction > 0) {
     return {
-      text: `${capitalize(countFem(perWeek))} sessões por semana com carga a subir${runs ? ' — suficiente para aguentar o volume de corrida.' : '. Podes manter o ritmo.'}`,
+      text: `${capitalize(countFem(perWeek))} sessões por semana com carga a subir${runs ? ', suficiente para aguentar o volume de corrida.' : '. Podes manter o ritmo.'}`,
       tone: 'ok',
     };
   }

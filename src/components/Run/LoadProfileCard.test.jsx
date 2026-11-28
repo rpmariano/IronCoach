@@ -73,7 +73,7 @@ describe('LoadProfileCard — hub da prova, em conflito', () => {
     render(<LoadProfileCard raceId="meia" />);
     expect(screen.getByTestId('load-profile-conflict')).toBeInTheDocument();
     const what = screen.getByTestId('load-profile-what');
-    expect(what).toHaveTextContent('Carga: comparo os teus últimos 7 dias (23,1 km) com o teu habitual (~18 km). Subiu depressa — esta semana, mais leve.');
+    expect(what).toHaveTextContent('Carga: comparo os teus últimos 7 dias (23,1 km) com o teu habitual (~18 km). Subiu depressa: esta semana, mais leve.');
     expect(what).toHaveTextContent('Volume: para a Meia dos Descobrimentos, o ideal são ~35 km/semana; corres 19.');
     expect(screen.getByTestId('load-profile-conflict')).not.toHaveTextContent(/ACWR|RPE/);
     expect(screen.getByTestId('load-profile-choose-prudente')).toHaveTextContent('A semana fica até 28,4 km; a prova é para completar.');

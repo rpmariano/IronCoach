@@ -353,7 +353,7 @@ export function StepObjetivo({ draft, set }) {
   return (
     <>
       <CarolHead title={nome ? `O que te traz aqui, ${nome}?` : 'O que te traz aqui?'} mood={reacao?.mood}>
-        Escolhe um. É isto que define as fases do plano — podes mudar mais tarde.
+        Escolhe um. É isto que define as fases do plano. Podes mudar mais tarde.
       </CarolHead>
 
       <div className="shrink-0 flex flex-col" style={{ gap: 10, marginTop: 22 }}>

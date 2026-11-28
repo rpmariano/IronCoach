@@ -22,7 +22,7 @@ describe('CarolQuestionsForm', () => {
     fireEvent.click(screen.getByTestId('carol-questions-submit'));
     await waitFor(() => expect(screen.getByTestId('carol-questions-done')).toBeInTheDocument());
     expect(onSubmit).toHaveBeenCalledWith([{ id: 'q1', answer: 'Prensa 45°' }, { id: 'q2', answer: 'quase' }]);
-    expect(screen.getByText(/Guardei: máquina — Prensa 45°/)).toBeInTheDocument();
+    expect(screen.getByText(/Guardei: máquina, Prensa 45°/)).toBeInTheDocument();
   });
 
   it('um erro de onSubmit aparece e deixa tentar outra vez', async () => {

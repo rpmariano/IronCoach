@@ -939,8 +939,8 @@ export default function Coach() {
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
         showToast(gravadas > 0
-          ? `Gravei ${gravadas} ${gravadas === 1 ? 'parte' : 'partes'} do plano, mas falhou a seguinte. A proposta continua aqui — tenta outra vez.`
-          : 'Não consegui gravar a tua decisão. A proposta continua aqui — tenta outra vez.', 'error');
+          ? `Gravei ${gravadas} ${gravadas === 1 ? 'parte' : 'partes'} do plano, mas falhou a seguinte. A proposta continua aqui. Tenta outra vez.`
+          : 'Não consegui gravar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
         return;
       }
       setPlanChain(null);
@@ -996,7 +996,7 @@ export default function Coach() {
     if (ok) showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
     // Antes, uma falha não dizia nada — a persiana fechava como se tivesse
     // corrido bem. A proposta continua por decidir no botão flutuante.
-    else showToast('Não consegui gravar a tua decisão. A proposta continua aqui — tenta outra vez.', 'error');
+    else showToast('Não consegui gravar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
     setActiveGoalProposal(null);
     // Aceitar na persiana só grava no perfil — não é uma troca de mensagens,
     // por isso a Carol nunca fica a saber que pode agora avançar com o que

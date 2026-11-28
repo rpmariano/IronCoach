@@ -72,7 +72,7 @@ describe('PeriodSummary', () => {
     const rows = [
       { key: 'km', label: 'Distância', value: '25,0 km' },
       { key: 'pace', label: 'Pace médio', value: '5:00/km', status: 'ok', statusText: 'Dentro' },
-      { key: 'water', label: 'Água', value: null, goal: '2 500 ml', missingText: '2 dias com água — poucos para média' },
+      { key: 'water', label: 'Água', value: null, goal: '2 500 ml', missingText: '2 dias com água, poucos para média' },
       { key: 'kcal', label: 'Calorias', value: '2 290', goal: '2 400 kcal', status: 'ok', pct: 95 },
     ];
     const { container } = render(<PeriodSummary rows={rows} days={3} />);
@@ -82,7 +82,7 @@ describe('PeriodSummary', () => {
     expect(screen.getAllByTestId('row-bar')).toHaveLength(1);
     const water = screen.getByRole('listitem', { name: /^Água/ });
     expect(within(water).queryByTestId('row-bar')).toBeNull();
-    expect(within(water).getByText('2 dias com água — poucos para média')).toBeInTheDocument();
+    expect(within(water).getByText('2 dias com água, poucos para média')).toBeInTheDocument();
     // O estado e a contagem continuam lá, sem barra.
     expect(within(screen.getByRole('listitem', { name: /^Pace/ })).getByTestId('row-status')).toHaveAttribute('data-status', 'ok');
   });
@@ -151,7 +151,7 @@ describe('PeriodSummary', () => {
     );
     expect(screen.queryByTestId('delta-vs-previous')).toBeNull();
     expect(screen.getByText('Calorias e proteína no objetivo em 27 de 72 dias')).toBeInTheDocument();
-    expect(screen.getByText('Primeiro trimestre com registos — ainda não há outro para comparar.')).toBeInTheDocument();
+    expect(screen.getByText('Primeiro trimestre com registos. Ainda não há outro para comparar.')).toBeInTheDocument();
   });
 
   it('delta como objeto de props: desenha a seta; sem anterior não deixa " · "', () => {

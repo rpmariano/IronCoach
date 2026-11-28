@@ -139,7 +139,7 @@ describe('CoachInsightModal', () => {
     render(<CoachInsightModal insights={[acwr]} onClose={mockOnClose} />);
     const agoraNao = screen.getByTestId('insight-snooze-insight-1');
     expect(agoraNao.textContent).toBe('Agora não');
-    expect(agoraNao).toHaveAccessibleName('Agora não — volta amanhã, se ainda se aplicar');
+    expect(agoraNao).toHaveAccessibleName('Agora não, volta amanhã, se ainda se aplicar');
   });
 
   /* Um só código de cores e símbolos (pedido 2026-09-27, noticeTones.js):

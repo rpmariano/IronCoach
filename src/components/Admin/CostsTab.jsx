@@ -244,13 +244,13 @@ export default function CostsTab({ users = [] }) {
   const sustainedHours = activeHourCounts.filter(c => c >= COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR).length;
   let cacheSignal;
   if (coachRows.length < COACH_CACHE_MIN_CALLS_FOR_SIGNAL) {
-    cacheSignal = { level: 'insuficiente', label: 'Ainda sem dados suficientes', detail: `${coachRows.length} chamada(s) registadas — a partir de ${COACH_CACHE_MIN_CALLS_FOR_SIGNAL} já dá para ler um padrão.` };
+    cacheSignal = { level: 'insuficiente', label: 'Ainda sem dados suficientes', detail: `${coachRows.length} chamada(s) registadas. A partir de ${COACH_CACHE_MIN_CALLS_FOR_SIGNAL} já dá para ler um padrão.` };
   } else if (cacheHitPct >= COACH_CACHE_ALREADY_SAVING_PCT) {
-    cacheSignal = { level: 'ja_poupa', label: 'O caching implícito já está a poupar', detail: `${cacheHitPct}% dos tokens de input já vêm de cache automática, sem custo de armazenamento — não parece valer a pena montar caching explícito agora.` };
+    cacheSignal = { level: 'ja_poupa', label: 'O caching implícito já está a poupar', detail: `${cacheHitPct}% dos tokens de input já vêm de cache automática, sem custo de armazenamento. Não parece valer a pena montar caching explícito agora.` };
   } else if (sustainedHours >= COACH_CACHE_SUSTAINED_HOURS) {
-    cacheSignal = { level: 'vale_a_pena', label: 'Vale a pena montar caching explícito', detail: `${sustainedHours} hora(s) diferentes já tiveram ${COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas à Carol — nessas horas, uma cache explícita já se teria pago sozinha.` };
+    cacheSignal = { level: 'vale_a_pena', label: 'Vale a pena montar caching explícito', detail: `${sustainedHours} hora(s) diferentes já tiveram ${COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas à Carol. Nessas horas, uma cache explícita já se teria pago sozinha.` };
   } else {
-    cacheSignal = { level: 'ainda_nao', label: 'Tráfego ainda baixo para compensar', detail: `Só ${sustainedHours} hora(s) com ${COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas em ${activeHourCounts.length} hora(s) com atividade — o custo de armazenamento ainda não se pagaria com regularidade.` };
+    cacheSignal = { level: 'ainda_nao', label: 'Tráfego ainda baixo para compensar', detail: `Só ${sustainedHours} hora(s) com ${COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas em ${activeHourCounts.length} hora(s) com atividade. O custo de armazenamento ainda não se pagaria com regularidade.` };
   }
   const CACHE_SIGNAL_STYLES = {
     insuficiente: { badge: 'bg-[var(--surface-strong)] text-[var(--text-3)] border-[var(--border-glass)]', text: 'text-[var(--text-3)]' },
@@ -329,7 +329,7 @@ export default function CostsTab({ users = [] }) {
                 nem o comentário da Carol nos registos. O custo real desse período foi maior do que o mostrado.
               </p>
             )}
-            {truncated && <p className="text-[11px] text-[var(--warn)] mt-2">Mais de {int(MAX_ROWS)} registos — escolhe um período mais curto.</p>}
+            {truncated && <p className="text-[11px] text-[var(--warn)] mt-2">Mais de {int(MAX_ROWS)} registos. Escolhe um período mais curto.</p>}
           </div>
 
           {/* ── Saldo do carregamento ─────────────────────────────────── */}
@@ -356,7 +356,7 @@ export default function CostsTab({ users = [] }) {
                   os preços ou o câmbio abaixo estão desatualizados.
                   {' '}<button onClick={() => setBalanceTick(t => t + 1)} className="underline font-semibold">Atualizar</button>
                 </p>
-                {balance.truncated && <p className="text-[11px] text-[var(--warn)]">Mais de {int(MAX_ROWS)} registos desde o carregamento — o gasto está subestimado.</p>}
+                {balance.truncated && <p className="text-[11px] text-[var(--warn)]">Mais de {int(MAX_ROWS)} registos desde o carregamento. O gasto está subestimado.</p>}
               </>
             ) : (
               <p className="text-[11px] text-[var(--text-3)]">A calcular…</p>
@@ -409,7 +409,7 @@ export default function CostsTab({ users = [] }) {
                     <span className="text-[var(--text-3)] whitespace-nowrap">{m.calls}× · <span className="font-semibold text-[var(--text-2)]">{eur(m.cost, rate)}</span></span>
                   </div>
                   <p className={p.confirmed ? 'text-[var(--text-3)]' : 'text-[var(--warn)]'}>
-                    ${p.input.toFixed(2)} input · ${p.output.toFixed(2)} output e raciocínio / milhão{p.confirmed ? '' : ' — preço estimado, não confirmado'}
+                    ${p.input.toFixed(2)} input · ${p.output.toFixed(2)} output e raciocínio / milhão{p.confirmed ? '' : ' (preço estimado, não confirmado)'}
                   </p>
                 </div>
               );
@@ -456,11 +456,11 @@ export default function CostsTab({ users = [] }) {
             <div className="grid grid-cols-2 gap-2 text-center">
               <div className="rounded-xl p-2 border border-[var(--border-glass)]">
                 <p className="text-base font-extrabold">{priceMean ? eur(priceMean.gross, 1) : '—'}</p>
-                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA — cobre a média</p>
+                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA, cobre a média</p>
               </div>
               <div className="rounded-xl p-2 border border-[var(--border-glass)]">
                 <p className="text-base font-extrabold">{priceP90 ? eur(priceP90.gross, 1) : '—'}</p>
-                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA — cobre 90% dos utilizadores</p>
+                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA, cobre 90% dos utilizadores</p>
               </div>
             </div>
             <p className="text-[11px] text-[var(--text-3)] leading-relaxed">

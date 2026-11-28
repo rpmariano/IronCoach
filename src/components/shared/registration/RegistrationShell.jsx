@@ -1,4 +1,5 @@
 import React from 'react';
+import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
@@ -46,7 +47,8 @@ export default function RegistrationShell({
                 <Icon className="w-5 h-5" style={{ color: accent }} aria-hidden="true" />
               </span>
             )}
-            <h2 className="text-lg font-bold text-[var(--text-1)] truncate">{title}</h2>
+            {/* No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
+            <h2 className="text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h2>
           </div>
           <button
             onClick={exit.requestClose}

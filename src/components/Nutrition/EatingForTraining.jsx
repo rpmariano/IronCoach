@@ -65,7 +65,7 @@ export function leanMassNote(ea, { hasRuns = true } = {}) {
     // falta é na avaliação que vale para o período (a última até ao fim dele).
     return `A avaliação de ${shortDate(ea.leanMassDate)} não tem gordura medida: conto com 20% de gordura sobre o peso dela.`;
   }
-  return `Sem avaliação com peso: conto com ${fmtNumber(ea.leanMass, 0)} kg de massa magra e 70 kg para o gasto da corrida — regista uma avaliação para este número ser teu.`;
+  return `Sem avaliação com peso: conto com ${fmtNumber(ea.leanMass, 0)} kg de massa magra e 70 kg para o gasto da corrida. Regista uma avaliação para este número ser teu.`;
 }
 
 function Row({ label, kcal, goal, motion, index }) {
@@ -146,7 +146,7 @@ export default function EatingForTraining({ view, onViewDay }) {
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
             {ea.nDays > 0 && ea.average != null ? (
               <p data-testid="eating-ea" style={{ margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-3)' }}>
-                Energia que sobra depois do treino: {fmtEa(ea.average)} kcal por kg de massa magra, em média — {eaWord(ea.average)}.
+                Energia que sobra depois do treino: {fmtEa(ea.average)} kcal por kg de massa magra, em média: {eaWord(ea.average)}.
               </p>
             ) : (
               <p style={{ margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-4)' }}>
@@ -166,7 +166,7 @@ export default function EatingForTraining({ view, onViewDay }) {
             {kind === 'trimestre' || kind === 'ano' ? (
               <p data-testid="eating-low-count" style={{ margin: '10px 0 0', fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-3)' }}>
                 {low.length > 0
-                  ? `Em ${low.length} ${plural(low.length, 'dia de treino', 'dias de treino')} sobrou pouca energia (abaixo de 30) — vê-os semana a semana no Mês.`
+                  ? `Em ${low.length} ${plural(low.length, 'dia de treino', 'dias de treino')} sobrou pouca energia (abaixo de 30). Vê-os semana a semana no Mês.`
                   : 'Nenhum dia de treino ficou abaixo de 30.'}
               </p>
             ) : ea.nDays > 0 && (
@@ -181,7 +181,7 @@ export default function EatingForTraining({ view, onViewDay }) {
                         key={d.date}
                         type="button"
                         onClick={() => onViewDay?.(d.date)}
-                        aria-label={`${dayChip(d.date)}: ${fmtEa(d.ea)} kcal por kg de massa magra — ver o dia`}
+                        aria-label={`${dayChip(d.date)}: ${fmtEa(d.ea)} kcal por kg de massa magra, ver o dia`}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 'var(--tap)', padding: '0 12px',
                           borderRadius: 9999, background: 'var(--surface-raised)', border: '1px solid var(--border-glass)',

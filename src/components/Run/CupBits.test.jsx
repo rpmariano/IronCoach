@@ -35,7 +35,7 @@ describe('CupPrevisao', () => {
     render(<CupPrevisao label="36:40" />);
     const el = screen.getByTestId('cup-previsao');
     expect(el.textContent).toBe('previsão calculada: 36:40');
-    expect(el.getAttribute('title')).toBe('Previsão calculada pelo teu treino — não fica gravada');
+    expect(el.getAttribute('title')).toBe('Previsão calculada pelo teu treino, não fica gravada');
     expect(el.querySelector('.sr-only').textContent).toBe('previsão calculada: ');
     expect(el.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
   });

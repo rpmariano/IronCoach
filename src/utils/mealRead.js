@@ -55,7 +55,7 @@ export function reviewedItemsPayload(items) {
 
 /** O que impede gravar os alimentos revistos, ou null: lista vazia, ou gramas fora de 0 < g ≤ 5000. */
 export function reviewedItemsProblem(items) {
-  if (!items?.length) return 'A refeição tem de ter pelo menos um alimento — volta a ler as fotos ou escreve-os.';
+  if (!items?.length) return 'A refeição tem de ter pelo menos um alimento. Volta a ler as fotos ou escreve-os.';
   const bad = items.find((it) => {
     const g = gramsValue(it.quantity_grams);
     return g == null || g > MAX_ITEM_GRAMS;

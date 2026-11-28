@@ -37,10 +37,10 @@ export const DIETARY_RESTRICTIONS = [
   {
     key: 'vegano',
     label: 'Vegano',
-    description: 'Sem qualquer produto de origem animal — nem ovos nem lacticínios.',
+    description: 'Sem qualquer produto de origem animal, nem ovos nem lacticínios.',
     substitutes: ['tofu', 'tempeh', 'seitan', 'proteína de ervilha ou arroz', 'soja texturizada', 'leguminosas com cereais'],
     criticalNutrients: [
-      'B12: suplementação obrigatória — 250 µg/dia ou 2000 µg/semana. Não é opcional nem substituível por alimentos.',
+      'B12: suplementação obrigatória: 250 µg/dia ou 2000 µg/semana. Não é opcional nem substituível por alimentos.',
       'Ferro: precisa de 1,8× o valor de um omnívoro. Com vitamina C à refeição, sem café/chá/cálcio à mesma hora.',
       'Proteína: +10-20% face ao alvo normal, pela menor digestibilidade e teor de leucina.',
       'Creatina 3-5 g/dia e ómega-3 de microalgas.',
@@ -49,7 +49,7 @@ export const DIETARY_RESTRICTIONS = [
   {
     key: 'sem_lactose',
     label: 'Sem lactose',
-    description: 'Intolerância à lactose — evita leite e derivados frescos.',
+    description: 'Intolerância à lactose: evita leite e derivados frescos.',
     substitutes: ['produtos sem lactose', 'queijos curados (<0,1 g)', 'bebidas vegetais enriquecidas', 'whey isolate', 'proteína vegetal'],
     criticalNutrients: [
       'Cálcio e vitamina D: as bebidas vegetais só os fornecem se forem enriquecidas.',
@@ -58,7 +58,7 @@ export const DIETARY_RESTRICTIONS = [
   {
     key: 'sem_gluten',
     label: 'Sem glúten',
-    description: 'Celíaco ou sensível ao glúten — evita trigo, centeio e cevada.',
+    description: 'Celíaco ou sensível ao glúten: evita trigo, centeio e cevada.',
     substitutes: ['arroz', 'batata', 'batata-doce', 'tapioca', 'milho', 'quinoa', 'trigo sarraceno', 'aveia certificada'],
     criticalNutrients: [
       'Carga de hidratos: chegar a 10-12 g/kg é mais difícil sem exceder a fibra, porque muitos produtos sem glúten usam farinhas integrais e sementes. Priorizar arroz branco, tapioca e fécula de batata.',

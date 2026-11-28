@@ -43,7 +43,7 @@ export default function CarolQuestions({ meal, onAnswered, onLater }) {
   const intro = questions.length ? (
     <>
       {questions.length === 1 ? 'Antes de fechar as contas, uma pergunta.' : `Antes de fechar as contas, ${spellFem(questions.length)} perguntas.`}{' '}
-      Para já assumi o mais comum — {questions.length === 1 ? 'a resposta muda' : 'as respostas mudam'} até{' '}
+      Para já assumi o mais comum: {questions.length === 1 ? 'a resposta muda' : 'as respostas mudam'} até{' '}
       <b style={{ color: 'var(--coach)' }}>{questionsImpactText(questions)}</b>.
     </>
   ) : null;
@@ -54,7 +54,7 @@ export default function CarolQuestions({ meal, onAnswered, onLater }) {
       intro={intro}
       onSubmit={submit}
       onLater={onLater}
-      laterAriaLabel="Agora não — as perguntas ficam no cartão da refeição"
+      laterAriaLabel="Agora não, as perguntas ficam no cartão da refeição"
     />
   );
 }

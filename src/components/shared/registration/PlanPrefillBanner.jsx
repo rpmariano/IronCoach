@@ -14,11 +14,11 @@ import { CalendarCheck } from 'lucide-react';
 const TRAINING_LABELS = {
   region: 'Treino do plano',
   single: (day) => `Tens este treino marcado para ${day}.`,
-  multi: (day) => `Tens estes treinos marcados para ${day} — qual vais registar?`,
+  multi: (day) => `Tens estes treinos marcados para ${day}. Qual vais registar?`,
   use: 'Usar o plano',
   free: 'Treino livre',
   chosen: 'A usar o plano',
-  freeMode: (day, countsAs) => `Treino livre — conto-o como o treino do plano ${day === 'hoje' ? 'de hoje' : `de ${day}`}${countsAs ? ` («${countsAs}»)` : ''}.`,
+  freeMode: (day, countsAs) => `Treino livre: conto-o como o treino do plano ${day === 'hoje' ? 'de hoje' : `de ${day}`}${countsAs ? ` («${countsAs}»)` : ''}.`,
 };
 
 export default function PlanPrefillBanner({ items, describe, chosenId, onUse, onFree, onChange, mode = null, dayLabel = 'hoje', freeCountsAs = null, accent = 'var(--mod-ginasio-to)', labels = null }) {

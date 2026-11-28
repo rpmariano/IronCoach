@@ -10,7 +10,7 @@ describe('isNetworkAuthError / authErrorText', () => {
     expect(isNetworkAuthError(new TypeError('Failed to fetch'))).toBe(true);
     expect(isNetworkAuthError(new Error('Load failed'))).toBe(true);
     expect(authErrorText(new TypeError('Failed to fetch'))).toBe(AUTH_OFFLINE_TEXT);
-    expect(AUTH_OFFLINE_TEXT).toBe('Sem ligação à internet — verifica a rede e tenta de novo.');
+    expect(AUTH_OFFLINE_TEXT).toBe('Sem ligação à internet. Verifica a rede e tenta de novo.');
   });
   it('recusas do servidor não são rede: a mensagem passa', () => {
     const bad = named('AuthApiError', 'Invalid login credentials', 400);
@@ -33,7 +33,7 @@ describe('revisão do 0c1a88af', () => {
     expect(isServerDownAuthError(e503)).toBe(true);
     expect(isServerDownAuthError(named('AuthRetryableFetchError', 'Failed to fetch', 0))).toBe(false);
     expect(authErrorText(e503)).toBe(AUTH_SERVER_DOWN_TEXT);
-    expect(AUTH_SERVER_DOWN_TEXT).toBe('O servidor não está a responder — tenta daqui a pouco.');
+    expect(AUTH_SERVER_DOWN_TEXT).toBe('O servidor não está a responder. Tenta daqui a pouco.');
     expect(bootSessionState({ session: null, error: e503, storedSession: { refresh_token: 'rt' } })).toBe('offline');
   });
 });

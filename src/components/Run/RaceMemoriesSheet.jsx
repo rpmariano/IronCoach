@@ -133,7 +133,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Memórias — ${race?.name || 'a prova'}`}
+      aria-label={`Memórias: ${race?.name || 'a prova'}`}
       data-testid="race-memories-sheet"
       className="fixed inset-0 z-[80] flex flex-col fade-in"
       style={{ background: 'var(--bg-app)' }}
@@ -193,7 +193,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
           >
             {saveFailed?.final
               ? `${saveFailed.text} Troca a imagem e grava outra vez.`
-              : 'Não consegui guardar as memórias — podes tentar outra vez sem perder nada.'}
+              : 'Não consegui guardar as memórias. Podes tentar outra vez sem perder nada.'}
           </Warning>
         )}
 

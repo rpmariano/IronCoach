@@ -217,7 +217,7 @@ export default function CupClassificacao({ view }) {
           </div>
         )}
         <p className="m-0 text-[11px] mt-1.5" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
-          Só mostramos a tua linha e o total do teu clube — nunca nomes nem lugares de outros atletas.
+          Só mostramos a tua linha e o total do teu clube, nunca nomes nem lugares de outros atletas.
         </p>
       </GlassCard>
     </>

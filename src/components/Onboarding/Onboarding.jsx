@@ -364,7 +364,7 @@ export default function Onboarding({ reentry = false, onDone }) {
 
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
     if (objetivo) {
-      await addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title} — ${objetivo.description.toLowerCase()}.` });
+      await addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title}: ${objetivo.description.toLowerCase()}.` });
     }
     const km = parseNum(draft.weekly_km);
     const dias = parseNum(draft.days_per_week);

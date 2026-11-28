@@ -243,7 +243,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         Os km de cada par somam-se sozinhos a partir das corridas em que o
         escolheres. A vida útil mostrada já está ajustada ao teu peso
         {/* Vírgula decimal, como o resto da app (design-system: "72,4 kg"). */}
-        {weightKg ? ` (${fmtNumber(weightKg)} kg)` : ''} — um corredor mais pesado gasta
+        {weightKg ? ` (${fmtNumber(weightKg)} kg)` : ''}. Um corredor mais pesado gasta
         a entressola mais depressa.
       </p>
 
@@ -385,7 +385,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
               placeholder="Ex.: 700"
             />
             <p className="text-[11px] text-[var(--text-3)] leading-relaxed">
-              Valor de referência para um corredor de {REFERENCE_WEIGHT_KG} kg — a app
+              Valor de referência para um corredor de {REFERENCE_WEIGHT_KG} kg. A app
               ajusta-o ao teu peso. A Carol consegue estimá-lo a partir da marca e
               modelo; se não conhecer o par, escreve-o à mão.
             </p>
@@ -422,7 +422,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         title="Remover sapatilhas"
         message={
           deleteTarget
-            ? `Remover "${shoeLabel(deleteTarget)}" do armário? As corridas que fizeste com elas mantêm-se — apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
+            ? `Remover "${shoeLabel(deleteTarget)}" do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
             : ''
         }
       />
@@ -496,7 +496,7 @@ function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
             <p className="flex items-start gap-1.5 text-[11px] leading-relaxed" style={{ color: style.color }}>
               <AlertTriangle size={12} className="shrink-0 mt-px" />
               {wear.level === 'excedida'
-                ? `Já passaste a vida útil estimada em ${Math.abs(wear.remainingKm)} km. Correr com a entressola gasta aumenta o risco de lesão — está na hora de trocar.`
+                ? `Já passaste a vida útil estimada em ${Math.abs(wear.remainingKm)} km. Correr com a entressola gasta aumenta o risco de lesão. Está na hora de trocar.`
                 : `Faltam cerca de ${wear.remainingKm} km para o fim da vida útil. Começa a pensar no par seguinte.`}
             </p>
           )}

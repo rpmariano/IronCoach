@@ -472,7 +472,7 @@ describe('OverviewDashboard — Nutrição: "X de N dias" com o objetivo de cada
     const n = pilar('Nutrição');
     expect(within(n).getByText('Ainda é cedo')).toBeInTheDocument();
     expect(n.textContent).not.toMatch(/%/);
-    expect(n.textContent).toMatch(/2 dias registados — poucos para conclusões/);
+    expect(n.textContent).toMatch(/2 dias registados, poucos para conclusões/);
   });
 
   it('EA com a origem da massa magra, vírgula decimal e só em dias com refeições', () => {

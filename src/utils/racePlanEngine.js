@@ -530,7 +530,7 @@ export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], today
     // rácio 80/20"/"respeita a semana de descarga" presumem um histórico
     // que não existe — ela não pode avaliar (nem recomendar manter) algo
     // que nunca começou a medir. Ver bug relatado 2026-08-30.
-    carolOverviewText = `Estás ${naFase}, semana ${currentWeek} de ${totalWeeks}, e ainda não tenho nenhuma corrida tua registada nesta fase${isCompressed ? ' — o ciclo ficou comprimido, porque a prova entrou com menos tempo do que o ciclo completo pede' : ''}. Regista os treinos, para eu poder acompanhar como estás a evoluir.`;
+    carolOverviewText = `Estás ${naFase}, semana ${currentWeek} de ${totalWeeks}, e ainda não tenho nenhuma corrida tua registada nesta fase${isCompressed ? ': o ciclo ficou comprimido, porque a prova entrou com menos tempo do que o ciclo completo pede' : ''}. Regista os treinos, para eu poder acompanhar como estás a evoluir.`;
   }
 
   return {

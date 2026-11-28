@@ -59,7 +59,7 @@ export async function listCompetitions() {
  *  'encerrada' passa sempre por closeEdition — não entra aqui. */
 export async function setEditionStatus(editionId, status) {
   if (status !== 'por_anunciar' && status !== 'aberta') {
-    return bad({ message: 'Estado inválido — usa closeEdition() para encerrar.' });
+    return bad({ message: 'Estado inválido. Usa closeEdition() para encerrar.' });
   }
   const { data, error } = await supabase.from('cup_editions').update({ status }).eq('id', editionId).select().single();
   if (error) return bad(error);

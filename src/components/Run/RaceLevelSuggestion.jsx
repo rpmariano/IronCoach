@@ -139,7 +139,7 @@ export default function RaceLevelSuggestion({
     return (
       <Warning tone="danger" title="Preparação insuficiente (cálculo)" icon={<AlertOctagon size={14} />} className="mt-1.5">
         Pelos teus últimos treinos ({evidence || 'sem registo suficiente'}), a tua preparação
-        está abaixo do que esta prova exige — mesmo para o nível Iniciante. Considera reduzir o
+        está abaixo do que esta prova exige, mesmo para o nível Iniciante. Considera reduzir o
         objetivo, mudar a prioridade da prova para Secundária/Treino, ou dar mais tempo à
         preparação antes de escolheres um nível aqui.
         <span className="block mt-1.5 text-[11px]" style={{ color: 'var(--text-4)' }}>{NOTA_FORMULA}</span>
@@ -157,7 +157,7 @@ export default function RaceLevelSuggestion({
   const LEVEL_ORDER = ['sub_iniciante', 'iniciante', 'basico', 'medio', 'avancado'];
   const paceAbove = byKm && result.paceLevel && LEVEL_ORDER.indexOf(result.paceLevel) > LEVEL_ORDER.indexOf(result.level);
   const paceLine = paceAbove ? (
-    <span className="block mt-1.5" data-testid="level-pace-positive">O teu ritmo já é de {levelLabel(result.paceLevel)} — falta volume, não ritmo.</span>
+    <span className="block mt-1.5" data-testid="level-pace-positive">O teu ritmo já é de {levelLabel(result.paceLevel)}: falta volume, não ritmo.</span>
   ) : null;
   if (matchesDeclared) {
     return (
@@ -181,7 +181,7 @@ export default function RaceLevelSuggestion({
       }
     >
       Pelos teus últimos treinos ({evidence}), classificas-te como{' '}
-      <strong>{levelLabel(result.level)}</strong> para esta prova{byKm ? ' — é uma leitura do volume, não uma falha' : ''}.
+      <strong>{levelLabel(result.level)}</strong> para esta prova{byKm ? ': é uma leitura do volume, não uma falha' : ''}.
       {paceLine}
       <span className="block mt-1.5 text-[11px]" style={{ color: 'var(--text-4)' }}>{NOTA_FORMULA}</span>
     </Warning>

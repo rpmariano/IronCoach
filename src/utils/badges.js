@@ -512,7 +512,7 @@ function z2Mestre({ treinos }) {
     campo: 'details.hr_zones',
     campoLabel: 'as zonas de frequência cardíaca',
     dependeDe: 'Precisa das zonas de frequência cardíaca no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche os minutos por zona — o relógio dá-os no resumo do treino.',
+    comoResolver: 'Abre o registo da corrida e preenche os minutos por zona: o relógio dá-os no resumo do treino.',
     alvo: Z2_ALVO_PCT,
     unidade: 'pct',
     candidatas,
@@ -524,7 +524,7 @@ function z2Mestre({ treinos }) {
     fmtCentro: (pct) => String(Math.round(pct)),
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}`,
     semCandidatas: `ainda sem treinos de ${Z2_MINUTOS} minutos com zonas registadas`,
-    linhaDue: ({ medida }) => `${Math.round(medida)}% do treino em Z1-Z2 — o esforço fácil feito a sério.`,
+    linhaDue: ({ medida }) => `${Math.round(medida)}% do treino em Z1-Z2: o esforço fácil feito a sério.`,
   });
 }
 
@@ -585,7 +585,7 @@ function negativeSplit({ treinos }) {
     campo: 'details.splits',
     campoLabel: 'os parciais por quilómetro',
     dependeDe: 'Precisa dos parciais por quilómetro no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e acrescenta os parciais (distância e tempo de cada troço) — é o que o relógio chama voltas.',
+    comoResolver: 'Abre o registo da corrida e acrescenta os parciais (distância e tempo de cada troço): é o que o relógio chama voltas.',
     alvo: NEG_SPLIT_ALVO_PCT,
     unidade: 'pct',
     candidatas,
@@ -599,7 +599,7 @@ function negativeSplit({ treinos }) {
     fmtCentro: (pct) => `${Math.max(1, Math.round(pct))}%`,
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}%`,
     semCandidatas: `ainda sem corridas de ${NEG_SPLIT_KM} km com parciais registados`,
-    linhaDue: ({ medida }) => `Segunda metade ${round1(medida).toString().replace('.', ',')}% mais rápida do que a primeira — esforço bem gerido.`,
+    linhaDue: ({ medida }) => `Segunda metade ${round1(medida).toString().replace('.', ',')}% mais rápida do que a primeira: esforço bem gerido.`,
   });
 }
 
@@ -642,7 +642,7 @@ function cabraMontesa({ treinos }) {
     campo: 'details.elevation_gain_m',
     campoLabel: 'o desnível positivo',
     dependeDe: 'Precisa do D+ (ganho de altimetria) no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria) — vem no resumo do relógio.',
+    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria). Vem no resumo do relógio.',
     alvo: CABRA_ALVO_RACIO,
     unidade: 'metros',
     candidatas,
@@ -655,7 +655,7 @@ function cabraMontesa({ treinos }) {
     fmtCentro: (racio) => String(Math.round(racio)),
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}`,
     semCandidatas: `ainda sem treinos de ${CABRA_KM} km com D+ registado`,
-    linhaDue: ({ medida }) => `${Math.round(medida)} metros de subida por quilómetro — terreno de montanha.`,
+    linhaDue: ({ medida }) => `${Math.round(medida)} metros de subida por quilómetro: terreno de montanha.`,
   });
 }
 
@@ -770,7 +770,7 @@ function medidaDaProva({ treinos, raceEvents, today }) {
           ? `À medida da prova: sem alvo. ${nomeProva} não tem o desnível preenchido.`
           : 'À medida da prova: sem alvo. Ainda não há prova principal marcada.',
         linha: semDmais
-          ? `${nomeProva} ainda não tem o desnível preenchido — sem ele não há alvo a que apontar`
+          ? `${nomeProva} ainda não tem o desnível preenchido, sem ele não há alvo a que apontar`
           : 'sem prova principal marcada não há alvo: marca a prova do teu objetivo na Agenda',
         sessoes: [],
         indeterminadas: null,
@@ -784,7 +784,7 @@ function medidaDaProva({ treinos, raceEvents, today }) {
 
   return badgeDeMedida({
     ...comum,
-    rule: `Uma saída de ${MEDIDA_KM} km ou mais com o desnível por quilómetro que a tua prova principal exige — ${exigido} em ${nomeProva}.`,
+    rule: `Uma saída de ${MEDIDA_KM} km ou mais com o desnível por quilómetro que a tua prova principal exige: ${exigido} em ${nomeProva}.`,
     alvo: 100,
     candidatas,
     medir: (run) => {
@@ -795,7 +795,7 @@ function medidaDaProva({ treinos, raceEvents, today }) {
     fmtCentro: (pct) => `${Math.round(pct)}%`,
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}%`,
     semCandidatas: `ainda sem saídas de ${MEDIDA_KM} km com D+ registado`,
-    linhaDue: ({ run }) => `${Math.round(racioDaCorrida(run) || 0)} metros de subida por quilómetro — o terreno que ${nomeProva} exige (${exigido}).`,
+    linhaDue: ({ run }) => `${Math.round(racioDaCorrida(run) || 0)} metros de subida por quilómetro: o terreno que ${nomeProva} exige (${exigido}).`,
   });
 }
 
@@ -894,7 +894,7 @@ function badgeDeNiveis({
         awardedOn: atingido.awardedOn,
         linha: seguinte
           ? `${atingido.nivel.label} · faltam ${escreveFalta(falta(seguinte.limiar))} para ${seguinte.nivel.label.toLowerCase()}`
-          : `${atingido.nivel.label} — o degrau mais alto`,
+          : `${atingido.nivel.label}, o degrau mais alto`,
         detalhe: `${fmtValor(totalAtual)} ${tituloDe}`,
       }),
       due,
@@ -1056,7 +1056,7 @@ function badgeDeEncaixes({
         centroAria: `${name}: ganho, ${juntar(encaixes.map((e) => e.label))}`,
         count: 1,
         awardedOn: ultimoDia,
-        linha: `${juntar(encaixes.map((e) => e.label))} — completo a ${formatDatePTShort(ultimoDia)}`,
+        linha: `${juntar(encaixes.map((e) => e.label))}: completo a ${formatDatePTShort(ultimoDia)}`,
         detalhe: juntar(encaixes.map((e) => e.label)),
       }),
       due: duePorCheio || [{
@@ -1149,14 +1149,14 @@ function coruja({ treinos }) {
   return badgeDeNiveis({
     key: 'coruja',
     name: 'Coruja',
-    rule: `Treinos começados às ${CORUJA_NOITE}:00 ou mais tarde, ou antes das 0${CORUJA_MADRUGADA}:00 — 5 para bronze, 15 para prata, 30 para ouro.`,
+    rule: `Treinos começados às ${CORUJA_NOITE}:00 ou mais tarde, ou antes das 0${CORUJA_MADRUGADA}:00: 5 para bronze, 15 para prata, 30 para ouro.`,
     familia: 'amuletos',
     cor: 'neutro',
     glifo: 'moon',
     campo: 'start_time',
     campoLabel: 'a hora de início',
     dependeDe: 'Precisa da hora de início no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche a hora a que começaste — é o campo ao lado da data.',
+    comoResolver: 'Abre o registo da corrida e preenche a hora a que começaste: é o campo ao lado da data.',
     unidade: 'count',
     limiares: CORUJA_LIMIARES,
     passos,
@@ -1166,7 +1166,7 @@ function coruja({ treinos }) {
     indeterminadas,
     semNada: 'ainda sem treinos noturnos registados',
     tituloDe: 'à noite',
-    linhaDue: (g) => `${g.valor} ${plural(g.valor, 'treino noturno', 'treinos noturnos')} — ${g.nivel.label.toLowerCase()} da Coruja.`,
+    linhaDue: (g) => `${g.valor} ${plural(g.valor, 'treino noturno', 'treinos noturnos')}: ${g.nivel.label.toLowerCase()} da Coruja.`,
   });
 }
 
@@ -1209,20 +1209,20 @@ function escalada({ treinos }) {
 
   const sessoes = newestFirst([
     ...comDmais.map(({ run, dmais }) => sessaoDaCorrida(run, { status: 'conta', meta: `${fmtMetros(dmais)} de D+`, porque: 'Somou ao acumulado.' })),
-    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: run?.distance_km ? fmtKmLinha(num(run.distance_km)) : null, porque: 'Sem D+ no registo — não somou.' })),
+    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: run?.distance_km ? fmtKmLinha(num(run.distance_km)) : null, porque: 'Sem D+ no registo, não somou.' })),
   ]);
 
   return badgeDeNiveis({
     key: 'escalada',
     name: 'A Escalada',
-    rule: 'Metros de subida acumulados em treino — 10 000 para bronze, 25 000 para prata, 50 000 para ouro.',
+    rule: 'Metros de subida acumulados em treino: 10 000 para bronze, 25 000 para prata, 50 000 para ouro.',
     familia: 'acumulacao',
     cor: 'run',
     glifo: 'peak',
     campo: 'details.elevation_gain_m',
     campoLabel: 'o desnível positivo',
     dependeDe: 'Precisa do D+ (ganho de altimetria) no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria) — vem no resumo do relógio.',
+    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria). Vem no resumo do relógio.',
     unidade: 'metros',
     limiares: ESCALADA_LIMIARES,
     passos,
@@ -1233,7 +1233,7 @@ function escalada({ treinos }) {
     semNada: 'ainda sem corridas com D+ registado',
     tituloDe: 'de subida acumulada',
     centroCompara: false,
-    linhaDue: (g) => `${fmtMetros(g.valor)} de subida acumulada — ${g.nivel.label.toLowerCase()} d'A Escalada.`,
+    linhaDue: (g) => `${fmtMetros(g.valor)} de subida acumulada: ${g.nivel.label.toLowerCase()} d'A Escalada.`,
   });
 }
 
@@ -1332,20 +1332,20 @@ function semana100({ semanas }) {
     raceId: null,
     awardedOn: addDays(s.domingo, 1),
     title: 'Semana 100%',
-    line: `A ${labelSemana(s.segunda)} inteira como estava combinada — índice de execução 100.`,
+    line: `A ${labelSemana(s.segunda)} inteira como estava combinada: índice de execução 100.`,
   }));
 
   const comum = {
     key: 'semana_100',
     name: 'Semana 100%',
-    rule: 'Uma semana fechada com pelo menos um treino e tudo o que o plano pedia cumprido — índice de execução 100.',
+    rule: 'Uma semana fechada com pelo menos um treino e tudo o que o plano pedia cumprido: índice de execução 100.',
     familia: 'disciplina',
     cor: 'ok',
     glifo: 'check',
     campo: 'coach_plan_items',
     campoLabel: 'um plano para a semana',
     dependeDe: 'Precisa de um plano de treino da Carol para a semana.',
-    comoResolver: 'Pede um plano à Carol no Chat — sem plano não há o que cumprir, e este badge não tem como se ganhar.',
+    comoResolver: 'Pede um plano à Carol no Chat. Sem plano não há o que cumprir, e este badge não tem como se ganhar.',
     unidade: 'pct',
     sessoes,
     // Não há indeterminadas aqui: ou houve plano, ou não houve.
@@ -1458,7 +1458,7 @@ function descansoCumprido({ semanas }) {
     campo: 'coach_plan_items',
     campoLabel: 'dias de descanso no plano',
     dependeDe: 'Precisa de dias de descanso prescritos no plano da semana.',
-    comoResolver: 'Pede um plano à Carol no Chat — os dias de descanso vêm nele, e é sobre eles que este badge se ganha.',
+    comoResolver: 'Pede um plano à Carol no Chat. Os dias de descanso vêm nele, e é sobre eles que este badge se ganha.',
     unidade: 'count',
     sessoes,
     indeterminadas: null,
@@ -1764,7 +1764,7 @@ function cadenciaCorrigida({ treinos, profile, today }) {
         porque: conta
           ? 'Cadência de volta ao esperado para o ritmo desta semana.'
           : (s.baixa
-            ? 'Cadência abaixo do esperado — é o ponto de partida deste badge.'
+            ? 'Cadência abaixo do esperado: é o ponto de partida deste badge.'
             : 'Não fez parte de uma sequência de três semanas corrigidas.'),
       });
     }),
@@ -1792,26 +1792,26 @@ function cadenciaCorrigida({ treinos, profile, today }) {
       title: 'Cadência corrigida',
       // O que o atleta lê. Fala de carga articular (confiança ALTA) e NUNCA
       // de prevenção de lesão (confiança MÉDIA, doutrina #3.4).
-      line: `De ${fmtSpm(c.baixa.spm)} na ${labelSemana(c.baixa.segunda)} para ${fmtSpm(c.semanas[c.semanas.length - 1].spm)}: ${CAD_SEMANAS} semanas seguidas com a cadência de volta ao esperado para o teu ritmo — mais ${round1(ganho).toString().replace('.', ',')} spm face à régua, e menos carga absorvida no joelho a cada apoio.`,
+      line: `De ${fmtSpm(c.baixa.spm)} na ${labelSemana(c.baixa.segunda)} para ${fmtSpm(c.semanas[c.semanas.length - 1].spm)}: ${CAD_SEMANAS} semanas seguidas com a cadência de volta ao esperado para o teu ritmo, mais ${round1(ganho).toString().replace('.', ',')} spm face à régua, e menos carga absorvida no joelho a cada apoio.`,
     };
   });
 
   const comum = {
     key: 'cadencia_corrigida',
     name: 'Cadência corrigida',
-    rule: `Depois de um período com a cadência abaixo do esperado para o teu ritmo, ${CAD_SEMANAS} semanas seguidas com ela de volta ao esperado — em corridas contínuas em plano.`,
+    rule: `Depois de um período com a cadência abaixo do esperado para o teu ritmo, ${CAD_SEMANAS} semanas seguidas com ela de volta ao esperado, em corridas contínuas em plano.`,
     familia: 'desempenho',
     cor: 'run',
     glifo: 'steps',
     campo: 'details.cadence_spm',
     campoLabel: 'a cadência média',
-    dependeDe: 'Precisa da cadência média (spm) no registo da corrida — e da tua altura no Perfil, que é o que afina a régua à tua passada.',
-    comoResolver: 'Abre o registo da corrida e preenche a cadência média (spm) — vem no resumo do relógio. A altura preenche-se uma vez, no Perfil.',
+    dependeDe: 'Precisa da cadência média (spm) no registo da corrida, e da tua altura no Perfil, que é o que afina a régua à tua passada.',
+    comoResolver: 'Abre o registo da corrida e preenche a cadência média (spm). Vem no resumo do relógio. A altura preenche-se uma vez, no Perfil.',
     unidade: 'spm',
     sessoes,
     indeterminadas: blocoIndeterminadas(indeterminadas, {
       campoLabel: 'a cadência média',
-      comoResolver: 'Abre o registo da corrida e preenche a cadência média (spm) — vem no resumo do relógio.',
+      comoResolver: 'Abre o registo da corrida e preenche a cadência média (spm). Vem no resumo do relógio.',
     }),
   };
 
@@ -1859,9 +1859,9 @@ function cadenciaCorrigida({ treinos, profile, today }) {
      se que não há nada a corrigir, e fica-se por aí. */
   let linha = 'ainda sem corridas contínuas em plano com a cadência registada';
   if (baixa) {
-    linha = `a cadência anda abaixo do esperado para o teu ritmo — este badge ganha-se a recuperá-la, subindo 5-10% sobre a TUA cadência, ${CAD_SEMANAS} semanas seguidas`;
+    linha = `a cadência anda abaixo do esperado para o teu ritmo: este badge ganha-se a recuperá-la, subindo 5-10% sobre a TUA cadência, ${CAD_SEMANAS} semanas seguidas`;
   } else if (fechadas.length) {
-    linha = 'sem nenhuma fase de cadência baixa para o teu ritmo — não há nada a corrigir';
+    linha = 'sem nenhuma fase de cadência baixa para o teu ritmo, não há nada a corrigir';
   }
 
   return {
@@ -1926,7 +1926,7 @@ function recordePessoal({ completed }) {
     raceId: race.id ?? null,
     awardedOn: dayOf(race.date),
     title: 'Recorde pessoal',
-    line: `${formatDuration(outcome.officialSeconds)} em ${race.name || 'prova'} — o teu melhor tempo de sempre nesta distância.`,
+    line: `${formatDuration(outcome.officialSeconds)} em ${race.name || 'prova'}: o teu melhor tempo de sempre nesta distância.`,
   }));
 
   const comum = {
@@ -1939,12 +1939,12 @@ function recordePessoal({ completed }) {
     campo: 'details.official_time_seconds',
     campoLabel: 'o tempo oficial da prova',
     dependeDe: 'Precisa do tempo oficial da prova.',
-    comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma) — sem tempo não há recorde para comparar.',
+    comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma). Sem tempo não há recorde para comparar.',
     unidade: 'seconds',
     sessoes,
     indeterminadas: blocoIndeterminadas(semTempo, {
       campoLabel: 'o tempo oficial da prova',
-      comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma) — sem tempo não há recorde para comparar.',
+      comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma). Sem tempo não há recorde para comparar.',
     }),
   };
 
@@ -2089,20 +2089,20 @@ function quilometros({ treinos }) {
 
   const sessoes = newestFirst([
     ...comKm.map(({ run, km }) => sessaoDaCorrida(run, { status: 'conta', meta: fmtKmLinha(km), porque: 'Somou ao acumulado.' })),
-    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: null, porque: 'Sem distância no registo — não somou.' })),
+    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: null, porque: 'Sem distância no registo, não somou.' })),
   ]);
 
   return badgeDeNiveis({
     key: 'quilometros',
     name: 'Os Quilómetros',
-    rule: 'Quilómetros acumulados em treino — 500 para bronze, 1 250 para prata, 2 500 para ouro.',
+    rule: 'Quilómetros acumulados em treino: 500 para bronze, 1 250 para prata, 2 500 para ouro.',
     familia: 'acumulacao',
     cor: 'run',
     glifo: 'route',
     campo: 'distance_km',
     campoLabel: 'a distância',
     dependeDe: 'Precisa da distância no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche a distância — sem ela a corrida não soma para o acumulado.',
+    comoResolver: 'Abre o registo da corrida e preenche a distância. Sem ela a corrida não soma para o acumulado.',
     unidade: 'km',
     limiares: QUILOMETROS_LIMIARES,
     passos,
@@ -2114,7 +2114,7 @@ function quilometros({ treinos }) {
     tituloDe: 'de treino acumulado',
     // "850/1k" não cabe no anel; é o arco que diz quanto falta.
     centroCompara: false,
-    linhaDue: (g) => `${fmtKmTotal(g.valor)} de treino acumulado — ${g.nivel.label.toLowerCase()} d'Os Quilómetros.`,
+    linhaDue: (g) => `${fmtKmTotal(g.valor)} de treino acumulado: ${g.nivel.label.toLowerCase()} d'Os Quilómetros.`,
   });
 }
 
@@ -2156,7 +2156,7 @@ function distancias({ completed }) {
     campo: 'race_events.distance_km',
     campoLabel: 'a distância da prova',
     dependeDe: 'Precisa da distância da prova concluída.',
-    comoResolver: 'Abre o hub da prova e preenche a distância — sem ela não se sabe que encaixe a prova enche.',
+    comoResolver: 'Abre o hub da prova e preenche a distância. Sem ela não se sabe que encaixe a prova enche.',
     encaixes: DISTANCIAS_DE_PROVA,
     candidatas: completed,
     fazSessao: sessaoDaProva,
@@ -2175,7 +2175,7 @@ function distancias({ completed }) {
       valueUnit: 'km',
       raceId: race?.id ?? null,
       title: encaixe.primeira,
-      line: `${encaixe.label} — ${race?.name || 'a prova'}, a tua primeira prova nesta distância.`,
+      line: `${encaixe.label}: ${race?.name || 'a prova'}, a tua primeira prova nesta distância.`,
     }),
     linhaDue: () => '5, 10, 21,1 e 42,2 km: uma primeira vez em cada distância.',
   });
@@ -2237,7 +2237,7 @@ function niveis({ completed }) {
     const vdot = km && segundos ? calculateVDOT(km, segundos) : 0;
     if (!vdot) { indeterminadas.push({ entry, porque: 'Sem tempo oficial no registo.' }); continue; }
     if (vdot > VDOT_MAXIMO_PLAUSIVEL) {
-      indeterminadas.push({ entry, porque: `VDOT ${String(vdot).replace('.', ',')} — fora do plausível, não decide nada.` });
+      indeterminadas.push({ entry, porque: `VDOT ${String(vdot).replace('.', ',')}, fora do plausível, não decide nada.` });
       continue;
     }
     comVdot.push({ entry, vdot });
@@ -2269,14 +2269,14 @@ function niveis({ completed }) {
   return badgeDeNiveis({
     key: 'niveis',
     name: 'Os Níveis',
-    rule: 'A escala VDOT no teu melhor esforço de prova — 35 para bronze, 45 para prata, 55 para ouro.',
+    rule: 'A escala VDOT no teu melhor esforço de prova: 35 para bronze, 45 para prata, 55 para ouro.',
     familia: 'desempenho',
     cor: 'race',
     glifo: 'gauge',
     campo: 'details.official_time_seconds',
     campoLabel: 'o tempo oficial da prova',
     dependeDe: 'Precisa do tempo oficial da prova (e da distância) para calcular o VDOT.',
-    comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma) — sem tempo não há VDOT.',
+    comoResolver: 'Abre o hub da prova e regista o tempo oficial (ou lê o diploma). Sem tempo não há VDOT.',
     unidade: 'vdot',
     limiares: NIVEIS_VDOT,
     passos,
@@ -2288,7 +2288,7 @@ function niveis({ completed }) {
     indeterminadas: indeterminadas.map(({ entry }) => entry),
     semNada: 'ainda sem provas com tempo oficial para calcular o VDOT',
     tituloDe: 'no teu melhor esforço de prova',
-    linhaDue: (g) => `${String(round1(g.valor)).replace('.', ',')} de VDOT — ${g.nivel.label.toLowerCase()} d'Os Níveis.`,
+    linhaDue: (g) => `${String(round1(g.valor)).replace('.', ',')} de VDOT: ${g.nivel.label.toLowerCase()} d'Os Níveis.`,
   });
 }
 
@@ -2348,7 +2348,7 @@ function superacao({ completed }) {
     raceId: race.id ?? null,
     awardedOn: dayOf(race.date),
     title: 'Objetivo batido',
-    line: `${formatDuration(outcome.officialSeconds)} para um objetivo de ${formatDuration(outcome.targetSeconds)} — ${race.name || 'a prova'}.`,
+    line: `${formatDuration(outcome.officialSeconds)} para um objetivo de ${formatDuration(outcome.targetSeconds)}: ${race.name || 'a prova'}.`,
   }));
 
   const comum = {
@@ -2361,12 +2361,12 @@ function superacao({ completed }) {
     campo: 'target_time_seconds',
     campoLabel: 'o objetivo de tempo da prova',
     dependeDe: 'Precisa do objetivo de tempo marcado na prova e do tempo oficial dela.',
-    comoResolver: 'Abre o hub da prova, marca o objetivo de tempo antes de correres e regista o tempo oficial depois — sem os dois não há objetivo para bater.',
+    comoResolver: 'Abre o hub da prova, marca o objetivo de tempo antes de correres e regista o tempo oficial depois. Sem os dois não há objetivo para bater.',
     unidade: 'seconds',
     sessoes,
     indeterminadas: blocoIndeterminadas(porJulgar, {
       campoLabel: 'o objetivo de tempo da prova',
-      comoResolver: 'Abre o hub da prova, marca o objetivo de tempo antes de correres e regista o tempo oficial depois — sem os dois não há objetivo para bater.',
+      comoResolver: 'Abre o hub da prova, marca o objetivo de tempo antes de correres e regista o tempo oficial depois. Sem os dois não há objetivo para bater.',
     }),
   };
 
@@ -2462,7 +2462,7 @@ function terreno({ completed }) {
     glifo: 'map',
     campo: 'race_type',
     campoLabel: 'o terreno da prova',
-    dependeDe: 'Precisa do terreno da prova — que qualquer prova já tem: trail, ou estrada em tudo o resto.',
+    dependeDe: 'Precisa do terreno da prova, que qualquer prova já tem: trail, ou estrada em tudo o resto.',
     comoResolver: 'Nada a resolver: uma prova sem terreno marcado conta como estrada, que é o que era.',
     encaixes,
     candidatas: completed,
@@ -2481,8 +2481,8 @@ function terreno({ completed }) {
       raceId: race?.id ?? null,
       title: encaixe.marco === 1 ? `Primeira ${encaixe.terreno.em}` : `${encaixe.marco} provas ${encaixe.terreno.em}`,
       line: encaixe.marco === 1
-        ? `${race?.name || 'A prova'} — a tua primeira prova ${encaixe.terreno.em}.`
-        : `${race?.name || 'A prova'} — a tua ${encaixe.marco}.ª prova ${encaixe.terreno.em}.`,
+        ? `${race?.name || 'A prova'}: a tua primeira prova ${encaixe.terreno.em}.`
+        : `${race?.name || 'A prova'}: a tua ${encaixe.marco}.ª prova ${encaixe.terreno.em}.`,
     }),
     linhaDue: () => 'A primeira e a quinta, em estrada e em trail.',
   });
@@ -2533,21 +2533,21 @@ function sequencia({ completed, raceEvents, runs, today }) {
   const sessoes = newestFirst(passadas.map((race) => {
     const entry = entryDaProva.get(race.id);
     return entry
-      ? sessaoDaProva(entry, { status: 'conta', porque: 'Corrida registada — a série continuou.' })
-      : sessaoDaProva({ race, outcome: null }, { status: 'falhou', porque: 'Passou sem a corrida registada — quebrou a série.' });
+      ? sessaoDaProva(entry, { status: 'conta', porque: 'Corrida registada, a série continuou.' })
+      : sessaoDaProva({ race, outcome: null }, { status: 'falhou', porque: 'Passou sem a corrida registada, quebrou a série.' });
   }));
 
   return badgeDeNiveis({
     key: 'sequencia',
     name: 'A Sequência',
-    rule: 'A maior série de provas seguidas com a corrida registada — 3 para bronze, 5 para prata, 8 para ouro.',
+    rule: 'A maior série de provas seguidas com a corrida registada: 3 para bronze, 5 para prata, 8 para ouro.',
     familia: 'disciplina',
     cor: 'ok',
     glifo: 'link',
     campo: 'race_events.status',
     campoLabel: 'a corrida ligada à prova',
     dependeDe: 'Precisa da prova marcada como concluída e da corrida registada nela.',
-    comoResolver: 'Abre o hub da prova e regista a corrida — uma prova que passa sem registo quebra a série.',
+    comoResolver: 'Abre o hub da prova e regista a corrida. Uma prova que passa sem registo quebra a série.',
     unidade: 'count',
     limiares: SEQUENCIA_LIMIARES,
     passos,
@@ -2558,7 +2558,7 @@ function sequencia({ completed, raceEvents, runs, today }) {
     indeterminadas: [],
     semNada: 'ainda sem provas seguidas com a corrida registada',
     tituloDe: 'seguidas com a corrida registada',
-    linhaDue: (g) => `${g.valor} provas seguidas com a corrida registada — ${g.nivel.label.toLowerCase()} d'A Sequência.`,
+    linhaDue: (g) => `${g.valor} provas seguidas com a corrida registada: ${g.nivel.label.toLowerCase()} d'A Sequência.`,
   });
 }
 
@@ -2657,7 +2657,7 @@ function melhorPasso({ runs, today }) {
       continue;
     }
     if (!melhor) {
-      indeterminadas.push({ run, porque: `${formatPace(bruta.pace)}/km — fora do plausível, não decide nada.` });
+      indeterminadas.push({ run, porque: `${formatPace(bruta.pace)}/km, fora do plausível, não decide nada.` });
       continue;
     }
     medidas.push({ run, pace: melhor.pace, source: melhor.source });
@@ -2693,14 +2693,14 @@ function melhorPasso({ runs, today }) {
   return badgeDeNiveis({
     key: 'melhor_passo',
     name: 'O Passo',
-    rule: 'O teu passo mais rápido de sempre, de prova ou de treino — 6:00/km para bronze, 5:00/km para prata, 4:15/km para ouro.',
+    rule: 'O teu passo mais rápido de sempre, de prova ou de treino: 6:00/km para bronze, 5:00/km para prata, 4:15/km para ouro.',
     familia: 'desempenho',
     cor: 'run',
     glifo: 'zap',
     campo: 'distance_km + duration_seconds',
     campoLabel: 'a distância e o tempo',
     dependeDe: 'Precisa de corridas (ou parciais) de 5, 10 ou 21 km com distância e tempo registados.',
-    comoResolver: 'Abre o registo da corrida e confirma a distância e a duração — sem as duas não há passo para medir.',
+    comoResolver: 'Abre o registo da corrida e confirma a distância e a duração. Sem as duas não há passo para medir.',
     unidade: 'seconds',
     limiares: PASSO_LIMIARES,
     passos,
@@ -2717,7 +2717,7 @@ function melhorPasso({ runs, today }) {
     indeterminadas: indeterminadas.map(({ run }) => run),
     semNada: 'ainda sem corridas de 5, 10 ou 21 km com distância e tempo',
     tituloDe: 'no teu esforço mais rápido de sempre',
-    linhaDue: (g) => `${formatPace(g.valor)}/km — ${g.nivel.label.toLowerCase()} d'O Passo.`,
+    linhaDue: (g) => `${formatPace(g.valor)}/km: ${g.nivel.label.toLowerCase()} d'O Passo.`,
   });
 }
 
@@ -2886,7 +2886,7 @@ const FAIXAS_DO_DIA = [
   { key: 'noite', label: 'noite', desde: 18, ate: 24 },
 ];
 
-const RESOLVER_HORA = 'Abre o registo da corrida e preenche a hora a que começaste — é o campo ao lado da data.';
+const RESOLVER_HORA = 'Abre o registo da corrida e preenche a hora a que começaste: é o campo ao lado da data.';
 
 function voltaAoRelogio({ treinos }) {
   return badgeDeEncaixes({
@@ -2910,7 +2910,7 @@ function voltaAoRelogio({ treinos }) {
     descreveEncaixe: (encaixe, run) => `${encaixe.label} · começou às ${horaMinutoDe(run.start_time)}`,
     porqueConta: (encaixe) => `A primeira corrida de ${encaixe.label}.`,
     semNada: 'ainda sem corridas com hora de início registada',
-    linhaDue: () => 'Madrugada, manhã, tarde e noite: o dia inteiro corrido, a horas diferentes. Não diz nada sobre como corres — diz que correste a todas as horas.',
+    linhaDue: () => 'Madrugada, manhã, tarde e noite: o dia inteiro corrido, a horas diferentes. Não diz nada sobre como corres, diz que correste a todas as horas.',
   });
 }
 
@@ -2953,7 +2953,7 @@ function quatroEstacoes({ treinos }) {
     glifo: 'leaf',
     campo: 'date',
     campoLabel: 'a data da corrida',
-    dependeDe: 'Precisa da data da corrida — que qualquer registo já tem.',
+    dependeDe: 'Precisa da data da corrida, que qualquer registo já tem.',
     comoResolver: SEM_FALTA_DE_DATA,
     encaixes: ESTACOES,
     candidatas: treinos,
@@ -3007,7 +3007,7 @@ function solsticio({ treinos }) {
     glifo: 'sun',
     campo: 'date',
     campoLabel: 'a data da corrida',
-    dependeDe: 'Precisa da data da corrida — que qualquer registo já tem.',
+    dependeDe: 'Precisa da data da corrida, que qualquer registo já tem.',
     comoResolver: SEM_FALTA_DE_DATA,
     encaixes: SOLSTICIOS,
     /* As candidatas filtram-se ANTES, e é preciso que assim seja: em
@@ -3111,7 +3111,7 @@ function relogioSuico({ treinos }) {
       meta: `começou às ${horaMinutoDe(run.start_time)}`,
       porque: chave === melhor?.chave
         ? `Na meia-hora das ${label}.`
-        : `Noutra meia-hora — a mais repetida é a das ${label}.`,
+        : `Noutra meia-hora. A mais repetida é a das ${label}.`,
     })),
     ...indeterminadas.map((run) => sessaoDaCorrida(run, {
       status: 'indeterminada',
@@ -3159,7 +3159,7 @@ function relogioSuico({ treinos }) {
         raceId: null,
         awardedOn: melhor.marco,
         title: 'Relógio suíço',
-        line: `${SUICO_ALVO} corridas começadas entre as ${label}. Isto não é treino nenhum — é hábito.`,
+        line: `${SUICO_ALVO} corridas começadas entre as ${label}. Isto não é treino nenhum, é hábito.`,
       }],
     };
   }
@@ -3210,7 +3210,7 @@ function anos({ treinos, profile }) {
     campo: 'birth_date',
     campoLabel: 'a data de nascimento',
     dependeDe: 'Precisa da tua data de nascimento no Perfil.',
-    comoResolver: 'Preenche a data de nascimento no Perfil — é a mesma que dá as zonas de frequência cardíaca.',
+    comoResolver: 'Preenche a data de nascimento no Perfil: é a mesma que dá as zonas de frequência cardíaca.',
     unidade: 'anos',
     sessoes: [],
     indeterminadas: null,
@@ -3224,7 +3224,7 @@ function anos({ treinos, profile }) {
         ring: 0,
         centro: '—',
         centroAria: 'Anos: sem data de nascimento no Perfil não há dia a assinalar.',
-        linha: 'sem data de nascimento no Perfil não há dia a assinalar — preenche-a e este passa a contar',
+        linha: 'sem data de nascimento no Perfil não há dia a assinalar. Preenche-a e este passa a contar',
       }),
       due: [],
     };
@@ -3256,7 +3256,7 @@ function anos({ treinos, profile }) {
     raceId: null,
     awardedOn: dayOf(run.date),
     title: 'Anos',
-    line: `Correste no dia em que fizeste ${idadeEm(dayOf(run.date))} anos. Não conta para nada — conta para si mesmo.`,
+    line: `Correste no dia em que fizeste ${idadeEm(dayOf(run.date))} anos. Não conta para nada, conta para si mesmo.`,
   }));
 
   if (porAno.size) {
@@ -3289,7 +3289,7 @@ function anos({ treinos, profile }) {
       ring: 0,
       centro: '—',
       centroAria: 'Anos: por ganhar. Correr no dia do teu aniversário.',
-      linha: `ainda sem nenhuma corrida a ${formatDatePTShort(nascimento)} — o teu dia de anos`,
+      linha: `ainda sem nenhuma corrida a ${formatDatePTShort(nascimento)}, o teu dia de anos`,
     }),
     due: [],
   };
@@ -3373,7 +3373,7 @@ function numeroCerto({ treinos }) {
     raceId: null,
     awardedOn: dayOf(run.date),
     title: 'Número certo',
-    line: `${fmtKm3(km)}. Nem mais nem menos — coisa que não se consegue de propósito.`,
+    line: `${fmtKm3(km)}. Nem mais nem menos, coisa que não se consegue de propósito.`,
   }));
 
   if (certas.length) {

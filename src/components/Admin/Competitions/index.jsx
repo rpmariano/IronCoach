@@ -76,7 +76,7 @@ export default function CompetitionsTab() {
     return (
       <div className="card rounded-2xl p-6 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs space-y-2">
         <Trophy size={24} className="mx-auto opacity-50" />
-        <p>Competições por jornadas ainda não disponível — a migração da M1 não está aplicada nesta base de dados.</p>
+        <p>Competições por jornadas ainda não disponível: a migração da M1 não está aplicada nesta base de dados.</p>
       </div>
     );
   }

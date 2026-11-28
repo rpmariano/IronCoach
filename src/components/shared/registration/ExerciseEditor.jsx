@@ -130,7 +130,7 @@ function RepUnitToggle({ ex, onExercise, name }) {
   return (
     <div className="flex items-center justify-between gap-2" data-testid="rep-unit-toggle">
       <span className="text-[11px] text-[var(--text-3)]">Contar em</span>
-      <div role="group" aria-label={`Unidade das séries — ${name}`} className="flex rounded-xl border p-0.5" style={{ borderColor: 'var(--border-glass)' }}>
+      <div role="group" aria-label={`Unidade das séries, ${name}`} className="flex rounded-xl border p-0.5" style={{ borderColor: 'var(--border-glass)' }}>
         {opt('reps', 'Reps')}
         {opt('s', 'Segundos')}
       </div>
@@ -210,41 +210,41 @@ function StrengthSets({ ex, last, onExercise }) {
               {seconds ? (
                 <Stepper
                   text="Segundos"
-                  inputLabel={`Segundos da série ${idx + 1} — ${name}`}
+                  inputLabel={`Segundos da série ${idx + 1}, ${name}`}
                   value={s.reps}
                   placeholder={ph(sug?.reps, 's')}
                   step={SECONDS_STEP}
                   inputMode="numeric"
                   onType={(v) => patchSet(s.key, { reps: v })}
                   onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
-                  minusLabel={`Menos ${SECONDS_STEP} segundos da série ${idx + 1} — ${name}`}
-                  plusLabel={`Mais ${SECONDS_STEP} segundos da série ${idx + 1} — ${name}`}
+                  minusLabel={`Menos ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
+                  plusLabel={`Mais ${SECONDS_STEP} segundos da série ${idx + 1}, ${name}`}
                 />
               ) : (
                 <Stepper
                   text="Repetições"
-                  inputLabel={`Repetições da série ${idx + 1} — ${name}`}
+                  inputLabel={`Repetições da série ${idx + 1}, ${name}`}
                   value={s.reps}
                   placeholder={ph(sug?.reps, 'Reps')}
                   step={REPS_STEP}
                   inputMode="numeric"
                   onType={(v) => patchSet(s.key, { reps: v })}
                   onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'reps', d, last))}
-                  minusLabel={`Menos 1 repetição da série ${idx + 1} — ${name}`}
-                  plusLabel={`Mais 1 repetição da série ${idx + 1} — ${name}`}
+                  minusLabel={`Menos 1 repetição da série ${idx + 1}, ${name}`}
+                  plusLabel={`Mais 1 repetição da série ${idx + 1}, ${name}`}
                 />
               )}
               <Stepper
                 text="Peso (kg)"
-                inputLabel={`Peso da série ${idx + 1} (kg) — ${name}`}
+                inputLabel={`Peso da série ${idx + 1} (kg), ${name}`}
                 value={s.weight}
                 placeholder={ph(sug?.weight, 'kg')}
                 step={WEIGHT_STEP}
                 inputMode="decimal"
                 onType={(v) => patchSet(s.key, { weight: v })}
                 onNudge={(d) => onExercise(nudgeSet(ex, s.key, 'weight', d, last))}
-                minusLabel={`Menos 2,5 kg da série ${idx + 1} — ${name}`}
-                plusLabel={`Mais 2,5 kg da série ${idx + 1} — ${name}`}
+                minusLabel={`Menos 2,5 kg da série ${idx + 1}, ${name}`}
+                plusLabel={`Mais 2,5 kg da série ${idx + 1}, ${name}`}
               />
             </div>
           </FieldBlock>
@@ -279,7 +279,7 @@ function CardioRow({ ex, onExercise }) {
               <FieldInput
                 type="number"
                 inputMode="decimal"
-                aria-label={`${text} — ${label(ex)}`}
+                aria-label={`${text}, ${label(ex)}`}
                 value={s[keyOf[f]]}
                 onChange={e => patch({ [keyOf[f]]: e.target.value })}
                 placeholder={target ? String(target) : ''}
@@ -459,7 +459,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                       />
                     )}
                   </Field>
-                  <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label={`Tipo de exercício — ${label(ex)}`}>
+                  <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label={`Tipo de exercício, ${label(ex)}`}>
                     {[['forca', 'Força'], ['cardio', 'Cardio']].map(([k, text]) => (
                       <Chip
                         key={k}
@@ -492,7 +492,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                       {(id) => (
                         <FieldTextarea
                           id={id}
-                          aria-label={`Afinação da máquina — ${label(ex)}`}
+                          aria-label={`Afinação da máquina, ${label(ex)}`}
                           // Mostra a do Armário até ele escrever outra (decisão 10): aparece da próxima vez.
                           value={ex.machineSettings ?? last?.machine_settings ?? ''}
                           maxLength={120}
@@ -506,7 +506,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     {(id) => (
                       <FieldTextarea
                         id={id}
-                        aria-label={`Objetivo — ${label(ex)}`}
+                        aria-label={`Objetivo, ${label(ex)}`}
                         value={ex.goal || ''}
                         maxLength={200}
                         onChange={e => replace(ex.key, { ...ex, goal: e.target.value })}
@@ -517,7 +517,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                   {/* Decisão 9: o objetivo mensurável a Carol confere pelos números;
                       o qualitativo ("descida em 3 s") confirma-o ele, com um toque. */}
                   {(ex.goal || '').trim() && !isMeasurableGoal(ex.goal) && (
-                    <div role="group" aria-label={`Objetivo cumprido? — ${label(ex)}`} className="flex items-center gap-2">
+                    <div role="group" aria-label={`Objetivo cumprido (${label(ex)})?`} className="flex items-center gap-2">
                       <span className="flex-1 min-w-0 text-[12px] text-[var(--text-2)]">Cumpriste o objetivo?</span>
                       {[[true, 'Sim'], [false, 'Não']].map(([value, text]) => (
                         <button

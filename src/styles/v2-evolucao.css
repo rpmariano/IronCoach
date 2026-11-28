@@ -108,3 +108,6 @@
 @media (prefers-reduced-motion: reduce) {
   .v2-evo-body .fade-in { animation: none !important; }
 }
+
+/* A nota de um separador que mostra outro tipo de período que não o partilhado (2.ª crítica). */
+.v2-evo-note { flex: 1 0 100%; margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }

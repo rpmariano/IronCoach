@@ -306,7 +306,7 @@ function OfflineBootScreen({ onRetry, retrying = false, reason = 'network' }) {
         </p>
         <p className="text-[13px] leading-relaxed max-w-[280px]" style={{ color: 'var(--text-2)' }}>
           {server
-            ? 'A tua sessão está guardada. Tenta daqui a pouco — eu também volto a tentar.'
+            ? 'A tua sessão está guardada. Tenta daqui a pouco, eu também volto a tentar.'
             : slow
               ? 'A tua sessão está guardada. Continuo a tentar e entro assim que a rede responder.'
               : 'A tua sessão está guardada. Entro assim que a rede voltar.'}

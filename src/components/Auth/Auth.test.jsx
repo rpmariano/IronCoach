@@ -23,7 +23,7 @@ describe('Auth — erros de rede', () => {
     mocks.signIn.mockResolvedValue({ data: null, error: Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError', status: 0 }) });
     render(<Auth />);
     submit();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sem ligação à internet — verifica a rede e tenta de novo.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem ligação à internet. Verifica a rede e tenta de novo.');
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
   });
 

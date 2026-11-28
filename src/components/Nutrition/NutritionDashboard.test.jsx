@@ -97,7 +97,7 @@ describe('NutritionDashboard — Semana (mock-up "Semana · esta semana")', () =
     expect(s).toHaveTextContent('28 set – 4 out · em curso');
     expect(within(s).getByRole('button', { name: 'Semana seguinte' })).toBeDisabled();
     expect(within(s).getByTestId('verdict-line')).toHaveTextContent(
-      'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo — só 2 de 6 dias lá chegaram.',
+      'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo, só 2 de 6 dias lá chegaram.',
     );
     expect(within(s).getByTestId('summary-columns')).toHaveTextContent('Média por dia · 6 de 6 dias com registo completo (28 set – 3 out)');
     // Hoje (1 240 kcal até agora) não entra: a média é a dos 6 dias fechados.
@@ -194,7 +194,7 @@ describe('NutritionDashboard — Semana a começar (mock-up "Semana · segunda-f
     expect(within(summary()).getAllByText('ainda sem dias fechados')).toHaveLength(5);
     const early = screen.getByTestId('early-a-comecar');
     expect(within(early).getByRole('heading', { name: 'A semana começou hoje' })).toBeInTheDocument();
-    expect(early).toHaveTextContent('Os dias contam quando acabarem — hoje já vais em 640 kcal.');
+    expect(early).toHaveTextContent('Os dias contam quando acabarem. Hoje já vais em 640 kcal.');
     expect(within(early).getByTestId('early-previous-summary')).toHaveTextContent(
       /^Semana passada \(28 set – 4 out\): 2 1\d\d kcal\/dia · calorias e proteína no objetivo em \d de 7 dias$/,
     );
@@ -225,7 +225,7 @@ describe('NutritionDashboard — Mês (mock-ups "setembro, fechado" e "outubro, 
     expect(within(summary()).getByTestId('period-title')).toHaveTextContent('setembro 2026');
     // O 1.º registo é a 21 set: "desde", e o 1.º mês (agosto não tem registos).
     expect(summary()).toHaveTextContent('desde 21 set · 10 de 10 dias com registo');
-    expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent('Primeiro mês com registos — ainda não há outro para comparar.');
+    expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent('Primeiro mês com registos. Ainda não há outro para comparar.');
     expect(within(summary()).getByRole('button', { name: 'Voltar a este mês' })).toBeInTheDocument();
     const map = screen.getByTestId('nutrition-month-heatmap');
     expect(within(map).getByRole('heading', { name: 'Calorias no mês' })).toBeInTheDocument();
@@ -267,11 +267,11 @@ describe('NutritionDashboard — Mês (mock-ups "setembro, fechado" e "outubro, 
     usePeriodStore.getState().setPeriod('nutricao', 'mes', 0);
     render(<NutritionDashboard />);
     expect(summary()).toHaveTextContent('em curso · 3 de 31 dias fechados');
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados em outubro — ainda é cedo para conclusões.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
     expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent(/setembro: 2 \d{3} kcal\/dia · calorias e proteína no objetivo em \d de 10 dias/);
-    expect(screen.getByTestId('min-data-note')).toHaveTextContent('Comer para treinar aparece a partir de 7 dias com refeições neste mês — em setembro há 10:');
+    expect(screen.getByTestId('min-data-note')).toHaveTextContent('Comer para treinar aparece a partir de 7 dias com refeições neste mês, em setembro há 10:');
     // Hoje no mapa: sem estado, abre o dia.
-    expect(screen.getByRole('button', { name: 'hoje, domingo, 4 de outubro, em curso — ver o dia' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'hoje, domingo, 4 de outubro, em curso, ver o dia' })).toBeInTheDocument();
     fireEvent.click(within(summary()).getByRole('button', { name: /Ver setembro/ }));
     expect(within(summary()).getByTestId('period-title')).toHaveTextContent('setembro 2026');
   });
@@ -290,7 +290,7 @@ describe('NutritionDashboard — Mês (mock-ups "setembro, fechado" e "outubro, 
     // Só os 2 completos na média: (2 400 + 900) / 2.
     expect(nameOf(row('Calorias'))).toMatch(/^Calorias: 1 650 /);
     // Água: de que dias fala o mínimo.
-    expect(within(row('Água')).getByText('1 dia com água — pouco para média')).toBeInTheDocument();
+    expect(within(row('Água')).getByText('1 dia com água, pouco para média')).toBeInTheDocument();
     // E sem a calha cinzenta vazia: a linha sem média não desenha barra.
     expect(within(row('Água')).queryByTestId('row-bar')).toBeNull();
   });
@@ -338,7 +338,7 @@ describe('NutritionDashboard — Trimestre (mock-ups "jul – set, fechado" e "o
     usePeriodStore.getState().setPeriod('nutricao', 'trimestre', -1);
     render(<NutritionDashboard />);
     expect(summary()).toHaveTextContent('desde 13 jul · 80 de 80 dias com registo');
-    expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent('Primeiro trimestre com registos — ainda não há outro para comparar.');
+    expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent('Primeiro trimestre com registos. Ainda não há outro para comparar.');
     expect(within(summary()).queryByTestId('delta-vs-previous')).not.toBeInTheDocument();
     const weeks = screen.getByTestId('nutrition-quarter-weeks');
     expect(weeks).toHaveTextContent('Primeiro trimestre');
@@ -372,14 +372,14 @@ describe('NutritionDashboard — Trimestre (mock-ups "jul – set, fechado" e "o
     expect(dias).toHaveLength(7);
     // O mais baixo é a quarta (2 000), não o sábado fraco (2 300 também, mas não conta) nem o domingo vazio.
     expect(wd).toHaveTextContent('2 000kcal às quartas, o dia mais baixo');
-    expect(nameOf(dias[5])).toMatch(/^sáb: 2 300 quilocalorias em média, só 2 registos — poucos para contar$/);
+    expect(nameOf(dias[5])).toMatch(/^sáb: 2 300 quilocalorias em média, só 2 registos, poucos para contar$/);
     expect(dias[5]).not.toBeDisabled();
     expect(dias[5]).toHaveTextContent('sáb2 de 4');
     expect(nameOf(dias[6])).toBe('dom: sem registo');
     expect(dias[6]).toBeDisabled();
     expect(within(wd).getByTestId('nutrition-quarter-weekdays-legend')).toHaveTextContent('Menos de 4 registos: não conta');
     fireEvent.click(dias[5]);
-    expect(within(wd).getByTestId('quarter-weekday-detail')).toHaveTextContent('Sábados · 2 300 kcal em média (2 sábados) — poucos para contar, preciso de 4');
+    expect(within(wd).getByTestId('quarter-weekday-detail')).toHaveTextContent('Sábados · 2 300 kcal em média (2 sábados), poucos para contar, preciso de 4');
   });
 
   it('"Ver semana" abre essa semana de calendário', () => {
@@ -393,14 +393,14 @@ describe('NutritionDashboard — Trimestre (mock-ups "jul – set, fechado" e "o
   it('trimestre em curso com 3 dias: cedo, sem padrão por dia da semana, sem comer para treinar', () => {
     usePeriodStore.getState().setPeriod('nutricao', 'trimestre', 0);
     render(<NutritionDashboard />);
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados neste trimestre — ainda é cedo para conclusões.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados neste trimestre. Ainda é cedo para conclusões.');
     expect(within(summary()).getByRole('button', { name: /Ver jul – set/ })).toBeInTheDocument();
     expect(within(screen.getByTestId('nutrition-quarter-weeks')).getByTestId('quarter-week-detail')).toHaveTextContent('1 – 4 out · em curso · 3 dias fechados');
     // O botão de ação vive dentro da nota: compara-se só o <p> (o texto) e o botão à parte.
     const notes = screen.getAllByTestId('min-data-note');
     expect(notes.map((n) => n.querySelector('p').textContent)).toEqual([
-      'Calorias por dia da semana: preciso de 4 registos em pelo menos 5 dos 7 dias da semana — neste trimestre ainda nenhum dia da semana lá chega. Em jul – set já dá:',
-      'Comer para treinar aparece a partir de 14 dias com refeições neste trimestre — no trimestre passado há 80:',
+      'Calorias por dia da semana: preciso de 4 registos em pelo menos 5 dos 7 dias da semana, neste trimestre ainda nenhum dia da semana lá chega. Em jul – set já dá:',
+      'Comer para treinar aparece a partir de 14 dias com refeições neste trimestre, no trimestre passado há 80:',
     ]);
     notes.forEach((n) => expect(within(n).getByTestId('min-data-action')).toHaveAccessibleName(/Ver jul – set/));
     fireEvent.click(within(notes[0]).getByTestId('min-data-action'));
@@ -453,9 +453,9 @@ describe('NutritionDashboard — 1.º registo a meio do período (R6/R7)', () =>
   it('1.ª refeição na sexta: "Só 2 dias fechados desde 2 out", e comer para treinar diz que não chega', () => {
     setData({ meals: [meal('2026-10-02', 2040, 125, 255, 74), meal('2026-10-03', 2550, 128, 320, 78)] });
     render(<NutritionDashboard />);
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 2 dias fechados desde 2 out — ainda é cedo para conclusões.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 2 dias fechados desde 2 out. Ainda é cedo para conclusões.');
     expect(screen.getByTestId('min-data-note')).toHaveTextContent(
-      'Comer para treinar precisa de 4 dias com refeições — nesta semana só há 3 dias desde o primeiro registo.',
+      'Comer para treinar precisa de 4 dias com refeições: nesta semana só há 3 dias desde o primeiro registo.',
     );
   });
 
@@ -464,7 +464,7 @@ describe('NutritionDashboard — 1.º registo a meio do período (R6/R7)', () =>
     render(<NutritionDashboard />);
     const early = screen.getByTestId('early-a-comecar');
     expect(within(early).getByRole('heading', { name: 'Os teus registos começaram hoje' })).toBeInTheDocument();
-    expect(early).toHaveTextContent('Os dias contam quando acabarem — hoje já vais em 640 kcal.');
+    expect(early).toHaveTextContent('Os dias contam quando acabarem. Hoje já vais em 640 kcal.');
     expect(within(early).getByRole('button', { name: /Ver hoje/ })).toBeInTheDocument();
     expect(within(early).queryByRole('button', { name: /Ver semana passada/ })).not.toBeInTheDocument();
     expect(within(summary()).queryByTestId('verdict-line')).not.toBeInTheDocument();
@@ -475,7 +475,7 @@ describe('NutritionDashboard — 1.º registo a meio do período (R6/R7)', () =>
     usePeriodStore.getState().setPeriod('nutricao', 'mes', -1);
     render(<NutritionDashboard />);
     expect(screen.getByTestId('min-data-note')).toHaveTextContent(
-      'Comer para treinar precisa de 7 dias com refeições — em setembro só houve 3 dias com refeições desde o primeiro registo.',
+      'Comer para treinar precisa de 7 dias com refeições: em setembro só houve 3 dias com refeições desde o primeiro registo.',
     );
   });
 
@@ -662,7 +662,7 @@ describe('NutritionDashboard — Dia e sem dados', () => {
     usePeriodStore.getState().setPeriod('nutricao', 'semana', -3);
     render(<NutritionDashboard />);
     expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Na semana de 7 set não registaste refeições.');
-    expect(screen.getByTestId('min-data-note')).toHaveTextContent('Sem refeições registadas na semana de 7 set — a primeira é de 21 set.');
+    expect(screen.getByTestId('min-data-note')).toHaveTextContent('Sem refeições registadas na semana de 7 set. A primeira é de 21 set.');
     expect(screen.queryByTestId('nutrition-week-chart')).not.toBeInTheDocument();
     expect(screen.queryByTestId('today-excluded-note')).not.toBeInTheDocument();
   });
@@ -693,7 +693,7 @@ describe('NutritionDashboard — dias marcados como incompletos', () => {
     expect(bar.style.opacity).toBe('0.45');
     expect(bar.style.border).toMatch(/dashed/);
     fireEvent.click(days[2]);
-    expect(within(chart).getByTestId('chart-detail')).toHaveTextContent('qua, 30 set · registo parcial — fica fora das médias · ginásio');
+    expect(within(chart).getByTestId('chart-detail')).toHaveTextContent('qua, 30 set · registo parcial, fica fora das médias · ginásio');
     fireEvent.click(within(chart).getByRole('button', { name: /Ver dia/ }));
     // O Dia já não tem o botão de marcar (opção B: os parciais inferem-se).
     expect(screen.queryByTestId('day-incomplete')).toBeNull();
@@ -717,7 +717,7 @@ describe('NutritionDashboard — dias marcados como incompletos', () => {
     expect(within(map).getByRole('radio', { name: /^terça, 29 de setembro/ })).toHaveAttribute('aria-checked', 'true');
     expect(map).toHaveTextContent('Registo parcial (fora das médias)');
     fireEvent.click(cell);
-    expect(within(map).getByTestId('chart-detail')).toHaveTextContent('qua, 30 set · registo parcial — fica fora das médias');
+    expect(within(map).getByTestId('chart-detail')).toHaveTextContent('qua, 30 set · registo parcial, fica fora das médias');
     // 10 dias com registo desde 21 set, 1 marcado: 9 no resumo.
     expect(within(summary()).getByTestId('summary-columns')).toHaveTextContent('Média por dia · 9 de');
   });

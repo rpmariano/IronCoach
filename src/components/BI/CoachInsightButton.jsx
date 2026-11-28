@@ -1,4 +1,5 @@
 import React from 'react';
+import { isDesignV2 } from '../../utils/designV2';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { noticeTone, topSeverity } from './noticeTones';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
@@ -35,7 +36,10 @@ export default function CoachInsightButton({ insights = [], alerts = [], onClick
 
   // Aviso 5 da revisão: com avisos e insights juntos, os insights não são
   // "assuntos" — cada um diz-se pelo seu nome.
-  const insightsLabel = `${list.length} insight${list.length === 1 ? '' : 's'}`;
+  // No v2, sem inglês: «leitura(s)» (2.ª crítica).
+  const insightsLabel = isDesignV2()
+    ? `${list.length} ${list.length === 1 ? 'leitura' : 'leituras'}`
+    : `${list.length} insight${list.length === 1 ? '' : 's'}`;
   const label = carolAlerts.length
     ? `A Carol quer falar contigo${list.length ? `, e tem ${insightsLabel}` : ''}`
     : `${insightsLabel} da Carol`;

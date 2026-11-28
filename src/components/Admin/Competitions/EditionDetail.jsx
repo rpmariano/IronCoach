@@ -198,7 +198,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
             <p className="text-xs leading-relaxed">
               O convite deixa de aparecer a quem ainda não se inscreveu e as inscrições novas
               ficam fechadas. Quem já está inscrito continua a ver o Troféu, as jornadas e a
-              Carol — nada se apaga. Quem sair entretanto só se volta a inscrever quando
+              Carol: nada se apaga. Quem sair entretanto só se volta a inscrever quando
               publicares de novo.
             </p>
             {unpublishError && <p className="text-[11px] text-[var(--danger)]">{unpublishError}</p>}

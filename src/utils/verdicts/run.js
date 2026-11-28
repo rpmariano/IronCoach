@@ -97,7 +97,7 @@ export function runVerdict({ acwr, weeklyVolume = [], vdotCompare = null, distri
   // 1. Carga a disparar — o único caso urgente da corrida.
   if (hasAcwr && acwr.status === 'danger') {
     return {
-      text: `Subiste o volume depressa demais. ${loadSentence(acwr, ratio, 1.5)} — acima de 1,5× é onde aparecem as lesões.`,
+      text: `Subiste o volume depressa demais. ${loadSentence(acwr, ratio, 1.5)}: acima de 1,5× é onde aparecem as lesões.`,
       tone: 'danger',
     };
   }

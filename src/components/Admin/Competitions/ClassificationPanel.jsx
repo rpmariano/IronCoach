@@ -44,7 +44,7 @@ const noteCls = 'text-[11px] text-[var(--text-3)] m-0';
 
 const SYNC_MODE_OPTIONS = [
   { value: 'desligado', label: 'Desligada', hint: 'O job não lê nada desta edição.' },
-  { value: 'observar', label: 'Observar', hint: 'Lê e valida; grava só o estado e os alertas — nada que os atletas vejam.' },
+  { value: 'observar', label: 'Observar', hint: 'Lê e valida; grava só o estado e os alertas, nada que os atletas vejam.' },
   { value: 'publicar', label: 'Publicar', hint: 'Grava a linha de cada inscrito com dorsal e mostra-lha ("És tu?").' },
 ];
 
@@ -601,8 +601,8 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
                     onChange={(e) => setAliasChoice((c) => ({ ...c, [a.id]: e.target.value }))}
                     disabled={readOnly}
                   >
-                    <option value="">— escolhe o clube —</option>
-                    {clubes.map((t) => <option key={t.id} value={t.id}>{t.short_name ? `${t.short_name} — ${t.name}` : t.name}</option>)}
+                    <option value="">Escolhe o clube</option>
+                    {clubes.map((t) => <option key={t.id} value={t.id}>{t.short_name ? `${t.short_name} · ${t.name}` : t.name}</option>)}
                   </select>
                   {!readOnly && (
                     <Button variant="light" size="sm" onClick={() => ligar(a)} disabled={!aliasChoice[a.id] || linking === a.id} data-testid={`cup-alias-ligar-${a.id}`}

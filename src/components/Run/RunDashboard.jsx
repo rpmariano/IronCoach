@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { isDesignV2 } from '../../utils/designV2';
+import { v2DateTicks } from '../../utils/chartAxisV2';
 import { runRgb } from '../../utils/designV2';
 import { useFeature } from '../../utils/features';
 import { useAppStore, sliceReady } from '../../store';
@@ -120,7 +122,7 @@ function hrGateText({ what, needs, none, min, have, ever, fb, scope }) {
   if (!ever || ever.count === 0) return none;
   const onde = fb ? ` ${cap(fb.where)} tens ${fb.count}.` : '';
   if (have === 0) {
-    return `${what}: ${scope} não há ${needs} — a última foi a ${fmtDatePt(ever.lastDate) || ever.lastDate}.${onde}`;
+    return `${what}: ${scope} não há ${needs}. A última foi a ${fmtDatePt(ever.lastDate) || ever.lastDate}.${onde}`;
   }
   return `${what}: preciso de pelo menos ${min} ${needs} ${scope} (tens ${have}).${onde}`;
 }
@@ -215,7 +217,8 @@ export default function RunDashboard() {
     animation: barGrowAnimation({ reduced, count: barCount }),
     scales: {
       y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false }, border: { display: false } },
-      x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+      // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
+      x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
     },
   }), [reduced, barCount, bars]);
 
@@ -271,7 +274,7 @@ export default function RunDashboard() {
   });
   rows.push({
     key: 'pace',
-    label: 'Pace médio',
+    label: isDesignV2() ? 'Ritmo médio' : 'Pace médio',
     value: noDays || !cur.paceSec ? null : paceLabel(cur.paceSec),
     // R3/R4: o denominador do ritmo — "N de M com tempo" — só com corridas.
     statusText: !noDays && cur.paceSec ? (cur.withTime < cur.count ? `${cur.withTime} de ${cur.count} com tempo` : `em ${corridas(cur.withTime)}`) : undefined,
@@ -329,7 +332,7 @@ export default function RunDashboard() {
   if (early === 'ok' && !d && !view.beforeData) {
     if (view.prevCoverage === 'none') notes.push(firstPeriodNote(kind));
     else if (view.prevCoverage === 'partial') {
-      notes.push(`${cap(prevName)} começou antes do teu primeiro registo (${fmtRange(view.dataStartISO, view.dataStartISO)}) — não dá para comparar.`);
+      notes.push(`${cap(prevName)} começou antes do teu primeiro registo (${fmtRange(view.dataStartISO, view.dataStartISO)}). Não dá para comparar.`);
     }
   }
   if (kind !== 'semana' && view.weekly.weeks >= 1 && !view.beforeData) {
@@ -367,7 +370,7 @@ export default function RunDashboard() {
         </DeltaLine>
       )}
       {d.pace && (
-        <DeltaLine label="Pace médio">
+        <DeltaLine label={isDesignV2() ? 'Ritmo médio' : 'Pace médio'}>
           <DeltaVsPrevious current={d.pace.cur} previous={d.pace.prev} previousLabel={d.label} better="down" unit="s/km" />
         </DeltaLine>
       )}
@@ -382,7 +385,7 @@ export default function RunDashboard() {
   /* ── "A começar": nenhum dia fechado — resumo vazio e o do período anterior. ── */
   const todayKm = view.todayRuns?.km || 0;
   const startedText = view.todayRuns?.count > 0
-    ? `Os dias contam quando acabarem — hoje já registaste ${todayKm > 0 ? `${fmtNumber(todayKm, 1)} km` : corridas(view.todayRuns.count)}.`
+    ? `Os dias contam quando acabarem. Hoje já registaste ${todayKm > 0 ? `${fmtNumber(todayKm, 1)} km` : corridas(view.todayRuns.count)}.`
     : 'Os dias contam quando acabarem.';
   const prevPeriodSummary = prevFull
     ? `${cap(view.prevLabel.title)} (${view.prevLabel.range}): ${prevFull.count > 0 ? `${corridas(prevFull.count)} · ${fmtNumber(prevFull.km, 1)} km` : 'sem corridas'}`
@@ -421,7 +424,7 @@ export default function RunDashboard() {
               <span
                 className="px-1 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide"
                 style={{ background: 'var(--tint-run-bg)', color: 'var(--run)' }}
-              >split</span>
+              >{isDesignV2() ? 'parcial' : 'split'}</span>
             )}
             {inPeriod && (
               <span data-testid="recorde-no-periodo" style={{ color: 'var(--ok)', fontWeight: 700 }}>· neste período</span>
@@ -436,7 +439,7 @@ export default function RunDashboard() {
   const independent = (
     <>
       <p data-testid="fora-do-periodo" style={{ margin: 0, padding: '0 12px', textAlign: 'center', fontSize: 'var(--text-xs)', lineHeight: 'var(--leading-normal)', color: 'var(--text-4)' }}>
-        {advanced ? 'A carga das últimas 12 semanas, a forma atual e os recordes de sempre' : 'A forma atual e os recordes de sempre'} não seguem o período escolhido — só a comparação da forma e a marca «neste período» dos recordes o usam.
+        {advanced ? 'A carga das últimas 12 semanas, a forma atual e os recordes de sempre' : 'A forma atual e os recordes de sempre'} não seguem o período escolhido. Só a comparação da forma e a marca «neste período» dos recordes o usam.
       </p>
       {advanced && <ACWRChart weeklyData={view.weeklyAcwr} acwr={view.acwr} />}
 
@@ -451,9 +454,9 @@ export default function RunDashboard() {
 
       {/* Recordes: de sempre, dentro e fora do período (R9 + 2026-10-04) */}
       <div style={cardStyle}>
-        <h2 style={{ ...cardTitle, marginBottom: 4 }}>Melhor pace de sempre</h2>
+        <h2 style={{ ...cardTitle, marginBottom: 4 }}>{isDesignV2() ? 'Melhor ritmo de sempre' : 'Melhor pace de sempre'}</h2>
         <p data-testid="recordes-de-sempre" className="text-[11px] text-[var(--text-3)] mb-2">
-          De sempre, hoje incluído — entre todas as tuas corridas, não só as deste período.
+          De sempre, hoje incluído: entre todas as tuas corridas, não só as deste período.
         </p>
         <div className="space-y-1">
           {view.records.map(renderBucket)}
@@ -557,7 +560,7 @@ export default function RunDashboard() {
                 note: `Total do período: ${fmtNumber(bars.total, 1)} km em ${corridas(cur.count)}.`,
               }}
               footer={bars.unit === 'week' && bars.counts.some((c) => c < 7)
-                ? <p data-testid="semanas-parciais" style={{ margin: 0 }}>As semanas com menos de 7 dias estão só parcialmente dentro do período — o total é a soma das barras.</p>
+                ? <p data-testid="semanas-parciais" style={{ margin: 0 }}>As semanas com menos de 7 dias estão só parcialmente dentro do período. O total é a soma das barras.</p>
                 : undefined}
             >
               <Bar data={chartData} options={chartOptions} updateMode="period" />
@@ -640,7 +643,7 @@ export default function RunDashboard() {
                 <p data-testid="relogio-cadencia-nota" className="text-[11px] text-[var(--text-4)] mt-2">
                   {wm.cadenceWeighted
                     ? 'Cadência: média ponderada pelo tempo das corridas com dados.'
-                    : 'Cadência: média simples — nenhuma das corridas com cadência tem tempo registado.'}
+                    : 'Cadência: média simples: nenhuma das corridas com cadência tem tempo registado.'}
                 </p>
               )}
             </div>

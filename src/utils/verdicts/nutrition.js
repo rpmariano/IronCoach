@@ -153,7 +153,7 @@ export function nutritionPeriodVerdict({ summary, isCurrent = true, where = '', 
   }
   if (n < minDays) {
     return {
-      text: `Só ${n} ${dias(n)} com registo${onde ? ` ${onde}` : ''} — poucos para conclusões.`,
+      text: `Só ${n} ${dias(n)} com registo${onde ? ` ${onde}` : ''}, poucos para conclusões.`,
       tone: 'neutral',
     };
   }
@@ -187,31 +187,31 @@ export function nutritionPeriodVerdict({ summary, isCurrent = true, where = '', 
     if (cal.status === 'ok') {
       return {
         text: past
-          ? open(`as calorias ficaram no sítio (${pctTxt(cal)}), mas a proteína ficou curta: ${pctTxt(prot)} do objetivo — ${chegaram}.`)
-          : `Calorias no sítio (${pctTxt(cal)}), mas a proteína está curta: ${pctTxt(prot)} do objetivo — ${chegaram}.`,
+          ? open(`as calorias ficaram no sítio (${pctTxt(cal)}), mas a proteína ficou curta: ${pctTxt(prot)} do objetivo, ${chegaram}.`)
+          : `Calorias no sítio (${pctTxt(cal)}), mas a proteína está curta: ${pctTxt(prot)} do objetivo, ${chegaram}.`,
         tone: 'warn',
       };
     }
     if (cal.status === 'below') {
       const b = summary.both || { k: 0, n };
       return {
-        text: open(`as calorias e a proteína ${t.estao} curtas: ${pctTxt(cal)} e ${pctTxt(prot)} do objetivo — ${b.k === 0 ? 'nenhum dia com as duas no objetivo' : `${b.k * 2 < b.n ? 'só ' : ''}${b.k} de ${b.n} ${dias(b.n)} com as duas no objetivo`}.`),
+        text: open(`as calorias e a proteína ${t.estao} curtas: ${pctTxt(cal)} e ${pctTxt(prot)} do objetivo, ${b.k === 0 ? 'nenhum dia com as duas no objetivo' : `${b.k * 2 < b.n ? 'só ' : ''}${b.k} de ${b.n} ${dias(b.n)} com as duas no objetivo`}.`),
         tone: 'warn',
       };
     }
     if (cal.status === 'above') {
       return {
-        text: open(`as calorias ${t.passam} do objetivo (${pctTxt(cal)}), mas a proteína ${t.fica} curta: ${pctTxt(prot)} — ${chegaram}.`),
+        text: open(`as calorias ${t.passam} do objetivo (${pctTxt(cal)}), mas a proteína ${t.fica} curta: ${pctTxt(prot)}, ${chegaram}.`),
         tone: 'warn',
       };
     }
-    return { text: open(`a proteína ${t.fica} curta: ${pctTxt(prot)} do objetivo — ${chegaram}.`), tone: 'warn' };
+    return { text: open(`a proteína ${t.fica} curta: ${pctTxt(prot)} do objetivo, ${chegaram}.`), tone: 'warn' };
   }
 
   // 3. Calorias curtas.
   if (cal.status === 'below') {
     return {
-      text: open(`as calorias ${t.ficam} curtas: ${pctTxt(cal)} do objetivo — ${cal.daysInGoal} de ${cal.nDays} ${dias(cal.nDays)} no objetivo.`),
+      text: open(`as calorias ${t.ficam} curtas: ${pctTxt(cal)} do objetivo, ${cal.daysInGoal} de ${cal.nDays} ${dias(cal.nDays)} no objetivo.`),
       tone: 'warn',
     };
   }
@@ -219,7 +219,7 @@ export function nutritionPeriodVerdict({ summary, isCurrent = true, where = '', 
   // 4. Calorias a mais.
   if (cal.status === 'above') {
     return {
-      text: open(`as calorias ${t.passam} do objetivo: ${pctTxt(cal)} — ${cal.daysAbove} de ${cal.nDays} ${dias(cal.nDays)} acima.`),
+      text: open(`as calorias ${t.passam} do objetivo: ${pctTxt(cal)}, ${cal.daysAbove} de ${cal.nDays} ${dias(cal.nDays)} acima.`),
       tone: 'warn',
     };
   }
@@ -228,7 +228,7 @@ export function nutritionPeriodVerdict({ summary, isCurrent = true, where = '', 
   const below = eating?.withTraining?.belowDays || [];
   if (cal.status === 'ok' && below.length >= TRAINING_BELOW_MIN_DAYS) {
     return {
-      text: open(`a média ${t.esta} no sítio — ${pctTxt(cal)} das calorias e ${pctTxt(prot)} da proteína —, mas em ${below.length} dias de treino comeste abaixo do objetivo${mostlyOn(below)}.`),
+      text: open(`a média ${t.esta} no sítio (${pctTxt(cal)} das calorias e ${pctTxt(prot)} da proteína), mas em ${below.length} dias de treino comeste abaixo do objetivo${mostlyOn(below)}.`),
       tone: 'warn',
     };
   }

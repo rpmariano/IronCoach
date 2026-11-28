@@ -59,11 +59,11 @@ export function avgHeader(n, base = 'Média por dia registado') {
    "neste <período>" e "Primeiro <período> com registos". Concordância de
    género escrita à mão (semana é feminina). */
 const KIND_TEXT = {
-  dia: { prevName: 'ontem', back: 'Voltar a hoje', started: 'O dia começou agora', scope: 'neste dia', first: 'Primeiro dia com registos — ainda não há outro para comparar.' },
-  semana: { prevName: 'semana passada', back: 'Voltar a esta semana', started: 'A semana começou hoje', scope: 'nesta semana', first: 'Primeira semana com registos — ainda não há outra para comparar.' },
-  mes: { prevName: 'mês passado', back: 'Voltar a este mês', started: 'O mês começou hoje', scope: 'neste mês', first: 'Primeiro mês com registos — ainda não há outro para comparar.' },
-  trimestre: { prevName: 'trimestre passado', back: 'Voltar a este trimestre', started: 'O trimestre começou hoje', scope: 'neste trimestre', first: 'Primeiro trimestre com registos — ainda não há outro para comparar.' },
-  ano: { prevName: 'ano passado', back: 'Voltar a este ano', started: 'O ano começou hoje', scope: 'neste ano', first: 'Primeiro ano com registos — ainda não há outro para comparar.' },
+  dia: { prevName: 'ontem', back: 'Voltar a hoje', started: 'O dia começou agora', scope: 'neste dia', first: 'Primeiro dia com registos. Ainda não há outro para comparar.' },
+  semana: { prevName: 'semana passada', back: 'Voltar a esta semana', started: 'A semana começou hoje', scope: 'nesta semana', first: 'Primeira semana com registos. Ainda não há outra para comparar.' },
+  mes: { prevName: 'mês passado', back: 'Voltar a este mês', started: 'O mês começou hoje', scope: 'neste mês', first: 'Primeiro mês com registos. Ainda não há outro para comparar.' },
+  trimestre: { prevName: 'trimestre passado', back: 'Voltar a este trimestre', started: 'O trimestre começou hoje', scope: 'neste trimestre', first: 'Primeiro trimestre com registos. Ainda não há outro para comparar.' },
+  ano: { prevName: 'ano passado', back: 'Voltar a este ano', started: 'O ano começou hoje', scope: 'neste ano', first: 'Primeiro ano com registos. Ainda não há outro para comparar.' },
 };
 
 export const kindText = (kind) => KIND_TEXT[kind] || KIND_TEXT.semana;
@@ -150,7 +150,7 @@ export function earlyVerdict(cal, { count, one = 'dia fechado', many = 'dias fec
      tens 9 corridas."). Só entra quando o chamador o dá: a frase por omissão
      fica como era para quem não a refinou (Nutrição). */
   return {
-    text: `Só ${n} ${plural(n, one, many)} ${onde} — ainda é cedo para conclusões.${extra ? ` ${extra}` : ''}`,
+    text: `Só ${n} ${plural(n, one, many)} ${onde}. Ainda é cedo para conclusões.${extra ? ` ${extra}` : ''}`,
     tone: 'neutral',
   };
 }

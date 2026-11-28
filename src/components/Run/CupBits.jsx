@@ -32,7 +32,7 @@ export function CupPrevisao({ label, className = '' }) {
   return (
     <span
       className={`inline-flex items-center gap-1 ${className}`}
-      title="Previsão calculada pelo teu treino — não fica gravada"
+      title="Previsão calculada pelo teu treino, não fica gravada"
       data-testid="cup-previsao"
       style={{ fontVariantNumeric: 'tabular-nums' }}
     >

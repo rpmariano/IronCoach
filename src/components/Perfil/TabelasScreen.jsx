@@ -126,7 +126,7 @@ export default function TabelasScreen({ segment, windowStart, windowEnd, onClose
         </GlassCard>
 
         <Warning tone="ok" title="Como se lê">
-          A percentagem é a parte do plano que cada um cumpriu nesta quinzena — não quanto treinou. A tabela é
+          A percentagem é a parte do plano que cada um cumpriu nesta quinzena, não quanto treinou. A tabela é
           fechada no fim de cada quinzena e não se refaz; quem deixa de aceitar sai dela na hora. A próxima sai{' '}
           <span data-testid="tabelas-proxima">{nextUpdateLabel()}</span>.
         </Warning>
