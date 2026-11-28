@@ -1425,9 +1425,11 @@ export default function Coach() {
      fora da mensagem de propósito: o que o atleta escreve tem de ser o que
      ele diria, e o contexto é do servidor. */
   const handleSelectPhotos = async (e) => {
-    const files = e.target.files;
+    /* Copiar ANTES de limpar o campo: o e.target.files é uma lista viva, e o value = '' esvazia-a.
+       Sem o Array.from, a foto escolhida chegava vazia e nada acontecia (bug do Rui, 2026-11-28). */
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!files?.length) return;
+    if (!files.length) return;
     // Enquanto comprime, anexar e enviar ficam parados: duas seleções seguidas apagavam-se uma à outra.
     setPhotoBusy(true);
     setPhotoNote('A preparar a foto…');

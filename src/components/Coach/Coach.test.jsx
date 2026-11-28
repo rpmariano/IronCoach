@@ -2100,6 +2100,17 @@ describe('Coach — fotos no chat (decisões 16 e 17)', () => {
     expect(await screen.findByText(/1 foto enviada/)).toBeInTheDocument();
   });
 
+  it('a foto escolhida não se perde quando o campo é limpo (o files do browser é uma lista viva)', async () => {
+    renderCoach();
+    const input = screen.getByTestId('coach-photo-input');
+    // Como no browser: limpar o value esvazia a MESMA lista que o handler leu.
+    const live = [photo('rotulo.jpg')];
+    Object.defineProperty(input, 'files', { configurable: true, get: () => live });
+    Object.defineProperty(input, 'value', { configurable: true, get: () => '', set: () => { live.length = 0; } });
+    fireEvent.change(input);
+    expect(await screen.findByAltText('Foto 1 por enviar')).toBeInTheDocument();
+  });
+
   it('tirar uma foto antes de enviar; no máximo 3 por mensagem', async () => {
     renderCoach();
     fireEvent.change(screen.getByTestId('coach-photo-input'), { target: { files: [photo('1'), photo('2'), photo('3')] } });
