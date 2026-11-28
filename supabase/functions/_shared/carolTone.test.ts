@@ -167,6 +167,8 @@ Deno.test("PT-PT (2026-11-28): o gerúndio brasileiro fica de fora em todos os p
   assertStringIncludes(CAROL_PT_PT_RULE, "português de Portugal, nunca do Brasil");
   assertStringIncludes(CAROL_PT_PT_RULE, "«estou a fazer»");
   assertStringIncludes(CAROL_PT_PT_RULE, "«estou fazendo»");
+  // Sem travessões: o modelo copia-os para as respostas (2026-11-28).
+  assert(!/[—–]/.test(CAROL_PT_PT_RULE), "a regra tem um travessão");
   // Entra nos dois blocos de tom (chat; resumo diário, análises e push) e no
   // prompt das sapatilhas, que fala na voz dela sem os usar.
   assertStringIncludes(CAROL_TONE_RULES, CAROL_PT_PT_RULE);

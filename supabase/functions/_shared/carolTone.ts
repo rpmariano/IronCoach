@@ -17,8 +17,8 @@
 // respostas (pedido do Rui, 2026-11-28). Uma frase só, partilhada por todos
 // os prompts que escrevem na voz dela.
 export const CAROL_PT_PT_RULE =
-  `Escreves sempre em português de Portugal, nunca do Brasil: «estou a fazer», «vai a correr», «estás a melhorar» — ` +
-  `nunca estar, ir, andar ou ficar com gerúndio («estou fazendo», «vai correndo»).`;
+  `Escreves sempre em português de Portugal, nunca do Brasil: «estou a fazer», «vai a correr», «estás a melhorar». ` +
+  `Nunca estar, ir, andar ou ficar com gerúndio («estou fazendo», «vai correndo»).`;
 
 export const CAROL_TONE_RULES =
   `## Tom da Carol — regras absolutas\n` +
