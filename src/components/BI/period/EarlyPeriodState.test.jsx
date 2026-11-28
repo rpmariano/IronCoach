@@ -15,7 +15,7 @@ describe('EarlyPeriodState — a começar (mock-up SemanaInicio)', () => {
       <EarlyPeriodState
         state="a_comecar"
         kind="semana"
-        text="Os dias contam quando acabarem — hoje já vais em 640 kcal."
+        text="Os dias contam quando acabarem. Hoje já vais em 640 kcal."
         onViewToday={onViewToday}
         onViewPrevious={onViewPrevious}
         previousSummary="Semana passada (28 set – 4 out): 2 300 kcal/dia · calorias e proteína no objetivo em 2 de 7 dias"
@@ -23,7 +23,7 @@ describe('EarlyPeriodState — a começar (mock-up SemanaInicio)', () => {
     );
     expect(screen.getByRole('heading', { name: 'A semana começou hoje' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'A semana começou hoje' })).toBeInTheDocument();
-    expect(screen.getByText('Os dias contam quando acabarem — hoje já vais em 640 kcal.')).toBeInTheDocument();
+    expect(screen.getByText('Os dias contam quando acabarem. Hoje já vais em 640 kcal.')).toBeInTheDocument();
     const today = screen.getByRole('button', { name: 'Ver hoje' });
     const prev = screen.getByRole('button', { name: 'Ver semana passada' });
     expect(today.style.minHeight).toBe('var(--tap)');
@@ -59,12 +59,12 @@ describe('EarlyPeriodState — cedo (mock-up MesOutubro / TrimestreOutDez)', () 
     render(<EarlyPeriodState state="cedo" cal={cal('mes', '2026-10-04', 'outubro 2026')} />);
     const line = screen.getByTestId('early-cedo');
     expect(line).toHaveAttribute('data-tone', 'neutral');
-    expect(line).toHaveTextContent('Só 3 dias fechados em outubro — ainda é cedo para conclusões.');
+    expect(line).toHaveTextContent('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
   });
 
   it('trimestre em curso: "neste trimestre"', () => {
     render(<EarlyPeriodState state="cedo" cal={cal('trimestre', '2026-10-04', 'out – dez 2026')} />);
-    expect(screen.getByText('Só 3 dias fechados neste trimestre — ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 3 dias fechados neste trimestre. Ainda é cedo para conclusões.')).toBeInTheDocument();
   });
 
   it('sem cal nunca escreve "Só 0 dias"', () => {
@@ -73,9 +73,9 @@ describe('EarlyPeriodState — cedo (mock-up MesOutubro / TrimestreOutDez)', () 
   });
 
   it('earlyVerdict: singular, sessões e semana', () => {
-    expect(earlyVerdict(cal('semana', '2026-09-29', 'Esta semana')).text).toBe('Só 1 dia fechado nesta semana — ainda é cedo para conclusões.');
+    expect(earlyVerdict(cal('semana', '2026-09-29', 'Esta semana')).text).toBe('Só 1 dia fechado nesta semana. Ainda é cedo para conclusões.');
     expect(earlyVerdict(cal('mes', '2026-10-04', 'outubro 2026'), { count: 2, one: 'sessão de força', many: 'sessões de força' }))
-      .toEqual({ text: 'Só 2 sessões de força em outubro — ainda é cedo para conclusões.', tone: 'neutral' });
+      .toEqual({ text: 'Só 2 sessões de força em outubro. Ainda é cedo para conclusões.', tone: 'neutral' });
   });
 
   it('whereOf em períodos passados diz o nome', () => {

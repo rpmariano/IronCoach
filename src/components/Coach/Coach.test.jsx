@@ -1341,7 +1341,7 @@ describe('Coach — explicar um badge (coachIntent badge)', () => {
     badgeKey: 'escalada',
     badgeName: 'A Escalada',
     familia: 'acumulacao',
-    pergunta: 'Explica-me o badge A Escalada — o que é que ele quer dizer e como é que se ganha?',
+    pergunta: 'Explica-me o badge A Escalada: o que é que ele quer dizer e como é que se ganha?',
     estado: 'empty',
   };
 
@@ -2189,7 +2189,7 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     renderCoach();
     await send('Plano até à prova');
     const aviso = await screen.findByTestId('plan-part-note');
-    expect(aviso).toHaveTextContent('Parte 1 de 2 — recebes o plano 7 dias de cada vez');
+    expect(aviso).toHaveTextContent('Parte 1 de 2. Recebes o plano 7 dias de cada vez');
     expect(aviso).toHaveTextContent('26 out a 1 nov');
     expect(screen.getByRole('button', { name: 'Aceitar e ver próximos 7 dias' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aceitar plano' })).not.toBeInTheDocument();

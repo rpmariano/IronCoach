@@ -97,11 +97,11 @@ function stanceOf(targetSeconds, predictedSeconds) {
 function forecastLine({ stance, deltaSeconds, target, predicted }) {
   if (!target) return `Pelo que tens treinado, apontas para ${predicted.timeLabel}. Marca um objetivo para teres com que comparar.`;
   const d = formatDelta(deltaSeconds);
-  if (stance === 'ambicioso') return `O objetivo está ${d} abaixo do que o treino aponta. É ambicioso — dá para lá chegar, mas não sobra margem.`;
+  if (stance === 'ambicioso') return `O objetivo está ${d} abaixo do que o treino aponta. É ambicioso: dá para lá chegar, mas não sobra margem.`;
   if (stance === 'conservador') return `O treino já aponta ${d} abaixo do objetivo. Tens margem: se o dia correr bem, podes pedir mais.`;
   return deltaSeconds === 0
     ? 'O objetivo e o treino dizem exatamente o mesmo.'
-    : `O objetivo e o treino dizem quase o mesmo — ${d} entre eles.`;
+    : `O objetivo e o treino dizem quase o mesmo: ${d} entre eles.`;
 }
 
 /* ANTES da prova: o objetivo, o que o treino aponta, e a leitura.

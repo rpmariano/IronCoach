@@ -434,7 +434,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       const items = previewItems(res.data);
       if (!items.length) {
         setReadState(null); setReadQs([]); setReadAnswers({});
-        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou grava assim — eu volto a olhar para elas ao gravar.' });
+        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou grava assim: eu volto a olhar para elas ao gravar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
         setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [] });
@@ -447,7 +447,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       if (seq !== readSeqRef.current) return;
       console.error(err);
       setReadState(null); setReadQs([]); setReadAnswers({});
-      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou gravar assim — eu leio as fotos ao gravar.` });
+      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou gravar assim: eu leio as fotos ao gravar.` });
     } finally {
       if (seq === readSeqRef.current) {
         setReadAttempt({ count, written });
@@ -888,7 +888,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               : undefined}
           >
             {photos.length > 0
-              ? 'As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo — eu junto tudo.'
+              ? 'As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.'
               : 'O que escreveste ficou guardado. Podes tentar outra vez.'}
           </AnalysisFailure>
         )}
@@ -929,11 +929,11 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             labels={{
               region: 'Refeição do plano',
               single: (day) => `A Carol sugeriu esta refeição para ${day}.`,
-              multi: (day) => `A Carol sugeriu estas refeições para ${day} — qual vais registar?`,
+              multi: (day) => `A Carol sugeriu estas refeições para ${day}. Qual vais registar?`,
               use: 'Usar a sugestão',
               free: 'Comi outra coisa',
               chosen: 'A usar a sugestão',
-              freeMode: () => 'Comeste outra coisa — a sugestão do plano fica como estava.',
+              freeMode: () => 'Comeste outra coisa: a sugestão do plano fica como estava.',
             }}
           />
         )}
@@ -1047,7 +1047,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               </div>
             )}
             {photos.length === 0 && (
-              <p className="text-[11px] text-[var(--text-3)] mt-2 px-1 leading-relaxed">Tira foto ao prato, escreve os alimentos, ou as duas coisas — eu junto tudo. Podes juntar várias fotos da mesma refeição.</p>
+              <p className="text-[11px] text-[var(--text-3)] mt-2 px-1 leading-relaxed">Tira foto ao prato, escreve os alimentos, ou as duas coisas: eu junto tudo. Podes juntar várias fotos da mesma refeição.</p>
             )}
           </div>
         )}
@@ -1160,7 +1160,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             )}
             {suggestions.length > 0 && (
               <div role="listbox" aria-label="Da tua despensa" data-testid="pantry-suggestions" className="rounded-xl overflow-hidden mt-2" style={{ border: '1px solid var(--border-glass-strong)', background: 'var(--surface-strong)' }}>
-                <p className="px-3 pt-2 pb-1 text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)' }}>Da tua despensa — toca para juntar</p>
+                <p className="px-3 pt-2 pb-1 text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)' }}>Da tua despensa: toca para juntar</p>
                 {suggestions.slice(0, 4).map((f, i) => (
                   <button
                     key={f.id ?? f.name_key}
@@ -1191,7 +1191,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
           {readValid && (
             <div className="space-y-1.5 mb-3" data-testid="meal-read-items">
-              <p className="text-[11px] font-bold text-[var(--text-3)] px-1">Lido das fotos · {readState.items.length} — revê as quantidades</p>
+              <p className="text-[11px] font-bold text-[var(--text-3)] px-1">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
               {readState.items.map(item => (
                 <div key={item.key} className="flex items-center gap-2 bg-[var(--surface-faint)] border border-[var(--border-glass)] rounded-xl px-3 py-2">
                   <div className="flex-1 min-w-0">
@@ -1234,7 +1234,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 answers={readAnswers}
                 onChange={(a) => { setReadAnswers(a); setIsFormDirty(true); }}
                 testid="meal-read-questions"
-                intro={`Li as fotos. ${readQs.length === 1 ? 'Uma pergunta' : 'Umas perguntas'} para acertar a análise — se não souberes, deixa: fico com o que assumi.`}
+                intro={`Li as fotos. ${readQs.length === 1 ? 'Uma pergunta' : 'Umas perguntas'} para acertar a análise. Se não souberes, deixa: fico com o que assumi.`}
               />
             </div>
           )}
@@ -1313,7 +1313,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         {/* Passo 3 — OBSERVAÇÕES, opcionais. */}
         <RegistrationSection step={3} title="Observações" optional done={notes.trim().length > 0}>
         <div>
-          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional) — ex.: "Big Mac", "bife frito em azeite"</label>
+          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: "Big Mac", "bife frito em azeite"</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"
             rows="2"
             maxLength="500"

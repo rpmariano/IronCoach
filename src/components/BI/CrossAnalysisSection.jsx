@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { isDesignV2 } from '../../utils/designV2';
 import { runHex, runRgb } from '../../utils/designV2';
 import { ChevronDown, BarChart2 } from 'lucide-react';
 import CrossMetricsChart from './CrossMetricsChart';
@@ -138,7 +139,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
     const semanas = `${n} ${n === 1 ? 'semana fechada' : 'semanas fechadas'}`;
     const neutral = avgGym === 0
       ? `Nas últimas ${semanas} com RPE registado não houve treino de ginásio com carga, por isso não há cruzamento a fazer.`
-      : `Nas últimas ${semanas} com RPE registado, o esforço médio das corridas foi ${fmtDec(avgRPE, 1)} e o ginásio ${fmtDec(Math.round(avgGym), 0).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kg por semana — sem sinal claro de interferência.`;
+      : `Nas últimas ${semanas} com RPE registado, o esforço médio das corridas foi ${fmtDec(avgRPE, 1)} e o ginásio ${fmtDec(Math.round(avgGym), 0).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kg por semana, sem sinal claro de interferência.`;
     return { enough: true, neutral };
   }, [closedWeeksWithRpe]);
 
@@ -196,7 +197,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
       >
         <div className="flex items-center gap-2">
           <BarChart2 className="w-4 h-4 text-[var(--run)]" />
-          <span className="text-sm font-bold text-white">Análise Cruzada</span>
+          <span className="text-sm font-bold text-white">{isDesignV2() ? 'Análise cruzada' : 'Análise Cruzada'}</span>
           <span className="text-[11px] text-[var(--text-3)] font-medium ml-1">Interações entre pilares</span>
         </div>
         <ChevronDown

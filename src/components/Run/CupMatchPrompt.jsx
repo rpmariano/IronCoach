@@ -193,7 +193,7 @@ export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match'
       testId="cup-match"
       idPrefix={idPrefix}
       more={more}
-      explicacao={q.perdida ? null : 'Encontrámos esta linha pelo teu dorsal na classificação oficial. Confirma só se fores tu — as seguintes ligam-se sozinhas enquanto o escalão e o clube baterem.'}
+      explicacao={q.perdida ? null : 'Encontrámos esta linha pelo teu dorsal na classificação oficial. Confirma só se fores tu: as seguintes ligam-se sozinhas enquanto o escalão e o clube baterem.'}
       dialogo="Apagamos esta linha e deixamos de procurar resultados com este dorsal. Se o dorsal estiver errado, corrige-o em «Gerir inscrição»."
       onSim={sim}
       onNao={nao}
@@ -230,7 +230,7 @@ export function CupStandingPrompt({ standing, enrollmentId, idPrefix = 'cup-matc
       status="proposta"
       testId="cup-match-geral"
       idPrefix={idPrefix}
-      explicacao="Encontrámos esta linha na classificação geral com o teu escalão, o teu clube e o teu ano, mas com o nome escrito de outra forma. Confirma só se fores tu — até lá, os pontos das jornadas ficam provisórios."
+      explicacao="Encontrámos esta linha na classificação geral com o teu escalão, o teu clube e o teu ano, mas com o nome escrito de outra forma. Confirma só se fores tu. Até lá, os pontos das jornadas ficam provisórios."
       dialogo="Apagamos esta linha da classificação geral e não a voltamos a propor. Os teus resultados das jornadas ficam como estão."
       onSim={sim}
       onNao={nao}

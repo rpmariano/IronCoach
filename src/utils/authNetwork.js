@@ -10,9 +10,9 @@
    refresh token recusado pelo servidor (400/401) levam ao login. */
 
 /** A frase do login quando o pedido nem chegou ao servidor. */
-export const AUTH_OFFLINE_TEXT = 'Sem ligação à internet — verifica a rede e tenta de novo.';
+export const AUTH_OFFLINE_TEXT = 'Sem ligação à internet. Verifica a rede e tenta de novo.';
 /** A frase quando o servidor respondeu com um 5xx (o pedido chegou, mas ele não está bem). */
-export const AUTH_SERVER_DOWN_TEXT = 'O servidor não está a responder — tenta daqui a pouco.';
+export const AUTH_SERVER_DOWN_TEXT = 'O servidor não está a responder. Tenta daqui a pouco.';
 
 const FETCH_FAILURE = /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet_disconnected/i;
 

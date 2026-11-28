@@ -80,7 +80,7 @@ describe('G2: semanas fechadas, só força', () => {
     expect(v.weeks.range).toBe('28 set – 4 out');
     expect(v.weeks.min).toBe(2);
     expect(v.verdict.early).toBe(true);
-    expect(v.verdict.text).toContain('Só 1 semana fechada em outubro — ainda é cedo para conclusões.');
+    expect(v.verdict.text).toContain('Só 1 semana fechada em outubro, ainda é cedo para conclusões.');
   });
 
   it('o mês passa a avaliar com 2 semanas fechadas (G2: mínimo mês 2, trimestre 3, ano 3)', () => {
@@ -133,7 +133,7 @@ describe('G2: semanas fechadas, só força', () => {
     // Desde o 1.º registo (8 set): a semana de 7 set começa antes, só há as de 14 e 21 set.
     expect(v.weeks.count).toBe(2);
     expect(v.verdict.early).toBe(true);
-    expect(v.verdict.text).toBe('Só 2 semanas fechadas em jul – set 2026 — ainda é cedo para conclusões.');
+    expect(v.verdict.text).toBe('Só 2 semanas fechadas em jul – set 2026, ainda é cedo para conclusões.');
   });
 
   it('com 3+ semanas fechadas avalia a frequência real (4/3 = 1,3 por semana)', () => {
@@ -368,7 +368,7 @@ describe('veredicto: zero observado com histórico (revisão de 2026-10-04)', ()
   it('agosto fechado sem treinos, com julho e setembro: facto e não NO_DATA', () => {
     const v = view([forca('2026-07-10'), forca('2026-07-20'), forca('2026-09-10')], 'mes', -2, '2026-10-04');
     expect(v.cur.total).toBe(0);
-    expect(v.verdict.text).toBe('Nenhuma sessão de força em agosto — o alvo são duas por semana.');
+    expect(v.verdict.text).toBe('Nenhuma sessão de força em agosto. O alvo são duas por semana.');
     expect(v.verdict.tone).toBe('warn');
   });
 

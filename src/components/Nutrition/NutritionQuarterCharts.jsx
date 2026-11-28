@@ -78,11 +78,11 @@ function WeekStepper({ ids, selected, onSelect, testId, scope }) {
   });
   return (
     <div data-testid={testId} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-      <button type="button" aria-label={`Semana anterior do trimestre — ${scope}`} disabled={prev == null} onClick={() => prev != null && onSelect(prev)} style={btn(prev == null)}>
+      <button type="button" aria-label={`Semana anterior do trimestre, ${scope}`} disabled={prev == null} onClick={() => prev != null && onSelect(prev)} style={btn(prev == null)}>
         <ChevronLeft size={16} aria-hidden="true" />
         Anterior
       </button>
-      <button type="button" aria-label={`Semana seguinte do trimestre — ${scope}`} disabled={next == null} onClick={() => next != null && onSelect(next)} style={btn(next == null)}>
+      <button type="button" aria-label={`Semana seguinte do trimestre, ${scope}`} disabled={next == null} onClick={() => next != null && onSelect(next)} style={btn(next == null)}>
         Seguinte
         <ChevronRight size={16} aria-hidden="true" />
       </button>
@@ -115,9 +115,9 @@ export function weekdayMinNoteProps(view, metric, todayISO) {
       : `só ${strong} ${strong === 1 ? 'dia da semana lá chegou' : 'dias da semana lá chegaram'}`;
   const prev = view.previousData;
   if (p.isCurrent && prev && (prev.weekdayStrong?.[metric] ?? 0) >= WEEKDAY_MIN_DAYS) {
-    return { text: `${base} — ${where} ${have}. Em ${prev.name} já dá:`, actionLabel: `Ver ${prev.name}`, goPrev: true };
+    return { text: `${base}, ${where} ${have}. Em ${prev.name} já dá:`, actionLabel: `Ver ${prev.name}`, goPrev: true };
   }
-  return { text: `${base} — ${where} ${have}.` };
+  return { text: `${base}, ${where} ${have}.` };
 }
 
 /** A nota do pedido à Carol do cartão por dia da semana (revisão de 2026-11-02): as médias só dos
@@ -278,7 +278,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
             )}
             <div
               role="radiogroup"
-              aria-label="Semanas do trimestre — toca para escolher"
+              aria-label="Semanas do trimestre, toca para escolher"
               onKeyDown={rovingA.onKeyDown}
               style={{ position: 'relative', display: 'grid', gridTemplateColumns: cols }}
             >
@@ -390,7 +390,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
               ))}
               <div
                 role="radiogroup"
-                aria-label="Dias no objetivo, por semana — toca para escolher"
+                aria-label="Dias no objetivo, por semana, toca para escolher"
                 onKeyDown={rovingB.onKeyDown}
                 style={{ position: 'relative', display: 'grid', gridTemplateColumns: cols }}
               >
@@ -469,7 +469,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
             <DetailRow testId="quarter-weekday-detail">
               <b style={{ color: 'var(--text-2)' }}>{capitalize(WD_PLURAL[selWd])}</b>
               {wdDays[selWd].thin ? (
-                ` · ${fmtInt(wdDays[selWd].avg)} ${meta.unit} em média (${weekdayCount(selWd, wdDays[selWd].n)}) — poucos para contar, preciso de ${WEEKDAY_MIN}`
+                ` · ${fmtInt(wdDays[selWd].avg)} ${meta.unit} em média (${weekdayCount(selWd, wdDays[selWd].n)}), poucos para contar, preciso de ${WEEKDAY_MIN}`
               ) : (
                 <>
                   {` · ${fmtInt(wdDays[selWd].avg)} ${meta.unit} em média (${weekdayCount(selWd, wdDays[selWd].n)}) · ${wdDays[selWd].pctLabel}% · `}
@@ -516,7 +516,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                   const aria = !d
                     ? `${WD_SHORT[i]}: sem registo`
                     : thin
-                      ? `${WD_SHORT[i]}: ${fmtInt(d.avg)} ${meta.long} em média, só ${d.n} ${plural(d.n, 'registo', 'registos')} — poucos para contar`
+                      ? `${WD_SHORT[i]}: ${fmtInt(d.avg)} ${meta.long} em média, só ${d.n} ${plural(d.n, 'registo', 'registos')}, poucos para contar`
                       : `${WD_SHORT[i]}: ${fmtInt(d.avg)} ${meta.long} em média${st ? `, ${st.long}` : ''}, ${nDays(d.n)}`;
                   return (
                     <button

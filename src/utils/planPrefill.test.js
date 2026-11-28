@@ -70,7 +70,7 @@ describe('appendExercises e describePlanItem', () => {
   });
   it('describePlanItem: grupos, duração e exercícios', () => {
     expect(describePlanItem({ categories: ['Pernas Inferiores'], target_duration_min: 45, prescription: { blocks: [{ type: 'forca', name: 'Prensa', sets: 3, reps: 10 }] } }))
-      .toBe('Pernas Inferiores · 45 min — Prensa 3×10');
+      .toBe('Pernas Inferiores · 45 min: Prensa 3×10');
     expect(describePlanItem({})).toBe('Treino de ginásio');
   });
 });

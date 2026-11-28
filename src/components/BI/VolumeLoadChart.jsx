@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { v2DateTicks } from '../../utils/chartAxisV2';
 import { Bar } from 'react-chartjs-2';
 import ChartJS from '../../lib/chartSetup';
 import MetricInfo from './MetricInfo';
@@ -163,7 +164,8 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
       avgLine: { value: avg4w },
     },
     scales: {
-      x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+      // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
+      x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
       y: {
         grid: { color: 'rgba(255, 255, 255, 0.05)' },
         beginAtZero: true,

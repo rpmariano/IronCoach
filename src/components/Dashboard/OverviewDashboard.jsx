@@ -219,8 +219,8 @@ function pillarsOf(view) {
       kpiUnit = 'kcal/dia';
       badge = { label: 'Ainda é cedo', color: 'neutral' };
       lines.push(!n.enough
-        ? `${n.nDays} ${plural(n.nDays, 'dia registado', 'dias registados')} — poucos para conclusões.`
-        : `Só ${n.goalDays} ${plural(n.goalDays, 'dia', 'dias')} com objetivo definido — poucos para a percentagem.`);
+        ? `${n.nDays} ${plural(n.nDays, 'dia registado', 'dias registados')}, poucos para conclusões.`
+        : `Só ${n.goalDays} ${plural(n.goalDays, 'dia', 'dias')} com objetivo definido, poucos para a percentagem.`);
     } else {
       kpi = `${n.pct}%`;
       kpiUnit = 'calorias';
@@ -600,7 +600,7 @@ function OverviewDashboard({ scrollToTab }) {
 
       {/* ─── Secção 3: Análise Cruzada (colapsada) — só com os gráficos avançados (v1 lite) ───── */}
       {advancedCharts && (<>
-      {v2 ? <h3 className="v2-label">Análise Cruzada</h3> : (
+      {v2 ? <h3 className="v2-label">Análise cruzada</h3> : (
       <div className="px-1 mt-2">
         <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Análise Cruzada</p>
       </div>

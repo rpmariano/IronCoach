@@ -150,7 +150,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                     type="button"
                     data-testid="month-cell"
                     data-state="today"
-                    aria-label={`hoje, ${dayLong(c.date, todayISO)}, em curso — ver o dia`}
+                    aria-label={`hoje, ${dayLong(c.date, todayISO)}, em curso, ver o dia`}
                     onClick={() => onViewDay?.(c.date)}
                     style={{ ...cellBase, background: 'transparent', border: '1px dashed var(--text-4)', ...anim }}
                   >

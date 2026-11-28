@@ -210,7 +210,7 @@ export default function GymDashboard() {
   if (early === 'ok' && !d && !view.beforeData) {
     if (view.prevCoverage === 'none') notes.push(firstPeriodNote(kind));
     else if (view.prevCoverage === 'partial') {
-      notes.push(`${cap(prevName)} começou antes do teu primeiro registo (${fmtDatePt(view.dataStartISO) || fmtRange(view.dataStartISO, view.dataStartISO, view.today)}) — não dá para comparar.`);
+      notes.push(`${cap(prevName)} começou antes do teu primeiro registo (${fmtDatePt(view.dataStartISO) || fmtRange(view.dataStartISO, view.dataStartISO, view.today)}). Não dá para comparar.`);
     }
   }
   /* Antes do 1.º registo não há contas a que a nota se aplique. 2026-10-05
@@ -266,7 +266,7 @@ export default function GymDashboard() {
   /* ── "A começar": nenhum dia fechado — resumo vazio e o do período anterior. ── */
   const todayN = view.todaySessions?.total || 0;
   const startedText = todayN > 0
-    ? `Os dias contam quando acabarem — hoje já registaste ${view.todaySessions.strength > 0 ? treinosForca(view.todaySessions.strength) : aulasN(view.todaySessions.classes)}.`
+    ? `Os dias contam quando acabarem. Hoje já registaste ${view.todaySessions.strength > 0 ? treinosForca(view.todaySessions.strength) : aulasN(view.todaySessions.classes)}.`
     : 'Os dias contam quando acabarem.';
   const prevPeriodSummary = prevFull
     ? `${cap(view.prevLabel.title)} (${view.prevLabel.range}${view.prevLabel.coverage ? `, ${view.prevLabel.coverage}` : ''}): ${prevFull.total > 0 ? `${treinosForca(prevFull.strength)}${prevFull.classes > 0 ? ` · ${aulasN(prevFull.classes)}` : ''}` : 'sem treinos'}`
@@ -319,7 +319,7 @@ export default function GymDashboard() {
     // ao 4.º dia ainda faltam o anterior inteiro e o exercício repetido. Diz-se o que
     // a comparação pede e onde já há.
     ? {
-      text: `Progressão por exercício: compara cada exercício com o período anterior — ${scope} ainda só há ${diasFechados(closedN)}.${fbProg ? ` ${cap(fbProg.where)} já tem a sua.` : ''}`,
+      text: `Progressão por exercício: compara cada exercício com o período anterior, ${scope} ainda só há ${diasFechados(closedN)}.${fbProg ? ` ${cap(fbProg.where)} já tem a sua.` : ''}`,
       ...fallbackAction(fbProg, cal),
     }
     : view.prevCoverage === 'none'

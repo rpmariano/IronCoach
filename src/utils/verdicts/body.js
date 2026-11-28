@@ -78,7 +78,7 @@ export function trendNeedText(need) {
        de 15 out" não tinha limite, mas a janela é de 14 dias). Sem nenhuma
        pesagem a contar, `start` é sempre hoje (uma de hoje contaria). */
     const ultima = need.until == null || need.until === need.from ? `a ${dia(need.from)}` : entreDias(need.from, need.until);
-    return `para a tendência preciso de três pesagens em 10 a 14 dias — a primeira hoje, a última ${ultima}`;
+    return `para a tendência preciso de três pesagens em 10 a 14 dias: a primeira hoje, a última ${ultima}`;
   }
   const mais = `mais ${need.more === 1 ? 'uma' : spellFem(need.more)}`;
   if (need.from <= need.start) return `para a tendência preciso de ${mais} até ${dia(need.until)}`;
@@ -165,7 +165,7 @@ export function bodyVerdict({
   /* Com ≥3 pesagens na janela, o que falta é espaço, não pesagens (revisão
      2026-10-04: "Tenho sete pesagens… Preciso de três"). */
   const faltaPesagens = inWindow >= 3 && Number.isFinite(span) && span < 10
-    ? `Para o ritmo preciso de pesagens espalhadas por pelo menos 10 dias — nas duas semanas até à última há ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'}.`
+    ? `Para o ritmo preciso de pesagens espalhadas por pelo menos 10 dias. Nas duas semanas até à última há ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'}.`
     : 'Preciso de três pesagens espalhadas por pelo menos 10 dias para te dizer para onde vai o peso.';
   // Ritmo medido no histórico até à última pesagem (≥3 na janela): conta
   // mesmo com uma só pesagem no período.
@@ -182,8 +182,8 @@ export function bodyVerdict({
     const closed = period.isCurrent === false;
     const falta = closed ? null : trendNeedText(trendNeed);
     const havia = Number.isFinite(span) && inWindow > 1
-      ? `nas duas semanas até ${dia(lastDate)} havia ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'} — a tendência precisa de três em pelo menos 10 dias`
-      : `nas duas semanas até ${dia(lastDate)} não havia outras — a tendência precisa de três em pelo menos 10 dias`;
+      ? `nas duas semanas até ${dia(lastDate)} havia ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'}, e a tendência precisa de três em pelo menos 10 dias`
+      : `nas duas semanas até ${dia(lastDate)} não havia outras, e a tendência precisa de três em pelo menos 10 dias`;
     if (n === 1) {
       const abre = hasWeighInsOutside
         ? (where ? `${capitalize(where)} só há uma pesagem` : 'Neste período só há uma pesagem')
@@ -207,14 +207,14 @@ export function bodyVerdict({
       } else {
         fecho = `${trendNeedText(trendNeed).replace(/^para a tendência /, '')} para te dar a tendência a sério`;
       }
-      return { text: `${facto} Com só duas pesagens é uma estimativa pouco fiável — ${fecho}.`, tone: 'neutral' };
+      return { text: `${facto} Com só duas pesagens é uma estimativa pouco fiável: ${fecho}.`, tone: 'neutral' };
     }
     const ambas = n === 2 ? 'ambas' : 'todas';
     const intervalo = first === last ? `, ${ambas} de ${fmtNumber(first, 1)} kg` : `, de ${fmtNumber(first, 1)} a ${fmtNumber(last, 1)} kg`;
     // ≥3 pesagens mas juntas, num período fechado: faltou espaço, não pesagens
     // (revisão de 2026-10-04). No período em curso, o que falta em concreto.
     const juntas = inWindow >= 3 && Number.isFinite(span) && span < 10
-      ? `nas duas semanas até à última havia ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'} — para a tendência eram precisos pelo menos 10 dias entre a primeira e a última`
+      ? `nas duas semanas até à última havia ${inWindow}, em ${span} ${span === 1 ? 'dia' : 'dias'}, e para a tendência eram precisos pelo menos 10 dias entre a primeira e a última`
       : null;
     const resto = closed ? (juntas || havia) : falta;
     return {

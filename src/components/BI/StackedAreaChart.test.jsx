@@ -34,10 +34,10 @@ describe('StackedAreaChart — C3', () => {
     render(<StackedAreaChart
       data={{ dates: ['2026-09-20'], fatMassKg: [15.4], leanMassKg: [61.6] }}
       hint="1 avaliação com gordura medida"
-      emptyText="Só houve 1 avaliação com gordura medida em setembro — a evolução precisa de 2."
+      emptyText="Só houve 1 avaliação com gordura medida em setembro. A evolução precisa de 2."
     />);
     expect(screen.getByText('1 avaliação com gordura medida')).toBeInTheDocument();
-    expect(screen.getByText('Só houve 1 avaliação com gordura medida em setembro — a evolução precisa de 2.')).toBeInTheDocument();
+    expect(screen.getByText('Só houve 1 avaliação com gordura medida em setembro. A evolução precisa de 2.')).toBeInTheDocument();
     expect(screen.queryByText(/Preciso de 2/)).not.toBeInTheDocument();
   });
 
@@ -46,7 +46,7 @@ describe('StackedAreaChart — C3', () => {
     const onClick = vi.fn();
     render(<StackedAreaChart
       data={{ dates: ['2026-09-20'], fatMassKg: [15.4], leanMassKg: [61.6] }}
-      emptyText="Só houve 1 avaliação com gordura medida em setembro — a evolução precisa de 2. No 3.º trimestre há 3:"
+      emptyText="Só houve 1 avaliação com gordura medida em setembro. A evolução precisa de 2. No 3.º trimestre há 3:"
       emptyAction={{ label: 'Ver trimestre', onClick }}
     />);
     const btn = screen.getByRole('button', { name: /Ver trimestre/ });

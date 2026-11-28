@@ -62,7 +62,7 @@ export default class AppErrorBoundary extends Component {
         </div>
         <h1 className="text-base font-bold text-white mb-1">Algo correu mal</h1>
         <p className="text-xs text-[var(--text-3)] max-w-xs leading-relaxed mb-5">
-          A app encontrou um erro inesperado. O que já tinhas gravado não é afetado — só é
+          A app encontrou um erro inesperado. O que já tinhas gravado não é afetado, só é
           preciso recarregar.
         </p>
         <button

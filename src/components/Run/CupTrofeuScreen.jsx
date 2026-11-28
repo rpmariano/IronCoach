@@ -165,7 +165,7 @@ function CalendarioRow({ round, today, roundLabel, onOpen, onRegistar, onNaoFui,
   // correspondência com a classificação oficial (Fase 4).
   const mudancaId = round.dateChange ? `cup-cal-${round.id}-mudanca` : null;
   const correspondencia = round.proposal
-    ? 'Resultado por confirmar — és tu?'
+    ? 'Resultado por confirmar: és tu?'
     : round.matchIssue ? MATCH_ISSUE_TEXT[round.matchIssue] || null : null;
   const correspondenciaId = correspondencia ? `cup-cal-${round.id}-correspondencia` : null;
   const describedBy = [mudancaId, correspondenciaId].filter(Boolean).join(' ') || undefined;
@@ -359,7 +359,7 @@ function GerirInscricaoSheet({ view, onClose, onLeft }) {
           </>
         )}>
           <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
-            As jornadas futuras por correr saem do calendário. As que já correste ficam como provas normais — não se
+            As jornadas futuras por correr saem do calendário. As que já correste ficam como provas normais, não se
             perdem. Podes voltar a inscrever-te nesta época enquanto as inscrições estiverem abertas.
           </p>
         </Dialog>
@@ -477,8 +477,8 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
     });
     if (!res?.ok) {
       showToast(falhadas.size === 1
-        ? 'Uma jornada não gravou — a tua escolha ficou; tenta outra vez.'
-        : `${falhadas.size} jornadas não gravaram — as tuas escolhas ficaram; tenta outra vez.`, 'error');
+        ? 'Uma jornada não gravou. A tua escolha ficou; tenta outra vez.'
+        : `${falhadas.size} jornadas não gravaram. As tuas escolhas ficaram; tenta outra vez.`, 'error');
       return;
     }
     setConfirmou(true);

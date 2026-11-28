@@ -45,7 +45,7 @@ describe('CupMatchPrompt', () => {
     const sec = screen.getByRole('region', { name: 'És tu?' });
     expect(sec).toBe(screen.getByTestId('cup-match'));
     expect(screen.getByTestId('cup-match-linha')).toHaveTextContent('J1 · Padroeira: 41.º no escalão M40, 36:12.');
-    expect(sec).toHaveTextContent('Encontrámos esta linha pelo teu dorsal na classificação oficial. Confirma só se fores tu — as seguintes ligam-se sozinhas enquanto o escalão e o clube baterem.');
+    expect(sec).toHaveTextContent('Encontrámos esta linha pelo teu dorsal na classificação oficial. Confirma só se fores tu: as seguintes ligam-se sozinhas enquanto o escalão e o clube baterem.');
     expect(sec).not.toHaveTextContent(/ponto/);
     expect(screen.queryByTestId('cup-match-mais')).not.toBeInTheDocument();
   });
@@ -174,7 +174,7 @@ describe('CupStandingPrompt — "És tu?" da classificação geral', () => {
     expect(sec).toBe(screen.getByTestId('cup-match-geral'));
     expect(screen.getByTestId('cup-match-geral-linha')).toHaveTextContent('12.º M40 na geral · 43 pontos.');
     expect(sec).toHaveTextContent('com o nome escrito de outra forma');
-    expect(sec).toHaveTextContent('até lá, os pontos das jornadas ficam provisórios');
+    expect(sec).toHaveTextContent('Até lá, os pontos das jornadas ficam provisórios');
     expect(perguntaGeralDe(STANDING)).toEqual({ titulo: 'És tu?', linha: '12.º M40 na geral · 43 pontos.' });
   });
 

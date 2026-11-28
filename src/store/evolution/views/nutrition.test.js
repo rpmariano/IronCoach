@@ -78,7 +78,7 @@ describe('vista da Nutrição (views/nutrition.js)', () => {
     expect(v.earlyState).toBe('ok');
     expect(v.label).toMatchObject({ title: 'Esta semana', range: '28 set – 4 out', status: 'em curso' });
     expect(v.verdict).toEqual({
-      text: 'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo — só 2 de 6 dias lá chegaram.',
+      text: 'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo, só 2 de 6 dias lá chegaram.',
       tone: 'warn',
     });
   });

@@ -44,7 +44,7 @@ describe('bodyVerdict com período', () => {
   it('uma pesagem no período com outras fora: "Em setembro só há uma pesagem"', () => {
     const v = bodyVerdict({ weightTrend: trend(null, null, [74]), period: SETEMBRO, hasWeighInsOutside: true, assessmentCount: 1 });
     // Fechado: o que havia na janela, não um pedido (2026-10-05).
-    expect(v.text).toBe('Em setembro só há uma pesagem, de 74,0 kg; nas duas semanas até 1 set não havia outras — a tendência precisa de três em pelo menos 10 dias.');
+    expect(v.text).toBe('Em setembro só há uma pesagem, de 74,0 kg; nas duas semanas até 1 set não havia outras, e a tendência precisa de três em pelo menos 10 dias.');
   });
 
   it('período fechado fala no passado', () => {
@@ -110,7 +110,7 @@ describe('bodyVerdict com período', () => {
   it('pesagens que chegam mas juntas: pede espaço, não "três pesagens"', () => {
     const t = { ...trend(null, null, [80, 79.7, 79.4, 79.1, 78.8, 78.5, 78.2]), spanDays: 6 };
     const v = bodyVerdict({ weightTrend: t, period: { where: 'na semana passada', isCurrent: false } });
-    expect(v.text).toBe('Tenho sete pesagens na semana passada, de 80,0 a 78,2 kg; nas duas semanas até à última havia 7, em 6 dias — para a tendência eram precisos pelo menos 10 dias entre a primeira e a última.');
+    expect(v.text).toBe('Tenho sete pesagens na semana passada, de 80,0 a 78,2 kg; nas duas semanas até à última havia 7, em 6 dias, e para a tendência eram precisos pelo menos 10 dias entre a primeira e a última.');
     expectCarolVoice(v.text);
   });
 
@@ -137,7 +137,7 @@ describe('bodyVerdict — o que falta em concreto e a estimativa com 2 pesagens'
     expect(trendNeedText({ more: 1, start: '2026-09-28', from: '2026-09-29', until: '2026-10-02' })).toBe('para a tendência preciso de mais uma, a última entre 29 set e 2 out');
     expect(trendNeedText({ more: 1, start: '2026-10-01', from: '2026-10-03', until: '2026-10-03' })).toBe('para a tendência preciso de mais uma, a última a 3 out');
     // Revisão de 2026-10-05: com um limite — a janela é de 14 dias.
-    expect(trendNeedText({ more: 3, start: '2026-10-05', from: '2026-10-15', until: '2026-10-19', fresh: true })).toBe('para a tendência preciso de três pesagens em 10 a 14 dias — a primeira hoje, a última entre 15 e 19 out');
+    expect(trendNeedText({ more: 3, start: '2026-10-05', from: '2026-10-15', until: '2026-10-19', fresh: true })).toBe('para a tendência preciso de três pesagens em 10 a 14 dias: a primeira hoje, a última entre 15 e 19 out');
   });
 
   it('1 pesagem na semana em curso: "Nesta semana só há uma pesagem…; para a tendência preciso de mais duas até 28 set"', () => {
@@ -153,7 +153,7 @@ describe('bodyVerdict — o que falta em concreto e a estimativa com 2 pesagens'
     const est = { first: t.rawPoints[0], last: t.rawPoints[1], n: 2, diff: -1.1, days: 12, weeklyRate: -0.64 };
     const v = bodyVerdict({ weightTrend: t, weightEstimate: est, period: { where: 'em 2026', isCurrent: true }, todayISO: '2026-10-04',
       trendNeed: { more: 1, start: '2026-10-04', from: '2026-10-04', until: '2026-10-04' } });
-    expect(v.text).toBe('Desceste 1,1 kg em 12 dias (≈0,6 kg por semana). Com só duas pesagens é uma estimativa pouco fiável — mais uma pesagem até 4 out e passo a dar-te a tendência a sério.');
+    expect(v.text).toBe('Desceste 1,1 kg em 12 dias (≈0,6 kg por semana). Com só duas pesagens é uma estimativa pouco fiável: mais uma pesagem até 4 out e passo a dar-te a tendência a sério.');
     expect(v.text).not.toMatch(/três pesagens/);
     expectCarolVoice(v.text);
     // A subir, e com menos de 7 dias: sem kg por semana inventado.

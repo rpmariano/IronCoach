@@ -856,7 +856,7 @@ describe('CarolCard — o cartão da Carol no Início', () => {
         expect(secao('Troféu de Cascais')).toBe('Troféu de CascaisDomingo, Corrida CCD Cascais, 7,4 km às 9h30. Pelas contas: atacar, previsão calculada: 32:42.Ver a jornada');
         const prev = screen.getByTestId('cup-previsao');
         expect(prev.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
-        expect(prev.getAttribute('title')).toBe('Previsão calculada pelo teu treino — não fica gravada');
+        expect(prev.getAttribute('title')).toBe('Previsão calculada pelo teu treino, não fica gravada');
         fireEvent.click(screen.getByText('Ver a jornada'));
         expect(onOpenRace).toHaveBeenCalledWith('x3');
         // A previsão não se grava (§2.6).

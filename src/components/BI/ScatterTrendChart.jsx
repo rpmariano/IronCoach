@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { isDesignV2 } from '../../utils/designV2';
 import { runHex, runRgb } from '../../utils/designV2';
 import { Scatter } from 'react-chartjs-2';
 import ChartJS from '../../lib/chartSetup';
@@ -138,7 +139,9 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
       ready={ready}
       className={className}
       label="Eficiência aeróbica"
-      info={<MetricInfo text="Cruza o teu Pace (Ritmo) com a Frequência Cardíaca Média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco)." />}
+      info={<MetricInfo text={isDesignV2()
+        ? 'Cruza o teu ritmo com a frequência cardíaca média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco).'
+        : 'Cruza o teu Pace (Ritmo) com a Frequência Cardíaca Média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco).'} />}
       hint={data.length > 0 ? `${data.length} ${data.length === 1 ? 'sessão' : 'sessões'}${scope ? ` ${scope}` : ''}` : undefined}
       value={latest ? formatPace(latest.paceSecondsPerKm) : '—'}
       unit={latest ? `/km a ${latest.avgHR} bpm na última` : undefined}

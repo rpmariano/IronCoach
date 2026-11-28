@@ -731,7 +731,7 @@ export const buttonsData = [
     "files": [
       "\\components\\Home\\Home.jsx"
     ],
-    "sampleText": "onNav('corrida')} className=\"w-full text-left rounded-2xl p-3.5 active:scale-[0.98] transition\" style={statCardBg(color)}>\r\n      Próxima Prova\r\n      \r\n        \r\n          \r\n        \r\n        Sem provas agendadas — toca para adicionar uma na Agenda."
+    "sampleText": "onNav('corrida')} className=\"w-full text-left rounded-2xl p-3.5 active:scale-[0.98] transition\" style={statCardBg(color)}>\r\n      Próxima Prova\r\n      \r\n        \r\n          \r\n        \r\n        Sem provas agendadas. Toca para adicionar uma na Agenda."
   },
   {
     "className": "h-1.5 rounded-full transition-all duration-300 ${idx === currentIndex ? 'w-4 bg-[var(--accent)]' : 'w-1.5 bg-[var(--accent)] opacity-30",
@@ -763,7 +763,7 @@ export const buttonsData = [
     "files": [
       "\\components\\Home\\WeeklyPlanCard.jsx"
     ],
-    "sampleText": "onNav('coach')} className=\"wpc-card text-left tap-scale\" style={{ border: 'none', background: 'rgba(255, 255, 255, 0.4)' }}>\r\n          \r\n          \r\n            Plano\r\n            \r\n              Sem treinos acordados. Pede ao Coach um plano — as sugestões aparecem no chat para aceitares ou recusares."
+    "sampleText": "onNav('coach')} className=\"wpc-card text-left tap-scale\" style={{ border: 'none', background: 'rgba(255, 255, 255, 0.4)' }}>\r\n          \r\n          \r\n            Plano\r\n            \r\n              Sem treinos acordados. Pede ao Coach um plano: as sugestões aparecem no chat para aceitares ou recusares."
   },
   {
     "className": "tap-44 flex items-center justify-center -ml-1 rounded-xl active:scale-95 transition",

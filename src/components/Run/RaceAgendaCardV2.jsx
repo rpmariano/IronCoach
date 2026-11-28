@@ -89,7 +89,7 @@ export default function RaceAgendaCardV2({
         <button type="button" className="v2-act is-acc" aria-expanded={tudo} aria-controls={detalhesId} onClick={() => setTudo((t) => !t)} data-testid="race-agenda-v2-more">
           {tudo ? 'Ver menos' : 'Ver tudo'}
         </button>
-        {onEdit && <button type="button" className="v2-act" aria-label="Abrir o hub da prova" onClick={() => onEdit(ev.id)}>Hub</button>}
+        {onEdit && <button type="button" className="v2-act" aria-label="Abrir a prova" onClick={() => onEdit(ev.id)}>Prova</button>}
         {/* Sempre «Eliminar prova»: o botão diz o que apaga (regra do Rui, 2026-11-15). */}
         <button type="button" className="v2-act is-danger" onClick={() => onDelete && onDelete(ev.id)}>Eliminar prova</button>
       </div>

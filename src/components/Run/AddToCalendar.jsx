@@ -120,7 +120,7 @@ export default function AddToCalendar({ race, raceEventId, variant = 'hub' }) {
             <Option
               href={outlookCalendarUrl(ev, 'personal')}
               title="Outlook"
-              hint="Conta pessoal — Outlook.com, Hotmail"
+              hint="Conta pessoal: Outlook.com, Hotmail"
               testId="race-calendar-outlook"
             />
             <Option
@@ -133,7 +133,7 @@ export default function AddToCalendar({ race, raceEventId, variant = 'hub' }) {
               onClick={openIcs}
               busy={loadingIcs}
               title="Apple Calendar e outros"
-              hint="Ficheiro .ics — abre no calendário do telemóvel ou do computador"
+              hint="Ficheiro .ics: abre no calendário do telemóvel ou do computador"
               testId="race-calendar-ics"
             />
           </div>

@@ -935,7 +935,7 @@ export default function RaceHubView({
     ? `A preparação começa daqui a ${daysToStart} ${daysToStart === 1 ? 'dia' : 'dias'}`
     : trainingStatus === 'completed'
       ? 'Preparação cumprida'
-      : `${currentPhase.name} — semana ${currentWeek} de ${totalWeeks}`;
+      : `${currentPhase.name}, semana ${currentWeek} de ${totalWeeks}`;
   const countdown = daysToRace === 1 ? 'Amanhã' : `${daysToRace} dias`;
 
   const header = (
@@ -1045,7 +1045,7 @@ export default function RaceHubView({
           {viabilityAlerts.map((flag) => (
             <span key={flag} className="block">
               {flag === 'ultra_para_iniciante' && '• Prova de Ultra-Trail não recomendada para nível iniciante sem histórico de maratona.'}
-              {flag === 'tempo_insuficiente' && `• Faltam ${Math.floor(daysToRace / 7)} semanas — a preparação recomendada para esta distância é de ${totalWeeks} semanas.`}
+              {flag === 'tempo_insuficiente' && `• Faltam ${Math.floor(daysToRace / 7)} semanas. A preparação recomendada para esta distância é de ${totalWeeks} semanas.`}
             </span>
           ))}
         </Warning>

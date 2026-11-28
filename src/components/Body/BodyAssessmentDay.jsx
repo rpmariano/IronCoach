@@ -217,7 +217,7 @@ export default function BodyAssessmentDay({ assessments = [], profile, todayISO 
         </div>
       ) : (
         <p data-testid="body-day-first" style={{ margin: '12px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
-          Esta é a primeira avaliação registada — ainda não há outra anterior para comparar.
+          Esta é a primeira avaliação registada. Ainda não há outra anterior para comparar.
         </p>
       )}
 

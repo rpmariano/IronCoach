@@ -117,8 +117,8 @@ export function loadSentence(state) {
     : `Carga: nos últimos 7 dias correste ${km(state.acuteKm)} km.`;
   const race = state.acuteFromRace;
   const why = race?.name
-    ? ` A prova «${race.name}»${race.km != null ? ` (${km(race.km)} km)` : ''} subiu a conta — esta semana, mais leve.`
-    : ' Subiu depressa — esta semana, mais leve.';
+    ? ` A prova «${race.name}»${race.km != null ? ` (${km(race.km)} km)` : ''} subiu a conta: esta semana, mais leve.`
+    : ' Subiu depressa: esta semana, mais leve.';
   return head + why;
 }
 
@@ -151,7 +151,7 @@ export function whatSentences(state) {
 /** O «Porquê?»: os dois perfis, sem jargão. */
 export const PROFILE_WHY = {
   prudente: 'Prudente: a semana fica perto do teu habitual. Menos risco de lesão; a prova é para completar.',
-  mais_volume: 'Mais volume: deixa subir mais depressa, para chegares mais perto do que a prova pede. Tem mais risco — e volta sozinho a Prudente se aparecer um sinal (dor, corridas fáceis muito duras, recuperação má).',
+  mais_volume: 'Mais volume: deixa subir mais depressa, para chegares mais perto do que a prova pede. Tem mais risco, e volta sozinho a Prudente se aparecer um sinal (dor, corridas fáceis muito duras, recuperação má).',
   regra: 'Subir os km de repente é das causas mais comuns de lesão na corrida. Por isso comparo cada semana com o que tens feito, e não só com o que a prova pede.',
 };
 

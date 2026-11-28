@@ -45,20 +45,20 @@ export const SEASON_GOALS = [
    Fase 4, 2026-09-27: o texto anterior dizia "nunca dados de outros
    atletas"). */
 export const CUP_DORSAL_AJUDA = 'Com o dorsal, a app procura a tua linha na classificação oficial de cada jornada e, da primeira vez, pergunta-te se és tu.';
-export const CUP_CLASSIFICACAO_PRIVACIDADE = 'Da classificação oficial só guardamos a linha do teu dorsal — lugar, escalão, marca e pontos, sem nomes — e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» apaga-a.';
+export const CUP_CLASSIFICACAO_PRIVACIDADE = 'Da classificação oficial só guardamos a linha do teu dorsal (lugar, escalão, marca e pontos, sem nomes) e o total do teu clube. Até confirmares que és tu, essa linha pode ser de outra pessoa (basta um dígito trocado no dorsal): «Não sou eu» apaga-a.';
 
 const KIND_TEXT = {
   clube_elegivel: { tone: 'ok', text: 'O teu clube conta, por agora, para o prémio coletivo.' },
   individual_elegivel: { tone: 'ok', text: 'Como individual, contas para o prémio individual.' },
-  individual_aberto: { tone: 'warn', text: 'Como individual entras só para participar — sem prémio coletivo, por agora.' },
+  individual_aberto: { tone: 'warn', text: 'Como individual entras só para participar, sem prémio coletivo, por agora.' },
   clube_aberto: { tone: 'warn', text: 'Este clube não conta, por agora, para o prémio coletivo.' },
-  clube_por_confirmar: { tone: 'warn', text: 'Ainda não se sabe se este clube conta para o prémio — fica por confirmar até ao regulamento.' },
+  clube_por_confirmar: { tone: 'warn', text: 'Ainda não se sabe se este clube conta para o prémio. Fica por confirmar até ao regulamento.' },
 };
 
 const CHOICE_ERROR_TEXT = {
   falta_clube: 'Escolhe um clube da lista, ou diz que o teu não está lá.',
   dois_clubes: 'Escolhe só uma opção: um clube da lista, ou "não está na lista".',
-  federado_individual: 'Federado não pode escolher Individual — escolhe o teu clube.',
+  federado_individual: 'Federado não pode escolher Individual. Escolhe o teu clube.',
   clube_de_outra_edicao: 'Esse clube não pertence a esta edição.',
 };
 
@@ -224,7 +224,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
           <GlassCard tone="race" radius={24} padding={16} data-testid="cup-enrollment-edicao">
             <h2 className="m-0 text-[16px] font-black" style={{ color: 'var(--text-1)' }}>{nome}</h2>
             <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
-              Inscreves-te uma vez por época. O que a inscrição dá depende do clube que escolheres a seguir — clubes e
+              Inscreves-te uma vez por época. O que a inscrição dá depende do clube que escolheres a seguir: clubes e
               atletas individuais elegíveis contam para o prémio; o resto entra só para participar.
             </p>
             {semCalendario && (
@@ -320,7 +320,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
           <>
             <SectionLabel style={{ margin: '2px 2px 0' }}>O teu dorsal</SectionLabel>
             <p id="cup-dorsal-ajuda" data-testid="cup-dorsal-ajuda" className="text-[11.5px] mt-1 mb-2" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
-              Opcional — dá para dizer mais tarde. {CUP_DORSAL_AJUDA}
+              Opcional, dá para dizer mais tarde. {CUP_DORSAL_AJUDA}
             </p>
             <Input
               data-testid="cup-dorsal-input"
@@ -350,7 +350,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
           <>
             <SectionLabel style={{ margin: '2px 2px 0' }}>Género e nascimento</SectionLabel>
             <p className="text-[11.5px] mt-1 mb-2" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
-              Sem isto não é possível inscrever-te — é o que dá o teu escalão em cada jornada. Nunca se assume o
+              Sem isto não é possível inscrever-te: é o que dá o teu escalão em cada jornada. Nunca se assume o
               género (fica gravado no Perfil, não só aqui).
             </p>
             {precisaGenero && (
@@ -393,12 +393,12 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
                 jornadas (revisão da Fase 1, 2026-09-26: o texto anterior
                 dizia que nada mudava, e não era verdade). */}
             <Warning tone="warn" title="O que a app guarda e quem vê" data-testid="cup-privacidade">
-              Nenhum ecrã novo mostra a tua inscrição — clube, dorsal, decisões — a outros atletas nem ao
+              Nenhum ecrã novo mostra a tua inscrição (clube, dorsal, decisões) a outros atletas nem ao
               organizador. Mas cada jornada em que dizes «Vou» passa a ser uma prova no teu calendário, e o
               administrador da app, que já vê as provas de todos, consegue por aí saber que corres o Troféu e em
               que jornadas vais. Se escreveres um clube que não está na lista, vê esse nome, sem saber quem o
               escreveu. O teu perfil, os registos da app e os teus consentimentos de privacidade já eram visíveis
-              para ele antes — isso não muda. {CUP_CLASSIFICACAO_PRIVACIDADE}
+              para ele antes. Isso não muda. {CUP_CLASSIFICACAO_PRIVACIDADE}
             </Warning>
           </>
         )}

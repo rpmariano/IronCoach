@@ -141,7 +141,7 @@ describe('Registar a prova · v2 desligado', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     const cabecalho = screen.getByTestId('race-mode-header');
     expect(cabecalho.tagName).not.toBe('SECTION');
-    expect(cabecalho).toHaveTextContent('Estes dados vêm da agenda — é lá que se mudam.');
+    expect(cabecalho).toHaveTextContent('Estes dados vêm da agenda. É lá que se mudam.');
     expect(within(cabecalho).getByText('Objetivo')).toBeInTheDocument();
     expect(screen.getByText('Do diploma (opcional)')).toHaveClass('uppercase');
     expect(screen.getByText('Fisiologia & Relógio')).toBeInTheDocument();

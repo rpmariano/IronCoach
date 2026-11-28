@@ -241,7 +241,7 @@ export function habitualsForMealType({ meals, foods, mealType, today, days = 90,
 
 /** O que diz cada regra de cozinha, por baixo do valor. */
 export function ruleInfo(rule) {
-  if (rule?.status === 'varia') return 'Varia de vez para vez — continuo a perguntar';
+  if (rule?.status === 'varia') return 'Varia de vez para vez, continuo a perguntar';
   if (rule?.source === 'manual') return 'Escrito por ti';
   if (rule?.source === 'resposta') return `Respondeste ${rule.confirmations} vezes igual`;
   return `Das tuas observações · ${rule?.confirmations ?? 1}×`;
@@ -387,7 +387,7 @@ export async function savePantryFood({ userId, values, confirmed, existing = nul
   // Sem esta leitura não se sabe se escreve por cima — não grava às cegas.
   if (prevError) throw new Error('Não foi possível confirmar a despensa. Tenta novamente.');
   // Já está na despensa: não se escreve por cima sem ele ver o que lá está.
-  if (prev?.in_pantry) throw new Error('Já tens este alimento na despensa — abre-o lá para o ajustar.');
+  if (prev?.in_pantry) throw new Error('Já tens este alimento na despensa. Abre-o lá para o ajustar.');
   const { data, error } = await supabase.from('athlete_foods')
     .upsert({ ...row, source: prev?.source && prev.source !== 'refeicao' ? prev.source : source, times_seen: prev?.times_seen ?? 0 }, { onConflict: 'user_id,name_key' })
     .select().single();

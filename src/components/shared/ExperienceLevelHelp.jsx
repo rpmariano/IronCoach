@@ -168,12 +168,12 @@ export default function ExperienceLevelHelp({
                   </p>
                   <ul className="text-[11px] leading-relaxed text-[var(--text-3)] space-y-1 mb-2">
                     <li>
-                      <strong className="text-[var(--text-2)]">Tempo a correr</strong> — as horas que corres numa
+                      <strong className="text-[var(--text-2)]">Tempo a correr</strong>: as horas que corres numa
                       semana, comparadas com o que deves demorar na prova
                       {raceSeconds ? <> (cerca de <strong>{formatHoursMinutes(raceSeconds)}</strong>)</> : null}.
                     </li>
                     <li>
-                      <strong className="text-[var(--text-2)]">Subida</strong> — os metros que sobes numa semana,
+                      <strong className="text-[var(--text-2)]">Subida</strong>: os metros que sobes numa semana,
                       comparados com tudo o que a prova sobe
                       {raceElevation ? <> (<strong>{raceElevation} m</strong>)</> : null}.
                     </li>
@@ -181,7 +181,7 @@ export default function ExperienceLevelHelp({
                   {elevCat && (
                     <p className="text-[11px] text-[var(--text-3)] mb-2">
                       Terreno desta prova: <strong>{elevationRatioLabel(elevCat)}</strong>
-                      {' '}— cerca de {Math.round(elevationGainM / distanceKm)} m a subir por cada km.
+                      {', '}cerca de {Math.round(elevationGainM / distanceKm)} m a subir por cada km.
                     </p>
                   )}
                   <div className="overflow-x-auto -mx-1 px-1">
@@ -205,7 +205,7 @@ export default function ExperienceLevelHelp({
                     </table>
                   </div>
                   <p className="text-[11px] leading-relaxed text-[var(--text-3)] mt-3">
-                    Conta uma semana boa das tuas últimas quatro — não a melhor, para uma semana fora do normal
+                    Conta uma semana boa das tuas últimas quatro, não a melhor, para uma semana fora do normal
                     não enganar. Se o tempo te põe num nível e a subida noutro, fica o mais baixo: é o mais seguro.
                     Abaixo do Iniciante, esta prova ainda é cedo demais.
                   </p>
@@ -237,7 +237,7 @@ export default function ExperienceLevelHelp({
                     </table>
                   </div>
                   <p className="text-[11px] leading-relaxed text-[var(--text-3)] mt-3">
-                    Valores para {DISTANCE_CATEGORY_LABELS[distCat]}. Pré-requisitos cumulativos —
+                    Valores para {DISTANCE_CATEGORY_LABELS[distCat]}. Pré-requisitos cumulativos:
                     as duas colunas somam-se, não se substituem.
                   </p>
                 </>

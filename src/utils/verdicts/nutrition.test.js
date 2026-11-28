@@ -13,7 +13,7 @@ describe('nutritionPeriodVerdict', () => {
   it('a semana do mock-up: calorias no sítio, proteína curta, "só 2 de 6 dias lá chegaram"', () => {
     const v = nutritionPeriodVerdict({ summary: summary({ prot: key('below', 88, 2, 6) }), isCurrent: true });
     expect(v).toEqual({
-      text: 'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo — só 2 de 6 dias lá chegaram.',
+      text: 'Calorias no sítio (96%), mas a proteína está curta: 88% do objetivo, só 2 de 6 dias lá chegaram.',
       tone: 'warn',
     });
   });
@@ -24,26 +24,26 @@ describe('nutritionPeriodVerdict', () => {
       isCurrent: false,
       where: 'no 3.º trimestre',
     });
-    expect(v.text).toBe('No 3.º trimestre as calorias ficaram no sítio (93%), mas a proteína ficou curta: 89% do objetivo — só 33 de 72 dias lá chegaram.');
+    expect(v.text).toBe('No 3.º trimestre as calorias ficaram no sítio (93%), mas a proteína ficou curta: 89% do objetivo, só 33 de 72 dias lá chegaram.');
   });
 
   it('concordância: "só 1 de 6 dias lá chegou", "nenhum dos 6 dias", sem "só" quando foi a maioria', () => {
     expect(nutritionPeriodVerdict({ summary: summary({ prot: key('below', 80, 1, 6) }) }).text).toContain('só 1 de 6 dias lá chegou');
     expect(nutritionPeriodVerdict({ summary: summary({ prot: key('below', 70, 0, 6) }) }).text).toContain('nenhum dos 6 dias lá chegou');
-    expect(nutritionPeriodVerdict({ summary: summary({ prot: key('below', 89, 4, 6) }) }).text).toContain('— 4 de 6 dias lá chegaram');
+    expect(nutritionPeriodVerdict({ summary: summary({ prot: key('below', 89, 4, 6) }) }).text).toContain(', 4 de 6 dias lá chegaram');
   });
 
   it('a mesma régua dos números (N7): 85–89% é curto, não "Comes o que precisas"', () => {
     const v = nutritionPeriodVerdict({ summary: summary({ cal: key('below', 87, 2, 6) }) });
     expect(v.tone).toBe('warn');
-    expect(v.text).toBe('As calorias estão curtas: 87% do objetivo — 2 de 6 dias no objetivo.');
+    expect(v.text).toBe('As calorias estão curtas: 87% do objetivo, 2 de 6 dias no objetivo.');
   });
 
   it('calorias acima, e as duas curtas', () => {
     expect(nutritionPeriodVerdict({ summary: summary({ cal: key('above', 122, 1, 6, { daysAbove: 5 }) }) }).text)
-      .toBe('As calorias passam do objetivo: 122% — 5 de 6 dias acima.');
+      .toBe('As calorias passam do objetivo: 122%, 5 de 6 dias acima.');
     expect(nutritionPeriodVerdict({ summary: summary({ cal: key('below', 80, 1, 6), prot: key('below', 75, 1, 6), both: { k: 0, n: 6 } }) }).text)
-      .toBe('As calorias e a proteína estão curtas: 80% e 75% do objetivo — nenhum dia com as duas no objetivo.');
+      .toBe('As calorias e a proteína estão curtas: 80% e 75% do objetivo, nenhum dia com as duas no objetivo.');
   });
 
   it('a média no sítio mas os dias de treino abaixo (mock-up de setembro), com "sobretudo às quartas"', () => {
@@ -55,7 +55,7 @@ describe('nutritionPeriodVerdict', () => {
       eating,
     });
     expect(v).toEqual({
-      text: 'Em setembro a média esteve no sítio — 95% das calorias e 92% da proteína —, mas em 5 dias de treino comeste abaixo do objetivo, sobretudo às quartas.',
+      text: 'Em setembro a média esteve no sítio (95% das calorias e 92% da proteína), mas em 5 dias de treino comeste abaixo do objetivo, sobretudo às quartas.',
       tone: 'warn',
     });
   });
@@ -78,7 +78,7 @@ describe('nutritionPeriodVerdict', () => {
     expect(nutritionPeriodVerdict({ summary: summary({ n: 0 }), isCurrent: false, where: 'em agosto' }))
       .toEqual({ text: 'Em agosto não registaste refeições.', tone: 'neutral' });
     expect(nutritionPeriodVerdict({ summary: summary({ n: 2, prot: key('below', 50, 0, 2) }), isCurrent: false, where: 'em setembro' }))
-      .toEqual({ text: 'Só 2 dias com registo em setembro — poucos para conclusões.', tone: 'neutral' });
+      .toEqual({ text: 'Só 2 dias com registo em setembro, poucos para conclusões.', tone: 'neutral' });
     expect(nutritionPeriodVerdict({}).tone).toBe('neutral');
   });
 });

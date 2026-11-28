@@ -39,7 +39,7 @@ export const EXPERIENCE_LEVELS = [
   {
     key: 'iniciante',
     label: 'Iniciante',
-    description: 'Ainda a construir o hábito — corres há menos de 6 meses ou de forma pouco regular.',
+    description: 'Ainda a construir o hábito: corres há menos de 6 meses ou de forma pouco regular.',
     criteria: [
       '15-25 km/semana (ou 1,5-3h)',
       'Corrida mais longa até 8 km',

@@ -46,7 +46,7 @@ export default function FeaturesTab({ users = [] }) {
       <p className="text-[12px] leading-relaxed text-[var(--text-3)]">
         Ligar ou desligar partes da app para todos os atletas. O código não se apaga: o que está desligado
         só se esconde. Os atletas veem a mudança quando abrem a app ou voltam a ela.
-        {source !== 'server' && ' (A mostrar a cópia guardada — a leitura do servidor ainda não chegou.)'}
+        {source !== 'server' && ' (A mostrar a cópia guardada. A leitura do servidor ainda não chegou.)'}
       </p>
       {error && <p role="alert" className="text-[12px]" style={{ color: 'var(--danger)' }}>{error}</p>}
       <ul className="space-y-2">

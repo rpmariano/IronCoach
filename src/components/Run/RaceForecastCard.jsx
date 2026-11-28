@@ -68,7 +68,7 @@ function ForecastLine({ forecast, showLine, onSetTarget, trail = false }) {
         <div id="race-forecast-help" hidden={!showHelp} data-testid="race-forecast-help" className="mt-1.5 bg-[var(--tint-coach-bg)] border border-[var(--tint-coach-bd)] text-[var(--coach-soft)] text-[11px] leading-relaxed p-3 rounded-xl">
           <p className="m-0 font-medium">
             O tempo que o treino aponta sai da fórmula de Riegel, a partir da tua corrida mais rápida recente, ajustada a esta distância e ao teu nível
-            {trail && equiv > 0 ? ` (aqui, ${String(equiv).replace('.', ',')} km — a distância real mais o desnível convertido em piso plano)` : ''}.
+            {trail && equiv > 0 ? ` (aqui, ${String(equiv).replace('.', ',')} km: a distância real mais o desnível convertido em piso plano)` : ''}.
             O ritmo é sempre sobre a distância real da prova. Quanto mais perto a corrida de referência estiver desta distância, mais fiável é a estimativa.
           </p>
         </div>

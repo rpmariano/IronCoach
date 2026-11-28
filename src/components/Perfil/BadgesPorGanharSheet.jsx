@@ -53,7 +53,7 @@ export default function BadgesPorGanharSheet({ lista, onClose }) {
       {grupo.lista.map((badge) => (
         <p key={badge.key} className="m-0 text-[12px] leading-relaxed" data-testid={`badge-regra-${badge.key}`} style={{ color: 'var(--text-3)' }}>
           <span className="font-extrabold" style={{ color: 'var(--text-2)' }}>{badge.name}</span>
-          {` — ${badge.rule}`}
+          {`: ${badge.rule}`}
           {badge.linha && (
             <span className="block text-[11px] mt-[1px]" style={{ color: 'var(--text-4)' }}>{badge.linha}</span>
           )}

@@ -269,7 +269,7 @@ describe('dados do mural', () => {
   it('o diploma distingue não haver dados de haver só o tempo', () => {
     const semDiploma = muralData({ race: TEJO, run: { distance_km: 10, details: {} }, seconds: 3087 });
     expect(graphicUnavailableReason('diploma', { data: semDiploma }))
-      .toBe('Sem dados do diploma — junta-o nas Memórias da prova');
+      .toBe('Sem dados do diploma: junta-o nas Memórias da prova');
 
     const soOTempo = muralData({ race: TEJO, run: { distance_km: 10, details: { official_time_seconds: 3087 } }, seconds: 3087 });
     expect(graphicUnavailableReason('diploma', { data: soOTempo }))

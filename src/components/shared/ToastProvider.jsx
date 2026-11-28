@@ -107,7 +107,7 @@ export const ToastProvider = ({ children }) => {
                de botão é HTML inválido e o leitor de ecrã perde-se): o texto
                dispensa, a ação executa e dispensa. */
             <div key={t.id} className={`toast toast-${t.type} toast-has-action`} data-testid="toast">
-              <button type="button" className="toast-text toast-dismiss" onClick={() => dismiss(t.id)} aria-label={`${t.message} — dispensar`}>
+              <button type="button" className="toast-text toast-dismiss" onClick={() => dismiss(t.id)} aria-label={`${t.message}, dispensar`}>
                 {t.message}
               </button>
               <button

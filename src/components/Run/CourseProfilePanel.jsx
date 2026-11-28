@@ -78,7 +78,7 @@ export default function CourseProfilePanel({
           {busy ? 'A ler o percurso…' : 'Carregar o percurso (GPX)'}
         </button>
         <p className="text-[11.5px] text-[var(--text-3)] mt-1.5">
-          A Carol passa a conhecer as subidas e descidas. O ficheiro não fica guardado — só o perfil do percurso.
+          A Carol passa a conhecer as subidas e descidas. O ficheiro não fica guardado, só o perfil do percurso.
         </p>
         {errorLine}
       </div>
@@ -107,7 +107,7 @@ export default function CourseProfilePanel({
               suggestion.distance_km != null ? `${fmtNumber(suggestion.distance_km, 1)} km` : null,
               suggestion.elevation_gain_m != null ? `${fmtNumber(suggestion.elevation_gain_m, 0)} m de D+` : null,
             ].filter(Boolean).join(' e ')}
-            {' — '}a prova tem {[
+            {'. '}A prova tem {[
               suggestion.distance_km != null ? (race?.distance_km ? `${fmtNumber(Number(race.distance_km), 1)} km` : 'a distância por preencher') : null,
               suggestion.elevation_gain_m != null ? (race?.elevation_gain_m ? `${fmtNumber(Number(race.elevation_gain_m), 0)} m` : 'o D+ por preencher') : null,
             ].filter(Boolean).join(' e ')}.

@@ -34,7 +34,7 @@ const ESTADO = {
 const GRUPOS = [
   { status: 'conta', label: 'Contaram' },
   { status: 'falhou', label: 'Não chegaram lá' },
-  { status: 'indeterminada', label: 'Por decidir — falta o dado' },
+  { status: 'indeterminada', label: 'Por decidir: falta o dado' },
 ];
 
 /* As duas famílias que a Carol PODE trazer à conversa por iniciativa dela
@@ -54,11 +54,11 @@ const FAMILIAS_SUGERIVEIS = new Set(['desempenho', 'disciplina']);
 export function perguntaDoBadge(badge) {
   const nome = badge?.name || 'este';
   if (!FAMILIAS_SUGERIVEIS.has(badge?.familia)) {
-    return `Explica-me o badge ${nome} — o que é que ele quer dizer e como é que se ganha?`;
+    return `Explica-me o badge ${nome}: o que é que ele quer dizer e como é que se ganha?`;
   }
   return badge?.state === 'won'
-    ? `Explica-me o badge ${nome} — o que é que ele quer dizer, e o que posso fazer para ir mais longe nele?`
-    : `Explica-me o badge ${nome} — o que é que ele quer dizer, e o que posso fazer para o ganhar?`;
+    ? `Explica-me o badge ${nome}: o que é que ele quer dizer, e o que posso fazer para ir mais longe nele?`
+    : `Explica-me o badge ${nome}: o que é que ele quer dizer, e o que posso fazer para o ganhar?`;
 }
 
 /** A legenda por baixo do botão: o atleta sai deste ecrã para outro
@@ -156,7 +156,7 @@ export default function BadgeDetailSheet({ badge, onClose, onNavigate }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Badge — ${badge.name}`}
+      aria-label={`Badge: ${badge.name}`}
       data-testid={`badge-detalhe-${badge.key}`}
       className="fixed inset-0 z-[80] flex flex-col fade-in"
       style={{ background: 'var(--bg-app)' }}

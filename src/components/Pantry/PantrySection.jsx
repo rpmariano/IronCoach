@@ -53,7 +53,7 @@ export default function PantrySection() {
         <h3 className="text-sm font-semibold">Despensa</h3>
       </div>
       <p className="text-[11.5px] leading-relaxed mb-3" style={{ color: 'var(--text-3)' }}>
-        O que a Carol já conhece do que comes e de como cozinhas — não volta a analisar nem a perguntar.
+        O que a Carol já conhece do que comes e de como cozinhas. Não volta a analisar nem a perguntar.
       </p>
 
       {advanced && (
@@ -159,7 +159,7 @@ export default function PantrySection() {
           <div className="flex gap-2.5 items-start mb-1">
             <CoachAvatar size={32} mood="neutral" />
             <p className="text-[12.5px] leading-[1.5]" style={{ color: 'var(--text-2)' }}>
-              Junta alimentos da despensa numa refeição. Ao registar, tocas nela e a lista fica feita — sem estimar nada.
+              Junta alimentos da despensa numa refeição. Ao registar, tocas nela e a lista fica feita, sem estimar nada.
             </p>
           </div>
           {mealTemplates.length === 0 ? (
@@ -198,12 +198,12 @@ export default function PantrySection() {
           <div className="flex gap-2.5 items-start mb-1">
             <CoachAvatar size={32} mood="neutral" />
             <p className="text-[12.5px] leading-[1.5]" style={{ color: 'var(--text-2)' }}>
-              Isto é o que já não te pergunto — como cozinhas e quanto costumas pôr. Guardo à segunda resposta igual, ou quando o escreves nas observações. Se estiver errado, corrige aqui.
+              Isto é o que já não te pergunto: como cozinhas e quanto costumas pôr. Guardo à segunda resposta igual, ou quando o escreves nas observações. Se estiver errado, corrige aqui.
             </p>
           </div>
           {/* #109: as regras aprendidas sobre estes não aparecem — ela já não as usa. */}
           <p data-testid="pantry-additions-note" className="text-[11.5px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>
-            Manteiga, azeite, óleo e molhos pergunto sempre — a não ser que mo digas no registo ou aqui.
+            Manteiga, azeite, óleo e molhos pergunto sempre, a não ser que mo digas no registo ou aqui.
           </p>
           {rules.length === 0 ? (
             <p className="text-[12px] leading-relaxed py-1" style={{ color: 'var(--text-muted)' }}>Ainda não sei nada de como cozinhas.</p>
@@ -229,7 +229,7 @@ export default function PantrySection() {
                             <span className="block text-[15px] font-extrabold mt-0.5" style={{ color: 'var(--text-1)' }}>{r.status === 'varia' ? 'Varia' : r.value}</span>
                             <span className="block text-[11.5px] mt-0.5" style={{ color: r.status === 'varia' ? 'var(--warn-soft)' : 'var(--text-muted)' }}>
                               {/* Bug #74: aprendido sem prato — ela já não o usa. */}
-                              {isDishlessRule(r) ? 'Sem prato — já não uso. Diz-me em que prato, ou apaga' : ruleInfo(r)}
+                              {isDishlessRule(r) ? 'Sem prato: já não uso. Diz-me em que prato, ou apaga' : ruleInfo(r)}
                             </span>
                           </span>
                           <button type="button" aria-label={`Corrigir ${ruleLabel(r)}${isQuantityRule(r) ? ' (quantidade)' : ''}`} onClick={() => setRuleSheet({ rule: r })} className="tap-44 flex items-center justify-center shrink-0" style={{ color: 'var(--text-4)' }}>

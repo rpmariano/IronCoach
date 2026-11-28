@@ -300,7 +300,7 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Mural — ${race?.name || 'a prova'}`}
+      aria-label={`Mural: ${race?.name || 'a prova'}`}
       data-testid="race-mural-sheet"
       className="fixed inset-0 z-[80] flex flex-col fade-in"
       style={{ background: 'var(--bg-app)' }}

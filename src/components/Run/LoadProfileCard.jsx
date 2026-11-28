@@ -63,7 +63,7 @@ export function useLoadState() {
   );
 }
 
-const SAVE_ERROR = 'Não consegui gravar a escolha — tenta de novo.';
+const SAVE_ERROR = 'Não consegui gravar a escolha. Tenta de novo.';
 
 function ProfileOptions({ state, busy, onChoose }) {
   const texts = conflictOptionTexts(state);
@@ -210,14 +210,14 @@ export default function LoadProfileCard({ raceId = null }) {
     >
       <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-3)]">
         <Scale size={13} aria-hidden="true" />
-        Carga ou volume — escolhe tu
+        Carga ou volume: escolhe tu
       </p>
       {state.race.name ? <p className="text-[12px] font-bold mt-0.5 truncate text-[var(--text-3)]" data-testid="load-profile-race">{state.race.name}</p> : null}
       {/* O que é, e porquê agora — primeiro, em todos os estados (bug #123). */}
       <div className="flex flex-col gap-1 mt-1.5" data-testid="load-profile-what">
         {whatSentences(state).map((t) => <p key={t} className="text-[13px] leading-[1.5] text-[var(--text-1)]">{t}</p>)}
       </div>
-      <p className="text-[12px] mt-1 text-[var(--text-2)]">Não dá para as duas coisas — qual preferes?</p>
+      <p className="text-[12px] mt-1 text-[var(--text-2)]">Não dá para as duas coisas. Qual preferes?</p>
       <ProfileWhy />
       {showOptions && <ProfileOptions state={state} busy={busy} onChoose={choose} />}
       {errorLine}

@@ -26,7 +26,7 @@ describe('CarolActions', () => {
     expect(percebi).toHaveTextContent('Percebi');
     expect(agoraNao).toHaveTextContent('Agora não');
     // "Agora não" é sempre só até amanhã — e o leitor de ecrã ouve-o.
-    expect(agoraNao).toHaveAccessibleName('Agora não — volta amanhã, se ainda se aplicar');
+    expect(agoraNao).toHaveAccessibleName('Agora não, volta amanhã, se ainda se aplicar');
     // Percebi e Agora não na mesma linha, Percebi à esquerda.
     expect(percebi.parentElement).toBe(agoraNao.parentElement);
     expect(percebi.nextElementSibling).toBe(agoraNao);

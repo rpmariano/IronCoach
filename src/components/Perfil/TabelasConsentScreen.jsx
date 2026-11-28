@@ -155,7 +155,7 @@ export default function TabelasConsentScreen({ onClose }) {
           </h2>
           <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
             São duas escolhas, separadas. A primeira põe-te a contar para a média do teu escalão (idade e género)
-            na tua modalidade, estrada ou trail, sem o teu nome — e é assim que ficas a saber onde estás. A segunda põe o teu nome abreviado na
+            na tua modalidade, estrada ou trail, sem o teu nome, e é assim que ficas a saber onde estás. A segunda põe o teu nome abreviado na
             tabela do teu escalão em cada quinzena: os 10 que mais cumprem o plano, de entre quem aceitou aparecer.
             Podes escolher só a primeira, e mudar de ideias quando quiseres.
           </p>
@@ -197,19 +197,19 @@ export default function TabelasConsentScreen({ onClose }) {
           checked={nasTabelas}
           onChange={(on) => trocar('leaderboard', on)}
           disabled={aGravar !== null || !naMedia}
-          motivo="Primeiro tens de contar para a média — é de lá que vêm os números da tabela."
+          motivo="Primeiro tens de contar para a média: é de lá que vêm os números da tabela."
         />
 
         {naMedia && nasTabelas && (
           <Warning tone="warn" title="Se saíres da média">
-            Se deixares de contar para a média, sais também da tabela — sem média não há números para mostrar.
+            Se deixares de contar para a média, sais também da tabela: sem média não há números para mostrar.
           </Warning>
         )}
 
         <Warning tone="ok" title="Os teus direitos">
           É voluntário, não muda nada no resto da app e podes desligar a qualquer momento. O teu nome sai da tabela na
           hora. Da média sais na atualização seguinte (de 14 em 14 dias): a média já publicada não se refaz, porque
-          refazê-la só para te tirar mostraria, pela diferença, o teu próprio valor — e o que lá está é um valor de
+          refazê-la só para te tirar mostraria, pela diferença, o teu próprio valor, e o que lá está é um valor de
           grupo com 20 atletas ou mais, que não te identifica. Como estes números se cruzam com dados de
           saúde, isto é um consentimento explícito (RGPD, art. 9.º/2 a)). Guardamos a data de cada escolha tua e a versão
           deste texto, para o podermos demonstrar se nos pedires.

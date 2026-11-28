@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { isDesignV2 } from '../../utils/designV2';
 import { Lightbulb } from 'lucide-react';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { Dialog } from '../shared/Sheet';
@@ -99,7 +100,7 @@ export default function CoachInsightModal({ insights = [], alerts = [], onClose 
         <div className="flex items-center gap-[9px]">
           <span className="flex items-center justify-center shrink-0" style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(34,211,238,.16)', border: '1px solid rgba(34,211,238,.35)', color: 'var(--coach)' }}><Lightbulb size={16} /></span>
           <span className="text-[11px] font-extrabold uppercase" style={{ color: 'var(--coach-soft)', letterSpacing: '.1em' }}>
-            {carolAlerts.length && !list.length ? 'A Carol' : 'Insights da Carol'}
+            {carolAlerts.length && !list.length ? 'A Carol' : (isDesignV2() ? 'Leituras da Carol' : 'Insights da Carol')}
           </span>
         </div>
       )}

@@ -20,8 +20,8 @@ describe('buildChartExplainText', () => {
       note: 'As duas curvas têm escalas independentes.',
     });
     expect(t).toBe('Explica-me a leitura do gráfico «Eficiência Aeróbica vs. Peso» (Todo o histórico · 6 set – 27 out). '
-      + 'Peso (kg): de 80,0 para 76,5 kg, mín. 76,5, máx. 80,0 — a descer (4 pontos); '
-      + 'VDOT: de 37,2 para 39,4, mín. 37,2, máx. 39,4 — a subir (3 pontos). As duas curvas têm escalas independentes.');
+      + 'Peso (kg): de 80,0 para 76,5 kg, mín. 76,5, máx. 80,0, a descer (4 pontos); '
+      + 'VDOT: de 37,2 para 39,4, mín. 37,2, máx. 39,4, a subir (3 pontos). As duas curvas têm escalas independentes.');
   });
 
   it('format por série (o ritmo), um só ponto, e séries vazias ficam de fora', () => {

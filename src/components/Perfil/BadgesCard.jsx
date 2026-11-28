@@ -140,7 +140,7 @@ export default function BadgesCard() {
   const Card = v2 ? 'div' : GlassCard;
   const cardProps = v2 ? { className: 'v2-perfil-sec' } : { radius: 22, padding: 14 };
   const linha = v2 ? { className: 'v2-perfil-line' } : { className: 'w-full flex items-center gap-2.5 text-left', style: LINHA };
-  const sep = v2 ? ': ' : ' — ';
+  const sep = v2 ? ': ' : ': ';
 
   return (
     <div className="flex flex-col gap-2" data-testid="badges-card">

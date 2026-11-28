@@ -27,7 +27,7 @@ export const CAROL_TALK_STYLE = { background: 'var(--grad-coach-legible)', color
 export const CAROL_SECONDARY_CLASS = 'flex-1 min-h-[44px] rounded-[11px] text-[12.5px] font-bold';
 export const CAROL_SECONDARY_STYLE = { background: 'transparent', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' };
 
-export const SNOOZE_ARIA = 'Agora não — volta amanhã, se ainda se aplicar';
+export const SNOOZE_ARIA = 'Agora não, volta amanhã, se ainda se aplicar';
 export const DISMISS_ARIA = 'Dispensar este aviso';
 
 /** O botão primário da Carol, sozinho (para os ecrãs que só têm este). */

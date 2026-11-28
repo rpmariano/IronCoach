@@ -532,9 +532,9 @@ describe('R6/R7/R8 — a começar, cedo e vazio', () => {
     expect(frame('Carga aguda : crónica')).toBeTruthy();
   });
 
-  it('mês com 3 dias fechados: "Só 3 dias fechados em outubro — ainda é cedo para conclusões."', () => {
+  it('mês com 3 dias fechados: "Só 3 dias fechados em outubro. Ainda é cedo para conclusões."', () => {
     monta({ runs: [corrida({ id: 'x', date: '2026-09-01' }), corrida({ date: '2026-10-02' })], kind: 'mes' });
-    expect(screen.getByText('Só 3 dias fechados em outubro — ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
     expect(screen.queryByTestId('run-deltas')).toBeNull();
     // o anterior em linha simples, não ▲/▼
     expect(screen.getByTestId('period-summary')).toHaveTextContent('setembro: 1 corrida · 10,0 km');
@@ -592,13 +592,13 @@ describe('R5 — ▲/▼ só contra o anterior equivalente e fechado', () => {
   it('o 1.º período com registos não tem seta e diz-o', () => {
     monta({ runs: corridasDeSetembro(6, 5), kind: 'mes', offset: -1 });
     expect(screen.queryByTestId('run-deltas')).toBeNull();
-    expect(screen.getByTestId('period-summary')).toHaveTextContent('Primeiro mês com registos — ainda não há outro para comparar.');
+    expect(screen.getByTestId('period-summary')).toHaveTextContent('Primeiro mês com registos. Ainda não há outro para comparar.');
   });
 
   it('o anterior só em parte antes do 1.º registo não serve de comparação', () => {
     monta({ runs: [corrida({ id: 'x', date: '2026-08-20' }), ...corridasDeSetembro(6, 5)], kind: 'mes', offset: -1 });
     expect(screen.queryByTestId('run-deltas')).toBeNull();
-    expect(screen.getByTestId('period-summary')).toHaveTextContent('Agosto começou antes do teu primeiro registo (20 ago) — não dá para comparar.');
+    expect(screen.getByTestId('period-summary')).toHaveTextContent('Agosto começou antes do teu primeiro registo (20 ago). Não dá para comparar.');
   });
 
   it('a semana em curso compara-se com os mesmos dias da anterior (21 – 26 set), não com a semana toda', () => {
@@ -690,7 +690,7 @@ describe('revisão da Corrida (2026-10-04) — janelas, rótulos e contradiçõe
     h.today = '2026-10-07';
     vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
     monta({ runs: [corrida({ id: 'a', date: '2026-10-06' })], kind: 'semana' });
-    expect(screen.getByText('Só 1 dia fechado nesta semana (desde o 1.º registo) — ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 1 dia fechado nesta semana (desde o 1.º registo). Ainda é cedo para conclusões.')).toBeInTheDocument();
   });
 
   it('período fechado com poucos dias não diz "cedo para conclusões"', () => {
@@ -745,7 +745,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
   it('R2: 0 corridas com zonas neste mês mas com setembro → diz a última e leva a setembro', () => {
     monta({ runs: [...setembro, corrida({ id: 'o1', date: '2026-10-01', details: {} })], kind: 'mes', offset: 0 });
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Distribuição de intensidade'));
-    expect(nota).toHaveTextContent('Distribuição de intensidade: em outubro não há corridas com zonas de frequência cardíaca — a última foi a 16 de setembro.');
+    expect(nota).toHaveTextContent('Distribuição de intensidade: em outubro não há corridas com zonas de frequência cardíaca. A última foi a 16 de setembro.');
     expect(nota).toHaveTextContent('Em setembro tens 3.');
     // NÃO diz "Regista corridas com zonas": o atleta já as tem.
     expect(screen.queryByText(/Regista corridas com zonas/)).toBeNull();
@@ -774,7 +774,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const fc = (id, date) => corrida({ id, date, details: { avg_heart_rate_bpm: 150 } });
     monta({ runs: [fc('a', '2026-09-02'), fc('b', '2026-09-09'), fc('c', '2026-09-16'), corrida({ id: 'o1', date: '2026-10-01' })], kind: 'mes', offset: 0 });
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Eficiência aeróbica'));
-    expect(nota).toHaveTextContent('em outubro não há corridas com frequência cardíaca média — a última foi a 16 de setembro. Em setembro tens 3.');
+    expect(nota).toHaveTextContent('em outubro não há corridas com frequência cardíaca média. A última foi a 16 de setembro. Em setembro tens 3.');
     expect(within(nota).getByRole('button', { name: 'Ver setembro' })).toBeInTheDocument();
   });
 
@@ -800,7 +800,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     expect(within(frame('A tua forma, pelo treino')).getByTestId('vdot-compare-note')).toHaveTextContent('A comparação da forma é por mês ou mais.');
     unmount();
     monta({ runs, kind: 'mes', offset: -1 });
-    expect(within(frame('A tua forma, pelo treino')).getByTestId('vdot-compare-note')).toHaveTextContent('Para comparar a forma preciso de 3 treinos de qualidade em cada mês — setembro vai em 2, agosto (1 – 30 ago) teve 2.');
+    expect(within(frame('A tua forma, pelo treino')).getByTestId('vdot-compare-note')).toHaveTextContent('Para comparar a forma preciso de 3 treinos de qualidade em cada mês: setembro vai em 2, agosto (1 – 30 ago) teve 2.');
   });
 
   it('R8: sem tendência o cartão diz o critério real do VDOT, igual com ou sem prova', () => {

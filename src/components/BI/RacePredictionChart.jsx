@@ -170,7 +170,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
         period: dateAxis ? `de sempre, ${dateAxis.min} – ${dateAxis.max}` : 'de sempre',
         series: [{ label: 'VDOT', values: vdots, decimals: 1 }],
         note: prediction
-          ? `A previsão para ${prediction.raceName || 'a prova'} é ${formatTime(prediction.predictedSeconds)}${base ? ` (${base})` : ''} — vem do melhor ritmo, não da linha da forma.`
+          ? `A previsão para ${prediction.raceName || 'a prova'} é ${formatTime(prediction.predictedSeconds)}${base ? ` (${base})` : ''}. Vem do melhor ritmo, não da linha da forma.`
           : null,
       } : undefined}
       height={hasTrend ? 200 : 0}
@@ -181,7 +181,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
               treinos de qualidade. Sem isto, «VDOT 28» ao lado de «1:49:48» parecia incoerente. */}
           {prediction && hasTrend && (
             <p data-testid="race-prediction-fonte" style={{ margin: base ? '4px 0 0' : 0 }}>
-              A previsão vem do teu melhor ritmo, não da linha da forma — essa mostra os treinos de qualidade.
+              A previsão vem do teu melhor ritmo, não da linha da forma. Essa mostra os treinos de qualidade.
             </p>
           )}
           {lowConfidence && (

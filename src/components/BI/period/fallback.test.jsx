@@ -46,7 +46,7 @@ describe('EarlyPeriodState — a ação (M5)', () => {
   it('"cedo": a frase e, por baixo, o botão do módulo', () => {
     const onAction = vi.fn();
     render(<EarlyPeriodState state="cedo" cal={cal} module="ginasio" actionLabel="Ver o trimestre" onAction={onAction} />);
-    expect(screen.getByTestId('early-cedo')).toHaveTextContent('Só 3 dias fechados em outubro — ainda é cedo para conclusões.');
+    expect(screen.getByTestId('early-cedo')).toHaveTextContent('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
     const b = screen.getByRole('button', { name: 'Ver o trimestre' });
     expect(b.style.minHeight).toBe('var(--tap)');
     expect(b.style.color).toBe('var(--gym)');
@@ -70,9 +70,9 @@ describe('EarlyPeriodState — a ação (M5)', () => {
   });
 
   it('earlyVerdict: `extra` junta onde estão os dados; sem ele a frase é a de sempre', () => {
-    expect(earlyVerdict(cal).text).toBe('Só 3 dias fechados em outubro — ainda é cedo para conclusões.');
+    expect(earlyVerdict(cal).text).toBe('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
     expect(earlyVerdict(cal, { extra: 'Em setembro tens 9 corridas.' }).text)
-      .toBe('Só 3 dias fechados em outubro — ainda é cedo para conclusões. Em setembro tens 9 corridas.');
+      .toBe('Só 3 dias fechados em outubro. Ainda é cedo para conclusões. Em setembro tens 9 corridas.');
   });
 });
 

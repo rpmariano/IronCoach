@@ -43,7 +43,7 @@ export default function PrescriptionExercises({ prescription, resumo = false, ti
   }
 
   return (
-    <section data-testid={testid} aria-label={titulo ? `Exercícios — ${titulo}` : 'Exercícios do treino'} className="flex flex-col" style={{ gap: 6 }}>
+    <section data-testid={testid} aria-label={titulo ? `Exercícios: ${titulo}` : 'Exercícios do treino'} className="flex flex-col" style={{ gap: 6 }}>
       <p className="m-0 text-[11px] font-extrabold uppercase" style={{ color: 'var(--text-3)', letterSpacing: '.06em' }}>
         {titulo ? `Exercícios · ${titulo}` : 'Exercícios'}
       </p>

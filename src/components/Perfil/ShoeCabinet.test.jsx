@@ -64,7 +64,7 @@ describe('ShoeCabinet', () => {
     seed({ runs: [{ id: 'r1', shoe_id: 'shoe-1', distance_km: 700 }] });
     renderCabinet();
     expect(screen.getByText('Vida útil excedida')).toBeInTheDocument();
-    expect(screen.getByText(/está na hora de trocar/)).toBeInTheDocument();
+    expect(screen.getByText(/Está na hora de trocar/)).toBeInTheDocument();
   });
 
   it('ajusta a vida útil mostrada ao peso do atleta', () => {

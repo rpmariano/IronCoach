@@ -120,7 +120,7 @@ export function bodyReadNote({ filled, kept }) {
     const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
     return { text: `${what}. Revê-os e carrega em "Analisar avaliação".${keep}`, tone: 'ok' };
   }
-  if (kept > 0) return { text: 'Já tinhas escrito esses valores — ficaram os teus.', tone: 'ok' };
+  if (kept > 0) return { text: 'Já tinhas escrito esses valores, ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
 }
 
@@ -283,7 +283,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
   const requireAssessmentTime = () => {
     if (normalizeStartTime(assessmentTime)) return false;
-    setErrorMsg('Indica a hora da avaliação — a Carol precisa dela para ler a pesagem.');
+    setErrorMsg('Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.');
     return true;
   };
 
@@ -478,7 +478,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     } catch (err) {
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo — não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo, não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
     } finally {
@@ -531,7 +531,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
         >
-          Os prints ficaram guardados. Podes tentar outra vez, ou escrever os valores que faltam — eu faço as contas na mesma.
+          Os prints ficaram guardados. Podes tentar outra vez, ou escrever os valores que faltam: eu faço as contas na mesma.
         </AnalysisFailure>
       )}
     </>
@@ -648,7 +648,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
             );
           })}
         </div>
-        <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Observações (opcional) — ex.: "após treino"</label>
+        <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Observações (opcional), ex.: "após treino"</label>
         <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
           rows={2}
           maxLength={500}

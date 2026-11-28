@@ -825,11 +825,11 @@ describe('CupTrofeuScreen', () => {
       await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('cup-abrir-gerir')));
     });
 
-    it('a linha da jornada: "Resultado por confirmar — és tu?", também na descrição do botão; a folha pergunta', () => {
+    it('a linha da jornada: "Resultado por confirmar: és tu?", também na descrição do botão; a folha pergunta', () => {
       montar(comResultados({ rows: [PROPOSTA] }), () => {}, { initialMode: 'calendario' });
-      expect(screen.getByTestId('cup-cal-r-c2-correspondencia')).toHaveTextContent('Resultado por confirmar — és tu?');
+      expect(screen.getByTestId('cup-cal-r-c2-correspondencia')).toHaveTextContent('Resultado por confirmar: és tu?');
       const btn = screen.getByTestId('cup-cal-r-c2-abrir');
-      expect(btn).toHaveAccessibleDescription('Resultado por confirmar — és tu?');
+      expect(btn).toHaveAccessibleDescription('Resultado por confirmar: és tu?');
       fireEvent.click(btn);
       const folha = screen.getByTestId('cup-jornada-sheet');
       expect(within(folha).getByTestId('cup-match')).toHaveTextContent('J2 · Corta-mato do NAZA: 41.º no escalão M35, 36:12.');

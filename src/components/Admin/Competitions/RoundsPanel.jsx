@@ -84,7 +84,7 @@ export default function RoundsPanel({ edition, competition, readOnly, adapter = 
 
       {rounds.length === 0 && (
         <div className="card rounded-2xl p-8 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs">
-          Sem jornadas ainda — o calendário nunca vai por migração (§9.1 da spec).
+          Sem jornadas ainda. O calendário nunca vai por migração (§9.1 da spec).
         </div>
       )}
 

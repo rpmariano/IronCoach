@@ -34,7 +34,7 @@ describe('CreatedRecordModal — as perguntas da Carol', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manteiga' }));
     fireEvent.click(screen.getByTestId('carol-questions-submit'));
 
-    expect(await screen.findByText(/Guardei: fritos — Manteiga\. Não volto a perguntar\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Guardei: fritos, Manteiga\. Não volto a perguntar\./)).toBeInTheDocument();
     expect(useAppStore.getState().newlyCreatedRecord.record).toBe(updated);
   });
 
@@ -47,7 +47,7 @@ describe('CreatedRecordModal — as perguntas da Carol', () => {
     const answered = { ...meal, carol_questions: [{ ...Q1, answer: 'Manteiga' }, { ...Q2, answer: 'Caseiro' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: answered, learned: [] }, error: null });
     render(<CreatedRecordModal />);
-    expect(screen.getByTestId('unapplied-questions')).toHaveTextContent('Há 2 perguntas por aplicar — responde-lhes de novo.');
+    expect(screen.getByTestId('unapplied-questions')).toHaveTextContent('Há 2 perguntas por aplicar. Responde-lhes de novo.');
     expect(screen.getByTestId('carol-questions')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Manteiga' }));
@@ -58,10 +58,10 @@ describe('CreatedRecordModal — as perguntas da Carol', () => {
     await vi.waitFor(() => expect(screen.queryByTestId('unapplied-questions')).toBeNull());
   });
 
-  it('uma só: «Há 1 pergunta por aplicar — responde-lhe de novo.»; sem a lista, nenhuma nota', () => {
+  it('uma só: «Há 1 pergunta por aplicar. Responde-lhe de novo.»; sem a lista, nenhuma nota', () => {
     useAppStore.setState({ newlyCreatedRecord: { type: 'meal', record: MEAL, unappliedQuestionIds: ['q1'] } });
     const { unmount } = render(<CreatedRecordModal />);
-    expect(screen.getByTestId('unapplied-questions')).toHaveTextContent('Há 1 pergunta por aplicar — responde-lhe de novo.');
+    expect(screen.getByTestId('unapplied-questions')).toHaveTextContent('Há 1 pergunta por aplicar. Responde-lhe de novo.');
     unmount();
     useAppStore.setState({ newlyCreatedRecord: { type: 'meal', record: MEAL } });
     render(<CreatedRecordModal />);

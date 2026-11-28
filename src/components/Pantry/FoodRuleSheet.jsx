@@ -74,12 +74,12 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
           </div>
         )}
         {!rule && input('rule-topic', isQty ? 'De quê, e em quê (ex.: azeite na salada, manteiga no pão)' : 'O quê, e em quê (ex.: tempero da salada, ovos fritos)', topic, setTopic, { maxLength: isQty ? 27 : 40 })}
-        {input('rule-value', rule?.status === 'varia' ? 'Varia — se afinal é sempre igual, diz como' : isQty ? 'Quanto (ex.: camada fina, um lado (~5 g))' : 'Como (ex.: azeite, azeite e vinagre, sem açúcar)', value, setValue, { maxLength: 60, autoFocus: true })}
+        {input('rule-value', rule?.status === 'varia' ? 'Varia: se afinal é sempre igual, diz como' : isQty ? 'Quanto (ex.: camada fina, um lado (~5 g))' : 'Como (ex.: azeite, azeite e vinagre, sem açúcar)', value, setValue, { maxLength: 60, autoFocus: true })}
         {error && <p role="alert" className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</p>}
         <button
           type="button"
           disabled={busy || !(isQty && !rule ? qtyFood : topic.trim()) || !value.trim()}
-          onClick={() => run(() => saveFoodRule({ userId: profile?.id, topic: savedTopic, value, existing: rule }), 'Guardado — a Carol já não pergunta')}
+          onClick={() => run(() => saveFoodRule({ userId: profile?.id, topic: savedTopic, value, existing: rule }), 'Guardado. A Carol já não pergunta')}
           className="w-full min-h-[48px] rounded-xl text-[14px] font-black disabled:opacity-50"
           style={{ background: 'var(--coach)', color: '#062a33' }}
         >
@@ -89,11 +89,11 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => deleteFoodRule(rule.id), 'Esquecido — a Carol volta a perguntar')}
+            onClick={() => run(() => deleteFoodRule(rule.id), 'Esquecido. A Carol volta a perguntar')}
             className="w-full min-h-[46px] rounded-xl text-[13.5px] font-extrabold"
             style={{ border: '1px solid var(--tint-danger-bd)', color: 'var(--danger)' }}
           >
-            Esquecer — volta a perguntar
+            Esquecer, volta a perguntar
           </button>
         )}
       </div>

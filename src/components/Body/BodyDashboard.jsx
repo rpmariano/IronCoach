@@ -193,7 +193,7 @@ export function bodyPreviousSummary(view, todayISO) {
  * gráfico nenhum e sem saber que os dados estavam no anterior.
  */
 export function emptyCurrentText(view, todayISO) {
-  const base = 'Uma avaliação conta logo no dia em que a fazes — uma pesagem de hoje já entra.';
+  const base = 'Uma avaliação conta logo no dia em que a fazes: uma pesagem de hoje já entra.';
   const last = view.lastBeforeISO;
   if (!last) return base;
   const noAnterior = view.previous && last >= view.previous.start && last <= view.previous.end;
@@ -232,7 +232,7 @@ export default function BodyDashboard() {
           actionLabel="Registar avaliação"
           onAction={() => setOpenCreationMode('assessment')}
         >
-          Ainda não há avaliações. Regista uma avaliação — podes enviar um print da Renpho Health — para veres a tua evolução aqui.
+          Ainda não há avaliações. Regista uma avaliação (podes enviar um print da Renpho Health) para veres a tua evolução aqui.
         </EmptyModuleState>
       </div>
     );
@@ -290,7 +290,7 @@ export default function BodyDashboard() {
   const notes = [
     // 2026-10-04, revisão: a regra é a maturidade do histórico (leituras a
     // cobrir ≥ 14 dias), uma condição que se cumpre também na semana.
-    v.withheldSpan ? `As diferenças face a ${v.prevName} aparecem quando as tuas leituras cobrirem pelo menos ${BODY_DELTA_MIN_SPAN_DAYS} dias — antes disso, a balança diz mais da água do que do corpo.` : null,
+    v.withheldSpan ? `As diferenças face a ${v.prevName} aparecem quando as tuas leituras cobrirem pelo menos ${BODY_DELTA_MIN_SPAN_DAYS} dias. Antes disso, a balança diz mais da água do que do corpo.` : null,
     v.anyFlat ? 'Diferenças abaixo do erro da balança contam como iguais.' : null,
     v.firstPeriod ? firstPeriodNote(kind) : null,
     goalStartNote(v, today),
@@ -314,8 +314,8 @@ export default function BodyDashboard() {
   let compEmpty = null;
   if (compN < 2) {
     const aqui = compN === 1
-      ? `${v.period.isCurrent ? 'Só há' : 'Só houve'} 1 avaliação com gordura medida ${v.where} — a evolução precisa de 2.`
-      : `${v.period.isCurrent ? 'Ainda sem' : 'Sem'} avaliações com gordura medida ${v.where} — a evolução precisa de 2.`;
+      ? `${v.period.isCurrent ? 'Só há' : 'Só houve'} 1 avaliação com gordura medida ${v.where}. A evolução precisa de 2.`
+      : `${v.period.isCurrent ? 'Ainda sem' : 'Sem'} avaliações com gordura medida ${v.where}. A evolução precisa de 2.`;
     compEmpty = wider ? `${aqui} ${capitalize(wider.where)} há ${wider.n}:` : aqui;
   }
   const WIDER_WORD = { mes: 'mês', trimestre: 'trimestre', ano: 'ano' };
@@ -344,9 +344,9 @@ export default function BodyDashboard() {
         /* C6 (2026-10-05): um período vazio diz onde está a avaliação mais
            perto — a primeira (se o período é anterior) ou a anterior. */
         <MinDataNote text={v.beforeFirst
-          ? `Sem avaliações neste período — a primeira é de ${fmtDayShort(v.dataStartISO, today)}.`
+          ? `Sem avaliações neste período. A primeira é de ${fmtDayShort(v.dataStartISO, today)}.`
           : v.lastBeforeISO
-            ? `Sem avaliações ${v.where} — a anterior é de ${fmtDayShort(v.lastBeforeISO, today)}.`
+            ? `Sem avaliações ${v.where}. A anterior é de ${fmtDayShort(v.lastBeforeISO, today)}.`
             : 'Sem avaliações neste período.'} />
       ) : (
         <>

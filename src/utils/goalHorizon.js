@@ -47,7 +47,7 @@ export function goalHorizonSummary({ targetDate, goals, profile, bodyAssessments
     ok: c.ok,
     text: `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.direction === 'perder' ? '−' : '+'}${pt(c.amountKg)} kg` +
       (Number.isFinite(c.perWeekKg) ? ` · ${pt(c.perWeekKg)} kg/semana` : ' · sem semanas com défice até lá') +
-      (c.ok ? '' : ` — acima do ritmo seguro (máx. ${pt(c.limitPerWeekKg)} kg/semana)`),
+      (c.ok ? '' : `, acima do ritmo seguro (máx. ${pt(c.limitPerWeekKg)} kg/semana)`),
   }));
   const windows = h.windows.map((w) =>
     `Sem défice de ${formatTargetDate(w.from)} a ${formatTargetDate(w.to)}${w.race ? `, antes de ${w.race}` : ', antes da prova A'}`);

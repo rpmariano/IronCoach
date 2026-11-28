@@ -66,7 +66,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     expect(screen.getByTestId('day-nutrition-title').compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('group', { name: 'Período' })[0].compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(v).toHaveAttribute('data-tone', 'neutral');
-    expect(plain(v)).toBe('Hoje, até agora: 1 240 de 2 400 kcal e 64 de 150 g de proteína — ainda em curso.');
+    expect(plain(v)).toBe('Hoje, até agora: 1 240 de 2 400 kcal e 64 de 150 g de proteína, ainda em curso.');
     expect(document.body.textContent).not.toMatch(/Estás a comer|abaixo do que gastas|kcal\/kg|défice|Deficit/i);
     // O cartão também não julga: "Até agora · 52%", nunca "Abaixo · 52%"; e não conta objetivos atingidos.
     const kcal = screen.getByTestId('day-row-calories');
@@ -75,7 +75,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     // As barras do dia são AnimatedBar (scaleX, valor final fora do carrossel); sem registo não há calha.
     expect(within(kcal).getByTestId('day-row-bar').style.transform).toBe('scaleX(0.5167)');
     expect(within(screen.getByTestId('day-row-water')).queryByTestId('day-row-bar')).toBeNull();
-    expect(screen.getByTestId('day-nutrition-card')).toHaveTextContent('Ainda em curso — só conta quando acabar');
+    expect(screen.getByTestId('day-nutrition-card')).toHaveTextContent('Ainda em curso, só conta quando acabar');
     expect(screen.getByTestId('day-nutrition-card').textContent).not.toMatch(/objetivos atingidos/);
   });
 
@@ -83,7 +83,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     setData({ meals: [meal('2026-10-03', 2400, 150, 300, 80)] });
     usePeriodStore.getState().setKind('nutricao', 'dia');
     render(<NutritionDashboard />);
-    expect(screen.getByTestId('verdict-line')).toHaveTextContent('Hoje ainda sem refeições registadas — o dia só conta quando acabar.');
+    expect(screen.getByTestId('verdict-line')).toHaveTextContent('Hoje ainda sem refeições registadas. O dia só conta quando acabar.');
     expect(screen.getByTestId('day-nutrition-card')).toHaveTextContent('Ainda sem registos hoje');
   });
 
@@ -102,7 +102,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
       { key: 'protein', value: 40, target: 0, status: 'sem_registo' },
       { key: 'water', value: 0, target: 2000, status: 'sem_registo' },
     ];
-    expect(plain({ textContent: todayProgressVerdict(rows).text })).toBe('Hoje, até agora: 800 de 2 000 kcal — ainda em curso.');
+    expect(plain({ textContent: todayProgressVerdict(rows).text })).toBe('Hoje, até agora: 800 de 2 000 kcal, ainda em curso.');
   });
 });
 

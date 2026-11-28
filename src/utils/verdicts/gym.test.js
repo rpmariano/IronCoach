@@ -24,7 +24,7 @@ describe('sem dados', () => {
 describe('zero observado é um facto, não "sem dados" (revisão de 2026-10-04)', () => {
   it('mês fechado sem sessões mas com histórico: diz que não houve, em aviso', () => {
     const v = gymVerdict({ kind: 'mes', isCurrent: false, scope: 'em agosto', periodStrength: 0, classes: 0, observedDays: 31, early: 'ok' });
-    expect(v.text).toBe('Nenhuma sessão de força em agosto — o alvo são duas por semana.');
+    expect(v.text).toBe('Nenhuma sessão de força em agosto. O alvo são duas por semana.');
     expect(v.tone).toBe('warn');
     expect(v.text).not.toBe(NO_DATA_TEXT);
     expectCarolVoice(v.text);
@@ -34,7 +34,7 @@ describe('zero observado é um facto, não "sem dados" (revisão de 2026-10-04)'
     const fechada = gymVerdict({ kind: 'semana', isCurrent: false, scope: 'em 21 – 27 set', periodStrength: 0, observedDays: 7, early: 'ok' });
     expect(fechada.tone).toBe('warn');
     const curso = gymVerdict({ kind: 'semana', isCurrent: true, scope: 'nesta semana', periodStrength: 0, observedDays: 6, early: 'ok' });
-    expect(curso).toEqual({ text: 'Nenhuma sessão de força nesta semana até agora — o alvo são duas por semana.', tone: 'neutral' });
+    expect(curso).toEqual({ text: 'Nenhuma sessão de força nesta semana até agora. O alvo são duas por semana.', tone: 'neutral' });
   });
 
   it('sem nada observado (nunca registou, ou antes do 1.º registo) continua a ser NO_DATA', () => {
@@ -47,13 +47,13 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
     const v = gymVerdict(mes({ kind: 'trimestre', isCurrent: true, scope: 'neste trimestre', periodStrength: 3, closedWeeks: 1, strengthInWeeks: 2, weeklyLoads: [5000] }));
     expect(v.tone).toBe('neutral');
     expect(v.early).toBe(true);
-    expect(v.text).toBe('Só 1 semana fechada neste trimestre — ainda é cedo para conclusões.');
+    expect(v.text).toBe('Só 1 semana fechada neste trimestre, ainda é cedo para conclusões.');
   });
 
   it('num trimestre, com 2 semanas fechadas continua a ser cedo, com o plural certo', () => {
     const v = gymVerdict(mes({ kind: 'trimestre', scope: 'em jul – set 2026', closedWeeks: 2, strengthInWeeks: 1, weeklyLoads: [100, 0] }));
     expect(v.early).toBe(true);
-    expect(v.text).toBe('Só 2 semanas fechadas em jul – set 2026 — ainda é cedo para conclusões.');
+    expect(v.text).toBe('Só 2 semanas fechadas em jul – set 2026, ainda é cedo para conclusões.');
     expectCarolVoice(v.text);
   });
 
@@ -70,7 +70,7 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
 
   it('M2: o "cedo" junta onde estão os dados, quando a vista os dá', () => {
     const v = gymVerdict(mes({ closedWeeks: 1, strengthInWeeks: 2, weeklyLoads: [100], earlyHint: 'Em setembro: 3 de 4 semanas com 2+ treinos de força.' }));
-    expect(v.text).toBe('Só 1 semana fechada em setembro — ainda é cedo para conclusões. Em setembro: 3 de 4 semanas com 2+ treinos de força.');
+    expect(v.text).toBe('Só 1 semana fechada em setembro, ainda é cedo para conclusões. Em setembro: 3 de 4 semanas com 2+ treinos de força.');
     expect(v.early).toBe(true);
   });
 

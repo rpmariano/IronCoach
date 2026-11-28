@@ -653,7 +653,7 @@ describe('detectCoachInsights', () => {
       expect(found.severity).toBe('info');
       expect(found.message).toContain('Nike Pegasus 40');
       // Revisão de 2026-09-26: sem "apanhado" (masculino) a quem não sabemos o género.
-      expect(found.message).toContain('compra já o par seguinte, para o amaciares antes de estas acabarem.');
+      expect(found.message).toContain('Compra já o par seguinte, para o amaciares antes de estas acabarem.');
       expect(found.message).not.toMatch(/apanhad/);
     });
 

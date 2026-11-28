@@ -404,7 +404,7 @@ export default function Admin() {
         <div className="bg-[var(--tint-run-bg)] border border-[var(--tint-run-bd)] rounded-2xl p-3 text-center">
           <p className="text-xs font-semibold text-[var(--run)] flex items-center justify-center gap-1.5">
             <User size={13} className="shrink-0" />
-            Modo Revisor de Bugs — Acesso limitado a relatórios de erros apenas
+            Modo Revisor de Bugs: acesso limitado a relatórios de erros apenas
           </p>
         </div>
       )}
@@ -702,7 +702,7 @@ export default function Admin() {
                       disabled={bugNotificationSending || !selectedBugReport.user_id}
                     />
                     {!selectedBugReport.user_id && (
-                      <p className="text-[11px] text-[var(--danger)]">Utilizador eliminado — não é possível enviar notificação.</p>
+                      <p className="text-[11px] text-[var(--danger)]">Utilizador eliminado, não é possível enviar notificação.</p>
                     )}
                   </div>
 

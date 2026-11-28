@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDesignV2 } from '../../utils/designV2';
 import { MessageCircle } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
@@ -57,7 +58,7 @@ export function buildChartExplainText({ title, period = null, series = [], note 
       parts.push(`${s.label}: ${f(sum.end)}${u} (um só ponto)`);
       continue;
     }
-    parts.push(`${s.label}: de ${f(sum.start)} para ${f(sum.end)}${u}, mín. ${f(sum.min)}, máx. ${f(sum.max)} — ${sum.trend} (${sum.n} pontos)`);
+    parts.push(`${s.label}: de ${f(sum.start)} para ${f(sum.end)}${u}, mín. ${f(sum.min)}, máx. ${f(sum.max)}, ${sum.trend} (${sum.n} pontos)`);
   }
   const head = `Explica-me a leitura do gráfico «${title}»${period ? ` (${period})` : ''}.`;
   const body = parts.length ? ` ${parts.join('; ')}.` : '';
@@ -66,6 +67,8 @@ export function buildChartExplainText({ title, period = null, series = [], note 
 }
 
 export default function ExplainChartButton({ explain }) {
+  // Design v2 (2.ª crítica): uma só etiqueta em todo o v2, «Carol explica». Na v1, a de sempre.
+  const v2 = useDesignV2();
   if (!explain?.title) return null;
   const ask = () => {
     const { setCoachIntent, setActiveTab } = useAppStore.getState();
@@ -79,12 +82,12 @@ export default function ExplainChartButton({ explain }) {
       type="button"
       onClick={ask}
       data-testid="explain-chart"
-      aria-label={`Pedir à Carol que explique o gráfico «${explain.title}»`}
+      aria-label={v2 ? `Carol explica o gráfico «${explain.title}»` : `Pedir à Carol que explique o gráfico «${explain.title}»`}
       className="mt-3 min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition active:scale-95"
       style={{ color: 'var(--coach)', background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}
     >
       <MessageCircle size={14} aria-hidden="true" />
-      Pedir à Carol que explique
+      {v2 ? 'Carol explica' : 'Pedir à Carol que explique'}
     </button>
   );
 }

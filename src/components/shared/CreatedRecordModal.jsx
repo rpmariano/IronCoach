@@ -32,8 +32,8 @@ const DELETE_CONFIG = {
 /** A nota das respostas que não se aplicaram ao gravar (dev-back 33fccf8a). */
 export function unappliedText(n) {
   return n === 1
-    ? 'Há 1 pergunta por aplicar — responde-lhe de novo.'
-    : `Há ${n} perguntas por aplicar — responde-lhes de novo.`;
+    ? 'Há 1 pergunta por aplicar. Responde-lhe de novo.'
+    : `Há ${n} perguntas por aplicar. Responde-lhes de novo.`;
 }
 
 export default function CreatedRecordModal() {

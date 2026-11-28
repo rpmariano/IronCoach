@@ -40,7 +40,7 @@ const DATE_STATUS = [
   { value: 'cancelada', label: 'Cancelada' },
 ];
 const TERRAIN = [
-  { value: '', label: '— não sei —' },
+  { value: '', label: 'Não sei' },
   { value: 'estrada', label: 'Estrada' },
   { value: 'corta_mato', label: 'Corta-mato' },
   { value: 'pista', label: 'Pista' },
@@ -161,7 +161,7 @@ function CoursesEditor({ roundId, courses, onChange, readOnly }) {
                 onChange={(e) => patchRow(row.id, { start_time: e.target.value })} disabled={readOnly} />
             </div>
             <input aria-label="Nome do percurso" className={inputCls} value={row.name || ''}
-              onChange={(e) => patchRow(row.id, { name: e.target.value })} disabled={readOnly} placeholder="Nome (opcional — só aparece com mais de um percurso)" />
+              onChange={(e) => patchRow(row.id, { name: e.target.value })} disabled={readOnly} placeholder="Nome (opcional, só aparece com mais de um percurso)" />
             {row._error && <p className="text-[11px] text-[var(--danger)]">{row._error}</p>}
             {!readOnly && (
               <div className="flex gap-1.5 justify-end">
@@ -347,7 +347,7 @@ export default function RoundForm({
       isOpen
       onClose={onClose}
       title={isNew && !savedRound ? 'Nova jornada' : `Jornada ${form.round_no || ''} · ${form.name || savedRound?.name || ''}`}
-      subtitle={readOnly ? 'Edição encerrada — só consulta' : undefined}
+      subtitle={readOnly ? 'Edição encerrada, só consulta' : undefined}
       icon={CalendarClock}
       theme="race"
       variant="dialog"
@@ -379,7 +379,7 @@ export default function RoundForm({
           ) : (
             <div className="flex gap-1.5">
               <select aria-label="Série" className={inputCls} value={form.series_id} onChange={(e) => setField('series_id', e.target.value)} disabled={readOnly}>
-                <option value="">— sem série —</option>
+                <option value="">Sem série</option>
                 {series.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
               {!readOnly && (
@@ -425,7 +425,7 @@ export default function RoundForm({
             </>
           )}
           {!savedRound && (
-            <p className="text-[11px] text-[var(--text-3)]">Uma jornada nova ainda não tem inscritos — grava-se com o resto do formulário.</p>
+            <p className="text-[11px] text-[var(--text-3)]">Uma jornada nova ainda não tem inscritos. Grava-se com o resto do formulário.</p>
           )}
         </div>
 
@@ -449,7 +449,7 @@ export default function RoundForm({
         </div>
 
         <div className="space-y-1">
-          <label className={labelCls}>Link — resultados individuais</label>
+          <label className={labelCls}>Link: resultados individuais</label>
           <input
             aria-label="Link dos resultados individuais"
             className={inputCls}
@@ -466,7 +466,7 @@ export default function RoundForm({
           )}
         </div>
         <div className="space-y-1">
-          <label className={labelCls}>Link — resultados por equipas</label>
+          <label className={labelCls}>Link: resultados por equipas</label>
           <input aria-label="Link dos resultados por equipas" className={inputCls} value={form.team_results_url} onChange={(e) => setField('team_results_url', e.target.value)} disabled={readOnly} placeholder="https://…" />
         </div>
 
@@ -521,7 +521,7 @@ export default function RoundForm({
             <p className="text-[11px] text-[var(--text-3)]">
               Apagar tira a jornada do calendário de todos: as provas de quem disse "Vou" saem (as que o atleta já
               tinha voltam ao que eram) e os planos aceites ficam sem essa prova. Se a jornada não se realiza,
-              marca-a como cancelada — o efeito nas provas é o mesmo e ela fica no histórico da edição.
+              marca-a como cancelada: o efeito nas provas é o mesmo e ela fica no histórico da edição.
             </p>
             <div className="flex flex-col gap-2 pt-1">
               {savedRound?.date_status !== 'cancelada' && (

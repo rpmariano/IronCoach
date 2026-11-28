@@ -115,7 +115,7 @@ describe('CourseProfilePanel', () => {
   it('distância ou D+ diferentes: sugere, e só aplica quando o atleta confirma', () => {
     const onApply = vi.fn();
     render(<CourseProfilePanel profile={PROFILE} race={{ distance_km: 21.0975, elevation_gain_m: 60 }} onFile={vi.fn()} onRemove={vi.fn()} onApplySuggestion={onApply} />);
-    expect(screen.getByTestId('course-suggestion')).toHaveTextContent('O GPX diz 182 m de D+ — a prova tem 60 m.');
+    expect(screen.getByTestId('course-suggestion')).toHaveTextContent('O GPX diz 182 m de D+. A prova tem 60 m.');
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Usar os valores do GPX' }));
     expect(onApply).toHaveBeenCalledWith({ elevation_gain_m: 182 });

@@ -5,7 +5,7 @@
    - Falha de rede: a ligação, não o site (a mensagem da supabase-js vem em inglês).
    - Um erro do gateway sem frase: o aviso genérico. */
 
-export const ENRICH_NETWORK_TEXT = 'A ligação falhou — não consegui chegar ao servidor. Tenta outra vez.';
+export const ENRICH_NETWORK_TEXT = 'A ligação falhou, não consegui chegar ao servidor. Tenta outra vez.';
 export const ENRICH_GENERIC_TEXT = 'Não consegui obter informação deste site.';
 
 export function enrichErrorText(res) {

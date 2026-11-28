@@ -642,7 +642,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } catch (err) {
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo — não fica repetido.');
+      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo, não fica repetido.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
     } finally {
@@ -811,7 +811,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
               ? () => { setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true); }
               : undefined}
           >
-            As fotos ficaram guardadas. Podes tentar outra vez ou registar só o que escreveste — eu faço as contas na mesma.
+            As fotos ficaram guardadas. Podes tentar outra vez ou registar só o que escreveste: eu faço as contas na mesma.
           </AnalysisFailure>
         )}
     </>
@@ -833,7 +833,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           {unfinishedExercises.length === 1 ? 'Tens um exercício por terminar' : `Tens ${unfinishedExercises.length} exercícios por terminar`}
         </p>
         <p id="gr-unfinished-desc" className="text-[12px] text-[var(--text-2)] mb-3 break-words">
-          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')} — há séries sem ✓. Queres gravar o treino assim?
+          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres gravar o treino assim?
         </p>
         <div className="flex flex-col gap-2">
           <button type="button" autoFocus onClick={() => { setConfirmUnfinished(false); doAnalyze(); }}
@@ -975,7 +975,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
 
         <div>
           <label htmlFor="gr-nome-da-sessao-opcional-ex" className="text-[11px] text-[var(--text-3)] mb-1.5 block">
-            Nome da sessão (opcional) — ex.: "{kind === 'aula' ? 'Aula de HIIT' : 'Peito e Tríceps'}"
+            Nome da sessão (opcional), ex.: "{kind === 'aula' ? 'Aula de HIIT' : 'Peito e Tríceps'}"
           </label>
           <FieldInput id="gr-nome-da-sessao-opcional-ex"
             type="text"
@@ -989,7 +989,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         {kind === 'aula' && (
           <ChipPicker
             id="gr-tipo-aula"
-            label="Tipo de aula — podes escolher vários"
+            label="Tipo de aula, podes escolher vários"
             options={CLASS_TYPES}
             selected={classTypes}
             onToggle={(t) => { handleToggleClassType(t); setIsFormDirty(true); }}
@@ -997,7 +997,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         )}
         <ChipPicker
           id="gr-grupos-musculares"
-          label={kind === 'aula' ? 'Grupos musculares (opcional) — podes escolher vários' : 'Grupos musculares — podes escolher vários'}
+          label={kind === 'aula' ? 'Grupos musculares (opcional), podes escolher vários' : 'Grupos musculares, podes escolher vários'}
           hint={categories.length === 0 ? 'Se não escolheres, a Carol tira-os das observações.' : null}
           options={MUSCLE_GROUPS}
           selected={categories}
@@ -1115,7 +1115,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
 
         <div>
           <label htmlFor="gr-observacoes-opcional-ex" className="text-[11px] text-[var(--text-3)] mb-1.5 block">
-            Observações (opcional) — ex.: "{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}"
+            Observações (opcional), ex.: "{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}"
           </label>
           <FieldTextarea id="gr-observacoes-opcional-ex"
             rows={2}

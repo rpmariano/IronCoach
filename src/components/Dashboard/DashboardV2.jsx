@@ -175,6 +175,7 @@ function PeriodBar({ area, cal }) {
           Voltar ao período atual
         </button>
       )}
+      {cal.note && <p className="v2-evo-note" data-testid="evo-v2-period-note">{cal.note}</p>}
     </div>
   );
 }

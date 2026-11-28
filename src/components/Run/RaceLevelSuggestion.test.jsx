@@ -146,7 +146,7 @@ describe('RaceLevelSuggestion', () => {
     render(<RaceLevelSuggestion {...baseProps({ raceType: 'estrada', distanceKm: 21.1, elevationGainM: null, runs, declaredLevel: 'basico' })} />);
     expect(screen.getByText('Nível pelo volume')).toBeInTheDocument();
     expect(screen.getByText(/é uma leitura do volume, não uma falha/)).toBeInTheDocument();
-    expect(screen.getByTestId('level-pace-positive')).toHaveTextContent('O teu ritmo já é de Médio — falta volume, não ritmo.');
+    expect(screen.getByTestId('level-pace-positive')).toHaveTextContent('O teu ritmo já é de Médio: falta volume, não ritmo.');
   });
 
   it('trail: sem o sinal do ritmo (o nível continua a ser o do tempo em pé e do D+)', () => {

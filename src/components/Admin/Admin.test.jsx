@@ -45,7 +45,7 @@ describe('Admin — separador "Competições"', () => {
   it('bug_reviewer (sem is_admin) não vê o separador — só bugs', async () => {
     mockStore({ id: 'reviewer-1', is_admin: false, bug_reviewer: true });
     render(<Admin />);
-    await waitFor(() => expect(screen.getByText('Modo Revisor de Bugs — Acesso limitado a relatórios de erros apenas')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Modo Revisor de Bugs: acesso limitado a relatórios de erros apenas')).toBeInTheDocument());
     expect(screen.queryByText('Competições')).not.toBeInTheDocument();
   });
 

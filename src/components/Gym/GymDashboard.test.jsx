@@ -155,7 +155,7 @@ describe('▲/▼ contra o período anterior (R5)', () => {
   it('sem período anterior com registos, diz-o em vez de uma seta', () => {
     monta({ sessions: [forca('2026-09-21'), forca('2026-09-24')], kind: 'semana', offset: -1 });
     expect(screen.queryByTestId('gym-deltas')).not.toBeInTheDocument();
-    expect(screen.getByText('Primeira semana com registos — ainda não há outra para comparar.')).toBeInTheDocument();
+    expect(screen.getByText('Primeira semana com registos. Ainda não há outra para comparar.')).toBeInTheDocument();
   });
 });
 
@@ -265,7 +265,7 @@ describe('D5: progressão por exercício', () => {
     monta({ sessions: [...sess, forca('2026-10-01', { workout_session_sets: sets(3, 80, 8) })], kind: 'mes', offset: 0 });
     expect(screen.queryByTestId('progressao')).not.toBeInTheDocument();
     // G4 (2026-10-05): já não promete "a partir de 4 dias" — diz o que a comparação pede.
-    expect(screen.getByText(/Progressão por exercício: compara cada exercício com o período anterior — em outubro ainda só há 3 dias fechados\./)).toBeInTheDocument();
+    expect(screen.getByText(/Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias fechados\./)).toBeInTheDocument();
   });
 });
 
@@ -330,7 +330,7 @@ describe('estados: a começar, cedo, vazio (R6, R7, R8)', () => {
     vi.setSystemTime(new Date(2026, 9, 5, 12, 0, 0));
     monta({ sessions: [forca('2026-09-01'), forca('2026-09-29'), forca('2026-10-01'), forca('2026-10-05')], kind: 'semana', offset: 0 });
     expect(screen.getByRole('heading', { name: 'A semana começou hoje' })).toBeInTheDocument();
-    expect(screen.getByText('Os dias contam quando acabarem — hoje já registaste 1 treino de força.')).toBeInTheDocument();
+    expect(screen.getByText('Os dias contam quando acabarem. Hoje já registaste 1 treino de força.')).toBeInTheDocument();
     expect(screen.getByText('Ver semana passada')).toBeInTheDocument();
     expect(screen.getByTestId('early-previous-summary')).toHaveTextContent('2 treinos de força');
     // Sem gráficos nem médias de 0 dias.
@@ -339,13 +339,13 @@ describe('estados: a começar, cedo, vazio (R6, R7, R8)', () => {
 
   it('o mês em curso com 3 dias fechados: "Só 3 dias fechados em outubro"', () => {
     monta({ sessions: SETEMBRO, kind: 'mes', offset: 0 });
-    expect(screen.getByText('Só 3 dias fechados em outubro — ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
     expect(screen.getByText(/setembro: 6 treinos de força/)).toBeInTheDocument();
   });
 
   it('agosto fechado sem treinos, com histórico: o veredicto diz o facto, não "sem dados"', () => {
     monta({ sessions: [forca('2026-07-10'), forca('2026-07-20'), forca('2026-09-10')], kind: 'mes', offset: -2 });
-    expect(screen.getByText('Nenhuma sessão de força em agosto — o alvo são duas por semana.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma sessão de força em agosto. O alvo são duas por semana.')).toBeInTheDocument();
     expect(screen.queryByText(/Ainda não tenho dados suficientes/)).not.toBeInTheDocument();
     expect(linha('Treinos de força')).toHaveTextContent('0');
   });
@@ -397,7 +397,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     vi.setSystemTime(new Date(2026, 9, 5, 12, 0, 0));
     monta({ sessions: REGULAR, kind: 'mes', offset: 0 });
     const resumo = screen.getByTestId('period-summary');
-    expect(resumo).toHaveTextContent('Só 1 semana fechada em outubro — ainda é cedo para conclusões.');
+    expect(resumo).toHaveTextContent('Só 1 semana fechada em outubro, ainda é cedo para conclusões.');
     expect(resumo).toHaveTextContent(/Em setembro: \d+ de \d+ semanas com 2\+ treinos de força\./);
     expect(resumo).toHaveTextContent('As contas por semana usam as semanas seg–dom já fechadas que tocam o período (28 set – 4 out).');
   });
@@ -432,7 +432,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const ex = (date, w) => forca(date, { workout_session_sets: sets(2, w, 10, 'Agachamento') });
     monta({ sessions: [ex('2026-07-06', 60), ex('2026-07-20', 60), ex('2026-08-05', 70), ex('2026-08-20', 70), ex('2026-09-02', 80), ex('2026-09-20', 80), ex('2026-10-01', 90)], kind: 'mes', offset: 0 });
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Progressão por exercício'));
-    expect(nota).toHaveTextContent('Progressão por exercício: compara cada exercício com o período anterior — em outubro ainda só há 3 dias fechados. Em setembro já tem a sua.');
+    expect(nota).toHaveTextContent('Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias fechados. Em setembro já tem a sua.');
     act(() => { fireEvent.click(within(nota).getByRole('button', { name: 'Ver setembro' })); });
     expect(usePeriodStore.getState().tabs.ginasio).toEqual({ kind: 'mes', offset: -1 });
   });

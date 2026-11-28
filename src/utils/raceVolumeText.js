@@ -64,7 +64,7 @@ export function volumeReadingNote(o) {
     return o.hasPlan === false ? 'Ainda não há plano até à semana da prova.' : 'O plano ainda não chega à semana da prova.';
   }
   const notes = [];
-  if (o.status === 'abaixo') notes.push('Com este volume, a prova é para completar, não para fazer tempo — por segurança, o plano não sobe mais depressa.');
+  if (o.status === 'abaixo') notes.push('Com este volume, a prova é para completar, não para fazer tempo. Por segurança, o plano não sobe mais depressa.');
   const lvl = LEVEL_ORDER.indexOf(o.level);
   const pace = LEVEL_ORDER.indexOf(o.paceLevel);
   if (o.status === 'abaixo' && pace > lvl && lvl >= 0) notes.push(`O teu ritmo já é de ${experienceLevelLabel(o.paceLevel)}; falta volume.`);

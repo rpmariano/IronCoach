@@ -128,7 +128,7 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
           {colisao && !passada && !round.done && (
             <p className="m-0 text-[12px] font-bold" style={{ color: 'var(--warn)' }}>
               <span aria-hidden="true">⚠ </span>
-              {principalNome ? `É o dia da tua ${principalNome} (principal)` : 'É o dia de uma prova principal tua'} — as principais mandam.
+              {principalNome ? `É o dia da tua ${principalNome} (principal)` : 'É o dia de uma prova principal tua'}. As principais mandam.
             </p>
           )}
           {!round.proposal && round.matchIssue && MATCH_ISSUE_TEXT[round.matchIssue] && (
@@ -192,7 +192,7 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
               <CupRoundPlanControls view={view} round={round} />
             )}
             {gravada === 'vou' && round.date_status === 'provavel' && (
-              <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)' }}>Vou — fica à espera da data confirmada.</p>
+              <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)' }}>Vou: fica à espera da data confirmada.</p>
             )}
 
             {race?.id && (

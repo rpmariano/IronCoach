@@ -25,7 +25,7 @@ export function describePlanItem(item) {
     item?.target_duration_min ? `${item.target_duration_min} min` : null,
   ].filter(Boolean).join(' · ');
   const body = describePrescription(item?.prescription);
-  return [head || 'Treino de ginásio', body].filter(Boolean).join(' — ');
+  return [head || 'Treino de ginásio', body].filter(Boolean).join(': ');
 }
 
 const asString = (n) => (n === null || n === undefined ? '' : String(n));

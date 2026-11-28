@@ -2286,7 +2286,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo — não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo, não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
@@ -2433,7 +2433,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       setReadNote(filled > 0
         ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em "${isRaceMode ? 'Registar a prova' : 'Analisar corrida'}".${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
         : kept > 0
-          ? { text: 'Já tinhas escrito esses valores — ficaram os teus.', tone: 'ok' }
+          ? { text: 'Já tinhas escrito esses valores, ficaram os teus.', tone: 'ok' }
           : { text: 'Não consegui ler valores nestes prints. Confirma que são do resumo da corrida e estão nítidos, ou escreve-os abaixo.', tone: 'warn' });
       setIsFormDirty(true);
     } catch (err) {
@@ -2531,7 +2531,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const pendingRunItems = (runIdToEdit || isRaceMode || cameFromHomePlan)
     ? []
     : findPendingPlanItems('corrida', runDate, coachPlans, coachPlanItems).filter((i) => !isRacePlanItem(i));
-  const describeRunItem = (item) => [planItemTitle(item), item?.notes?.trim() || null].filter(Boolean).join(' — ');
+  const describeRunItem = (item) => [planItemTitle(item), item?.notes?.trim() || null].filter(Boolean).join(': ');
   const handleUseRunPlan = (item) => {
     const pre = planRunPrefill(item);
     completingPlanItemRef.current = item;
@@ -2662,7 +2662,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             : undefined}
           manualLabel="Seguir sem os prints"
         >
-          Podes tentar outra vez, ou seguir sem os prints e escrever os dados da corrida — eu faço as contas na mesma.
+          Podes tentar outra vez, ou seguir sem os prints e escrever os dados da corrida: eu faço as contas na mesma.
         </AnalysisFailure>
       )}
     </>
@@ -3036,7 +3036,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             </div>
           )}
           <p className="text-[11px] mt-2.5" style={{ color: 'var(--text-4)' }}>
-            Estes dados vêm da agenda — é lá que se mudam.
+            Estes dados vêm da agenda. É lá que se mudam.
           </p>
         </GlassCard>
         )}
@@ -3130,7 +3130,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <section className="reg-section" data-testid={memoriesOn ? 'race-memories' : 'race-diploma'}>
           <p className="text-[12px] leading-[1.5] mb-4" style={{ color: 'var(--text-3)' }}>
             {memoriesOn
-              ? 'Opcional. Se o diploma ou as fotografias ainda não chegaram, regista a prova na mesma — juntas tudo depois, no hub da prova.'
+              ? 'Opcional. Se o diploma ou as fotografias ainda não chegaram, regista a prova na mesma: juntas tudo depois, no hub da prova.'
               : 'Opcional. Junta o diploma e eu leio-o: o tempo e a classificação vão para «O resultado», lá em cima. Se ainda não chegou, juntas depois, no hub da prova.'}
           </p>
           <RaceMemoriesFields
@@ -3167,7 +3167,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             >
               {memoriesFailed?.final
                 ? `A corrida ficou gravada. ${memoriesFailed.text} Troca a imagem e grava outra vez.`
-                : `A corrida ficou gravada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'} — podes tentar outra vez sem perder nada.`}
+                : `A corrida ficou gravada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
             </Warning>
           )}
         </section>
@@ -3222,7 +3222,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               accent="var(--mod-corrida-to)"
               // Na corrida o treino livre só risca o do dia se for do mesmo tipo
               // (runMatchesPlanItem): uma caminhada não é o contínuo de 8 km.
-              labels={{ freeMode: () => 'Treino livre — se for do tipo do plano, conto-o como o treino do dia.' }}
+              labels={{ freeMode: () => 'Treino livre: se for do tipo do plano, conto-o como o treino do dia.' }}
             />
     );
 
@@ -3295,7 +3295,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                       <option value="tecnico">Técnico (trilho)</option>
                     </optgroup>
                   </FieldSelect>
-                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">A maioria das corridas é "Contínuo" — só muda se for um treino estruturado.</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">A maioria das corridas é "Contínuo". Só muda se for um treino estruturado.</p>
                 </RunTrainingTypeHelp>
               </div>
             ) : (
@@ -3365,7 +3365,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               value={runName}
               onChange={e => { setRunName(e.target.value); setIsFormDirty(true); }}
             />
-            <p className="text-[11px] text-[var(--text-3)] mt-1.5">Sugestão automática — muda se quiseres.</p>
+            <p className="text-[11px] text-[var(--text-3)] mt-1.5">Sugestão automática, muda se quiseres.</p>
           </div>
     );
 
@@ -3381,7 +3381,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             {runKind === 'competicao' && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">Tempo Oficial</label>
+                  <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{lbl('Tempo Oficial', 'Tempo oficial')}</label>
                   <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}  />
                 </div>
                 <div>
@@ -3538,7 +3538,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           <>
             {ecrasQueSePerdem('corrida').map(({ app, ecras }) => (
               <span key={app.nome} className="block">
-                No <span className="font-bold">{app.nome}</span>, junta {ecras.map((e) => e.nome).join(' e ')} — só o resumo deixa essas métricas de fora
+                No <span className="font-bold">{app.nome}</span>, junta {ecras.map((e) => e.nome).join(' e ')}: só o resumo deixa essas métricas de fora
               </span>
             ))}
           </>
@@ -3795,7 +3795,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 </AddButton>
               </div>
               {hrZones.length === 0 ? (
-                <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda — usa "Adicionar zona" para cada uma que o relógio mostrar.</p>
+                <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda: usa "Adicionar zona" para cada uma que o relógio mostrar.</p>
               ) : (
                 hrZones.map((z, idx) => (
                   <div key={idx} className="flex items-center gap-1.5 mb-1.5">
@@ -3868,7 +3868,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </AddButton>
             </div>
             {splits.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-3)]">Sem parciais ainda — usa "Adicionar parcial" para cada volta que o relógio mostrar.</p>
+              <p className="text-[11px] text-[var(--text-3)]">Sem parciais ainda: usa "Adicionar parcial" para cada volta que o relógio mostrar.</p>
             ) : splits.map((s, i) => (
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>

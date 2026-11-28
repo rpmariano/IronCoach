@@ -40,9 +40,9 @@ export function questionImpactText(q) {
 
 /** A frase de cada regra depois de responder. */
 export function learnedLine({ topic, value, status }) {
-  if (status === 'confirmado') return `Guardei: ${topic} — ${value}. Não volto a perguntar.`;
-  if (status === 'varia') return `Anotado: ${topic} — ${value}. Isto varia de vez para vez, por isso continuo a perguntar.`;
-  return `Anotado: ${topic} — ${value}. Se da próxima vez também for, deixo de perguntar.`;
+  if (status === 'confirmado') return `Guardei: ${topic}, ${value}. Não volto a perguntar.`;
+  if (status === 'varia') return `Anotado: ${topic}, ${value}. Isto varia de vez para vez, por isso continuo a perguntar.`;
+  return `Anotado: ${topic}, ${value}. Se da próxima vez também for, deixo de perguntar.`;
 }
 
 /** Uma pergunta: as opções em pílulas, «Outro…» com texto livre (até 60) e o que ela assumiu.
@@ -216,7 +216,7 @@ export function PrintQuestions({ questions, answers, onChange, testid = 'print-q
       <div className="flex gap-2.5 items-start">
         <CoachAvatar size={36} mood="thinking" />
         <p className="text-[13px] leading-[1.5] mt-0.5" style={{ color: 'var(--text-2)' }}>
-          {intro || `${questions.length === 1 ? 'Li os prints. Uma pergunta' : 'Li os prints. Umas perguntas'} para acertar a análise — se não souberes, deixa: fico com o que assumi.`}
+          {intro || `${questions.length === 1 ? 'Li os prints. Uma pergunta' : 'Li os prints. Umas perguntas'} para acertar a análise. Se não souberes, deixa: fico com o que assumi.`}
         </p>
       </div>
       {questions.map((q) => (

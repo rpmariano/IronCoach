@@ -73,7 +73,7 @@ export default function DayNutritionCard({
           <p data-testid="day-nutrition-title" className="text-[15px] font-black" style={{ color: 'var(--text-1)' }}>{dayTitle(dayISO, todayISO)}</p>
           <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
             {isToday
-              ? (recorded ? 'Ainda em curso — só conta quando acabar' : 'Ainda sem registos hoje')
+              ? (recorded ? 'Ainda em curso, só conta quando acabar' : 'Ainda sem registos hoje')
               : (recorded ? `${hits} de ${rows.length} objetivos atingidos` : 'Sem registos neste dia')}
           </p>
         </div>

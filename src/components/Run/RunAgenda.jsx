@@ -711,7 +711,7 @@ export default function RunAgenda({ onClose }) {
         showToast('Informação da prova atualizada.', 'success');
       } else if (data?.web_info) {
         updateDraft('web_info', data.web_info);
-        showToast('Informação da prova obtida — grava a prova para a guardar.', 'success');
+        showToast('Informação da prova obtida. Grava a prova para a guardar.', 'success');
       } else if (data?.message) {
         showToast(data.message, 'error');
       }
@@ -801,14 +801,14 @@ export default function RunAgenda({ onClose }) {
 
     const distanceKm = parseFloat((draft.distance_km ?? '').toString().replace(',', '.'));
     if (!distanceKm || distanceKm <= 0) {
-      setValidationError('Escolhe a distância da prova — é o que permite ao coach calcular ritmo-alvo e taper.');
+      setValidationError(v2 ? 'Escolhe a distância da prova: é o que permite à Carol calcular o ritmo-alvo e a afinação.' : 'Escolhe a distância da prova: é o que permite ao coach calcular ritmo-alvo e taper.');
       return false;
     }
 
     // Autodeclarado, não herdado do Perfil: é a peça que permite a um atleta
     // avançado em estrada marcar-se como iniciante na primeira prova de trail.
     if (!draft.experience_level && !isCupRound) {
-      setValidationError('Indica o teu nível para esta prova — o coach usa-o para calibrar o plano.');
+      setValidationError(v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.');
       return false;
     }
 
@@ -818,7 +818,7 @@ export default function RunAgenda({ onClose }) {
     // a mesma validação.
     const semObjetivoNaJornada = isCupRound && !draft.target_time?.trim() && !draft.target_pace?.trim();
     if (!semObjetivoNaJornada && (!targetTimeSecs || !targetPaceSecs)) {
-      setValidationError('Indica o objetivo de tempo total ou o ritmo-alvo — o outro campo é calculado automaticamente a partir dele.');
+      setValidationError('Indica o objetivo de tempo total ou o ritmo-alvo: o outro campo é calculado automaticamente a partir dele.');
       return false;
     }
     if (draft.target_time?.trim() && !TARGET_TIME_FORMAT_RE.test(draft.target_time.trim())) {
@@ -1165,7 +1165,7 @@ export default function RunAgenda({ onClose }) {
                 <ChevronLeft size={20} />
               </button>
               {v2 ? (
-                <h2 className="v2-hub-h min-w-0 truncate">Hub da prova</h2>
+                <h2 className="v2-hub-h min-w-0 truncate">A prova</h2>
               ) : (
               <h2 className="min-w-0 truncate text-[16px] font-black" style={{ color: 'var(--text-1)', letterSpacing: '-.02em' }}>
                 Hub da prova
@@ -1176,7 +1176,7 @@ export default function RunAgenda({ onClose }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
-                <h2 className="text-sm font-semibold text-[var(--text-1)]">Nova Prova</h2>
+                <h2 className="text-sm font-semibold text-[var(--text-1)]">{v2 ? 'Nova prova' : 'Nova Prova'}</h2>
               </div>
               <button
                 onClick={attemptCloseForm}
@@ -1282,7 +1282,7 @@ export default function RunAgenda({ onClose }) {
 
               {isCupRound && (
                 <p id="ra-jornada-organizador" data-testid="ra-jornada-organizador" className="text-[11px] text-[var(--text-3)] -mt-2">
-                  {cupOn ? 'Jornada do Troféu: a data, a distância e o local são dados do organizador — mudam no ecrã do Troféu quando ele os muda.' : 'A data, a distância e o local são dados do organizador.'}
+                  {cupOn ? 'Jornada do Troféu: a data, a distância e o local são dados do organizador. Mudam no ecrã do Troféu quando ele os muda.' : 'A data, a distância e o local são dados do organizador.'}
                 </p>
               )}
 
@@ -1408,7 +1408,7 @@ export default function RunAgenda({ onClose }) {
                 <p className="text-[11px] text-[var(--text-3)] mt-1">
                   {draft.experience_level
                     ? experienceLevelDescription(draft.experience_level)
-                    : 'Pode ser diferente do teu nível geral no Perfil — ex.: avançado em estrada, iniciante nesta primeira prova de trail.'}
+                    : 'Pode ser diferente do teu nível geral no Perfil, ex.: avançado em estrada, iniciante nesta primeira prova de trail.'}
                 </p>
                 {/* Era âmbar dentro do ecrã da prova (que é todo âmbar):
                     um aviso passa a coral, no bloco Warning. */}
@@ -1418,7 +1418,7 @@ export default function RunAgenda({ onClose }) {
                     icon={<AlertTriangle size={12} />}
                     className="mt-1.5"
                   >
-                    Mudaste o tipo, a distância ou a subida desde que escolheste este nível — confirma se ainda se aplica.
+                    Mudaste o tipo, a distância ou a subida desde que escolheste este nível. Confirma se ainda se aplica.
                   </Warning>
                 )}
                 {/* Nível medido a partir do histórico de treino — proposta,
@@ -1458,7 +1458,7 @@ export default function RunAgenda({ onClose }) {
                 {planConflictWarning && (
                   <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
                     O plano em curso prepara {planConflictWarning}. Duas provas principais no
-                    mesmo bloco pedem dois polimentos incompatíveis — a Carol vai querer falar
+                    mesmo bloco pedem dois polimentos incompatíveis: a Carol vai querer falar
                     contigo sobre isto depois de gravares.
                   </Warning>
                 )}
@@ -1486,7 +1486,7 @@ export default function RunAgenda({ onClose }) {
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois — o outro é calculado a partir da distância escolhida.</p>
+              <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois: o outro é calculado a partir da distância escolhida.</p>
 
               {/* Site da prova (opcional) */}
               <div>

@@ -60,7 +60,7 @@ export function summaryRowsOf(view, { aComecar = false } = {}) {
     if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias fechados' };
     if (s.nDays === 0) return { ...base, value: null, missingText: view.period.isCurrent ? 'ainda sem registos' : 'sem registos' };
     // Só a água tem este mínimo: diz de que dias fala ("2 dias com água — poucos para média").
-    if (s.tooFew) return { ...base, value: null, missingText: `${nDays(s.nDays)} com água — ${plural(s.nDays, 'pouco', 'poucos')} para média` };
+    if (s.tooFew) return { ...base, value: null, missingText: `${nDays(s.nDays)} com água, ${plural(s.nDays, 'pouco', 'poucos')} para média` };
     // Opção B (2026-11-01): ao atleta que regista de vez em quando mostram-se contagens — em
     // quantos dias com registo completo ficou no objetivo —, não médias de poucos dias.
     if (view.loggingKind === 'ocasional') return { ...base, goal: undefined, value: countOf(s.daysInGoal, s.nDays) };
@@ -117,14 +117,14 @@ export function todayProgressVerdict(rows) {
   const prot = by.protein;
   const recorded = (rows || []).some((r) => r.key !== 'water' && r.status !== 'sem_registo');
   if (!recorded || !kcal) {
-    return { text: 'Hoje ainda sem refeições registadas — o dia só conta quando acabar.', tone: 'neutral' };
+    return { text: 'Hoje ainda sem refeições registadas. O dia só conta quando acabar.', tone: 'neutral' };
   }
   const part = (r, unit) => `${fmtInt(r.value)} de ${fmtInt(r.target)}${NB}${unit}`;
   const bits = [part(kcal, 'kcal')];
   if (prot && prot.target > 0) bits.push(`${part(prot, 'g')} de proteína`);
   return {
     // Revisão 2026-10-04: «ainda» repetido; o mock-up diz «— ainda em curso».
-    text: `Hoje, até agora: ${bits.join(' e ')} — ainda em curso.`,
+    text: `Hoje, até agora: ${bits.join(' e ')}, ainda em curso.`,
     tone: 'neutral',
   };
 }
@@ -154,19 +154,19 @@ export function eatingMinNoteProps(view, todayISO) {
     if (prev && prev.mealDays >= min) {
       const onde = view.kind === 'semana' ? 'na semana passada' : view.kind === 'mes' ? `em ${prev.name}` : `no ${kindText(view.kind).prevName}`;
       return {
-        text: `${head} — ${onde} há ${prev.mealDays}:`,
+        text: `${head}, ${onde} há ${prev.mealDays}:`,
         actionLabel: view.kind === 'semana' ? 'Ver semana passada' : `Ver ${prev.name}`,
         goPrev: true,
       };
     }
-    return { text: `${head} — ${mealDays > 0 ? `vai em ${mealDays}` : 'ainda sem nenhum'}.` };
+    return { text: `${head}, ${mealDays > 0 ? `vai em ${mealDays}` : 'ainda sem nenhum'}.` };
   }
   const k = p.isCurrent ? reachable : mealDays;
   const where = p.isCurrent ? whereOf(view.kind, view.label.title, true) : wherePast(view.kind, p.start, todayISO, view.offset);
   const since = view.startsBeforeData ? ' desde o primeiro registo' : '';
   const com = p.isCurrent ? '' : ' com refeições';
   return {
-    text: `Comer para treinar precisa de ${min} dias com refeições — ${where} só ${p.isCurrent ? 'há' : 'houve'} ${nDays(k)}${com}${since}.`,
+    text: `Comer para treinar precisa de ${min} dias com refeições: ${where} só ${p.isCurrent ? 'há' : 'houve'} ${nDays(k)}${com}${since}.`,
   };
 }
 
@@ -346,7 +346,7 @@ export default function NutritionDashboard() {
             // começou hoje" não seria verdade.
             title={v.dataStartISO === today && v.period.start < today ? 'Os teus registos começaram hoje' : undefined}
             text={kcalToday != null
-              ? `Os dias contam quando acabarem — hoje já vais em ${fmtInt(kcalToday)} kcal.`
+              ? `Os dias contam quando acabarem. Hoje já vais em ${fmtInt(kcalToday)} kcal.`
               : 'Os dias contam quando acabarem.'}
             onViewToday={() => openDay(today)}
             // Sem registos antes deste período, "Ver semana passada" abria uma
@@ -378,7 +378,7 @@ export default function NutritionDashboard() {
   // N8: um período anterior ao 1.º registo não é "sem refeições", é "ainda não usavas a app".
   const beforeFirst = pastEmpty && v.dataStartISO && v.dataStartISO > v.period.end;
   const pastEmptyText = beforeFirst
-    ? `Sem refeições registadas ${wherePast(kind, v.period.start, today, v.offset)} — a primeira é de ${rangeText(v.dataStartISO, v.dataStartISO, today)}.`
+    ? `Sem refeições registadas ${wherePast(kind, v.period.start, today, v.offset)}. A primeira é de ${rangeText(v.dataStartISO, v.dataStartISO, today)}.`
     : 'Sem refeições registadas neste período.';
   const eatingNote = v.eating.enough ? null : eatingMinNoteProps(v, today);
   const where = kind === 'semana' ? v.label.range : v.label.title;

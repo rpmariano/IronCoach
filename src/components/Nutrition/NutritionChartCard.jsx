@@ -160,7 +160,7 @@ export function IncompleteMark({ size = 9 }) {
 
 /** "ter, 29 set · marcado como incompleto — fica fora das contas" (o texto
  *  depois do dia, na leitura dos gráficos). */
-export const INCOMPLETE_READOUT = 'registo parcial — fica fora das médias';
+export const INCOMPLETE_READOUT = 'registo parcial, fica fora das médias';
 
 /** "Ver dia ›" / "Ver semana ›" — 44 px, tinta do módulo. */
 export function ViewButton({ children, onClick }) {
