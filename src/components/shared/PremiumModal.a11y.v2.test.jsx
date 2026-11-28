@@ -103,12 +103,22 @@ describe('PremiumModal — o Escape pela pilha partilhada (Sheet.jsx)', () => {
         </>
       );
     }
-    render(<Ambos />);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(fecharSheet).toHaveBeenCalled(), { timeout: 1500 });
-    expect(fecharModal).not.toHaveBeenCalled();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(fecharModal).toHaveBeenCalled(), { timeout: 1500 });
+    /* Timers falsos (revisão de 2026-11-28): o fecho passa por animações (o Sheet e o PremiumModal
+       esperam ~400 ms); sob a carga da suite completa, depender do relógio real falhava às vezes. */
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      render(<Ambos />);
+      act(() => { vi.advanceTimersByTime(50); });
+      fireEvent.keyDown(window, { key: 'Escape' });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(fecharSheet).toHaveBeenCalledTimes(1);
+      expect(fecharModal).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(fecharModal).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('o voltar do telemóvel (closeTopOverlay) também fecha o PremiumModal do v2', async () => {

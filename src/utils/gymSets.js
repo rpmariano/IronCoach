@@ -449,7 +449,7 @@ export function readSummary({ exercises, metrics, skipped }, source) {
   if (metrics) parts.push(metrics === 1 ? '1 métrica' : `${metrics} métricas`);
   if (!parts.length) {
     return skipped
-      ? 'Li o que está nos prints, mas já tens esses exercícios no formulário, não mexi em nada.'
+      ? 'Li o que está nos prints, mas já tens esses exercícios no formulário. Não mexi em nada.'
       : source === 'foto'
         ? 'Não consegui ler exercícios nem métricas nos prints. Tenta outro print, ou escreve-os abaixo.'
         : 'Não percebi exercícios nas observações. Tenta assim: «3x12 extensões 40 kg, 20 min bicicleta».';

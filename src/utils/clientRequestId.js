@@ -49,6 +49,6 @@ export function saveErrorText(res) {
   /* #116: só o texto que o servidor escreveu para o atleta (serverText). Sem ele, o error é o da
      supabase-js, em inglês («Edge Function returned a non-2xx status code») — um 502/546 do gateway
      — e o atleta via «Edge Function». O servidor não gravou (ou gravou e a idempotência apanha). */
-  if (res && 'serverText' in res) return res.serverText || 'Não consegui gravar agora. Tenta de novo, não fica repetido.';
+  if (res && 'serverText' in res) return res.serverText || 'Não consegui gravar agora. Tenta de novo. Não fica repetido.';
   return res?.error || 'Falha a gravar. Tenta novamente.';
 }

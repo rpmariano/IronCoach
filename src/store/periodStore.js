@@ -146,6 +146,14 @@ export const usePeriodStore = create((set, get) => ({
   shift: (tab, delta) => {
     const cur = get().tabs[tab];
     if (!cur) return;
+    /* No v2, as setas deslocam o PARTILHADO no tipo dele: no Ginásio a mostrar o trimestre de um
+       partilhado anual, ‹ vai ao ano anterior (e não passa tudo ao trimestre). */
+    const sh = get().shared;
+    if (sharedOn(tab) && sh) {
+      const off = Math.min(0, sh.offset + delta);
+      if (off !== sh.offset) get().setShared(sh.kind, off);
+      return;
+    }
     const offset = Math.min(0, cur.offset + delta);
     if (offset === cur.offset) return;
     if (sharedOn(tab)) { get().setShared(cur.kind, offset); return; }

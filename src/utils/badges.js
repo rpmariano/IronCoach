@@ -770,7 +770,7 @@ function medidaDaProva({ treinos, raceEvents, today }) {
           ? `À medida da prova: sem alvo. ${nomeProva} não tem o desnível preenchido.`
           : 'À medida da prova: sem alvo. Ainda não há prova principal marcada.',
         linha: semDmais
-          ? `${nomeProva} ainda não tem o desnível preenchido, sem ele não há alvo a que apontar`
+          ? `${nomeProva} ainda não tem o desnível preenchido. Sem ele não há alvo a que apontar`
           : 'sem prova principal marcada não há alvo: marca a prova do teu objetivo na Agenda',
         sessoes: [],
         indeterminadas: null,

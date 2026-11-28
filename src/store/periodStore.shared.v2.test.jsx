@@ -47,6 +47,22 @@ describe('O período partilhado da Evolução (v2)', () => {
     expect(usePeriodStore.getState().tabs.corrida).toEqual({ kind: 'semana', offset: -1 });
   });
 
+  it('v2: a seta num separador que mostra outro tipo desloca o partilhado no tipo dele', () => {
+    act(() => setDesignV2(true));
+    act(() => usePeriodStore.getState().setKind('corrida', 'ano'));
+    expect(usePeriodStore.getState().tabs.ginasio.kind).toBe('trimestre');
+    act(() => usePeriodStore.getState().shift('ginasio', -1));
+    const s = usePeriodStore.getState();
+    expect(s.shared).toEqual({ kind: 'ano', offset: -1 });
+    expect(s.tabs.corrida).toEqual({ kind: 'ano', offset: -1 });
+    expect(s.tabs.ginasio.kind).toBe('trimestre');
+    // e para a frente volta ao ano atual; no atual, não passa ao futuro.
+    act(() => usePeriodStore.getState().shift('ginasio', 1));
+    expect(usePeriodStore.getState().shared).toEqual({ kind: 'ano', offset: 0 });
+    act(() => usePeriodStore.getState().shift('ginasio', 1));
+    expect(usePeriodStore.getState().shared).toEqual({ kind: 'ano', offset: 0 });
+  });
+
   it('v1: cada separador com o seu, como sempre', () => {
     act(() => usePeriodStore.getState().setKind('corrida', 'semana'));
     const s = usePeriodStore.getState();

@@ -93,7 +93,7 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
             className="w-full min-h-[46px] rounded-xl text-[13.5px] font-extrabold"
             style={{ border: '1px solid var(--tint-danger-bd)', color: 'var(--danger)' }}
           >
-            Esquecer, volta a perguntar
+            Esquecer: volta a perguntar
           </button>
         )}
       </div>

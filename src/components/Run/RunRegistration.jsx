@@ -2286,7 +2286,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo, não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
@@ -2433,7 +2433,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       setReadNote(filled > 0
         ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em "${isRaceMode ? 'Registar a prova' : 'Analisar corrida'}".${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
         : kept > 0
-          ? { text: 'Já tinhas escrito esses valores, ficaram os teus.', tone: 'ok' }
+          ? { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' }
           : { text: 'Não consegui ler valores nestes prints. Confirma que são do resumo da corrida e estão nítidos, ou escreve-os abaixo.', tone: 'warn' });
       setIsFormDirty(true);
     } catch (err) {

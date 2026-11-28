@@ -120,7 +120,7 @@ export function bodyReadNote({ filled, kept }) {
     const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
     return { text: `${what}. Revê-os e carrega em "Analisar avaliação".${keep}`, tone: 'ok' };
   }
-  if (kept > 0) return { text: 'Já tinhas escrito esses valores, ficaram os teus.', tone: 'ok' };
+  if (kept > 0) return { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
 }
 
@@ -478,7 +478,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     } catch (err) {
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo, não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
     } finally {
