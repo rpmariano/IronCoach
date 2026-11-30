@@ -9,6 +9,7 @@ import { getRacePrediction } from './biEngine';
 import { formatPace, parseDurationToSeconds, findRaceRun } from './run';
 import { pacingRouteInput } from './coursePacing';
 import { lisbonParts } from './carolWelcome';
+import { useDesignV2 } from './designV2';
 import { linhaDaProvaDeHoje, linhaDaVespera, kmFalado } from '../components/Home/carolCardLines';
 
 /* A fala da Carol sobre a prova, uma só para todo o Design v2 (3.ª crítica, 2026-11-30, P1: «a Carol
@@ -132,27 +133,36 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   return { phase, text: hour >= 23 ? VOICE_TEXT.porRegistarNoite : VOICE_TEXT.porRegistar, action: registar };
 }
 
-/** O relógio ao minuto, para a fase mudar sem recarregar. */
-function useMinuteClock() {
+/** O relógio ao minuto, para a fase mudar sem recarregar. Só corre quando `enabled` (revisão de
+ *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). */
+function useMinuteClock(enabled) {
   const [minuto, setMinuto] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
+    if (!enabled) return undefined;
+    setMinuto(Math.floor(Date.now() / 60000));
     const id = setInterval(() => setMinuto(Math.floor(Date.now() / 60000)), 30000);
     return () => clearInterval(id);
-  }, []);
+  }, [enabled]);
   return useMemo(() => new Date(minuto * 60000), [minuto]);
 }
 
-/** A fala de uma prova (`race`), ou, sem ela, a da prova de hoje e, sem essa, a de amanhã. */
+/** A fala de uma prova (`race`), ou, sem ela, a da prova de hoje e, sem essa, a de amanhã. Só no v2:
+ *  com ele desligado devolve sempre null, sem relógio (a v1 não se redesenha a cada minuto). */
 export function useRaceDayVoice(race = undefined) {
+  const v2 = useDesignV2();
   const raceEvents = useAppStore((s) => s.raceEvents);
   const runs = useAppStore((s) => s.runs);
   const profile = useAppStore((s) => s.profile);
-  const agora = useMinuteClock();
+  // A prova que interessa, vista com o relógio de agora: hoje, ou amanhã (a véspera).
+  const hojeAgora = lisbonParts(new Date()).date;
+  const amanhaAgora = addDaysISO(hojeAgora, 1);
+  const candidata = !v2 ? null
+    : race !== undefined ? race
+      : findScheduledRace(raceEvents, hojeAgora) || findScheduledRace(raceEvents, amanhaAgora);
+  const ativa = !!candidata && (day(candidata) === hojeAgora || day(candidata) === amanhaAgora);
+  const agora = useMinuteClock(ativa);
   const hoje = lisbonParts(agora).date;
-  const alvo = useMemo(() => {
-    if (race !== undefined) return race;
-    return findScheduledRace(raceEvents, hoje) || findScheduledRace(raceEvents, addDaysISO(hoje, 1));
-  }, [race, raceEvents, hoje]);
+  const alvo = ativa ? candidata : null;
   const eve = useMemo(() => buildEve(alvo, profile), [alvo, profile]);
   const firstKm = useMemo(() => (alvo && day(alvo) === hoje ? firstKmPaceLabelOf(alvo, profile, runs) : null), [alvo, profile, runs, hoje]);
   return useMemo(() => {

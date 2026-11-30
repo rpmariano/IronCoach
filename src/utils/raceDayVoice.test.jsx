@@ -15,7 +15,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
 
-const { raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
+const { useRaceDayVoice, raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
 const { withRaceVoice } = await import('./homeV2Focus');
 const { useAppStore } = await import('../store');
 const { setDesignV2 } = await import('./designV2');
@@ -180,3 +180,48 @@ describe('os sítios do v2 dizem o mesmo', () => {
     expect(within(screen.getByTestId('checkin-card')).getByText('Como acordaste hoje?')).toBeInTheDocument();
   });
 });
+
+describe('o relógio do hook (revisão de b2a904c3: a v1 não se redesenha a cada minuto)', () => {
+  function Sonda({ race }) {
+    const v = useRaceDayVoice(race);
+    return <p data-testid="sonda">{v ? v.phase : 'nada'}</p>;
+  }
+  beforeEach(() => {
+    useAppStore.setState({ raceEvents: [MANHA], runs: [], profile: { id: 'u1' } });
+  });
+
+  it('na v1: devolve null e nenhum intervalo arranca, mesmo no dia da prova', () => {
+    freeze('22:35');
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    try {
+      render(<Sonda />);
+      render(<Sonda race={MANHA} />);
+      expect(screen.getAllByTestId('sonda').map((e) => e.textContent)).toEqual(['nada', 'nada']);
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+  });
+
+  it('no v2, sem prova hoje nem amanhã: null e sem intervalo', () => {
+    freeze('22:35', '2026-12-20');
+    act(() => setDesignV2(true));
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    try {
+      render(<Sonda />);
+      render(<Sonda race={MANHA} />);
+      expect(screen.getAllByTestId('sonda').map((e) => e.textContent)).toEqual(['nada', 'nada']);
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+  });
+
+  it('no v2, com a prova hoje: a fase e o relógio a correr', () => {
+    freeze('22:35');
+    act(() => setDesignV2(true));
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    try {
+      render(<Sonda />);
+      expect(screen.getByTestId('sonda')).toHaveTextContent('porRegistar');
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally { spy.mockRestore(); }
+  });
+});
+

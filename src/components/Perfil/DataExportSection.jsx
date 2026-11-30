@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { useToast } from '../shared/ToastProvider';
-import { exportMyData } from '../../utils/dataExport';
+import { exportMyData, EXPORT_TRUNCATED_TEXT } from '../../utils/dataExport';
 
 /* «Os teus dados» (RGPD, 2026-11-30): um ficheiro JSON com tudo, por cima de «Apagar a conta».
    v1 e v2. */
@@ -13,8 +13,11 @@ export default function DataExportSection({ className = '' }) {
     if (busy) return;
     setBusy(true);
     try {
-      const result = await exportMyData();
-      if (result === 'downloaded') toast?.showToast?.('Os teus dados estão nas transferências.', 'success');
+      const { result, truncated } = await exportMyData();
+      const cortadas = truncated ? ` ${EXPORT_TRUNCATED_TEXT}` : '';
+      if (result === 'downloaded') toast?.showToast?.(`Os teus dados estão nas transferências.${cortadas}`, 'success');
+      // Partilhado, o sistema já disse que correu bem; só se avisa das tabelas cortadas.
+      else if (result === 'shared' && truncated) toast?.showToast?.(EXPORT_TRUNCATED_TEXT, 'info');
     } catch (err) {
       if (!err?.isQuota) console.error('export-my-data falhou', err);
       toast?.showToast?.(err.message, 'error');

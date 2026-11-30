@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {},
+  QUOTA_FALLBACK_TEXT: 'Por hoje já não consigo ler mais nada. Amanhã continuamos.',
   invokeEdgeFunctionWithTimeout: (...a) => mocks.invoke(...a),
 }));
 
@@ -59,13 +60,41 @@ describe('Perfil · Os teus dados', () => {
     expect(screen.getByRole('button', { name: 'Descarregar os meus dados' })).toBeEnabled();
   });
 
-  it('429: «Já descarregaste os dados 3 vezes hoje. Tenta amanhã.», sem ficheiro', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'quota', isQuota: true, status: 429 });
+  it('429: o texto do servidor (a janela é de 24 horas), sem ficheiro', async () => {
+    const texto = 'Já descarregaste os dados 3 vezes nas últimas 24 horas. Tenta mais tarde.';
+    mocks.invoke.mockResolvedValue({ data: null, error: texto, serverText: texto, isQuota: true, status: 429 });
     withToast(<DataExportSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Descarregar os meus dados' }));
-    expect(await screen.findByText('Já descarregaste os dados 3 vezes hoje. Tenta amanhã.')).toBeInTheDocument();
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.queryByText(/Tenta amanhã/)).toBeNull();
     expect(clicks).toEqual([]);
     expect(screen.getByRole('button', { name: 'Descarregar os meus dados' })).toBeEnabled();
+  });
+
+  it('429 sem texto do servidor: o de reserva, nunca o «Amanhã continuamos» genérico', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Por hoje já não consigo ler mais nada. Amanhã continuamos.', serverText: 'Por hoje já não consigo ler mais nada. Amanhã continuamos.', isQuota: true, status: 429 });
+    withToast(<DataExportSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Descarregar os meus dados' }));
+    expect(await screen.findByText('Já descarregaste os dados 3 vezes nas últimas 24 horas. Tenta mais tarde.')).toBeInTheDocument();
+    expect(screen.queryByText(/Amanhã continuamos/)).toBeNull();
+    expect(clicks).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Descarregar os meus dados' })).toBeEnabled();
+  });
+
+  it('com tabelas cortadas (truncated), o aviso de sucesso diz que vêm cortadas', async () => {
+    mocks.invoke.mockResolvedValue({ data: { ...DATA, truncated: ['coach_messages'] }, error: null });
+    withToast(<DataExportSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Descarregar os meus dados' }));
+    expect(await screen.findByText('Os teus dados estão nas transferências. Algumas tabelas muito grandes vêm cortadas nas linhas mais recentes.')).toBeInTheDocument();
+    expect(clicks).toEqual(['ironcoach-dados-2026-11-30.json']);
+  });
+
+  it('sem truncated, o aviso de sucesso não fala de tabelas cortadas', async () => {
+    mocks.invoke.mockResolvedValue({ data: DATA, error: null });
+    withToast(<DataExportSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Descarregar os meus dados' }));
+    expect(await screen.findByText('Os teus dados estão nas transferências.')).toBeInTheDocument();
+    expect(screen.queryByText(/vêm cortadas/)).toBeNull();
   });
 
   it('outro erro: um aviso claro, sem ficheiro', async () => {

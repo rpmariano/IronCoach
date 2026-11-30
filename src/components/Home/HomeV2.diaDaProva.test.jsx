@@ -113,3 +113,39 @@ describe('Início v2 na véspera', () => {
   });
 });
 
+describe('Início v2 no dia da prova: a segurança (revisão de b2a904c3)', () => {
+  const CHECKIN_DOR = { id: 'c1', date: DIA, sleep: 3, energy: 3, stress: 2, pain: 8, pain_location: 'Joelho' };
+
+  it('com dor acima do limiar no check-in, o aviso sobe ao topo e o check-in feito fica à vista', async () => {
+    useAppStore.setState({ dailyCheckins: [CHECKIN_DOR], ...PLANO_18 });
+    renderHome();
+    const dor = await screen.findByTestId('home-v2-pain-alert');
+    expect(dor).toHaveTextContent('A dor que marcaste hoje');
+    expect(dor).toHaveTextContent(/Uma dor de 8 \(joelho\)/);
+    // Primeiro a segurança, depois o plano, e tudo por cima do herói.
+    const conflito = screen.getByTestId('home-v2-plan-conflict');
+    expect(dor.compareDocumentPosition(conflito) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(conflito.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // O check-in já feito continua, com a resposta dela; a pergunta não.
+    expect(screen.getByTestId('home-v2-checkin')).toBeInTheDocument();
+    expect(screen.getByTestId('checkin-card-done')).toBeInTheDocument();
+    expect(screen.getByTestId('checkin-reply')).toHaveAttribute('data-tone', 'warn');
+    expect(screen.queryByText('Como acordaste hoje?')).toBeNull();
+  });
+
+  it('dor baixa: sem aviso no topo; o check-in feito fica', async () => {
+    useAppStore.setState({ dailyCheckins: [{ ...CHECKIN_DOR, pain: 2 }] });
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(screen.queryByTestId('home-v2-pain-alert')).toBeNull();
+    expect(screen.getByTestId('checkin-card-done')).toBeInTheDocument();
+  });
+
+  it('sem check-in feito: nem a pergunta nem o cartão', async () => {
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(screen.queryByTestId('home-v2-checkin')).toBeNull();
+    expect(screen.queryByText('Como acordaste hoje?')).toBeNull();
+  });
+});
+
