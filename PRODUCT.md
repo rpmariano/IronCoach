@@ -12,7 +12,7 @@ Corredores e atletas amadores sérios — pessoas que treinam para provas (corri
 
 ## Product Purpose
 
-Nutrição e treino inteligente: permite registar refeições, treinos de ginásio, corridas e avaliações de composição corporal, com o mínimo de fricção possível, e obter orientação de um coach com acesso a todos esses dados.
+Nutrição e treino inteligente: permite registar refeições, treinos de ginásio, corridas e avaliações de composição corporal, com o mínimo de fricção possível, e obter orientação da Carol (a treinadora de IA) com acesso a todos esses dados. O centro do produto é a preparação para provas: o hub de cada prova, o plano de ritmos km a km e o balanço depois da prova.
 
 ## Positioning
 
@@ -23,7 +23,7 @@ Dois mecanismos igualmente centrais, não um só:
 
 ## Operating Context
 
-PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend, API Gemini para leitura de prints/fotos, notificações push (Web Push) para lembretes de água. Módulos: Início (resumo), Nutrição (refeições + água), Ginásio (sessões, incl. aulas de grupo), Corpo (composição corporal), Corrida (registos + agenda de provas), Coach (chat com IA) e GraphicsLibrary (biblioteca interna de widgets gráficos reutilizáveis).
+PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend, API Gemini para leitura de prints/fotos, notificações push (Web Push) para lembretes de água. Navegação: Início, Provas (lista e hub de cada prova), o + de registo, Evolução (Geral, Corrida, Ginásio, Nutrição, Corpo) e Carol (chat). Calendário e Perfil no cabeçalho. Registos: corrida, ginásio, refeição (e água) e avaliação corporal. GraphicsLibrary é a biblioteca interna de widgets gráficos.
 
 ## Capabilities and Constraints
 
@@ -34,16 +34,24 @@ PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend
 - Botões de Sistema & Ergonomia: Alvo tátil mínimo obrigatório de **44px × 44px**, superfícies neutras para botões de navegação/ações secundárias e botão flutuante (FAB) de 56px em gradiente âmbar (`#d97706` → `#fbbf24`, inline em `Layout.jsx`) — decisão de marca deliberada, não usa `var(--accent)`. (Substitui a decisão anterior de creme `#f3d5ab`/`var(--fab-bg)`, documentada até 2026-08-30 — ver adenda em `.impeccable/critique/ui_audit.md` §2.9.)
 - Registo assistido por IA em 4 módulos (refeições, corridas, avaliações corporais, sessões de ginásio), sempre com alternativa de introdução manual.
 - Idioma da interface: português (pt-PT), sem alternativa de idioma implementada.
-- Sem modo escuro — tema claro fixo.
+- Tema escuro fixo (fundo azul-noite), sem tema claro.
+- Design v2 (direção C, 2026-11): em produção atrás de um interruptor local (`localStorage 'ironcoach.designV2'='1'`, ligado no Admin). A v1 continua a ser o design de todos e não muda com o trabalho da v2. Tipografia da v2: Barlow e Barlow Condensed (self-hosted).
 - Em aberto / não decidido: se haverá suporte a outros idiomas, e se o público-alvo se manterá restrito a corredores/atletas ou alargará a um público mais generalista.
 
 ## Brand Commitments
 
-- Nome "IronHealth" é definitivo.
-- Paleta de marca (coral, dourado, verde) é definitiva.
-- Logótipo atual (anel/espiral vermelho-coral com esfera escura) é definitivo — não reabrir a decisão de logo sem pedido explícito do utilizador.
+- Nome do produto: "IronCoach" (o repositório e o projeto Supabase ainda se chamam IronHealth; é só o nome técnico).
+- Logótipo: o chevron duplo âmbar e ciano dentro de um hexágono, com "IRONCOACH" e "AI-POWERED". Não reabrir sem pedido explícito do utilizador.
+- Cores com significado, uma cor um sentido:
+  - ciano `--coach` `#22d3ee`: a Carol (e o foco de teclado); não serve para mais nada;
+  - âmbar `--race` `#fbbf24`: a prova, só a prova;
+  - ouro velho `#b8994a` (`--v2-run`): o módulo corrida na v2 (na v1 a corrida é `--run` `#2ee0ff`);
+  - verde `--ok`, laranja `--warn` (nunca âmbar), vermelho `--danger`;
+  - módulos: ginásio `#9ec3d2`, nutrição `#c77dff`, corpo `#ff5fa8`, usados no ícone, no ponto ou no traço, nunca a encher botões (v2).
+  Fonte de verdade: `src/styles/tokens/colors.css` e `src/styles/v2.css`.
+- A Carol é a voz do produto: a treinadora de IA, em primeira pessoa, com rosto próprio (avatar em croché, versão de cabelo castanho).
 - Tom de voz: energético e informal/direto — não clínico nem formal.
-- Idioma da interface e das respostas do assistente: sempre português de Portugal (pt-PT).
+- Idioma da interface e das respostas da Carol: sempre português de Portugal (pt-PT), sem gerúndio brasileiro, sem travessões e sem termos ingleses quando há palavra portuguesa (ritmo, afinação, leitura). Ritmo escreve-se «5:09 /km».
 
 ## Evidence on Hand
 
