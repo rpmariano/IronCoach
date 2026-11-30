@@ -467,6 +467,12 @@ verify_jwt = false
 [functions.cup-standings-sync]
 verify_jwt = false
 
+# O purge-deleted-accounts (apagar a conta, M6 da 2.ª auditoria, 2026-11-30) é
+# chamado só pelo pg_cron (diário, x-cron-secret, sem JWT). Nunca por um
+# utilizador: sem o segredo, 401. Sem isto o gateway recusava o cron com 401.
+[functions.purge-deleted-accounts]
+verify_jwt = false
+
 # O assistant-read é chamado pela assistente executiva do atleta (uma app de
 # fora), sem JWT: a autenticação é o token pessoal ih_… no cabeçalho
 # Authorization, verificado lá dentro pelo hash (specs/assistente-leitura-contrato.md).

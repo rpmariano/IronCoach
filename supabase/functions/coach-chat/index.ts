@@ -92,6 +92,7 @@ import {
 } from "../_shared/formulas/planResume.ts";
 import { currentPlanResume } from "../_shared/planResumeData.ts";
 import { checkGeminiQuota, geminiQuotaBody } from "../_shared/geminiQuota.ts";
+import { accountDeletionPendingBody, isAccountDeletionPending } from "../_shared/accountDeletion.ts";
 import { geminiResponseSummary } from "../_shared/geminiLog.ts";
 
 /* O modelo do chat: o fixo de _shared/geminiModel.ts (o mesmo das outras
@@ -8081,6 +8082,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     const { data: userData, error: userError } = await sb.auth.getUser();
     if (userError || !userData?.user) return jsonResponse({ error: CHAT_SESSION_TEXT, detail: "sessão inválida" }, 401);
     const userId = userData.user.id;
+    // Conta para apagar (M6, 2026-11-30): a Carol não fala enquanto o pedido
+    // está pendente — 409 com o código, o login continua para ele poder cancelar.
+    if (await isAccountDeletionPending(sb, userId)) return jsonResponse(accountDeletionPendingBody(), 409);
     // A quota do Gemini por atleta (auditoria de segurança, 2026-11-13;
     // _shared/geminiQuota.ts): passado o limite, 429 com a frase da Carol.
     const geminiQuota = await checkGeminiQuota(userId, { fn: "coach-chat" });

@@ -1,0 +1,68 @@
+// IronCoach · purge-deleted-accounts Edge Function
+// (M6 da 2.ª auditoria, 2026-11-30; migration 20261130120000_account_deletion.sql)
+//
+// Apaga as contas pedidas há 14 dias ou mais. Corre uma vez por dia pelo
+// pg_cron (job 'purge-deleted-accounts', 03:47 UTC, criado pela migration),
+// autenticada com o CRON_SECRET no cabeçalho x-cron-secret — nunca por um
+// utilizador (verify_jwt = false no config.toml; a autenticação é o segredo,
+// verificado em tempo constante).
+//
+// A ordem e as paragens estão em purge.ts. O registo (app_logs, sem user_id)
+// leva só quantas contas se apagaram — nada de ids, emails ou nomes.
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { timingSafeEqual } from "../_shared/timingSafeEqual.ts";
+import { type PurgeDeps, purgeAccount, type PurgeOutcome, purgeLogRow, purgeSummary, type StorageObject } from "./purge.ts";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+export async function handler(req: Request): Promise<Response> {
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (!cronSecret || !timingSafeEqual(req.headers.get("x-cron-secret"), cronSecret)) {
+    return jsonResponse({ error: "Não autorizado" }, 401);
+  }
+
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  const { data: due, error: dueErr } = await sb.rpc("account_deletion_due");
+  if (dueErr) return jsonResponse({ error: "Não foi possível ler as contas a apagar" }, 500);
+  const ids = ((due || []) as unknown[]).map((r) => (typeof r === "string" ? r : (r as { account_deletion_due?: string })?.account_deletion_due))
+    .filter((id): id is string => typeof id === "string");
+
+  const deps: PurgeDeps = {
+    async listObjects(userId) {
+      const { data, error } = await sb.rpc("account_storage_objects", { p_user: userId });
+      if (error) throw new Error("storage list");
+      return (data || []) as StorageObject[];
+    },
+    async removeObjects(bucket, names) {
+      const { error } = await sb.storage.from(bucket).remove(names);
+      if (error) throw new Error("storage remove");
+    },
+    async purgeRows(userId) {
+      const { data, error } = await sb.rpc("purge_account_rows", { p_user: userId });
+      if (error) throw new Error("purge rows");
+      return data === true;
+    },
+    async deleteAuthUser(userId) {
+      const { error } = await sb.auth.admin.deleteUser(userId);
+      if (error) throw new Error("auth delete");
+    },
+  };
+
+  // Uma de cada vez: são poucas, e assim uma falha não arrasta as outras.
+  const outcomes: PurgeOutcome[] = [];
+  for (const id of ids) outcomes.push(await purgeAccount(deps, id));
+  const summary = purgeSummary(outcomes);
+
+  if (ids.length > 0) {
+    const { error: logErr } = await sb.from("app_logs").insert(purgeLogRow(summary));
+    if (logErr) console.error("purge-deleted-accounts: o registo falhou", logErr.code);
+  }
+  console.log(`purge-deleted-accounts: ${JSON.stringify(summary)}`);
+  return jsonResponse(summary);
+}
+
+if (import.meta.main) Deno.serve(handler);
