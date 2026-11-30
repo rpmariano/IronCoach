@@ -21,6 +21,10 @@ import RaceCard, { useRaceCardModel, RaceMilestoneLine } from './RaceCard';
 import WeekDoneRibbon from './WeekDoneRibbon';
 import { weekDone } from './weekDone';
 import { isQuotaNoticeActive } from '../../utils/quotaNotice';
+import { todaysCheckin } from '../../utils/checkin';
+import { checkinReply } from '../../utils/checkinReply';
+import { checkinDay } from '../../utils/carolWelcome';
+import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -185,7 +189,7 @@ function WeekStrip({ days, today, raceDate }) {
 }
 
 export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterRace, onCreateRace, onCompleteItem, onOpenMeals = null, onGettingStarted = null, onOpenAllRaces = null, onRegisterMeal = null }) {
-  const { raceEvents, runs, profile, coachPlans, coachPlanItems, loadDailySummary, meals, dailyCheckins, dailySummaryNotice, setActiveTab } = useAppStore();
+  const { raceEvents, runs, profile, coachPlans, coachPlanItems, loadDailySummary, meals, dailyCheckins, dailySummaryNotice, setActiveTab, coachNotes } = useAppStore();
   const messages = useCoachDailyMessages();
   const [carolAberta, setCarolAberta] = useState(false);
   useEffect(() => { loadDailySummary?.(); }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -208,11 +212,27 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      Leituras, com a ação da fase (o plano antes da partida, o registo depois). */
   const raceVoice = useRaceDayVoice(momento === 'prova' || momento === 'vespera' ? race : null);
   /* No dia da prova, o Início é só a prova (3.ª crítica, distill): o herói, a fala da Carol e uma
-     ação âmbar. Sem o «Hoje», a semana, a nutrição, o «O que falta para começar» e o check-in. */
+     ação âmbar. Sem o «Hoje», a semana, a nutrição, o «O que falta para começar» e a pergunta do
+     check-in (o check-in já feito fica, com a resposta dela). */
   const diaDaProva = momento === 'prova';
   /* Os conflitos do plano (um treino de 18 km no dia da prova; duas principais no mesmo bloco) vão
      para o topo, por cima do herói: na aba lateral ficavam escondidos. */
   const conflitos = (notices?.alerts || []).filter((a) => a?.id === 'plano' || a?.id === 'conflito-provas');
+  /* A segurança no dia da prova (revisão de b2a904c3): uma dor acima do limiar no check-in de hoje
+     sobe ao topo, com os assuntos dela (a intervenção da dor, se o servidor a abriu); sem esse
+     assunto, o aviso da dor com a resposta dela ao check-in. Primeiro a segurança, depois o plano. */
+  const assuntos = diaDaProva ? (notices?.alerts || []).filter((a) => a?.id === 'assuntos') : [];
+  const checkinHoje = todaysCheckin(dailyCheckins, today);
+  const dorAlta = diaDaProva && (Number(checkinHoje?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
+  const dorTexto = dorAlta && !assuntos.length
+    ? checkinReply(dailyCheckins, today, checkinDay(today, { coachPlans, coachPlanItems, raceEvents, coachNotes }))?.text
+    : null;
+  const avisosDoTopo = [
+    ...(dorTexto ? [{ id: 'dor', title: 'A dor que marcaste hoje', message: dorTexto, onTalk: () => setActiveTab?.('coach') }] : []),
+    ...assuntos,
+    ...conflitos,
+  ];
+  const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert' };
   const forecast = useMemo(() => (race ? raceForecast({ race, runs, profile }) : null), [race, runs, profile]);
 
   // A semana do plano (segunda a domingo); o dia de hoje sai dela.
@@ -315,8 +335,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* Um h1 por ecrã (2.ª crítica): o Início não tem título à vista, o herói é o número; para o
           leitor de ecrã, o nome do ecrã. A marca do cabeçalho já não é h1 no v2. */}
       <h1 className="sr-only">Início</h1>
-      {conflitos.map((a) => (
-        <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid="home-v2-plan-conflict">
+      {avisosDoTopo.map((a) => (
+        <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
           <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
           <span className="v2-conflict-m">{a.message}</span>
           {a.onTalk && <button type="button" className="v2-act is-acc" onClick={a.onTalk}>Falar com a Carol</button>}
@@ -394,6 +414,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
+
+      {/* No dia da prova sai só a pergunta; o check-in já feito fica, com a resposta dela. */}
+      {diaDaProva && checkinFeito && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
 
       {!diaDaProva && (
       <>
