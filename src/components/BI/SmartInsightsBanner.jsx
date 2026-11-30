@@ -10,6 +10,7 @@ import { noticeSeverity, noticeTone } from './noticeTones';
 import useInsightActions from './useInsightActions';
 import CarolLineV2 from '../shared/CarolLineV2';
 import { useDesignV2 } from '../../utils/designV2';
+import { useRaceDayVoice, withRaceDayVoice } from '../../utils/raceDayVoice';
 import '../../styles/v2-geral.css';
 
 /* Ponto 3 do redesenho: o aviso era âmbar (bg-amber-100) — o âmbar é da
@@ -139,13 +140,16 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const page = useTabPage();
   const v2 = useDesignV2();
   const today = todayISO();
+  // No v2, a leitura do dia da prova é a fala única da Carol (utils/raceDayVoice.js).
+  const raceVoice = useRaceDayVoice();
   const insights = useMemo(() => {
     // Retorna todos os insights cruzados (RED-S, ACWR, etc) ordenados por severidade,
     // filtrando aqueles já percebidos, postos de lado hoje ou visíveis noutros painéis.
-    return detectCoachInsights(data, profile).filter(
+    const list = detectCoachInsights(data, profile).filter(
       i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }) && !excludeIds.includes(i.id)
     );
-  }, [data, profile, excludeIds, insightStates, insightSnoozes, today]);
+    return v2 ? withRaceDayVoice(list, raceVoice) : list;
+  }, [data, profile, excludeIds, insightStates, insightSnoozes, today, v2, raceVoice]);
 
   // `maxItems` (2026-10-04): o Geral pedia 3 e o banner ignorava-o (cortava
   // sempre a 2). Por omissão continua a ser 2.

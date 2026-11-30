@@ -709,8 +709,9 @@ export default function Perfil() {
                   onChange={e => updateDraft('birth_date', e.target.value || null)}
                 />
                 <p className="text-[11px] text-[var(--text-3)] mt-1">
-                  Usada para calcular as zonas de frequência cardíaca e ajustar as
-                  recomendações do coach. Guardamos a data, não a idade.
+                  {v2
+                    ? 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações da Carol. Guardamos a data, não a idade.'
+                    : 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações do coach. Guardamos a data, não a idade.'}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">

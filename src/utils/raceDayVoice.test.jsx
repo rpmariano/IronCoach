@@ -1,0 +1,182 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act, within } from '@testing-library/react';
+
+/* A fala única da Carol no dia da prova (3.ª crítica do Design v2, 2026-11-30): uma régua do tempo
+   para o Início, o hub, o Calendário e as Leituras. Às 22:35 do dia da prova, o Início dizia «Já
+   cortaste a meta?», o hub e as Leituras «Parte com calma», e o Calendário cortava «Se passares dos
+   75…». O relógio fica parado em dezembro (Lisboa = UTC), para os testes passarem em qualquer dia. */
+
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    from: () => { throw new Error('sem rede nos testes'); },
+    storage: { from: () => ({ createSignedUrl: (p) => Promise.resolve({ data: { signedUrl: `https://s/${p}` }, error: null }) }) },
+  },
+  invokeEdgeFunctionWithTimeout: vi.fn(),
+}));
+
+const { raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
+const { withRaceVoice } = await import('./homeV2Focus');
+const { useAppStore } = await import('../store');
+const { setDesignV2 } = await import('./designV2');
+const { default: CheckinCard } = await import('../components/Home/CheckinCard');
+const { default: RaceHubView } = await import('../components/Run/RaceHubView');
+const { default: RaceAgendaCardV2 } = await import('../components/Run/RaceAgendaCardV2');
+const { calculateRaceTrainingPlan } = await import('./racePlanEngine');
+const { ToastProvider } = await import('../components/shared/ToastProvider');
+
+const DIA = '2026-12-31';
+const at = (hhmm, dia = DIA) => new Date(`${dia}T${hhmm}:00Z`);
+const SILVESTRE = { id: 'sil', name: 'São Silvestre', date: DIA, start_time: '18:00:00', distance_km: 10, race_type: 'estrada', race_priority: 'a', target_time: '50:00', target_time_seconds: 3000, status: 'agendada' };
+const MANHA = { ...SILVESTRE, start_time: '09:00:00' };
+
+const freeze = (hhmm, dia = DIA) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(at(hhmm, dia));
+};
+afterEach(() => {
+  vi.useRealTimers();
+  act(() => setDesignV2(false));
+});
+
+describe('a fase da prova', () => {
+  it('antes da partida, a correr (até à meta prevista mais a margem), por registar e registada', () => {
+    expect(RACE_MARGIN_MIN).toBe(30);
+    expect(raceDayPhase(MANHA, { agora: at('08:59') })).toBe('antes');
+    expect(raceDayPhase(MANHA, { agora: at('09:00') })).toBe('aCorrer');
+    // 9:00 + 50 min + 30 min = 10:20.
+    expect(raceDayPhase(MANHA, { agora: at('10:19') })).toBe('aCorrer');
+    expect(raceDayPhase(MANHA, { agora: at('10:20') })).toBe('porRegistar');
+    expect(raceDayPhase(MANHA, { agora: at('22:35') })).toBe('porRegistar');
+    expect(raceDayPhase(MANHA, { agora: at('22:35'), registered: true })).toBe('registada');
+    expect(raceDayPhase({ ...MANHA, status: 'concluida' }, { agora: at('22:35') })).toBe('registada');
+  });
+
+  it('sem hora marcada, conta como uma partida às 9:00; sem objetivo, 7 min/km', () => {
+    const semHora = { ...MANHA, start_time: null, target_time: null, target_time_seconds: null };
+    expect(raceDayPhase(semHora, { agora: at('08:30') })).toBe('antes');
+    // 10 km a 7 min/km = 70 min, mais 30: até às 10:40.
+    expect(raceDayPhase(semHora, { agora: at('10:39') })).toBe('aCorrer');
+    expect(raceDayPhase(semHora, { agora: at('10:40') })).toBe('porRegistar');
+  });
+});
+
+describe('a fala e a ação', () => {
+  it('às 22:35 do dia da prova, por registar: o pedido do registo, sem «Já cortaste a meta?» nem «Parte com calma»', () => {
+    const v = raceDayVoice({ race: MANHA, agora: at('22:35') });
+    expect(v.phase).toBe('porRegistar');
+    expect(v.text).toBe(VOICE_TEXT.porRegistar);
+    expect(v.text).not.toMatch(/Já cortaste|Parte com calma/);
+    expect(v.action).toEqual({ label: 'Registar a prova', raceId: 'sil', registar: true });
+  });
+
+  it('às 23h, o registo fica para amanhã; com uma corrida registada hoje, pergunta pela prova', () => {
+    expect(raceDayVoice({ race: MANHA, agora: at('23:10') }).text).toBe(VOICE_TEXT.porRegistarNoite);
+    const comCorrida = raceDayVoice({ race: MANHA, agora: at('12:00'), kmHoje: 10.02 });
+    expect(comCorrida.text).toBe('Vi 10 km registados hoje. Quero saber como correu a prova.');
+    expect(comCorrida.action).toEqual({ label: 'Abrir a prova', raceId: 'sil' });
+  });
+
+  it('a correr: o pedido para quando cortar a meta; registada: recuperar', () => {
+    expect(raceDayVoice({ race: MANHA, agora: at('09:30') }).text).toBe(VOICE_TEXT.aCorrer);
+    const feita = raceDayVoice({ race: MANHA, agora: at('12:00'), registered: true });
+    expect(feita.phase).toBe('registada');
+    expect(feita.text).toBe(VOICE_TEXT.registada);
+  });
+
+  it('antes da partida, a frase da manhã da prova; na véspera, a da véspera', () => {
+    const antes = raceDayVoice({ race: SILVESTRE, agora: at('10:00') });
+    expect(antes.phase).toBe('antes');
+    expect(antes.text).toMatch(/^Hoje é dia de prova: São Silvestre/);
+    const vespera = raceDayVoice({ race: SILVESTRE, agora: at('15:00', '2026-12-30') });
+    expect(vespera.phase).toBe('vespera');
+    expect(vespera.text).toMatch(/^Amanhã é dia de prova: São Silvestre/);
+    expect(raceDayVoice({ race: SILVESTRE, agora: at('15:00', '2026-12-20') })).toBeNull();
+  });
+
+  it('as Leituras: a do dia da prova diz a fala; as outras ficam', () => {
+    const v = raceDayVoice({ race: MANHA, agora: at('22:35') });
+    const list = [{ id: 'race_day_sil', message: 'Parte com calma: a primeira metade é para guardar.' }, { id: 'acwr', message: 'x' }];
+    expect(withRaceDayVoice(list, v)).toEqual([{ id: 'race_day_sil', message: VOICE_TEXT.porRegistar }, { id: 'acwr', message: 'x' }]);
+    expect(withRaceDayVoice(list, null)).toBe(list);
+    expect(withRaceDayVoice([{ id: 'race_day_sil', title: 'Dia da Prova: São Silvestre', message: 'x' }], v)[0].title).toBe('Dia da prova: São Silvestre');
+  });
+
+  it('o Início: a fala no lugar do «Aviso de hoje», com o aviso de segurança à frente', () => {
+    const v = raceDayVoice({ race: MANHA, agora: at('22:35') });
+    const out = withRaceVoice([
+      { key: 'safety', text: 'Dor 8 no joelho.' },
+      { key: 'warnings', text: 'Já cortaste a meta? Regista a prova e fazemos o balanço.' },
+      { key: 'meal_suggestion', text: 'Hidratos.' },
+    ], v);
+    expect(out.map((m) => m.key)).toEqual(['safety', 'race_voice', 'meal_suggestion']);
+    expect(out[1].text).toBe(VOICE_TEXT.porRegistar);
+  });
+
+  it('as sugestões do chat seguem a fase', () => {
+    expect(raceDaySuggestions('porRegistar')).toEqual(['Como correu a prova?', 'O que como depois?']);
+    expect(raceDaySuggestions('registada')).toEqual(['Como correu a prova?', 'O que como depois?']);
+    expect(raceDaySuggestions(undefined)).toEqual([]);
+    expect(mergeSuggestions(['Como correu a prova?', 'O que como depois?'], ['O que como depois?', 'E amanhã?', 'Outra'])).toEqual(['Como correu a prova?', 'O que como depois?', 'E amanhã?']);
+  });
+});
+
+describe('os sítios do v2 dizem o mesmo', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useAppStore.setState({
+      session: { user: { id: 'u1' } }, profile: { id: 'u1', experience_level: 'medio' },
+      raceEvents: [MANHA], runs: [], meals: [], gymSessions: [], bodyAssessments: [], dailyCheckins: [],
+      coachPlans: [], coachPlanItems: [], goalHistory: null,
+    });
+    act(() => setDesignV2(true));
+  });
+
+  it('o hub às 22:35: a fala do registo e, no dia da prova, sem «Adicionar ao calendário»', async () => {
+    freeze('22:35');
+    render(<RaceHubView race={MANHA} runs={[]} profile={{ experience_level: 'medio' }} calendarRaceId="sil" />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-day-line')).toHaveTextContent(VOICE_TEXT.porRegistar);
+    expect(screen.getByTestId('race-hub-prerace').textContent).not.toMatch(/Parte com calma/);
+    expect(screen.queryByRole('button', { name: /Adicionar ao calendário/i })).toBeNull();
+  });
+
+  it('o hub na véspera ainda sugere o calendário', async () => {
+    freeze('15:00', '2026-12-30');
+    render(<RaceHubView race={MANHA} runs={[]} profile={{ experience_level: 'medio' }} calendarRaceId="sil" />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByRole('button', { name: /Adicionar ao calendário/i })).toBeInTheDocument();
+  });
+
+  it('o Calendário às 22:35: a mesma fala, inteira, sem o «Se passares dos 75…»', () => {
+    freeze('22:35');
+    const plan = calculateRaceTrainingPlan({ race: MANHA, profile: { experience_level: 'medio' }, runs: [] });
+    render(
+      <RaceAgendaCardV2
+        ev={MANHA} plan={plan} raceRun={null} done={false} isPast={false} canRegister raceDayReached canAddToCalendar
+        dateLabel="31 dez" onEdit={vi.fn()} onToggleStatus={vi.fn()} onDelete={vi.fn()} onRegisterRace={vi.fn()}
+      />,
+    );
+    const carol = screen.getByTestId('race-agenda-v2-carol');
+    expect(carol).toHaveTextContent(VOICE_TEXT.porRegistar);
+    expect(carol.textContent).not.toMatch(/75/);
+    expect(screen.queryByRole('button', { name: /Adicionar ao calendário/i })).toBeNull();
+  });
+
+  it('«Como acordaste hoje?» não aparece depois das 18h no dia da prova; de manhã, sim; a v1 fica', () => {
+    freeze('18:05');
+    const { unmount } = render(<ToastProvider><CheckinCard /></ToastProvider>);
+    expect(screen.queryByText('Como acordaste hoje?')).toBeNull();
+    unmount();
+
+    act(() => setDesignV2(false));
+    const v1 = render(<ToastProvider><CheckinCard /></ToastProvider>);
+    expect(screen.getByText('Como acordaste hoje?')).toBeInTheDocument();
+    v1.unmount();
+
+    act(() => setDesignV2(true));
+    vi.setSystemTime(at('10:00'));
+    render(<ToastProvider><CheckinCard /></ToastProvider>);
+    expect(within(screen.getByTestId('checkin-card')).getByText('Como acordaste hoje?')).toBeInTheDocument();
+  });
+});

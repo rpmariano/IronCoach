@@ -81,6 +81,22 @@ export function carolMessagesForMoment(messages = [], moment = 'normal') {
   return [...safety, ...list.filter((m) => rank(m) >= 0).sort((a, b) => rank(a) - rank(b))];
 }
 
+/* A fala única da Carol sobre a prova (utils/raceDayVoice.js, 3.ª crítica de 2026-11-30): na véspera
+   e no dia, a linha da prova é ela, no lugar da do cartão («Aviso de hoje» / «Preparar amanhã»), para
+   o Início, o hub, o Calendário e as Leituras dizerem o mesmo. Os avisos de segurança ficam à frente. */
+export function withRaceVoice(list = [], voice = null) {
+  if (!voice) return list;
+  const vespera = voice.phase === 'vespera';
+  const isHead = (m) => (vespera ? m.key === 'tomorrow_prep' : (m.key === 'warnings' || m.key === 'hoje'));
+  const msg = {
+    key: 'race_voice', label: vespera ? 'Preparar amanhã' : 'Hoje', color: 'var(--coach)',
+    text: voice.text, action: voice.action, phase: voice.phase,
+  };
+  const safety = list.filter((m) => m.key === 'safety');
+  const rest = list.filter((m) => m.key !== 'safety' && !isHead(m));
+  return [...safety, msg, ...rest];
+}
+
 function addDays(iso, n) {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

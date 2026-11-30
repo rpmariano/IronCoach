@@ -47,6 +47,7 @@ const loadHubV2 = retryOnce(() => import('./RaceHubV2'));
 const RaceHubV2 = lazy(loadHubV2);
 const RaceDoneV2 = lazy(() => loadHubV2().then((m) => ({ default: m.RaceDoneV2 })));
 import { useDesignV2 } from '../../utils/designV2';
+import { useRaceDayVoice } from '../../utils/raceDayVoice';
 import RaceTimesBreakdown from './RaceTimesBreakdown';
 import { raceForecast, raceTimesBreakdown, targetLine } from '../../utils/raceTimes';
 import RaceMuralSheet from './RaceMuralSheet';
@@ -130,6 +131,9 @@ export default function RaceHubView({
   const [expandedPhaseId, setExpandedPhaseId] = useState(null);
   // O Design v2 (utils/designV2.js): antes da prova, a forma do RaceHubV2; a lógica é esta.
   const v2 = useDesignV2();
+  /* No v2, a frase da Carol na véspera e no dia da prova é a fala única (utils/raceDayVoice.js):
+     às 22:35 o hub dizia «Parte com calma» com a prova já corrida. */
+  const raceVoice = useRaceDayVoice(v2 ? race : null);
   const [confirmCompleted, setConfirmCompleted] = useState(false);
 
   // Os planos aceites com a Carol: antes do ciclo, o parecer manda seguir
@@ -1029,7 +1033,8 @@ export default function RaceHubView({
         </span>
       </div>
 
-      <p className="rh-carol-body">{carolAnalysis.overviewText}</p>
+      {/* No v2, a mesma fala do resto do hub na véspera e no dia da prova (utils/raceDayVoice.js). */}
+      <p className="rh-carol-body">{(v2 && raceVoice?.text) || carolAnalysis.overviewText}</p>
 
       {volumeLine && (
         <div data-testid="volume-outlook" className="mt-3">
@@ -1056,7 +1061,8 @@ export default function RaceHubView({
   const extras = (
     <>
       {/* Só para uma prova gravada e por fazer — o .ics lê a prova da BD. */}
-      {calendarRaceId && daysToRace >= 0 && <AddToCalendar race={race} raceEventId={calendarRaceId} />}
+      {/* No v2, no dia da prova já não se sugere pôr a prova no calendário. */}
+      {calendarRaceId && daysToRace >= (v2 ? 1 : 0) && <AddToCalendar race={race} raceEventId={calendarRaceId} />}
       {cupOn && <CupRaceBlock race={race} />}
     </>
   );
@@ -1228,7 +1234,7 @@ export default function RaceHubView({
         forecast={forecast}
         plan={showPacingPlan ? pacingPlan : null}
         daysToRace={daysToRace}
-        overviewText={carolAnalysis.overviewText}
+        overviewText={raceVoice?.text || carolAnalysis.overviewText}
         canRegister={canRegisterRace}
         onRegister={openRaceRegistration}
         onGoToEdit={onGoToEdit}

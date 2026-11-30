@@ -111,11 +111,16 @@ describe('Início — os avisos da v1 também na v2', () => {
     expect(r.v2).toBe(r.v1);
   });
 
-  it('a ação da mensagem da Carol no dia da prova', async () => {
+  it('a ação da mensagem da Carol no dia da prova: no v2 é a única ação do Início (3.ª crítica)', async () => {
     useAppStore.setState({ raceEvents: [{ id: 'rh', name: 'São Silvestre', date: today, start_time: '09:00:00', status: 'agendada', distance_km: 10 }] });
-    const r = await emAmbos(() => screen.queryAllByTestId('carol-card-action').map((b) => b.textContent));
-    expect(r.v1.length).toBeGreaterThan(0);
-    expect(r.v2).toEqual(r.v1);
+    const r = await emAmbos(() => ({
+      carol: screen.queryAllByTestId('carol-card-action').map((b) => b.textContent),
+      action: screen.queryAllByTestId('home-v2-action').map((b) => b.textContent),
+    }));
+    expect(r.v1.carol.length).toBeGreaterThan(0);
+    // No v2 a ação da Carol não se repete: é o botão âmbar, um só.
+    expect(r.v2.carol).toEqual([]);
+    expect(r.v2.action).toEqual([r.v1.carol[0]]);
   });
 
   it('a prova concluída no dia a seguir (ProvaConcluidaCard), sem outra prova marcada', async () => {

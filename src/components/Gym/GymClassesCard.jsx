@@ -3,6 +3,7 @@ import { Users } from 'lucide-react';
 import MetricInfo from '../BI/MetricInfo';
 import { plural } from '../BI/period';
 import { MIN_CLASSES_FOR_RPE } from '../../store/evolution/views/gym';
+import { useDesignV2 } from '../../utils/designV2';
 
 /**
  * Aulas & Modalidades (Ginásio da Evolução, 2026-10-04). A contagem de aulas
@@ -50,6 +51,7 @@ export function classRpeSummary(avgRpe, rpeCount, totalClasses) {
 }
 
 export default function GymClassesCard({ classes }) {
+  const v2 = useDesignV2();
   const total = classes?.totalClasses || 0;
   const time = classTimeSummary(classes?.totalClassSeconds, classes?.classesWithDuration, total);
   const rpe = classRpeSummary(classes?.avgRpe, classes?.rpeCount || 0, total);
@@ -59,7 +61,10 @@ export default function GymClassesCard({ classes }) {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4" style={{ color: 'var(--gym)' }} aria-hidden="true" />
-          <h2 className="text-[12px] font-bold text-[var(--text-2)] uppercase tracking-wider">Aulas & Modalidades</h2>
+          {/* No v2, maiúsculas à portuguesa e sem «&» (3.ª crítica). */}
+          {v2
+            ? <h2 className="text-[13px] font-bold text-[var(--text-2)]">Aulas e modalidades</h2>
+            : <h2 className="text-[12px] font-bold text-[var(--text-2)] uppercase tracking-wider">Aulas & Modalidades</h2>}
         </div>
         <MetricInfo text="Registo das tuas aulas de grupo e modalidades (HIIT, Cycling, Pilates, CrossFit, etc.): o tempo investido e o esforço percebido (RPE), cada um com o número de aulas em que se baseia. O RPE só aparece a partir de 3 aulas com RPE." />
       </div>

@@ -14,6 +14,8 @@ import { cupMapCandidate, markCupMapHandled, CUP_MAP_TITLE } from '../../utils/c
 import { planResumeNotice, PLAN_RESUME_TITLE } from '../../utils/carolPlanResume';
 import { loadStateFor } from '../../utils/loadProfileState';
 import { loadTopicCandidate, markLoadTopicHandled, LOAD_TOPIC_TITLE } from '../../utils/loadTopic';
+import { useDesignV2 } from '../../utils/designV2';
+import { useRaceDayVoice, withRaceDayVoice } from '../../utils/raceDayVoice';
 
 /* Os avisos da Carol, iguais em todos os ecrãs (pedido 2026-09-27).
 
@@ -65,10 +67,15 @@ export default function useCarolNotices() {
   const today = todayISO();
 
   // A régua é a mesma do banner da Evolução · Geral (utils/insightState.js).
-  const insights = useMemo(() => (
-    detectCoachInsights({ runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile)
-      .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }))
-  ), [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, insightStates, insightSnoozes, today]);
+  /* No v2, a leitura do dia da prova diz a fala única da Carol (utils/raceDayVoice.js): às 22:35
+     dizia «Parte com calma» enquanto o Início pedia o registo (3.ª crítica, 2026-11-30). */
+  const v2 = useDesignV2();
+  const raceVoice = useRaceDayVoice();
+  const insights = useMemo(() => {
+    const list = detectCoachInsights({ runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile)
+      .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }));
+    return v2 ? withRaceDayVoice(list, raceVoice) : list;
+  }, [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, insightStates, insightSnoozes, today, v2, raceVoice]);
 
   const interventionPending = profile?.coach_intervention_status === 'needed' || profile?.coach_intervention_status === 'in_progress';
 

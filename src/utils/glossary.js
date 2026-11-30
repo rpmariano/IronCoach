@@ -29,6 +29,26 @@ export const GLOSSARY = {
     'O check-in de hoje: sono, energia, stress e dor. Só entra nos dias em que o fazes.',
 };
 
+/* A frase de corredor de cada pilar, no v2 (3.ª crítica, 2026-11-30; decisão do Rui: a frase
+   primeiro). O nome técnico, a sigla e o número ficam no detalhe, ao tocar. */
+export const PILLAR_QUESTION = {
+  acwr: 'Estás a correr mais do que o habitual?',
+  ea: 'Comes o suficiente para o treino?',
+  calories: 'Chegas às calorias de que precisas?',
+  vdot: 'A tua forma está a melhorar?',
+  tactic: 'O treino chega para a prova?',
+  checkin: 'Como acordaste hoje?',
+};
+
+/* O que a barra diz, em palavras, para o mosaico do v2 (o número fica no detalhe). A régua é a das
+   cores: 75 ou mais, 45 ou mais, abaixo. */
+export function pillarVerdict(pillar) {
+  if (!pillar || pillar.hasData === false) return 'Sem dados';
+  if (pillar.score >= 75) return 'Está bem';
+  if (pillar.score >= 45) return 'Atenção';
+  return 'A corrigir';
+}
+
 /** O texto do glossário para cada pilar do índice de prontidão. */
 export const PILLAR_GLOSSARY = {
   acwr: GLOSSARY.acwr,

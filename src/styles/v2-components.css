@@ -230,6 +230,11 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-rec-say-full p { margin: 0 0 6px; }
 
 /* O foco do Início v2 (2026-11-25): a prova por registar numa linha; o estado vazio em vez do 0. */
+/* Os conflitos do plano, no topo do Início (3.ª crítica): por cima do herói. */
+.v2-conflict { margin-bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.v2-conflict-t { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-1); }
+.v2-conflict-t .v2-dot { margin: 0; }
+.v2-conflict-m { font-size: 14.5px; line-height: 1.45; color: var(--text-2); }
 .v2-pending { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; padding-bottom: 2px; font-size: 14.5px; }
 .v2-pending .v2-dot { margin-right: 8px; }
 .v2-empty { display: grid; gap: 4px; font-size: 14.5px; line-height: 1.45; color: var(--v2-ink2); }

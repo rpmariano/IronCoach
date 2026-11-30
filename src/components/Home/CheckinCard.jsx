@@ -9,6 +9,7 @@ import { canTrackCycle, readCheckinReason, scaleLabel, summarizeCheckin, todaysC
 import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay, lisbonParts, raceToday, acordouParaAProva } from '../../utils/carolWelcome';
 import CoachAvatar from '../Coach/CoachAvatar';
+import { useDesignV2 } from '../../utils/designV2';
 
 /* O check-in diário (specs/carol-omnisciencia-omnipresenca.md, Fase 2). Vive
    em "Como estou", por cima da órbita: é a parte do "como estou" que só o
@@ -57,6 +58,10 @@ export default function CheckinCard() {
   // já acordou para a prova — a mesma regra que as boas-vindas usam.
   const lisboa = lisbonParts();
   const madrugada = lisboa.hour < 5 && !acordouParaAProva(raceToday(raceEvents, lisboa.date));
+  /* No v2, no dia da prova, depois das 18h já não se pergunta «Como acordaste hoje?» (3.ª crítica,
+     2026-11-30): o dia foi a prova. Feito, o check-in continua à vista. */
+  const v2 = useDesignV2();
+  const semPergunta = v2 && !checkin && lisboa.hour >= 18 && !!raceToday(raceEvents, lisboa.date);
 
   return (
     <>
@@ -81,7 +86,7 @@ export default function CheckinCard() {
             </button>
           </div>
         </GlassCard>
-      ) : (
+      ) : semPergunta ? null : (
         <button type="button" onClick={() => setOpen(true)} data-testid="checkin-card" className="flex items-center gap-3 w-full text-left rounded-[18px]" style={{ padding: '13px 16px', minHeight: 44, background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}>
           <HeartPulse size={17} style={{ color: 'var(--coach)' }} className="shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0">
