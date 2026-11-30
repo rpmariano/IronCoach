@@ -1,6 +1,17 @@
 /* As corridas e o plano reais da Patty a 9 nov 2026 (os mesmos do loadProfile.test.ts do Backend):
    a carga pede cautela (ACWR 1,31) e o volume fica abaixo do que a meia pede — o conflito. */
+import { vi, onTestFinished } from 'vitest';
+
 export const TODAY = '2026-11-09';
+
+/* As provas daqui são de datas reais (a meia a 29 nov 2026): a partir do dia seguinte já passaram
+   e o perfil de carga, com razão, deixa de as contar. Os testes que leem o relógio a sério (o hub,
+   o chat) param-no no dia do retrato; volta ao normal no fim do teste. */
+export function freezeAtPattyToday() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
+  onTestFinished(() => vi.useRealTimers());
+}
 const R = (date, km, training_type, kind = 'treino', rpe = 5) =>
   ({ date, distance_km: km, training_type, kind, effort_rpe: rpe, duration_seconds: Math.round(km * 340) });
 export const PATTY_RUNS = [

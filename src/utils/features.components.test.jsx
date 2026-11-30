@@ -112,7 +112,8 @@ describe('shoes', () => {
 
 describe('load_profile_choice', () => {
   it('desligada: o hub e o chat sem os botões Prudente / Mais volume; ligada, estão lá', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../test/pattyLoad');
+    freezeAtPattyToday();
     const { default: LoadProfileCard, LoadProfileChoice } = await import('../components/Run/LoadProfileCard');
     useAppStore.setState({ raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS });
     setFlag('load_profile_choice', false);

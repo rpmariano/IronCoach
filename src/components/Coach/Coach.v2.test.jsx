@@ -111,7 +111,8 @@ describe('Coach — Design v2', () => {
   });
 
   it('a escolha do perfil de carga fica no desenho do v2 e grava como sempre', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
+    freezeAtPattyToday();
     const setRaceLoadProfile = vi.fn().mockResolvedValue({ ok: true });
     useAppStore.setState({ raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS, setRaceLoadProfile });
     invokeEdgeFunctionWithTimeout.mockResolvedValue({

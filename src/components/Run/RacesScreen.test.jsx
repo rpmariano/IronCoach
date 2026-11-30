@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { CUP_EMPTY, __resetCupModuleState } from '../../store/cupSlice';
 import RacesScreen from './RacesScreen';
@@ -155,6 +155,15 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
   });
 
   describe('invariância: sem inscrição nem porta, o HTML é o de antes da Fase 1', () => {
+    /* O relógio parado (28 nov 2026): a meia (21 mar 2027) põe a semana 1 do plano a 29 nov, e a
+       partir daí a Carol aparece no ecrã, com um piscar ao acaso em cada montagem, e as duas
+       montagens já não davam o mesmo HTML. Com a data fixa, passa em qualquer dia. */
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-28T10:00:00'));
+    });
+    afterEach(() => vi.useRealTimers());
+
     for (const [nome, raceEvents] of [['sem provas', []], ['com uma principal', [MEIA]]]) {
       it(`${nome}: idle → loading → ready (sem edição aberta) — o hook corre a sério`, async () => {
         useAppStore.setState({ raceEvents, cup: CUP_EMPTY });

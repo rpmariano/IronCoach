@@ -2885,7 +2885,8 @@ describe('Coach — a carga pedida a partir do Início (coachIntent load_topic)'
   });
 
   it('com load_profile_choice, as duas opções aparecem por baixo; escolher grava e diz-se no chat', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
+    freezeAtPattyToday();
     const setRaceLoadProfile = vi.fn().mockResolvedValue({ ok: true });
     useAppStore.setState({ raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS, setRaceLoadProfile });
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
@@ -2903,7 +2904,8 @@ describe('Coach — a carga pedida a partir do Início (coachIntent load_topic)'
   });
 
   it('already_sent com replayed: a bolha que já está na conversa não se repete, e os botões aparecem', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
+    freezeAtPattyToday();
     useAppStore.setState({
       raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS,
       coachMessages: [{ id: 'm-antiga', role: 'assistant', content: 'Já falámos da tua carga. Qual preferes?' }],
@@ -2933,7 +2935,8 @@ describe('Coach — a carga pedida a partir do Início (coachIntent load_topic)'
   });
 
   it('os botões são um grupo com nome e anúncio; «Agora não» tira-os; escrever outra coisa também', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
+    freezeAtPattyToday();
     useAppStore.setState({ raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS });
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
       data: { model_message: { id: 'm1', content: 'Qual preferes?' }, suggestions: [], load_topic_shown: true, load_profile_choice: { race_id: 'meia', current: 'prudente', chosen: false } },
@@ -2950,7 +2953,8 @@ describe('Coach — a carga pedida a partir do Início (coachIntent load_topic)'
   });
 
   it('com os botões à vista, escrever outra mensagem tira-os', async () => {
-    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS } = await import('../../test/pattyLoad');
+    const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
+    freezeAtPattyToday();
     useAppStore.setState({ raceEvents: [TRAIL, MEIA], runs: PATTY_RUNS, coachPlans: PATTY_PLANS, coachPlanItems: PATTY_PLAN_ITEMS });
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
       data: { model_message: { id: 'm1', content: 'Qual preferes?' }, suggestions: [], load_topic_shown: true, load_profile_choice: { race_id: 'meia', current: 'prudente', chosen: false } },
