@@ -263,14 +263,14 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                     setSelectedPillar(pillar);
                   }}
                 >
-                  <span className="v2-geral-pillar-head">
+                  <span className={`v2-geral-pillar-head${PILLAR_QUESTION[pillar.key] ? ' is-question' : ''}`}>
                     <span className="v2-geral-pillar-name">
                       {/* A tática levava o âmbar só por decoração: no v2 o âmbar é só a marca da prova. */}
                       <span aria-hidden="true">{pillar.key === 'tactic' ? <Target size={13} style={{ color: 'var(--v2-ink2)' }} /> : PILLAR_ICONS[pillar.key]}</span>
                       {/* A frase de corredor primeiro (3.ª crítica): «Viabilidade Tática 70%» passa ao detalhe. */}
                       <span>{PILLAR_QUESTION[pillar.key] || pillar.label}</span>
                     </span>
-                    <span className="v2-geral-pillar-pct" data-testid={`readiness-pillar-verdict-${pillar.key}`} style={{ color: pCfg.color }}>{pillarVerdict(pillar)}</span>
+                    <span className="v2-geral-pillar-verdict" data-testid={`readiness-pillar-verdict-${pillar.key}`} style={{ color: pCfg.color }}>{pillarVerdict(pillar)}</span>
                   </span>
                   <span className="v2-geral-pillar-bar" style={{ display: 'block' }}>
                     <span

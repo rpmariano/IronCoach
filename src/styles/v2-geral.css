@@ -38,6 +38,11 @@ button.v2-geral-ready-head:focus-visible { outline: 2px solid var(--v2-acc); out
 .v2-geral-pillar-name { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.25; color: var(--v2-ink2); white-space: normal; overflow-wrap: anywhere; }
 .v2-geral-pillar-name > span:first-child { padding-top: 2px; flex: none; display: flex; }
 .v2-geral-pillar-pct { flex: none; font: 700 16px/1.1 var(--v2-font-num); }
+/* A frase de corredor (3.ª crítica): numa linha inteira, e o veredito em palavras por baixo (lado a
+   lado, a pergunta ficava espremida e o «?» caía sozinho numa linha). */
+.v2-geral-pillar-head.is-question { flex-direction: column; align-items: stretch; gap: 4px; }
+.v2-geral-pillar-head.is-question .v2-geral-pillar-name { overflow-wrap: normal; text-wrap: pretty; }
+.v2-geral-pillar-verdict { font-size: 13px; font-weight: 700; line-height: 1.2; }
 .v2-geral-pillar-bar { height: 4px; background: var(--v2-rule); border-radius: 2px; overflow: hidden; }
 
 /* A explicação do pilar: a folha plana. */

@@ -99,6 +99,7 @@ describe('a fala e a ação', () => {
     const list = [{ id: 'race_day_sil', message: 'Parte com calma: a primeira metade é para guardar.' }, { id: 'acwr', message: 'x' }];
     expect(withRaceDayVoice(list, v)).toEqual([{ id: 'race_day_sil', message: VOICE_TEXT.porRegistar }, { id: 'acwr', message: 'x' }]);
     expect(withRaceDayVoice(list, null)).toBe(list);
+    expect(withRaceDayVoice([{ id: 'race_day_sil', title: 'Dia da Prova: São Silvestre', message: 'x' }], v)[0].title).toBe('Dia da prova: São Silvestre');
   });
 
   it('o Início: a fala no lugar do «Aviso de hoje», com o aviso de segurança à frente', () => {

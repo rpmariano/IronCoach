@@ -166,7 +166,10 @@ export function useRaceDayVoice(race = undefined) {
 /** As leituras (biEngine) com a fala do dia da prova no lugar do «Parte com calma» fixo. */
 export function withRaceDayVoice(insights, voice) {
   if (!voice || voice.phase === 'vespera' || !Array.isArray(insights)) return insights;
-  return insights.map((i) => (String(i?.id || '').startsWith('race_day_') ? { ...i, message: voice.text } : i));
+  return insights.map((i) => (String(i?.id || '').startsWith('race_day_')
+    // E o título com maiúsculas à portuguesa (3.ª crítica): «Dia da prova».
+    ? { ...i, message: voice.text, ...(i.title ? { title: String(i.title).replace(/^Dia da Prova/, 'Dia da prova') } : {}) }
+    : i));
 }
 
 /** As sugestões do chat pela fase da prova (3.ª crítica): no dia, depois da partida, «Como correu a
