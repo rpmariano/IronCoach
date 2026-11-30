@@ -114,7 +114,8 @@ async function handler(req: Request): Promise<Response> {
   const { data: enabled, error: profErr } = userIds.length
     ? await sb.from("profiles")
       .select("id, display_name, carol_push_start_hour, carol_push_end_hour, carol_push_max_per_day, carol_push_types, coach_intervention_status, coach_intervention_reason, birth_date, gender, stats_pool_consent_at, leaderboard_consent_at")
-      .in("id", userIds).eq("carol_push_enabled", true)
+      // Conta para apagar (M6, 2026-11-30): a Carol não chama por quem pediu.
+      .in("id", userIds).eq("carol_push_enabled", true).is("deletion_requested_at", null)
     : { data: [], error: null };
   if (profErr) return jsonResponse({ error: profErr.message }, 500);
   // deno-lint-ignore no-explicit-any

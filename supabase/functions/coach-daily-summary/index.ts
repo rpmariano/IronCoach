@@ -43,6 +43,7 @@ import { isWalkPlanItem, runMatchesPlanItem, runsOnly, walkIntensity, walksOnly 
 import { dayCompleteness, mealLoggingProfile, mealProfileStartISO } from "../_shared/formulas/dayCompleteness.ts";
 import { calorieGoalResolver, GOAL_HISTORY_SELECT } from "../_shared/formulas/goalHistory.ts";
 import { checkGeminiQuota, geminiQuotaBody, geminiQuotaNotice } from "../_shared/geminiQuota.ts";
+import { accountDeletionPendingBody, isAccountDeletionPending } from "../_shared/accountDeletion.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1075,6 +1076,9 @@ Deno.serve(withUsageRecording("coach-daily-summary", async (req) => {
     const { data: userData, error: userError } = await sb.auth.getUser();
     if (userError || !userData?.user) return jsonResponse({ error: "Sessão inválida" }, 401);
     const userId = userData.user.id;
+    // Conta para apagar (M6, 2026-11-30): sem resumo enquanto o pedido está
+    // pendente — 409 com o código, o login continua para ele poder cancelar.
+    if (await isAccountDeletionPending(sb, userId)) return jsonResponse(accountDeletionPendingBody(), 409);
 
     let body: { force?: boolean } = {};
     try {

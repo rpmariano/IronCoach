@@ -114,7 +114,9 @@ async function handler(req: Request): Promise<Response> {
       .select(
         "id, water_goal_ml, water_reminder_interval_minutes, water_last_activity_at, water_reminder_muted_date, water_reminder_start_hour, water_reminder_end_hour",
       )
-      .eq("water_reminder_enabled", true);
+      .eq("water_reminder_enabled", true)
+      // Conta para apagar (M6, 2026-11-30): sem lembretes enquanto o pedido está pendente.
+      .is("deletion_requested_at", null);
     if (profilesErr) return jsonResponse({ error: profilesErr.message }, 500);
 
     const now = nowDate.getTime();

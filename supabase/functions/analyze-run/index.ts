@@ -100,6 +100,10 @@ const RACE_TYPE_LABELS: Record<string, string> = {
   "21k": "Meia maratona", "42k": "Maratona", outro: "Outro",
 };
 const REPEAT_TRAINING_TYPES = new Set(["intervalos", "subidas"]);
+/* O tipo de treino que o print pode dizer (2026-11-30): o vocabulário do
+   RunRegistration (RUN_TRAINING_TYPES) e de runs.training_type, menos a
+   ativação pré-prova — essa é do plano, nenhum relógio a escreve. */
+export const READABLE_TRAINING_TYPES = TRAINING_TYPE_KEYS.filter((k) => k !== PRE_RACE_ACTIVATION_TYPE);
 
 // Nome sugerido quando o cliente marcou o nome como "ainda é a sugestão
 // automática" (name_is_auto) — só kind + período do dia (sem tipo/disciplina,
@@ -182,6 +186,14 @@ const RESPONSE_SCHEMA = {
     // força na app mais parecida, e a sugestão saía errada com toda a
     // confiança do mundo.
     source_app: { type: "STRING", nullable: true, enum: opcoesDeFonte("corrida") },
+    // Quando foi e que treino foi, como o print os mostra (2026-11-30). A data
+    // vem em partes, e o ano a null quando o print não o tem: é o servidor que
+    // o infere (readRunWhen), não o modelo.
+    date_day: { type: "NUMBER", nullable: true },
+    date_month: { type: "NUMBER", nullable: true },
+    date_year: { type: "NUMBER", nullable: true },
+    start_time: { type: "STRING", nullable: true },
+    training_type: { type: "STRING", nullable: true, enum: READABLE_TRAINING_TYPES },
   },
   required: [
     "distance_km", "duration_seconds", "warmup_minutes",
@@ -253,6 +265,19 @@ function buildPrompt(
     "(Strava, Garmin Connect, Nike Run Club, Apple Fitness, Coros...), ou se não tiveres a certeza de qual é, " +
     "devolve \"" + FONTE_NAO_RECONHECIDA + "\" — nunca escolhas a app mais parecida por eliminação. Se os prints " +
     "forem de apps diferentes, devolve a app do ecrã principal (o que tem distância e tempo).\n" +
+    "- date_day / date_month / date_year: o DIA em que a atividade foi feita, como o print o mostra (no cabeçalho, " +
+    "por cima do mapa, ou junto ao título — ex.: '27 nov.', 'Quinta, 27 de novembro de 2025', '11/27/2025'). " +
+    "date_year só se o ANO estiver escrito; sem ano, date_year = null (não o adivinhes). Num formato só com " +
+    "números, só preenches se for inequívoco (o dia maior que 12, ou o mês escrito por extenso); 'Hoje'/'Ontem' " +
+    "não são datas — null. A data de quando o print foi tirado (a barra do telemóvel) NÃO é a da atividade.\n" +
+    "- start_time: a hora a que a atividade COMEÇOU, como o relógio a mostra, em HH:MM de 24 horas (ex.: '7:05 da " +
+    "manhã' ou '7:05 AM' → '07:05'; '6:30 PM' → '18:30'). Se o ecrã mostrar um intervalo ('07:05–08:02'), é a " +
+    "primeira. A hora da barra do telemóvel NÃO é a da atividade. Sem hora visível, null.\n" +
+    "- training_type: o TIPO de treino, só se o print o disser por escrito (no título ou numa etiqueta: ex.: " +
+    "'Intervalos', 'Long Run', 'Corrida longa', 'Recovery', 'Tempo Run', 'Fartlek', 'Trail Run', 'Subidas', " +
+    "'Caminhada'/'Walk'). Devolve uma destas chaves: " + READABLE_TRAINING_TYPES.join(", ") + ". Nunca o deduzas " +
+    "do ritmo, da distância ou da frequência cardíaca; um título genérico ('Corrida matinal', 'Morning Run', " +
+    "'Corrida') não diz o tipo — null.\n" +
     "Não inventes valores — se algum destes dados não estiver visível em nenhuma imagem, ou não te sentires " +
     "confiante, devolve null nesse campo em vez de arriscar.";
   if (kindHint === "treino") {
@@ -404,6 +429,12 @@ type RunExtraction = {
   /* Chave de _shared/sourceApps.ts, ou FONTE_NAO_RECONHECIDA. Nunca null:
      normalizarFonte() garante sempre uma das duas coisas. */
   source_app?: string;
+  /* Quando foi e que treino foi, lidos do print (2026-11-30) — só para o
+     formulário pré-preencher o que o atleta ainda não tocou. Não entram em
+     `details` (detailsFromExtraction não os copia) nem mudam o que se grava. */
+  date?: string | null; // YYYY-MM-DD
+  start_time?: string | null; // HH:MM
+  training_type?: string | null; // uma de READABLE_TRAINING_TYPES
 };
 
 /* Enquadramento da análise conforme a situação do atleta.
@@ -600,6 +631,46 @@ export function sameDayRunLine(r: any): string {
   const p = runPaceSec(r);
   const ps = p ? `${formatPaceMinKm(p)}/km` : "?";
   return `${r.name || "Corrida"} - ${r.distance_km?.toFixed(1) || "?"}km, Pace: ${ps}, RPE: ${r.effort_rpe || "?"}/10`;
+}
+
+/* A data e a hora da atividade, do que o Gemini leu do print (2026-11-30).
+   A data vem em partes; sem ano, é o mais recente que não fique no futuro
+   (27 nov. lido a 3 dez. 2026 → 2026-11-27; lido a 3 jan. 2027 → 2026-11-27
+   também). Uma data que não existe (31 fev.), um ano escrito no futuro, ou
+   uma hora que não é HH:MM → null. Nunca se inventa. */
+export function readRunWhen(parsed: Record<string, unknown>, todayISO: string): { date: string | null; start_time: string | null } {
+  return { date: readRunDate(parsed.date_day, parsed.date_month, parsed.date_year, todayISO), start_time: readStartTime(parsed.start_time) };
+}
+
+function readRunDate(day: unknown, month: unknown, year: unknown, todayISO: string): string | null {
+  const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+  const d = int(day), m = int(month), y = year == null ? null : int(year);
+  if (d === null || m === null || (year != null && y === null)) return null;
+  const iso = (yy: number) => `${String(yy).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  if (y !== null) {
+    const out = iso(y);
+    return isRealDateISO(out) && out <= todayISO ? out : null;
+  }
+  const thisYear = Number(todayISO.slice(0, 4));
+  // Este ano, se já passou; senão o anterior. 29 fev. sem ano: o mais recente que exista.
+  for (let yy = thisYear; yy >= thisYear - 8; yy--) {
+    const out = iso(yy);
+    if (isRealDateISO(out) && out <= todayISO) return out;
+  }
+  return null;
+}
+
+function readStartTime(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(v);
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  return h <= 23 && min <= 59 ? `${String(h).padStart(2, "0")}:${m[2]}` : null;
+}
+
+/** O tipo de treino lido: só uma chave conhecida, senão null. */
+export function readTrainingType(v: unknown): string | null {
+  return typeof v === "string" && (READABLE_TRAINING_TYPES as string[]).includes(v) ? v : null;
 }
 
 /** Os parciais em ritmo por volta — é daqui que ela lê a gestão do esforço
@@ -1332,6 +1403,8 @@ async function analyzeWithGemini(
     leg_stiffness_kn_m: num(parsed.leg_stiffness_kn_m),
     regularity_score: num(parsed.regularity_score),
     source_app: normalizarFonte(parsed.source_app, "corrida"),
+    ...readRunWhen(parsed, lisbonTodayISO()),
+    training_type: readTrainingType(parsed.training_type),
   };
 
   console.log("Extração de corrida:", JSON.stringify({
@@ -1350,6 +1423,9 @@ async function analyzeWithGemini(
     has_biomechanics: extraction.ground_contact_time_ms !== null || extraction.vertical_oscillation_cm !== null,
     hr_zones_count: extraction.hr_zones?.length || 0,
     source_app: extraction.source_app,
+    has_date: extraction.date != null,
+    has_start_time: extraction.start_time != null,
+    training_type: extraction.training_type ?? null,
   }));
 
   return { extraction, usage, questions: withQuestions ? parseRecordQuestions(parsed.questions) : [] };

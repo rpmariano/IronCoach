@@ -385,3 +385,68 @@ Deno.test("computeRunRecordContext (revisão do f363cb5d): os melhores por escal
   const { bestPacesLine } = computeRunRecordContext(run, candidates);
   assertEquals(bestPacesLine, "5k 5:09/km (2026-08-01)");
 });
+
+// Data, hora e tipo lidos do print (2026-11-30): só o que está escrito; o ano em
+// falta infere-se (o mais recente que não fique no futuro).
+import { READABLE_TRAINING_TYPES, readRunWhen, readTrainingType } from "./index.ts";
+
+Deno.test("readRunWhen: com o ano no print, a data tal e qual; no futuro ou impossível, null", () => {
+  const today = "2026-11-30";
+  assertEquals(readRunWhen({ date_day: 27, date_month: 11, date_year: 2026, start_time: "07:05" }, today), { date: "2026-11-27", start_time: "07:05" });
+  assertEquals(readRunWhen({ date_day: 27, date_month: 11, date_year: 2025 }, today).date, "2025-11-27");
+  assertEquals(readRunWhen({ date_day: 1, date_month: 12, date_year: 2026 }, today).date, null); // amanhã
+  assertEquals(readRunWhen({ date_day: 31, date_month: 2, date_year: 2026 }, today).date, null);
+  assertEquals(readRunWhen({ date_day: 27, date_month: 11, date_year: 26.5 }, today).date, null);
+});
+
+Deno.test("readRunWhen: sem ano, o mais recente que não seja no futuro", () => {
+  // 27 nov. lido a 30 nov. 2026 → este ano.
+  assertEquals(readRunWhen({ date_day: 27, date_month: 11, date_year: null }, "2026-11-30").date, "2026-11-27");
+  // 27 nov. lido a 3 jan. 2027 → o ano passado.
+  assertEquals(readRunWhen({ date_day: 27, date_month: 11 }, "2027-01-03").date, "2026-11-27");
+  // Hoje conta: não é futuro.
+  assertEquals(readRunWhen({ date_day: 30, date_month: 11 }, "2026-11-30").date, "2026-11-30");
+  // 29 fev. sem ano: o último ano bissexto que já passou.
+  assertEquals(readRunWhen({ date_day: 29, date_month: 2 }, "2026-11-30").date, "2024-02-29");
+  // Sem dia ou sem mês, ou partes que não são inteiros: null.
+  assertEquals(readRunWhen({ date_day: null, date_month: 11 }, "2026-11-30").date, null);
+  assertEquals(readRunWhen({ date_day: 27, date_month: 13 }, "2026-11-30").date, null);
+  assertEquals(readRunWhen({ date_day: "27", date_month: 11 }, "2026-11-30").date, null);
+  assertEquals(readRunWhen({}, "2026-11-30"), { date: null, start_time: null });
+});
+
+Deno.test("readRunWhen: a hora em HH:MM de 24 h, senão null", () => {
+  const t = (v: unknown) => readRunWhen({ start_time: v }, "2026-11-30").start_time;
+  assertEquals(t("7:05"), "07:05");
+  assertEquals(t(" 18:30 "), "18:30");
+  assertEquals(t("00:00"), "00:00");
+  assertEquals(t("24:00"), null);
+  assertEquals(t("7:65"), null);
+  assertEquals(t("7:05 PM"), null);
+  assertEquals(t("07:05:12"), null);
+  assertEquals(t(705), null);
+  assertEquals(t(null), null);
+});
+
+Deno.test("readTrainingType: só o vocabulário do registo, sem a ativação pré-prova", () => {
+  assertEquals(readTrainingType("intervalos"), "intervalos");
+  assertEquals(readTrainingType("longo"), "longo");
+  assertEquals(readTrainingType("caminhada"), "caminhada");
+  assertEquals(readTrainingType("ativacao"), null);
+  assertEquals(readTrainingType("Long Run"), null);
+  assertEquals(readTrainingType(null), null);
+  assertEquals(READABLE_TRAINING_TYPES, ["continuo", "longo", "recuperacao", "tempo", "fartlek", "intervalos", "subidas", "trail", "tecnico", "caminhada"]);
+});
+
+Deno.test("analyze-run: a data, a hora e o tipo vão no preview e não entram em details", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assertStringIncludes(src, "...readRunWhen(parsed, lisbonTodayISO()),");
+  assertStringIncludes(src, "training_type: readTrainingType(parsed.training_type),");
+  assertStringIncludes(src, "return jsonResponse({ preview: extraction, questions, usage });");
+  const details = src.slice(src.indexOf("function detailsFromExtraction("), src.indexOf("function shoeId("));
+  for (const k of ["e.date", "e.start_time", "e.training_type"]) assert(!details.includes(k), k);
+  // O prompt manda o ano a null quando o print não o tem, e não deduz o tipo.
+  assertStringIncludes(src, "date_year só se o ANO estiver escrito; sem ano, date_year = null (não o adivinhes).");
+  assertStringIncludes(src, "Nunca o deduzas ");
+  assertStringIncludes(src, "do ritmo, da distância ou da frequência cardíaca; um título genérico");
+});
