@@ -59,3 +59,57 @@ describe('Início v2 no dia da prova, às 22:35', () => {
     expect(aviso.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('Início v2 no dia da prova, só a prova (distill)', () => {
+  it('o herói, a fala da Carol e uma só ação âmbar, «Registar a prova»; sem «Hoje», semana, nutrição, arranque nem check-in', async () => {
+    useAppStore.setState({ dailyCheckins: [] });
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 09:00');
+    const acoes = screen.getAllByTestId('home-v2-action');
+    expect(acoes).toHaveLength(1);
+    expect(acoes[0]).toHaveTextContent('Registar a prova');
+    expect(acoes[0]).toHaveClass('is-race');
+    // A ação da Carol não se repete por baixo da frase.
+    expect(screen.queryAllByTestId('carol-card-action')).toHaveLength(0);
+    for (const id of ['home-v2-today', 'home-v2-week', 'home-v2-nutrition-empty', 'home-v2-grid', 'home-v2-checkin', 'home-v2-race-extras']) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(screen.queryByText('Como acordaste hoje?')).toBeNull();
+    expect(screen.queryByText(/O que falta para começar/)).toBeNull();
+  });
+
+  it('«Registar a prova» abre o registo da prova de hoje', async () => {
+    const openRaceRun = vi.fn();
+    useAppStore.setState({ openRaceRun });
+    renderHome();
+    (await screen.findByTestId('home-v2-action')).click();
+    expect(openRaceRun).toHaveBeenCalledWith('sil');
+  });
+
+  it('a prova passada por registar fica numa linha secundária, sem âmbar', async () => {
+    useAppStore.setState({ raceEvents: [SILVESTRE, { id: 'trail', name: 'Trail dos Moinhos', date: '2026-12-28', status: 'agendada', distance_km: 15 }] });
+    renderHome();
+    const linha = await screen.findByTestId('home-v2-pending-race');
+    expect(linha).toHaveTextContent('Falta registar: Trail dos Moinhos');
+    expect(linha.querySelector('.v2-dot').getAttribute('style')).not.toMatch(/--race/);
+    expect(linha.querySelector('button')).not.toHaveClass('is-race');
+  });
+
+  it('o conflito do plano continua no topo', async () => {
+    useAppStore.setState(PLANO_18);
+    renderHome();
+    expect(await screen.findByTestId('home-v2-plan-conflict')).toBeInTheDocument();
+  });
+});
+
+describe('Início v2 na véspera', () => {
+  it('fala da prova de amanhã: o herói «Amanhã» e a Carol com a véspera', async () => {
+    vi.setSystemTime(new Date('2026-12-30T15:00:00Z'));
+    renderHome();
+    const carol = await screen.findByTestId('home-v2-carol');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('Amanhã');
+    expect(carol).toHaveTextContent(/Amanhã é dia de prova: São Silvestre/);
+  });
+});
+

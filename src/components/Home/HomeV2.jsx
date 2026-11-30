@@ -207,6 +207,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A fala única da Carol sobre a prova (utils/raceDayVoice.js): a mesma do hub, do Calendário e das
      Leituras, com a ação da fase (o plano antes da partida, o registo depois). */
   const raceVoice = useRaceDayVoice(momento === 'prova' || momento === 'vespera' ? race : null);
+  /* No dia da prova, o Início é só a prova (3.ª crítica, distill): o herói, a fala da Carol e uma
+     ação âmbar. Sem o «Hoje», a semana, a nutrição, o «O que falta para começar» e o check-in. */
+  const diaDaProva = momento === 'prova';
   /* Os conflitos do plano (um treino de 18 km no dia da prova; duas principais no mesmo bloco) vão
      para o topo, por cima do herói: na aba lateral ficavam escondidos. */
   const conflitos = (notices?.alerts || []).filter((a) => a?.id === 'plano' || a?.id === 'conflito-provas');
@@ -294,6 +297,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
   // «Abrir a prova» como link no herói quando a ação principal é outra.
   const heroLink = race && !raceToRegister && action.label !== 'Abrir a prova';
+  // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a prova» depois.
+  const raceDayAction = diaDaProva && raceVoice?.action ? {
+    label: raceVoice.action.label,
+    onClick: () => (raceVoice.action.registar ? onRegisterRace(race.id) : onOpenRace(race.id)),
+  } : null;
 
   /* A Carol do momento do herói (utils/homeV2Focus.js): num dia de prova, nada de treinos nem da
      véspera de outra prova; na véspera, só a prova de amanhã. A mais específica primeiro. */
@@ -331,7 +339,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* A prova que já passou e falta registar: uma linha secundária, com a ação dela. */}
       {porRegistar && porRegistar.id !== race?.id && (
         <div className="v2-panel v2-pending" data-testid="home-v2-pending-race">
-          <span><i className="v2-dot" style={{ background: 'var(--race)' }} aria-hidden="true" />Falta registar: {porRegistar.name}</span>
+          <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {porRegistar.name}</span>
           <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(porRegistar.id)} aria-label={`Registar a prova: ${porRegistar.name}`}>Registar</button>
         </div>
       )}
@@ -339,9 +347,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* O que o cartão da prova de sempre diz além da próxima prova: a prova concluída do dia a
           seguir e a jornada do Troféu (RaceCard only="extras", a mesma lógica e o mesmo
           interruptor da Taça). */}
-      <div className="v2-embed v2-race-extras" data-testid="home-v2-race-extras">
-        <RaceCard only="extras" raceEvents={raceEvents} runs={runs} profile={profile} onOpenRace={onOpenRace} onCreateRace={onCreateRace} onRegisterRace={onRegisterRace} onOpenAllRaces={onOpenAllRaces} />
-      </div>
+      {!diaDaProva && (
+        <div className="v2-embed v2-race-extras" data-testid="home-v2-race-extras">
+          <RaceCard only="extras" raceEvents={raceEvents} runs={runs} profile={profile} onOpenRace={onOpenRace} onCreateRace={onCreateRace} onRegisterRace={onRegisterRace} onOpenAllRaces={onOpenAllRaces} />
+        </div>
+      )}
 
       {/* O marco da contagem (100, 50, 30, 14, 7, 3 dias), como no cartão da prova de sempre. */}
       {race && raceModel.model && !raceToRegister && (
@@ -357,7 +367,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             <p id="home-v2-carol-text" style={carolAberta ? undefined : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               <span className="v2-who">Carol.</span> <MessageText m={{ ...doMomento[0], text: carol }} />
             </p>
-            <CarolMessageActions m={doMomento[0]} onOpenRace={onOpenRace} />
+            {!(diaDaProva && raceDayAction) && <CarolMessageActions m={doMomento[0]} onOpenRace={onOpenRace} />}
             {carolAberta && doMomento.slice(1).map((m) => (
               <div key={m.key} data-testid="home-v2-carol-more">
                 <p className="v2-say-more">
@@ -381,6 +391,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </div>
       )}
 
+      {raceDayAction && (
+        <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
+      )}
+
+      {!diaDaProva && (
+      <>
       {mostrarPropostas && (
         <button type="button" className="v2-panel v2-alert" data-testid="home-v2-proposals" onClick={() => setActiveTab?.('coach')}>
           <i className="v2-dot" style={{ background: 'var(--coach)' }} aria-hidden="true" />
@@ -444,6 +460,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>
 
       <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
+      </>
+      )}
     </div>
   );
 }

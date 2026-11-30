@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -224,7 +224,11 @@ describe('Início — Design v2, o que a revisão pediu de volta', () => {
 });
 
 describe('Início — Design v2, o foco (crítica de 2026-11-25)', () => {
-  it('dia de prova com outra por registar: o herói, o «Hoje» e o botão são da prova de hoje; a outra numa linha', async () => {
+  it('dia de prova com outra por registar: o herói, a Carol e o botão são da prova de hoje; a outra numa linha', async () => {
+    // Ao meio-dia: a partida das 9:00 já passou (a fase é o registo).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${today}T12:00:00`));
+    onTestFinished(() => vi.useRealTimers());
     act(() => setDesignV2(true));
     const openRaceRun = vi.fn();
     useAppStore.setState({
@@ -239,7 +243,10 @@ describe('Início — Design v2, o foco (crítica de 2026-11-25)', () => {
     await screen.findByTestId('home-v2');
     expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 09:00');
     const acao = screen.getByTestId('home-v2-action');
-    expect(acao).toHaveTextContent('Registar a prova: São Silvestre');
+    // Uma só ação, âmbar: «Registar a prova» (3.ª crítica, 2026-11-30).
+    expect(screen.getAllByTestId('home-v2-action')).toHaveLength(1);
+    expect(acao).toHaveTextContent('Registar a prova');
+    expect(acao).toHaveClass('is-race');
     fireEvent.click(acao);
     expect(openRaceRun).toHaveBeenCalledWith('sil');
     expect(screen.getByTestId('home-v2-pending-race')).toHaveTextContent('Falta registar: Trail dos Moinhos');
