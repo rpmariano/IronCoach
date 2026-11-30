@@ -9,12 +9,14 @@
 //
 // A ordem e as paragens estão em purge.ts: reclamar a conta (com o perfil
 // trancado) antes de apagar o que quer que seja; os ficheiros; e o fecho numa
-// só transação SQL (as linhas e o auth.users). O registo (app_logs, sem
-// user_id) leva só contagens — nada de ids, emails ou nomes.
+// só transação SQL (as linhas e o auth.users); e mais uma passagem pela pasta
+// dele depois do fecho. O registo (app_logs, sem user_id) leva só contagens —
+// nada de ids, emails ou nomes —, e uma linha de nível error
+// ('purge_deleted_accounts_stuck') quando há contas a falhar há 3 dias.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { timingSafeEqual } from "../_shared/timingSafeEqual.ts";
-import { type ClaimResult, type PurgeDeps, purgeAccount, type PurgeOutcome, purgeLogRow, purgeSummary, type StorageObject } from "./purge.ts";
+import { type ClaimResult, type PurgeDeps, purgeAccount, purgeLogRows, type PurgeResult, purgeSummary, type StorageObject } from "./purge.ts";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -50,6 +52,11 @@ export async function handler(req: Request): Promise<Response> {
       const { error } = await sb.storage.from(bucket).remove(names);
       if (error) throw new Error("storage remove");
     },
+    async recordFailure(userId) {
+      const { data, error } = await sb.rpc("record_account_purge_failure", { p_user: userId });
+      if (error || typeof data !== "number") throw new Error("record failure");
+      return data;
+    },
     async finish(userId) {
       const { data, error } = await sb.rpc("finish_account_deletion", { p_user: userId });
       if (error) throw new Error("finish");
@@ -58,12 +65,12 @@ export async function handler(req: Request): Promise<Response> {
   };
 
   // Uma de cada vez: são poucas, e assim uma falha não arrasta as outras.
-  const outcomes: PurgeOutcome[] = [];
-  for (const id of ids) outcomes.push(await purgeAccount(deps, id));
-  const summary = purgeSummary(outcomes);
+  const results: PurgeResult[] = [];
+  for (const id of ids) results.push(await purgeAccount(deps, id));
+  const summary = purgeSummary(results);
 
   if (ids.length > 0) {
-    const { error: logErr } = await sb.from("app_logs").insert(purgeLogRow(summary));
+    const { error: logErr } = await sb.from("app_logs").insert(purgeLogRows(summary));
     if (logErr) console.error("purge-deleted-accounts: o registo falhou", logErr.code);
   }
   console.log(`purge-deleted-accounts: ${JSON.stringify(summary)}`);
