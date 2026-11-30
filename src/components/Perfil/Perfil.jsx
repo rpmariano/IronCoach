@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import AccountDeletionSection from './AccountDeletionSection';
+import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
 import Button from '../shared/Button';
@@ -894,6 +895,9 @@ export default function Perfil() {
               <LogOut size={14} /> {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
             </button>
           </div>
+
+          {/* Exportar os dados (RGPD, 2026-11-30), por cima de «Apagar a conta». */}
+          <DataExportSection className={CARD} />
 
           {/* Apagar a conta, com 14 dias para se arrepender (decisão do Rui, 2026-11-30). */}
           <AccountDeletionSection className={CARD} />
