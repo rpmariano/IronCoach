@@ -473,6 +473,12 @@ verify_jwt = false
 [functions.purge-deleted-accounts]
 verify_jwt = false
 
+# O export-my-data (exportar os meus dados, M6, 2026-11-30) é só do próprio
+# atleta: o gateway exige um JWT válido, e o uid vem dele (o corpo não se lê).
+# Fica declarado para um deploy nunca a criar sem verificação.
+[functions.export-my-data]
+verify_jwt = true
+
 # O assistant-read é chamado pela assistente executiva do atleta (uma app de
 # fora), sem JWT: a autenticação é o token pessoal ih_… no cabeçalho
 # Authorization, verificado lá dentro pelo hash (specs/assistente-leitura-contrato.md).
