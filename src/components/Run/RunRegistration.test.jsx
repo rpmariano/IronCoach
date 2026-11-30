@@ -10,6 +10,7 @@ vi.setConfig({ testTimeout: 15000 });
 import { useAppStore } from '../../store';
 import RunRegistration from './RunRegistration';
 import { draftMediaStore } from '../../utils/draftMediaPersistence';
+import { fmtDayShort } from '../../utils/body';
 import { todayISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
@@ -80,6 +81,13 @@ vi.mock('../../lib/image', () => ({
 }));
 
 const PROFILE = { id: 'user-1' };
+
+/* A data lida diferente da do registo (2026-11-30, v1 e v2): pergunta, não troca sozinha. */
+const isoDiasAtras = (n) => {
+  const d = new Date(); d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const diaCurto = (iso) => fmtDayShort(iso, isoDiasAtras(0));
 
 /* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
@@ -529,6 +537,46 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     render(<RunRegistration onClose={onClose} />);
     expect(screen.getByText('Strava, Garmin… Eu leio a distância, a duração e os splits e preencho os campos abaixo para reveres.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bIA\b/);
+  });
+
+  const lerV1 = async (date) => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.31, duration_seconds: 2712, date } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    await screen.findByText(/Li 2 valores\./);
+  };
+
+  it('a data lida igual à do registo: sem pergunta', async () => {
+    await lerV1(isoDiasAtras(0));
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+  });
+
+  it('a data lida diferente: pergunta «Foi a DD mmm?» e o «Sim» troca a data', async () => {
+    const lida = isoDiasAtras(3);
+    await lerV1(lida);
+    const q = screen.getByTestId('read-date-question');
+    expect(q).toHaveTextContent(`Foi a ${diaCurto(lida)}?`);
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+    fireEvent.click(within(q).getByRole('button', { name: `Sim, ${diaCurto(lida)}` }));
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(lida);
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+  });
+
+  it('a data lida diferente: o «Não» mantém a data do registo', async () => {
+    const lida = isoDiasAtras(3);
+    await lerV1(lida);
+    const q = screen.getByTestId('read-date-question');
+    fireEvent.click(within(q).getByRole('button', { name: `Não, mantém ${diaCurto(isoDiasAtras(0))}` }));
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+  });
+
+  it('sem data lida (null): sem pergunta e a data fica', async () => {
+    await lerV1(null);
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
   });
 
   it('"Ler os prints e preencher" enche só os campos vazios, sem gravar', async () => {

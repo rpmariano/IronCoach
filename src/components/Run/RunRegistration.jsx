@@ -58,6 +58,7 @@ import { useClientRequestId, } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
+import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2 } from '../../utils/designV2';
 import { RunShotV2, RunReadOutV2, readOutRows } from './RunRegistrationV2Parts';
 import '../../styles/v2-runreg.css';
@@ -479,6 +480,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      o que a última leitura devolveu; só para mostrar, não vai no rascunho). A lógica é esta. */
   const v2 = useDesignV2();
   const [readOut, setReadOut] = useState(null);
+  // A data lida diferente da do registo (v1 e v2): pergunta-se, não se troca sozinha.
+  const [readDateAsk, setReadDateAsk] = useState(null);
   /* Design v2 (P2a): o print primeiro e sozinho no ecrã; o formulário inteiro só com «Preencher à
      mão» (ou um rascunho reaberto, ou o «Escrever à mão» do aviso das métricas em falta). */
   const [manualOpenV2, setManualOpenV2] = useState(false);
@@ -2398,7 +2401,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         filled += 1;
       }
       /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
-         escolheu (nem o plano, nem a prova). Hoje a analyze-run ainda não os devolve no preview. */
+         escolheu (nem o plano, nem a prova). A analyze-run devolve-os no preview (Backend, 2026-11-30), qualquer um pode vir a null. */
       const readExtra = {};
       // Só no Design v2: com ele desligado, a leitura faz exatamente o que fazia.
       if (v2 && typeof read.training_type === 'string' && runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
@@ -2407,14 +2410,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         setRunTrainingType(read.training_type);
         readExtra.training_type = read.training_type;
       }
-      /* A data lida (revisão de 2026-11-25): nunca por cima do dia que veio do calendário (dateIso),
-         e só uma data plausível: nunca no futuro, no máximo um ano para trás. */
+      /* A data lida (2026-11-30, v1 e v2): só uma data plausível (nunca no futuro, no máximo um ano
+         para trás) e nunca a de uma prova marcada nem a de um registo a editar. Igual à do registo,
+         confirma-a; diferente, não a troca sozinha: pergunta «Foi a DD mmm?». */
       const umAnoAtras = (() => { const d = new Date(`${todayISO()}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1); return d.toISOString().slice(0, 10); })();
-      if (v2 && typeof read.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(read.date) && read.date <= todayISO() && read.date >= umAnoAtras
-        && !dateIso && !dateTouchedRef.current && !planChoice && !cameFromHomePlan && !raceId && !runIdToEdit) {
-        setRunDate(read.date);
-        readExtra.date = read.date;
-      }
+      const readDate = typeof read.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(read.date) && read.date <= todayISO() && read.date >= umAnoAtras
+        && !raceId && !runIdToEdit ? read.date : null;
+      if (readDate && readDate === runDate) readExtra.date = readDate;
+      setReadDateAsk(readDate && readDate !== runDate ? readDate : null);
       const readTime = normalizeStartTime(read.start_time);
       if (v2 && readTime && isBlankValue(runStartTime)) {
         setRunStartTime(readTime);
@@ -2439,6 +2442,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     } catch (err) {
       setPrintQuestions([]); setPrintAnswers({});
       setReadOut(null);
+      setReadDateAsk(null);
       setReadNote({ text: err.message || 'Não consegui ler os prints. Tenta outra vez.', tone: 'warn' });
     } finally {
       setReadAttempt(runPhotos.length);
@@ -3342,7 +3346,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                   type="date"
                   value={runDate}
                   max={todayISO()}
-                  onChange={e => { dateTouchedRef.current = true; setRunDate(e.target.value); if (planChoice) handleChangeRunPlan(); setIsFormDirty(true); }}
+                  onChange={e => { dateTouchedRef.current = true; setRunDate(e.target.value); setReadDateAsk(null); if (planChoice) handleChangeRunPlan(); setIsFormDirty(true); }}
                 />
               </div>
               <div className="min-w-0">
@@ -3509,6 +3513,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           race={isRaceMode}
         />
         <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+        {renderReadDateQuestion()}
         {showReadOut && v2Stage !== 'confirm' && <RunReadOutV2 rows={readOutRows(readOut, { trainingTypeLabel: typeLabel })} />}
       </div>
     );
@@ -3545,7 +3550,27 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         ) : null}
       />
       <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+      {renderReadDateQuestion()}
       </>
+    );
+  }
+
+  /* «Foi a DD mmm?»: o «Sim» faz o mesmo que escolher a data à mão no campo. */
+  function renderReadDateQuestion() {
+    return (
+      <ReadDateQuestion
+        readDate={readDateAsk}
+        currentDate={runDate}
+        onAccept={(d) => {
+          dateTouchedRef.current = true;
+          setRunDate(d);
+          setReadDateAsk(null);
+          setReadOut((r) => (r ? { ...r, date: d } : r));
+          if (planChoice) handleChangeRunPlan();
+          setIsFormDirty(true);
+        }}
+        onKeep={() => setReadDateAsk(null)}
+      />
     );
   }
 

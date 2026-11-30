@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fmtDayShort } from '../../utils/body';
 
 /* O registo de corrida no Design v2 (RunRegistrationV2Parts): o print primeiro, o que a Carol leu,
    e o resto do formulário de sempre por baixo. Os mocks são os de RunRegistration.test.jsx. */
@@ -36,6 +37,13 @@ vi.mock('../../lib/image', () => ({
 }));
 
 const PROFILE = { id: 'user-1' };
+
+/* A data lida diferente da do registo (2026-11-30, v1 e v2): pergunta, não troca sozinha. */
+const isoDiasAtras = (n) => {
+  const d = new Date(); d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const diaCurto = (iso) => fmtDayShort(iso, isoDiasAtras(0));
 
 const ontem = () => {
   const d = new Date();
@@ -111,8 +119,10 @@ describe('RunRegistration · Design v2', () => {
     expect(mais).not.toHaveAttribute('open');
     expect(mais.querySelector('summary')).toHaveTextContent('2 dados lidos do relógio');
 
-    // O tipo, a data e a hora vêm preenchidos, por baixo dos números.
+    // O tipo e a hora vêm preenchidos, por baixo dos números; a data diferente pergunta-se primeiro.
     expect(document.getElementById('rr-tipo-de-treino')).toHaveValue('longo');
+    expect(screen.getByLabelText('Data da corrida')).not.toHaveValue(dia);
+    fireEvent.click(within(screen.getByTestId('read-date-question')).getByRole('button', { name: /^Sim, / }));
     expect(screen.getByLabelText('Data da corrida')).toHaveValue(dia);
     expect(screen.getByLabelText('Hora')).toHaveValue('07:30');
     expect(panel.compareDocumentPosition(screen.getByLabelText('Data da corrida')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -192,6 +202,38 @@ describe('RunRegistration · Design v2, a data lida', () => {
     const velha = new Date(); velha.setFullYear(velha.getFullYear() - 2);
     await ler(iso(velha));
     expect(screen.getByLabelText('Data da corrida')).not.toHaveValue(iso(velha));
+  });
+
+  it('a data lida igual à do registo: sem pergunta', async () => {
+    await ler(isoDiasAtras(0));
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+  });
+
+  it('a data lida diferente: pergunta «Foi a DD mmm?» e o «Sim» troca a data', async () => {
+    const lida = isoDiasAtras(3);
+    await ler(lida);
+    const q = screen.getByTestId('read-date-question');
+    expect(q).toHaveTextContent(`Foi a ${diaCurto(lida)}?`);
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+    fireEvent.click(within(q).getByRole('button', { name: `Sim, ${diaCurto(lida)}` }));
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(lida);
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+  });
+
+  it('a data lida diferente: o «Não» mantém a data do registo', async () => {
+    const lida = isoDiasAtras(3);
+    await ler(lida);
+    const q = screen.getByTestId('read-date-question');
+    fireEvent.click(within(q).getByRole('button', { name: `Não, mantém ${diaCurto(isoDiasAtras(0))}` }));
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+  });
+
+  it('sem data lida (null): sem pergunta e a data fica', async () => {
+    await ler(null);
+    expect(screen.queryByTestId('read-date-question')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
   });
 
   it('uma data no futuro não entra', async () => {
