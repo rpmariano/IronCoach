@@ -83,10 +83,15 @@ export function exportLogRow(data: ExportData, files: ExportFile[]) {
   };
 }
 
-/** O 429 da quota. */
+/** O 429 da quota: o texto vem pronto a mostrar. */
 export function exportQuotaBody() {
   return {
-    error: `Já exportaste os teus dados ${EXPORTS_PER_DAY} vezes nas últimas 24 horas. Volta a tentar mais tarde.`,
+    error: `Já descarregaste os teus dados ${EXPORTS_PER_DAY} vezes nas últimas 24 horas. Tenta mais tarde.`,
     code: "export_quota",
   };
+}
+
+/** O id da reserva (reserve_data_export devolve bigint ou null), ou null. */
+export function reservationId(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
 }

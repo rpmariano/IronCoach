@@ -6,10 +6,16 @@
 -- funções com o uid do JWT — nunca um id do corpo. As duas são só do service
 -- role.
 --
---   reserve_data_export(uid) — a quota: no máximo 3 exportações nas últimas 24
---     horas (janela móvel, não o dia de calendário). Reserva ANTES de exportar,
---     com um advisory lock por atleta, para dois pedidos ao mesmo tempo não
---     passarem os dois. Uma exportação que falhe depois conta na mesma.
+--   reserve_data_export(uid) — a quota: no máximo 3 exportações CONCLUÍDAS nas
+--     últimas 24 horas (janela móvel, não o dia de calendário). Reserva ANTES
+--     de exportar, com um advisory lock por atleta, e devolve o id da reserva
+--     (null sem quota). Contam as concluídas e as reservas em curso há menos de
+--     5 minutos — assim dois pedidos ao mesmo tempo não passam os dois, e uma
+--     exportação que falhe não gasta a quota: a função liberta a reserva no
+--     erro (release_data_export), e uma que morra a meio (timeout) deixa de
+--     contar ao fim de 5 minutos.
+--   complete_data_export(id) / release_data_export(id) — fecham a reserva:
+--     concluída (conta) ou libertada (apagada).
 --
 --   export_user_data(uid) — tudo num só jsonb (não há o teto de 1000 linhas do
 --     PostgREST num valor único):
@@ -32,9 +38,13 @@
 --         bug_reports.resolved_by (o uid de quem resolveu),
 --         unknown_app_image_logs.admin_notes,
 --         cup_results.bib_key / standings_key / standings_alt_key (chaves
---         internas de correspondência com as classificações).
+--         internas de correspondência com as classificações),
+--         cup_enrollments.entry_by (quem fez a inscrição — pode ser um admin),
+--         cup_enrollments.match_refused_key / standings_refused_keys (chaves
+--         internas).
 --     O TAMANHO: no máximo 5000 linhas por tabela e 500 em app_logs (os mais
---       recentes primeiro, quando a tabela tem created_at). Hoje o maior em
+--       recentes primeiro, quando a tabela tem created_at; sem ela, pela chave
+--       primária, para o corte ser estável). Hoje o maior em
 --       produção são 1177 linhas (meal_items) e 499 (app_logs): ninguém é
 --       cortado, mas um atleta antigo não rebenta a função. O que se cortar
 --       vai em truncated.tables (tabela → total), para a app o dizer.
@@ -46,40 +56,65 @@
 -- 1. A quota --------------------------------------------------------------------
 
 create table if not exists public.data_exports (
-  id          bigint generated always as identity primary key,
-  user_id     uuid not null references auth.users(id) on delete cascade,
-  exported_at timestamptz not null default now()
+  id           bigint generated always as identity primary key,
+  user_id      uuid not null references auth.users(id) on delete cascade,
+  exported_at  timestamptz not null default now(),
+  completed_at timestamptz
 );
 
 create index if not exists data_exports_user_at_idx on public.data_exports (user_id, exported_at desc);
 
 comment on table public.data_exports is
-  'Quando cada atleta exportou os dados (export-my-data): a quota de 3 nas '
-  'últimas 24 horas. Só o service role.';
+  'As exportações de dados de cada atleta (export-my-data): exported_at é a '
+  'reserva, completed_at quando acabou. A quota conta 3 concluídas nas últimas '
+  '24 horas (mais as reservas em curso há menos de 5 minutos). Só o service role.';
 
 alter table public.data_exports enable row level security;
 revoke all on public.data_exports from public, anon, authenticated;
 
+-- Reserva uma exportação e devolve o id; null quando a quota já se gastou.
 create or replace function public.reserve_data_export(p_user uuid)
-returns boolean
+returns bigint
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_n integer;
+  v_n  integer;
+  v_id bigint;
 begin
   perform pg_advisory_xact_lock(hashtextextended('data_export:' || p_user::text, 0));
   select count(*) into v_n
     from public.data_exports
    where user_id = p_user
-     and exported_at > now() - interval '24 hours';
+     and exported_at > now() - interval '24 hours'
+     and (completed_at is not null or exported_at > now() - interval '5 minutes');
   if v_n >= 3 then
-    return false;
+    return null;
   end if;
-  insert into public.data_exports (user_id) values (p_user);
-  return true;
+  insert into public.data_exports (user_id) values (p_user) returning id into v_id;
+  return v_id;
 end $$;
+
+-- A exportação acabou: conta para a quota.
+create or replace function public.complete_data_export(p_id bigint)
+returns void
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  update public.data_exports set completed_at = now() where id = p_id and completed_at is null
+$$;
+
+-- A exportação falhou: a reserva sai e não gasta a quota.
+create or replace function public.release_data_export(p_id bigint)
+returns void
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  delete from public.data_exports where id = p_id and completed_at is null
+$$;
 
 -- 2. Os dados -------------------------------------------------------------------
 
@@ -98,7 +133,9 @@ declare
     'profiles.is_admin', 'profiles.bug_reviewer', 'profiles.coach_chat_busy_since',
     'profiles.deletion_purging_at', 'bug_reports.resolved_by',
     'unknown_app_image_logs.admin_notes', 'cup_results.bib_key',
-    'cup_results.standings_key', 'cup_results.standings_alt_key'
+    'cup_results.standings_key', 'cup_results.standings_alt_key',
+    'cup_enrollments.entry_by', 'cup_enrollments.match_refused_key',
+    'cup_enrollments.standings_refused_keys'
   ];
   c_buckets      constant text[] := array[
     'body-photos', 'bug-report-photos', 'gym-photos', 'meal-photos',
@@ -147,11 +184,20 @@ begin
             or (r.tbl || '.' || at.attname) = any (c_skip_columns));
 
     v_limit := case when r.tbl = 'app_logs' then c_max_app_logs else c_max_rows end;
-    v_order := case
-      when exists (select 1 from pg_attribute at where at.attrelid = v_rel and at.attname = 'created_at' and not at.attisdropped)
-      then 'order by created_at desc nulls last'
-      else ''
-    end;
+    -- Os mais recentes primeiro; sem created_at, pela chave primária (o corte
+    -- às 5000 fica estável de uma exportação para a outra).
+    if exists (select 1 from pg_attribute at where at.attrelid = v_rel and at.attname = 'created_at' and not at.attisdropped) then
+      v_order := 'order by created_at desc nulls last';
+    else
+      select 'order by ' || string_agg(quote_ident(at.attname), ', ' order by k.ord)
+        into v_order
+        from pg_index ix
+        cross join lateral unnest(ix.indkey) with ordinality as k(attnum, ord)
+        join pg_attribute at on at.attrelid = ix.indrelid and at.attnum = k.attnum
+       where ix.indrelid = v_rel
+         and ix.indisprimary;
+      v_order := coalesce(v_order, '');
+    end if;
 
     execute format('select count(*) from public.%I where %I = $1', r.tbl, r.col)
        into v_total using p_user;
@@ -191,6 +237,10 @@ begin
 end $$;
 
 revoke all on function public.reserve_data_export(uuid) from public, anon, authenticated;
+revoke all on function public.complete_data_export(bigint) from public, anon, authenticated;
+revoke all on function public.release_data_export(bigint) from public, anon, authenticated;
 revoke all on function public.export_user_data(uuid) from public, anon, authenticated;
 grant execute on function public.reserve_data_export(uuid) to service_role;
+grant execute on function public.complete_data_export(bigint) to service_role;
+grant execute on function public.release_data_export(bigint) to service_role;
 grant execute on function public.export_user_data(uuid) to service_role;

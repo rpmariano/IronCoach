@@ -5,6 +5,7 @@ import {
   exportQuotaBody,
   exportResponse,
   parseExportData,
+  reservationId,
   SIGN_BATCH,
   SIGNED_URL_SECONDS,
   signFiles,
@@ -67,12 +68,20 @@ Deno.test("exportLogRow: só contagens — sem user_id, emails, ids nem caminhos
   assert(!s.includes(U) && !s.includes("@") && !s.includes("Rui") && !s.includes(".jpg"));
 });
 
-Deno.test("a quota: 3 por 24 horas, 429 com uma mensagem clara", () => {
+Deno.test("a quota: 3 por 24 horas, 429 com o texto pronto a mostrar", () => {
   assertEquals(EXPORTS_PER_DAY, 3);
   assertEquals(exportQuotaBody(), {
-    error: "Já exportaste os teus dados 3 vezes nas últimas 24 horas. Volta a tentar mais tarde.",
+    error: "Já descarregaste os teus dados 3 vezes nas últimas 24 horas. Tenta mais tarde.",
     code: "export_quota",
   });
+});
+
+Deno.test("reservationId: o id da reserva, ou null (sem quota)", () => {
+  assertEquals(reservationId(42), 42);
+  assertEquals(reservationId(null), null);
+  assertEquals(reservationId(true), null);
+  assertEquals(reservationId(0), null);
+  assertEquals(reservationId("42"), null);
 });
 
 Deno.test("a função: OPTIONS, só POST, e sem Authorization é 401", async () => {
@@ -96,17 +105,30 @@ Deno.test("a função: o uid vem do JWT e o corpo nunca se lê; a quota antes do
   assertStringIncludes(src, 'admin.rpc("reserve_data_export", { p_user: user.id })');
   assertStringIncludes(src, 'admin.rpc("export_user_data", { p_user: user.id })');
   assert(src.indexOf('"reserve_data_export"') < src.indexOf('"export_user_data"'));
-  assertStringIncludes(src, "if (reserved !== true) return jsonResponse(exportQuotaBody(), 429);");
+  assertStringIncludes(src, "if (reservation === null) return jsonResponse(exportQuotaBody(), 429);");
+  // Concluída conta; uma falha liberta a reserva (no catch) e não gasta a quota.
+  assertStringIncludes(src, 'admin.rpc("complete_data_export", { p_id: reservation })');
+  const katch = src.slice(src.indexOf("} catch (e) {"));
+  assertStringIncludes(katch, 'await admin.rpc("release_data_export", { p_id: reservation });');
+  // Um erro nos dados vai para o catch (liberta), não sai antes.
+  assertStringIncludes(src, 'if (dataErr) throw new Error("export_user_data");');
   const toml = await Deno.readTextFile(new URL("../../config.toml", import.meta.url));
   assert(/\[functions\.export-my-data\]\r?\nverify_jwt = true/.test(toml));
 });
 
-Deno.test("a migration: a quota com lock por atleta, 3 em 24 h; tudo só do service role", async () => {
+Deno.test("a migration: a quota com lock por atleta, 3 CONCLUÍDAS em 24 h (mais as em curso há < 5 min); tudo só do service role", async () => {
   const sql = await Deno.readTextFile(MIGRATION);
-  assertStringIncludes(sql, "user_id     uuid not null references auth.users(id) on delete cascade,");
+  assertStringIncludes(sql, "user_id      uuid not null references auth.users(id) on delete cascade,");
+  assertStringIncludes(sql, "completed_at timestamptz\n);");
   assertStringIncludes(sql, "perform pg_advisory_xact_lock(hashtextextended('data_export:' || p_user::text, 0));");
-  assertStringIncludes(sql, "and exported_at > now() - interval '24 hours';\n  if v_n >= 3 then\n    return false;");
-  for (const fn of ["reserve_data_export(uuid)", "export_user_data(uuid)"]) {
+  assertStringIncludes(
+    sql,
+    "and exported_at > now() - interval '24 hours'\n     and (completed_at is not null or exported_at > now() - interval '5 minutes');\n  if v_n >= 3 then\n    return null;",
+  );
+  assertStringIncludes(sql, "insert into public.data_exports (user_id) values (p_user) returning id into v_id;");
+  assertStringIncludes(sql, "update public.data_exports set completed_at = now() where id = p_id and completed_at is null");
+  assertStringIncludes(sql, "delete from public.data_exports where id = p_id and completed_at is null");
+  for (const fn of ["reserve_data_export(uuid)", "complete_data_export(bigint)", "release_data_export(bigint)", "export_user_data(uuid)"]) {
     assertStringIncludes(sql, `revoke all on function public.${fn} from public, anon, authenticated;`);
     assertStringIncludes(sql, `grant execute on function public.${fn} to service_role;`);
   }
@@ -136,6 +158,7 @@ Deno.test("a migration: nunca saem segredos, colunas de admin nem ids de outros"
   for (const c of [
     "profiles.is_admin", "profiles.bug_reviewer", "profiles.coach_chat_busy_since", "profiles.deletion_purging_at",
     "bug_reports.resolved_by", "unknown_app_image_logs.admin_notes", "cup_results.bib_key",
+    "cup_enrollments.entry_by", "cup_enrollments.match_refused_key", "cup_enrollments.standings_refused_keys",
   ]) assertStringIncludes(fn, `'${c}'`);
   assertStringIncludes(fn, "jsonb_agg(to_jsonb(t) - $2)");
 });
@@ -146,5 +169,9 @@ Deno.test("a migration: o tamanho — 5000 por tabela, 500 em app_logs, 2000 fic
   assertStringIncludes(sql, "c_max_app_logs  constant integer := 500;");
   assertStringIncludes(sql, "c_max_files     constant integer := 2000;");
   assertStringIncludes(sql, "v_truncated := v_truncated || jsonb_build_object(r.tbl, v_total);");
+  // Sem created_at, o corte é pela chave primária (estável).
+  assertStringIncludes(sql, "v_order := 'order by created_at desc nulls last';");
+  assertStringIncludes(sql, "select 'order by ' || string_agg(quote_ident(at.attname), ', ' order by k.ord)");
+  assertStringIncludes(sql, "and ix.indisprimary;");
   assertStringIncludes(sql, "and (storage.foldername(o.name))[1] = p_user::text");
 });
