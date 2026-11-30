@@ -17,15 +17,25 @@
 --    última e não se sabe de qual é). Nos 7 de produção as duas condições
 --    batem; o que não bater fica sem carimbo, e o trigger não lhe toca.
 --
--- 2. O trigger, AFTER DELETE em runs: apaga a mensagem do carimbo (só uma
---    mensagem da Carol, role 'model', do mesmo atleta) e a linha da chave
---    dessa corrida. Num trigger e não no caminho de apagar da app: apanha
---    todos os caminhos (o registo, o cartão, o admin, o SQL), e na purga de
---    uma conta (a cascata de auth.users) não faz mal — as linhas já vão.
+-- 2. O trigger, AFTER DELETE em runs: um balanço feito sobre uma corrida
+--    apagada deixa de valer em todo o lado (pedido do Rui, 2026-11-30). Apaga,
+--    para cada linha race_after dessa corrida:
+--      - a mensagem do carimbo (só uma mensagem da Carol, role 'model', do
+--        mesmo atleta);
+--      - a nota que o balanço deixou na memória dela (coach_notes, pelo texto
+--        do carimbo, payload.note — os balanços desde 2026-11-15);
+--      - a linha da chave;
+--      - o race_events.coach_balance dessa prova (o que o hub mostra), se for
+--        o desta corrida (o mesmo texto da mensagem) ou se a prova ficar sem
+--        balanço de outra corrida.
+--    Na próxima corrida registada, a Carol faz um balanço novo. Num trigger e
+--    não no caminho de apagar da app: apanha todos os caminhos (o registo, o
+--    cartão, o admin, o SQL), e na purga de uma conta (a cascata de
+--    auth.users) não faz mal — as linhas já vão.
 --
--- Fica como está, de propósito: a nota que o balanço deixou na memória dela
--- (coach_notes, payload.note) e race_events.coach_balance — a decisão foi
--- sobre as mensagens do chat.
+-- Os 7 balanços antigos não guardam o texto da nota no carimbo (só os 4 novos
+-- o têm, e as 4 notas existem): a nota desses fica. A mensagem e o
+-- coach_balance saem, pelo carimbo que o passo 1 lhes dá.
 -- ============================================================================
 
 -- 1. O carimbo dos balanços antigos -------------------------------------------
@@ -56,20 +66,55 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  r         record;
+  v_content text;
 begin
-  delete from public.coach_messages m
-   using public.coach_proactive_log l
-   where l.user_id = old.user_id
-     and l.trigger = 'race_after'
-     and split_part(l.key, ':', 3) = old.id::text
-     and m.user_id = old.user_id
-     and m.role = 'model'
-     and m.id::text = l.payload ->> 'message_id';
+  for r in
+    select l.key,
+           split_part(l.key, ':', 2) as race_id,
+           l.payload ->> 'message_id' as message_id,
+           l.payload ->> 'note' as note
+      from public.coach_proactive_log l
+     where l.user_id = old.user_id
+       and l.trigger = 'race_after'
+       and split_part(l.key, ':', 3) = old.id::text
+  loop
+    -- A mensagem do chat (e o texto dela, para reconhecer o coach_balance).
+    v_content := null;
+    delete from public.coach_messages m
+     where m.user_id = old.user_id
+       and m.role = 'model'
+       and m.id::text = r.message_id
+    returning m.content into v_content;
 
-  delete from public.coach_proactive_log
-   where user_id = old.user_id
-     and trigger = 'race_after'
-     and split_part(key, ':', 3) = old.id::text;
+    -- A nota que o balanço deixou na memória dela (o carimbo guarda o texto).
+    if coalesce(r.note, '') <> '' then
+      delete from public.coach_notes
+       where user_id = old.user_id
+         and note = r.note;
+    end if;
+
+    delete from public.coach_proactive_log
+     where user_id = old.user_id
+       and key = r.key;
+
+    -- O balanço guardado na prova (o hub lê-o daqui): sai se for o desta
+    -- corrida (o mesmo texto da mensagem), ou se a prova já não tiver nenhum
+    -- balanço de outra corrida. Na próxima corrida registada, a Carol faz outro.
+    update public.race_events e
+       set coach_balance = null,
+           coach_balance_at = null
+     where e.id::text = r.race_id
+       and e.user_id = old.user_id
+       and e.coach_balance is not null
+       and ((v_content is not null and e.coach_balance = v_content)
+            or not exists (select 1 from public.coach_proactive_log l2
+                            where l2.user_id = old.user_id
+                              and l2.trigger = 'race_after'
+                              and split_part(l2.key, ':', 2) = r.race_id
+                              and split_part(l2.key, ':', 3) ~ '^[0-9a-f-]{36}$'));
+  end loop;
 
   return old;
 end $$;
