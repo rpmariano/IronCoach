@@ -6,6 +6,7 @@ import AddToCalendar from './AddToCalendar';
 import { formatPace, formatTargetTimeLabel, racePriorityLabel, raceTerrainLabel } from '../../utils/run';
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
+import { useRaceDayVoice } from '../../utils/raceDayVoice';
 
 /* A prova na agenda (o Calendário, as Provas) no Design v2 (pedido do Rui, 25/11; utils/designV2.js).
    Só a forma: o RaceCard de sempre calcula tudo (o plano, a corrida ligada, o que se pode fazer) e
@@ -27,7 +28,10 @@ export default function RaceAgendaCardV2({
     ? formatTargetTimeLabel(ev.target_time)
     : ev.target_pace_seconds_per_km ? `${formatPace(ev.target_pace_seconds_per_km)}/km` : null;
   const resultado = raceRun ? raceResultLine(raceRun) : null;
-  const carol = done ? null : (
+  /* Na véspera e no dia da prova, a fala única da Carol (utils/raceDayVoice.js), a mesma do Início e
+     do hub: às 22:35 aqui lia-se «É dia de prova. Se passares dos 75…». */
+  const raceVoice = useRaceDayVoice(ev);
+  const carol = done ? null : raceVoice?.text || (
     plan.trainingStatus === 'not_started'
       ? plan.carolAnalysis.overviewText
       : (plan.currentPhase?.evaluation?.summary || plan.carolAnalysis.overviewText)
@@ -124,7 +128,7 @@ export default function RaceAgendaCardV2({
           </p>
         )}
         {ev.notes && <p className="v2-card-race-notes">{ev.notes}</p>}
-        {canAddToCalendar && <AddToCalendar race={ev} raceEventId={ev.id} variant="card" />}
+        {canAddToCalendar && plan.daysToRace !== 0 && <AddToCalendar race={ev} raceEventId={ev.id} variant="card" />}
         {raceRun && onViewRun ? (
           <button type="button" className="v2-btn is-quiet" onClick={() => onViewRun(raceRun.id)}>Ver registo</button>
         ) : (

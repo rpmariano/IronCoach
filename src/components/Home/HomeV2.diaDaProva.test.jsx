@@ -1,0 +1,61 @@
+import React from 'react';
+import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useAppStore } from '../../store';
+import { ToastProvider } from '../shared/ToastProvider';
+import { setDesignV2 } from '../../utils/designV2';
+import { VOICE_TEXT } from '../../utils/raceDayVoice';
+import Home from './Home';
+
+/* O Início v2 no dia da prova (3.ª crítica, 2026-11-30). O relógio parado em dezembro (Lisboa = UTC). */
+
+const DIA = '2026-12-31';
+const SILVESTRE = { id: 'sil', name: 'São Silvestre', date: DIA, start_time: '09:00:00', distance_km: 10, race_type: 'estrada', race_priority: 'a', target_time: '50:00', target_time_seconds: 3000, status: 'agendada' };
+const PLANO_18 = {
+  coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-28', period_end: '2027-01-03' }],
+  coachPlanItems: [
+    { id: 'i-prova', plan_id: 'p1', planned_date: DIA, kind: 'corrida', training_type: 'prova', target_distance_km: 10, status: 'pendente' },
+    { id: 'i-18', plan_id: 'p1', planned_date: DIA, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' },
+  ],
+};
+
+const renderHome = () => render(<ToastProvider><Home /></ToastProvider>);
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${DIA}T22:35:00Z`));
+  useAppStore.setState({
+    session: { user: { id: 'u1' } },
+    profile: { id: 'u1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160, experience_level: 'medio' },
+    meals: [], waterLogs: [], runs: [], gymSessions: [], bodyAssessments: [], shoes: [], insightStates: {}, dailyCheckins: [],
+    dailySummary: null, dailySummaryLoading: false, coachGoalProposals: [],
+    raceEvents: [SILVESTRE], coachPlans: [], coachPlanItems: [],
+    impressionShown: new Set(), impressionDismissed: new Set(),
+    setActiveTab: vi.fn(() => true), setEditingRaceId: vi.fn(), setOpenCreationMode: vi.fn(), setCoachIntent: vi.fn(),
+    loadDailySummary: vi.fn().mockResolvedValue(null),
+  });
+  act(() => setDesignV2(true));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  act(() => setDesignV2(false));
+});
+
+describe('Início v2 no dia da prova, às 22:35', () => {
+  it('a Carol diz a fala única: o registo, sem «Já cortaste a meta?» nem «Hoje, o que conta é a prova.»', async () => {
+    renderHome();
+    const carol = await screen.findByTestId('home-v2-carol');
+    expect(carol).toHaveTextContent(VOICE_TEXT.porRegistar);
+    expect(screen.getByTestId('home-v2').textContent).not.toMatch(/Já cortaste a meta|Parte com calma|Hoje, o que conta é a prova/);
+  });
+
+  it('um treino de 18 km no plano no dia da prova: o aviso no topo, por cima do herói', async () => {
+    useAppStore.setState(PLANO_18);
+    renderHome();
+    const aviso = await screen.findByTestId('home-v2-plan-conflict');
+    expect(aviso).toHaveTextContent('O plano precisa de um ajuste');
+    expect(aviso).toHaveTextContent(/18 km/);
+    expect(aviso.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

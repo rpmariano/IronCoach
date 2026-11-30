@@ -33,6 +33,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { hasAnyRecord } from '../../utils/homeModels';
 import { isOnboardingDoneLocally } from '../../utils/onboarding';
 import { useDesignV2 } from '../../utils/designV2';
+import { useRaceDayVoice, raceDaySuggestions, mergeSuggestions } from '../../utils/raceDayVoice';
 import { V2Message, V2Typing, V2Chip, V2ComposerRow } from './CoachV2Parts';
 
 // Chave única — o chat da Carol é uma conversa só, não um registo por id
@@ -137,6 +138,9 @@ export const busyWaitingMessage = (n) =>
 export default function Coach() {
   // Design v2 (fase 2): só as peças de apresentação mudam (CoachV2Parts.jsx); desligado, o DOM é o de sempre.
   const v2 = useDesignV2();
+  // No v2, as sugestões seguem a fase da prova (utils/raceDayVoice.js; 3.ª crítica, 2026-11-30).
+  const raceVoice = useRaceDayVoice();
+  const phaseSuggestions = v2 ? raceDaySuggestions(raceVoice?.phase) : [];
   const {
     coachMessages,
     addCoachMessage,
@@ -1690,13 +1694,15 @@ export default function Coach() {
     ? 'Ainda não tenho registos teus. Diz-me o que queres preparar e começamos por aí.'
     : `Tenho os teus dados de hoje e o teu perfil à frente. Pergunta-me sobre ${temProva ? 'o treino, a alimentação ou a prova' : 'o treino ou a alimentação'}.`;
 
-  const defaultSuggestions = [
+  const defaultSuggestions = phaseSuggestions.length ? phaseSuggestions : [
     'Como está a minha nutrição hoje?',
     temPlanoAceite
       ? 'Como está a correr o meu plano?'
       : temProva ? 'Cria-me um plano para a minha prova' : 'Cria-me um plano de treino',
     'Que alimentos devo comer antes de treinar?'
   ];
+  // Depois de uma resposta, no v2: as da fase da prova primeiro, e as do servidor a seguir.
+  const shownSuggestions = phaseSuggestions.length && coachSuggestions.length ? mergeSuggestions(phaseSuggestions, coachSuggestions) : coachSuggestions;
 
   return (
     <div className="flex flex-col h-full fade-in">
@@ -1898,7 +1904,7 @@ export default function Coach() {
         {/* Contextual Suggestions after response */}
         {!coachLoading && !typingActive && coachSuggestions.length > 0 && v2 && (
           <div className="v2-chat-chips" data-testid="coach-suggestions">
-            {coachSuggestions.map((s, idx) => (
+            {shownSuggestions.map((s, idx) => (
               <V2Chip key={idx} onClick={() => handleSend(s)}>{s}</V2Chip>
             ))}
           </div>

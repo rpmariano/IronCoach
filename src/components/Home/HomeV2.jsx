@@ -10,7 +10,8 @@ import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
 import { findRaceRun } from '../../utils/run';
-import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment } from '../../utils/homeV2Focus';
+import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withRaceVoice } from '../../utils/homeV2Focus';
+import { useRaceDayVoice } from '../../utils/raceDayVoice';
 import { useCupListing } from '../../utils/useCup';
 import CheckinCard from './CheckinCard';
 import GettingStartedCard from './GettingStartedCard';
@@ -203,6 +204,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     };
   }, [raceEvents, runs, today, cupFixed]);
   const momento = homeMoment(race, today);
+  /* A fala única da Carol sobre a prova (utils/raceDayVoice.js): a mesma do hub, do Calendário e das
+     Leituras, com a ação da fase (o plano antes da partida, o registo depois). */
+  const raceVoice = useRaceDayVoice(momento === 'prova' || momento === 'vespera' ? race : null);
+  /* Os conflitos do plano (um treino de 18 km no dia da prova; duas principais no mesmo bloco) vão
+     para o topo, por cima do herói: na aba lateral ficavam escondidos. */
+  const conflitos = (notices?.alerts || []).filter((a) => a?.id === 'plano' || a?.id === 'conflito-provas');
   const forecast = useMemo(() => (race ? raceForecast({ race, runs, profile }) : null), [race, runs, profile]);
 
   // A semana do plano (segunda a domingo); o dia de hoje sai dela.
@@ -290,7 +297,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
 
   /* A Carol do momento do herói (utils/homeV2Focus.js): num dia de prova, nada de treinos nem da
      véspera de outra prova; na véspera, só a prova de amanhã. A mais específica primeiro. */
-  const doMomento = useMemo(() => carolMessagesForMoment(messages, momento), [messages, momento]);
+  const doMomento = useMemo(() => withRaceVoice(carolMessagesForMoment(messages, momento), raceVoice), [messages, momento, raceVoice]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
@@ -300,6 +307,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* Um h1 por ecrã (2.ª crítica): o Início não tem título à vista, o herói é o número; para o
           leitor de ecrã, o nome do ecrã. A marca do cabeçalho já não é h1 no v2. */}
       <h1 className="sr-only">Início</h1>
+      {conflitos.map((a) => (
+        <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid="home-v2-plan-conflict">
+          <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
+          <span className="v2-conflict-m">{a.message}</span>
+          {a.onTalk && <button type="button" className="v2-act is-acc" onClick={a.onTalk}>Falar com a Carol</button>}
+        </div>
+      ))}
       <section className="v2-hero" data-testid="home-v2-hero" aria-label={race ? `Próxima prova: ${race.name}` : 'O treino de hoje'}>
         <div className="min-w-0">
           <div className={`v2-hero-n v2-num${hero.race ? ' is-race' : ''}${hero.small ? ' is-small' : ''}`}>{hero.n}</div>
