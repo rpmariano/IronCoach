@@ -5,26 +5,38 @@
 -- Apaga-se tudo, mas só 14 dias depois do pedido, para dar tempo ao
 -- arrependimento.
 --
---   1. profiles.deletion_requested_at — quando o atleta pediu. A app NÃO a
---      escreve direto (o guard_profile_privilege_columns guarda-a como guarda o
---      coach_chat_busy_since): só pelas duas RPCs abaixo.
+--   1. profiles.deletion_requested_at — quando o atleta pediu; e
+--      profiles.deletion_purging_at — quando a purga RECLAMOU a conta (a partir
+--      daí já não há volta). A app não escreve nenhuma das duas (o
+--      guard_profile_privilege_columns guarda-as como o coach_chat_busy_since).
 --   2. request_account_deletion() / cancel_account_deletion() — do próprio
---      (auth.uid()), só para authenticated. Nada a anon.
---   3. Três funções só para o service role, usadas pela Edge Function
---      purge-deleted-accounts (que corre uma vez por dia pelo pg_cron):
---        account_deletion_due()        — os perfis com o prazo cumprido;
---        account_storage_objects(uid)  — os ficheiros dele nos 7 buckets;
---        purge_account_rows(uid)       — as linhas que a cascata NÃO apaga
---                                        (ver abaixo), se o prazo ainda se
---                                        cumprir.
---      Depois a função apaga o utilizador em auth.users (admin API), e o
---      resto vai em cascata.
+--      (auth.uid()), só para authenticated. Nada a anon. Cancelar depois de a
+--      purga reclamar a conta dá erro: «A conta já está a ser apagada.»
+--   3. Quatro funções só para o service role, usadas pela Edge Function
+--      purge-deleted-accounts (que corre uma vez por dia pelo pg_cron), por
+--      esta ordem, para cada conta:
+--        account_deletion_due()          — as contas com o prazo cumprido, e
+--                                          as já reclamadas (para retomar);
+--        claim_account_deletion(uid)     — RECLAMA, com o perfil trancado:
+--                                          'claimed' (segue), 'busy' (outra
+--                                          execução tem-na há menos de 30 min:
+--                                          salta) ou 'not_due' (salta). Antes
+--                                          disto não se apaga nada;
+--        account_storage_objects(uid)    — os ficheiros da pasta dele nos 7
+--                                          buckets (a função apaga-os pela API
+--                                          do storage, até esvaziar);
+--        finish_account_deletion(uid)    — numa só transação: as linhas que a
+--                                          cascata não apaga e o utilizador em
+--                                          auth.users (o resto vai em cascata).
+--                                          Só numa conta reclamada.
+--      Uma conta reclamada que falhou a meio (o storage, ou o fecho) volta na
+--      execução seguinte e retoma — nunca é devolvida ao atleta.
 --
 -- A CASCATA (verificada em produção a 2026-11-30, pg_constraint):
 --   - todas as tabelas de public com user_id têm FK para auth.users; todas
 --     com ON DELETE CASCADE (push_subscriptions e water_logs incluídas, e
 --     profiles.id) EXCETO estas, com ON DELETE SET NULL — e é por isso que
---     purge_account_rows as apaga antes:
+--     finish_account_deletion as apaga antes:
 --       ai_usage, app_logs, bug_reports (user_id; e user_email/user_name,
 --       descrição e fotos), unknown_app_image_logs.
 --     push_subscriptions e water_logs também se apagam explicitamente lá
@@ -33,16 +45,19 @@
 --     de admins e não guardam dados do atleta: ficam.
 --   - cup_audit_log.actor_uid é só do catálogo das taças (escrito pelo admin),
 --     sem FK nem dados do atleta: fica.
+--   - auth.users: o postgres (dono destas funções) tem DELETE (verificado);
+--     o único trigger lá é o AFTER INSERT do handle_new_user.
 --
 -- O AGENDAMENTO vai aqui (ao contrário dos outros jobs, criados à mão): o
 -- comando lê o CRON_SECRET do vault (vault.decrypted_secrets 'cron_secret'),
 -- por isso o segredo não entra no repositório. Corre às 03:47 UTC.
 -- ============================================================================
 
--- 1. A coluna ------------------------------------------------------------------
+-- 1. As colunas ----------------------------------------------------------------
 
 alter table public.profiles
-  add column if not exists deletion_requested_at timestamptz;
+  add column if not exists deletion_requested_at timestamptz,
+  add column if not exists deletion_purging_at timestamptz;
 
 comment on column public.profiles.deletion_requested_at is
   'Quando o atleta pediu para apagar a conta. A conta apaga-se 14 dias depois '
@@ -50,14 +65,19 @@ comment on column public.profiles.deletion_requested_at is
   'e cancel_account_deletion — o guard_profile_privilege_columns ignora a '
   'escrita direta da app.';
 
+comment on column public.profiles.deletion_purging_at is
+  'Quando a purga reclamou a conta (claim_account_deletion). A partir daí não '
+  'se cancela, e uma purga a meio retoma na execução seguinte. Só o service '
+  'role a escreve.';
+
 create index if not exists profiles_deletion_requested_at_idx
   on public.profiles (deletion_requested_at)
   where deletion_requested_at is not null;
 
--- 2. O guard: a app não a escreve direto -------------------------------------
--- Igual ao de produção (2026-11-30), mais as duas linhas da coluna nova. Como o
--- coach_chat_busy_since: num INSERT fica null, num UPDATE fica a que estava —
--- sem erro, para um upsert do perfil inteiro não falhar.
+-- 2. O guard: a app não as escreve --------------------------------------------
+-- Igual ao de produção (2026-11-30), mais as linhas das duas colunas novas.
+-- Como o coach_chat_busy_since: num INSERT ficam null, num UPDATE ficam as que
+-- estavam — sem erro, para um upsert do perfil inteiro não falhar.
 
 create or replace function public.guard_profile_privilege_columns()
 returns trigger
@@ -75,6 +95,7 @@ begin
     end if;
     new.coach_chat_busy_since := null;
     new.deletion_requested_at := null;
+    new.deletion_purging_at := null;
   elsif new.is_admin is distinct from old.is_admin
      or new.bug_reviewer is distinct from old.bug_reviewer then
     raise exception 'is_admin e bug_reviewer não se alteram a partir da app'
@@ -82,6 +103,7 @@ begin
   else
     new.coach_chat_busy_since := old.coach_chat_busy_since;
     new.deletion_requested_at := old.deletion_requested_at;
+    new.deletion_purging_at := old.deletion_purging_at;
   end if;
   return new;
 end $function$;
@@ -115,7 +137,9 @@ begin
   return v_at + interval '14 days';
 end $$;
 
--- Cancela o pedido do próprio. Sem pedido, não faz nada.
+-- Cancela o pedido do próprio. Sem pedido, não faz nada. Depois de a purga o
+-- reclamar, recusa — com o perfil trancado, para não se cruzar com o
+-- claim_account_deletion (um dos dois espera pelo outro).
 create or replace function public.cancel_account_deletion()
 returns void
 language plpgsql
@@ -123,10 +147,18 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid     uuid := auth.uid();
+  v_purging timestamptz;
 begin
   if v_uid is null then
     raise exception 'sem sessão' using errcode = '42501';
+  end if;
+  select deletion_purging_at into v_purging
+    from public.profiles
+   where id = v_uid
+     for update;
+  if v_purging is not null then
+    raise exception 'A conta já está a ser apagada.' using errcode = '55000';
   end if;
   update public.profiles
      set deletion_requested_at = null
@@ -141,8 +173,9 @@ grant execute on function public.cancel_account_deletion() to authenticated;
 
 -- 4. A purga: só o service role -----------------------------------------------
 
--- Os perfis com o prazo cumprido (pedido há 14 dias ou mais), os mais antigos
--- primeiro. 50 por dia chegam e sobram; os outros ficam para o dia seguinte.
+-- As contas com o prazo cumprido (pedido há 14 dias ou mais) e as já
+-- reclamadas, que retomam; as mais antigas primeiro. 50 por dia chegam e
+-- sobram; as outras ficam para o dia seguinte.
 create or replace function public.account_deletion_due()
 returns setof uuid
 language sql
@@ -152,16 +185,53 @@ set search_path = public, pg_temp
 as $$
   select p.id
     from public.profiles p
-   where p.deletion_requested_at is not null
-     and p.deletion_requested_at <= now() - interval '14 days'
+   where p.deletion_purging_at is not null
+      or (p.deletion_requested_at is not null
+          and p.deletion_requested_at <= now() - interval '14 days')
    order by p.deletion_requested_at
    limit 50
 $$;
 
--- Os ficheiros do atleta nos 7 buckets: a pasta dele (o primeiro segmento do
--- caminho é o uid — as políticas de storage escrevem assim) ou os que ele
--- carregou. O storage não deixa apagar por SQL: a Edge Function apaga-os pela
--- API do storage com estes caminhos.
+-- RECLAMA a conta, com o perfil trancado — é o único passo que decide; antes
+-- dele não se apaga nada, e depois dele não se cancela.
+--   'claimed' — o prazo cumpre-se (grava deletion_purging_at), ou a conta já
+--               estava reclamada por uma execução que parou a meio há mais de
+--               30 minutos (retoma);
+--   'busy'    — outra execução reclamou-a há menos de 30 minutos: esta salta;
+--   'not_due' — sem pedido (cancelou) ou ainda no prazo: salta.
+create or replace function public.claim_account_deletion(p_user uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_requested timestamptz;
+  v_purging   timestamptz;
+begin
+  select deletion_requested_at, deletion_purging_at
+    into v_requested, v_purging
+    from public.profiles
+   where id = p_user
+     for update;
+  if not found then
+    return 'not_due';
+  end if;
+  if v_purging is not null then
+    if v_purging > now() - interval '30 minutes' then
+      return 'busy';
+    end if;
+  elsif v_requested is null or v_requested > now() - interval '14 days' then
+    return 'not_due';
+  end if;
+  update public.profiles set deletion_purging_at = now() where id = p_user;
+  return 'claimed';
+end $$;
+
+-- Os ficheiros do atleta nos 7 buckets: só os da pasta dele (o primeiro
+-- segmento do caminho é o uid — é assim que as políticas de storage os deixam
+-- escrever). No máximo 1000 de cada vez (o teto do PostgREST): a função apaga-os
+-- e volta a pedir, até vir vazio. O storage não deixa apagar por SQL.
 create or replace function public.account_storage_objects(p_user uuid)
 returns table (bucket_id text, name text)
 language sql
@@ -175,16 +245,16 @@ as $$
            'body-photos', 'bug-report-photos', 'gym-photos', 'meal-photos',
            'race-memories', 'run-photos', 'unknown-app-photos'
          )
-     and ((storage.foldername(o.name))[1] = p_user::text
-          or o.owner = p_user
-          or o.owner_id = p_user::text)
+     and (storage.foldername(o.name))[1] = p_user::text
+   order by o.bucket_id, o.name
+   limit 1000
 $$;
 
--- As linhas que a cascata de auth.users NÃO apaga (ON DELETE SET NULL) e que
--- guardam dados do atleta, mais as duas sem nada a ganhar em esperar.
--- Volta a confirmar o prazo, com o perfil trancado: se ele cancelou entretanto,
--- devolve false e não apaga nada. Idempotente: correr duas vezes não faz mal.
-create or replace function public.purge_account_rows(p_user uuid)
+-- O fecho, numa só transação e só numa conta RECLAMADA: as linhas que a
+-- cascata de auth.users NÃO apaga (ON DELETE SET NULL) e que guardam dados do
+-- atleta, mais as duas sem nada a ganhar em esperar; e por fim o utilizador
+-- em auth.users, que leva o resto em cascata. Sem reclamação, false e nada.
+create or replace function public.finish_account_deletion(p_user uuid)
 returns boolean
 language plpgsql
 security definer
@@ -196,8 +266,7 @@ begin
   perform 1
      from public.profiles
     where id = p_user
-      and deletion_requested_at is not null
-      and deletion_requested_at <= now() - interval '14 days'
+      and deletion_purging_at is not null
       for update;
   if not found then
     return false;
@@ -211,20 +280,24 @@ begin
   delete from public.ai_usage where user_id = p_user;
   delete from public.app_logs where user_id = p_user;
   delete from public.unknown_app_image_logs where user_id = p_user;
-  -- Os bugs dele: pelo user_id, e pelo email (um relatório antigo cujo
-  -- user_id já ficou null guarda o email e o nome).
+  -- Os bugs dele: pelo user_id; e, pelo email, só os relatórios antigos cujo
+  -- user_id já ficou null (guardam o email e o nome).
   delete from public.bug_reports
    where user_id = p_user
-      or (v_email is not null and lower(user_email) = lower(v_email));
+      or (user_id is null and v_email is not null and lower(user_email) = lower(v_email));
+
+  delete from auth.users where id = p_user;
   return true;
 end $$;
 
 revoke all on function public.account_deletion_due() from public, anon, authenticated;
+revoke all on function public.claim_account_deletion(uuid) from public, anon, authenticated;
 revoke all on function public.account_storage_objects(uuid) from public, anon, authenticated;
-revoke all on function public.purge_account_rows(uuid) from public, anon, authenticated;
+revoke all on function public.finish_account_deletion(uuid) from public, anon, authenticated;
 grant execute on function public.account_deletion_due() to service_role;
+grant execute on function public.claim_account_deletion(uuid) to service_role;
 grant execute on function public.account_storage_objects(uuid) to service_role;
-grant execute on function public.purge_account_rows(uuid) to service_role;
+grant execute on function public.finish_account_deletion(uuid) to service_role;
 
 -- 5. O agendamento: todos os dias às 03:47 UTC --------------------------------
 -- O mesmo comando dos outros jobs (x-cron-secret do vault). cron.schedule com

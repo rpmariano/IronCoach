@@ -7,16 +7,20 @@
 // utilizador (verify_jwt = false no config.toml; a autenticação é o segredo,
 // verificado em tempo constante).
 //
-// A ordem e as paragens estão em purge.ts. O registo (app_logs, sem user_id)
-// leva só quantas contas se apagaram — nada de ids, emails ou nomes.
+// A ordem e as paragens estão em purge.ts: reclamar a conta (com o perfil
+// trancado) antes de apagar o que quer que seja; os ficheiros; e o fecho numa
+// só transação SQL (as linhas e o auth.users). O registo (app_logs, sem
+// user_id) leva só contagens — nada de ids, emails ou nomes.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { timingSafeEqual } from "../_shared/timingSafeEqual.ts";
-import { type PurgeDeps, purgeAccount, type PurgeOutcome, purgeLogRow, purgeSummary, type StorageObject } from "./purge.ts";
+import { type ClaimResult, type PurgeDeps, purgeAccount, type PurgeOutcome, purgeLogRow, purgeSummary, type StorageObject } from "./purge.ts";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
+
+const CLAIM_RESULTS: ReadonlySet<string> = new Set(["claimed", "busy", "not_due"]);
 
 export async function handler(req: Request): Promise<Response> {
   const cronSecret = Deno.env.get("CRON_SECRET");
@@ -32,6 +36,11 @@ export async function handler(req: Request): Promise<Response> {
     .filter((id): id is string => typeof id === "string");
 
   const deps: PurgeDeps = {
+    async claim(userId) {
+      const { data, error } = await sb.rpc("claim_account_deletion", { p_user: userId });
+      if (error || typeof data !== "string" || !CLAIM_RESULTS.has(data)) throw new Error("claim");
+      return data as ClaimResult;
+    },
     async listObjects(userId) {
       const { data, error } = await sb.rpc("account_storage_objects", { p_user: userId });
       if (error) throw new Error("storage list");
@@ -41,14 +50,10 @@ export async function handler(req: Request): Promise<Response> {
       const { error } = await sb.storage.from(bucket).remove(names);
       if (error) throw new Error("storage remove");
     },
-    async purgeRows(userId) {
-      const { data, error } = await sb.rpc("purge_account_rows", { p_user: userId });
-      if (error) throw new Error("purge rows");
+    async finish(userId) {
+      const { data, error } = await sb.rpc("finish_account_deletion", { p_user: userId });
+      if (error) throw new Error("finish");
       return data === true;
-    },
-    async deleteAuthUser(userId) {
-      const { error } = await sb.auth.admin.deleteUser(userId);
-      if (error) throw new Error("auth delete");
     },
   };
 

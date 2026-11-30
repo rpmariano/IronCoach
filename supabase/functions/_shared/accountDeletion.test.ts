@@ -50,12 +50,14 @@ Deno.test("isAccountDeletionPending: pendente só com a data; um erro falha aber
   assertEquals(await isAccountDeletionPending(fakeProfiles("throw"), "u"), false);
 });
 
-Deno.test("a migration: a coluna, o guard, as RPCs do próprio e nada a anon", async () => {
+Deno.test("a migration: as colunas, o guard, as RPCs do próprio e nada a anon", async () => {
   const sql = await Deno.readTextFile(MIGRATION);
-  assertStringIncludes(sql, "add column if not exists deletion_requested_at timestamptz;");
-  // O guard: num INSERT fica null, num UPDATE fica a que estava.
-  assertStringIncludes(sql, "    new.deletion_requested_at := null;");
-  assertStringIncludes(sql, "    new.deletion_requested_at := old.deletion_requested_at;");
+  assertStringIncludes(sql, "add column if not exists deletion_requested_at timestamptz,\n  add column if not exists deletion_purging_at timestamptz;");
+  // O guard: num INSERT ficam null, num UPDATE ficam as que estavam — as duas.
+  for (const col of ["deletion_requested_at", "deletion_purging_at"]) {
+    assertStringIncludes(sql, `    new.${col} := null;`);
+    assertStringIncludes(sql, `    new.${col} := old.${col};`);
+  }
   // As RPCs: só auth.uid(), devolvem a data (pedido + 14 dias), repetir não muda.
   assertStringIncludes(sql, "set deletion_requested_at = coalesce(deletion_requested_at, now())");
   assertStringIncludes(sql, "return v_at + interval '14 days';");
@@ -64,23 +66,57 @@ Deno.test("a migration: a coluna, o guard, as RPCs do próprio e nada a anon", a
     assertStringIncludes(sql, `grant execute on function public.${fn} to authenticated;`);
   }
   // As da purga: só o service role.
-  for (const fn of ["account_deletion_due()", "account_storage_objects(uuid)", "purge_account_rows(uuid)"]) {
+  for (const fn of ["account_deletion_due()", "claim_account_deletion(uuid)", "account_storage_objects(uuid)", "finish_account_deletion(uuid)"]) {
     assertStringIncludes(sql, `revoke all on function public.${fn} from public, anon, authenticated;`);
     assertStringIncludes(sql, `grant execute on function public.${fn} to service_role;`);
   }
   assert(!/grant[^;]*\bto\s+anon\b/i.test(sql), "nada a anon");
+  assert(!sql.includes("purge_account_rows"), "a função antiga, sem reclamação, saiu");
 });
 
-Deno.test("a migration: a purga apaga as tabelas SET NULL e os 7 buckets, e o cron lê o segredo do vault", async () => {
+Deno.test("a migration: depois de reclamada, não se cancela (com o perfil trancado)", async () => {
   const sql = await Deno.readTextFile(MIGRATION);
-  for (const t of ["push_subscriptions", "water_logs", "ai_usage", "app_logs", "unknown_app_image_logs", "bug_reports"]) {
-    assertStringIncludes(sql, `delete from public.${t}`);
-  }
-  assertStringIncludes(sql, "or (v_email is not null and lower(user_email) = lower(v_email))");
-  // O prazo confirma-se outra vez, com o perfil trancado.
-  assertStringIncludes(sql, "and deletion_requested_at <= now() - interval '14 days'\n      for update;");
-  for (const b of ACCOUNT_BUCKETS) assertStringIncludes(sql, `'${b}'`);
+  const cancel = sql.slice(sql.indexOf("create or replace function public.cancel_account_deletion()"), sql.indexOf("revoke all on function public.request_account_deletion()"));
+  assertStringIncludes(cancel, "select deletion_purging_at into v_purging\n    from public.profiles\n   where id = v_uid\n     for update;");
+  assertStringIncludes(cancel, "raise exception 'A conta já está a ser apagada.' using errcode = '55000';");
+  assert(cancel.indexOf("raise exception 'A conta já está a ser apagada.'") < cancel.indexOf("set deletion_requested_at = null"));
+});
+
+Deno.test("a migration: a reclamação decide tudo — trancada, prazo, 'busy' há menos de 30 min, retoma depois", async () => {
+  const sql = await Deno.readTextFile(MIGRATION);
+  const claim = sql.slice(sql.indexOf("create or replace function public.claim_account_deletion(p_user uuid)"), sql.indexOf("-- Os ficheiros do atleta"));
+  assertStringIncludes(claim, "   where id = p_user\n     for update;");
+  assertStringIncludes(claim, "if v_purging > now() - interval '30 minutes' then\n      return 'busy';");
+  assertStringIncludes(claim, "elsif v_requested is null or v_requested > now() - interval '14 days' then\n    return 'not_due';");
+  assertStringIncludes(claim, "update public.profiles set deletion_purging_at = now() where id = p_user;\n  return 'claimed';");
+  // As já reclamadas voltam na execução seguinte.
+  assertStringIncludes(sql, "   where p.deletion_purging_at is not null\n      or (p.deletion_requested_at is not null");
+});
+
+Deno.test("a migration: os ficheiros só pela pasta do uid, 1000 de cada vez", async () => {
+  const sql = await Deno.readTextFile(MIGRATION);
+  const fn = sql.slice(sql.indexOf("create or replace function public.account_storage_objects(p_user uuid)"), sql.indexOf("-- O fecho"));
+  assertStringIncludes(fn, "and (storage.foldername(o.name))[1] = p_user::text\n   order by o.bucket_id, o.name\n   limit 1000");
+  assert(!/o\.owner/.test(fn), "não pelo owner");
+  for (const b of ACCOUNT_BUCKETS) assertStringIncludes(fn, `'${b}'`);
   assertEquals(ACCOUNT_BUCKETS.length, 7);
+});
+
+Deno.test("a migration: o fecho numa só transação — só reclamada, as SET NULL, os bugs pelo email só sem user_id, e o auth.users", async () => {
+  const sql = await Deno.readTextFile(MIGRATION);
+  const fin = sql.slice(sql.indexOf("create or replace function public.finish_account_deletion(p_user uuid)"), sql.indexOf("revoke all on function public.account_deletion_due()"));
+  assertStringIncludes(fin, "      and deletion_purging_at is not null\n      for update;\n  if not found then\n    return false;");
+  for (const t of ["push_subscriptions", "water_logs", "ai_usage", "app_logs", "unknown_app_image_logs", "bug_reports"]) {
+    assertStringIncludes(fin, `delete from public.${t}`);
+  }
+  assertStringIncludes(fin, "or (user_id is null and v_email is not null and lower(user_email) = lower(v_email));");
+  // O auth.users por último, na mesma função (a mesma transação).
+  assertStringIncludes(fin, "delete from auth.users where id = p_user;\n  return true;");
+  assert(fin.indexOf("delete from public.bug_reports") < fin.indexOf("delete from auth.users"));
+});
+
+Deno.test("a migration: o cron lê o segredo do vault", async () => {
+  const sql = await Deno.readTextFile(MIGRATION);
   assertStringIncludes(sql, "select cron.schedule(\n  'purge-deleted-accounts',\n  '47 3 * * *',");
   assertStringIncludes(sql, "(select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')");
 });
