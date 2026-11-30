@@ -30,10 +30,22 @@ Deno.test("o trigger: a mensagem da Carol do carimbo, e só ela", async () => {
   assert(fn.indexOf("v_content := null;") < fn.indexOf("delete from public.coach_messages m"));
 });
 
-Deno.test("o trigger: a nota do balanço na memória dela, pelo texto do carimbo", async () => {
+Deno.test("o trigger: a nota do balanço na memória dela, pelo texto do carimbo — só uma, só da Carol", async () => {
   const fn = await triggerFn();
   assertStringIncludes(fn, "l.payload ->> 'note' as note");
-  assertStringIncludes(fn, "if coalesce(r.note, '') <> '' then\n      delete from public.coach_notes\n       where user_id = old.user_id\n         and note = r.note;");
+  assertStringIncludes(
+    fn,
+    "if coalesce(r.note, '') <> '' then\n      delete from public.coach_notes\n       where id = (select n.id\n                     from public.coach_notes n\n" +
+      "                    where n.user_id = old.user_id\n                      and n.source = 'coach'\n                      and n.note = r.note\n" +
+      "                    order by n.created_at desc\n                    limit 1);",
+  );
+  // Uma nota igual escrita pelo atleta (source 'atleta') não sai.
+  assert(!/delete from public\.coach_notes\s+where user_id = old\.user_id/.test(fn));
+});
+
+Deno.test("o coach-chat grava as notas da Carol com source 'coach' (o que o trigger procura)", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assertStringIncludes(src, '.insert({ user_id: userId, category, note, source: "coach" });');
 });
 
 Deno.test("o trigger: o coach_balance da prova sai se for o desta corrida, ou se a prova ficar sem outro", async () => {

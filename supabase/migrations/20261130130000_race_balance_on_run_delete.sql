@@ -88,11 +88,18 @@ begin
        and m.id::text = r.message_id
     returning m.content into v_content;
 
-    -- A nota que o balanço deixou na memória dela (o carimbo guarda o texto).
+    -- A nota que o balanço deixou na memória dela (o carimbo guarda o texto):
+    -- só uma, só escrita pela Carol (source 'coach', o que runSaveCoachNote
+    -- grava) — uma nota igual escrita pelo atleta fica.
     if coalesce(r.note, '') <> '' then
       delete from public.coach_notes
-       where user_id = old.user_id
-         and note = r.note;
+       where id = (select n.id
+                     from public.coach_notes n
+                    where n.user_id = old.user_id
+                      and n.source = 'coach'
+                      and n.note = r.note
+                    order by n.created_at desc
+                    limit 1);
     end if;
 
     delete from public.coach_proactive_log

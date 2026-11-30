@@ -12,7 +12,8 @@
 // só transação SQL (as linhas e o auth.users); e mais uma passagem pela pasta
 // dele depois do fecho. O registo (app_logs, sem user_id) leva só contagens —
 // nada de ids, emails ou nomes —, e uma linha de nível error
-// ('purge_deleted_accounts_stuck') quando há contas a falhar há 3 dias.
+// ('purge_deleted_accounts_stuck') quando há contas que falharam em 3 dias
+// diferentes ou mais.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { timingSafeEqual } from "../_shared/timingSafeEqual.ts";

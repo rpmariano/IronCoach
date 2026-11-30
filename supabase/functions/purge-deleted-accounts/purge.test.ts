@@ -165,7 +165,7 @@ Deno.test("o registo: só contagens — sem user_id, ids, emails ou nomes; com p
   assertEquals(rows[0].message, "Contas apagadas: 3 · saltadas (canceladas, no prazo ou noutra execução): 1 · a meio (retomam na próxima execução): 1 · apagadas com ficheiros por apagar no storage: 1");
   assertEquals(rows[1].event, "purge_deleted_accounts_stuck");
   assertEquals(rows[1].level, "error");
-  assertStringIncludes(rows[1].message, "Contas presas na purga há 3 dias ou mais: 1.");
+  assertStringIncludes(rows[1].message, "Contas presas na purga (falharam em 3 dias diferentes ou mais): 1.");
   for (const r of rows) {
     assertEquals(r.user_id, null);
     assertEquals(r.meta, s);

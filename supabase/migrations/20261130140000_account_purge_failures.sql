@@ -3,8 +3,9 @@
 -- ============================================================================
 --
 -- Depois de 20261130120000_account_deletion.sql. Uma conta RECLAMADA que falha
--- a purga volta no dia seguinte (claim_account_deletion retoma-a). Se falhar 3
--- dias seguidos, a Edge Function purge-deleted-accounts grava em app_logs um
+-- a purga volta no dia seguinte (claim_account_deletion retoma-a). Se falhar em
+-- 3 dias diferentes (não têm de ser seguidos: um dia sem execução não apaga a
+-- contagem), a Edge Function purge-deleted-accounts grava em app_logs um
 -- registo de nível error, com o marcador 'purge_deleted_accounts_stuck' e só a
 -- contagem — sem ids, emails ou nomes —, para o Admin ver.
 --

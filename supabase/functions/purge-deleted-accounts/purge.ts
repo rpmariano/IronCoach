@@ -121,7 +121,7 @@ export function purgeSummary(results: PurgeResult[]): PurgeSummary {
 type LogRow = { user_id: null; level: "info" | "error"; event: string; message: string; meta: PurgeSummary };
 
 /** As linhas de app_logs da execução — sem user_id, sem dados pessoais: a do
- *  dia e, com contas presas há 3 dias ou mais, uma de nível error com o
+ *  dia e, com contas que falharam em 3 dias diferentes ou mais, uma de nível error com o
  *  marcador 'purge_deleted_accounts_stuck' para o Admin. */
 export function purgeLogRows(s: PurgeSummary): LogRow[] {
   const rows: LogRow[] = [{
@@ -139,7 +139,7 @@ export function purgeLogRows(s: PurgeSummary): LogRow[] {
       user_id: null,
       level: "error",
       event: "purge_deleted_accounts_stuck",
-      message: `Contas presas na purga há ${STUCK_AFTER_DAYS} dias ou mais: ${s.stuck}. ` +
+      message: `Contas presas na purga (falharam em ${STUCK_AFTER_DAYS} dias diferentes ou mais): ${s.stuck}. ` +
         "Ver account_purge_failures (failed_days >= 3) e o log da função purge-deleted-accounts.",
       meta: s,
     });
