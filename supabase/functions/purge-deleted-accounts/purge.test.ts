@@ -203,7 +203,7 @@ Deno.test("a função: reclama, lista, fecha e conta as falhas pelas RPCs — se
 });
 
 Deno.test("a migration das falhas: por dias diferentes, com cascata, só o service role", async () => {
-  const sql = await Deno.readTextFile(new URL("../../migrations/20261130140000_account_purge_failures.sql", import.meta.url));
+  const sql = await Deno.readTextFile(new URL("../../migrations/20261130220234_account_purge_failures.sql", import.meta.url));
   assertStringIncludes(sql, "user_id        uuid primary key references auth.users(id) on delete cascade,");
   assertStringIncludes(sql, "set failed_days = f.failed_days + case when f.last_failed_on < current_date then 1 else 0 end,");
   assertStringIncludes(sql, "alter table public.account_purge_failures enable row level security;");

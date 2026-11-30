@@ -1,11 +1,11 @@
 // Apagar a corrida de uma prova apaga o balanço dela em todo o lado (2026-11-30):
-// migration 20261130130000_race_balance_on_run_delete.sql. Não há Postgres nos
+// migration 20261130220232_race_balance_on_run_delete.sql. Não há Postgres nos
 // testes — confirma-se a forma do SQL e que o coach-chat continua a deixar a
 // ligação (a chave com a corrida e o carimbo com a mensagem e a nota).
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { raceAfterStampOf } from "./index.ts";
 
-const MIGRATION = new URL("../../migrations/20261130130000_race_balance_on_run_delete.sql", import.meta.url);
+const MIGRATION = new URL("../../migrations/20261130220232_race_balance_on_run_delete.sql", import.meta.url);
 
 async function triggerFn(): Promise<string> {
   const sql = await Deno.readTextFile(MIGRATION);

@@ -2,7 +2,7 @@
 -- Apagar a conta: a conta presa na purga (revisão do e207034a, 2026-11-30)
 -- ============================================================================
 --
--- Depois de 20261130120000_account_deletion.sql. Uma conta RECLAMADA que falha
+-- Depois de 20261130220214_account_deletion.sql. Uma conta RECLAMADA que falha
 -- a purga volta no dia seguinte (claim_account_deletion retoma-a). Se falhar em
 -- 3 dias diferentes (não têm de ser seguidos: um dia sem execução não apaga a
 -- contagem), a Edge Function purge-deleted-accounts grava em app_logs um

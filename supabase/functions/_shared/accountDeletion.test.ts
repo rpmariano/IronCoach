@@ -8,7 +8,7 @@ import {
   isAccountDeletionPending,
 } from "./accountDeletion.ts";
 
-const MIGRATION = new URL("../../migrations/20261130120000_account_deletion.sql", import.meta.url);
+const MIGRATION = new URL("../../migrations/20261130220214_account_deletion.sql", import.meta.url);
 
 // deno-lint-ignore no-explicit-any
 function fakeProfiles(result: { data?: any; error?: any } | "throw") {

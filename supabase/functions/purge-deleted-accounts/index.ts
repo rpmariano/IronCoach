@@ -1,5 +1,5 @@
 // IronCoach · purge-deleted-accounts Edge Function
-// (M6 da 2.ª auditoria, 2026-11-30; migration 20261130120000_account_deletion.sql)
+// (M6 da 2.ª auditoria, 2026-11-30; migration 20261130220214_account_deletion.sql)
 //
 // Apaga as contas pedidas há 14 dias ou mais. Corre uma vez por dia pelo
 // pg_cron (job 'purge-deleted-accounts', 03:47 UTC, criado pela migration),

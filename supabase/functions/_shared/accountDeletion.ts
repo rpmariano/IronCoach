@@ -1,5 +1,5 @@
 // Apagar a conta (M6 da 2.ª auditoria, 2026-11-30;
-// migration 20261130120000_account_deletion.sql).
+// migration 20261130220214_account_deletion.sql).
 //
 // O atleta pede (request_account_deletion), e 14 dias depois o
 // purge-deleted-accounts apaga tudo. Enquanto o pedido está pendente:
