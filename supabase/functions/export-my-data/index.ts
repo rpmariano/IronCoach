@@ -1,6 +1,6 @@
 // IronCoach · export-my-data Edge Function
 // (M6 da 2.ª auditoria, decisão do Rui, 2026-11-30;
-//  migration 20261130230000_export_my_data.sql)
+//  migration 20261130234234_export_my_data.sql)
 //
 // O atleta descarrega os seus dados. verify_jwt (o gateway só deixa passar um
 // JWT válido) e só o próprio: o uid vem do JWT (auth.getUser) — o corpo do

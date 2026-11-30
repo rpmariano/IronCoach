@@ -12,7 +12,7 @@ import {
 } from "./export.ts";
 
 const U = "11111111-1111-1111-1111-111111111111";
-const MIGRATION = new URL("../../migrations/20261130230000_export_my_data.sql", import.meta.url);
+const MIGRATION = new URL("../../migrations/20261130234234_export_my_data.sql", import.meta.url);
 
 Deno.test("parseExportData: a forma do jsonb, e o que não a tiver fica de fora", () => {
   const d = parseExportData({

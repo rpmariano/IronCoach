@@ -1,6 +1,6 @@
 // O miolo do export-my-data, sem rede (export.test.ts). O que entra numa
 // exportação decide-o o SQL (export_user_data, migration
-// 20261130230000_export_my_data.sql); aqui só se dá forma à resposta, se
+// 20261130234234_export_my_data.sql); aqui só se dá forma à resposta, se
 // assinam os ficheiros e se escreve o registo.
 
 /** Os URLs dos ficheiros valem 7 dias. */
