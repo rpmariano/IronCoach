@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { isFeatureOn } from '../../utils/features';
 import { ChevronRight, ChevronDown, ChevronUp, RefreshCw, ExternalLink } from 'lucide-react';
 import { computeRaceEve } from '@formulas/raceEve.ts';
@@ -483,6 +484,8 @@ export default function CarolCard({ onOpenCoach, onOpenRace }) {
           </div>
         )}
 
+        {/* O pedido para apagar a conta (409 do resumo): a data e o cancelar. */}
+        <CarolDeletionLine className="mt-1.5" testId="carol-card-deletion-line" />
         {/* A quota (429 ou o resumo guardado com quota_message): a frase dela, junto ao resumo. */}
         {isQuotaNoticeActive(dailySummaryNotice, agora.getTime(), hoje) && !loading && (
           <p role="status" data-testid="carol-quota-notice" className="text-[12px] leading-[1.45] font-medium mt-1.5" style={{ color: 'var(--text-3)' }}>

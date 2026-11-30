@@ -196,6 +196,30 @@ describe('invokeEdgeFunctionWithTimeout — save_failed (#116)', () => {
     expect(JSON.stringify(log)).not.toContain('Rui');
   });
 
+  it('o pedido para apagar a conta (409 account_deletion_pending): isDeletionPending, sem erro registado', async () => {
+    spyAppLogs();
+    vi.spyOn(functionsProto, 'invoke').mockResolvedValue({
+      data: null,
+      error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status: 409, json: async () => ({ error: 'Conta a apagar.', code: 'account_deletion_pending' }) } },
+    });
+    const res = await invokeEdgeFunctionWithTimeout('coach-chat', { body: '{}' });
+    await settle();
+    expect(res).toMatchObject({ isDeletionPending: true, code: 'account_deletion_pending', status: 409, isNetwork: false, isTimeout: false });
+    expect(inserts.map((i) => i.row.event)).not.toContain('save_failed');
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('um 409 sem esse código (a Carol ocupada) continua como antes', async () => {
+    spyAppLogs();
+    vi.spyOn(functionsProto, 'invoke').mockResolvedValue({
+      data: null,
+      error: { name: 'FunctionsHttpError', message: 'non-2xx', context: { status: 409, json: async () => ({ error: 'Ainda estou a responder.', busy: true }) } },
+    });
+    const res = await invokeEdgeFunctionWithTimeout('coach-chat', { body: '{}' });
+    expect(res.isDeletionPending).toBeUndefined();
+    expect(res).toMatchObject({ isBusy: true, status: 409 });
+  });
+
   it('quota do dia (429): a frase da Carol, isQuota, e nunca save_failed nem erro de rede', async () => {
     spyAppLogs();
     vi.spyOn(functionsProto, 'invoke').mockResolvedValue({

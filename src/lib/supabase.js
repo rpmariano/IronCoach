@@ -176,12 +176,14 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
       let serverText = null;
       let serverMessageId = null;
       let detail = null;
+      let serverCode = null;
       if (error.context && typeof error.context.json === 'function') {
         try {
           const bodyJson = await error.context.json();
           if (bodyJson?.error) detailedMsg = bodyJson.error;
           if (typeof bodyJson?.error === 'string' && bodyJson.error.trim()) serverText = bodyJson.error;
           if (typeof bodyJson?.detail === 'string') detail = bodyJson.detail;
+          if (typeof bodyJson?.code === 'string') serverCode = bodyJson.code;
           // A frase de falha que o coach-chat gravou no histórico: com o id
           // dela, o recarregamento ao voltar à app não a repete.
           if (bodyJson?.model_message?.id) serverMessageId = bodyJson.model_message.id;
@@ -195,6 +197,22 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
          uma frase da Carol (`error`) — é uma resposta, não uma falha: quem chama mostra-a como
          mensagem normal, sem «Tentar de novo» (repetir dá o mesmo 429). Não é save_failed nem
          erro de rede; fica um registo info em app_logs (o nível warn não existe na tabela) para se ver quem bate na quota. */
+      /* A conta com o pedido para ser apagada (contrato do Backend, 2026-11-30): o coach-chat e o
+         coach-daily-summary respondem 409 { code: "account_deletion_pending" }. Não é uma falha: quem
+         chama mostra a linha com a data e o botão de cancelar (CarolDeletionLine). */
+      if (status === 409 && serverCode === 'account_deletion_pending') {
+        return {
+          data: null,
+          error: serverText || 'account_deletion_pending',
+          isTimeout: false,
+          isBusy: false,
+          isDeletionPending: true,
+          code: serverCode,
+          serverText,
+          status,
+          isNetwork: false,
+        };
+      }
       if (status === 429) {
         console.warn(`[EdgeFunction:${fnName}] Quota atingida (429).`);
         logAppEvent('info', fnName, 'Quota atingida (429)', { fnName, status, ...(detail ? { detail } : {}) });

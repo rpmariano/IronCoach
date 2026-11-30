@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import CarolDeletionLine from '../shared/CarolDeletionLine';
+import { markDeletionPending } from '../../utils/accountDeletion';
 import { useAppStore, selectCoachHasPendingTopic } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -326,12 +328,16 @@ export default function Coach() {
     const requestStartedAt = new Date().toISOString();
 
     try {
-      const { data, error, isTimeout, isNetwork, serverText } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+      const { data, error, isTimeout, isNetwork, serverText, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-chat', {
         body: JSON.stringify(payload)
       });
 
       if (error) {
-        if (isTimeout) {
+        // O pedido para apagar a conta (409): a linha com a data e o cancelar, não um erro.
+        if (isDeletionPending) {
+          markDeletionPending();
+          setCoachLoading(false);
+        } else if (isTimeout) {
           await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout });
         } else if (isNetwork) {
           // A ligação pode ter caído com o pedido já no servidor (ver
@@ -1516,12 +1522,16 @@ export default function Coach() {
         ...(extras && typeof extras === 'object' ? extras : null),
       };
 
-      const { data, error, isTimeout, isNetwork, isBusy, isQuota, serverText, serverMessageId } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+      const { data, error, isTimeout, isNetwork, isBusy, isQuota, serverText, serverMessageId, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-chat', {
         body: JSON.stringify(payload)
       });
 
       if (error) {
-        if (isQuota) {
+        if (isDeletionPending) {
+          // O pedido para apagar a conta (409): a linha com a data e o cancelar, não um erro.
+          markDeletionPending();
+          setCoachLoading(false);
+        } else if (isQuota) {
           // A quota do dia (429): a frase dela, como uma resposta normal — sem «Reenviar», que
           // repetir dava o mesmo 429.
           handleImmediateFailure(serverText, serverMessageId);
@@ -1983,6 +1993,8 @@ export default function Coach() {
           </div>
         )}
         {photoNote && <p role="status" className="text-[12px] text-[var(--text-2)] mb-2 px-1">{photoNote}</p>}
+        {/* O pedido para apagar a conta: a Carol não responde até cancelar (409 do servidor). */}
+        <CarolDeletionLine className="mb-2 px-1" testId="coach-deletion-line" />
         {v2 ? (
           <V2ComposerRow
             photosCount={photos.length}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { Check } from 'lucide-react';
 import '../../styles/v2-components.css';
 import { useAppStore } from '../../store';
@@ -353,6 +354,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
               </div>
             ))}
             {quota && <p role="status" className="v2-say-more" data-testid="carol-quota-notice">{quota}</p>}
+            <CarolDeletionLine className="v2-say-more" testId="home-v2-deletion-line" />
             <div className="v2-say-actions">
               {carolLonga && (
                 <button type="button" className="v2-link v2-link-inline" aria-expanded={carolAberta} aria-controls="home-v2-carol-text" data-testid="home-v2-carol-more-toggle" onClick={() => setCarolAberta((a) => !a)}>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout, supabase } from '../../lib/supabase';
@@ -762,6 +762,27 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     expect(last).toMatchObject({ id: 'e1', content: 'Não consegui responder a tempo.', retryText: 'Olá' });
     // Sem sondagem: o servidor respondeu, não há nada em curso.
     expect(supabase.from).not.toHaveBeenCalledWith('coach_messages');
+  });
+
+  it('a conta com o pedido para ser apagada (409): a linha com a data e o cancelar, sem a frase de erro', async () => {
+    useAppStore.setState({ profile: { ...(useAppStore.getState().profile || {}), deletion_requested_at: null } });
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({
+      data: null, error: 'Conta a apagar.', isTimeout: false, isNetwork: false, isDeletionPending: true, code: 'account_deletion_pending', status: 409,
+    });
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: [], error: null });
+      return profilesChain({ data: null, error: null });
+    });
+
+    renderCoach();
+    await sendOla();
+    const line = await screen.findByTestId('coach-deletion-line');
+    expect(line).toHaveTextContent(/A tua conta vai ser apagada a \d{1,2} [a-z]{3}( \d{4})?\. Cancela para voltares a falar com a Carol\./);
+    expect(within(line).getByRole('button', { name: 'Cancelar e manter a conta' })).toBeInTheDocument();
+    expect(useAppStore.getState().coachMessages.some((m) => m.role === 'assistant' && /Conta a apagar/.test(m.content || ''))).toBe(false);
+    expect(useAppStore.getState().coachLoading).toBe(false);
+    expect(useAppStore.getState().profile.deletion_requested_at).toBeTruthy();
+    useAppStore.setState({ profile: { ...useAppStore.getState().profile, deletion_requested_at: null } });
   });
 
   it('quota do dia (429): a frase dela como resposta normal, sem "Reenviar" e sem sondagem', async () => {

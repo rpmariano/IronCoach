@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import AccountDeletionSection from './AccountDeletionSection';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
 import Button from '../shared/Button';
@@ -893,6 +894,9 @@ export default function Perfil() {
               <LogOut size={14} /> {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
             </button>
           </div>
+
+          {/* Apagar a conta, com 14 dias para se arrepender (decisão do Rui, 2026-11-30). */}
+          <AccountDeletionSection className={CARD} />
       </div>
 
       <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className="tab-swipe-page space-y-4">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import AccountDeletionBanner from './AccountDeletionBanner';
 import { useAppStore } from '../../store';
 import { House, Dumbbell, Plus, Camera, User, Calendar, LayoutDashboard, Trophy, Footprints, Droplets, Calculator, X, MessageCircle } from 'lucide-react';
 import CarolIcon from '../Coach/CarolIcon';
@@ -79,6 +80,8 @@ export default function Layout({ children }) {
   const runRacePrefill = useAppStore((s) => s.runRacePrefill);
   // O Design v2: só marca o cabeçalho da app (data-app-header) para o v2.css o estilizar.
   const v2 = useDesignV2();
+  // Com um pedido para apagar a conta, o aviso fica por baixo do cabeçalho e o <main> desce.
+  const deletionPending = useAppStore((s) => !!s.profile?.deletion_requested_at);
   /* O registo em modo prova consome o runRacePrefill ao montar (RunRegistration), por isso lembra-se
      aqui, enquanto o mesmo registo estiver aberto, que veio de uma prova. */
   const runFromRaceRef = useRef(false);
@@ -299,12 +302,14 @@ export default function Layout({ children }) {
             </HeaderIconBtn>
           </div>
         </header>
+        {/* O pedido para apagar a conta: o aviso fixo, em todo o lado (2026-11-30). */}
+        <AccountDeletionBanner />
       </div>
 
       {/* Conteúdo */}
       {/* padding-top = --header-h (85px) e padding-bottom = --scroll-pad-bottom
           (112px), os mesmos da moldura dos mocks. */}
-      <main ref={mainRef} className="flex-1 px-4 overflow-y-auto" style={{ paddingTop: 'var(--header-h)', paddingBottom: 'var(--scroll-pad-bottom)' }}>
+      <main ref={mainRef} className="flex-1 px-4 overflow-y-auto" style={{ paddingTop: deletionPending ? 'calc(var(--header-h) + var(--deletion-banner-h, 56px))' : 'var(--header-h)', paddingBottom: 'var(--scroll-pad-bottom)' }}>
         {/* Contentor do conteúdo: existe para o "conteúdo segue a pílula"
             (useTabEnter) ter onde reiniciar a animação sem remontar o ecrã. */}
         <div ref={setContentRef(navIndex)}>{children}</div>

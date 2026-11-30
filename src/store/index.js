@@ -1380,8 +1380,15 @@ export const useAppStore = create((set, get) => ({
     const run = (async () => {
       set({ dailySummaryLoading: true, dailySummaryNotice: null });
       try {
-        const { data, error, isQuota, quotaScope, retryAfterMinutes } = await invokeEdgeFunctionWithTimeout('coach-daily-summary', { body: { force } });
+        const { data, error, isQuota, quotaScope, retryAfterMinutes, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-daily-summary', { body: { force } });
         if (error) {
+          /* O pedido para apagar a conta (409, 2026-11-30): sem resumo; o perfil fica com o pedido e
+             o Início mostra a linha com a data e o cancelar (CarolDeletionLine). */
+          if (isDeletionPending) {
+            const cur = get().profile;
+            if (cur && !cur.deletion_requested_at) set({ profile: { ...cur, deletion_requested_at: new Date().toISOString() } });
+            return null;
+          }
           /* A quota sem resumo de hoje (429): a frase dela, em vez de o cartão não dizer nada. */
           if (isQuota) {
             set({ dailySummaryNotice: quotaNotice({ text: error, scope: quotaScope, retryAfterMinutes, nowMs: Date.now(), todayISO: today }) });
