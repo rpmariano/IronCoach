@@ -1476,7 +1476,7 @@ export default function RunAgenda({ onClose }) {
                   />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">Objetivo pace <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'} <span className="text-[var(--danger)]">*</span></label>
                   <FieldInput id="ra-objetivo-pace"
                     type="text"
                     maxLength={20}

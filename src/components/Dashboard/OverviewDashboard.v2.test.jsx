@@ -37,6 +37,8 @@ import { usePeriodStore } from '../../store/periodStore';
 import { setDesignV2 } from '../../utils/designV2';
 import { addDaysISO } from '../../lib/utils';
 import OverviewDashboard from './OverviewDashboard';
+import { PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
+import GymClassesCard from '../Gym/GymClassesCard';
 
 const { default: RaceReadinessCard } = await vi.importActual('../BI/RaceReadinessCard');
 const { default: SmartInsightsBanner, resetBannerShown } = await vi.importActual('../BI/SmartInsightsBanner');
@@ -80,7 +82,8 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
     on();
     const { container } = renderOverview();
     const titles = [...container.querySelectorAll('h3.v2-label')].map((h) => h.textContent);
-    expect(titles).toEqual(expect.arrayContaining(['Visão Estratégica', 'Os 4 pilares']));
+    // Maiúsculas à portuguesa (3.ª crítica, 2026-11-30).
+    expect(titles).toEqual(expect.arrayContaining(['Visão estratégica', 'Os 4 pilares']));
     expect(container.querySelector('.uppercase.tracking-widest')).toBeNull();
     expect(container.firstChild).toHaveClass('v2-geral');
   });
@@ -119,7 +122,7 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
 });
 
 describe('RaceReadinessCard v2 — o anel e os pilares', () => {
-  it('os nomes dos pilares inteiros, sem truncate, e cada pilar é um botão', () => {
+  it('cada pilar abre com uma frase de corredor, inteira, e é um botão; o nome técnico e o número no detalhe', () => {
     on();
     const { container } = renderCard();
     const card = screen.getByTestId('readiness-v2');
@@ -129,10 +132,14 @@ describe('RaceReadinessCard v2 — o anel e os pilares', () => {
     for (const p of PILLARS) {
       const btn = screen.getByTestId(`readiness-pillar-${p.key}`);
       expect(btn.tagName).toBe('BUTTON');
-      expect(within(btn).getByText(p.label)).toBeInTheDocument();
+      // A frase primeiro (decisão do Rui, 3.ª crítica); o nome técnico e a sigla não estão no mosaico.
+      expect(within(btn).getByText(PILLAR_QUESTION[p.key])).toBeInTheDocument();
+      expect(btn.textContent).not.toContain(p.label);
+      expect(btn.textContent).not.toMatch(/VDOT|ACWR|%/);
     }
     fireEvent.click(screen.getByTestId('readiness-pillar-ea'));
-    expect(screen.getByRole('dialog', { name: 'Disponibilidade Energética' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Comes o suficiente para o treino?' });
+    expect(within(dialog).getByTestId('pillar-technical')).toHaveTextContent('Disponibilidade Energética');
   });
 
   it('o âmbar só na contagem da prova; a etiqueta é texto simples', () => {
@@ -188,3 +195,36 @@ describe('PillarSummaryCard v2', () => {
     expect(screen.getByText('Ginásio')).not.toHaveClass('uppercase');
   });
 });
+
+describe('O jargão na Evolução (3.ª crítica, 2026-11-30: a frase primeiro)', () => {
+  it('no v2 a sigla ACWR sai do Geral (os pilares e a nota de hoje dizem «carga»); a v1 fica', () => {
+    on();
+    const v2 = renderOverview();
+    expect(v2.container.textContent).not.toMatch(/ACWR/);
+    v2.unmount();
+    act(() => setDesignV2(false));
+    const v1 = renderOverview();
+    expect(v1.container.textContent).toMatch(/ACWR/);
+  });
+
+  it('o veredito do mosaico em palavras, pela régua das cores', () => {
+    expect(pillarVerdict({ score: 80, hasData: true })).toBe('Está bem');
+    expect(pillarVerdict({ score: 60, hasData: true })).toBe('Atenção');
+    expect(pillarVerdict({ score: 40, hasData: true })).toBe('A corrigir');
+    expect(pillarVerdict({ score: 0, hasData: false })).toBe('Sem dados');
+    expect(PILLAR_QUESTION.acwr).toBe('Estás a correr mais do que o habitual?');
+    expect(PILLAR_QUESTION.tactic).toBe('O treino chega para a prova?');
+  });
+
+  it('«Aulas e modalidades» no v2; «Aulas & Modalidades» na v1', () => {
+    on();
+    const classes = { total: 0, byType: [], avgRpe: null, rpeCount: 0 };
+    const a = render(<GymClassesCard classes={classes} />);
+    expect(screen.getByRole('heading', { name: 'Aulas e modalidades' })).toBeInTheDocument();
+    a.unmount();
+    act(() => setDesignV2(false));
+    render(<GymClassesCard classes={classes} />);
+    expect(screen.getByRole('heading', { name: 'Aulas & Modalidades' })).toBeInTheDocument();
+  });
+});
+
