@@ -12,11 +12,19 @@ export default function AccountDeletionBanner() {
   const day = pendingDeletionDay(profile);
   const ref = useRef(null);
   // A altura do aviso vai para --deletion-banner-h: o <main> do Layout desce o mesmo.
+  // Mede-se outra vez quando muda de tamanho (o texto quebra noutra linha ao rodar o ecrã).
   useLayoutEffect(() => {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
-    if (!root || !day || !ref.current) return undefined;
-    root.style.setProperty('--deletion-banner-h', `${ref.current.offsetHeight || 56}px`);
-    return () => root.style.removeProperty('--deletion-banner-h');
+    const el = ref.current;
+    if (!root || !day || !el) return undefined;
+    const measure = () => root.style.setProperty('--deletion-banner-h', `${el.offsetHeight || 56}px`);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.style.removeProperty('--deletion-banner-h');
+    };
   }, [day]);
   if (!day) return null;
 
