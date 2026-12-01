@@ -77,6 +77,10 @@ describe('Início — Design v2', () => {
   });
 
   it('ligado, no dia da prova: «Registar a prova» a âmbar', async () => {
+    // Ao meio-dia: antes da partida das 9:00 a ação é a do plano da prova (a fala por fases).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${today}T12:00:00`));
+    onTestFinished(() => vi.useRealTimers());
     act(() => setDesignV2(true));
     const openRaceRun = vi.fn();
     useAppStore.setState({ openRaceRun, raceEvents: [{ id: 'r1', name: 'São Silvestre', date: today, start_time: '09:00:00', location: 'Lisboa', status: 'agendada', distance_km: 10, target_time_seconds: 2880, target_time: '48:00' }] });

@@ -1,5 +1,5 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import GOLDEN_FASE3 from './useCup.fase3.golden.json';
 
 /* useCup — a competição do atleta pronta a mostrar (specs/trofeu.md §4.1–4.3,
@@ -534,6 +534,13 @@ describe('useCupListing — a lista de Provas e o "Para onde vou"', () => {
    com a classificação oficial (specs/trofeu.md §7). ─────────────────────── */
 
 describe('buildCupView — a divisão não muda nada (aviso [f])', () => {
+  /* O relógio parado (2026-12-01): parte da vista ainda lê o relógio a sério, e as vistas guardadas
+     são de 2026; a 1 mar 2027 já não batiam. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
   // As vistas da Fase 3 guardadas ANTES de a função se dividir (7 estados:
   // inscrito em janeiro e em março, convite, quem saiu, catálogo por ler,
   // clube fora da lista, e o circuito fictício). Os campos novos da Fase 4
