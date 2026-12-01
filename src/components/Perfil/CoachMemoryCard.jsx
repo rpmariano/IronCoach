@@ -163,8 +163,15 @@ export default function CoachMemoryCard() {
         Factos que a Carol tem sempre presentes, mesmo em conversas de daqui a semanas.
         Ela regista o que percebe do que lhe contas. Corrige ou apaga o que não estiver certo,
         e acrescenta o que quiseres que ela nunca esqueça.{' '}
-        <span style={{ color: 'var(--mod-coach-to)' }}>A azul o que a Carol escreveu</span>
-        : para mudares uma dessas, fala com ela; a cinzento o que escreveste tu, que editas aqui.
+        {/* No v2 (3.ª crítica, P2), sem cor no texto: cada nota diz quem a escreveu. */}
+        {v2 ? (
+          <>O que a Carol escreveu diz «registado pela Carol»: para mudares uma dessas, fala com ela. O que escreveste tu diz «escrito por ti», e editas aqui.</>
+        ) : (
+          <>
+            <span style={{ color: 'var(--mod-coach-to)' }}>A azul o que a Carol escreveu</span>
+            : para mudares uma dessas, fala com ela; a cinzento o que escreveste tu, que editas aqui.
+          </>
+        )}
       </p>
 
       {notes.length === 0 && !adding && (

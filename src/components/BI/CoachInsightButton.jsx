@@ -26,7 +26,10 @@ export default function CoachInsightButton({ insights = [], alerts = [], onClick
   // (#f59e0b) — o âmbar é da prova. Sem nada grave fica a cara dela.
   const severity = topSeverity([...carolAlerts, ...list]);
   const tone = noticeTone(severity);
-  const urgent = severity !== 'info';
+  /* No v2 (3.ª crítica, P2): a aba é dela — o rosto, o número neutro e sem o pulso; o laranja e o
+     vermelho ficam para os avisos, dentro da janela. A gravidade continua em data-severity. */
+  const v2 = isDesignV2();
+  const urgent = !v2 && severity !== 'info';
   const wave = tone.color;
   const ring = tone.ring;
   // Texto sobre a cor cheia é escuro (handoff, "Cor"): o branco sobre coral
@@ -62,7 +65,7 @@ export default function CoachInsightButton({ insights = [], alerts = [], onClick
       {/* O icone era branco sobre o ciano da Carol: 1,81:1 para um objeto
           grafico (precisa de 3:1). A tinta do tom da 8,9:1. */}
       {Icon ? <Icon className="relative w-6 h-6" style={{ color: 'var(--coach-ink)' }} /> : <CoachAvatar size={48} className="relative" />}
-      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold" style={{ background: wave, color: waveInk, border: '2px solid #fff' }}>
+      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold" data-testid="coach-insight-count" style={v2 ? { background: 'var(--v2-panel)', color: 'var(--v2-ink)', border: '2px solid var(--v2-bg)' } : { background: wave, color: waveInk, border: '2px solid #fff' }}>
         {total}
       </span>
       <style>{`@keyframes coach-pulse-ring { 0% { box-shadow: 0 0 0 0 ${ring}; } 70% { box-shadow: 0 0 0 10px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }`}</style>

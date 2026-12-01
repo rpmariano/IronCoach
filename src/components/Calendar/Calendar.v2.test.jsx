@@ -104,3 +104,19 @@ describe('Calendário — Design v2', () => {
     expect(screen.getAllByRole('group').length).toBeGreaterThan(0);
   });
 });
+
+/* 3.ª crítica do Design v2 (P2): a prova e a corrida distinguem-se também pela forma. */
+describe('Calendário v2 — a forma das marcas', () => {
+  it('a prova é um losango e a corrida um ponto cheio, no dia e na legenda dos filtros', () => {
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const prova = screen.getByTestId(`calendar-day-${PROVA.date}`).querySelector('[data-mark="prova"]');
+    expect(prova).toHaveClass('v2-cal-mark', 'is-prova');
+    const corrida = screen.getByTestId(`calendar-day-${iso(HOJE)}`).querySelector('[data-mark="corrida"]');
+    expect(corrida).toHaveClass('v2-cal-mark', 'is-corrida');
+    expect(corrida).not.toHaveClass('is-prova');
+    expect(screen.getByTestId('calendar-filter-prova').querySelector('[data-mark="prova"]')).toHaveClass('is-prova');
+    expect(screen.getByTestId('calendar-filter-corrida').querySelector('[data-mark="corrida"]')).toHaveClass('v2-cal-mark');
+  });
+});
+

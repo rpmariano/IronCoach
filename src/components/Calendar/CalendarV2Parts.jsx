@@ -64,9 +64,10 @@ export function CalendarMonthV2({
             >
               <span className="v2-cal-n v2-num">{date.getDate()}</span>
               <span className="v2-cal-dots" aria-hidden="true">
-                {isRace && <i style={{ background: 'var(--race)' }} />}
+                {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango, o resto pontos cheios. */}
+                {isRace && <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: 'var(--race)' }} />}
                 {marks.map((m) => (
-                  <i key={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
+                  <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
                 ))}
               </span>
             </button>
@@ -79,7 +80,7 @@ export function CalendarMonthV2({
         <button type="button" aria-pressed={filter.type === CALENDAR_ALL} onClick={() => onChooseType(CALENDAR_ALL)} data-testid="calendar-filter-todos" className="v2-cal-chip">Tudo</button>
         {CALENDAR_RECORD_TYPES.map((t) => (
           <button key={t.key} type="button" aria-pressed={filter.type === t.key} onClick={() => onChooseType(t.key)} data-testid={`calendar-filter-${t.key}`} className="v2-cal-chip">
-            <i className="v2-dot" style={{ background: TYPE_COLOR[t.key] || t.color }} aria-hidden="true" />
+            <i className={`v2-cal-mark is-${t.key}`} data-mark={t.key} style={{ background: TYPE_COLOR[t.key] || t.color }} aria-hidden="true" />
             {t.label}
           </button>
         ))}

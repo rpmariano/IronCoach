@@ -892,7 +892,10 @@ export default function Perfil() {
           
           <div className={CARD}>
             <p className="text-[11px] text-[var(--text-3)] mb-3">Sessão iniciada como <b className="text-[var(--text-3)]">{session?.user?.email}</b></p>
-            <button onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className="w-full min-h-[44px] border border-[var(--tint-danger-bd)] text-[var(--danger)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 hover:bg-[var(--tint-danger-bg)] transition disabled:opacity-60">
+            {/* No v2 (3.ª crítica, P2): uma ação secundária, neutra; o vermelho é do que apaga. */}
+            <button onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} data-testid="perfil-sign-out" className={v2
+              ? 'w-full min-h-[44px] border border-[var(--border-glass)] text-[var(--text-1)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 transition disabled:opacity-60'
+              : 'w-full min-h-[44px] border border-[var(--tint-danger-bd)] text-[var(--danger)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 hover:bg-[var(--tint-danger-bg)] transition disabled:opacity-60'}>
               <LogOut size={14} /> {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
             </button>
           </div>

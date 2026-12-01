@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { setDesignV2 } from '../../utils/designV2';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /* Ginásio por períodos de calendário (evolução 2026-10-04, fase 5): G1–G7 e D5.
@@ -498,3 +499,17 @@ describe('abrir no mês anterior só depois de os treinos chegarem (revisão 202
     expect(usePeriodStore.getState().tabs.ginasio.offset).toBe(-1);
   });
 });
+
+/* 3.ª crítica do Design v2 (P2): sem gradientes no v2 — a cor lisa; na v1, o gradiente de sempre. */
+describe('As barras · cor lisa no v2', () => {
+  const fakeCtx = { chart: { ctx: { createLinearGradient: () => ({ addColorStop() {} }) }, chartArea: { left: 0, right: 100, top: 0, bottom: 100 } } };
+  it('v2: a cor do ginásio lisa; v1: o gradiente', () => {
+    act(() => setDesignV2(true));
+    monta({ sessions: SETEMBRO });
+    const fill = h.barProps.at(-1).data.datasets[0].backgroundColor;
+    expect(fill(fakeCtx)).toBe('rgba(158, 195, 210, 0.9)');
+    act(() => setDesignV2(false));
+    expect(typeof fill(fakeCtx)).toBe('object');
+  });
+});
+
