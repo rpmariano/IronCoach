@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 
 /* A Evolução no Design v2 (fase 2): um só nível de separadores, o período num seletor compacto, o
    número herói, a Carol numa linha sem siglas e o «Carol explica» de cada bloco. Desligado, o
@@ -26,6 +26,13 @@ const { plainVerdict } = await import('./DashboardV2');
 const { useAppStore } = await import('../../store');
 const { usePeriodStore } = await import('../../store/periodStore');
 const { setDesignV2 } = await import('../../utils/designV2');
+
+/* O relógio parado a meio de um mês (2026-12-01): os dias «de ontem» e «há N dias» caíam no mês
+   anterior no dia 1 e o mês à vista ficava sem eles. Parado antes de se calcularem as datas do
+   ficheiro; volta ao normal no fim. */
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date(2026, 10, 18, 12, 0, 0));
+afterAll(() => vi.useRealTimers());
 
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const RUNS = [3, 6, 10, 14, 20, 27, 34, 41].map((n, i) => ({

@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { format, addMonths } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
@@ -40,6 +40,13 @@ vi.mock('../../lib/supabase', () => ({
     },
   },
 }));
+
+/* O relógio parado a meio de um mês (2026-12-01): os dias «de ontem» e «há N dias» caíam no mês
+   anterior no dia 1 e o mês à vista ficava sem eles. Parado antes de se calcularem as datas do
+   ficheiro; volta ao normal no fim. */
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date(2026, 10, 18, 12, 0, 0));
+afterAll(() => vi.useRealTimers());
 
 const HOJE = new Date();
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

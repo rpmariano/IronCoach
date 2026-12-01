@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+/* As horas aqui são todas fixas (at(…)), nada depende do relógio. Mas há testes que percorrem dias
+   inteiros de 10 em 10 minutos para vários horários de partida: sozinhos ~0,5 s, sob a carga da suite
+   completa (o pre-push) passavam os 5 s por omissão (2026-12-01). 30 s aqui, só neste ficheiro. */
+vi.setConfig({ testTimeout: 30000 });
 import { computeRaceEve } from '@formulas/raceEve.ts';
 import { expectCarolVoice } from '../../test/carolVoice';
 import { eventoDaVida } from '../../utils/carolVida';
