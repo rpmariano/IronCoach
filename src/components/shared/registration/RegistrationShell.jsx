@@ -28,6 +28,9 @@ export default function RegistrationShell({
   // e os testes procuram o bloco dos campos pelo id.
   cardClassName = '', actionBarClassName = '', bodyTestId = undefined,
   bare = false, overlays = null, containerClassName = 'space-y-4 fade-in',
+  // Opcionais, só quem os pede (a Corrida no v2, 3.ª crítica): o cabeçalho fixo com o scroll, e o
+  // que falta para gravar — com ele, o aviso de saída não oferece «Gravar e sair».
+  stickyHeader = false, leaveMissing = null,
 }) {
   return (
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
@@ -37,7 +40,7 @@ export default function RegistrationShell({
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
       <div className={cardClassName || undefined}>
-        <div className="flex items-center justify-between gap-2 mb-3 px-1">
+        <div className={`flex items-center justify-between gap-2 mb-3 px-1${stickyHeader ? ' reg-head-sticky' : ''}`} data-testid={stickyHeader ? 'reg-head-sticky' : undefined}>
           <div className="flex items-center gap-2.5 min-w-0">
             {Icon && (
               <span
@@ -78,6 +81,7 @@ export default function RegistrationShell({
         onSaveAndLeave={onSaveAndLeave}
         onDiscardAndLeave={exit.close}
         onCancel={exit.cancelLeave}
+        missing={leaveMissing}
       />
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} onDone={confirmation.done} />}

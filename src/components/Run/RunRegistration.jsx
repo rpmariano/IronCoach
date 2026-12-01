@@ -485,6 +485,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /* Design v2 (P2a): o print primeiro e sozinho no ecrã; o formulário inteiro só com «Preencher à
      mão» (ou um rascunho reaberto, ou o «Escrever à mão» do aviso das métricas em falta). */
   const [manualOpenV2, setManualOpenV2] = useState(false);
+  // O passo 5 no v2: null = segue os dados (aberto se houver); depois, o que o atleta escolheu.
+  const [step5OpenV2, setStep5OpenV2] = useState(null);
   // O tipo e a data que o atleta escolheu à mão não se trocam pelo que a leitura trouxer.
   const typeTouchedRef = useRef(false);
   const dateTouchedRef = useRef(false);
@@ -2581,6 +2583,20 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /* Design v2 (2.ª crítica): no passo do print, sem imagem nenhuma não há o que analisar; o caminho
      sem print é «Preencher à mão». Antes, «Analisar» gravava uma corrida vazia. */
   const shotWithoutPhotoV2 = v2Stage === 'shot' && !runPhotos.length;
+  /* Design v2 (3.ª crítica): sem imagem nenhuma (e fora da prova), o botão é «Guardar corrida» e grava
+     pelos campos (handleSaveCorrida, com o mesmo guard da distância e do tempo). No passo do print,
+     abre o formulário para se ver o que falta. Com print, «Analisar corrida»; na prova, como era. */
+  const saveManualV2 = v2 && !runIdToEdit && !isRaceMode && !runPhotos.length;
+  const handleSaveManualV2 = () => {
+    if (isSubmitting || analyzingRun || reading) return;
+    if (v2Stage === 'shot') setManualOpenV2(true);
+    handleSaveCorrida();
+  };
+  /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
+     não ia dar; diz-se o que falta. Com print, gravar é a leitura, e pode trazer o que falta. */
+  const leaveMissingV2 = saveManualV2
+    ? (!runName.trim() ? 'Para gravar, falta o nome da corrida.' : missingCoreV2())
+    : null;
   // As etiquetas do v2 (unidades por extenso, vírgula decimal); com o v2 desligado, as de sempre.
   const lbl = (v1Text, v2Text) => (v2 ? v2Text : v1Text);
 
@@ -2598,6 +2614,13 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     />
   ) : needsRead ? (
     <AwaitingReadAction label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'} />
+  ) : saveManualV2 ? (
+    <CoachAnalyzeButton
+      onClick={handleSaveManualV2}
+      disabled={isSubmitting || analyzingRun || reading}
+      busy={isSubmitting}
+      label="Guardar corrida"
+    />
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
     // No modo prova o botão nomeia o que está mesmo a acontecer.
@@ -2682,7 +2705,26 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /* `spaced`: no modo prova os campos empilham-se num só cartão e a margem
      separa-os; no treino cada passo é um RegistrationSection, que já põe o
      espaço entre os filhos (gap) — aí a margem só o duplicava. */
-  const renderEffortField = (spaced = true) => (
+  const renderEffortField = (spaced = true) => (v2 ? (
+    /* Design v2 (3.ª crítica): duas linhas de 5, cada botão com 44×44 px no mínimo (eram dez numa
+       linha, 25,5 px de largura a 375 px); o grupo tem nome e cada botão diz se está escolhido. */
+    <div className={spaced ? 'mb-4' : undefined}>
+      <p id="rr-esforco-t" className="text-[11px] text-[var(--text-3)] mb-1.5">Esforço (1 a 10, opcional)</p>
+      <div role="group" aria-labelledby="rr-esforco-t" className="v2-runreg-effort" data-testid="v2-runreg-effort">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-pressed={runEffortRpe === i + 1}
+            onClick={() => { setRunEffortRpe(runEffortRpe === i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
+            className={`rounded-lg flex items-center justify-center text-[14px] font-bold transition-colors border ${runEffortRpe === i + 1 ? rpeActiveClass : 'bg-[var(--surface-glass)] border-[var(--border-glass)] text-[var(--text-3)]'}`}
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className={spaced ? 'mb-4' : undefined}>
       <label className="text-[11px] text-[var(--text-3)] mb-1.5 block">{lbl('Nível de esforço (RPE, opcional)', 'Esforço (1 a 10, opcional)')}</label>
       <div className="flex gap-1.5">
@@ -2700,7 +2742,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         ))}
       </div>
     </div>
-  );
+  ));
 
   /* Sapatilhas usadas — alimenta o acumulado de km do armário
      (Perfil → Equipamento). Só aparece se houver pares ativos: sem
@@ -2889,6 +2931,35 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         )}
         {isRaceMode && timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
       </section>
+    );
+  };
+
+  /* Design v2 (3.ª crítica): o passo 5 do registo à mão começa fechado, com a contagem do que já
+     está preenchido; abre sozinho se houver valores (lidos do print, ou guardados a editar). Depois,
+     abre e fecha como o atleta quiser. */
+  const step5FilledV2 = [
+    elevationGain, elevationLoss, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate, maxPace,
+    aerobicThreshold, anaerobicThreshold, groundContactTime, verticalOscillation, flightTime, legStiffness,
+    asymmetryPct, sweatLossMl, totalSteps,
+  ].filter((v) => !isBlankValue(v)).length
+    + (hrZones || []).filter((z) => !isBlankValue(z?.zone) || !isBlankValue(z?.minutes)).length;
+  const renderStep5MoreV2 = (children) => {
+    const open = step5OpenV2 ?? step5FilledV2 > 0;
+    return (
+      <details
+        className="v2-runreg-more"
+        data-testid="v2-reg-step5"
+        open={open}
+        onToggle={(e) => setStep5OpenV2(e.currentTarget.open)}
+      >
+        <summary>
+          <span>
+            Mais dados (frequência cardíaca, cadência, desnível…)
+            {step5FilledV2 > 0 && <span className="v2-runreg-more-n">{` · ${step5FilledV2} ${step5FilledV2 === 1 ? 'preenchido' : 'preenchidos'}`}</span>}
+          </span>
+        </summary>
+        <div className="v2-runreg-more-in">{children}</div>
+      </details>
     );
   };
 
@@ -3415,8 +3486,17 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           </RegistrationSection>
 
           <RegistrationSection step={5} title="Fisiologia e relógio" optional>
-            {renderWatchMetrics(false)}
-            {renderHrZones(false)}
+            {v2 ? renderStep5MoreV2(
+              <>
+                {renderWatchMetrics(false)}
+                {renderHrZones(false)}
+              </>,
+            ) : (
+              <>
+                {renderWatchMetrics(false)}
+                {renderHrZones(false)}
+              </>
+            )}
           </RegistrationSection>
 
           {renderCarolIntervention()}
@@ -3941,6 +4021,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       icon={SneakerIcon}
       title={runIdToEdit ? 'Editar Corrida' : 'Nova Corrida'}
       exit={exit}
+      stickyHeader={v2 && !isRaceMode}
+      leaveMissing={leaveMissingV2}
       status={renderAnalysisStates()}
       busy={showAnalysis}
       onSaveAndLeave={runIdToEdit ? () => handleSaveCorrida() : () => {

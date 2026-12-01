@@ -1,0 +1,179 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { useAppStore } from '../../store';
+import RunRegistration from './RunRegistration';
+import { setDesignV2 } from '../../utils/designV2';
+import { todayISO } from '../../lib/utils';
+
+/* 3.ª crítica do Design v2 (2026-11-30), P1: o registo de corrida à mão. O passo 5 fechado, o
+   esforço em duas linhas de 5 com 44 px, o cabeçalho fixo, «Guardar corrida» sem imagem e o aviso
+   de saída sem «Gravar e sair» quando falta o essencial. A v1 não muda. Mocks do critica2. */
+vi.setConfig({ testTimeout: 15000 });
+
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
+
+const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: () => ({
+      insert: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
+      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+      delete: () => ({ eq: () => ({ eq: () => Promise.resolve({ error: null }) }) }),
+    }),
+    storage: {
+      from: () => ({
+        upload: (path) => Promise.resolve({ data: { path }, error: null }),
+        createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
+        createSignedUrls: (paths) => Promise.resolve({ data: paths.map((p) => ({ signedUrl: `https://signed/${p}` })), error: null }),
+        remove: () => Promise.resolve({ data: null, error: null }),
+      }),
+    },
+  },
+  invokeEdgeFunctionWithTimeout: (...args) => mocks.invoke(...args),
+}));
+vi.mock('../../lib/image', () => ({
+  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+}));
+
+const PROFILE = { id: 'user-1' };
+const CSS = readFileSync(resolve(__dirname, '../../styles/v2-runreg.css'), 'utf8');
+const rule = (sel) => {
+  const i = CSS.indexOf(`${sel} {`);
+  return i < 0 ? '' : CSS.slice(i, CSS.indexOf('}', i));
+};
+const aMao = () => {
+  render(<RunRegistration onClose={vi.fn()} />);
+  fireEvent.click(screen.getByTestId('v2-reg-manual'));
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mocks.invoke.mockReset();
+  useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], shoes: [], runRacePrefill: null });
+});
+afterEach(() => act(() => setDesignV2(false)));
+
+describe('O registo à mão · Design v2', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+
+  it('o passo 5 começa fechado: «Mais dados», sem contagem; abre ao tocar', () => {
+    aMao();
+    const passo5 = screen.getByTestId('v2-reg-step5');
+    expect(passo5.tagName).toBe('DETAILS');
+    expect(passo5).not.toHaveAttribute('open');
+    const resumo = passo5.querySelector('summary');
+    expect(resumo).toHaveTextContent('Mais dados (frequência cardíaca, cadência, desnível…)');
+    expect(resumo).not.toHaveTextContent('preenchido');
+    // Os campos continuam lá (os mesmos ids), só fechados.
+    expect(within(passo5).getByLabelText('Frequência cardíaca média (batimentos por minuto)')).toBeInTheDocument();
+    fireEvent.click(resumo);
+    expect(passo5).toHaveAttribute('open');
+  });
+
+  it('a editar uma corrida com dados guardados: o passo 5 abre sozinho, com a contagem', async () => {
+    const antiga = {
+      id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700,
+      details: { avg_heart_rate_bpm: 152, cadence_spm: 170 }, photo_paths: [],
+    };
+    useAppStore.setState({ runs: [antiga] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-old" />);
+    const passo5 = await screen.findByTestId('v2-reg-step5');
+    await waitFor(() => expect(passo5).toHaveAttribute('open'));
+    expect(passo5.querySelector('summary')).toHaveTextContent('· 2 preenchidos');
+  });
+
+  it('escrever um dado no passo 5 conta-o no resumo', () => {
+    aMao();
+    const passo5 = screen.getByTestId('v2-reg-step5');
+    fireEvent.change(within(passo5).getByLabelText('Calorias (quilocalorias)'), { target: { value: '450' } });
+    expect(passo5.querySelector('summary')).toHaveTextContent('· 1 preenchido');
+  });
+
+  it('o esforço: duas linhas de 5, cada botão com 44×44 px; o grupo tem nome e cada botão diz se está escolhido', () => {
+    aMao();
+    const grupo = screen.getByRole('group', { name: 'Esforço (1 a 10, opcional)' });
+    const botoes = within(grupo).getAllByRole('button');
+    expect(botoes).toHaveLength(10);
+    expect(grupo).toHaveClass('v2-runreg-effort');
+    expect(rule('.v2-runreg-effort')).toMatch(/grid-template-columns: repeat\(5, minmax\(44px, 1fr\)\)/);
+    expect(rule('.v2-runreg-effort > button')).toMatch(/min-width: 44px/);
+    expect(rule('.v2-runreg-effort > button')).toMatch(/min-height: 44px/);
+    expect(botoes[6]).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(botoes[6]);
+    expect(botoes[6]).toHaveAttribute('aria-pressed', 'true');
+    expect(botoes[0]).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('o cabeçalho (o título e o X) fica fixo com o scroll, por baixo do cabeçalho da app', () => {
+    aMao();
+    const cab = screen.getByTestId('reg-head-sticky');
+    expect(cab).toHaveClass('reg-head-sticky');
+    expect(within(cab).getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
+    expect(within(cab).getByRole('heading', { name: 'Nova corrida' })).toBeInTheDocument();
+    expect(rule('.reg-head-sticky')).toMatch(/position: sticky; top: var\(--header-h/);
+    // O <main> e o <body> (overflow-y: auto, mas quem rola é a raiz) deixam o overflow enquanto ele está no ecrã.
+    expect(CSS).toMatch(/html\.design-v2 body:has\(\.reg-head-sticky\),\s*html\.design-v2 main:has\(\.reg-head-sticky\) \{ overflow: visible; \}/);
+  });
+
+  it('sem imagem, «Guardar corrida» grava pelos campos (o caminho manual)', async () => {
+    mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-m', name: 'Corrida de Hoje', distance_km: 8, duration_seconds: 2700, details: {} } }, error: null });
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    const guardar = screen.getByRole('button', { name: /Guardar corrida/ });
+    expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
+    fireEvent.click(guardar);
+    // Passa o guard: segue para a gravação pelos campos (ou para a folha das métricas opcionais).
+    await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
+    if (mocks.invoke.mock.calls.length) {
+      const [fn, opts] = mocks.invoke.mock.calls[0];
+      expect(fn).toBe('analyze-run');
+      expect(opts.body.mode).toBe('manual');
+    }
+    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+  });
+
+  it('o aviso de saída com campos em falta: diz o que falta, sem «Gravar e sair»; «Sair sem gravar» e «Continuar»', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    const aviso = await screen.findByTestId('unsaved-missing');
+    expect(aviso).toHaveTextContent('Para gravar, falta o tempo.');
+    expect(screen.queryByRole('button', { name: 'Gravar e sair' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sair sem gravar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+  });
+
+  it('o aviso de saída com tudo o que é preciso: «Gravar e sair» como antes', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(screen.queryByTestId('unsaved-missing')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
+
+describe('O registo à mão · v1 igual', () => {
+  beforeEach(() => act(() => setDesignV2(false)));
+
+  it('sem «Mais dados», sem o grupo do esforço novo, sem cabeçalho fixo; «Analisar corrida»; o aviso de sempre', async () => {
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(screen.queryByTestId('v2-reg-step5')).toBeNull();
+    expect(screen.queryByTestId('v2-runreg-effort')).toBeNull();
+    expect(screen.queryByRole('group', { name: /Esforço/ })).toBeNull();
+    expect(screen.queryByTestId('reg-head-sticky')).toBeNull();
+    expect(document.querySelector('[aria-pressed]')).toBeNull();
+    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(screen.queryByTestId('unsaved-missing')).toBeNull();
+  });
+});

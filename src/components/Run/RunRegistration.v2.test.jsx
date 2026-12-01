@@ -165,7 +165,7 @@ describe('RunRegistration · Design v2', () => {
     expect(screen.getByText('Como te sentiste')).toBeInTheDocument();
     expect(screen.getByText('Parciais e estrutura')).toBeInTheDocument();
     expect(screen.getByText('Fisiologia e relógio')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
   });
 });
 

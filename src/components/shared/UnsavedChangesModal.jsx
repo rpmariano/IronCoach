@@ -11,6 +11,9 @@ export function UnsavedChangesModal({
   onCancel,
   title = "Tens alterações por gravar",
   message = "Se saíres agora, as alterações que fizeste não ficam guardadas.",
+  // O que falta para gravar (ex.: «Para gravar, falta o tempo.»). Com ele não há «Gravar e sair»:
+  // gravar não ia dar; diz-se o que falta, e fica «Sair sem gravar» e «Continuar».
+  missing = null,
 }) {
   return (
     <PremiumModal
@@ -25,9 +28,11 @@ export function UnsavedChangesModal({
       <div className="p-6">
         <p className="text-[13px] text-[var(--text-3)] mb-6 leading-relaxed">
           {message}
+          {missing && <span className="block mt-2 text-[var(--text-2)]" data-testid="unsaved-missing">{missing}</span>}
         </p>
 
         <div className="space-y-3">
+          {!missing && (
           <Button
             type="button"
             variant="primary"
@@ -38,6 +43,7 @@ export function UnsavedChangesModal({
           >
             {isSaving ? 'A guardar…' : 'Gravar e sair'}
           </Button>
+          )}
 
           <Button
             type="button"
@@ -56,7 +62,7 @@ export function UnsavedChangesModal({
             disabled={isSaving}
             className="w-full"
           >
-            Cancelar
+            {missing ? 'Continuar' : 'Cancelar'}
           </Button>
         </div>
       </div>

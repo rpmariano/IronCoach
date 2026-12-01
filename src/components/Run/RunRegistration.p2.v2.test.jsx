@@ -97,7 +97,8 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     expect(screen.getByLabelText('Data da corrida')).toBeInTheDocument();
     expect(screen.getByText('Como te sentiste')).toBeInTheDocument();
     expect(screen.getByText('Fisiologia e relógio')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
+    // Sem imagem, o botão grava pelos campos (3.ª crítica).
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
   });
 
   it('depois da leitura: distância, tempo e ritmo em grande; tipo, data e hora; o resto fechado com a contagem', async () => {

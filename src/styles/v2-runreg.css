@@ -63,6 +63,24 @@ html.design-v2 .v2-runreg-go button:focus-visible { outline: 2px solid var(--rac
 .v2-runreg-more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .v2-runreg-more > summary:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: var(--v2-radius); }
 .v2-runreg-more-in { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.v2-runreg-more-n { color: var(--v2-ink2); font-weight: 400; }
+
+/* O esforço (3.ª crítica): duas linhas de 5, cada botão com 44×44 px no mínimo. */
+.v2-runreg-effort { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 8px; }
+.v2-runreg-effort > button { min-width: 44px; min-height: 44px; }
+
+/* O cabeçalho do registo (o título e o X) fica à vista com o scroll, por baixo do cabeçalho da app. */
+.reg-head-sticky {
+  position: sticky; top: var(--header-h, 0px); z-index: 20;
+  background: var(--bg-app); margin-left: -4px; margin-right: -4px; padding: 8px 5px;
+  /* A faixa entre o fim do cabeçalho da app e o --header-h (o padding do scroll) tapa-se com o fundo. */
+  box-shadow: 0 -12px 0 var(--bg-app);
+}
+/* O <main> e o <body> têm overflow-y: auto, mas quem rola é a raiz: com eles, o sticky ficava preso a
+   um contentor que nunca rola. Só enquanto este cabeçalho está no ecrã, deixam o overflow (o corte
+   horizontal fica no <html>, que o passa à janela). */
+html.design-v2 body:has(.reg-head-sticky),
+html.design-v2 main:has(.reg-head-sticky) { overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .v2-runreg-more > summary::after { transition: transform .15s ease; }
 }

@@ -55,16 +55,25 @@ describe('Registar sem print · Design v2', () => {
   });
   afterEach(() => act(() => setDesignV2(false)));
 
-  it('sem imagem, «Analisar corrida» fica desativado e diz porquê; com imagem, ativa', async () => {
+  it('sem imagem, o botão é «Guardar corrida» (grava pelos campos); com imagem, «Analisar corrida»', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
-    const analisar = screen.getByRole('button', { name: /Analisar corrida/ });
-    expect(analisar).toBeDisabled();
-    expect(analisar).toHaveAttribute('aria-describedby', 'v2-reg-shot-hint');
+    // 3.ª crítica: em vez de «Analisar corrida» desativado.
+    expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
     expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Para analisar, carrega o print do relógio. Sem print, preenche à mão.');
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
     expect(screen.queryByTestId('v2-reg-shot-hint')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
+  });
+
+  it('«Guardar corrida» no passo do print, sem nada escrito: abre o formulário e diz o que falta', async () => {
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    expect((await screen.findAllByText('Para gravar, faltam a distância e o tempo.')).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Distância (km)')).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it('na prova, «Registar a prova» também fica desativado sem imagem', () => {
@@ -76,7 +85,7 @@ describe('Registar sem print · Design v2', () => {
   it('à mão, sem distância nem tempo, não grava e diz o que falta', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     expect((await screen.findAllByText('Para gravar, faltam a distância e o tempo.')).length).toBeGreaterThan(0);
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
@@ -86,7 +95,7 @@ describe('Registar sem print · Design v2', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     fireEvent.change(screen.getByLabelText(/Distância/), { target: { value: '8' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     expect((await screen.findAllByText('Para gravar, falta o tempo.')).length).toBeGreaterThan(0);
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
@@ -172,7 +181,7 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     fireEvent.change(document.getElementById('rr-tipo-de-treino'), { target: { value: 'intervalos' } });
     fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '40:00' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     // Passa o guard: segue para a gravação (ou para a folha das métricas opcionais, como sempre).
     await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
     expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
