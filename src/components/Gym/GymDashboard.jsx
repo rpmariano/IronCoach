@@ -3,6 +3,7 @@ import { useAppStore, sliceReady } from '../../store';
 import { useShallow } from 'zustand/react/shallow';
 import { Dumbbell } from 'lucide-react';
 import { Bar } from 'react-chartjs-2';
+import { isDesignV2 } from '../../utils/designV2';
 import '../../lib/chartSetup';
 import { GINASIO } from '../BI/TimeFilterBar';
 import VolumeLoadChart from '../BI/VolumeLoadChart';
@@ -83,6 +84,8 @@ export default function GymDashboard() {
       // Ardósia do ginásio (--gym #9ec3d2), em tinta; o âmbar é da prova.
       backgroundColor: (context) => {
         const { ctx, chartArea } = context.chart;
+        // No v2, cor lisa (v2.css: «sem gradientes»; 3.ª crítica, P2).
+        if (isDesignV2()) return 'rgba(158, 195, 210, 0.9)';
         if (!chartArea) return 'rgba(158, 195, 210, 0.7)';
         const gradient = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
         gradient.addColorStop(0, 'rgba(158, 195, 210, 0.25)');

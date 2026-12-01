@@ -15,7 +15,9 @@
   overflow-wrap: anywhere;
 }
 .v2-chat-msg.is-her { background: var(--v2-panel, #152031); color: var(--v2-ink, #eef3f8); }
-.v2-chat-msg.is-me { background: var(--coach); color: var(--coach-ink); font-weight: 500; }
+/* 3.ª crítica (P2, a cor com significado): a bolha do atleta é neutra, um passo acima do painel da
+   Carol; o ciano fica só para ela (o nome, a aba, as ações). */
+.v2-chat-msg.is-me { background: var(--v2-rule); color: var(--v2-ink); font-weight: 500; }
 .v2-chat-msg.is-her :where(p, li) { color: inherit; }
 
 /* O nome dela, uma vez por grupo. */

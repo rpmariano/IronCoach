@@ -83,6 +83,8 @@ const corridas = (n) => `${n} ${plural(n, 'corrida', 'corridas')}`;
 const GRADIENT = (context) => {
   const { ctx, chartArea } = context.chart;
   const rgb = runRgb();
+  // No v2, cor lisa (v2.css: «sem gradientes»; 3.ª crítica, P2).
+  if (isDesignV2()) return `rgba(${rgb}, 0.9)`;
   if (!chartArea) return `rgba(${rgb}, 0.6)`;
   const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
   gradient.addColorStop(0, `rgba(${rgb}, 0.25)`);

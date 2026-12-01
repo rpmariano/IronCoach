@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { setDesignV2 } from '../../utils/designV2';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { computeBestPace } from '@formulas/bestPace.ts';
 
@@ -927,3 +928,18 @@ describe('advanced_charts (v1 lite)', () => {
     expect(screen.getAllByText('Carga aguda : crónica').length).toBeGreaterThan(0);
   });
 });
+
+/* 3.ª crítica do Design v2 (P2): sem gradientes no v2 — a cor lisa; na v1, o gradiente de sempre. */
+describe('As barras · cor lisa no v2', () => {
+  const fakeCtx = { chart: { ctx: { createLinearGradient: () => ({ addColorStop() {} }) }, chartArea: { left: 0, right: 100, top: 0, bottom: 100 } } };
+  it('v2: a cor da corrida lisa; v1: o gradiente', () => {
+    act(() => setDesignV2(true));
+    monta({ runs: [corrida({ date: '2026-10-02', distance_km: 7 })], kind: 'mes' });
+    const fill = h.barProps.at(-1).data.datasets[0].backgroundColor;
+    expect(typeof fill(fakeCtx)).toBe('string');
+    expect(fill(fakeCtx)).toMatch(/^rgba\(.*, 0\.9\)$/);
+    act(() => setDesignV2(false));
+    expect(typeof fill(fakeCtx)).toBe('object');
+  });
+});
+
