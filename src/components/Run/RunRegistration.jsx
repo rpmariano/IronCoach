@@ -222,6 +222,8 @@ const STEP5_FOCUS_IDS = {
   sweat_loss_ml: 'rr-perda-transpiracao-ml',
   biomechanics: 'rr-contacto-solo-ms',
   thresholds: 'rr-fc-limiar-aerobio-bpm',
+  // O título do grupo das zonas: o foco vai para o primeiro controlo dele («Adicionar zona»).
+  hr_zones: 'rr-zonas-titulo',
 };
 
 /** Um rascunho com a corrida gravada mas sem a fotografia das métricas: nunca bate com nada. */
@@ -4076,7 +4078,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           if (passo5) {
             setStep5OpenV2(true);
             setTimeout(() => {
-              const el = document.getElementById(passo5);
+              const alvo = document.getElementById(passo5);
+              // Um título não leva o foco: vai para o primeiro campo ou botão do grupo dele.
+              const el = alvo && !alvo.matches('input, select, textarea, button')
+                ? (alvo.closest('[role="group"]')?.querySelector('input, select, textarea, button') || alvo)
+                : alvo;
               el?.scrollIntoView?.({ block: 'center' });
               el?.focus?.();
             }, 0);

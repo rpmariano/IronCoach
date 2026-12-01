@@ -138,6 +138,26 @@ describe('O registo à mão · Design v2', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('rr-fc-media-bpm')));
   });
 
+  it('«Preencher à mão» com só as zonas de frequência cardíaca em falta: abre o passo 5 e o foco vai para o grupo das zonas', async () => {
+    const tudo = { avg_heart_rate_bpm: 150, cadence_spm: 170, elevation_gain_m: 50, sweat_loss_ml: 500, ground_contact_time_ms: 240, aerobic_threshold_bpm: 150, splits: [{ distance_km: 1, time_seconds: 300 }] };
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
+      .mockResolvedValueOnce({ data: { run: { id: 'run-z', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: tudo, photo_paths: ['user-1/a.jpg'] } }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    await screen.findByTestId('v2-reg-confirm');
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
+    fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
+    const passo5 = await screen.findByTestId('v2-reg-step5');
+    await waitFor(() => expect(passo5).toHaveAttribute('open'));
+    const zonas = screen.getByRole('group', { name: /Zonas de frequência cardíaca/ });
+    await waitFor(() => expect(zonas.contains(document.activeElement)).toBe(true));
+  });
+
   it('sem imagem, «Guardar corrida» grava pelos campos (o caminho manual)', async () => {
     mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-m', name: 'Corrida de Hoje', distance_km: 8, duration_seconds: 2700, details: {} } }, error: null });
     aMao();

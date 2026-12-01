@@ -100,6 +100,26 @@ describe('o aviso fixo no topo', () => {
     await waitFor(() => expect(screen.queryByTestId('account-deletion-banner')).toBeNull());
   });
 
+  it('a altura do aviso volta a medir-se quando muda de tamanho (ResizeObserver); sai com ele', () => {
+    const obs = [];
+    const RO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; obs.push(this); } observe() {} disconnect() { this.off = true; } };
+    try {
+      useAppStore.setState({ profile: { id: 'u1', deletion_requested_at: '2026-11-30T10:00:00' } });
+      const { unmount } = withToast(<AccountDeletionBanner />);
+      const el = screen.getByTestId('account-deletion-banner');
+      expect(obs).toHaveLength(1);
+      Object.defineProperty(el, 'offsetHeight', { configurable: true, value: 88 });
+      act(() => obs[0].cb());
+      expect(document.documentElement.style.getPropertyValue('--deletion-banner-h')).toBe('88px');
+      unmount();
+      expect(obs[0].off).toBe(true);
+      expect(document.documentElement.style.getPropertyValue('--deletion-banner-h')).toBe('');
+    } finally {
+      globalThis.ResizeObserver = RO;
+    }
+  });
+
   it('um erro ao cancelar: o aviso claro, e o aviso do topo fica', async () => {
     useAppStore.setState({ profile: { id: 'u1', deletion_requested_at: '2026-11-30T10:00:00' } });
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'boom' } });

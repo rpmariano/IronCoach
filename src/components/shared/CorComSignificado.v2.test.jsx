@@ -51,24 +51,49 @@ afterEach(() => act(() => setDesignV2(false)));
 describe('O chat: a bolha do atleta neutra', () => {
   it('no v2 a bolha do atleta é um painel neutro com o texto --v2-ink; o ciano fica para a Carol', () => {
     const rule = css('v2-chat.css').match(/\.v2-chat-msg\.is-me \{[^}]*\}/)[0];
-    expect(rule).toMatch(/background: var\(--v2-rule\)/);
+    // Um passo acima do --v2-rule e com contorno (revisão do f8887e44: 1,4:1 contra o fundo era pouco).
+    expect(rule).toMatch(/background: color-mix\(in srgb, var\(--v2-ink\) 10%, var\(--v2-rule\)\)/);
+    expect(rule).toMatch(/border: 1px solid color-mix\(in srgb, var\(--v2-ink\) 28%, var\(--v2-rule\)\)/);
     expect(rule).toMatch(/color: var\(--v2-ink\)/);
     expect(rule).not.toMatch(/--coach/);
   });
 });
 
 describe('A aba da Carol', () => {
-  it('v2, com um aviso: o rosto dela (sem o «!»), o número neutro e sem o pulso laranja', () => {
+  it('v2, só leituras (info): o rosto dela, o número neutro, sem «!» e sem o pulso', () => {
     act(() => setDesignV2(true));
-    render(<CoachInsightButton alerts={[ALERTA]} insights={[]} onClick={() => {}} />);
+    render(<CoachInsightButton alerts={[]} insights={[{ id: 'i1', severity: 'info', title: 'x', message: 'y' }]} onClick={() => {}} />);
     const aba = screen.getByTestId('coach-insight-button');
-    expect(aba).toHaveAttribute('data-severity', 'warning');
+    expect(aba).toHaveAttribute('data-severity', 'info');
+    expect(aba).toHaveAccessibleName('1 leitura da Carol');
     expect(aba.style.animation).toBe('none');
     expect(aba.querySelector('img, [data-part]')).not.toBeNull();
     const n = screen.getByTestId('coach-insight-count');
     expect(n).toHaveTextContent('1');
     expect(n.getAttribute('style')).toMatch(/var\(--v2-panel\)/);
     expect(n.getAttribute('style')).not.toMatch(/--warn|--danger/);
+    expect(screen.queryByTestId('coach-insight-grave')).toBeNull();
+  });
+
+  it('v2, um aviso (warning): o rosto dela, o número a --warn com o «!» (não só a cor) e o nome diz a gravidade', () => {
+    act(() => setDesignV2(true));
+    render(<CoachInsightButton alerts={[ALERTA]} insights={[]} onClick={() => {}} />);
+    const aba = screen.getByTestId('coach-insight-button');
+    expect(aba).toHaveAccessibleName('A Carol tem um aviso importante');
+    expect(aba.querySelector('img, [data-part]')).not.toBeNull();
+    const n = screen.getByTestId('coach-insight-count');
+    expect(n).toHaveAttribute('data-grave', 'true');
+    expect(n.getAttribute('style')).toMatch(/var\(--warn\)/);
+    expect(screen.getByTestId('coach-insight-grave')).toHaveTextContent('!');
+    expect(n).toHaveTextContent('!1');
+  });
+
+  it('v2, um aviso crítico (RED-S) com leituras: --danger, o «!», e o nome diz o aviso e as leituras', () => {
+    act(() => setDesignV2(true));
+    render(<CoachInsightButton alerts={[{ ...ALERTA, severity: 'critical' }]} insights={[{ id: 'i1', severity: 'info', title: 'x', message: 'y' }]} onClick={() => {}} />);
+    expect(screen.getByTestId('coach-insight-button')).toHaveAccessibleName('A Carol tem um aviso importante, e tem 1 leitura');
+    expect(screen.getByTestId('coach-insight-count').getAttribute('style')).toMatch(/var\(--danger\)/);
+    expect(screen.getByTestId('coach-insight-grave')).toBeInTheDocument();
   });
 
   it('v1, com um aviso: o símbolo e a cor do aviso, como sempre', () => {
