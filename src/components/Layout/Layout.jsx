@@ -193,8 +193,8 @@ export default function Layout({ children }) {
      (navGuard), o caminho de sempre, que pergunta antes de sair. */
   const goRegister = (tab, mode) => {
     if (v2 && !useAppStore.getState().navGuard) {
-      useAppStore.setState({ runRegistrationReturn: null, editingRunId: null });
-      setOpenCreationMode(mode);
+      // Exclusivo (4.ª crítica, P1): a partir do hub, o hub sai e fica como regresso.
+      useAppStore.getState().openRegistrationV2(mode);
       return;
     }
     if (setActiveTab('calendario')) setOpenCreationMode(mode);

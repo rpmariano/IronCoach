@@ -540,6 +540,25 @@ export const useAppStore = create((set, get) => ({
       runRegistrationReturn: null,
     });
   },
+  /* Design v2 (4.ª crítica, P1): os modos de criação são exclusivos. O + abre o registo SEM deixar o
+     hub da prova montado por baixo (antes ficavam os dois: o editingRaceId não se limpava); o hub
+     guarda-se como regresso (runRegistrationReturn, o mesmo do openRaceRun, agora para todos os modos)
+     e fechar volta a ele. */
+  openRegistrationV2: (mode) => set((s) => ({
+    runRegistrationReturn: s.editingRaceId ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
+    editingRunId: null,
+    editingRaceId: null,
+    openCreationMode: mode,
+    // «Nova prova» remonta o formulário de raiz (o mesmo do setOpenCreationMode('race')).
+    ...(mode === 'race' ? { raceFormKey: s.raceFormKey + 1 } : {}),
+  })),
+  /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
+  closeCreationV2: (opts) => {
+    const ret = opts?.navigating ? null : get().runRegistrationReturn;
+    set(ret
+      ? { openCreationMode: ret.openCreationMode === 'run' ? null : ret.openCreationMode, editingRaceId: ret.editingRaceId, editingRunId: null, runRegistrationReturn: null }
+      : { openCreationMode: null, editingRaceId: null, editingRunId: null, runRegistrationReturn: null });
+  },
   /* Design v2: tocar no separador ativo volta à raiz dele (fecha o registo ou o hub por cima). */
   resetToTabRootV2: () => set({
     openCreationMode: null, editingRaceId: null, editingRunId: null, runRacePrefill: null, runRegistrationReturn: null,

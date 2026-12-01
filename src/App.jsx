@@ -1488,14 +1488,17 @@ export default function App() {
             </>
           )}
 
-          {(openCreationMode === 'race' || editingRaceId) && (
+          {/* No v2 os modos são exclusivos (4.ª crítica, P1): o hub (editingRaceId) só se desenha sem
+              outro registo aberto; fechar o registo volta a ele (closeCreationV2). */}
+          {(openCreationMode === 'race' || (editingRaceId && (!v2 || !openCreationMode))) && (
             <RunAgenda key={raceFormKey} onClose={() => {
+              if (v2) { useAppStore.getState().closeCreationV2(); return; }
               setOpenCreationMode(null);
               setEditingRaceId(null);
             }} />
           )}
-          {openCreationMode === 'meal' && <MealRegistration onClose={() => setOpenCreationMode(null)} />}
-          {openCreationMode === 'assessment' && <BodyRegistration onClose={() => setOpenCreationMode(null)} />}
+          {openCreationMode === 'meal' && <MealRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
+          {openCreationMode === 'assessment' && <BodyRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
           {/* `editingRunId` só vem do hub da prova, a reabrir um registo já
               gravado para lhe juntar as memórias (specs/prova-concluida.md
               §4); a criar, é null e isto é o "Nova corrida" de sempre. */}
@@ -1506,7 +1509,7 @@ export default function App() {
               onClose={(opts) => useAppStore.getState().closeRunRegistration(opts)}
             />
           )}
-          {openCreationMode === 'workout' && <GymRegistration onClose={() => setOpenCreationMode(null)} />}
+          {openCreationMode === 'workout' && <GymRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
           {/* O plano dia a dia entra pelo mesmo `openCreationMode` que os
               registos — é o que já faz dele um ecrã de topo (isCreatingOrEditing,
               acima) e dá ao "voltar" do telemóvel a saída certa, sem um

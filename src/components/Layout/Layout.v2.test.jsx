@@ -27,8 +27,9 @@ describe('Layout — o menu do «+» no v2', () => {
 
   it('ligado: uma folha com as linhas pela ordem pedida, e cada uma abre o seu registo', () => {
     act(() => setDesignV2(true));
-    const setOpenCreationMode = vi.fn();
-    useAppStore.setState({ setOpenCreationMode });
+    // No v2 o + abre pelo openRegistrationV2 (exclusivo com o hub, 4.ª crítica).
+    const openRegistrationV2 = vi.fn();
+    useAppStore.setState({ openRegistrationV2 });
     render(<Layout><div /></Layout>);
     fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
     const sheet = screen.getByTestId('fab-sheet-v2');
@@ -36,7 +37,7 @@ describe('Layout — o menu do «+» no v2', () => {
     const linhas = within(sheet).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Fechar').map((b) => b.textContent);
     expect(linhas.slice(0, 5)).toEqual(['Nova corrida', 'Registar refeição', 'Novo treino', 'Nova avaliação', 'Nova prova']);
     fireEvent.click(within(sheet).getByText('Nova corrida'));
-    expect(setOpenCreationMode).toHaveBeenCalledWith('run');
+    expect(openRegistrationV2).toHaveBeenCalledWith('run');
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
   });
 

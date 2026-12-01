@@ -235,3 +235,65 @@ describe('Revisão · o regresso velho limpa-se', () => {
     expect(useAppStore.getState().runRegistrationReturn).toBeNull();
   });
 });
+
+/* 4.ª crítica do Design v2 (2026-12-01), P1: o + dentro do hub empilhava o registo por baixo do hub.
+   Os modos de criação passam a ser exclusivos; o hub fica como regresso e fechar volta a ele. */
+describe('O + dentro do hub da prova · exclusivo', () => {
+  const abrir = (texto) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+    const folha = screen.queryByTestId('fab-sheet-v2');
+    fireEvent.click(folha ? within(folha).getByText(texto) : screen.getByText(texto));
+  };
+  const noHub = () => useAppStore.setState({ editingRaceId: 'race-9', openCreationMode: 'race' });
+
+  for (const [texto, modo] of [['Nova corrida', 'run'], ['Registar refeição', 'meal'], ['Novo treino', 'workout'], ['Nova avaliação', 'assessment']]) {
+    it(`v2: «${texto}» a partir do hub esconde o hub, e fechar volta a ele`, () => {
+      act(() => setDesignV2(true));
+      noHub();
+      render(<Layout><div /></Layout>);
+      abrir(texto);
+      let s = useAppStore.getState();
+      expect(s.openCreationMode).toBe(modo);
+      // Só um ecrã: o hub sai (o App só o desenha com editingRaceId e sem outro registo).
+      expect(s.editingRaceId).toBeNull();
+      expect(s.runRegistrationReturn).toEqual({ openCreationMode: 'race', editingRaceId: 'race-9' });
+      act(() => (modo === 'run' ? s.closeRunRegistration() : s.closeCreationV2()));
+      s = useAppStore.getState();
+      expect(s.editingRaceId).toBe('race-9');
+      expect(s.openCreationMode).toBe('race');
+      expect(s.runRegistrationReturn).toBeNull();
+    });
+  }
+
+  it('v2: «Nova prova» a partir do hub abre o formulário em branco; fechar volta ao hub', () => {
+    act(() => setDesignV2(true));
+    noHub();
+    const key = useAppStore.getState().raceFormKey;
+    render(<Layout><div /></Layout>);
+    abrir('Nova prova');
+    let s = useAppStore.getState();
+    expect(s.openCreationMode).toBe('race');
+    expect(s.editingRaceId).toBeNull();
+    expect(s.raceFormKey).toBe(key + 1);
+    act(() => s.closeCreationV2());
+    s = useAppStore.getState();
+    expect(s.editingRaceId).toBe('race-9');
+  });
+
+  it('v2: fora do hub, fechar um registo fecha tudo (sem regresso)', () => {
+    act(() => setDesignV2(true));
+    render(<Layout><div /></Layout>);
+    abrir('Registar refeição');
+    expect(useAppStore.getState().runRegistrationReturn).toBeNull();
+    act(() => useAppStore.getState().closeCreationV2());
+    const s = useAppStore.getState();
+    expect(s.openCreationMode).toBeNull();
+    expect(s.editingRaceId).toBeNull();
+  });
+
+  it('o App desenha o hub só sem outro registo aberto no v2; na v1 como sempre', () => {
+    const app = readFileSync(resolve(__dirname, '../../App.jsx'), 'utf8');
+    expect(app).toMatch(/\(openCreationMode === 'race' \|\| \(editingRaceId && \(!v2 \|\| !openCreationMode\)\)\)/);
+  });
+});
+
