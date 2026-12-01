@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 
 /* Apagar a conta com 14 dias para se arrepender (decisão do Rui, 2026-11-30): pedir, cancelar, o
@@ -88,6 +88,10 @@ describe('o aviso fixo no topo', () => {
   });
 
   it('com pedido: «A tua conta vai ser apagada a 14 dez.»; cancelar chama a RPC e o aviso sai', async () => {
+    // Em 2026: a partir de 2027 o dia leva o ano («14 dez 2026»).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+    onTestFinished(() => vi.useRealTimers());
     useAppStore.setState({ profile: { id: 'u1', deletion_requested_at: '2026-11-30T10:00:00' } });
     mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
     withToast(<AccountDeletionBanner />);

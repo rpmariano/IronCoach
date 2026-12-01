@@ -1,4 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterAll } from 'vitest';
+
+/* O relógio parado (2026-12-01): as frases com datas dizem o ano quando a data não é do ano em
+   curso, e o «12 de setembro» passava a «12 de setembro de 2026» a partir de 2027. */
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+afterAll(() => vi.useRealTimers());
 import { runVerdict } from './run';
 import { NO_DATA_TEXT } from './shared';
 

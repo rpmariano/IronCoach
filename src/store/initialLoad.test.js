@@ -26,12 +26,16 @@ vi.mock('../lib/supabase', () => ({
 const { useAppStore, INITIAL_LOAD_BUDGET_MS, DATA_PENDING_MAX_MS, whenDataReady } = await import('./index');
 const { startDailySummaryRefresh } = await import('../utils/dailySummaryRefresh');
 
-const today = new Date().toISOString().slice(0, 10);
+/* O dia fixo, ao meio-dia (2026-12-01): o runAllTimersAsync anda com o relógio falso, e perto da
+   meia-noite a corrida de «hoje» saía da janela dos dias recentes do dailySummaryRefresh. */
+const NOW = new Date('2026-12-01T12:00:00Z');
+const today = '2026-12-01';
 const run = (id) => ({ id, date: today, distance_km: 5 });
 
 describe('loadInitialData com prazo', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     net.plan = {};
     net.calls = [];
   });
@@ -206,6 +210,7 @@ describe('loadInitialData com o dailySummaryRefresh', () => {
   let stop;
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     net.plan = {};
     net.calls = [];
   });
