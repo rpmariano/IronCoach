@@ -114,9 +114,28 @@ describe('O registo à mão · Design v2', () => {
     expect(cab).toHaveClass('reg-head-sticky');
     expect(within(cab).getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(within(cab).getByRole('heading', { name: 'Nova corrida' })).toBeInTheDocument();
-    expect(rule('.reg-head-sticky')).toMatch(/position: sticky; top: var\(--header-h/);
+    // Por baixo do cabeçalho da app e, com a conta a apagar, também do aviso (--deletion-banner-h).
+    expect(rule('.reg-head-sticky')).toMatch(/position: sticky; top: calc\(var\(--header-h, 0px\) \+ var\(--deletion-banner-h, 0px\)\)/);
     // O <main> e o <body> (overflow-y: auto, mas quem rola é a raiz) deixam o overflow enquanto ele está no ecrã.
     expect(CSS).toMatch(/html\.design-v2 body:has\(\.reg-head-sticky\),\s*html\.design-v2 main:has\(\.reg-head-sticky\) \{ overflow: visible; \}/);
+  });
+
+  it('«Preencher à mão» da folha das métricas em falta, com o que falta no passo 5: abre-o e leva o foco ao campo', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000 } }, error: null })
+      .mockResolvedValueOnce({ data: { run: { id: 'run-p', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: ['user-1/a.jpg'] } }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    await screen.findByTestId('v2-reg-confirm');
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
+    fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
+    const passo5 = await screen.findByTestId('v2-reg-step5');
+    await waitFor(() => expect(passo5).toHaveAttribute('open'));
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('rr-fc-media-bpm')));
   });
 
   it('sem imagem, «Guardar corrida» grava pelos campos (o caminho manual)', async () => {

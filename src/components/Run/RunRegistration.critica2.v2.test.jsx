@@ -60,7 +60,8 @@ describe('Registar sem print · Design v2', () => {
     // 3.ª crítica: em vez de «Analisar corrida» desativado.
     expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
-    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Para analisar, carrega o print do relógio. Sem print, preenche à mão.');
+    // A frase bate com o botão (3.ª crítica, revisão do 3cdf61e5).
+    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.');
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
@@ -80,6 +81,8 @@ describe('Registar sem print · Design v2', () => {
     useAppStore.setState({ raceEvents: [PROVA], runRacePrefill: { raceId: 'race-1' } });
     render(<RunRegistration onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Registar a prova/ })).toBeDisabled();
+    // Na prova o botão continua a ser o da análise: a frase de sempre.
+    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Para analisar, carrega o print do relógio. Sem print, preenche à mão.');
   });
 
   it('à mão, sem distância nem tempo, não grava e diz o que falta', async () => {

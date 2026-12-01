@@ -71,7 +71,8 @@ html.design-v2 .v2-runreg-go button:focus-visible { outline: 2px solid var(--rac
 
 /* O cabeçalho do registo (o título e o X) fica à vista com o scroll, por baixo do cabeçalho da app. */
 .reg-head-sticky {
-  position: sticky; top: var(--header-h, 0px); z-index: 20;
+  /* Com o aviso da conta a apagar (AccountDeletionBanner, --deletion-banner-h), por baixo dele. */
+  position: sticky; top: calc(var(--header-h, 0px) + var(--deletion-banner-h, 0px)); z-index: 20;
   background: var(--bg-app); margin-left: -4px; margin-right: -4px; padding: 8px 5px;
   /* A faixa entre o fim do cabeçalho da app e o --header-h (o padding do scroll) tapa-se com o fundo. */
   box-shadow: 0 -12px 0 var(--bg-app);

@@ -213,6 +213,17 @@ const countMoreReadV2 = (read) => {
   return n;
 };
 
+/* Design v2 (3.ª crítica): o que a folha das métricas em falta pede e vive no passo 5 (fechado por
+   omissão) → o campo onde «Escrever à mão» leva o foco. */
+const STEP5_FOCUS_IDS = {
+  avg_heart_rate_bpm: 'rr-fc-media-bpm',
+  cadence_spm: 'rr-cadencia-media-spm',
+  elevation_gain_m: 'rr-desnivel-subida-m',
+  sweat_loss_ml: 'rr-perda-transpiracao-ml',
+  biomechanics: 'rr-contacto-solo-ms',
+  thresholds: 'rr-fc-limiar-aerobio-bpm',
+};
+
 /** Um rascunho com a corrida gravada mas sem a fotografia das métricas: nunca bate com nada. */
 const RASCUNHO_SEM_ASSINATURA = '__rascunho-sem-assinatura__';
 
@@ -2857,7 +2868,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     <>
       {shotWithoutPhotoV2 && (
         <p id="v2-reg-shot-hint" className="v2-runreg-hint" data-testid="v2-reg-shot-hint">
-          Para analisar, carrega o print do relógio. Sem print, preenche à mão.
+          {/* Fora da prova o botão é «Guardar corrida» (3.ª crítica): a frase diz as duas vias. */}
+          {isRaceMode
+            ? 'Para analisar, carrega o print do relógio. Sem print, preenche à mão.'
+            : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.'}
         </p>
       )}
       <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => setManualOpenV2(true)}>
@@ -4055,6 +4069,19 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           setShowMissingMetricsSheet(false);
           // Design v2: o formulário inteiro abre-se primeiro (no v1 já está sempre à vista).
           setManualOpenV2(true);
+          /* Design v2: se o que falta é do passo 5 (fechado por omissão), abre-o e leva o foco ao
+             primeiro campo em falta, depois de o React o abrir. A distância e o tempo vão primeiro. */
+          const coreEmFalta = missingKeysList.some((k) => k === 'distance_km' || k === 'duration_seconds');
+          const passo5 = v2 && !coreEmFalta ? missingKeysList.map((k) => STEP5_FOCUS_IDS[k]).find(Boolean) : null;
+          if (passo5) {
+            setStep5OpenV2(true);
+            setTimeout(() => {
+              const el = document.getElementById(passo5);
+              el?.scrollIntoView?.({ block: 'center' });
+              el?.focus?.();
+            }, 0);
+            return;
+          }
           // Os campos já estão à vista (formulário único): leva-o até eles.
           metricsAnchorRef.current?.scrollIntoView?.({ block: 'center' });
           metricsAnchorRef.current?.querySelector?.('input')?.focus?.();
