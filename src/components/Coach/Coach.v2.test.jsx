@@ -157,3 +157,31 @@ describe('Coach — Design v2', () => {
     expect(screen.getByText('E o longo de amanhã?')).toHaveClass('coach-bubble-user');
   });
 });
+
+/* 4.ª crítica do Design v2: a data sem o zero à esquerda, e não repetida em cada bolha do mesmo minuto. */
+describe('Coach v2 · a hora das mensagens', () => {
+  const originalMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    act(() => setDesignV2(true));
+  });
+  afterEach(() => {
+    act(() => setDesignV2(false));
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('«1 dez às 22:12», uma vez por minuto do mesmo lado', () => {
+    const t = '2026-12-01T22:12:30Z';
+    useAppStore.setState({ coachMessages: [
+      { id: 'a', role: 'model', content: 'Primeira.', created_at: t },
+      { id: 'b', role: 'model', content: 'Segunda, no mesmo minuto.', created_at: '2026-12-01T22:12:50Z' },
+      { id: 'c', role: 'user', content: 'Resposta.', created_at: '2026-12-01T22:12:55Z' },
+    ] });
+    renderCoach();
+    const horas = [...document.querySelectorAll('.v2-chat-time')].map((e) => e.textContent);
+    // Duas: a do fim do grupo dela e a do atleta; nenhuma com o zero à esquerda.
+    expect(horas).toHaveLength(2);
+    for (const h of horas) expect(h).toMatch(/^1 dez às \d\d:\d\d$/);
+  });
+});
+

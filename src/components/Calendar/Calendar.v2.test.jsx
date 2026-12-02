@@ -93,7 +93,7 @@ describe('Calendário — Design v2', () => {
     renderCalendario();
     const card = screen.getByTestId('race-agenda-v2');
     fireEvent.click(within(card).getByTestId('race-agenda-v2-more'));
-    expect(within(card).getByTestId('race-agenda-v2-target-pace')).toHaveTextContent(/Ritmo-alvo4[.:]59\/km/);
+    expect(within(card).getByTestId('race-agenda-v2-target-pace')).toHaveTextContent(/Ritmo-alvo4[.:]59 \/km/);
     expect(within(card).getByTestId('race-agenda-v2-weeks')).toHaveTextContent(/semanas no total/);
   });
 

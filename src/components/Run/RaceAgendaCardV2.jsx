@@ -27,7 +27,7 @@ export default function RaceAgendaCardV2({
   const km = Number(ev.distance_km) > 0 ? `${nf1.format(Math.round(Number(ev.distance_km) * 10) / 10)} km` : null;
   const objetivo = ev.target_time
     ? formatTargetTimeLabel(ev.target_time)
-    : ev.target_pace_seconds_per_km ? `${formatPace(ev.target_pace_seconds_per_km)}/km` : null;
+    : ev.target_pace_seconds_per_km ? `${formatPace(ev.target_pace_seconds_per_km)} /km` : null;
   const resultado = raceRun ? raceResultLine(raceRun) : null;
   /* Na véspera e no dia da prova, a fala única da Carol (utils/raceDayVoice.js), a mesma do Início e
      do hub: às 22:35 aqui lia-se «É dia de prova. Se passares dos 75…». */
@@ -96,9 +96,8 @@ export default function RaceAgendaCardV2({
         <button type="button" className="v2-act is-acc" aria-expanded={tudo} aria-controls={detalhesId} onClick={() => setTudo((t) => !t)} data-testid="race-agenda-v2-more">
           {tudo ? 'Ver menos' : 'Ver tudo'}
         </button>
-        {onEdit && <button type="button" className="v2-act" aria-label="Abrir a prova" onClick={() => onEdit(ev.id)}>Prova</button>}
-        {/* Sempre «Eliminar prova»: o botão diz o que apaga (regra do Rui, 2026-11-15). */}
-        <button type="button" className="v2-act is-danger" onClick={() => onDelete && onDelete(ev.id)}>Eliminar prova</button>
+        {/* 4.ª crítica: «Abrir a prova» por extenso (era «Prova»), âmbar, com 44 px de largura no mínimo. */}
+        {onEdit && <button type="button" className="v2-act is-race" data-testid="race-agenda-v2-open" style={{ minWidth: 44 }} onClick={() => onEdit(ev.id)}>Abrir a prova</button>}
       </div>
       <div id={detalhesId} hidden={!tudo} className="v2-card-race-more">
         <dl>
@@ -116,7 +115,7 @@ export default function RaceAgendaCardV2({
             <div data-testid="race-agenda-v2-readiness"><dt>Prontidão</dt><dd>{readinessTextV2(readiness).replace(/^Prontidão /, '')}</dd></div>
           )}
           {ev.target_time && ev.target_pace_seconds_per_km && (
-            <div data-testid="race-agenda-v2-target-pace"><dt>Ritmo-alvo</dt><dd>{`${formatPace(ev.target_pace_seconds_per_km)}/km`}</dd></div>
+            <div data-testid="race-agenda-v2-target-pace"><dt>Ritmo-alvo</dt><dd>{`${formatPace(ev.target_pace_seconds_per_km)} /km`}</dd></div>
           )}
           {ev.elevation_gain_m != null && <div><dt>Desnível</dt><dd>{`+${ev.elevation_gain_m} m D+`}</dd></div>}
           {!done && plan.trainingStatus !== 'not_started' && plan.currentPhase?.evaluation?.gradeLabel && (
@@ -132,6 +131,9 @@ export default function RaceAgendaCardV2({
         )}
         {ev.notes && <p className="v2-card-race-notes">{ev.notes}</p>}
         {canAddToCalendar && plan.daysToRace !== 0 && <AddToCalendar race={ev} raceEventId={ev.id} variant="card" />}
+        {/* Sempre «Eliminar prova»: o botão diz o que apaga (regra do Rui, 2026-11-15). Dentro de «Ver
+            tudo» (4.ª crítica): fora da linha das ações de todos os dias. */}
+        <button type="button" className="v2-act is-danger" data-testid="race-agenda-v2-delete" onClick={() => onDelete && onDelete(ev.id)}>Eliminar prova</button>
         {raceRun && onViewRun ? (
           <button type="button" className="v2-btn is-quiet" onClick={() => onViewRun(raceRun.id)}>Ver registo</button>
         ) : (

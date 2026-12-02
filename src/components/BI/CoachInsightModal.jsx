@@ -46,7 +46,8 @@ import useInsightActions from './useInsightActions';
    papéis de CarolActions ({ testId, onClick, ariaLabel? }), null quando o
    aviso não os tem. */
 function NoticeCard({ testId, severity, title, message, children, talk, understood, snooze, dismiss }) {
-  const t = noticeTone(severity);
+  // No v2 (4.ª crítica) o aviso é laranja (--warn), não vermelho: o vermelho é do que apaga.
+  const t = noticeTone(isDesignV2() && noticeSeverity(severity) === 'critical' ? 'warning' : severity);
   const titleId = useId();
   return (
     <div data-testid={testId} data-severity={noticeSeverity(severity)} className="rounded-[14px]" style={{ background: t.bg, border: `1px solid ${t.bd}`, padding: 14 }}>

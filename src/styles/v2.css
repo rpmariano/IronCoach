@@ -115,7 +115,9 @@ html.design-v2 header[data-app-header] button[aria-label]:not([aria-label^="Iron
   border-radius: var(--v2-radius) !important;
   color: var(--v2-ink2) !important;
 }
-html.design-v2 header[data-app-header] button[aria-current="page"] { color: var(--v2-acc) !important; border-color: var(--v2-acc) !important; }
+/* O separador atual (4.ª crítica): mais específico do que a regra dos botões acima (com :not, que lhe
+   passava por cima), e com fundo, para não depender só da cor do contorno. */
+html.design-v2 header[data-app-header] button[aria-label][aria-current="page"]:not([aria-label^="IronCoach"]) { color: var(--v2-acc) !important; border-color: var(--v2-acc) !important; background: var(--v2-rule) !important; }
 
 /* ── A barra inferior ────────────────────────────────────────────────────── */
 html.design-v2 [data-testid="bottom-nav"] {

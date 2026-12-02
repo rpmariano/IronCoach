@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -249,6 +249,19 @@ describe('O registo à mão · a validação no sítio', () => {
     expect(screen.queryByRole('img', { name: 'Passo 1, preenchido' })).toBeNull();
     fireEvent.change(document.getElementById('rr-tipo-de-treino'), { target: { value: 'longo' } });
     expect(screen.getByRole('img', { name: 'Passo 1, preenchido' })).toBeInTheDocument();
+  });
+});
+
+describe('O registo à mão · os menores da 4.ª crítica', () => {
+  it('v2: «Corrida de hoje» e as aspas «»; v1: «Corrida de Hoje»', () => {
+    act(() => setDesignV2(true));
+    aMao();
+    expect(screen.getByLabelText(/Nome da corrida/)).toHaveValue('Corrida de hoje');
+    expect(screen.getByText(/Sem parciais ainda: usa «Adicionar parcial»/)).toBeInTheDocument();
+    cleanup();
+    act(() => setDesignV2(false));
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(screen.getByLabelText(/Nome da corrida/)).toHaveValue('Corrida de Hoje');
   });
 });
 

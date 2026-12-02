@@ -59,7 +59,7 @@ import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetr
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import ReadDateQuestion from './ReadDateQuestion';
-import { useDesignV2 } from '../../utils/designV2';
+import { useDesignV2, isDesignV2 } from '../../utils/designV2';
 import { RunShotV2, RunReadOutV2, readOutRows } from './RunRegistrationV2Parts';
 import '../../styles/v2-runreg.css';
 
@@ -96,8 +96,14 @@ const RUN_TRAINING_TYPES = [
   { key: 'caminhada', label: 'Caminhada', group: 'Caminhada' },
 ];
 
-const DEFAULT_RUN_NAME = 'Corrida de Hoje';
-const DEFAULT_WALK_NAME = 'Caminhada de Hoje';
+const DEFAULT_RUN_NAME_V1 = 'Corrida de Hoje';
+const DEFAULT_WALK_NAME_V1 = 'Caminhada de Hoje';
+/* No v2 (4.ª crítica), maiúscula só no início: «Corrida de hoje». As comparações aceitam os dois (um
+   rascunho de antes pode trazer o outro). */
+const defaultRunName = () => (isDesignV2() ? 'Corrida de hoje' : DEFAULT_RUN_NAME_V1);
+const defaultWalkName = () => (isDesignV2() ? 'Caminhada de hoje' : DEFAULT_WALK_NAME_V1);
+const isDefaultRunName = (n) => n === DEFAULT_RUN_NAME_V1 || n === 'Corrida de hoje';
+const isDefaultWalkName = (n) => n === DEFAULT_WALK_NAME_V1 || n === 'Caminhada de hoje';
 /* Design v2: depois de registar a prova, o que acontece a seguir (na confirmação). */
 const RACE_NEXT_STEP_V2 = 'A Carol analisa a prova e escreve o balanço.';
 
@@ -233,7 +239,7 @@ const RASCUNHO_SEM_ASSINATURA = '__rascunho-sem-assinatura__';
 function planRunPrefill(item) {
   return {
     trainingType: item?.training_type || 'continuo',
-    name: item?.title || (item?.training_type === WALK_TRAINING_TYPE ? DEFAULT_WALK_NAME : DEFAULT_RUN_NAME),
+    name: item?.title || (item?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName()),
     distance: item?.target_distance_km ? String(item.target_distance_km) : '',
     duration: item?.target_duration ? formatDuration(item.target_duration) : '',
     elevation: item?.elevation_gain_m ? String(item.elevation_gain_m) : '',
@@ -345,7 +351,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     startTimeInputValue(initialRace?.start_time || planItem?.start_time)
   );
   const [runName, setRunName] = useState(initialRace?.name || planItem?.title
-    || (planItem?.training_type === WALK_TRAINING_TYPE ? DEFAULT_WALK_NAME : DEFAULT_RUN_NAME));
+    || (planItem?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName()));
   // Par usado nesta corrida — é daqui que sai o acumulado de km do armário
   // (Perfil → Equipamento). Fica fora da analyticalSignature de propósito:
   // trocar o par não muda a análise do Coach, por isso não deve custar uma
@@ -780,7 +786,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setIsFormDirty(true);
     if (!ev) return;
     setRunKind('competicao');
-    setRunName(ev.name || 'Corrida de Hoje');
+    setRunName(ev.name || defaultRunName());
     setRunDate(ev.date);
     // A hora da prova só se impõe se ainda não houver uma escrita aqui.
     if (!runStartTime && ev.start_time) setRunStartTime(startTimeInputValue(ev.start_time));
@@ -2481,7 +2487,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       planValuesRef.current = {};
       setRunSourceApp(read.source_app || null);
       setReadNote(filled > 0
-        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em "${isRaceMode ? 'Registar a prova' : 'Analisar corrida'}".${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
+        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em ${v2 ? '«' : '"'}${isRaceMode ? 'Registar a prova' : 'Analisar corrida'}${v2 ? '»' : '"'}.${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
         : kept > 0
           ? { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' }
           : { text: 'Não consegui ler valores nestes prints. Confirma que são do resumo da corrida e estão nítidos, ou escreve-os abaixo.', tone: 'warn' });
@@ -2588,7 +2594,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     completingPlanItemRef.current = item;
     setRunKind('treino');
     setRunTrainingType(pre.trainingType);
-    setRunName((name) => (name === DEFAULT_RUN_NAME || name === DEFAULT_WALK_NAME || !name.trim() ? pre.name : name));
+    setRunName((name) => (isDefaultRunName(name) || isDefaultWalkName(name) || !name.trim() ? pre.name : name));
     // Os alvos entram só nos campos vazios, e ficam marcados como do plano.
     const now = liveForm.current;
     const nextPlan = {};
@@ -2706,8 +2712,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setRunTrainingType(next);
     const toWalk = next === WALK_TRAINING_TYPE;
     setRunName((name) => {
-      if (toWalk && name === DEFAULT_RUN_NAME) return DEFAULT_WALK_NAME;
-      if (!toWalk && name === DEFAULT_WALK_NAME) return DEFAULT_RUN_NAME;
+      if (toWalk && isDefaultRunName(name)) return defaultWalkName();
+      if (!toWalk && isDefaultWalkName(name)) return defaultRunName();
       return name;
     });
   };
@@ -2935,7 +2941,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const renderConfirmV2 = () => {
     const distKm = parseFloat(runDistance);
     const durS = parseDurationToSeconds(runDuration);
-    const pace = distKm > 0 && durS > 0 ? `${formatPace(durS / distKm)}/km` : null;
+    const pace = distKm > 0 && durS > 0 ? `${formatPace(durS / distKm)} /km` : null;
     const showResult = isRaceMode || runKind === 'competicao';
     return (
       <section className="v2-runreg-confirm" data-testid="v2-reg-confirm" aria-labelledby="v2-reg-confirm-t">
@@ -2965,7 +2971,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           <div className="v2-runreg-bigf">
             <span id="v2-reg-ritmo-t" className="v2-runreg-biglbl">Ritmo médio</span>
             <output aria-labelledby="v2-reg-ritmo-t" data-testid="v2-reg-pace" className={`v2-num v2-runreg-pace${pace ? '' : ' is-empty'}`}>
-              {pace || '0:00/km'}
+              {pace || '0:00 /km'}
             </output>
           </div>
         </div>
@@ -4043,7 +4049,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </AddButton>
             </div>
             {splits.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-3)]">Sem parciais ainda: usa "Adicionar parcial" para cada volta que o relógio mostrar.</p>
+              <p className="text-[11px] text-[var(--text-3)]">{v2 ? 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.' : 'Sem parciais ainda: usa "Adicionar parcial" para cada volta que o relógio mostrar.'}</p>
             ) : splits.map((s, i) => (
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>

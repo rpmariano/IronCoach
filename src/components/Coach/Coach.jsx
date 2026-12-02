@@ -1792,7 +1792,14 @@ export default function Coach() {
           } else if (msg.id && !isNaN(msg.id)) {
             msgDate = new Date(parseInt(msg.id, 10));
           }
-          const timeStr = msgDate && !isNaN(msgDate) ? format(msgDate, "dd MMM 'às' HH:mm", { locale: pt }) : '';
+          /* No v2 (4.ª crítica): «1 dez às 22:12», sem o zero, e só na última bolha de cada minuto do
+             mesmo lado (não repetida em cada uma). */
+          let timeStr = msgDate && !isNaN(msgDate) ? format(msgDate, v2 ? "d MMM 'às' HH:mm" : "dd MMM 'às' HH:mm", { locale: pt }) : '';
+          if (v2 && timeStr) {
+            const next = visibleMessages[idx + 1];
+            const nextAt = next?.created_at ? new Date(next.created_at) : null;
+            if (next && next.role === msg.role && nextAt && !isNaN(nextAt) && format(nextAt, 'yyyy-MM-dd HH:mm') === format(msgDate, 'yyyy-MM-dd HH:mm')) timeStr = '';
+          }
           // Ancorada por id (waiting-*) em vez do texto — o conteúdo varia
           // entre reformulações do aviso de demora (ver WAITING_MESSAGES).
           const isWaiting = typeof msg.id === 'string' && msg.id.startsWith('waiting-');

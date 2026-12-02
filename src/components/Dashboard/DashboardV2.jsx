@@ -87,7 +87,7 @@ function heroOf(area, view, title) {
   if (area === 'corrida') {
     const cur = view.cur || {};
     if (!view.hasRuns) return { n: '0', u: 'km', l: 'ainda sem corridas registadas' };
-    const pace = cur.paceSec > 0 ? { v: `${formatPace(cur.paceSec)}/km`, l: 'ritmo médio' } : null;
+    const pace = cur.paceSec > 0 ? { v: `${formatPace(cur.paceSec)} /km`, l: 'ritmo médio' } : null;
     return {
       n: fmtNumber(cur.km || 0, 1),
       u: 'km',

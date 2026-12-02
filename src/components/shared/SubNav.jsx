@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { isDesignV2 } from '../../utils/designV2';
 import { useElasticPillIndicator, SUBNAV_PILL_DURATION } from '../../utils/useElasticPillIndicator';
 
 /* Subnav em vidro com a minhoca rápida — porte de
@@ -98,7 +99,8 @@ export default function SubNav({ items, activeIndex, onChange, className = '', s
               minWidth: 0,
               background: 'none',
               border: 'none',
-              fontSize: 11,
+              // No v2, 12 px (4.ª crítica): o inline escapava à regra dos 12 px de v2.css.
+              fontSize: isDesignV2() ? 12 : 11,
               lineHeight: 1.1,
               fontWeight: active ? 800 : 700,
               color: active ? `var(--${item.tone})` : 'var(--text-muted)',
