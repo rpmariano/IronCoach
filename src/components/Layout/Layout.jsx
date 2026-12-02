@@ -71,6 +71,8 @@ export default function Layout({ children }) {
   const isAdmin = useAppStore((s) => s.isAdmin);
   const openCreationMode = useAppStore((s) => s.openCreationMode);
   const setOpenCreationMode = useAppStore((s) => s.setOpenCreationMode);
+  // O 🐞 «Reportar um problema» só para testers (admin ou bug_reviewer), na v1 e no v2.
+  const canReportIssues = useAppStore((s) => !!(s.isAdmin || s.profile?.is_admin || s.profile?.bug_reviewer));
   const lastDashboardTab = useAppStore((s) => s.lastDashboardTab);
   const setWaterSheetOpen = useAppStore((s) => s.setWaterSheetOpen);
   // A água tem interruptor (v1 lite): desligada, sai do FAB e a persiana não monta.
@@ -317,8 +319,10 @@ export default function Layout({ children }) {
 
       {/* Botão discreto de report de erro — presente em todos os ecrãs,
           porque vive aqui (Layout envolve tudo o que é renderizado depois
-          do login, incluindo os ecrãs de registo — ver App.jsx). */}
-      <ReportIssueButton />
+          do login, incluindo os ecrãs de registo — ver App.jsx).
+          Decisão do Rui (2026-12-02, v1 e v2): só para testers — admin ou
+          bug_reviewer. Os outros atletas não o veem (tapava texto em 5 ecrãs). */}
+      {canReportIssues && <ReportIssueButton />}
 
       {/* Registar água — só se abre pelo FAB (ver WaterSheet.jsx). */}
       {waterOn && <WaterSheet />}
