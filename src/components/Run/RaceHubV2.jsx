@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, TrendingUp } from 'lucide-react';
 import '../../styles/v2-components.css';
 import { formatDuration, formatPace } from '../../utils/run';
 import { FUEL_LABEL, renderRacePlanFile, downloadFile, shareOrDownload, canShareFiles } from '../../utils/racePlanImage';
@@ -56,7 +56,11 @@ function Split({ row, effort }) {
       <button type="button" className="v2-sp" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         <span className="v2-km">{kmN(row.fromKm)} a {kmN(row.toKm)}</span>
         <span className="min-w-0">
-          <span className="v2-pace" style={effort ? { color: 'var(--v2-ink2)' } : undefined}>{formatPace(row.paceSecPerKm)}</span>
+          <span className="v2-pace" style={effort ? { color: 'var(--v2-ink2)' } : undefined}>
+            {formatPace(row.paceSecPerKm)}
+            {/* A subida: a tinta de sempre e um ícone (4.ª crítica, P1: o ciano é da Carol). */}
+            {row.label === 'subida' && <TrendingUp size={14} className="v2-sp-up" aria-hidden="true" data-testid="race-hub-v2-split-up" />}
+          </span>
           <span className="v2-w" data-testid="race-hub-v2-split-label">{splitShortLabel(row)}</span>
         </span>
         <span className="v2-cum">{formatDuration(row.cumulativeSeconds)}</span>

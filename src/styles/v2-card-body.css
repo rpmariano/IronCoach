@@ -30,7 +30,7 @@
 .v2-card-body .v2-card-body-link.is-acc { color: var(--v2-acc); }
 .v2-card-body .v2-card-body-link.is-danger { color: var(--danger, #f87171); }
 .v2-card-body .v2-card-body-link:disabled { opacity: .6; cursor: default; }
-.v2-card-body .v2-card-body-link:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: 4px; }
+.v2-card-body .v2-card-body-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 
 .v2-card-body-details { border-top: 1px solid var(--v2-rule); padding-top: 4px; }
 .v2-card-body-metrics { list-style: none; margin: 0; padding: 0; }

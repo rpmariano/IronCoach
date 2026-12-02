@@ -4,6 +4,7 @@ import CoachAvatar from '../Coach/CoachAvatar';
 import { LOOK, ambientBackground, contourRings } from '../../utils/ambientWorld';
 import { slotForHour, welcomeTimeZone } from '../../utils/carolWelcome';
 import { useAppStore } from '../../store';
+import { useDesignV2 } from '../../utils/designV2';
 
 /* A sala da Carol — as boas-vindas antes da Home (canvas de design
    "Boas-vindas da Carol", 2026-09-19). A decisão de QUANDO aparece e o
@@ -105,6 +106,10 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
   // A véspera não tem luz própria: é a da hora a que aparece.
   const look = LOOK[welcome.variant] || LOOK[slotForHour(Math.floor(hourFloat))] || LOOK.manha;
   const accent = race ? '#fbbf24' : '#22d3ee';
+  /* No v2 (4.ª crítica, P1) o troféu é âmbar, como as conquistas e as provas: o ciano é da Carol. */
+  const v2 = useDesignV2();
+  const chipAmber = race || (v2 && welcome.chip?.icon === 'trophy');
+  const chipAccent = chipAmber ? '#fbbf24' : accent;
   const buttonRef = useRef(null);
   const closedRef = useRef(false);
 
@@ -207,8 +212,8 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
 
         <div className="mt-auto flex flex-col" style={{ gap: 14, padding: '20px 24px 28px' }}>
           {welcome.chip && (
-            <div className="flex items-center" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, background: race ? 'rgba(251,191,36,.10)' : 'rgba(255,255,255,.05)', border: `1px solid ${race ? 'rgba(251,191,36,.34)' : 'rgba(255,255,255,.10)'}` }}>
-              <span className="shrink-0 flex items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11, background: race ? 'rgba(251,191,36,.16)' : 'rgba(34,211,238,.14)', color: accent }}>
+            <div className="flex items-center" data-testid="welcome-chip" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, background: chipAmber ? 'rgba(251,191,36,.10)' : 'rgba(255,255,255,.05)', border: `1px solid ${chipAmber ? 'rgba(251,191,36,.34)' : 'rgba(255,255,255,.10)'}` }}>
+              <span className="shrink-0 flex items-center justify-center" data-testid="welcome-chip-icon" style={{ width: 36, height: 36, borderRadius: 11, background: chipAmber ? 'rgba(251,191,36,.16)' : 'rgba(34,211,238,.14)', color: chipAccent }}>
                 <ChipIcon size={18} aria-hidden="true" />
               </span>
               <span className="flex flex-col min-w-0" style={{ gap: 2 }}>

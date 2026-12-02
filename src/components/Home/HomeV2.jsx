@@ -311,7 +311,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     : pendenteHoje
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
       : race
-        ? { label: 'Abrir a prova', cls: '', onClick: () => onOpenRace(race.id) }
+        ? { label: 'Abrir a prova', cls: 'is-race', onClick: () => onOpenRace(race.id) }
         : !checkinFeito
           ? { label: 'Fazer o check-in', cls: 'is-quiet', onClick: abrirCheckin }
           : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
@@ -346,7 +346,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <div className="min-w-0">
           <div className={`v2-hero-n v2-num${hero.race ? ' is-race' : ''}${hero.small ? ' is-small' : ''}`}>{hero.n}</div>
           <div className="v2-hero-l">{hero.l}</div>
-          {heroLink && <button type="button" className="v2-link v2-link-inline" data-testid="home-v2-open-race" onClick={() => onOpenRace(race.id)}>Abrir a prova</button>}
+          {heroLink && <button type="button" className="v2-link v2-link-inline is-race" data-testid="home-v2-open-race" onClick={() => onOpenRace(race.id)}>Abrir a prova</button>}
         </div>
         {hero.right && (
           <div className="v2-hero-r">

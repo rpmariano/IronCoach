@@ -61,7 +61,7 @@ html.design-v2 .v2-runreg-go button:focus-visible { outline: 2px solid var(--rac
 .v2-runreg-more > summary::-webkit-details-marker { display: none; }
 .v2-runreg-more > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--v2-ink2); border-bottom: 2px solid var(--v2-ink2); transform: rotate(45deg); margin-top: -4px; }
 .v2-runreg-more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
-.v2-runreg-more > summary:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: var(--v2-radius); }
+.v2-runreg-more > summary:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
 .v2-runreg-more-in { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
 .v2-runreg-more-n { color: var(--v2-ink2); font-weight: 400; }
 
@@ -96,7 +96,7 @@ html.design-v2 main:has(.reg-head-sticky) { overflow: visible; }
 .v2-mm-foot { background: var(--v2-panel); }
 .v2-mm-proceed { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 14px var(--v2-font); color: var(--v2-ink2); }
 .v2-mm-proceed:hover { color: var(--v2-ink); }
-.v2-mm-proceed:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: 6px; }
+.v2-mm-proceed:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 6px; }
 .v2-mm-block { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); text-align: center; }
 .v2-runreg-shotstage .v2-runreg-hint { text-align: center; }
 .v2-mm-manual { margin: 0; font-size: 13.5px; color: var(--v2-ink2); text-align: right; }

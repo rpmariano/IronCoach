@@ -164,6 +164,8 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
     fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
     const guardar = screen.getByRole('button', { name: /Guardar corrida/ });
+    // Gravar pelos campos não é a Carol: o botão primário neutro do v2 (4.ª crítica, P1).
+    expect(guardar).toHaveClass('v2-btn');
     expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
     fireEvent.click(guardar);
     // Passa o guard: segue para a gravação pelos campos (ou para a folha das métricas opcionais).

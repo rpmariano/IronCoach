@@ -10,7 +10,7 @@
   cursor: pointer;
 }
 .v2-details-chip:hover { color: var(--v2-ink, var(--text-1)); border-color: var(--v2-ink2, var(--text-3)); }
-.v2-details-chip:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-details-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-details-carol .v2-say { margin-top: 4px; }
 .v2-details-flag {

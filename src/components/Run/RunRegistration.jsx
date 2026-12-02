@@ -2628,12 +2628,17 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   ) : needsRead ? (
     <AwaitingReadAction label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'} />
   ) : saveManualV2 ? (
-    <CoachAnalyzeButton
+    /* Gravar pelos campos não é a Carol a analisar: o botão primário neutro do v2 (4.ª crítica, P1). */
+    <button
+      type="button"
+      className="v2-btn"
+      data-testid="v2-runreg-save"
       onClick={handleSaveManualV2}
       disabled={isSubmitting || analyzingRun || reading}
-      busy={isSubmitting}
-      label="Guardar corrida"
-    />
+      aria-busy={isSubmitting || undefined}
+    >
+      {isSubmitting ? 'A guardar…' : 'Guardar corrida'}
+    </button>
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
     // No modo prova o botão nomeia o que está mesmo a acontecer.

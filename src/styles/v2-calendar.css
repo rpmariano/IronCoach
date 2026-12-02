@@ -3,7 +3,7 @@
 .v2-cal { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 8px 8px 10px; color: var(--v2-ink); font-family: var(--v2-font); }
 .v2-cal-head { display: flex; align-items: center; justify-content: space-between; }
 .v2-cal-nav { all: unset; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 6px; color: var(--v2-ink2); }
-.v2-cal-nav:focus-visible, .v2-cal-day:focus-visible, .v2-cal-chip:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; }
+.v2-cal-nav:focus-visible, .v2-cal-day:focus-visible, .v2-cal-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 .v2-cal-month { margin: 0; font: 800 24px/1 var(--v2-font-num); text-transform: capitalize; color: var(--v2-ink); }
 
 .v2-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 6px; }

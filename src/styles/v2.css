@@ -25,8 +25,14 @@ html.design-v2 {
   --v2-rule: #223149;
   --v2-ink: #eef3f8;
   --v2-ink2: #b8c4d3;
-  --v2-acc: var(--coach);
-  --v2-acc-ink: var(--coach-ink);
+  /* 4.ª crítica (P1, decisão do Rui: tinta neutra). O acento geral é a tinta (branco-azulado): a
+     navegação ativa, os links, as barras, o «hoje», o botão primário. O ciano fica só para a Carol
+     (--v2-carol: a linha «Carol.», o avatar, a aba, o filete) e para o foco (--v2-focus). */
+  --v2-acc: var(--v2-ink);
+  --v2-acc-ink: var(--v2-bg);
+  --v2-carol: var(--coach);
+  --v2-carol-ink: var(--coach-ink);
+  --v2-focus: var(--coach);
   --v2-radius: 8px;
   --v2-font: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --v2-font-num: "Barlow Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
@@ -62,7 +68,7 @@ html.design-v2 {
   --grad-coach: var(--coach);
   --grad-coach-legible: var(--coach);
   --grad-brand: var(--v2-panel);
-  --grad-nav-pill: var(--coach);
+  --grad-nav-pill: var(--v2-acc);
   --grad-ambient: none;
   --grad-fade: none;
   --shadow-card: none;
@@ -141,7 +147,7 @@ html.design-v2 [data-testid="bottom-nav"] > button[aria-expanded] {
 .v2-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 3px; }
 .v2-seg button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: grid; place-items: center; padding: 0 6px; border-radius: 6px; font: 500 14px var(--v2-font); color: var(--v2-ink2); text-align: center; }
 .v2-seg button.is-on { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
-.v2-seg button:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; }
+.v2-seg button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 html.design-v2 [data-testid="race-hub-screen"] h2.v2-hub-h { font: 600 15px var(--v2-font); color: var(--v2-ink2); letter-spacing: 0; }
 
 /* O menu do «+» no v2 (Layout, FabSheetV2): aqui e não nas peças, porque o Layout está sempre
@@ -157,7 +163,7 @@ html.design-v2 [data-testid="race-hub-screen"] h2.v2-hub-h { font: 600 15px var(
 .v2-fab-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 10px; }
 .v2-fab-head h2 { margin: 0; font: 700 17px var(--v2-font); color: var(--v2-ink); }
 .v2-fab-close { all: unset; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 6px; color: var(--v2-ink2); }
-.v2-fab-close:focus-visible, .v2-fab-row:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; }
+.v2-fab-close:focus-visible, .v2-fab-row:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 .v2-fab-sheet ul { list-style: none; margin: 0; padding: 0; }
 .v2-fab-sheet li + li .v2-fab-row { border-top: 1px solid var(--v2-rule); }
 .v2-fab-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 10px; font: 500 16px var(--v2-font); color: var(--v2-ink); }
@@ -168,7 +174,7 @@ html.design-v2 [data-testid="bottom-nav"] > button.fab-open { background: var(--
 
 /* O CreatedRecordModal no v2 (montado em vários ecrãs, por isso aqui). Só existe com o v2 ligado. */
 .v2-crm-ok { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px var(--v2-font); color: var(--ok); }
-.v2-crm-note { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-acc); font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
+.v2-crm-note { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-carol); font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 .v2-crm-delete { color: var(--danger) !important; }
 
 /* ── A regra global do v2 (P1 da crítica de design, 2026-11-25) ───────────────────────────────
@@ -186,7 +192,7 @@ html.design-v2 [class*="backdrop-blur"] { backdrop-filter: none !important; -web
 html.design-v2 [class*="shadow-["]:not(:focus-visible), html.design-v2 .shadow-lg:not(:focus-visible),
 html.design-v2 .shadow-md:not(:focus-visible), html.design-v2 .shadow-sm:not(:focus-visible) { box-shadow: none !important; }
 /* E um contorno de foco do v2 em tudo o que recebe foco pelo teclado (2 px ciano, 2 px de folga). */
-html.design-v2 :focus-visible { outline: 2px solid var(--v2-acc) !important; outline-offset: 2px; }
+html.design-v2 :focus-visible { outline: 2px solid var(--v2-focus) !important; outline-offset: 2px; }
 /* Uma caixa neutra com borda dentro de outra com borda: a de dentro perde a borda e o fundo (o filete
    do painel de fora chega). Só as caixas de borda neutra (--border-glass/-strong/-faint), e nunca um
    controlo, uma etiqueta, uma ligação, um papel ARIA, um estado (aria-checked/selected/pressed) ou

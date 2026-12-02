@@ -16,7 +16,7 @@
   all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center;
   font: 600 14px var(--v2-font); color: var(--v2-acc);
 }
-.v2-card-race-link:focus-visible, .v2-card-race-act:focus-visible { outline: 2px solid var(--v2-acc); border-radius: 4px; }
+.v2-card-race-link:focus-visible, .v2-card-race-act:focus-visible { outline: 2px solid var(--v2-focus); border-radius: 4px; }
 .v2-card-race .v2-btn { margin-top: 8px; }
 .v2-card-race-more { padding: 4px 0 8px; border-top: 1px solid var(--v2-rule); }
 .v2-card-race-more dl { margin: 0; }

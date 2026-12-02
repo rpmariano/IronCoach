@@ -26,7 +26,7 @@
 .v2-card-gym .v2-card-gym-link.is-acc { color: var(--v2-acc); }
 .v2-card-gym .v2-card-gym-link.is-danger { color: var(--danger, #f87171); }
 .v2-card-gym .v2-card-gym-link:disabled { opacity: .6; cursor: default; }
-.v2-card-gym .v2-card-gym-link:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: 4px; }
+.v2-card-gym .v2-card-gym-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 
 .v2-card-gym-details { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--v2-rule); display: grid; gap: 12px; }
 .v2-card-gym-metrics { margin: 0; font-size: 14px; color: var(--v2-ink2); }
@@ -37,7 +37,7 @@
 .v2-card-gym-photos { display: flex; flex-wrap: wrap; gap: 8px; }
 .v2-card-gym-thumb { display: block; width: 56px; height: 56px; border-radius: 6px; overflow: hidden; border: 1px solid var(--v2-rule); }
 .v2-card-gym-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.v2-card-gym-thumb:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-card-gym-thumb:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-card-gym-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .v2-card-gym-ex-name { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: var(--v2-ink); }

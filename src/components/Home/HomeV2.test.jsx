@@ -71,6 +71,8 @@ describe('Início — Design v2', () => {
     // A ação principal é a do dia; «Abrir a prova» fica como link no herói.
     expect(screen.getAllByTestId('home-v2-action')).toHaveLength(1);
     expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
+    // As ações da prova são âmbar (4.ª crítica, P1).
+    expect(screen.getByTestId('home-v2-open-race')).toHaveClass('is-race');
     fireEvent.click(screen.getByTestId('home-v2-open-race'));
     expect(setEditingRaceId).toHaveBeenCalledWith('r1');
     semTravessoes(screen.getByTestId('home-v2'));

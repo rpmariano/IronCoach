@@ -17,7 +17,9 @@ describe('v2.css — o foco', () => {
   });
 
   it('há um contorno de foco do v2 em tudo o que recebe foco pelo teclado', () => {
-    expect(rules).toMatch(/html\.design-v2 :focus-visible\s*\{\s*outline:\s*2px solid var\(--v2-acc\)/);
+    expect(rules).toMatch(/html\.design-v2 :focus-visible\s*\{\s*outline:\s*2px solid var\(--v2-focus\)/);
+    // O foco é ciano (--v2-focus), mesmo com o acento neutro (4.ª crítica).
+    expect(rules).toMatch(/--v2-focus: var\(--coach\)/);
   });
 
   it('a regra das caixas aninhadas não toca em controlos, ligações, papéis ARIA, estados nem caixas tingidas', () => {

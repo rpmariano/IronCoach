@@ -24,11 +24,11 @@
 .v2-hero-r span { font-size: 14.5px; color: var(--v2-ink2); }
 
 .v2-say { margin-top: 12px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
-.v2-say > i { background: var(--v2-acc); border-radius: 2px; }
+.v2-say > i { background: var(--v2-carol); border-radius: 2px; }
 .v2-say p { margin: 0; font-size: 15.5px; line-height: 1.45; color: var(--v2-ink); }
-.v2-say .v2-who { color: var(--v2-acc); font-weight: 600; }
+.v2-say .v2-who { color: var(--v2-carol); font-weight: 600; }
 .v2-say button { all: unset; cursor: pointer; display: block; min-height: 44px; }
-.v2-say button:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: 4px; }
+.v2-say button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 
 .v2-grid { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .v2-cell { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px; min-width: 0; }
@@ -58,21 +58,22 @@
 .v2-splits > :first-child, .v2-splits > :first-child > .v2-sp { border-top: 0; }
 /* A linha é um botão (a instrução a um toque): sem o aspeto de botão, alvo de 44 px. */
 button.v2-sp { width: 100%; min-height: 44px; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
-button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; border-radius: 4px; }
+button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; border-radius: 4px; }
 .v2-sp-wrap > .v2-sp { border-top: 1px solid var(--v2-rule); }
 .v2-sp .v2-w { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v2-sp-more { margin: 0 0 8px 70px; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
-.v2-sp-wrap.is-up .v2-pace { color: var(--v2-acc); }
+.v2-sp-wrap.is-up .v2-pace { color: var(--v2-ink); }
+.v2-sp-up { display: inline-block; margin-left: 4px; vertical-align: -1px; color: var(--v2-ink2); }
 .v2-info { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -6px -6px 2px; vertical-align: middle; color: var(--v2-ink2); position: relative; }
 .v2-info::after { content: ''; position: absolute; inset: -8px; }
-.v2-info:focus-visible { outline: 2px solid var(--v2-acc); border-radius: 50%; }
+.v2-info:focus-visible { outline: 2px solid var(--v2-focus); border-radius: 50%; }
 .v2-info[aria-expanded="true"] { color: var(--v2-acc); }
 .v2-hero-why { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
 .v2-sp .v2-km { font: 700 17px var(--v2-font-num); color: var(--v2-ink2); }
 .v2-sp .v2-pace { display: block; font: 700 19px/1.1 var(--v2-font-num); color: var(--v2-ink); }
 .v2-sp .v2-w { display: block; font-size: 12.5px; color: var(--v2-ink2); }
 .v2-sp .v2-cum { text-align: right; font: 600 16px var(--v2-font-num); color: var(--v2-ink2); }
-.v2-sp.is-up .v2-pace { color: var(--v2-acc); }
+.v2-sp.is-up .v2-pace { color: var(--v2-ink); }
 .v2-sp.is-stop { grid-template-columns: 60px 1fr; }
 
 .v2-label { margin: 16px 4px 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
@@ -99,7 +100,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
   all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; min-height: 56px;
   display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 12px 0;
 }
-.v2-rl-main:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; border-radius: 4px; }
+.v2-rl-main:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 .v2-rl-dt { text-align: center; font: 800 24px/1 var(--v2-font-num); color: var(--v2-ink); }
 .v2-rl-dt small { display: block; font: 600 11.5px var(--v2-font); color: var(--v2-ink2); margin-top: 2px; }
 .v2-rl-main b { display: block; font-size: 15.5px; font-weight: 600; color: var(--v2-ink); line-height: 1.3; }
@@ -124,7 +125,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-row3 b { display: block; font: 700 22px/1 var(--v2-font-num); color: var(--v2-ink); }
 .v2-row3 span { font-size: 12.5px; color: var(--v2-ink2); }
 .v2-link { all: unset; cursor: pointer; display: block; margin: 8px auto 0; min-height: 44px; line-height: 44px; padding: 0 8px; font-size: 13.5px; color: var(--v2-ink2); text-decoration: underline; text-underline-offset: 3px; }
-.v2-link:focus-visible { outline: 2px solid var(--v2-acc); border-radius: 4px; }
+.v2-link:focus-visible { outline: 2px solid var(--v2-focus); border-radius: 4px; }
 
 /* O resto do Plano para o dia no hub v2 (PlanTools). */
 .v2-plan-tools { margin-top: 10px; display: grid; gap: 6px; }
@@ -133,12 +134,14 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-plan-img { display: flex; gap: 8px; }
 .v2-plan-img .v2-btn { margin-top: 4px; }
 .v2-link-inline { display: inline-block; margin: 0; white-space: nowrap; color: var(--v2-acc); }
+/* As ações da prova são da prova: âmbar (4.ª crítica, P1). */
+.v2-link-inline.is-race, .v2-act.is-race { color: var(--race); }
 .v2-btn:disabled { opacity: .6; cursor: default; }
 
 /* Revisão da fase 2: o que faltava no Início v2. */
 /* Os mosaicos que são botões (as kcal e a proteína abrem as refeições): alinhados como os outros. */
 .v2-cell-btn { appearance: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; display: block; width: 100%; min-height: 44px; }
-.v2-cell-btn:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-cell-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 /* «Por registar» no herói: cabe a 375 px. */
 .v2-hero-n.is-small { font-size: 44px; line-height: 1; }
 /* Os cartões de sempre encaixados no ecrã v2 (o check-in, «O que falta para começar»). */
@@ -149,7 +152,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-panel { display: block; width: 100%; background: var(--v2-panel); border: 0; border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); text-align: left; font: inherit; }
 .v2-today-list { display: grid; gap: 8px; }
 .v2-today-btn { cursor: pointer; min-height: 44px; }
-.v2-today-btn:focus-visible, .v2-meals:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-today-btn:focus-visible, .v2-meals:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-today-head { display: flex; align-items: center; gap: 6px; }
 .v2-today-head .v2-dot { margin-right: 0; }
 .v2-today-t { flex: 1; min-width: 0; font: 700 20px/1.15 var(--v2-font-num); color: var(--v2-ink); }
@@ -182,7 +185,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-say-home .v2-say-actions { display: flex; gap: 16px; flex-wrap: wrap; }
 .v2-say-home .v2-link-inline { min-height: 44px; line-height: 44px; padding: 0; text-decoration: none; font-weight: 600; font-size: 14px; }
 .v2-say-more { margin: 8px 0 0 !important; font-size: 14.5px !important; color: var(--v2-ink2) !important; }
-.v2-say-label { color: var(--v2-acc); font-weight: 600; }
+.v2-say-label { color: var(--v2-carol); font-weight: 600; }
 /* Os links da linha da Carol: o .v2-say button { all: unset } apagava-lhes a cor. */
 .v2-say-home .v2-say-actions .v2-link-inline { color: var(--v2-acc); }
 /* Os cartões encaixados: sem as etiquetas em maiúsculas espaçadas (direção C). */
@@ -190,7 +193,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 
 /* Os avisos do Início de sempre, no v2 (revisão de 2026-11-25). */
 .v2-alert { margin-top: 12px; display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 15px; font-weight: 600; }
-.v2-alert:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-alert:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-alert .v2-dot { margin: 0; }
 .v2-say-act { margin-top: 4px; }
 .v2-milestone > * { border-top: 0 !important; padding-top: 0 !important; }
@@ -219,7 +222,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -
 .v2-act.is-acc, .v2-say .v2-act.is-acc { color: var(--v2-acc); }
 .v2-act.is-acc:hover { color: var(--coach-soft); }
 .v2-act.is-danger, .v2-say .v2-act.is-danger { color: var(--danger); }
-.v2-act:focus-visible, .v2-say .v2-act:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-act:focus-visible, .v2-say .v2-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-act:disabled { opacity: .5; cursor: default; }
 /* A barra das ações: a mesma ordem nos cinco (Ver tudo, [Reanalisar], Editar ou Hub, Eliminar). */
 .v2-rec-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; border-top: 1px solid var(--v2-rule); }

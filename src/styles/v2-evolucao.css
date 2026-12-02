@@ -14,7 +14,7 @@
   padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .v2-evo-tabs > button.is-on { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
-.v2-evo-tabs > button:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; }
+.v2-evo-tabs > button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 
 /* ── O período: ‹ título › e um seletor nativo pequeno ───────────────────── */
 .v2-evo-period {
@@ -26,7 +26,7 @@
   border: 0; border-radius: var(--v2-radius); background: transparent; color: var(--v2-ink2); cursor: pointer;
 }
 .v2-evo-arrow:disabled { opacity: .35; cursor: default; }
-.v2-evo-arrow:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: -2px; }
+.v2-evo-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 .v2-evo-when { margin: 0; min-width: 0; flex: 1 1 auto; text-align: center; line-height: 1.15; }
 .v2-evo-when b { display: block; font: 700 19px var(--v2-font-num); color: var(--v2-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v2-evo-when span { display: block; font-size: 12.5px; color: var(--v2-ink2); }
@@ -43,13 +43,13 @@
   border-right: 2px solid var(--v2-ink2); border-bottom: 2px solid var(--v2-ink2);
   transform: rotate(45deg); pointer-events: none;
 }
-.v2-evo-select select:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-evo-select select:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-evo-select option { background: var(--v2-panel); color: var(--v2-ink); }
 .v2-evo-back {
   flex: 1 0 100%; min-height: 44px; border: 0; background: transparent;
   font: 600 13.5px var(--v2-font); color: var(--v2-acc); cursor: pointer;
 }
-.v2-evo-back:focus-visible { outline: 2px solid var(--v2-acc); border-radius: 4px; }
+.v2-evo-back:focus-visible { outline: 2px solid var(--v2-focus); border-radius: 4px; }
 
 /* ── O herói e a Carol ───────────────────────────────────────────────────── */
 .v2-evo-top { margin-top: 8px; }
@@ -103,7 +103,7 @@
   content: 'Carol explica';
   font: 600 14px var(--v2-font);
 }
-.v2-evo-body [data-testid="explain-chart"]:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-evo-body [data-testid="explain-chart"]:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .v2-evo-body .fade-in { animation: none !important; }

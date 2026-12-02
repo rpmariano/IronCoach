@@ -31,7 +31,7 @@
 .v2-perfil-row:focus-visible,
 .v2-perfil-line:focus-visible,
 .v2-perfil-link:focus-visible,
-.v2-perfil-choice:focus-visible { outline: 2px solid var(--v2-acc); outline-offset: 2px; }
+.v2-perfil-choice:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 /* Dentro de uma secção: sem caixa, só o filete por cima. */
 .v2-perfil-line {
@@ -60,7 +60,7 @@
 }
 
 /* A meta escrita pela Carol: o nome dela em texto, sem pílula. */
-.v2-perfil-carol-tag { font-size: 12px; font-weight: 600; color: var(--v2-acc); }
+.v2-perfil-carol-tag { font-size: 12px; font-weight: 600; color: var(--v2-carol); }
 
 /* ── Itens de uma lista dentro de uma secção (notas, acessos, avisos) ───── */
 .v2-perfil-item {
@@ -69,9 +69,9 @@
   background: transparent;
 }
 .v2-perfil-item:first-child { border-top: 0; }
-.v2-perfil-item.is-carol { box-shadow: inset 3px 0 0 var(--v2-acc); padding-left: 10px; }
+.v2-perfil-item.is-carol { box-shadow: inset 3px 0 0 var(--v2-carol); padding-left: 10px; }
 .v2-perfil-cat { font-size: 12.5px; font-weight: 600; color: var(--v2-ink2); }
-.v2-perfil-cat.is-carol { color: var(--v2-acc); }
+.v2-perfil-cat.is-carol { color: var(--v2-carol); }
 .v2-perfil-note { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
 .v2-perfil-add { padding-top: 10px; border-top: 1px solid var(--v2-rule); display: flex; flex-direction: column; gap: 8px; }
 .v2-perfil-switch {
