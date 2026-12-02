@@ -15,7 +15,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
 
-const { useRaceDayVoice, raceDoneToday, raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
+const { useRaceDayVoice, raceDoneToday, withoutRaceDayInsight, raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
 const { withRaceVoice } = await import('./homeV2Focus');
 const { useAppStore } = await import('../store');
 const { setDesignV2 } = await import('./designV2');
@@ -148,7 +148,7 @@ describe('os sítios do v2 dizem o mesmo', () => {
     expect(screen.getByRole('button', { name: /Adicionar ao calendário/i })).toBeInTheDocument();
   });
 
-  it('o Calendário às 22:35: a mesma fala, inteira, sem o «Se passares dos 75…»', () => {
+  it('o Calendário às 22:35: sem a fala do dia (vive no Início e no hub) e sem o «Se passares dos 75…»', () => {
     freeze('22:35');
     const plan = calculateRaceTrainingPlan({ race: MANHA, profile: { experience_level: 'medio' }, runs: [] });
     render(
@@ -157,9 +157,9 @@ describe('os sítios do v2 dizem o mesmo', () => {
         dateLabel="31 dez" onEdit={vi.fn()} onToggleStatus={vi.fn()} onDelete={vi.fn()} onRegisterRace={vi.fn()}
       />,
     );
-    const carol = screen.getByTestId('race-agenda-v2-carol');
-    expect(carol).toHaveTextContent(VOICE_TEXT.porRegistar);
-    expect(carol.textContent).not.toMatch(/75/);
+    // 4.ª crítica (P2): a fala do dia não se repete no Calendário, e a análise velha também não.
+    expect(screen.queryByTestId('race-agenda-v2-carol')).toBeNull();
+    expect(screen.getByTestId('race-agenda-v2').textContent).not.toMatch(/75/);
     expect(screen.queryByRole('button', { name: /Adicionar ao calendário/i })).toBeNull();
   });
 
@@ -248,6 +248,17 @@ describe('A semana da prova (4.ª crítica, P2): acabada a de hoje, a véspera d
     render(<Sonda />);
     expect(screen.getByTestId('sonda').textContent).toMatch(/^antes:/);
     expect(raceDoneToday(MANHA, [], at('08:00'))).toBe(false);
+  });
+});
+
+describe('A fala do dia só no Início e no hub (4.ª crítica, P2)', () => {
+  it('as Leituras e o Geral deixam a leitura do dia da prova quando há a fala única; as outras ficam', () => {
+    const v = raceDayVoice({ race: MANHA, agora: at('22:35') });
+    const list = [{ id: 'race_day_sil', message: 'Parte com calma.' }, { id: 'acwr', message: 'x' }];
+    expect(withoutRaceDayInsight(list, v)).toEqual([{ id: 'acwr', message: 'x' }]);
+    expect(withoutRaceDayInsight(list, null)).toBe(list);
+    const vespera = raceDayVoice({ race: SILVESTRE, agora: at('15:00', '2026-12-30') });
+    expect(withoutRaceDayInsight(list, vespera)).toBe(list);
   });
 });
 

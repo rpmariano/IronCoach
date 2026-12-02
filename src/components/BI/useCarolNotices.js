@@ -15,7 +15,7 @@ import { planResumeNotice, PLAN_RESUME_TITLE } from '../../utils/carolPlanResume
 import { loadStateFor } from '../../utils/loadProfileState';
 import { loadTopicCandidate, markLoadTopicHandled, LOAD_TOPIC_TITLE } from '../../utils/loadTopic';
 import { useDesignV2 } from '../../utils/designV2';
-import { useRaceDayVoice, withRaceDayVoice } from '../../utils/raceDayVoice';
+import { useRaceDayVoice, withoutRaceDayInsight } from '../../utils/raceDayVoice';
 
 /* Os avisos da Carol, iguais em todos os ecrãs (pedido 2026-09-27).
 
@@ -74,7 +74,8 @@ export default function useCarolNotices() {
   const insights = useMemo(() => {
     const list = detectCoachInsights({ runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile)
       .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }));
-    return v2 ? withRaceDayVoice(list, raceVoice) : list;
+    // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
+    return v2 ? withoutRaceDayInsight(list, raceVoice) : list;
   }, [runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes, profile, insightStates, insightSnoozes, today, v2, raceVoice]);
 
   const interventionPending = profile?.coach_intervention_status === 'needed' || profile?.coach_intervention_status === 'in_progress';

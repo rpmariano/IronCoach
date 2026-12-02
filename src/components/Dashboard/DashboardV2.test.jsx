@@ -153,8 +153,13 @@ describe('Evolução — Design v2', () => {
       // Zero não é herói (crítica de 2026-11-25): sem dados no período, o estado vazio com a ação.
       const heroes = screen.queryAllByTestId('evo-v2-hero');
       const vazio = screen.queryByTestId('evo-v2-empty');
-      expect(heroes.length + (vazio ? 1 : 0)).toBe(1);
-      if (heroes.length) {
+      // Sem registo nenhum na área (4.ª crítica): um só estado vazio, o da área, com a ação.
+      const daArea = screen.queryByTestId('empty-module-state');
+      expect(heroes.length + (vazio ? 1 : 0) + (daArea ? 1 : 0)).toBe(1);
+      if (daArea) {
+        expect(screen.queryByTestId('evo-v2-say')).toBeNull();
+        expect(within(daArea).getAllByRole('button')).toHaveLength(1);
+      } else if (heroes.length) {
         expect(screen.getByTestId('evo-v2-hero-n').textContent).toMatch(/^\d/);
         expect(Number(screen.getByTestId('evo-v2-hero-n').textContent.replace(',', '.'))).not.toBe(0);
       } else {
@@ -198,3 +203,19 @@ describe('Evolução — Design v2', () => {
     expect(plainVerdict('ACWR alto, Z2 e Z4.')).not.toMatch(SIGLAS);
   });
 });
+
+/* 4.ª crítica do Design v2 (P2, distill): um só estado vazio por ecrã, com uma ação. */
+describe('Evolução v2 · um só estado vazio por ecrã', () => {
+  for (const [area, acao] of [['nutricao', 'Registar refeição'], ['corpo', 'Registar avaliação']]) {
+    it(`${area} sem registo nenhum: só o cartão vazio da área, com «${acao}»; sem o painel vazio nem a frase da Carol`, async () => {
+      setTab(area);
+      render(<Host />);
+      const cartao = await screen.findByTestId('empty-module-state');
+      expect(screen.getAllByTestId('empty-module-state')).toHaveLength(1);
+      expect(screen.queryByTestId('evo-v2-empty')).toBeNull();
+      expect(screen.queryByTestId('evo-v2-say')).toBeNull();
+      expect(within(cartao).getByRole('button', { name: acao })).toHaveClass('v2-btn');
+    });
+  }
+});
+

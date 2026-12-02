@@ -186,6 +186,13 @@ export function useRaceDayVoice(race = undefined) {
   }, [alvo, runs, agora, hoje, eve, firstKm]);
 }
 
+/** As leituras sem a do dia da prova quando há a fala única (4.ª crítica, P2: a fala do dia vive no
+ *  Início e no hub; nas Leituras e no Geral era a mesma frase outra vez). */
+export function withoutRaceDayInsight(insights, voice) {
+  if (!voice || voice.phase === 'vespera' || !Array.isArray(insights)) return insights;
+  return insights.filter((i) => !String(i?.id || '').startsWith('race_day_'));
+}
+
 /** As leituras (biEngine) com a fala do dia da prova no lugar do «Parte com calma» fixo. */
 export function withRaceDayVoice(insights, voice) {
   if (!voice || voice.phase === 'vespera' || !Array.isArray(insights)) return insights;

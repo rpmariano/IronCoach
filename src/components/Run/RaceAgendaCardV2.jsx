@@ -32,7 +32,9 @@ export default function RaceAgendaCardV2({
   /* Na véspera e no dia da prova, a fala única da Carol (utils/raceDayVoice.js), a mesma do Início e
      do hub: às 22:35 aqui lia-se «É dia de prova. Se passares dos 75…». */
   const raceVoice = useRaceDayVoice(ev);
-  const carol = done ? null : raceVoice?.text || phaseTextV2(
+  /* Na véspera e no dia, a fala única vive no Início e no hub (4.ª crítica, P2): aqui não se repete,
+     e a análise de sempre (de outra semana) também não, para não a contradizer. */
+  const carol = done || raceVoice ? null : phaseTextV2(
     plan.trainingStatus === 'not_started'
       ? plan.carolAnalysis.overviewText
       : (plan.currentPhase?.evaluation?.summary || plan.carolAnalysis.overviewText)

@@ -1,5 +1,6 @@
 import React from 'react';
 import ChartFrame from './ChartFrame';
+import { useDesignV2 } from '../../utils/designV2';
 
 /**
  * EmptyModuleState — o cartão de "sem dados" dos dashboards (ponto 7 do
@@ -37,6 +38,9 @@ export default function EmptyModuleState({
   ...rest
 }) {
   const color = tone ? `var(--${tone})` : 'var(--brand)';
+  /* No v2 (4.ª crítica, P2): os tokens dele, um painel liso de raio 8 sem tracejado, e o botão neutro
+     (não cheio com a cor do módulo); a cor do módulo fica só no ícone, como marca pequena. */
+  const v2 = useDesignV2();
 
   return (
     <div
@@ -44,9 +48,9 @@ export default function EmptyModuleState({
       data-tone={tone || 'brand'}
       className={`shrink-0 ${className}`}
       style={{
-        borderRadius: 'var(--radius-2xl)',
-        background: 'rgba(255,255,255,.04)',
-        border: '1px dashed rgba(255,255,255,.18)',
+        borderRadius: v2 ? 'var(--v2-radius)' : 'var(--radius-2xl)',
+        background: v2 ? 'var(--v2-panel)' : 'rgba(255,255,255,.04)',
+        border: v2 ? '1px solid var(--v2-rule)' : '1px dashed rgba(255,255,255,.18)',
         padding: '24px 20px',
         display: 'flex',
         flexDirection: 'column',
@@ -101,7 +105,12 @@ export default function EmptyModuleState({
         </p>
       )}
 
-      {actionLabel && onAction && (
+      {actionLabel && onAction && v2 && (
+        <button type="button" onClick={onAction} className="v2-btn is-quiet" data-testid="empty-module-action" style={{ marginTop: 16, width: 'auto', padding: '0 18px' }}>
+          {actionLabel}
+        </button>
+      )}
+      {actionLabel && onAction && !v2 && (
         <button
           type="button"
           onClick={onAction}

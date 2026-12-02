@@ -10,7 +10,7 @@ import { noticeSeverity, noticeTone } from './noticeTones';
 import useInsightActions from './useInsightActions';
 import CarolLineV2 from '../shared/CarolLineV2';
 import { useDesignV2 } from '../../utils/designV2';
-import { useRaceDayVoice, withRaceDayVoice } from '../../utils/raceDayVoice';
+import { useRaceDayVoice, withoutRaceDayInsight } from '../../utils/raceDayVoice';
 import '../../styles/v2-geral.css';
 
 /* Ponto 3 do redesenho: o aviso era âmbar (bg-amber-100) — o âmbar é da
@@ -148,7 +148,8 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     const list = detectCoachInsights(data, profile).filter(
       i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }) && !excludeIds.includes(i.id)
     );
-    return v2 ? withRaceDayVoice(list, raceVoice) : list;
+    // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
+    return v2 ? withoutRaceDayInsight(list, raceVoice) : list;
   }, [data, profile, excludeIds, insightStates, insightSnoozes, today, v2, raceVoice]);
 
   // `maxItems` (2026-10-04): o Geral pedia 3 e o banner ignorava-o (cortava

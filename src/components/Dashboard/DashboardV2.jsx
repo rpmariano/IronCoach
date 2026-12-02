@@ -207,13 +207,22 @@ function Area({ area }) {
      enorme a dizer nada. Com o dado principal a zero, um estado vazio que diz o que fazer. */
   const heroVazio = hero && Number(String(hero.n).replace(/\s/g, '').replace(',', '.')) === 0;
   const registar = REGISTAR[area];
-  const say = plainVerdict(v?.verdict?.text);
+  /* Um só estado vazio por ecrã (4.ª crítica, P2): sem registo nenhum na área, fala só o cartão vazio
+     dela (EmptyModuleState, com a ação); sem o painel vazio nem a frase da Carol. As mesmas regras dos
+     dashboards (hasRuns, hasSessions, hasAnyMeals + água, hasAny). */
+  const waterLogs = useAppStore((s) => s.waterLogs);
+  const semNada = !!v && (
+    (area === 'nutricao' && !v.hasAnyMeals && !(waterLogs || []).length)
+    || (area === 'corpo' && !v.hasAny)
+    || (area === 'ginasio' && !v.hasSessions)
+    || (area === 'corrida' && !v.hasRuns));
+  const say = semNada ? null : plainVerdict(v?.verdict?.text);
 
   return (
     <div className="v2-evo-area" role="tabpanel" id={`evo-v2-panel-${area}`} aria-labelledby={`evo-v2-tab-${area}`} data-testid={`evo-v2-area-${area}`}>
       <PeriodBar area={area} cal={cal} />
       <div className="v2-evo-top v2-enter">
-        {heroVazio && (
+        {heroVazio && !semNada && (
           <section className="v2-panel v2-empty" data-testid="evo-v2-empty">
             <span>{EMPTY_TEXT[area]}{title ? ` (${title})` : ''}.</span>
             {registar && (
