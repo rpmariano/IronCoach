@@ -3443,7 +3443,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                       <option value="tecnico">Técnico (trilho)</option>
                     </optgroup>
                   </FieldSelect>
-                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">A maioria das corridas é "Contínuo". Só muda se for um treino estruturado.</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é "Contínuo". Só muda se for um treino estruturado.'}</p>
                 </RunTrainingTypeHelp>
               </div>
             ) : (

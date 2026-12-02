@@ -99,13 +99,14 @@ const KIND_DOT = { prova: 'var(--race)', corrida: 'var(--run)', ginasio: 'var(--
 
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
-function TodayBlock({ items, raceName, onStart, doneMoment = false }) {
+function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false }) {
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
   if (!treinos.length) {
     const prova = vivos.some((i) => isRacePlanItem(i) || i.isRace);
     const titulo = prova ? `Prova${raceName ? `: ${raceName}` : ''}` : vivos.length ? 'Descanso' : 'Sem treino no plano';
-    const sub = prova ? 'Hoje, o que conta é a prova.' : vivos.length ? 'Hoje é para recuperar.' : 'O plano não tem nada para hoje.';
+    // Acabada a prova de hoje (o Início já passou à véspera da de amanhã), já não «conta» (4.ª crítica).
+    const sub = prova ? (racePassed ? 'A prova de hoje já passou.' : 'Hoje, o que conta é a prova.') : vivos.length ? 'Hoje é para recuperar.' : 'O plano não tem nada para hoje.';
     return (
       <div className="v2-panel v2-today" data-testid="home-v2-today">
         <b className="v2-today-t">{titulo}</b>
@@ -444,7 +445,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <button type="button" className={`v2-btn ${semPlano.raceId ? 'is-race' : 'is-quiet'}`} data-testid="home-v2-no-plan-cta" onClick={semPlanoAcao}>{semPlano.cta}</button>
         </div>
       ) : (
-        <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} />
+        <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceForDate(raceEvents, today), runs, new Date(agoraMin * 60000))} />
       )}
 
       <h2 className="v2-label">Esta semana</h2>

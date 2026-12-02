@@ -164,3 +164,17 @@ describe('Início v2 na semana da prova (4.ª crítica, P2)', () => {
   });
 });
 
+describe('Início v2 na semana da prova · o «Hoje» depois da prova', () => {
+  it('passada à véspera da de amanhã, o «Hoje» diz que a prova de hoje já passou (não «o que conta é a prova»)', async () => {
+    const AMANHA = { id: 'noturna', name: 'Corrida Noturna', date: '2027-01-01', start_time: '21:00:00', distance_km: 10, race_type: 'estrada', race_priority: 'b', status: 'agendada' };
+    // Só o item da prova no plano de hoje: o «Hoje» é o da prova.
+    useAppStore.setState({ raceEvents: [SILVESTRE, AMANHA], coachPlans: PLANO_18.coachPlans, coachPlanItems: [PLANO_18.coachPlanItems[0]] });
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    const hoje = screen.getByTestId('home-v2-today');
+    expect(hoje).toHaveTextContent('Prova: São Silvestre');
+    expect(hoje).toHaveTextContent('A prova de hoje já passou.');
+    expect(hoje).not.toHaveTextContent(/o que conta é a prova/);
+  });
+});
+
