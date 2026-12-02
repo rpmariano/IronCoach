@@ -548,10 +548,40 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      volte a olhar para o campo. Os erros ASSÍNCRONOS (falha a gravar, limite
      de imagens) continuam só inline: não são um passo em falta do atleta. */
   const [validationError, setValidationError] = useState(null);
+  /* Design v2 (4.ª crítica, P2): sem o modal «Dados Incompletos». A mensagem fica junto ao campo que
+     falta (FieldErrorV2) e o foco vai para ele; uma só vez (sem a linha do erro no fundo). */
+  const [fieldErrorV2, setFieldErrorV2] = useState(null);
+  const fieldOfMessageV2 = (msg) => {
+    if (/nome da corrida/.test(msg)) return 'rr-nome-da-corrida';
+    if (/tipo de treino/.test(msg)) return 'rr-tipo-de-treino';
+    if (/disciplina/.test(msg)) return 'rr-disciplina';
+    if (/tempo oficial|oficial/i.test(msg)) return 'rr-tempo-oficial';
+    if (/distância/.test(msg)) return 'rr-distancia';
+    if (/tempo/.test(msg)) return (isRaceMode || runKind === 'competicao') && document.getElementById('rr-tempo-oficial') ? 'rr-tempo-oficial' : 'rr-duracao';
+    return null;
+  };
   const failValidation = (msg) => {
+    if (v2) {
+      const field = fieldOfMessageV2(msg);
+      if (field) {
+        setFieldErrorV2({ field, msg });
+        setTimeout(() => {
+          const el = document.getElementById(field);
+          el?.scrollIntoView?.({ block: 'center' });
+          el?.focus?.();
+        }, 0);
+        return;
+      }
+    }
     setErrorMsg(msg);
     setValidationError(msg);
   };
+  // O erro junto ao campo some-se quando ele muda (o atleta já está a corrigir).
+  const renderFieldErrorV2 = (fields) => (v2 && fieldErrorV2 && fields.includes(fieldErrorV2.field) ? (
+    <p id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--warn-soft, var(--warn))' }} data-testid="rr-v2-field-error">
+      {fieldErrorV2.msg}
+    </p>
+  ) : null);
   /* Design v2: o que falta para se poder gravar uma corrida NOVA (a distância e o tempo), ou null.
      Só a criar (editar uma corrida que já existe nunca se trava aqui). Na prova (ou numa competição)
      o tempo oficial conta como tempo; nos treinos de repetições a distância é opcional. */
@@ -718,6 +748,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Limpa o item do plano do store assim que foi consumido para os estados
   // iniciais acima — nunca deve reaparecer numa próxima abertura "Nova Corrida".
+  useEffect(() => { if (fieldErrorV2) setFieldErrorV2(null); }, [runName, runDistance, runDuration, officialTime, runTrainingType, completedRaceType]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const store = useAppStore.getState();
     if (completingPlanItemRef.current) store.clearPlanItemPrefill();
@@ -2600,6 +2632,15 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      pelos campos (handleSaveCorrida, com o mesmo guard da distância e do tempo). No passo do print,
      abre o formulário para se ver o que falta. Com print, «Analisar corrida»; na prova, como era. */
   const saveManualV2 = v2 && !runIdToEdit && !isRaceMode && !runPhotos.length;
+  // O que falta, dito no botão (4.ª crítica, P2): «Falta a distância e o tempo», «Falta o tempo».
+  const saveMissingLabelV2 = (() => {
+    if (!saveManualV2) return null;
+    const m = missingCoreV2();
+    if (!m) return null;
+    if (/distância e o tempo/.test(m)) return 'Falta a distância e o tempo';
+    if (/distância/.test(m)) return 'Falta a distância';
+    return 'Falta o tempo';
+  })();
   const handleSaveManualV2 = () => {
     if (isSubmitting || analyzingRun || reading) return;
     if (v2Stage === 'shot') setManualOpenV2(true);
@@ -2628,16 +2669,17 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   ) : needsRead ? (
     <AwaitingReadAction label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'} />
   ) : saveManualV2 ? (
-    /* Gravar pelos campos não é a Carol a analisar: o botão primário neutro do v2 (4.ª crítica, P1). */
+    /* Gravar pelos campos não é a Carol a analisar: o botão primário neutro do v2 (4.ª crítica, P1).
+       Com a distância ou o tempo em falta, desativado, e diz o que falta (4.ª crítica, P2). */
     <button
       type="button"
       className="v2-btn"
       data-testid="v2-runreg-save"
       onClick={handleSaveManualV2}
-      disabled={isSubmitting || analyzingRun || reading}
+      disabled={isSubmitting || analyzingRun || reading || !!saveMissingLabelV2}
       aria-busy={isSubmitting || undefined}
     >
-      {isSubmitting ? 'A guardar…' : 'Guardar corrida'}
+      {isSubmitting ? 'A guardar…' : (saveMissingLabelV2 || 'Guardar corrida')}
     </button>
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
@@ -2836,6 +2878,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           aria-describedby={timeTouched.duration && durationProblem() ? 'rr-duracao-erro' : undefined}
         />
         {timeTouched.duration && renderTimeProblem(durationProblem(), 'rr-duracao-erro', (v) => { setRunDuration(v); setIsFormDirty(true); })}
+        {renderFieldErrorV2(['rr-distancia', 'rr-duracao'])}
       </div>
     </>
   );
@@ -2927,6 +2970,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           </div>
         </div>
         {timeTouched.duration && renderTimeProblem(durationProblem(), 'rr-duracao-erro', (v) => { setRunDuration(v); setIsFormDirty(true); })}
+        {renderFieldErrorV2(['rr-distancia', 'rr-duracao'])}
         {showResult && (
           <div className="v2-runreg-big">
             <div className="v2-runreg-bigf">
@@ -2940,6 +2984,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 aria-invalid={isRaceMode && timeTouched.official && !!officialTimeProblem() ? true : undefined}
                 aria-describedby={isRaceMode && timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
               />
+              {renderFieldErrorV2(['rr-tempo-oficial'])}
             </div>
             <div className="v2-runreg-bigf">
               <label htmlFor="rr-posicao">Posição (opcional)</label>
@@ -3177,6 +3222,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                   aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
                   aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
                 />
+                {renderFieldErrorV2(['rr-tempo-oficial'])}
               </div>
               <div>
                 <label htmlFor="rr-posicao" className="text-[11px] text-[var(--text-3)] block mb-1.5">Posição geral (opcional)</label>
@@ -3323,7 +3369,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     );
 
     const kindSection = (
-          <RegistrationSection step={1} title="Que corrida foi" done={Boolean(runDate)}>
+          <RegistrationSection step={1} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
             <div className="flex flex-wrap gap-1.5">
               {/* Cor via style, não pela classe: nestes botões o fundo é escuro ou
                   colorido e o texto tem de ficar branco a valer, não o --text-1
@@ -3424,6 +3470,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                   >
                     {COMPLETED_RACE_TYPES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
                   </FieldSelect>
+                  {renderFieldErrorV2(['rr-disciplina'])}
                 </div>
               </>
             )}
@@ -3462,6 +3509,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               onChange={e => { setRunName(e.target.value); setIsFormDirty(true); }}
             />
             <p className="text-[11px] text-[var(--text-3)] mt-1.5">Sugestão automática, muda se quiseres.</p>
+            {renderFieldErrorV2(['rr-nome-da-corrida'])}
           </div>
     );
 
@@ -3479,6 +3527,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{lbl('Tempo Oficial', 'Tempo oficial')}</label>
                   <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}  />
+                  {renderFieldErrorV2(['rr-tempo-oficial'])}
                 </div>
                 <div>
                   <label htmlFor="rr-posicao" className="text-[11px] text-[var(--text-3)] block mb-1">Posição</label>

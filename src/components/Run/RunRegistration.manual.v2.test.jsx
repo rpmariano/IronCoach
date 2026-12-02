@@ -218,3 +218,37 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
   });
 });
+
+/* 4.ª crítica do Design v2 (P2): a validação junto aos campos, sem o modal «Dados Incompletos»; o
+   botão diz o que falta; o ✓ do passo só depois de uma ação do atleta. */
+describe('O registo à mão · a validação no sítio', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+
+  it('sem o nome: a mensagem junto ao campo do nome, o foco nele, e nada de «Dados Incompletos»', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.change(screen.getByLabelText(/Nome da corrida/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    const erro = await screen.findByTestId('rr-v2-field-error');
+    expect(erro).toHaveTextContent('Preenche o nome da corrida.');
+    expect(erro).toHaveAttribute('role', 'alert');
+    // Junto ao campo: no mesmo bloco do nome.
+    expect(document.getElementById('rr-nome-da-corrida').parentElement.contains(erro)).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('rr-nome-da-corrida')));
+    expect(screen.queryByText('Dados Incompletos')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Percebi' })).toBeNull();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    // A corrigir, a mensagem sai.
+    fireEvent.change(screen.getByLabelText(/Nome da corrida/), { target: { value: 'Rodagem' } });
+    expect(screen.queryByTestId('rr-v2-field-error')).toBeNull();
+  });
+
+  it('o ✓ do passo 1 só aparece depois de uma ação do atleta (a data de hoje já vem preenchida)', () => {
+    aMao();
+    expect(screen.queryByRole('img', { name: 'Passo 1, preenchido' })).toBeNull();
+    fireEvent.change(document.getElementById('rr-tipo-de-treino'), { target: { value: 'longo' } });
+    expect(screen.getByRole('img', { name: 'Passo 1, preenchido' })).toBeInTheDocument();
+  });
+});
+

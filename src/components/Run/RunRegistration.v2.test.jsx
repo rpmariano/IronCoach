@@ -165,6 +165,9 @@ describe('RunRegistration · Design v2', () => {
     expect(screen.getByText('Como te sentiste')).toBeInTheDocument();
     expect(screen.getByText('Parciais e estrutura')).toBeInTheDocument();
     expect(screen.getByText('Fisiologia e relógio')).toBeInTheDocument();
+    // Só com a distância: o botão diz o que falta (4.ª crítica).
+    expect(screen.getByRole('button', { name: 'Falta o tempo' })).toBeDisabled();
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '40:00' } });
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
   });
 });
