@@ -558,6 +558,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      falta (FieldErrorV2) e o foco vai para ele; uma só vez (sem a linha do erro no fundo). */
   const [fieldErrorV2, setFieldErrorV2] = useState(null);
   const fieldOfMessageV2 = (msg) => {
+    // Os tempos impossíveis (raceTimeBlock) já se dizem por baixo do campo (renderTimeProblem).
+    if (/^Tempo pessoal:/.test(msg)) return 'rr-duracao';
+    if (/^Tempo oficial:/.test(msg)) return 'rr-tempo-oficial';
     if (/nome da corrida/.test(msg)) return 'rr-nome-da-corrida';
     if (/tipo de treino/.test(msg)) return 'rr-tipo-de-treino';
     if (/disciplina/.test(msg)) return 'rr-disciplina';
@@ -569,8 +572,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const failValidation = (msg) => {
     if (v2) {
       const field = fieldOfMessageV2(msg);
-      if (field) {
-        setFieldErrorV2({ field, msg });
+      // Só com o campo à vista: sem ele (outro passo, outro modo), o caminho de sempre.
+      if (field && document.getElementById(field)) {
+        // O tempo impossível já tem a frase por baixo do campo: aqui só o foco.
+        const jaDito = /^Tempo (pessoal|oficial):/.test(msg);
+        // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (o role=alert remonta).
+        setFieldErrorV2((prev) => (jaDito ? null : { field, msg, n: (prev?.n || 0) + 1 }));
         setTimeout(() => {
           const el = document.getElementById(field);
           el?.scrollIntoView?.({ block: 'center' });
@@ -584,7 +591,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   };
   // O erro junto ao campo some-se quando ele muda (o atleta já está a corrigir).
   const renderFieldErrorV2 = (fields) => (v2 && fieldErrorV2 && fields.includes(fieldErrorV2.field) ? (
-    <p id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--warn-soft, var(--warn))' }} data-testid="rr-v2-field-error">
+    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--warn-soft, var(--warn))' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
       {fieldErrorV2.msg}
     </p>
   ) : null);
@@ -3444,6 +3451,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                     </optgroup>
                   </FieldSelect>
                   <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é "Contínuo". Só muda se for um treino estruturado.'}</p>
+                  {renderFieldErrorV2(['rr-tipo-de-treino'])}
                 </RunTrainingTypeHelp>
               </div>
             ) : (

@@ -72,3 +72,23 @@ describe('As Leituras: o aviso a laranja, não vermelho (v2)', () => {
   });
 });
 
+describe('As Leituras: o crítico distingue-se do aviso (revisão)', () => {
+  it('v2: crítico com o anel e «Importante!» à frente; o aviso sem eles', async () => {
+    const { default: CoachInsightModal } = await import('../BI/CoachInsightModal');
+    const { ToastProvider } = await import('./ToastProvider');
+    act(() => setDesignV2(true));
+    render(<ToastProvider><CoachInsightModal alerts={[
+      { id: 'reds', severity: 'critical', title: 'RED-S', message: 'Come mais.', onTalk: () => {} },
+      { id: 'plano', severity: 'warning', title: 'O plano', message: 'Ajusta.', onTalk: () => {} },
+    ]} onClose={() => {}} /></ToastProvider>);
+    const critico = screen.getByTestId('carol-alert-reds');
+    expect(critico).toHaveAttribute('data-critical', 'true');
+    expect(critico.style.border).toMatch(/^2px solid/);
+    expect(critico).toHaveTextContent(/Importante! RED-S/);
+    const aviso = screen.getByTestId('carol-alert-plano');
+    expect(aviso).not.toHaveAttribute('data-critical');
+    expect(aviso.style.border).toMatch(/^1px solid/);
+    expect(aviso.textContent).not.toMatch(/Importante/);
+  });
+});
+

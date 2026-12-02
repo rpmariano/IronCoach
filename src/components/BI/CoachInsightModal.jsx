@@ -46,14 +46,20 @@ import useInsightActions from './useInsightActions';
    papéis de CarolActions ({ testId, onClick, ariaLabel? }), null quando o
    aviso não os tem. */
 function NoticeCard({ testId, severity, title, message, children, talk, understood, snooze, dismiss }) {
-  // No v2 (4.ª crítica) o aviso é laranja (--warn), não vermelho: o vermelho é do que apaga.
-  const t = noticeTone(isDesignV2() && noticeSeverity(severity) === 'critical' ? 'warning' : severity);
+  // No v2 (4.ª crítica) o aviso é laranja (--warn), não vermelho: o vermelho é do que apaga. O crítico
+  // distingue-se do aviso (revisão): um anel na cor do aviso e «Importante» à frente do título, que não
+  // dependem da cor.
+  const critico = isDesignV2() && noticeSeverity(severity) === 'critical';
+  const t = noticeTone(critico ? 'warning' : severity);
   const titleId = useId();
   return (
-    <div data-testid={testId} data-severity={noticeSeverity(severity)} className="rounded-[14px]" style={{ background: t.bg, border: `1px solid ${t.bd}`, padding: 14 }}>
+    <div data-testid={testId} data-severity={noticeSeverity(severity)} data-critical={critico || undefined} className="rounded-[14px]" style={{ background: t.bg, border: `${critico ? 2 : 1}px solid ${critico ? t.color : t.bd}`, padding: 14 }}>
       <div className="flex items-center gap-2">
         <t.Icon size={14} aria-hidden="true" style={{ color: t.color }} className="shrink-0" />
-        <span id={titleId} className="text-[11px] font-extrabold uppercase" style={{ color: t.color, letterSpacing: '.08em' }}>{title}</span>
+        <span id={titleId} className="text-[11px] font-extrabold uppercase" style={{ color: t.color, letterSpacing: '.08em' }}>
+          {critico && <span data-testid="notice-critical">Importante! </span>}
+          {title}
+        </span>
       </div>
       {message && <p className="text-[12.5px] leading-[1.5] mt-2" style={{ color: t.text }}>{message}</p>}
       {children}

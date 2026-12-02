@@ -1058,11 +1058,19 @@ export default function App() {
   // uma primeira correção só cobria o ecrã de registo/edição, insuficiente
   // para navegar entre separadores).
   const closeTopScreen = useCallback(() => {
+    /* No v2, um registo aberto a partir do hub (runRegistrationReturn) volta ao hub, como o X; o hub
+       continua a ser um ecrã de topo, e o histórico guarda a entrada dele ('stay'). */
+    const st = useAppStore.getState();
+    if (v2 && st.runRegistrationReturn?.editingRaceId) {
+      if (st.openCreationMode === 'run') st.closeRunRegistration();
+      else st.closeCreationV2();
+      return 'stay';
+    }
     setOpenCreationMode(null);
     setEditingRaceId(null);
     setEditingRunId(null);
     setOnboardingOpen(false);
-  }, [setOpenCreationMode, setEditingRaceId, setEditingRunId, setOnboardingOpen]);
+  }, [v2, setOpenCreationMode, setEditingRaceId, setEditingRunId, setOnboardingOpen]);
   useAppNavigationHistory({
     activeTab,
     setActiveTab,
@@ -1491,14 +1499,15 @@ export default function App() {
           {/* No v2 os modos são exclusivos (4.ª crítica, P1): o hub (editingRaceId) só se desenha sem
               outro registo aberto; fechar o registo volta a ele (closeCreationV2). */}
           {(openCreationMode === 'race' || (editingRaceId && (!v2 || !openCreationMode))) && (
-            <RunAgenda key={raceFormKey} onClose={() => {
-              if (v2) { useAppStore.getState().closeCreationV2(); return; }
+            <RunAgenda key={raceFormKey} onClose={(opts) => {
+              if (v2) { useAppStore.getState().closeCreationV2(opts); return; }
               setOpenCreationMode(null);
               setEditingRaceId(null);
             }} />
           )}
-          {openCreationMode === 'meal' && <MealRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
-          {openCreationMode === 'assessment' && <BodyRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
+          {/* O { navigating } do useRegistrationExit segue: a sair para outro separador, não se repõe o hub. */}
+          {openCreationMode === 'meal' && <MealRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
+          {openCreationMode === 'assessment' && <BodyRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
           {/* `editingRunId` só vem do hub da prova, a reabrir um registo já
               gravado para lhe juntar as memórias (specs/prova-concluida.md
               §4); a criar, é null e isto é o "Nova corrida" de sempre. */}
@@ -1509,7 +1518,7 @@ export default function App() {
               onClose={(opts) => useAppStore.getState().closeRunRegistration(opts)}
             />
           )}
-          {openCreationMode === 'workout' && <GymRegistration onClose={() => (v2 ? useAppStore.getState().closeCreationV2() : setOpenCreationMode(null))} />}
+          {openCreationMode === 'workout' && <GymRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
           {/* O plano dia a dia entra pelo mesmo `openCreationMode` que os
               registos — é o que já faz dele um ecrã de topo (isCreatingOrEditing,
               acima) e dá ao "voltar" do telemóvel a saída certa, sem um

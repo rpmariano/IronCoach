@@ -102,7 +102,11 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
           return;
         }
         stack.pop();
-        closeTopScreen();
+        // 'stay': o ecrã de topo voltou ao anterior (o hub, no v2) e continua aberto: a entrada fica.
+        if (closeTopScreen() === 'stay') {
+          stack.push(leaving);
+          window.history.pushState({ ironcoachNav: true }, '');
+        }
         return;
       }
 

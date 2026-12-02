@@ -297,3 +297,39 @@ describe('O + dentro do hub da prova · exclusivo', () => {
   });
 });
 
+/* Revisão da 4.ª crítica: o { navigating } do useRegistrationExit segue nos quatro modos (sair para outro
+   separador não repõe o hub), e o voltar do telemóvel volta ao hub como o X. */
+describe('O regresso ao hub · a sair para outro separador e o voltar', () => {
+  const app = () => readFileSync(resolve(__dirname, '../../App.jsx'), 'utf8');
+
+  it('os onClose de refeição, avaliação, treino e do hub passam o { navigating } ao closeCreationV2', () => {
+    const src = app();
+    for (const comp of ['MealRegistration', 'BodyRegistration', 'GymRegistration']) {
+      expect(src).toMatch(new RegExp(`<${comp} onClose=\\{\\(opts\\) => \\(v2 \\? useAppStore\\.getState\\(\\)\\.closeCreationV2\\(opts\\)`));
+    }
+    expect(src).toMatch(/<RunAgenda key=\{raceFormKey\} onClose=\{\(opts\) => \{\s*if \(v2\) \{ useAppStore\.getState\(\)\.closeCreationV2\(opts\); return; \}/);
+  });
+
+  for (const modo of ['meal', 'workout', 'assessment', 'race']) {
+    it(`v2, ${modo} aberto a partir do hub: a sair para outro separador ({ navigating }) não repõe o hub; o X sim`, () => {
+      act(() => setDesignV2(true));
+      useAppStore.setState({ editingRaceId: 'race-9', openCreationMode: 'race' });
+      act(() => useAppStore.getState().openRegistrationV2(modo));
+      act(() => useAppStore.getState().closeCreationV2({ navigating: true }));
+      let s = useAppStore.getState();
+      expect(s.editingRaceId).toBeNull();
+      expect(s.openCreationMode).toBeNull();
+      useAppStore.setState({ editingRaceId: 'race-9', openCreationMode: 'race' });
+      act(() => useAppStore.getState().openRegistrationV2(modo));
+      act(() => useAppStore.getState().closeCreationV2());
+      s = useAppStore.getState();
+      expect(s.editingRaceId).toBe('race-9');
+    });
+  }
+
+  it('o voltar do telemóvel (closeTopScreen) volta ao hub no v2, com o regresso guardado', () => {
+    const src = app();
+    expect(src).toMatch(/if \(v2 && st\.runRegistrationReturn\?\.editingRaceId\) \{[\s\S]*?return 'stay';/);
+  });
+});
+

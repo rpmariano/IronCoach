@@ -265,3 +265,35 @@ describe('O registo à mão · os menores da 4.ª crítica', () => {
   });
 });
 
+describe('O registo à mão · a validação no sítio (revisão)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+
+  it('«Escolhe o tipo de treino.»: a mensagem junto ao campo do tipo, com o foco nele', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    const tipo = document.getElementById('rr-tipo-de-treino');
+    fireEvent.change(tipo, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    const erro = await screen.findByTestId('rr-v2-field-error');
+    expect(erro).toHaveTextContent('Escolhe o tipo de treino.');
+    expect(tipo.closest('div').parentElement.contains(erro)).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(tipo));
+  });
+
+  it('o mesmo erro duas vezes seguidas volta a ser anunciado (o alerta remonta)', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.change(screen.getByLabelText(/Nome da corrida/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    const primeiro = await screen.findByTestId('rr-v2-field-error');
+    const n1 = primeiro.getAttribute('data-n');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    await waitFor(() => expect(screen.getByTestId('rr-v2-field-error').getAttribute('data-n')).not.toBe(n1));
+    // Um elemento novo (o leitor de ecrã volta a anunciá-lo), com a mesma frase.
+    expect(screen.getByTestId('rr-v2-field-error')).not.toBe(primeiro);
+    expect(screen.getByTestId('rr-v2-field-error')).toHaveTextContent('Preenche o nome da corrida.');
+  });
+});
+

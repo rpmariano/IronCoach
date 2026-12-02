@@ -165,3 +165,31 @@ describe('useAppNavigationHistory', () => {
     expect(setActiveTab).toHaveBeenCalledWith('home');
   });
 });
+
+/* Revisão da 4.ª crítica: num registo aberto a partir do hub (v2), o voltar do telemóvel volta ao hub,
+   como o X. O App devolve 'stay' (o ecrã de topo continua, agora o hub) e a entrada fica: o voltar
+   seguinte fecha o hub. */
+describe('useAppNavigationHistory · o voltar a partir de um registo aberto no hub', () => {
+  beforeEach(() => {
+    useAppStore.setState({ navGuard: null });
+    vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('«stay»: o ecrã volta ao hub, a entrada repõe-se, e o voltar seguinte fecha-o', () => {
+    const setActiveTab = vi.fn();
+    const closeTopScreen = vi.fn().mockReturnValueOnce('stay').mockReturnValueOnce(undefined);
+    renderHook((props) => useAppNavigationHistory({ setActiveTab, closeTopScreen, ...props }), {
+      initialProps: { activeTab: 'provas', isCreatingOrEditing: true, ready: true },
+    });
+    const antes = window.history.pushState.mock.calls.length;
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalledTimes(1);
+    // A entrada do ecrã de topo repõe-se (o hub continua aberto).
+    expect(window.history.pushState.mock.calls.length).toBe(antes + 1);
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalledTimes(2);
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
+});
+
