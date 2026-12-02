@@ -14,6 +14,7 @@ import { focusRace } from '@formulas/mainRace.ts';
 import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
 import { readinessHint } from '../../utils/readinessHints';
 import { useDesignV2 } from '../../utils/designV2';
+import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
 import '../../styles/v2-geral.css';
 
 /* Ponto 3 do redesenho: os pilares tinham emoji (🏃 ⚡ 🥗 📈 🎯). Passam a
@@ -214,7 +215,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                 <p className="v2-geral-ready-count v2-num" data-testid="readiness-race-countdown">{daysText}</p>
                 {trail?.phaseName && (
                   <p data-testid="readiness-race-phase" className="v2-geral-ready-phase">
-                    {trail.phaseName}
+                    {phaseLabelV2(trail.phaseName)}
                     {trail.weekLabel ? ` · ${trail.weekLabel}` : ''}
                   </p>
                 )}

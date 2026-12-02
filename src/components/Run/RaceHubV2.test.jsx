@@ -253,3 +253,20 @@ describe('A prontidão no hub: a v1 com o texto de sempre', () => {
   });
 });
 
+/* 4.ª crítica (P2): quando o objetivo e o plano diferem, a leitura da Carol com os números reais. */
+describe('O hub · a leitura do objetivo contra o plano', () => {
+  it('objetivo ambicioso: «O plano aponta X; os 1:45:00 pedem 4:59 /km. Parte a Y /km e decide ao km 15.»', async () => {
+    render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    const chegada = screen.getByTestId('race-hub-plan-finish').textContent.match(/\d:\d\d:\d\d/)[0];
+    const leitura = screen.getByTestId('race-hub-plan-reading');
+    expect(leitura.textContent).toMatch(new RegExp(`^Carol\\. O plano aponta ${chegada}; os 1:45:00 pedem 4:59 /km\\. Parte a \\d:\\d\\d /km e decide ao km 15\\.$`));
+  });
+
+  it('plano igual ao objetivo: sem leitura', async () => {
+    render(<RaceHubView race={race(4, { target_time: '2:20:00', target_time_seconds: 8400 })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.queryByTestId('race-hub-plan-reading')).toBeNull();
+  });
+});
+

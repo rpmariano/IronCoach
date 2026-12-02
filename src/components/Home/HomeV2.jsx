@@ -11,7 +11,7 @@ import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
 import { findRaceRun } from '../../utils/run';
 import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withRaceVoice } from '../../utils/homeV2Focus';
-import { useRaceDayVoice } from '../../utils/raceDayVoice';
+import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { useCupListing } from '../../utils/useCup';
 import CheckinCard from './CheckinCard';
 import GettingStartedCard from './GettingStartedCard';
@@ -199,14 +199,22 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      linha por baixo, com a ação dela. As jornadas fixas do Troféu futuras saem, como sempre. */
   const { listing: cupListing } = useCupListing();
   const cupFixed = cupListing ? cupListing.isFixed : null;
+  const agoraMin = Math.floor(Date.now() / 60000);
   const { race, porRegistar } = useMemo(() => {
     const registadas = new Set((raceEvents || []).filter((e) => findRaceRun(runs, e)).map((e) => e.id));
     const isRegistered = (id) => registadas.has(id);
-    return {
-      race: heroRaceOf({ raceEvents, today, isRegistered, cupFixed }),
-      porRegistar: pendingRaceOf({ raceEvents, today, isRegistered }),
-    };
-  }, [raceEvents, runs, today, cupFixed]);
+    const hero = heroRaceOf({ raceEvents, today, isRegistered, cupFixed });
+    const pendente = pendingRaceOf({ raceEvents, today, isRegistered });
+    /* A semana da prova (4.ª crítica, P2): a prova de hoje já acabou e há outra amanhã → o Início
+       passa à véspera da de amanhã; a de hoje, se falta registar, fica na linha discreta. */
+    if (hero && String(hero.date).slice(0, 10) === today && raceDoneToday(hero, runs, new Date(agoraMin * 60000))) {
+      const amanha = heroRaceOf({ raceEvents: (raceEvents || []).filter((e) => e.id !== hero.id), today, isRegistered, cupFixed });
+      if (amanha && String(amanha.date).slice(0, 10) === addDaysISO(today, 1)) {
+        return { race: amanha, porRegistar: isRegistered(hero.id) ? pendente : hero };
+      }
+    }
+    return { race: hero, porRegistar: pendente };
+  }, [raceEvents, runs, today, cupFixed, agoraMin]);
   const momento = homeMoment(race, today);
   /* A fala única da Carol sobre a prova (utils/raceDayVoice.js): a mesma do hub, do Calendário e das
      Leituras, com a ação da fase (o plano antes da partida, o registo depois). */

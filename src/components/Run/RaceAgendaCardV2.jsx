@@ -7,6 +7,7 @@ import { formatPace, formatTargetTimeLabel, racePriorityLabel, raceTerrainLabel 
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useRaceDayVoice } from '../../utils/raceDayVoice';
+import { phaseLabelV2, phaseTextV2 } from '../../utils/phaseLabelsV2';
 
 /* A prova na agenda (o Calendário, as Provas) no Design v2 (pedido do Rui, 25/11; utils/designV2.js).
    Só a forma: o RaceCard de sempre calcula tudo (o plano, a corrida ligada, o que se pode fazer) e
@@ -31,7 +32,7 @@ export default function RaceAgendaCardV2({
   /* Na véspera e no dia da prova, a fala única da Carol (utils/raceDayVoice.js), a mesma do Início e
      do hub: às 22:35 aqui lia-se «É dia de prova. Se passares dos 75…». */
   const raceVoice = useRaceDayVoice(ev);
-  const carol = done ? null : raceVoice?.text || (
+  const carol = done ? null : raceVoice?.text || phaseTextV2(
     plan.trainingStatus === 'not_started'
       ? plan.carolAnalysis.overviewText
       : (plan.currentPhase?.evaluation?.summary || plan.carolAnalysis.overviewText)
@@ -47,7 +48,7 @@ export default function RaceAgendaCardV2({
         : plan.daysToRace === -1 ? 'Ontem' : `Há ${Math.abs(plan.daysToRace)} dias`;
   const fase = plan.trainingStatus === 'not_started'
     ? (plan.daysToStart === 1 ? 'A preparação começa amanhã' : `A preparação começa daqui a ${plan.daysToStart} dias`)
-    : `${plan.currentPhase?.name || 'Base Aeróbica'}${plan.trainingStatus === 'in_progress' ? `, semana ${plan.currentWeek} de ${plan.totalWeeks}` : ''}`;
+    : `${phaseLabelV2(plan.currentPhase?.name || 'Base Aeróbica')}${plan.trainingStatus === 'in_progress' ? `, semana ${plan.currentWeek} de ${plan.totalWeeks}` : ''}`;
   const detalhesId = `v2-race-more-${ev.id}`;
 
   return (

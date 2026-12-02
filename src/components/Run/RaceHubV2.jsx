@@ -165,6 +165,7 @@ export default function RaceHubV2({
   const predicted = forecast?.predicted || null;
 
   let hero;
+  let leitura = null;
   if (moment === 'longe' || !plan) {
     // Longe, com os dois, eles vão para a grelha de baixo: à direita do herói não se repetem.
     const right = target && predicted && moment === 'longe' ? null
@@ -176,6 +177,12 @@ export default function RaceHubV2({
        quando difere do objetivo em mais de 5 s. À direita, o que o treino aponta. */
     const plannedS = Math.round(plan.plannedFinishSeconds);
     const differs = Number.isFinite(plannedS) && plannedS > 0 && Math.abs(plannedS - target.seconds) > 5;
+    /* A leitura da Carol quando o objetivo e o plano diferem (4.ª crítica, P2), com os números reais:
+       a chegada do plano, o ritmo que o objetivo pede, o ritmo de partida e o km da decisão. */
+    const km = Number(race?.distance_km);
+    leitura = differs && !plan.effortMode && km > 0 && plan.firstKmPaceSecPerKm > 0
+      ? `O plano aponta ${formatDuration(plannedS)}; os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km${plan.ambitious && plan.decisionKm ? ` e decide ao km ${kmN(plan.decisionKm)}` : ''}.`
+      : null;
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
@@ -249,6 +256,8 @@ export default function RaceHubV2({
             <p id="race-pacing-ambitious" hidden={!showWhy} className="v2-hero-why" data-testid="race-pacing-ambitious">{semTravessao(ambitious)}</p>
           )}
         </section>
+
+        {leitura && moment !== 'longe' && <Say text={leitura} testId="race-hub-plan-reading" />}
 
         {moment === 'dia' && canRegister && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>

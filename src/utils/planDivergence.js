@@ -145,6 +145,18 @@ export function raceLabel(race) {
 
 /* O mesmo a abrir a frase, sem artigo à frente (revisão de 2026-09-26):
    «A Trail do Sico (13 set)» não se diz, e sem nome dava «A a prova». */
+/* Os motivos no v2 (4.ª crítica, P2): os da mesma prova numa frase só, com o nome dela uma vez
+   («Corrida do Tejo (2 dez): não está no plano; no dia da prova o plano ainda tem 18 km.»). */
+export function divergenceTextV2(reasons = []) {
+  const out = [];
+  for (const r of reasons) {
+    const last = out[out.length - 1];
+    if (r.race && last && last.race === r.race) last.rests.push(r.rest);
+    else out.push(r.race ? { race: r.race, rests: [r.rest] } : { text: r.text });
+  }
+  return out.map((g) => (g.race ? `${g.race}: ${g.rests.join('; ')}.` : g.text)).join(' ');
+}
+
 function raceLabelAAbrir(race) {
   const s = raceLabel(race);
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -215,8 +227,10 @@ export function detectPlanDivergence({
 
   const reasons = [];
   const parts = [];
-  const push = (key, ref, text) => {
-    reasons.push({ key, text });
+  // `race` e `rest` (opcionais): a prova e o resto da frase, para o v2 juntar os motivos da mesma
+  // prova numa frase só (divergenceTextV2). O `text` é o de sempre.
+  const push = (key, ref, text, race = null, rest = null) => {
+    reasons.push(race ? { key, text, race, rest } : { key, text });
     parts.push(`${key}:${ref}`);
   };
 
@@ -270,7 +284,7 @@ export function detectPlanDivergence({
     //    PROMOVIDA a principal ('a') volta a ser uma principal como as outras:
     //    fora do plano, avisa (revisão da Fase 2).
     if (!onDay.some(isRacePlanItem) && !(race.cup_round_id && race.race_priority !== 'a')) {
-      push('prova_sem_item', `${race.id}:${date}`, `${raceLabelAAbrir(race)} não está no plano.`);
+      push('prova_sem_item', `${race.id}:${date}`, `${raceLabelAAbrir(race)} não está no plano.`, raceLabelAAbrir(race), 'não está no plano');
     }
 
     // 2. E o que lá está no dia dela é um treino. O treino dito numa frase
@@ -281,6 +295,8 @@ export function detectPlanDivergence({
         'treino_no_dia_da_prova',
         `${race.id}:${item.id}`,
         `${raceLabelAAbrir(race)}: no dia da prova o plano ainda tem ${treinoFalado([item], date)}.`,
+        raceLabelAAbrir(race),
+        `no dia da prova o plano ainda tem ${treinoFalado([item], date)}`,
       );
     }
 
@@ -298,6 +314,8 @@ export function detectPlanDivergence({
           'treino_forte_na_vespera',
           `${race.id}:${item.id}`,
           `${raceLabelAAbrir(race)}: a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)}. ${EVE_LABEL[gap]} da prova só cabe corrida leve.`,
+          raceLabelAAbrir(race),
+          `a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)} (${EVE_LABEL[gap].toLowerCase()} da prova só cabe corrida leve)`,
         );
       }
     }

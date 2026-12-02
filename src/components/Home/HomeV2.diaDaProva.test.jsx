@@ -149,3 +149,18 @@ describe('Início v2 no dia da prova: a segurança (revisão de b2a904c3)', () =
   });
 });
 
+describe('Início v2 na semana da prova (4.ª crítica, P2)', () => {
+  it('às 22:35, a de hoje por registar e outra amanhã: o herói é a de amanhã, a Carol a véspera, e a de hoje numa linha discreta', async () => {
+    const AMANHA = { id: 'noturna', name: 'Corrida Noturna', date: '2027-01-01', start_time: '21:00:00', distance_km: 10, race_type: 'estrada', race_priority: 'b', status: 'agendada' };
+    useAppStore.setState({ raceEvents: [SILVESTRE, AMANHA] });
+    renderHome();
+    const carol = await screen.findByTestId('home-v2-carol');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('Amanhã');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('Corrida Noturna');
+    expect(carol).toHaveTextContent(/Amanhã é dia de prova: Corrida Noturna/);
+    const pend = screen.getByTestId('home-v2-pending-race');
+    expect(pend).toHaveTextContent('Falta registar: São Silvestre');
+    expect(pend.querySelector('button')).not.toHaveClass('is-race');
+  });
+});
+

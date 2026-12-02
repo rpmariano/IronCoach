@@ -3,7 +3,7 @@ import { useAppStore, selectCoachPendingTopics } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
-import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled } from '../../utils/planDivergence';
+import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, divergenceTextV2 } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
@@ -267,7 +267,8 @@ export default function useCarolNotices() {
       id: 'plano',
       severity: 'warning',
       title: 'O plano precisa de um ajuste',
-      message: divergence.reasons.map((r) => r.text).join(' '),
+      // No v2, o nome da prova uma vez só (4.ª crítica, P2).
+      message: v2 ? divergenceTextV2(divergence.reasons) : divergence.reasons.map((r) => r.text).join(' '),
       onTalk: openCoach,
     });
   } else if (planResume) {

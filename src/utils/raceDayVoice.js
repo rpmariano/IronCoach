@@ -133,6 +133,15 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   return { phase, text: hour >= 23 ? VOICE_TEXT.porRegistarNoite : VOICE_TEXT.porRegistar, action: registar };
 }
 
+/** A prova de hoje já acabou (por registar ou registada)? (4.ª crítica, P2: a semana da prova.) */
+export function raceDoneToday(race, runs, agora = new Date()) {
+  if (!race) return false;
+  const { date: hoje } = lisbonParts(agora);
+  if (day(race) !== hoje) return false;
+  const phase = raceDayPhase(race, { agora, registered: !!findRaceRun(runs, race) });
+  return phase === 'porRegistar' || phase === 'registada';
+}
+
 /** O relógio ao minuto, para a fase mudar sem recarregar. Só corre quando `enabled` (revisão de
  *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). */
 function useMinuteClock(enabled) {
@@ -156,9 +165,13 @@ export function useRaceDayVoice(race = undefined) {
   // A prova que interessa, vista com o relógio de agora: hoje, ou amanhã (a véspera).
   const hojeAgora = lisbonParts(new Date()).date;
   const amanhaAgora = addDaysISO(hojeAgora, 1);
+  /* Sem prova pedida: a de hoje; mas, acabada a de hoje e com outra amanhã, a véspera da de amanhã
+     (4.ª crítica, P2). */
+  const deHoje = !v2 || race !== undefined ? null : findScheduledRace(raceEvents, hojeAgora);
+  const deAmanha = !v2 || race !== undefined ? null : findScheduledRace(raceEvents, amanhaAgora);
   const candidata = !v2 ? null
     : race !== undefined ? race
-      : findScheduledRace(raceEvents, hojeAgora) || findScheduledRace(raceEvents, amanhaAgora);
+      : (deHoje && !(deAmanha && raceDoneToday(deHoje, runs))) ? deHoje : (deAmanha || deHoje);
   const ativa = !!candidata && (day(candidata) === hojeAgora || day(candidata) === amanhaAgora);
   const agora = useMinuteClock(ativa);
   const hoje = lisbonParts(agora).date;

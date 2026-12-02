@@ -15,7 +15,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
 
-const { useRaceDayVoice, raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
+const { useRaceDayVoice, raceDoneToday, raceDayPhase, raceDayVoice, withRaceDayVoice, raceDaySuggestions, mergeSuggestions, VOICE_TEXT, RACE_MARGIN_MIN } = await import('./raceDayVoice');
 const { withRaceVoice } = await import('./homeV2Focus');
 const { useAppStore } = await import('../store');
 const { setDesignV2 } = await import('./designV2');
@@ -222,6 +222,32 @@ describe('o relógio do hook (revisão de b2a904c3: a v1 não se redesenha a cad
       expect(screen.getByTestId('sonda')).toHaveTextContent('porRegistar');
       expect(spy).toHaveBeenCalledTimes(1);
     } finally { spy.mockRestore(); }
+  });
+});
+
+describe('A semana da prova (4.ª crítica, P2): acabada a de hoje, a véspera da de amanhã', () => {
+  function Sonda() {
+    const v = useRaceDayVoice();
+    return <p data-testid="sonda">{v ? `${v.phase}:${v.text.slice(0, 40)}` : 'nada'}</p>;
+  }
+  const AMANHA = { ...MANHA, id: 'noturna', name: 'Corrida Noturna', date: '2027-01-01', start_time: '21:00:00' };
+
+  it('às 22:35, com a de hoje por registar e outra amanhã: a fala é a da véspera da de amanhã', () => {
+    freeze('22:35');
+    act(() => setDesignV2(true));
+    useAppStore.setState({ raceEvents: [MANHA, AMANHA], runs: [], profile: { id: 'u1' } });
+    render(<Sonda />);
+    expect(screen.getByTestId('sonda').textContent).toMatch(/^vespera:Amanhã é dia de prova: Corrida Noturna/);
+    expect(raceDoneToday(MANHA, [], at('22:35'))).toBe(true);
+  });
+
+  it('de manhã, antes da partida de hoje: a fala é a de hoje', () => {
+    freeze('08:00');
+    act(() => setDesignV2(true));
+    useAppStore.setState({ raceEvents: [MANHA, AMANHA], runs: [], profile: { id: 'u1' } });
+    render(<Sonda />);
+    expect(screen.getByTestId('sonda').textContent).toMatch(/^antes:/);
+    expect(raceDoneToday(MANHA, [], at('08:00'))).toBe(false);
   });
 });
 

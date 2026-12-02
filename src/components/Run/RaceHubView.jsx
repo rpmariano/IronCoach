@@ -48,6 +48,7 @@ const RaceHubV2 = lazy(loadHubV2);
 const RaceDoneV2 = lazy(() => loadHubV2().then((m) => ({ default: m.RaceDoneV2 })));
 import { useDesignV2 } from '../../utils/designV2';
 import { useRaceDayVoice } from '../../utils/raceDayVoice';
+import { phaseLabelV2, phaseTextV2 } from '../../utils/phaseLabelsV2';
 import RaceTimesBreakdown from './RaceTimesBreakdown';
 import { raceForecast, raceTimesBreakdown, targetLine } from '../../utils/raceTimes';
 import RaceMuralSheet from './RaceMuralSheet';
@@ -939,7 +940,7 @@ export default function RaceHubView({
     ? `A preparação começa daqui a ${daysToStart} ${daysToStart === 1 ? 'dia' : 'dias'}`
     : trainingStatus === 'completed'
       ? 'Preparação cumprida'
-      : `${currentPhase.name}, semana ${currentWeek} de ${totalWeeks}`;
+      : `${v2 ? phaseLabelV2(currentPhase.name) : currentPhase.name}, semana ${currentWeek} de ${totalWeeks}`;
   const countdown = daysToRace === 1 ? 'Amanhã' : `${daysToRace} dias`;
 
   const header = (
@@ -1034,7 +1035,7 @@ export default function RaceHubView({
       </div>
 
       {/* No v2, a mesma fala do resto do hub na véspera e no dia da prova (utils/raceDayVoice.js). */}
-      <p className="rh-carol-body">{(v2 && raceVoice?.text) || carolAnalysis.overviewText}</p>
+      <p className="rh-carol-body">{(v2 && raceVoice?.text) || (v2 ? phaseTextV2(carolAnalysis.overviewText) : carolAnalysis.overviewText)}</p>
 
       {volumeLine && (
         <div data-testid="volume-outlook" className="mt-3">
@@ -1092,7 +1093,7 @@ export default function RaceHubView({
           <span className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="rh-phase-num-badge shrink-0">{isDone ? <CheckCircle2 size={13} /> : phase.number}</span>
             <span className="min-w-0">
-              <span className="block truncate font-bold text-[var(--text-1)] text-sm">{phase.name}</span>
+              <span className="block truncate font-bold text-[var(--text-1)] text-sm">{v2 ? phaseLabelV2(phase.name) : phase.name}</span>
               <span className="block text-[11px] text-[var(--text-3)]">{phase.weeksLabel} · {formatDateDayMonth(phase.startDate)} a {formatDateDayMonth(phase.endDate)}</span>
             </span>
           </span>
@@ -1141,7 +1142,7 @@ export default function RaceHubView({
     <HubCollapsible
       id="macro"
       title={`Macrociclo · ${totalWeeks} semanas`}
-      summary={trainingStatus === 'not_started' ? `Começa a ${formatDateDayMonth(planStartDate)}` : `Fase: ${currentPhase.name}`}
+      summary={trainingStatus === 'not_started' ? `Começa a ${formatDateDayMonth(planStartDate)}` : `Fase: ${v2 ? phaseLabelV2(currentPhase.name) : currentPhase.name}`}
       testId="race-hub-macro"
     >
       <div className="rh-track-container" style={{ marginTop: 4 }}>
@@ -1234,7 +1235,7 @@ export default function RaceHubView({
         forecast={forecast}
         plan={showPacingPlan ? pacingPlan : null}
         daysToRace={daysToRace}
-        overviewText={raceVoice?.text || carolAnalysis.overviewText}
+        overviewText={raceVoice?.text || phaseTextV2(carolAnalysis.overviewText)}
         canRegister={canRegisterRace}
         onRegister={openRaceRegistration}
         onGoToEdit={onGoToEdit}
