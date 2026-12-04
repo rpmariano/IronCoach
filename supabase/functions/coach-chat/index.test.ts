@@ -6898,7 +6898,8 @@ Deno.test("bug #112: stripProposalClaims tira só a frase da proposta não envia
 Deno.test("bug #112: o ciclo corrige uma vez e a resposta final perde a frase se ainda a tiver", async () => {
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertStringIncludes(src, "contents.push({ role: \"user\", parts: [{ text: proposalClaimCorrection(missing) }] });");
-  assertStringIncludes(src, "const stripped = stripProposalClaims(replyText, unsent);");
+  // A rede final (incidente de 2026-12-04): sem as frases, ou a resposta honesta.
+  assertStringIncludes(src, "const stripped = honestProposalReply(replyText, unsent);");
   assertStringIncludes(src, "detetada, mas ficou (era a única)");
 });
 

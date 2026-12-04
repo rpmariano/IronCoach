@@ -259,7 +259,10 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 // repetiu-a. O Rui procurou a proposta e não havia nada para aceitar.
 
 /** Uma frase em que ela diz que enviou/deixou uma proposta. */
-const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|acabei\s+de\s+(?:enviar|mandar|deixar)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
+const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
+/** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
+ *  a proposta apresentada como entregue (incidente de 2026-12-04). */
+const PROPOSAL_HERE_RE = /(?<![a-zà-ú])(?:(?:est[áa]|fica|tens)\s+(?:j[áa]\s+)?(?:aqui|a[ií]|ali)|aqui\s+(?:est[áa]|tens|fica))\s+(?:(?:a|uma|tua|nova|esta|essa)\s+)*propost[ae]s?(?![a-zà-ú])/i;
 /** O passado com data e o pôr de parte (revisão do lote f6b4053b). Só contam
  *  colados ao verbo — na mesma oração, antes dele, ou logo a seguir à
  *  proposta: «ontem enviei-te a proposta», «enviei-te ontem a proposta»,
@@ -303,6 +306,26 @@ function claimIsGoals(sentence: string): boolean {
 const PLAN_CHANGE_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:te\s+)?(?:re)?(?:ajustei|ajust[áa]mos|alterei|alter[áa]mos|mudei|mud[áa]mos|reorganizei|reorganiz[áa]mos|reformulei|reformul[áa]mos|reprogramei|redistribu[íi]|atualizei|adaptei|adapt[áa]mos|reestruturei|troquei|mexi)(?:-te|-lhe)?(?:\s+(?:j[áa]|agora|hoje|aqui|tamb[ée]m|ligeiramente|um\s+pouco|n?[oa]s?|em|teus?|tuas?|pr[óo]xim[oa]s?|restantes?|seguintes?|[úu]ltim[oa]s?|dois|duas|tr[êe]s))*\s+(?:plano|dias|semana|treinos?|sess[õo]es|o\s+que\s+(?:foi|era)\s+preciso)(?![a-zà-ú])/i;
 /** «O plano já está ajustado», «os treinos foram reorganizados». */
 const PLAN_CHANGED_PASSIVE_RE = /(?<![a-zà-ú])(?:plano|semana|dias|treinos?|sess[õo]es)\s+(?:j[áa]\s+)?(?:est[áa]|est[ãa]o|foi|foram|ficou|ficaram)\s+(?:j[áa]\s+)?(?:re)?(?:ajustad|alterad|atualizad|reorganizad|adaptad|reformulad|reprogramad)[oa]s?(?![a-zà-ú])/i;
+/* Uma sessão mudada de dia, dita como feita (incidente de 2026-12-04, 12:36:
+   «Antecipei a sessão de ginásio para hoje e passei o descanso para amanhã»,
+   sem propose_training_plan, e nada na BD). Precisa de um treino no objeto —
+   «passei os olhos pelo teu treino» não é uma mudança. */
+const PLAN_TRAINING_NOUN = String.raw`(?:sess[ãa]o|sess[õo]es|treinos?|gin[áa]sio|corridas?|rodagem|rodagens|longos?|descanso|folga|s[ée]ries|intervalos|fartlek|subidas|aulas?|muscula[çc][ãa]o|for[çc]a|o\s+de\s+[a-zà-ú]+)`;
+const PLAN_MOVE_DAY = String.raw`(?:hoje|amanh[ãa]|depois\s+de\s+amanh[ãa]|(?:[ao]\s+)?(?:pr[óo]xim[oa]\s+)?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?|(?:o\s+)?dia\s+\d{1,2}|(?:a\s+)?(?:pr[óo]xima|esta)\s+semana|o\s+fim\s+de\s+semana|mais\s+tarde|outro\s+dia)`;
+const PLAN_MOVE_OBJECT = String.raw`\s+(?:[a-zà-ú0-9º-]+\s+){0,4}?` + PLAN_TRAINING_NOUN;
+/** «Antecipei a sessão de ginásio», «adiámos o longo», «desloquei o treino». */
+const PLAN_SHIFT_CLAIM_RE = new RegExp(
+  String.raw`(?<![a-zà-ú])(?:j[áa]\s+)?(?:te\s+)?(?:antecipei|antecip[áa]mos|adiei|adi[áa]mos|desloquei|desloc[áa]mos)(?:-te|-lhe)?` +
+    PLAN_MOVE_OBJECT + String.raw`(?![a-zà-ú])`,
+  "i",
+);
+/** «Passei o descanso para amanhã», «movi o longo para domingo», «mudei o
+ *  ginásio para hoje», «troquei o treino de quinta com o de sexta». */
+const PLAN_MOVE_CLAIM_RE = new RegExp(
+  String.raw`(?<![a-zà-ú])(?:j[áa]\s+)?(?:te\s+)?(?:passei|pass[áa]mos|movi|mov[êe]mos|mudei|mud[áa]mos|troquei|troc[áa]mos)(?:-te|-lhe)?(?!\s+(?:os\s+olhos|a\s+vista|de\s+ideias))` +
+    PLAN_MOVE_OBJECT + String.raw`(?:\s+[a-zà-ú0-9º-]+){0,4}?\s+(?:para\s+` + PLAN_MOVE_DAY + String.raw`|com|por)(?![a-zà-ú])`,
+  "i",
+);
 /** «O plano que ajustei para ti», «dizer que reajustei os dias foi uma
  *  imprecisão» — a referência e a retratação não são uma afirmação. */
 const PLAN_CHANGE_REFERENCE_RE = /(?:plano|semana|dias|treinos?|sess[õo]es|dizer|disse|afirmar|afirmei)\s+que\s+(?:te\s+)?$/i;
@@ -313,8 +336,11 @@ const PLAN_CHANGE_REFERENCE_RE = /(?:plano|semana|dias|treinos?|sess[õo]es|dize
 function proposalClaimKind(sentence: string): "proposal" | "plan_change" | null {
   for (const [re, kind] of [
     [PROPOSAL_CLAIM_RE, "proposal"],
+    [PROPOSAL_HERE_RE, "proposal"],
     [PLAN_CHANGE_CLAIM_RE, "plan_change"],
     [PLAN_CHANGED_PASSIVE_RE, "plan_change"],
+    [PLAN_SHIFT_CLAIM_RE, "plan_change"],
+    [PLAN_MOVE_CLAIM_RE, "plan_change"],
   ] as const) {
     const m = re.exec(sentence);
     if (!m) continue;
@@ -356,6 +382,11 @@ export function claimedProposals(text: string | null | undefined): ClaimedPropos
  *  que esvazia. Fica pelo menos uma frase. `plan` tira as frases do plano;
  *  com `change` dado, as de alteração seguem `change` e `plan` só as de envio. */
 export function stripProposalClaims(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }): string {
+  return stripClaimSentences(text, kinds) || text;
+}
+
+/** As frases tiradas; "" quando não sobra nada. */
+function stripClaimSentences(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }): string {
   const change = kinds.change ?? kinds.plan;
   if (!kinds.plan && !kinds.goals && !change) return text;
   const drop = (sentence: string) => {
@@ -370,8 +401,53 @@ export function stripProposalClaims(text: string, kinds: { plan: boolean; goals:
     const kept = line.split(CLAIM_SENTENCE_SPLIT).filter((sentence) => !drop(sentence));
     if (kept.length) out.push(kept.join(" "));
   }
-  const result = out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return result ? result : text;
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** O que ela diz quando disse que enviou ou mudou o plano e não o fez, e a
+ *  resposta sem essas frases fica vazia ou sem sentido (incidente de
+ *  2026-12-04). */
+export const PROPOSAL_NOT_SENT_TEXT = "Não consegui preparar a proposta agora. Pede-me outra vez e eu envio-a para aceitares.";
+/** Uma frase que só faz sentido com a proposta que não existe: «revê e aceita»,
+ *  «diz-me se concordas», «vê se te parece bem». */
+const PROPOSAL_ORPHAN_RE = /(?<![a-zà-ú])(?:aceit\w*|rev[êe]\w*|concord\w*|confirm\w*|parece(?:-te)?\s+bem|v[êe]\s+se|diz-me\s+se|propost\w*)(?![a-zà-ú])/i;
+
+/** A rede final: tira as frases que dizem que enviou ou mudou o que não
+ *  enviou nem mudou. Quando eram do plano e o que sobra é nada, quase nada (até
+ *  40 letras) ou só frases presas a essa proposta, a resposta passa a ser a
+ *  honesta (PROPOSAL_NOT_SENT_TEXT). Só de objetivos: como antes, fica pelo
+ *  menos uma frase. */
+export function honestProposalReply(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }): string {
+  const stripped = stripClaimSentences(text, kinds);
+  const planKinds = kinds.plan || (kinds.change ?? kinds.plan);
+  if (!planKinds) return stripped || text;
+  if (stripped === text) return text;
+  const sentences = stripped.split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT)).map((x) => x.trim()).filter(Boolean);
+  const letters = stripped.replace(/[^a-zà-ú]/gi, "").length;
+  if (!sentences.length || letters <= 40 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return PROPOSAL_NOT_SENT_TEXT;
+  return stripped;
+}
+
+/* Forçar a ferramenta na ronda de correção (incidente de 2026-12-04): na ronda
+   0 ela disse que mudou o plano sem chamar o propose_training_plan; a guarda
+   do #112 devolveu-lhe a correção e, na ronda 1, voltou a não o chamar. Quando
+   o atleta pediu uma alteração ao plano, a ronda de correção vai com o modo
+   ANY e só esta função permitida — tem de a chamar. Só nessa ronda. */
+export const FORCED_PROPOSE_TOOL_CONFIG = {
+  function_calling_config: { mode: "ANY", allowed_function_names: ["propose_training_plan"] },
+};
+/** Mexer num treino ou num dia: o verbo de alteração e um treino ou um dia
+ *  («Quero antecipar o ginásio para hoje», «passa o longo para domingo»). */
+const PLAN_CHANGE_ASK_VERB_RE = /(?<![a-zà-ú])(?:antecip\w*|adi(?:ar|a|as|o|amos|em)|pass(?:ar|a|as|o|amos)|mud(?:ar|a|as|o|amos)|troc(?:ar|a|as|o|amos)|mov(?:er|e|es|o)|desloc\w*|cancel\w*|desmarc\w*|tir(?:ar|a|as)|pôr|põe|met(?:er|e)|ajust\w*|alter\w*|reorganiz\w*|refaz\w*|reduz\w*|aument\w*|encurt\w*|junt(?:ar|a))(?![a-zà-ú])/i;
+const PLAN_CHANGE_ASK_TARGET_RE = new RegExp(String.raw`(?<![a-zà-ú])(?:plano|semana|treinos?|` + PLAN_TRAINING_NOUN.slice(3, -1) + String.raw`|` + PLAN_MOVE_DAY.slice(3, -1) + String.raw`)(?![a-zà-ú])`, "i");
+/** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
+ *  (isPlanRequest), ou um verbo de alteração com um treino ou um dia. Nunca
+ *  num turno proativo (não foi ele que pediu) nem nos casos só de leitura. */
+export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proactive: boolean): boolean {
+  if (proactive) return false;
+  if (turnCase === "A" || turnCase === "F_PLAN") return true;
+  if (turnCase !== "E") return false;
+  return isPlanRequest(message) || (PLAN_CHANGE_ASK_VERB_RE.test(message) && PLAN_CHANGE_ASK_TARGET_RE.test(message));
 }
 
 /** Um plano aceite há menos disto ainda é «o plano ajustado» de que ela fala. */
@@ -1268,6 +1344,9 @@ export function withoutTool(tools: { functionDeclarations: any[] }[], name: stri
    de plano (como recommendationsSchemaRejected): não vale a pena pagar a ida e
    volta falhada em todos os turnos de plano até ao próximo arranque a frio. */
 let lowThinkingRejected = false;
+/* E deixa de forçar o propose_training_plan na ronda de correção do #112 depois
+   de a API recusar o tool_config (FORCED_PROPOSE_TOOL_CONFIG) com um 400. */
+let forcedToolRejected = false;
 
 /** Ferramentas permitidas em cada caso. null = todas (caso E). */
 export function allowedToolsFor(kind: TurnCase): Set<string> | null {
@@ -9647,6 +9726,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
             // API real (2026-09-06): um pedido sem tools cujo histórico já tem
             // functionCall/functionResponse é aceite e devolve texto.
             ...(withTools ? { tools: toolsBlock } : {}),
+            // Só na ronda de correção forçada (FORCED_PROPOSE_TOOL_CONFIG).
+            ...(withTools && forceProposeTool ? { tool_config: FORCED_PROPOSE_TOOL_CONFIG } : {}),
             generationConfig: {
               temperature: 0.7,
               // thinkingConfig só nos turnos de plano (isPlanTurn, 2026-10-25),
@@ -9763,6 +9844,10 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     let truncatedRetried = false;
     // A correção de uma proposta dita e não enviada (bug #112), uma vez.
     let proposalClaimRetried = false;
+    // Nessa correção, com o atleta a pedir a alteração: a ferramenta é forçada
+    // (FORCED_PROPOSE_TOOL_CONFIG), só nessa ronda. Um 400 nela repete a ronda
+    // sem o forçar, e a instância deixa de o tentar (forcedToolRejected).
+    let forceProposeTool = false;
     // Outra ferramenta de escrita correu neste pedido (a prova, as metas, o
     // aviso, a competição): «atualizei…» pode ser ela — a guarda do #115 não
     // desdiz uma alteração que existiu (revisão do lote 42dec7e2).
@@ -9792,6 +9877,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         return jsonResponse({ error: "Demorei demasiado a pensar nesta resposta. Envia outra vez, por favor." }, 504);
       }
       roundStartedAt = Date.now();
+      const forcedThisRound = forceProposeTool && !isFinalRound;
       try {
         geminiRes = await callGemini(!isFinalRound);
       } catch (e) {
@@ -9810,6 +9896,16 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         // atribuir um INVALID_ARGUMENT genérico (R3 de 8715a0b0).
         if (geminiRes.status === 400) {
           console.error("coach-chat: forma do pedido recusado", JSON.stringify(describeRequestShape(chatRouter.model, finalSystemInstruction, contents, isFinalRound ? null : toolsBlock)));
+        }
+        /* A rede da ferramenta forçada: se a API recusar o tool_config, a ronda
+           de correção repete-se sem ele (fica a correção em texto, como antes),
+           e a instância deixa de o tentar. */
+        if (forcedThisRound && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {
+          console.warn("[gemini] fallback: tool_config ANY recusado no coach-chat — a repetir a correção sem ele", JSON.stringify({ round, turnCase, status: geminiRes.status }));
+          forceProposeTool = false;
+          if (!chatRouter.onFallback) forcedToolRejected = true;
+          round--;
+          continue;
         }
         /* A rede do raciocínio "low": o alias pode rodar para uma geração que
            não o aceite (já aconteceu com thinkingBudget). Num turno de plano
@@ -9855,6 +9951,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         }, 502);
       }
 
+      // A ferramenta só se força numa ronda.
+      forceProposeTool = false;
       // deno-lint-ignore no-explicit-any
       const parsedRes: any = await geminiRes.json();
       // Inclui o raciocínio interno (thoughts), cobrado como output — ver
@@ -9876,6 +9974,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         toolsBytes: isFinalRound ? 0 : toolsBytes,
         // deno-lint-ignore no-explicit-any
         calls: functionCalls.map((p: any) => p.functionCall?.name),
+        forcedTool: forcedThisRound,
         hasText: Boolean(extractReplyText(parsedRes)),
         // Para medir os turnos de plano (2026-10-25): o tempo da ronda e o que
         // ela gerou — raciocínio (thoughts) e saída (candidates).
@@ -9927,7 +10026,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         missing.plan = sentMissing || changeMissing;
         if (missing.plan || missing.goals) {
           proposalClaimRetried = true;
-          console.error("coach-chat: disse que enviou uma proposta sem chamar a ferramenta — a corrigir", JSON.stringify({ round, turnCase, ...missing }));
+          // O atleta pediu a alteração: a correção força a ferramenta (só nesta ronda).
+          forceProposeTool = missing.plan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);
+          console.error("coach-chat: disse que enviou uma proposta sem chamar a ferramenta — a corrigir", JSON.stringify({ round, turnCase, ...missing, forceTool: forceProposeTool }));
           contents.push({ role: "model", parts });
           contents.push({ role: "user", parts: [{ text: proposalClaimCorrection(missing) }] });
           continue;
@@ -10127,10 +10228,14 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         unsent.goals = unsent.goals && !pendingProposals.goals;
       }
       if (unsent.plan || unsent.change || unsent.goals) {
-        const stripped = stripProposalClaims(replyText, unsent);
-        console.error(stripped !== replyText
-          ? "coach-chat: a frase da proposta não enviada saiu da resposta"
-          : "coach-chat: frase da proposta não enviada detetada, mas ficou (era a única)", JSON.stringify({ turnCase, ...unsent }));
+        // Sem as frases; se do plano não sobrar nada com sentido, a resposta
+        // honesta (incidente de 2026-12-04).
+        const stripped = honestProposalReply(replyText, unsent);
+        console.error(stripped === PROPOSAL_NOT_SENT_TEXT
+          ? "coach-chat: a proposta não enviada era a resposta toda — fica a resposta honesta"
+          : stripped !== replyText
+            ? "coach-chat: a frase da proposta não enviada saiu da resposta"
+            : "coach-chat: frase da proposta não enviada detetada, mas ficou (era a única)", JSON.stringify({ turnCase, ...unsent }));
         replyText = stripped;
       }
     }
