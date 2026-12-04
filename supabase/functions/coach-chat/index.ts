@@ -262,14 +262,16 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
 /** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
  *  a proposta apresentada como entregue (incidente de 2026-12-04). */
-// Só a proposta do plano ou dos objetivos (revisão do 633f1408): sem
-// complemento («a proposta.», «a proposta, vê se…»), com um adjetivo dela
-// («a proposta nova»), do plano/objetivos/alteração, ou para um dia ou para a
-// rever/aceitar. «Aqui tens uma proposta de aquecimento: …», «Aqui fica a
-// proposta de alongamentos», «Tens aqui a proposta do teu clube para a prova»
-// não contam. Dois pontos não são o fim: «uma proposta: arroz e frango» é
-// uma sugestão em texto.
-const PROPOSAL_HERE_RE = /(?<![a-zà-ú])(?:(?:est[áa]|fica|tens)\s+(?:j[áa]\s+)?(?:aqui|a[ií]|ali)|aqui\s+(?:est[áa]|tens|fica))\s+(?:(?:a|uma|tua|nova|esta|essa)\s+)*propost[ae]s?(?![a-zà-ú])(?=\s*(?:[.!?;,]|$)|\s+(?:nova|ajustada|atualizada|revista|final)(?![a-zà-ú])|\s+(?:de|do|da)\s+(?:(?:novo|nova|teu|tua)\s+)?(?:plano|objetivos?|metas?|treinos?|altera[çc][õoã]\w*|ajustes?|semana)(?![a-zà-ú])|\s+para\s+(?:hoje|amanh[ãa]|esta\s+semana|a\s+pr[óo]xima\s+semana|o\s+plano|os\s+objetivos|reveres|aceitares|veres|analisares|decidires)(?![a-zà-ú]))/i;
+// Só a proposta do plano ou dos objetivos (revisões do 633f1408 e do
+// adef6696): sem complemento («a proposta.», «a proposta, vê se…»), com um
+// adjetivo dela («a proposta nova»), do plano/objetivos/alteração, para um dia
+// (qualquer um, com os da semana) ou para a rever/aceitar, «que …» (salvo
+// «que pediste ao teu PT»), «com os ajustes», ou «e …» («e diz-me o que
+// achas»). «Aqui tens uma proposta de aquecimento: …», «Aqui fica a proposta
+// de alongamentos», «Tens aqui a proposta do teu clube para a prova» não
+// contam. Dois pontos não são o fim: «uma proposta: arroz e frango» é uma
+// sugestão em texto.
+const PROPOSAL_HERE_RE = /(?<![a-zà-ú])(?:(?:est[áa]|fica|tens)\s+(?:j[áa]\s+)?(?:aqui|a[ií]|ali)|aqui\s+(?:est[áa]|tens|fica))\s+(?:(?:a|uma|tua|minha|nova|esta|essa)\s+)*propost[ae]s?(?![a-zà-ú])(?=\s*(?:[.!?;,]|$)|\s+(?:nova|ajustada|atualizada|revista|final)(?![a-zà-ú])|\s+(?:de|do|da)\s+(?:(?:novo|nova|teu|tua)\s+)?(?:plano|objetivos?|metas?|treinos?|altera[çc][õoã]\w*|ajustes?|semana)(?![a-zà-ú])|\s+para\s+(?:hoje|amanh[ãa]|depois\s+de\s+amanh[ãa]|(?:[ao]\s+)?(?:pr[óo]xim[oa]\s+)?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?|(?:o\s+)?dia\s+\d{1,2}|esta\s+semana|a\s+pr[óo]xima\s+semana|o\s+fim\s+de\s+semana|o\s+plano|os\s+objetivos|reveres|aceitares|veres|analisares|decidires)(?![a-zà-ú])|\s+que(?![a-zà-ú])(?![^.!?;]*(?<![a-zà-ú])(?:ao|à)\s+(?:teu|tua)(?![a-zà-ú]))|\s+com\s+(?:(?:os|as|o|a)\s+)?(?:ajustes?|altera[çc][õoã]\w*|mudan[çc]as?)(?![a-zà-ú])|\s+e(?![a-zà-ú]))/i;
 /** O passado com data e o pôr de parte (revisão do lote f6b4053b). Só contam
  *  colados ao verbo — na mesma oração, antes dele, ou logo a seguir à
  *  proposta: «ontem enviei-te a proposta», «enviei-te ontem a proposta»,

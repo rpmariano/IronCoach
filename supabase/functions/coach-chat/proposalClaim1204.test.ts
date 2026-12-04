@@ -200,6 +200,31 @@ Deno.test("revisão do 633f1408: «aqui tens a proposta» só conta com o plano 
   assertEquals(honestProposalReply(aquecimento, plan, true), aquecimento);
 });
 
+Deno.test("revisão do adef6696: as formas do incidente voltam a contar — qualquer dia, «que», «com os ajustes», «e», «a minha»", () => {
+  for (const s of [
+    "Aqui tens a proposta para domingo.",
+    "Aqui tens a proposta para a próxima quinta.",
+    "Aqui está a proposta para sábado, vê se te serve.",
+    "Aqui está a proposta que me pediste.",
+    "Aqui tens a proposta que combinámos ontem à noite.",
+    "Aqui tens a proposta com os ajustes.",
+    "Aqui tens a proposta com as alterações que pediste.",
+    "Aqui tens a proposta e diz-me o que achas.",
+    "Aqui fica a minha proposta.",
+    "Aqui fica a minha proposta para domingo.",
+  ]) assertEquals(claimedProposals(s).sent, true, s);
+  // As exclusões de complementos de outra coisa ficam.
+  for (const s of [
+    "Aqui tens a proposta que pediste ao teu PT.",
+    "Aqui está a proposta que mandaste à tua treinadora.",
+    "Aqui fica a minha proposta de alongamentos.",
+    "Aqui tens uma proposta de aquecimento: 10 minutos de trote.",
+    "Tens aqui a proposta do teu clube para a prova de domingo.",
+    "Aqui tens a proposta com arroz e frango.",
+    "Aqui tens uma proposta: arroz, frango e salada.",
+  ]) assertEquals(claimedProposals(s), NONE, s);
+});
+
 Deno.test("revisão do 633f1408: «por» só com um treino ou descanso; a pergunta negada logo a seguir não conta", () => {
   assertEquals(claimedProposals("Troquei o treino por conversa.").change, false);
   assertEquals(claimedProposals("Troquei o longo por bicicleta.").change, false);
