@@ -174,3 +174,56 @@ Deno.test("12-04: a ronda forçada — modo ANY, só o propose_training_plan, s�
   // A rede final sabe se o atleta pediu.
   assertStringIncludes(src, "const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));");
 });
+
+Deno.test("revisão do 633f1408: «aqui tens a proposta» só conta com o plano por perto, ou sem complemento", () => {
+  // Contam: sem complemento, com um adjetivo dela, do plano/objetivos/alteração, para um dia ou para a rever.
+  for (const s of [
+    "Aqui está a proposta.",
+    "Aqui está a proposta, vê se te parece bem.",
+    "Tens aqui a proposta nova.",
+    "Está aqui a proposta para reveres.",
+    "Aqui tens a proposta para amanhã.",
+    "Aqui fica a proposta do novo plano.",
+    "Tens aqui a proposta de alteração ao plano.",
+  ]) assertEquals(claimedProposals(s).sent, true, s);
+  assertEquals(claimedProposals("Aqui tens a proposta de objetivos.").goals, true);
+  // Não contam: outras propostas em texto.
+  for (const s of [
+    "Aqui tens uma proposta de aquecimento: 10 minutos de trote.",
+    "Aqui fica a proposta de alongamentos para depois do treino.",
+    "Tens aqui a proposta do teu clube para a prova de domingo.",
+    "Aqui tens uma proposta de jantar: arroz e frango.",
+    "Aqui tens uma proposta: arroz, frango e salada.",
+  ]) assertEquals(claimedProposals(s), NONE, s);
+  // E não trocam a resposta pelo texto honesto.
+  const aquecimento = "Aqui tens uma proposta de aquecimento: 10 minutos de trote.";
+  assertEquals(honestProposalReply(aquecimento, plan, true), aquecimento);
+});
+
+Deno.test("revisão do 633f1408: «por» só com um treino ou descanso; a pergunta negada logo a seguir não conta", () => {
+  assertEquals(claimedProposals("Troquei o treino por conversa.").change, false);
+  assertEquals(claimedProposals("Troquei o longo por bicicleta.").change, false);
+  assertEquals(claimedProposals("Troquei a rodagem por descanso.").change, true);
+  assertEquals(claimedProposals("Troquei o longo por uma rodagem.").change, true);
+  // A pergunta respondida com uma negação.
+  const negada = "Mudei o descanso para amanhã? Não, foste tu que o mudaste.";
+  assertEquals(claimedProposals(negada), NONE);
+  assertEquals(stripProposalClaims(negada, plan), negada);
+  // Uma pergunta sem a negação a seguir continua a contar (pode ser um «mudei, viste?»).
+  assertEquals(claimedProposals("Mudei o descanso para amanhã? Assim recuperas.").change, true);
+});
+
+Deno.test("revisão do 633f1408: «passa-me o treino» é pedir para ver; «posso trocar…» é um pedido", () => {
+  for (const m of [
+    "Passa-me o treino de hoje",
+    "passa-me o plano de amanhã",
+    "Põe-me o treino de quinta aqui",
+    "Mete o longo de domingo no chat",
+  ]) assert(!athleteAskedPlanChange(m, "E", false), m);
+  for (const m of [
+    "Posso trocar o longo por bicicleta amanhã?",
+    "Passa-me o treino de hoje para amanhã",
+    "Passa o longo para domingo",
+    "Põe o ginásio para sexta",
+  ]) assert(athleteAskedPlanChange(m, "E", false), m);
+});
