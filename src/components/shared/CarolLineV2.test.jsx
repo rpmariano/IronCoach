@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import CarolLineV2, { CAROL_LINE_CHARS } from './CarolLineV2';
+import CarolLineV2, { CAROL_LINE_CHARS, flattenCarolText } from './CarolLineV2';
 
 /* A linha da Carol dos cartões v2 (uniformização, 2026-11-25): «Ler mais» só quando a análise não
    cabe numa linha. No jsdom não há layout (as medidas dão 0) e conta o número de caracteres. */
@@ -30,8 +30,21 @@ describe('CarolLineV2', () => {
     expect(screen.getByTestId('carol').querySelector('.v2-rec-say-full')).not.toBeNull();
   });
 
-  it('a linha sai sem as marcas do texto rico nem travessões', () => {
+  it('a linha sai sem as marcas do texto rico nem travessões; os títulos de bloco saem', () => {
     render(<Host text={'## Resumo\n**Boa** sessão — mantém.'} />);
-    expect(screen.getByTestId('carol')).toHaveTextContent('Carol. Resumo Boa sessão: mantém.');
+    expect(screen.getByTestId('carol')).toHaveTextContent('Carol. Boa sessão: mantém.');
+  });
+
+  it('o rótulo do bloco não se cola à frase («O esforço O esforço percebido»)', () => {
+    const t = 'Cumpriste a sessão.\n\n**O esforço**\nO esforço percebido de 6 bate certo.\n\n**O que corrigir:**\nBaixa 2,5 kg.';
+    expect(flattenCarolText(t)).toBe('Cumpriste a sessão. O esforço percebido de 6 bate certo. Baixa 2,5 kg.');
+  });
+
+  it('pinned: o texto inteiro, com os rótulos formatados, sem «Ler mais/menos»', () => {
+    render(<CarolLineV2 text={'Cumpriste.\n\n**O esforço**\nO esforço percebido de 6 bate certo com a duração e com as cargas do plano de hoje, sem picos.'} id="c" pinned testId="p" />);
+    const full = screen.getByTestId('p').querySelector('.v2-rec-say-full');
+    expect(full).not.toBeNull();
+    expect(full.querySelector('strong, b, .font-bold, [class*="font-"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Ler (mais|menos)/ })).toBeNull();
   });
 });

@@ -106,8 +106,9 @@ describe('MealCard — Design v2', () => {
     expect(screen.queryByTestId('meal-card-questions')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar como refeição/ })).not.toBeInTheDocument();
     expect(screen.getByTestId('meal-card-v2-details')).toBeInTheDocument();
-    expect(screen.getByTestId('meal-card-v2-carol-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('meal-card-v2-carol').querySelector('.coach-text')).not.toBeNull();
+    expect(screen.queryByTestId('meal-card-v2-carol')).toBeNull();
+    expect(screen.getByTestId('meal-card-v2-details').firstElementChild).toBe(screen.getByTestId('meal-card-v2-carol-inteira'));
+    expect(screen.getByTestId('meal-card-v2-carol-inteira').querySelector('.coach-text')).not.toBeNull();
   });
 
   it('as perguntas por responder continuam à vista e abrem-se', () => {

@@ -95,7 +95,9 @@ export default function MealCardV2({
         </PremiumModal>
       )}
 
-      {coach && (
+      {/* No «Ver tudo» a análise inteira passa para o topo dos detalhes (o Rui, 4 dez: «não aparece a
+          análise da Carol» — ficava cortada aqui em cima e quem descia pelos detalhes não a via). */}
+      {coach && !expanded && (
         <CarolLineV2
           text={coach}
           id={`meal-v2-carol-${id}`}
@@ -134,6 +136,7 @@ export default function MealCardV2({
 
       {expanded && (
         <div id={`meal-v2-more-${id}`} className="v2-card-meal-more" data-testid="meal-card-v2-details">
+          {coach && <CarolLineV2 text={coach} id={`meal-v2-carol-${id}-inteira`} pinned testId="meal-card-v2-carol-inteira" />}
           <dl className="v2-card-meal-macros">
             <div><dt>Hidratos</dt><dd className="v2-num">{n.carbs.toFixed(1)} g</dd></div>
             <div><dt>Gordura</dt><dd className="v2-num">{n.fat.toFixed(1)} g</dd></div>

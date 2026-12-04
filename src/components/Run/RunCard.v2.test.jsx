@@ -94,8 +94,9 @@ describe('RunCard v2 — o cartão plano', () => {
     render(<RunCard run={RUN} onEdit={() => {}} defaultExpanded hideActions />);
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Eliminar' })).toBeNull();
-    expect(screen.getByTestId('run-card-v2-carol').querySelector('.v2-rec-say-full')).not.toBeNull();
-    expect(screen.getByTestId('run-card-v2-details')).toBeInTheDocument();
+    expect(screen.queryByTestId('run-card-v2-carol')).toBeNull();
+    expect(screen.getByTestId('run-card-v2-details').firstElementChild).toBe(screen.getByTestId('run-card-v2-carol-inteira'));
+    expect(screen.getByTestId('run-card-v2-carol-inteira').querySelector('.v2-rec-say-full')).not.toBeNull();
   });
 
   it('as fotos abrem como hoje (o print em tamanho real num separador novo)', async () => {

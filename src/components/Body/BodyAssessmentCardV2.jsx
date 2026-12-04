@@ -68,7 +68,9 @@ export default function BodyAssessmentCardV2({
         <p className="v2-card-body-empty">Sem peso nem gordura nesta avaliação.</p>
       )}
 
-      {coachCommentary && (
+      {/* No «Ver tudo» a análise inteira passa para o topo dos detalhes (o Rui, 4 dez: «não aparece a
+          análise da Carol» — ficava cortada aqui em cima e quem descia pelos detalhes não a via). */}
+      {coachCommentary && !detailsOpen && (
         <CarolLineV2
           text={coachCommentary}
           id={carolId}
@@ -110,6 +112,7 @@ export default function BodyAssessmentCardV2({
 
       {detailsOpen && (
         <div id={detailsId} className="v2-card-body-details" data-testid="v2-card-body-details">
+          {coachCommentary && <CarolLineV2 text={coachCommentary} id={`${carolId}-inteira`} pinned testId="v2-card-body-carol-inteira" />}
           {others.length > 0 && (
             <ul className="v2-card-body-metrics">
               {others.map(({ metric, val }) => (

@@ -57,7 +57,9 @@ export default function RunCardV2({
         </div>
       )}
 
-      {coachCommentary && (
+      {/* No «Ver tudo» a análise inteira passa para o topo dos detalhes (o Rui, 4 dez: «não aparece a
+          análise da Carol» — ficava cortada aqui em cima e quem descia pelos detalhes não a via). */}
+      {coachCommentary && !expanded && (
         <CarolLineV2
           text={coachCommentary}
           id={carolId}
@@ -98,6 +100,7 @@ export default function RunCardV2({
 
       {expanded && (
         <div id={moreId} className="v2-card-run-more-body" data-testid="run-card-v2-details">
+          {coachCommentary && <CarolLineV2 text={coachCommentary} id={`${carolId}-inteira`} pinned testId="run-card-v2-carol-inteira" />}
           {extraChips.length > 0 && (
             <ul className="v2-card-run-facts">
               {extraChips.map((c) => <li key={c.key}>{c.label}</li>)}
