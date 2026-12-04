@@ -53,7 +53,14 @@ export default function useRegistrationExit({ isDirty, onClose, draftKey }) {
     autoCloseRef.current = true;
     const target = pendingNavTarget.current;
     pendingNavTarget.current = null;
-    if (draftKey) clearPersistedFormDraft(draftKey);
+    if (draftKey) {
+      clearPersistedFormDraft(draftKey);
+      // #125: o que se via do registo (o exercício aberto, o scroll) sai com o rascunho.
+      try {
+        localStorage.removeItem(`${draftKey}:aberto`);
+        localStorage.removeItem(`${draftKey}:scroll`);
+      } catch { /* sem storage */ }
+    }
     // Com um destino pendente (troca de separador), fecha sem repor o ecrã de origem (Design v2).
     onClose?.(target ? { navigating: true } : undefined);
     if (target) {

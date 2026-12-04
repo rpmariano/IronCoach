@@ -312,17 +312,43 @@ function CardioRow({ ex, onExercise }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
-     tudo colapsado; um exercício novo abre-se. */
-  const [openKey, setOpenKey] = useState(null);
+     tudo colapsado; um exercício novo abre-se. #125: com `openStorageKey`, sobrevive a a app
+     recarregar (o telemóvel bloqueado entre séries): lê-se ao montar, se o exercício ainda existe. */
+  const [openKey, setOpenKey] = useState(() => {
+    if (!openStorageKey) return null;
+    try {
+      const k = localStorage.getItem(openStorageKey);
+      return k && (exercises || []).some((e) => e.key === k) ? k : null;
+    } catch { return null; }
+  });
+  // Só se apaga depois de o atleta mexer (abrir ou fechar): ao montar, o rascunho ainda não chegou
+  // e o exercício guardado ficava apagado antes de se poder repor.
+  const openTouchedRef = useRef(false);
+  useEffect(() => {
+    if (!openStorageKey) return;
+    try {
+      if (openKey) localStorage.setItem(openStorageKey, openKey);
+      else if (openTouchedRef.current) localStorage.removeItem(openStorageKey);
+    } catch { /* sem storage */ }
+  }, [openKey, openStorageKey]);
+  // O rascunho pode chegar depois da primeira montagem: abre o exercício guardado quando ele aparece.
+  useEffect(() => {
+    if (!openStorageKey || openKey) return;
+    try {
+      const k = localStorage.getItem(openStorageKey);
+      if (k && (exercises || []).some((e) => e.key === k)) setOpenKey(k);
+    } catch { /* sem storage */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercises.length]);
   const [focusKey, setFocusKey] = useState(null);
   const nameRefs = useRef(new Map());
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
   const remove = (key) => onChange(exercises.filter(e => e.key !== key));
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);
-  const toggleOpen = (key) => setOpenKey((cur) => (cur === key ? null : key));
+  const toggleOpen = (key) => { openTouchedRef.current = true; setOpenKey((cur) => (cur === key ? null : key)); };
 
   /* #92: o exercício acabado de adicionar abre-se e o foco vai para o NOME dele (não para o do
      topo da lista, nem para nenhum outro), com o campo à vista por cima do teclado. */

@@ -46,6 +46,30 @@ const pendingTimers = new Map();
  */
 export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = true } = {}) {
   const timerRef = useRef(null);
+  const latestRef = useRef(null);
+  latestRef.current = { key, draft };
+
+  /* #125 (o telemóvel bloqueia entre séries): a app sai para segundo plano e o Android pode matá-la.
+     O write com debounce ainda pendente perdia-se — a última série marcada, por exemplo. Ao sair
+     (visibilitychange → hidden, pagehide), grava-se JÁ. Só com um write pendente para esta key: um
+     rascunho apagado (clearPersistedFormDraft cancela o pendente) não ressuscita. */
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const flush = () => {
+      const { key: k, draft: d } = latestRef.current || {};
+      if (!k || !pendingTimers.has(k)) return;
+      clearTimeout(pendingTimers.get(k));
+      pendingTimers.delete(k);
+      try { localStorage.setItem(k, JSON.stringify(d)); } catch (_) { /* sem storage */ }
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isEnabled || !isDirty || !key) return undefined;

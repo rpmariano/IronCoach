@@ -45,6 +45,21 @@ const CLASS_TYPES = ['HIIT', 'RPM/Cycling', 'Pilates', 'Yoga', 'Body Pump', 'Zum
 
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-gym
 
+/* #125: o que se vê do registo (o exercício aberto e o scroll), guardado à parte do rascunho. */
+export function clearGymViewState(draftKey) {
+  try {
+    localStorage.removeItem(`${draftKey}:aberto`);
+    localStorage.removeItem(`${draftKey}:scroll`);
+  } catch { /* sem storage */ }
+}
+function restoreGymScroll(draftKey) {
+  let y = 0;
+  try { y = Number(localStorage.getItem(`${draftKey}:scroll`)) || 0; } catch { /* sem storage */ }
+  if (!(y > 0)) return;
+  // Depois de o formulário pintar com o rascunho (e o exercício aberto).
+  requestAnimationFrame(() => requestAnimationFrame(() => { try { window.scrollTo(0, y); } catch { /* jsdom */ } }));
+}
+
 export default function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null }) {
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
@@ -176,6 +191,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
+    clearGymViewState(draftStorageKey);
     setConfirmation({ label, first, done: () => {
       exit.close();
       if (!hadPendingNav) {
@@ -294,7 +310,24 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     if (persisted.exercises) setExercises(persisted.exercises);
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
     setIsFormDirty(true);
+    restoreGymScroll(draftStorageKey);
   }, [sessionIdToEdit, draftStorageKey]);
+
+  /* #125: o scroll do registo guarda-se ao sair da app (o telemóvel bloqueado entre séries) e
+     repõe-se com o rascunho; o exercício aberto guarda-se no ExerciseEditor (openStorageKey). */
+  useEffect(() => {
+    const save = () => {
+      if (document.visibilityState && document.visibilityState !== 'hidden') return;
+      try { localStorage.setItem(`${draftStorageKey}:scroll`, String(Math.round(window.scrollY || 0))); } catch { /* sem storage */ }
+    };
+    const onPageHide = () => { try { localStorage.setItem(`${draftStorageKey}:scroll`, String(Math.round(window.scrollY || 0))); } catch { /* sem storage */ } };
+    document.addEventListener('visibilitychange', save);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', save);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [draftStorageKey]);
 
   // Grava o rascunho (com debounce) enquanto houver alterações por gravar —
   // sobrevive a um recarregamento da página (ver formDraftPersistence.js).
@@ -1012,6 +1045,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           locker={locker}
           lockerRows={exerciseLocker}
           onOpenLocker={() => useAppStore.getState().loadExerciseLocker?.()}
+          openStorageKey={`${draftStorageKey}:aberto`}
         />
       </RegistrationSection>
 
