@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import ExerciseEditor from './ExerciseEditor';
+import { setDesignV2 } from '../../../utils/designV2';
+
+/* #124 e #126 (v2): só o exercício ativo aberto, com o nome, o resumo e o ⋯; o tipo, «Marcar
+   todas», «Contar em» e eliminar vivem no ⋯; a afinação e o objetivo vazios num «Detalhes». */
+
+const set = (k, over = {}) => ({ key: k, reps: '12', weight: '70', done: false, durationMin: '', distance: '', laps: '', ...over });
+const EX = () => [
+  { key: 'e1', name: 'Gémeos na máquina', type: 'forca', goal: '', fields: null, distanceUnit: null, planBlockIndex: null,
+    sets: [set('a', { done: true }), set('b', { done: true }), set('c')] },
+  { key: 'e2', name: 'Leg press', type: 'forca', goal: 'Reforço de posteriores a RPE 6-7', fields: null, distanceUnit: null, planBlockIndex: null,
+    sets: [set('d', { reps: '', weight: '', plan: { reps: 10, weight: 120 } })] },
+];
+
+function Harness() {
+  const [ex, setEx] = useState(EX);
+  return <ExerciseEditor exercises={ex} onChange={setEx} />;
+}
+
+beforeEach(() => { window.localStorage.clear(); act(() => setDesignV2(true)); });
+afterEach(() => act(() => setDesignV2(false)));
+
+const open = (name) => fireEvent.click(screen.getByRole('button', { name: `Abrir ${name}` }));
+const block = (name) => screen.getAllByTestId('exercicio-bloco').find((b) => b.textContent.includes(name));
+
+describe('Ginásio v2 — o exercício (#124, #126)', () => {
+  it('fechados, cada um numa linha de resumo; só o ativo abre', () => {
+    render(<Harness />);
+    const resumo = within(block('Gémeos na máquina')).getByTestId('exercicio-resumo');
+    expect(resumo).toHaveTextContent('3 séries × 12 reps × 70 kg · 2/3 feitas');
+    open('Gémeos na máquina');
+    open('Leg press');
+    expect(document.querySelectorAll('[data-open="true"]')).toHaveLength(1);
+    expect(block('Leg press')).toHaveAttribute('data-open', 'true');
+  });
+
+  it('o cabeçalho do aberto: o nome, o resumo e o ⋯; o resto está no ⋯', () => {
+    render(<Harness />);
+    open('Gémeos na máquina');
+    const b = block('Gémeos na máquina');
+    expect(within(b).queryByRole('button', { name: 'Força' })).toBeNull();
+    expect(within(b).queryByRole('button', { name: 'Cardio' })).toBeNull();
+    expect(within(b).queryByRole('button', { name: /Remover exercício/ })).toBeNull();
+    expect(within(b).queryByTestId('rep-unit-toggle')).toBeNull();
+
+    const mais = within(b).getByRole('button', { name: 'Mais opções, Gémeos na máquina' });
+    expect(mais).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(mais);
+    expect(mais).toHaveAttribute('aria-expanded', 'true');
+    const menu = within(b).getByTestId('exercicio-menu');
+    expect(within(menu).getAllByRole('button').map((x) => x.textContent)).toEqual([
+      'Mudar para cardio', 'Contar em segundos', 'Eliminar Gémeos na máquina',
+    ]);
+    fireEvent.click(within(menu).getByRole('button', { name: 'Contar em segundos' }));
+    expect(within(b).getByLabelText('Segundos da série 3, Gémeos na máquina')).toBeInTheDocument();
+    // Escape fecha o menu e devolve o foco ao ⋯.
+    fireEvent.click(mais);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(within(b).queryByTestId('exercicio-menu')).toBeNull();
+    expect(document.activeElement).toBe(mais);
+  });
+
+  it('as séries do plano por confirmar: «Marcar todas» no ⋯', () => {
+    render(<Harness />);
+    open('Leg press');
+    const b = block('Leg press');
+    fireEvent.click(within(b).getByRole('button', { name: 'Mais opções, Leg press' }));
+    fireEvent.click(within(b).getByRole('button', { name: 'Marcar todas as séries como feitas' }));
+    expect(within(b).getByRole('button', { name: 'Série 1 de Leg press feita' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('eliminar no ⋯ diz o que elimina e tira o exercício', () => {
+    render(<Harness />);
+    open('Leg press');
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Leg press' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Leg press' }));
+    expect(screen.queryByText('Leg press')).toBeNull();
+  });
+
+  it('a afinação e o objetivo vazios ficam num «Detalhes»; com objetivo, à vista', () => {
+    render(<Harness />);
+    open('Gémeos na máquina');
+    let b = block('Gémeos na máquina');
+    expect(within(b).queryByLabelText('Objetivo, Gémeos na máquina')).toBeNull();
+    fireEvent.click(within(b).getByRole('button', { name: /^Detalhes/ }));
+    expect(within(b).getByLabelText('Objetivo, Gémeos na máquina')).toBeInTheDocument();
+    expect(within(b).getByLabelText('Afinação da máquina, Gémeos na máquina')).toBeInTheDocument();
+
+    open('Leg press');
+    b = block('Leg press');
+    expect(within(b).getByLabelText('Objetivo, Leg press')).toHaveValue('Reforço de posteriores a RPE 6-7');
+    expect(within(b).queryByRole('button', { name: /^Detalhes/ })).toBeNull();
+  });
+
+  it('no v1, o cabeçalho de sempre (Força/Cardio, o caixote, «Contar em»)', () => {
+    act(() => setDesignV2(false));
+    render(<Harness />);
+    open('Gémeos na máquina');
+    const b = block('Gémeos na máquina');
+    expect(within(b).getByRole('button', { name: 'Força' })).toBeInTheDocument();
+    expect(within(b).getByRole('button', { name: 'Remover exercício Gémeos na máquina' })).toBeInTheDocument();
+    expect(within(b).getByTestId('rep-unit-toggle')).toBeInTheDocument();
+    expect(within(b).queryByRole('button', { name: /Mais opções/ })).toBeNull();
+  });
+});

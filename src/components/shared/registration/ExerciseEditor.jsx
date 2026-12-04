@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Trash2, Check, BookOpen, Plus, ChevronDown, Minus } from 'lucide-react';
+import { X, Trash2, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lucide-react';
+import { useDesignV2 } from '../../../utils/designV2';
+import '../../../styles/v2-exed.css';
 import AddButton from '../AddButton';
 import Chip from '../Chip';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
@@ -73,6 +75,7 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
   return (
     <button ref={buttonRef} type="button" onClick={onToggle} aria-pressed={!!done} aria-label={ariaLabel} className="tap-44 shrink-0">
       <span
+        data-v2-tick={done ? 'feita' : 'por-fazer'}
         className="w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors"
         style={done
           ? { background: 'var(--ok)', borderColor: 'var(--ok)', color: 'var(--ok-ink)' }
@@ -87,8 +90,9 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
 /* − [valor] + : o valor continua a escrever-se; os botões (44 px) mexem-lhe a partir do que lá está
    ou da sugestão (nudgeSet). */
 function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
-  const btn = 'tap-44 shrink-0 rounded-xl border flex items-center justify-center active:scale-95 transition';
-  const btnStyle = { background: 'color-mix(in srgb, var(--mod-ginasio-to) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 45%, transparent)', color: 'var(--text-1)' };
+  const v2 = useDesignV2();
+  const btn = `tap-44 shrink-0 rounded-xl border flex items-center justify-center active:scale-95 transition${v2 ? ' v2-exed-step' : ''}`;
+  const btnStyle = v2 ? undefined : { background: 'color-mix(in srgb, var(--mod-ginasio-to) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 45%, transparent)', color: 'var(--text-1)' };
   return (
     <div className="min-w-0">
       <span className="text-[11px] text-[var(--text-3)] mb-1 block px-0.5">{text}</span>
@@ -138,7 +142,8 @@ function RepUnitToggle({ ex, onExercise, name }) {
   );
 }
 
-function StrengthSets({ ex, last, onExercise }) {
+function StrengthSets({ ex, last, onExercise, v2 = false }) {
+  const SetBlock = v2 ? V2Block : FieldBlock;
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
@@ -156,7 +161,7 @@ function StrengthSets({ ex, last, onExercise }) {
   const toggle = (key) => { onExercise(toggleSetDone(ex, key, last)); setFocusSet(key); };
   return (
     <div className="space-y-2">
-      <RepUnitToggle ex={ex} onExercise={onExercise} name={name} />
+      {!v2 && <RepUnitToggle ex={ex} onExercise={onExercise} name={name} />}
       {ex.sets.map((s, idx) => {
         const sug = setSuggestion(ex, idx, last);
         const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
@@ -186,7 +191,7 @@ function StrengthSets({ ex, last, onExercise }) {
           );
         }
         return (
-          <FieldBlock key={s.key} className="p-2.5!">
+          <SetBlock key={s.key} className={`p-2.5!${v2 ? ' v2-exed-set' : ''}`}>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[12px] font-bold text-[var(--text-2)]">Série {idx + 1}</span>
               <div className="flex items-center">
@@ -247,7 +252,7 @@ function StrengthSets({ ex, last, onExercise }) {
                 plusLabel={`Mais 2,5 kg da série ${idx + 1}, ${name}`}
               />
             </div>
-          </FieldBlock>
+          </SetBlock>
         );
       })}
       <AddButton onClick={() => onExercise({ ...ex, sets: [...ex.sets, newSet()] })} type="button" variant="gym">
@@ -255,6 +260,12 @@ function StrengthSets({ ex, last, onExercise }) {
       </AddButton>
     </div>
   );
+}
+
+/* #124 (v2): as caixas do editor fora do achatamento geral do v2 (v2.css: uma caixa de borda neutra
+   dentro de outra perde o fundo e a borda) — aqui o painel, o exercício e a série têm de se distinguir. */
+function V2Block({ className = '', children, ...rest }) {
+  return <div className={`rounded-xl ${className}`.trim()} {...rest}>{children}</div>;
 }
 
 const CARDIO_LABEL = { duration: 'Tempo (min)', laps: 'Voltas' };
@@ -345,6 +356,23 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   }, [exercises.length]);
   const [focusKey, setFocusKey] = useState(null);
   const nameRefs = useRef(new Map());
+  const v2 = useDesignV2();
+  // #126 (v2): o menu ⋯ do exercício aberto; #124: os «Detalhes» abertos à mão (por exercício).
+  const [menuKey, setMenuKey] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(() => new Set());
+  const menuBtnRefs = useRef(new Map());
+  useEffect(() => {
+    if (!menuKey) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const btn = menuBtnRefs.current.get(menuKey);
+      setMenuKey(null);
+      btn?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuKey]);
+  useEffect(() => { if (menuKey && menuKey !== openKey) setMenuKey(null); }, [openKey, menuKey]);
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
   const remove = (key) => onChange(exercises.filter(e => e.key !== key));
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);
@@ -370,7 +398,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   };
 
   return (
-    <div className="mb-4">
+    <div className={v2 ? 'mb-4 v2-exed' : 'mb-4'}>
       <span className="block text-[11px] text-[var(--text-3)] mb-1.5">Exercícios e séries</span>
       {/* Bug #71 (2026-10-19): as duas ações com destaque — antes eram texto
           pequeno no canto. "Armário" não dizia nada aqui: Biblioteca. */}
@@ -400,7 +428,9 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
 
       {anyUnconfirmed && (
         <p className="text-[11px] text-[var(--text-2)] mb-2">
-          Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou "Marcar todas"). As que ficarem por confirmar não contam.
+          {v2
+            ? 'Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou «Marcar todas», no ⋯ do exercício). As que ficarem por confirmar não contam.'
+            : 'Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou "Marcar todas"). As que ficarem por confirmar não contam.'}
         </p>
       )}
 
@@ -425,94 +455,20 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const resumo = exerciseSummary(ex);
             const feitas = ex.sets.filter((s) => s.done).length;
             const concluido = ex.sets.length > 0 && feitas === ex.sets.length;
-            return (
-              <FieldBlock
-                key={ex.key}
-                className="p-0! overflow-hidden transition-colors"
-                data-testid="exercicio-bloco"
-                data-open={isOpen ? 'true' : 'false'}
-                data-concluido={concluido ? 'true' : 'false'}
-                /* #108: o aberto vê-se — contorno de 2 px e fundo na cor do módulo; o concluído, a verde. */
-                style={isOpen
-                  ? { borderColor: 'var(--mod-ginasio-to)', boxShadow: 'inset 0 0 0 1px var(--mod-ginasio-to)', background: 'color-mix(in srgb, var(--mod-ginasio-to) 9%, var(--surface-glass))' }
-                  : concluido ? { borderColor: 'var(--tint-ok-bd)' } : undefined}
-              >
-                {/* A linha colapsada: o nome em destaque e o resumo; tocar abre/fecha. */}
-                <div className="flex items-center">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    aria-label={`${isOpen ? 'Fechar' : 'Abrir'} ${label(ex)}`}
-                    onClick={() => toggleOpen(ex.key)}
-                    className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 pl-3 pr-1 py-1.5 text-left"
-                  >
-                    <span className="flex-1 min-w-0">
-                      <span className="flex items-center gap-1.5 text-[15px] font-extrabold text-[var(--text-1)] break-words">
-                        {concluido && (
-                          <span className="w-5 h-5 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--ok)', color: 'var(--ok-ink)' }} role="img" aria-label="Concluído">
-                            <Check size={12} strokeWidth={3} aria-hidden="true" />
-                          </span>
-                        )}
-                        {(ex.name || '').trim() || 'Novo exercício'}
-                      </span>
-                      {(resumo || feitas > 0) && (
-                        <span data-testid="exercicio-resumo" className="block text-[12px] text-[var(--text-3)] break-words">
-                          {resumo}{feitas > 0 ? `${resumo ? ' · ' : ''}${feitas}/${ex.sets.length} feitas` : ''}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--text-4)] transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
-                  </button>
-                  <button onClick={() => remove(ex.key)} type="button" aria-label={`Remover exercício ${label(ex)}`} className={quietBtn}>
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-
-                {/* O detalhe fica no DOM (escondido quando fechado): o que se escreveu não se perde. */}
-                <div id={panelId} hidden={!isOpen} className="px-3 pb-3 pt-0.5 space-y-2.5">
-                  <Field label="Nome do exercício">
-                    {(id) => (
-                      <FieldInput
-                        id={id}
-                        type="text"
-                        ref={(el) => { if (el) nameRefs.current.set(ex.key, el); else nameRefs.current.delete(ex.key); }}
-                        aria-label="Nome do exercício"
-                        value={ex.name}
-                        onChange={e => replace(ex.key, renameExercise(ex, e.target.value))}
-                        placeholder="Nome do exercício"
-                        className="font-bold"
-                      />
-                    )}
-                  </Field>
-                  <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label={`Tipo de exercício, ${label(ex)}`}>
-                    {[['forca', 'Força'], ['cardio', 'Cardio']].map(([k, text]) => (
-                      <Chip
-                        key={k}
-                        active={type === k}
-                        aria-pressed={type === k}
-                        variant="gym"
-                        type="button"
-                        onClick={() => type !== k && replace(ex.key, { ...ex, type: k, sets: [newSet()] })}
-                      >
-                        {text}
-                      </Chip>
-                    ))}
-                    {hasUnconfirmedPlanSets(ex) && (
-                      <button
-                        type="button"
-                        onClick={() => replace(ex.key, markAllDone(ex, last))}
-                        className="tap-h-44 px-2.5 rounded-full text-[11px] font-bold border"
-                        style={{ borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 55%, transparent)', color: 'var(--mod-ginasio-to)' }}
-                        aria-label={`Marcar todas as séries de ${label(ex)} como feitas`}
-                      >
-                        Marcar todas
-                      </button>
-                    )}
-                    {lastText && type === 'forca' && (
-                      <span className="text-[11px] text-[var(--text-3)] ml-auto break-words">da última vez: {lastText}</span>
-                    )}
-                  </div>
+            const ExBlock = v2 ? V2Block : FieldBlock;
+            const menuOpen = v2 && isOpen && menuKey === ex.key;
+            const menuId = `ex-menu-${ex.key}`;
+            const machine = ex.machineSettings ?? last?.machine_settings ?? '';
+            const detailsFilled = !!(String(machine).trim() || (ex.goal || '').trim());
+            const showDetails = !v2 || detailsFilled || detailsOpen.has(ex.key);
+            const menuItem = (text, onClick, danger = false) => (
+              <button type="button" onClick={() => { setMenuKey(null); onClick(); }}
+                className={`v2-exed-menu-item${danger ? ' v2-exed-menu-danger' : ''}`}>
+                {text}
+              </button>
+            );
+            const detailFields = (
+              <>
                   {type === 'forca' && (
                     <Field label="Afinação da máquina (opcional)">
                       {(id) => (
@@ -520,7 +476,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                           id={id}
                           aria-label={`Afinação da máquina, ${label(ex)}`}
                           // Mostra a do Armário até ele escrever outra (decisão 10): aparece da próxima vez.
-                          value={ex.machineSettings ?? last?.machine_settings ?? ''}
+                          value={machine}
                           maxLength={120}
                           onChange={e => replace(ex.key, { ...ex, machineSettings: e.target.value })}
                           placeholder="ex.: banco furo 3, pino 6"
@@ -551,7 +507,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                           type="button"
                           aria-pressed={ex.goalMet === value}
                           onClick={() => replace(ex.key, { ...ex, goalMet: ex.goalMet === value ? null : value })}
-                          className="min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99]"
+                          className={`min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99]${v2 ? ' v2-exed-choice' : ''}`}
                           style={ex.goalMet === value
                             ? { borderColor: 'var(--mod-ginasio-to)', color: 'var(--mod-ginasio-to)', background: 'color-mix(in srgb, var(--mod-ginasio-to) 14%, transparent)' }
                             : { borderColor: 'var(--border-glass)', color: 'var(--text-3)' }}
@@ -561,11 +517,145 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                       ))}
                     </div>
                   )}
+              </>
+            );
+            return (
+              <ExBlock
+                key={ex.key}
+                className={`p-0! overflow-hidden transition-colors${v2 ? ' v2-exed-ex' : ''}`}
+                data-testid="exercicio-bloco"
+                data-open={isOpen ? 'true' : 'false'}
+                data-concluido={concluido ? 'true' : 'false'}
+                /* #108: o aberto vê-se — contorno de 2 px e fundo na cor do módulo; o concluído, a verde.
+                   No v2 é o v2-exed.css (#124). */
+                style={v2 ? undefined : isOpen
+                  ? { borderColor: 'var(--mod-ginasio-to)', boxShadow: 'inset 0 0 0 1px var(--mod-ginasio-to)', background: 'color-mix(in srgb, var(--mod-ginasio-to) 9%, var(--surface-glass))' }
+                  : concluido ? { borderColor: 'var(--tint-ok-bd)' } : undefined}
+              >
+                {/* A linha colapsada: o nome em destaque e o resumo; tocar abre/fecha. */}
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    aria-label={`${isOpen ? 'Fechar' : 'Abrir'} ${label(ex)}`}
+                    onClick={() => toggleOpen(ex.key)}
+                    className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 pl-3 pr-1 py-1.5 text-left"
+                  >
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-1.5 text-[15px] font-extrabold text-[var(--text-1)] break-words">
+                        {concluido && (
+                          <span className="w-5 h-5 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--ok)', color: 'var(--ok-ink)' }} role="img" aria-label="Concluído">
+                            <Check size={12} strokeWidth={3} aria-hidden="true" />
+                          </span>
+                        )}
+                        {(ex.name || '').trim() || 'Novo exercício'}
+                      </span>
+                      {(resumo || feitas > 0) && (
+                        <span data-testid="exercicio-resumo" className="block text-[12px] text-[var(--text-3)] break-words">
+                          {resumo}{feitas > 0 ? `${resumo ? ' · ' : ''}${feitas}/${ex.sets.length} feitas` : ''}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--text-4)] transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
+                  </button>
+                  {!v2 && (
+                    <button onClick={() => remove(ex.key)} type="button" aria-label={`Remover exercício ${label(ex)}`} className={quietBtn}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                  {v2 && isOpen && (
+                    <button
+                      type="button"
+                      ref={(el) => { if (el) menuBtnRefs.current.set(ex.key, el); else menuBtnRefs.current.delete(ex.key); }}
+                      aria-label={`Mais opções, ${label(ex)}`}
+                      aria-expanded={menuOpen}
+                      aria-controls={menuId}
+                      onClick={() => setMenuKey(menuOpen ? null : ex.key)}
+                      className="tap-44 shrink-0 v2-exed-more"
+                    >
+                      <MoreHorizontal size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {/* #126 (v2): o que não é o essencial do exercício aberto vive aqui. */}
+                {menuOpen && (
+                  <div id={menuId} className="v2-exed-menu" data-testid="exercicio-menu">
+                    {type === 'forca'
+                      ? menuItem('Mudar para cardio', () => replace(ex.key, { ...ex, type: 'cardio', sets: [newSet()] }))
+                      : menuItem('Mudar para força', () => replace(ex.key, { ...ex, type: 'forca', sets: [newSet()] }))}
+                    {hasUnconfirmedPlanSets(ex) && menuItem('Marcar todas as séries como feitas', () => replace(ex.key, markAllDone(ex, last)))}
+                    {type === 'forca' && (repUnitOf(ex) === 's'
+                      ? menuItem('Contar em repetições', () => replace(ex.key, { ...ex, repUnit: 'reps' }))
+                      : menuItem('Contar em segundos', () => replace(ex.key, { ...ex, repUnit: 's' })))}
+                    {menuItem(`Eliminar ${label(ex)}`, () => remove(ex.key), true)}
+                  </div>
+                )}
+
+                {/* O detalhe fica no DOM (escondido quando fechado): o que se escreveu não se perde. */}
+                <div id={panelId} hidden={!isOpen} className="px-3 pb-3 pt-0.5 space-y-2.5">
+                  <Field label="Nome do exercício">
+                    {(id) => (
+                      <FieldInput
+                        id={id}
+                        type="text"
+                        ref={(el) => { if (el) nameRefs.current.set(ex.key, el); else nameRefs.current.delete(ex.key); }}
+                        aria-label="Nome do exercício"
+                        value={ex.name}
+                        onChange={e => replace(ex.key, renameExercise(ex, e.target.value))}
+                        placeholder="Nome do exercício"
+                        className="font-bold"
+                      />
+                    )}
+                  </Field>
+                  {v2 && lastText && type === 'forca' && (
+                    <p className="text-[12px] text-[var(--text-3)] break-words">da última vez: {lastText}</p>
+                  )}
+                  {!v2 && (<>
+                  <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label={`Tipo de exercício, ${label(ex)}`}>
+                    {[['forca', 'Força'], ['cardio', 'Cardio']].map(([k, text]) => (
+                      <Chip
+                        key={k}
+                        active={type === k}
+                        aria-pressed={type === k}
+                        variant="gym"
+                        type="button"
+                        onClick={() => type !== k && replace(ex.key, { ...ex, type: k, sets: [newSet()] })}
+                      >
+                        {text}
+                      </Chip>
+                    ))}
+                    {hasUnconfirmedPlanSets(ex) && (
+                      <button
+                        type="button"
+                        onClick={() => replace(ex.key, markAllDone(ex, last))}
+                        className="tap-h-44 px-2.5 rounded-full text-[11px] font-bold border"
+                        style={{ borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 55%, transparent)', color: 'var(--mod-ginasio-to)' }}
+                        aria-label={`Marcar todas as séries de ${label(ex)} como feitas`}
+                      >
+                        Marcar todas
+                      </button>
+                    )}
+                    {lastText && type === 'forca' && (
+                      <span className="text-[11px] text-[var(--text-3)] ml-auto break-words">da última vez: {lastText}</span>
+                    )}
+                  </div>
+                  {detailFields}
+                  </>)}
                   {type === 'cardio'
                     ? <CardioRow ex={ex} onExercise={(next) => replace(ex.key, next)} />
-                    : <StrengthSets ex={ex} last={last} onExercise={(next) => replace(ex.key, next)} />}
+                    : <StrengthSets ex={ex} last={last} v2={v2} onExercise={(next) => replace(ex.key, next)} />}
+                  {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
+                  {v2 && (showDetails ? (
+                    <div className="v2-exed-details space-y-2.5">{detailFields}</div>
+                  ) : (
+                    <button type="button" className="v2-exed-details-btn" aria-expanded={false}
+                      onClick={() => setDetailsOpen((prev) => new Set(prev).add(ex.key))}>
+                      Detalhes <span className="v2-exed-details-hint">afinação da máquina, objetivo</span>
+                    </button>
+                  ))}
                 </div>
-              </FieldBlock>
+              </ExBlock>
             );
           })}
         </div>

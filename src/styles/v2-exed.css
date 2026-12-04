@@ -1,0 +1,78 @@
+/* O editor de exercícios do ginásio no Design v2 (#124, print do Rui de 4 dez: o painel, os campos,
+   os ± e as séries confundiam-se). Só seletores html.design-v2 .v2-exed: desligado o v2, nada aqui
+   acerta em nada. Uma escada de superfícies, cada degrau com contorno próprio:
+     painel do passo #152031 → exercício #1d2b40 (aberto: contorno 2 px #b8c4d3)
+     → série #0d1420 → campo #1d2b40 com contorno #7a8eab (5,6:1 sobre a série; 3:1 é o mínimo, WCAG 1.4.11)
+     → ± #2f4260 com contorno #7a8eab e o sinal a #eef3f8 (9:1). */
+
+html.design-v2 .v2-exed .v2-exed-ex {
+  background: #1d2b40;
+  border: 1px solid #3d5070;
+}
+html.design-v2 .v2-exed .v2-exed-ex[data-open="true"] {
+  border: 2px solid var(--v2-ink2);
+}
+html.design-v2 .v2-exed .v2-exed-ex[data-concluido="true"]:not([data-open="true"]) {
+  border-color: var(--tint-ok-bd);
+}
+
+html.design-v2 .v2-exed .v2-exed-set {
+  background: var(--v2-bg);
+  border: 1px solid #2c3d57;
+}
+html.design-v2 .v2-exed .v2-exed-ex input,
+html.design-v2 .v2-exed .v2-exed-ex textarea {
+  background: #1d2b40;
+  border-color: #7a8eab;
+}
+html.design-v2 .v2-exed .v2-exed-set input { background: #1d2b40; }
+html.design-v2 .v2-exed .v2-exed-ex input:focus,
+html.design-v2 .v2-exed .v2-exed-ex textarea:focus { border-color: var(--v2-focus); }
+
+html.design-v2 .v2-exed .v2-exed-step {
+  background: #2f4260;
+  border-color: #7a8eab;
+  color: var(--v2-ink);
+}
+html.design-v2 .v2-exed .v2-exed-step:hover { background: #3a5072; }
+
+/* O ✓ por fazer: o contorno de antes (#223149) não se via sobre a série. */
+html.design-v2 .v2-exed [data-v2-tick="por-fazer"] {
+  border-color: #7a8eab !important;
+  color: var(--v2-ink2) !important;
+}
+html.design-v2 .v2-exed .v2-exed-choice[aria-pressed="false"] {
+  border-color: #7a8eab !important;
+  color: var(--v2-ink2) !important;
+}
+
+/* #126: o ⋯ do exercício aberto e o que ele mostra (uma lista de botões por baixo do cabeçalho). */
+html.design-v2 .v2-exed .v2-exed-more {
+  display: grid; place-items: center; margin-right: 4px;
+  color: var(--v2-ink); border-radius: var(--v2-radius);
+}
+html.design-v2 .v2-exed .v2-exed-more[aria-expanded="true"] { background: #2f4260; }
+html.design-v2 .v2-exed .v2-exed-more:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+html.design-v2 .v2-exed .v2-exed-menu {
+  display: flex; flex-direction: column;
+  margin: 0 12px 10px; padding: 4px;
+  background: var(--v2-bg); border: 1px solid #3d5070; border-radius: var(--v2-radius);
+}
+html.design-v2 .v2-exed .v2-exed-menu-item {
+  min-height: 44px; padding: 0 12px; text-align: left;
+  font: 600 14.5px var(--v2-font); color: var(--v2-ink);
+  border-radius: 6px; background: none; border: 0; cursor: pointer;
+}
+html.design-v2 .v2-exed .v2-exed-menu-item:hover { background: #1d2b40; }
+html.design-v2 .v2-exed .v2-exed-menu-item:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+html.design-v2 .v2-exed .v2-exed-menu-danger { color: var(--danger); }
+
+/* #124: os campos opcionais vazios fecham-se num «Detalhes». */
+html.design-v2 .v2-exed .v2-exed-details-btn {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  min-height: 44px; padding: 0 12px; text-align: left;
+  font: 600 14.5px var(--v2-font); color: var(--v2-ink);
+  background: none; border: 1px dashed #3d5070; border-radius: var(--v2-radius); cursor: pointer;
+}
+html.design-v2 .v2-exed .v2-exed-details-hint { color: var(--v2-ink2); font-weight: 400; font-size: 13px; }
+html.design-v2 .v2-exed .v2-exed-details-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
