@@ -28,7 +28,7 @@ import { mealSuggestionsFor } from '../../utils/planPrefill';
 import { FieldInput, FieldTextarea, caretToEnd } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
-import { saveErrorText } from '../../utils/clientRequestId';
+import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
@@ -429,7 +429,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       }, ANALYZE_TIMEOUT_MS);
       if (seq !== readSeqRef.current) return; // as fotos mudaram a meio: esta leitura já não vale
       // A quota do dia (429): saveError marca-a — a frase da Carol, sem «Tentar de novo».
-      if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(saveErrorText(res));
+      if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
       if (!items.length) {

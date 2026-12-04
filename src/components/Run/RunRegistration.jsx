@@ -54,7 +54,7 @@ import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldSelect, FieldTextarea } from '../shared/registration/Field';
-import { useClientRequestId, } from '../../utils/clientRequestId';
+import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
@@ -2428,7 +2428,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setReadNote(null);
     setErrorMsg('');
     try {
-      const { data, error, isQuota, quotaScope, status } = await invokeEdgeFunctionWithTimeout('analyze-run', {
+      const res = await invokeEdgeFunctionWithTimeout('analyze-run', {
         body: {
           mode: 'preview',
           images: runPhotos.map((p) => p.base64).filter(Boolean),
@@ -2439,8 +2439,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           notes: runNotes.trim() || null,
         },
       }, ANALYZE_TIMEOUT_MS);
+      const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
-      if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : new Error(error);
+      if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
       const read = data?.preview || {};
       const now = liveForm.current;
@@ -2503,7 +2504,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       setPrintQuestions([]); setPrintAnswers({});
       setReadOut(null);
       setReadDateAsk(null);
-      setReadNote({ text: err.message || 'Não consegui ler os prints. Tenta outra vez.', tone: 'warn' });
+      setReadNote({ text: err.message || READ_FALLBACK_TEXT, tone: 'warn', retry: !!err.retry });
     } finally {
       setReadAttempt(runPhotos.length);
       setReading(false);

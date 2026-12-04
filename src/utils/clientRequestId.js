@@ -43,6 +43,22 @@ export function upsertById(list, row) {
 export const SAVE_RETRY_SAFE_TEXT = 'A ligação falhou ou demorou demasiado. Pode já ter ficado gravado. Tentar outra vez não o repete.';
 /** #116: a falha de rede (FunctionsFetchError) diz-se como tal — não como uma demora. */
 export const SAVE_NETWORK_TEXT = 'A ligação falhou. Pode já ter ficado gravado. Tentar de novo não o repete.';
+/** #119: uma LEITURA de prints que falhou (mode 'preview'). Não grava nada, por isso não há «pode já
+ *  ter ficado gravado». Nunca o texto da supabase-js em inglês («Failed to send a request to the Edge
+ *  Function», «Edge Function returned a non-2xx status code»): só o que o servidor escreveu. */
+export const READ_NETWORK_TEXT = 'A ligação falhou. Os prints não chegaram a sair do telemóvel.';
+export const READ_TIMEOUT_TEXT = 'A leitura demorou demais. A rede está lenta, ou o servidor está ocupado.';
+export const READ_FALLBACK_TEXT = 'Não consegui ler os prints agora.';
+export function readErrorText(res) {
+  if (res?.isNetwork) return READ_NETWORK_TEXT;
+  if (res?.isTimeout) return READ_TIMEOUT_TEXT;
+  if (res?.serverText) return res.serverText;
+  // Um erro já em PT (de quem chama, ou do servidor sem serverText) passa; o técnico em inglês, não.
+  const e = typeof res?.error === 'string' ? res.error : '';
+  if (e && !/edge function|failed to|non-2xx|fetch|network|typeerror|status code/i.test(e)) return e;
+  return READ_FALLBACK_TEXT;
+}
+
 export function saveErrorText(res) {
   if (res?.isTimeout) return SAVE_RETRY_SAFE_TEXT;
   if (res?.isNetwork) return SAVE_NETWORK_TEXT;

@@ -96,6 +96,14 @@ export default function PhotoReadSection({
           {note?.text || ''}
         </p>
       )}
+      {/* #119: uma leitura que falhou (rede, demora) diz-se em PT e deixa tentar outra vez ali. */}
+      {photos.length > 0 && note?.retry && onRead && !reading && (
+        <button type="button" onClick={onRead} data-testid="read-prints-retry"
+          className="mt-1.5 min-h-[44px] px-1 text-[13px] font-bold underline underline-offset-2"
+          style={{ color: 'var(--pr-accent)' }}>
+          Tentar outra vez
+        </button>
+      )}
     </div>
   );
 }

@@ -28,10 +28,11 @@ import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
-import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
+import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
+import { useDesignV2 } from '../../utils/designV2';
 
 const GYM_KINDS = [
   { key: 'forca', label: 'Força', icon: Dumbbell },
@@ -167,6 +168,9 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   useEffect(() => { useAppStore.getState().loadExerciseLocker?.(); }, []);
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
+  const v2 = useDesignV2();
+  // #120 (v2): «Preencher à mão» abre o formulário inteiro sem passar pelos prints.
+  const [manualOpenV2, setManualOpenV2] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
 
@@ -458,7 +462,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     setIsFormDirty(true);
   };
   // "Treino livre": campos vazios; ao gravar, o treino do dia risca-se na mesma, como automático.
-  const handleFreeWorkout = () => { setPlanChoice({ id: null, mode: 'livre' }); };
+  const handleFreeWorkout = () => { setPlanChoice({ id: null, mode: 'livre' }); setManualOpenV2(true); };
 
   // Os exercícios do plano do dia, para a Carol casar os nomes (e o objetivo).
   const planBlocks = chosenPlanItem?.prescription?.blocks || [];
@@ -471,7 +475,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     setReading(true);
     setReadNote(null);
     try {
-      const { data, error, isQuota, quotaScope, status } = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const res = await invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           mode: 'preview',
           images: photos.map(p => p.base64),
@@ -481,8 +485,10 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })),
         },
       }, ANALYZE_TIMEOUT_MS);
+      const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
-      if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : new Error(error);
+      // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
+      if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
 
       const result = mergePreview(formRef.current, data.preview, planBlocks);
@@ -505,7 +511,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } catch (err) {
       console.error(err);
       setPrintQuestions([]); setPrintAnswers({});
-      setReadNote({ tone: 'warn', text: err.message || 'Não consegui ler agora. Tenta outra vez, ou escreve o treino abaixo.' });
+      setReadNote({ tone: 'warn', text: err.message || READ_FALLBACK_TEXT, retry: !!err.retry });
     } finally {
       setReadAttempt(photos.length);
       setReading(false);
@@ -809,7 +815,13 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     doAnalyze();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveAfterMark]);
-  const primaryAction = isEditing ? (
+  /* #120 (v2, a criar): o registo começa pelo print, como a Nova corrida. Antes de haver alguma coisa
+     no formulário (rascunho, plano, leitura) só se vê o passo dos prints, com «Ler os prints e
+     preencher» e, por baixo, «Preencher à mão». A leitura, o plano e o rascunho abrem o resto. */
+  const shotStageV2 = v2 && !isEditing && !manualOpenV2 && !isFormDirty && reviewedPhotos == null;
+  const primaryAction = shotStageV2 && !photos.length ? (
+    <AwaitingReadAction label="Analisar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
+  ) : isEditing ? (
     <CoachAnalyzeButton
       onClick={handleSaveEdit}
       disabled={isSaving}
@@ -920,6 +932,40 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     </>
   ) : null;
 
+  /* O banner do plano do dia: dentro de «Que treino foi», ou (v2, no passo do print) por baixo. */
+  const planBanner = pendingPlanItems.length > 0 ? (
+    <PlanPrefillBanner
+      items={pendingPlanItems}
+      describe={describePlanItem}
+      chosenId={planChoice?.mode === 'plano' ? planChoice.id : null}
+      mode={planChoice?.mode || null}
+      onUse={handleUsePlan}
+      onFree={handleFreeWorkout}
+      onChange={() => setPlanChoice(null)}
+      dayLabel={date === todayISO() ? 'hoje' : `${date.slice(8, 10)}/${date.slice(5, 7)}`}
+      freeCountsAs={pendingPlanItems.length > 1 ? describePlanItem(pendingPlanItems[0]) : null}
+    />
+  ) : null;
+
+  /* #120: no v1, os prints vêm a seguir aos exercícios (passo 3); no v2, a criar, à cabeça (passo 1),
+     com o «Ler os prints e preencher» grande. Escondidos a editar (editar é pelos campos). */
+  const printsFirstV2 = v2 && !isEditing;
+  const printsSection = (
+    <RegistrationSection step={printsFirstV2 ? 1 : 3} title="Prints da sessão" optional done={photos.length > 0} className="[&>*]:mb-0!">
+      <PhotoReadSection
+        photos={photos}
+        maxPhotos={MAX_PHOTOS}
+        onSelect={handlePhotoSelect}
+        onRemove={removePhoto}
+        // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
+        onRead={handleRead}
+        reading={reading}
+        note={readNote}
+      />
+      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+    </RegistrationSection>
+  );
+
   return (
     <RegistrationShell
       accent="var(--mod-ginasio-to)"
@@ -934,10 +980,22 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       primaryAction={primaryAction}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
+      {/* #120 (v2): os prints à cabeça, como na Nova corrida. */}
+      {printsFirstV2 && printsSection}
+      {shotStageV2 && (
+        <div className="flex flex-col items-center gap-2 -mt-1 mb-2">
+          <button type="button" data-testid="gym-reg-manual" onClick={() => setManualOpenV2(true)}
+            className="min-h-[44px] px-3 text-[14px] font-bold underline underline-offset-4 text-[var(--text-1)]">
+            Preencher à mão
+          </button>
+        </div>
+      )}
+      {shotStageV2 && planBanner}
+      {!shotStageV2 && (<>
       {/* Um cartão por passo (RegistrationSection): o espaço entre campos é o
           `gap` da secção — os `mb-*` dos filhos diretos deixam de contar. */}
       <RegistrationSection
-        step={1}
+        step={printsFirstV2 ? 2 : 1}
         title="Que treino foi"
         done={categories.length > 0 || classTypes.length > 0 || !!name.trim()}
         className="[&>*]:mb-0!"
@@ -992,19 +1050,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           </div>
         </div>
 
-        {pendingPlanItems.length > 0 && (
-          <PlanPrefillBanner
-            items={pendingPlanItems}
-            describe={describePlanItem}
-            chosenId={planChoice?.mode === 'plano' ? planChoice.id : null}
-            mode={planChoice?.mode || null}
-            onUse={handleUsePlan}
-            onFree={handleFreeWorkout}
-            onChange={() => setPlanChoice(null)}
-            dayLabel={date === todayISO() ? 'hoje' : `${date.slice(8, 10)}/${date.slice(5, 7)}`}
-            freeCountsAs={pendingPlanItems.length > 1 ? describePlanItem(pendingPlanItems[0]) : null}
-          />
-        )}
+        {planBanner}
 
         <div>
           <label htmlFor="gr-nome-da-sessao-opcional-ex" className="text-[11px] text-[var(--text-3)] mb-1.5 block">
@@ -1038,7 +1084,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         />
       </RegistrationSection>
 
-      <RegistrationSection step={2} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
+      <RegistrationSection step={printsFirstV2 ? 3 : 2} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
         <ExerciseEditor
           exercises={exercises}
           onChange={(next) => { setExercises(next); setIsFormDirty(true); }}
@@ -1055,21 +1101,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           Escondido a editar: editar é sempre pelos campos, sem foto nova (mesmo
           padrão da Corrida/Refeição). #106: com prints, o primeiro passo é «Ler os prints e
           preencher» (desfaz o bug #72); o «Analisar treino» só vem depois da leitura. */}
-      {!isEditing && (
-        <RegistrationSection step={3} title="Prints da sessão" optional done={photos.length > 0} className="[&>*]:mb-0!">
-          <PhotoReadSection
-            photos={photos}
-            maxPhotos={MAX_PHOTOS}
-            onSelect={handlePhotoSelect}
-            onRemove={removePhoto}
-            // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
-            onRead={handleRead}
-            reading={reading}
-            note={readNote}
-          />
-          <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
-        </RegistrationSection>
-      )}
+      {!isEditing && !printsFirstV2 && printsSection}
 
       {/* A editar não há prints: «Como correu» é o passo 3. */}
       <RegistrationSection step={isEditing ? 3 : 4} title="Como correu" optional className="[&>*]:mb-0!">
@@ -1163,6 +1195,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
               registo e a Carol lê-as ao analisar. */}
         </div>
       </RegistrationSection>
+      </>)}
 
         {/* A intervenção da Carol neste registo — o mesmo componente do cartão
             e do "Registo Guardado" (2026-10-05): "Falar com a Carol" não
