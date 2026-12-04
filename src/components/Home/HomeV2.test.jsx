@@ -153,9 +153,14 @@ describe('Início — Design v2', () => {
   });
 
   it('a semana: os 7 dias de segunda a domingo, com um visto nos feitos e a prova a âmbar', async () => {
+    /* O relógio parado numa quarta (2 dez 2026): a prova fica no domingo, e num domingo o Início é só
+       a prova (3.ª crítica), sem a semana. Com o relógio real, falhava aos domingos. */
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 2, 12, 0, 0));
+    onTestFinished(() => vi.useRealTimers());
     act(() => setDesignV2(true));
     const { mondayOf } = await import('./HomeV2');
-    const seg = mondayOf(today);
+    const seg = mondayOf(todayISO());
     useAppStore.setState({
       coachPlans: [{ id: 'p1', status: 'aceite', period_start: seg, period_end: addDaysISO(seg, 13) }],
       coachPlanItems: [{ id: 'x', plan_id: 'p1', planned_date: seg, kind: 'corrida', training_type: 'continuo', target_distance_km: 5, status: 'concluido', actual_date: seg }],

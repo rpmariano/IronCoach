@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout, supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -171,17 +171,23 @@ describe('Coach v2 · a hora das mensagens', () => {
   });
 
   it('«1 dez às 22:12», uma vez por minuto do mesmo lado', () => {
-    const t = '2026-12-01T22:12:30Z';
+    /* O relógio parado a 1 dez 2026, 22:20 (2026-12-04, o CI do master): o chat só mostra as últimas
+       24 horas, e com o relógio real as mensagens de 1 dez já tinham saído. As horas na hora local
+       (new Date(ano, mês, …)): o texto é o mesmo em qualquer fuso. */
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 1, 22, 20, 0));
+    onTestFinished(() => vi.useRealTimers());
+    const at = (s) => new Date(2026, 11, 1, 22, 12, s).toISOString();
     useAppStore.setState({ coachMessages: [
-      { id: 'a', role: 'model', content: 'Primeira.', created_at: t },
-      { id: 'b', role: 'model', content: 'Segunda, no mesmo minuto.', created_at: '2026-12-01T22:12:50Z' },
-      { id: 'c', role: 'user', content: 'Resposta.', created_at: '2026-12-01T22:12:55Z' },
+      { id: 'a', role: 'model', content: 'Primeira.', created_at: at(30) },
+      { id: 'b', role: 'model', content: 'Segunda, no mesmo minuto.', created_at: at(50) },
+      { id: 'c', role: 'user', content: 'Resposta.', created_at: at(55) },
     ] });
     renderCoach();
     const horas = [...document.querySelectorAll('.v2-chat-time')].map((e) => e.textContent);
     // Duas: a do fim do grupo dela e a do atleta; nenhuma com o zero à esquerda.
     expect(horas).toHaveLength(2);
-    for (const h of horas) expect(h).toMatch(/^1 dez às \d\d:\d\d$/);
+    for (const h of horas) expect(h).toBe('1 dez às 22:12');
   });
 });
 

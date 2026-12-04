@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setDesignV2 } from '../../utils/designV2';
@@ -30,6 +30,10 @@ describe('O SubNav do Perfil', () => {
 describe('O cartão da prova no Calendário', () => {
   const ev = { id: 'r1', name: 'Meia', date: '2027-03-21', distance_km: 21.1, race_type: 'estrada', race_priority: 'a', status: 'agendada' };
   it('«Abrir a prova» por extenso, âmbar e com 44 px; «Eliminar prova» só dentro de «Ver tudo»', () => {
+    // O relógio parado longe da prova (21 mar 2027): a véspera e o dia mudariam o cartão.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0));
+    onTestFinished(() => vi.useRealTimers());
     useAppStore.setState({ raceEvents: [], runs: [], profile: { id: 'u1' } });
     act(() => setDesignV2(true));
     const plan = calculateRaceTrainingPlan({ race: ev, profile: { experience_level: 'medio' }, runs: [] });
