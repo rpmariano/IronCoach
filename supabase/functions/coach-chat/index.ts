@@ -262,9 +262,14 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
 /** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
  *  a proposta apresentada como entregue (incidente de 2026-12-04). */
-// Uma «proposta de jantar» é uma sugestão de refeição em texto, não a do plano
-// (revisão do ee18c74b: «Aqui tens uma proposta de jantar: arroz e frango.»).
-const PROPOSAL_HERE_RE = /(?<![a-zà-ú])(?:(?:est[áa]|fica|tens)\s+(?:j[áa]\s+)?(?:aqui|a[ií]|ali)|aqui\s+(?:est[áa]|tens|fica))\s+(?:(?:a|uma|tua|nova|esta|essa)\s+)*propost[ae]s?(?![a-zà-ú])(?!\s+(?:de|para\s+o|para\s+a)\s+(?:refei[çc][õoã]\w*|jantar\w*|almo[çc]o\w*|lanche\w*|pequeno[- ]almo[çc]o\w*|ceia\w*|snacks?|menus?|receitas?|pratos?|sobremesas?))/i;
+// Só a proposta do plano ou dos objetivos (revisão do 633f1408): sem
+// complemento («a proposta.», «a proposta, vê se…»), com um adjetivo dela
+// («a proposta nova»), do plano/objetivos/alteração, ou para um dia ou para a
+// rever/aceitar. «Aqui tens uma proposta de aquecimento: …», «Aqui fica a
+// proposta de alongamentos», «Tens aqui a proposta do teu clube para a prova»
+// não contam. Dois pontos não são o fim: «uma proposta: arroz e frango» é
+// uma sugestão em texto.
+const PROPOSAL_HERE_RE = /(?<![a-zà-ú])(?:(?:est[áa]|fica|tens)\s+(?:j[áa]\s+)?(?:aqui|a[ií]|ali)|aqui\s+(?:est[áa]|tens|fica))\s+(?:(?:a|uma|tua|nova|esta|essa)\s+)*propost[ae]s?(?![a-zà-ú])(?=\s*(?:[.!?;,]|$)|\s+(?:nova|ajustada|atualizada|revista|final)(?![a-zà-ú])|\s+(?:de|do|da)\s+(?:(?:novo|nova|teu|tua)\s+)?(?:plano|objetivos?|metas?|treinos?|altera[çc][õoã]\w*|ajustes?|semana)(?![a-zà-ú])|\s+para\s+(?:hoje|amanh[ãa]|esta\s+semana|a\s+pr[óo]xima\s+semana|o\s+plano|os\s+objetivos|reveres|aceitares|veres|analisares|decidires)(?![a-zà-ú]))/i;
 /** O passado com data e o pôr de parte (revisão do lote f6b4053b). Só contam
  *  colados ao verbo — na mesma oração, antes dele, ou logo a seguir à
  *  proposta: «ontem enviei-te a proposta», «enviei-te ontem a proposta»,
@@ -304,8 +309,11 @@ function claimIsGoals(sentence: string): boolean {
  *  11:20: «Reajustei os próximos dias… e reorganizei as sessões falhadas»,
  *  sem propose_training_plan). Só o pretérito: «vou ajustar» é uma promessa. */
 // Sem «calendário» nem «agenda» (revisão do lote 42dec7e2): «atualizei o teu
-// calendário» é o update_race_event, uma alteração que existiu.
-const PLAN_CHANGE_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:te\s+)?(?:re)?(?:ajustei|ajust[áa]mos|alterei|alter[áa]mos|mudei|mud[áa]mos|reorganizei|reorganiz[áa]mos|reformulei|reformul[áa]mos|reprogramei|redistribu[íi]|atualizei|adaptei|adapt[áa]mos|reestruturei|troquei|mexi)(?:-te|-lhe)?(?:\s+(?:j[áa]|agora|hoje|aqui|tamb[ée]m|ligeiramente|um\s+pouco|n?[oa]s?|em|teus?|tuas?|pr[óo]xim[oa]s?|restantes?|seguintes?|[úu]ltim[oa]s?|dois|duas|tr[êe]s))*\s+(?:plano|dias|semana|treinos?|sess[õo]es|o\s+que\s+(?:foi|era)\s+preciso)(?![a-zà-ú])/i;
+// calendário» é o update_race_event, uma alteração que existiu. Sem «troquei»
+// (revisão do 633f1408): «troquei o treino por conversa» não é uma alteração —
+// a troca conta no PLAN_MOVE_CLAIM_RE, com o destino («com o de <dia>», «por
+// <treino ou descanso>»).
+const PLAN_CHANGE_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:te\s+)?(?:re)?(?:ajustei|ajust[áa]mos|alterei|alter[áa]mos|mudei|mud[áa]mos|reorganizei|reorganiz[áa]mos|reformulei|reformul[áa]mos|reprogramei|redistribu[íi]|atualizei|adaptei|adapt[áa]mos|reestruturei|mexi)(?:-te|-lhe)?(?:\s+(?:j[áa]|agora|hoje|aqui|tamb[ée]m|ligeiramente|um\s+pouco|n?[oa]s?|em|teus?|tuas?|pr[óo]xim[oa]s?|restantes?|seguintes?|[úu]ltim[oa]s?|dois|duas|tr[êe]s))*\s+(?:plano|dias|semana|treinos?|sess[õo]es|o\s+que\s+(?:foi|era)\s+preciso)(?![a-zà-ú])/i;
 /** «O plano já está ajustado», «os treinos foram reorganizados». */
 const PLAN_CHANGED_PASSIVE_RE = /(?<![a-zà-ú])(?:plano|semana|dias|treinos?|sess[õo]es)\s+(?:j[áa]\s+)?(?:est[áa]|est[ãa]o|foi|foram|ficou|ficaram)\s+(?:j[áa]\s+)?(?:re)?(?:ajustad|alterad|atualizad|reorganizad|adaptad|reformulad|reprogramad)[oa]s?(?![a-zà-ú])/i;
 /* Uma sessão mudada de dia, dita como feita (incidente de 2026-12-04, 12:36:
@@ -368,6 +376,20 @@ function proposalClaimKind(sentence: string): "proposal" | "plan_change" | null 
 
 /** Onde se corta uma frase — o mesmo para detetar e para tirar. */
 const CLAIM_SENTENCE_SPLIT = /(?<=[.!?;])[ \t]+/;
+/** A frase seguinte começa por uma negação. */
+const NEGATION_START_RE = /^\s*(?:não|nao|nunca|nem)(?![a-zà-ú])/i;
+
+/** O tipo de afirmação de cada frase de uma linha. Uma pergunta respondida logo
+ *  a seguir com uma negação não é uma afirmação («Mudei o descanso para
+ *  amanhã? Não, foste tu que…» — revisão do 633f1408). */
+function lineClaimKinds(line: string): Array<{ sentence: string; kind: "proposal" | "plan_change" | null }> {
+  const sentences = line.split(CLAIM_SENTENCE_SPLIT);
+  return sentences.map((sentence, i) => {
+    const kind = proposalClaimKind(sentence);
+    const denied = kind !== null && /\?\s*$/.test(sentence) && NEGATION_START_RE.test(sentences[i + 1] ?? "");
+    return { sentence, kind: denied ? null : kind };
+  });
+}
 
 /** O que ela diz que fez. `plan`: alguma frase do plano — `sent` (enviou uma
  *  proposta, #112) e/ou `change` (alterou o plano, #115); `goals`: enviou uma
@@ -377,8 +399,7 @@ const CLAIM_SENTENCE_SPLIT = /(?<=[.!?;])[ \t]+/;
 export type ClaimedProposals = { plan: boolean; goals: boolean; sent: boolean; change: boolean };
 export function claimedProposals(text: string | null | undefined): ClaimedProposals {
   const out = { plan: false, goals: false, sent: false, change: false };
-  for (const sentence of String(text ?? "").split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT))) {
-    const kind = proposalClaimKind(sentence);
+  for (const { sentence, kind } of String(text ?? "").split("\n").flatMap(lineClaimKinds)) {
     if (!kind) continue;
     if (claimIsGoals(sentence)) out.goals = true;
     else {
@@ -403,8 +424,7 @@ export function stripProposalClaims(text: string, kinds: { plan: boolean; goals:
 function stripClaimSentences(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }): string {
   const change = kinds.change ?? kinds.plan;
   if (!kinds.plan && !kinds.goals && !change) return text;
-  const drop = (sentence: string) => {
-    const kind = proposalClaimKind(sentence);
+  const drop = ({ sentence, kind }: { sentence: string; kind: "proposal" | "plan_change" | null }) => {
     if (!kind) return false;
     if (claimIsGoals(sentence)) return kinds.goals;
     return kind === "plan_change" ? change : kinds.plan;
@@ -412,7 +432,7 @@ function stripClaimSentences(text: string, kinds: { plan: boolean; goals: boolea
   const out: string[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) { out.push(line); continue; }
-    const kept = line.split(CLAIM_SENTENCE_SPLIT).filter((sentence) => !drop(sentence));
+    const kept = lineClaimKinds(line).filter((c) => !drop(c)).map((c) => c.sentence);
     if (kept.length) out.push(kept.join(" "));
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -471,13 +491,18 @@ const ASK_CHANGE_INF = String.raw`(?:antecipar|adiar|passar|mudar|trocar|mover|d
 const ASK_CHANGE_IMP = String.raw`(?:antecipa|adia|passa|muda|troca|move|desloca|cancela|desmarca|tira|põe|mete|altera|ajusta|reorganiza)`;
 const PLAN_CHANGE_ASK_FORM_RE = new RegExp(
   String.raw`(?:(?:^|[.!?;,:]\s*|\b(?:ent[ãa]o|olha|carol)\s+)` + ASK_CHANGE_IMP + String.raw`(?:-me|-lhe)?\s` +
-    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava\s+de|podes|podias|consegues|d[áa]\s+para|pode\s+ser|preciso\s+de|prefiro|vamos)\s+(?:[a-zà-ú]+\s+){0,2}?(?:me\s+)?` +
+    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava\s+de|podes|podias|posso|consegues|d[áa]\s+para|pode\s+ser|preciso\s+de|prefiro|vamos)\s+(?:[a-zà-ú]+\s+){0,2}?(?:me\s+)?` +
     ASK_CHANGE_INF + String.raw`(?:-me|-lhe)?(?![a-zà-ú]))`,
   "i",
 );
 const PLAN_CHANGE_ASK_SELF_DEST_RE = /(?<![a-zà-ú])(?:antecip|adi[ae]|cancel|desmarc|desloc)/i;
 const PLAN_CHANGE_ASK_TRAINING_RE = new RegExp(String.raw`(?<![a-zà-ú])(?:plano|` + PLAN_TRAINING_NOUN.slice(3, -1) + String.raw`)(?![a-zà-ú])`, "i");
 const PLAN_CHANGE_ASK_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
+/* «Passa-me o treino de hoje» é pedir para o ver (revisão do 633f1408): passar,
+   pôr e meter só são mudança com o destino dito — «para <dia>». */
+const PLAN_CHANGE_ASK_PUT_VERB_RE = /(?<![a-zà-ú])(?:pass(?:a|ar)|p[ôõ](?:r|e)|met(?:e|er))(?![a-zà-ú])/i;
+const PLAN_CHANGE_ASK_OTHER_VERB_RE = /(?<![a-zà-ú])(?:antecip(?:a|ar)|adi(?:a|ar)|mud(?:a|ar)|troc(?:a|ar)|mov(?:e|er)|desloc(?:a|ar)|cancel(?:a|ar)|desmarc(?:a|ar)|tir(?:a|ar)|alter(?:a|ar)|ajust(?:a|ar)|reorganiz(?:a|ar))(?![a-zà-ú])/i;
+const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
  *  num turno proativo (não foi ele que pediu) nem nos casos só de leitura. */
@@ -488,6 +513,8 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (isPlanRequest(message)) return true;
   const m = message || "";
   if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
+  // Só com passar/pôr/meter: o destino tem de vir dito.
+  if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
   return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
 }
 
