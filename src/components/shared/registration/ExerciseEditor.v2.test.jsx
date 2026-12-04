@@ -95,6 +95,32 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(within(b).queryByRole('button', { name: /^Detalhes/ })).toBeNull();
   });
 
+  it('depois de uma ação do ⋯, o foco volta ao ⋯; eliminado, vai para «Adicionar exercício»', () => {
+    render(<Harness />);
+    open('Gémeos na máquina');
+    const mais = screen.getByRole('button', { name: 'Mais opções, Gémeos na máquina' });
+    fireEvent.click(mais);
+    fireEvent.click(screen.getByRole('button', { name: 'Contar em segundos' }));
+    expect(document.activeElement).toBe(mais);
+    fireEvent.click(mais);
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Gémeos na máquina' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Adicionar exercício/ }));
+  });
+
+  it('força → cardio → força repõe as séries escritas', () => {
+    render(<Harness />);
+    open('Gémeos na máquina');
+    const menu = (txt) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Gémeos na máquina' }));
+      fireEvent.click(screen.getByRole('button', { name: txt }));
+    };
+    menu('Mudar para cardio');
+    expect(within(block('Gémeos na máquina')).queryByTestId('serie-feita')).toBeNull();
+    menu('Mudar para força');
+    expect(within(block('Gémeos na máquina')).getAllByTestId('serie-feita')).toHaveLength(2);
+    expect(within(block('Gémeos na máquina')).getByTestId('exercicio-resumo')).toHaveTextContent('3 séries × 12 reps × 70 kg · 2/3 feitas');
+  });
+
   it('no v1, o cabeçalho de sempre (Força/Cardio, o caixote, «Contar em»)', () => {
     act(() => setDesignV2(false));
     render(<Harness />);

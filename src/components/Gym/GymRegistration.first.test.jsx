@@ -82,6 +82,31 @@ describe('#121 — «o primeiro treino» pelo histórico real', () => {
   });
 });
 
+describe('#121 — enquanto a consulta corre, o rascunho não volta', () => {
+  it('gravado, a chave do rascunho fica apagada durante e depois da consulta', async () => {
+    let resolver;
+    mocks.count.mockReturnValue(new Promise((r) => { resolver = r; }));
+    render(<GymRegistration onClose={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText('Nome do treino'), { target: { value: 'Pernas' } });
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 't.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    mocks.invoke
+      .mockResolvedValueOnce({ data: null, error: 'leitura saltada' })
+      .mockResolvedValueOnce({ data: { session: { id: 'sess-novo', kind: 'forca' }, sets: [{ id: 's1', reps: 10, weight: 120 }] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/ }));
+    await waitFor(() => expect(mocks.count).toHaveBeenCalled());
+    // O debounce do rascunho (e mais um pouco) passa sem a consulta responder.
+    await new Promise((r) => setTimeout(r, 900));
+    expect(window.localStorage.getItem('ironcoach:treino-rascunho:nova')).toBeNull();
+    resolver({ count: 3, error: null });
+    await screen.findByTestId('record-confirmation-close');
+    expect(window.localStorage.getItem('ironcoach:treino-rascunho:nova')).toBeNull();
+  });
+});
+
 describe('isFirstInHistory', () => {
   it('sem conta, ou de um tipo que não conhece: false', async () => {
     expect(await isFirstInHistory('gym', null, 'x')).toBe(false);

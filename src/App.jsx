@@ -41,6 +41,7 @@ import { bootSessionState, isServerDownAuthError, readStoredAuthSession } from '
 import { clearRefreshFailureCache, createBootRetry, probeNetwork } from './utils/bootRetry';
 import { adoptBootSplash, holdForLogo, logoIntroMs, registerSkeletonLogo, releaseBootSplash, useHeldWhile, SKELETON_DELAY_MS } from './utils/logoIntro';
 import { DASHBOARD_TABS } from './utils/scrollToTop';
+import { clearAllGymViewState } from './utils/gymViewState';
 
 /* Code-splitting (auditoria de performance 2026-09-11). Antes disto o bundle
    era um só ficheiro de 1 351 kB: o primeiro carregamento trazia o Chart.js
@@ -1061,6 +1062,8 @@ export default function App() {
     /* No v2, um registo aberto a partir do hub (runRegistrationReturn) volta ao hub, como o X; o hub
        continua a ser um ecrã de topo, e o histórico guarda a entrada dele ('stay'). */
     const st = useAppStore.getState();
+    // #125: o exercício aberto e o scroll do ginásio são de um registo aberto; fechado, saem.
+    if (st.openCreationMode) clearAllGymViewState();
     if (v2 && st.runRegistrationReturn?.editingRaceId) {
       if (st.openCreationMode === 'run') st.closeRunRegistration();
       else st.closeCreationV2();

@@ -262,6 +262,17 @@ function StrengthSets({ ex, last, onExercise, v2 = false }) {
   );
 }
 
+/** Força ↔ cardio (v2, no ⋯): as séries de antes ficam guardadas no exercício (`setsByType`) e
+ *  voltam se ele trocar de novo — trocar por engano já não apaga o que estava escrito. */
+export function switchExerciseType(ex, nextType) {
+  const cur = exerciseType(ex);
+  if (cur === nextType) return ex;
+  const setsByType = { ...(ex.setsByType || {}), [cur]: ex.sets };
+  const back = setsByType[nextType];
+  delete setsByType[nextType];
+  return { ...ex, type: nextType, sets: back && back.length ? back : [newSet()], setsByType };
+}
+
 /* #124 (v2): as caixas do editor fora do achatamento geral do v2 (v2.css: uma caixa de borda neutra
    dentro de outra perde o fundo e a borda) — aqui o painel, o exercício e a série têm de se distinguir. */
 function V2Block({ className = '', children, ...rest }) {
@@ -361,6 +372,16 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   const [menuKey, setMenuKey] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(() => new Set());
   const menuBtnRefs = useRef(new Map());
+  const addBtnRef = useRef(null);
+  /* Depois de uma ação do ⋯ o menu fecha e o botão onde estava o foco desaparece: o foco volta ao ⋯
+     do mesmo exercício; se o exercício saiu (eliminar), vai para «Adicionar exercício». */
+  const [focusMoreKey, setFocusMoreKey] = useState(null);
+  useEffect(() => {
+    if (!focusMoreKey) return;
+    const btn = menuBtnRefs.current.get(focusMoreKey);
+    if (btn) btn.focus(); else addBtnRef.current?.focus();
+    setFocusMoreKey(null);
+  }, [focusMoreKey, exercises]);
   useEffect(() => {
     if (!menuKey) return undefined;
     const onKey = (e) => {
@@ -418,6 +439,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
         </button>
         <button
           onClick={addNew}
+          ref={addBtnRef}
           type="button"
           className="min-h-[48px] rounded-xl text-[13px] font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
           style={{ background: 'var(--mod-ginasio-to)', color: 'var(--gym-ink, #0b2129)' }}
@@ -462,7 +484,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const detailsFilled = !!(String(machine).trim() || (ex.goal || '').trim());
             const showDetails = !v2 || detailsFilled || detailsOpen.has(ex.key);
             const menuItem = (text, onClick, danger = false) => (
-              <button type="button" onClick={() => { setMenuKey(null); onClick(); }}
+              <button type="button" onClick={() => { setMenuKey(null); onClick(); setFocusMoreKey(ex.key); }}
                 className={`v2-exed-menu-item${danger ? ' v2-exed-menu-danger' : ''}`}>
                 {text}
               </button>
@@ -582,8 +604,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                 {menuOpen && (
                   <div id={menuId} className="v2-exed-menu" data-testid="exercicio-menu">
                     {type === 'forca'
-                      ? menuItem('Mudar para cardio', () => replace(ex.key, { ...ex, type: 'cardio', sets: [newSet()] }))
-                      : menuItem('Mudar para força', () => replace(ex.key, { ...ex, type: 'forca', sets: [newSet()] }))}
+                      ? menuItem('Mudar para cardio', () => replace(ex.key, switchExerciseType(ex, 'cardio')))
+                      : menuItem('Mudar para força', () => replace(ex.key, switchExerciseType(ex, 'forca')))}
                     {hasUnconfirmedPlanSets(ex) && menuItem('Marcar todas as séries como feitas', () => replace(ex.key, markAllDone(ex, last)))}
                     {type === 'forca' && (repUnitOf(ex) === 's'
                       ? menuItem('Contar em repetições', () => replace(ex.key, { ...ex, repUnit: 'reps' }))

@@ -12,6 +12,7 @@ import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { isFirstInHistory } from '../../utils/firstRecordHistory';
+import { clearGymViewState } from '../../utils/gymViewState';
 import Chip from '../shared/Chip';
 import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
@@ -48,12 +49,7 @@ const CLASS_TYPES = ['HIIT', 'RPM/Cycling', 'Pilates', 'Yoga', 'Body Pump', 'Zum
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-gym
 
 /* #125: o que se vê do registo (o exercício aberto e o scroll), guardado à parte do rascunho. */
-export function clearGymViewState(draftKey) {
-  try {
-    localStorage.removeItem(`${draftKey}:aberto`);
-    localStorage.removeItem(`${draftKey}:scroll`);
-  } catch { /* sem storage */ }
-}
+export { clearGymViewState };
 function restoreGymScroll(draftKey) {
   let y = 0;
   try { y = Number(localStorage.getItem(`${draftKey}:scroll`)) || 0; } catch { /* sem storage */ }
@@ -186,9 +182,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
      destino de sempre. O CreatedRecordModal continua lá — traz o cartão
      analisado e o "Falar com a Carol", que o atleta precisa de ver. */
   const [confirmation, setConfirmation] = useState(null);
+  // Gravado: o rascunho deixa de se guardar JÁ, antes da consulta do #121 (que pode demorar 2,5 s).
+  const [saved, setSaved] = useState(false);
 
   const finishCreateAndGoToCalendar = async (createdRecord, label = 'Treino registado') => {
     const hadPendingNav = exit.hasPendingNav();
+    setSaved(true);
     // Gravado: o rascunho apaga-se JÁ, não só ao dispensar a confirmação —
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
@@ -350,7 +349,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     durationStr, calories, avgHr, maxHr, exertion, exercises,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation });
+  }, { isDirty: isFormDirty && !confirmation && !saved });
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
