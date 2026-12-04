@@ -6899,7 +6899,7 @@ Deno.test("bug #112: o ciclo corrige uma vez e a resposta final perde a frase se
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertStringIncludes(src, "contents.push({ role: \"user\", parts: [{ text: proposalClaimCorrection(missing) }] });");
   // A rede final (incidente de 2026-12-04): sem as frases, ou a resposta honesta.
-  assertStringIncludes(src, "const stripped = honestProposalReply(replyText, unsent);");
+  assertStringIncludes(src, "const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));");
   assertStringIncludes(src, "detetada, mas ficou (era a única)");
 });
 
