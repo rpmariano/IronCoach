@@ -135,8 +135,11 @@ describe('GymSessionCard no Design v2', () => {
     render(<GymSessionCard session={session} onEdit={vi.fn()} defaultExpanded hideActions />);
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Eliminar treino' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ler menos' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('gym-v2-details')).toBeInTheDocument();
+    // A análise inteira é a primeira coisa dos detalhes; a linha cortada lá em cima sai.
+    expect(screen.queryByTestId('gym-v2-carol')).toBeNull();
+    const details = screen.getByTestId('gym-v2-details');
+    expect(details.firstElementChild).toBe(screen.getByTestId('gym-v2-carol-inteira'));
+    expect(screen.getByTestId('gym-v2-carol-inteira').querySelector('.v2-rec-say-full')).not.toBeNull();
     expect(screen.getByText('Supino')).toBeInTheDocument();
     // As fotos carregam também quando os detalhes já nascem abertos.
     expect(await screen.findByRole('link', { name: 'Abrir print 1 do treino' })).toBeInTheDocument();

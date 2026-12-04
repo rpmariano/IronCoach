@@ -122,8 +122,9 @@ describe('BodyAssessmentCard · Design v2', () => {
 
   it('defaultExpanded abre a análise toda e as medidas', () => {
     render(<BodyAssessmentCard assessment={A} defaultExpanded hideActions />);
-    expect(screen.getByTestId('v2-card-body-carol-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('v2-card-body-carol').querySelector('.v2-rec-say-full')).toHaveTextContent('treino de força');
+    expect(screen.queryByTestId('v2-card-body-carol')).toBeNull();
+    expect(screen.getByTestId('v2-card-body-details').firstElementChild).toBe(screen.getByTestId('v2-card-body-carol-inteira'));
+    expect(screen.getByTestId('v2-card-body-carol-inteira').querySelector('.v2-rec-say-full')).toHaveTextContent('treino de força');
     expect(screen.getByTestId('v2-card-body-details')).toBeInTheDocument();
   });
 

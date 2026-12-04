@@ -74,7 +74,9 @@ export default function GymSessionCardV2({
         </div>
       )}
 
-      {coachCommentary && (
+      {/* No «Ver tudo» a análise inteira passa para o topo dos detalhes (o Rui, 4 dez: «não aparece a
+          análise da Carol» — ficava cortada aqui em cima e quem descia pelos detalhes não a via). */}
+      {coachCommentary && !detailsOpen && (
         <CarolLineV2
           text={coachCommentary}
           id={carolId}
@@ -114,6 +116,7 @@ export default function GymSessionCardV2({
 
       {detailsOpen && (
         <div id={detailsId} className="v2-card-gym-details" data-testid="gym-v2-details">
+          {coachCommentary && <CarolLineV2 text={coachCommentary} id={`${carolId}-inteira`} pinned testId="gym-v2-carol-inteira" />}
           {metricChips.length > 0 && (
             <p className="v2-card-gym-metrics">{metricChips.map((c) => c.label).join(' · ')}</p>
           )}

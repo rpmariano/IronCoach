@@ -12,6 +12,21 @@ import CoachText from './CoachText';
 
 export const CAROL_LINE_CHARS = 90;
 
+/* O texto numa linha. A análise vem em blocos com o rótulo numa linha só, a negrito («**O esforço**»,
+   carolTone.ts), e o texto do bloco começa muitas vezes pelas mesmas palavras: achatado, dava «O esforço
+   O esforço percebido…». Na linha, os rótulos (e os títulos ##) saem; os blocos separam-se por espaço. */
+const LABEL_LINE = /^\s*(?:#{1,6}\s+.*|\*\*[^*\n]+\*\*:?)\s*$/;
+export function flattenCarolText(text) {
+  return String(text || '')
+    .split('\n')
+    .filter((line) => !LABEL_LINE.test(line))
+    .join(' ')
+    .replace(/\*\*/g, '')
+    .replace(/\s+—\s+/g, ': ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function useLineOverflow(ref, text, enabled = true) {
   const [overflow, setOverflow] = useState(() => String(text || '').length > CAROL_LINE_CHARS);
   useLayoutEffect(() => {
@@ -31,10 +46,13 @@ export function useLineOverflow(ref, text, enabled = true) {
   return overflow;
 }
 
-export default function CarolLineV2({ text, id, open, onToggle, testId, toggleTestId, label = 'Carol.' }) {
+/* `pinned` (o «Ver tudo» aberto): o texto inteiro, formatado como no chat (CoachText), sem «Ler
+   menos» — a análise é a primeira coisa dos detalhes. */
+export default function CarolLineV2({ text, id, open, onToggle, testId, toggleTestId, label = 'Carol.', pinned = false }) {
   const lineRef = useRef(null);
   // Numa linha: sem as marcas do texto rico (negrito, títulos), sem quebras, sem travessões.
-  const flat = String(text || '').replace(/\*\*/g, '').replace(/^##\s+/gm, '').replace(/\s+—\s+/g, ': ').replace(/\s+/g, ' ').trim();
+  const flat = flattenCarolText(text);
+  if (pinned) open = true;
   const overflow = useLineOverflow(lineRef, flat, !open);
   if (!flat) return null;
   return (
@@ -48,7 +66,7 @@ export default function CarolLineV2({ text, id, open, onToggle, testId, toggleTe
             <p ref={lineRef} className="v2-rec-say-line"><span className="v2-who">{label}</span> {flat}</p>
           )}
         </div>
-        {(open || overflow) && (
+        {!pinned && (open || overflow) && (
           <button type="button" className="v2-act is-acc" aria-expanded={!!open} aria-controls={id} data-testid={toggleTestId} onClick={onToggle}>
             {open ? 'Ler menos' : 'Ler mais'}
           </button>
