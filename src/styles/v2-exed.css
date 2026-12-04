@@ -19,6 +19,8 @@ html.design-v2 .v2-exed .v2-exed-ex[data-concluido="true"]:not([data-open="true"
 html.design-v2 .v2-exed .v2-exed-set {
   background: var(--v2-bg);
   border: 1px solid #2c3d57;
+  /* O v2 tira o padding às caixas aninhadas; aqui a série precisa dele (os ± colavam ao contorno). */
+  padding: 10px !important;
 }
 html.design-v2 .v2-exed .v2-exed-ex input,
 html.design-v2 .v2-exed .v2-exed-ex textarea {
@@ -69,7 +71,7 @@ html.design-v2 .v2-exed .v2-exed-menu-danger { color: var(--danger); }
 
 /* #124: os campos opcionais vazios fecham-se num «Detalhes». */
 html.design-v2 .v2-exed .v2-exed-details-btn {
-  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; width: 100%;
   min-height: 44px; padding: 0 12px; text-align: left;
   font: 600 14.5px var(--v2-font); color: var(--v2-ink);
   background: none; border: 1px dashed #3d5070; border-radius: var(--v2-radius); cursor: pointer;
