@@ -11,6 +11,7 @@ import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
+import { isFirstInHistory } from '../../utils/firstRecordHistory';
 import Chip from '../shared/Chip';
 import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
@@ -186,16 +187,23 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
      analisado e o "Falar com a Carol", que o atleta precisa de ver. */
   const [confirmation, setConfirmation] = useState(null);
 
-  const finishCreateAndGoToCalendar = (createdRecord, label = 'Treino registado') => {
+  const finishCreateAndGoToCalendar = async (createdRecord, label = 'Treino registado') => {
     const hadPendingNav = exit.hasPendingNav();
-    // O primeiro registo deste tipo: a Carol diz o que ele quer dizer
-    // (utils/firstRecord.js). Só ao criar — editar a única corrida não é "a primeira".
-    const first = !isEditing && firstRecordMoment('gym', useAppStore.getState(), createdRecord);
     // Gravado: o rascunho apaga-se JÁ, não só ao dispensar a confirmação —
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
     clearGymViewState(draftStorageKey);
+    // O primeiro registo deste tipo: a Carol diz o que ele quer dizer
+    // (utils/firstRecord.js). Só ao criar — editar a única corrida não é "a primeira".
+    const st = useAppStore.getState();
+    let first = !isEditing && firstRecordMoment('gym', st, createdRecord);
+    /* #121: o store pode estar parcial; «o primeiro» só depois de o histórico real (workout_sessions
+       desta conta) o confirmar. Na dúvida, a confirmação de sempre. */
+    if (first) {
+      const uid = st.session?.user?.id || st.profile?.id;
+      if (!(await isFirstInHistory('gym', uid, createdRecord?.id))) first = null;
+    }
     setConfirmation({ label, first, done: () => {
       exit.close();
       if (!hadPendingNav) {
