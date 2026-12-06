@@ -10,7 +10,7 @@ import { startDailySummaryRefresh } from './utils/dailySummaryRefresh';
 import './styles/globals.css';
 import './styles/v2.css';
 import { bootPhase } from './utils/bootTrace';
-import { applyDesignV2Class, watchDesignV2Storage, enforceDesignV2Access } from './utils/designV2';
+import { applyDesignV2Class, forgetDesignV2Key } from './utils/designV2';
 
 // O JavaScript da app chegou e corre (utils/bootTrace.js).
 bootPhase('main');
@@ -20,10 +20,9 @@ window.useAppStore = useAppStore;
 // O Design v2 (utils/designV2.js): a classe no <html> antes do primeiro render, para não piscar o
 // design antigo. Uma leitura do localStorage e um classList — não espera por nada, não toca no
 // logo do index.html (#boot-splash tem o seu próprio CSS, que o v2.css não mexe).
+// Desde 2026-12-06 a v2 é o único UI: a classe põe-se sempre, e a chave do interruptor antigo sai.
 applyDesignV2Class();
-watchDesignV2Storage();
-// Só admins: ao sair da conta, ou com o perfil de quem não é admin, a flag apaga-se.
-enforceDesignV2Access(useAppStore);
+forgetDesignV2Key();
 
 // Marca `data-page-hidden` no <html> — o CSS pára os loops enquanto a
 // página está em segundo plano (ver globals.css).

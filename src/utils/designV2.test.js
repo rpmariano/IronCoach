@@ -93,3 +93,19 @@ describe('designV2 — só para admins, e a classe sem componente montado', () =
     stop();
   });
 });
+
+describe('2026-12-06: a v2 é o único UI', () => {
+  it('na app (fora dos testes) está sempre ligada, com ou sem a chave antiga', async () => {
+    const { designV2Enabled } = await import('./designV2');
+    window.localStorage.removeItem(DESIGN_V2_KEY);
+    expect(designV2Enabled({ testMode: false })).toBe(true);
+    window.localStorage.setItem(DESIGN_V2_KEY, '0');
+    expect(designV2Enabled({ testMode: false })).toBe(true);
+    window.localStorage.removeItem(DESIGN_V2_KEY);
+  });
+  it('só nos testes a chave ainda decide (o override que prende os testes da v1)', async () => {
+    const { designV2Enabled } = await import('./designV2');
+    window.localStorage.removeItem(DESIGN_V2_KEY);
+    expect(designV2Enabled({ testMode: true })).toBe(false);
+  });
+});
