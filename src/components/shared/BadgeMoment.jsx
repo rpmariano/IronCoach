@@ -287,7 +287,7 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
       data-testid="badge-moment"
       data-escala="grande"
       data-final={final ? 'true' : 'false'}
-      className={`ic-bm ic-bm--grande ${final ? 'is-final' : ''}`}
+      className={`ic-bm ic-bm--grande v2-cena-escura ${final ? 'is-final' : ''}`}
       onClick={aoTocar}
       style={{ background: ambientBackground(look) }}
     >

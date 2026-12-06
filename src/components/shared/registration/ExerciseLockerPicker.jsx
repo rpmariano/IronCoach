@@ -61,7 +61,7 @@ export default function ExerciseLockerPicker({ rows, onPick, onClose }) {
                   onClick={() => onPick(exerciseFromLocker(r))}
                   className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg px-2 text-left hover:bg-[var(--surface-strong)]"
                 >
-                  <span className="text-sm text-white truncate">{r.name}</span>
+                  <span className="text-sm text-[var(--text-1)] truncate">{r.name}</span>
                   <span className="text-[11px] text-[var(--text-3)] shrink-0">{last || r.category}</span>
                 </button>
               </li>

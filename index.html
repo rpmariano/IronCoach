@@ -13,7 +13,7 @@
     (function () {
       var bg = { ardosia: '#1b222c', cinza: '#26292d', claro: '#e6e8eb' };
       var t = 'ardosia';
-      try { var s = localStorage.getItem('ironcoach.uiTheme'); if (bg[s]) t = s; } catch (e) {}
+      try { var s = localStorage.getItem('ironcoach.uiTheme'); if (typeof s === 'string' && Object.prototype.hasOwnProperty.call(bg, s)) t = s; } catch (e) {}
       var h = document.documentElement;
       h.setAttribute('data-ui-theme', t);
       h.classList.add('design-v2');

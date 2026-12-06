@@ -43,13 +43,18 @@ describe('Perfil › Aspeto', () => {
     expect(screen.queryByTestId('perfil-aspeto-erro')).toBeNull();
   });
 
-  it('se a conta não gravar, o tema fica neste telemóvel e diz-se isso', async () => {
-    eq.mockResolvedValue({ error: { message: 'column "ui_theme" does not exist' } });
+  it('se a conta não gravar, diz-se que não ficou guardado; tocar outra vez no mesmo tema volta a tentar', async () => {
+    eq.mockResolvedValueOnce({ error: { message: 'falhou' } });
     render(<AspetoSection />);
     fireEvent.click(screen.getByRole('radio', { name: 'Cinza' }));
     expect(await screen.findByText(ASPETO_SAVE_ERROR)).toBeTruthy();
+    expect(ASPETO_SAVE_ERROR).toBe('Não consegui guardar. Tenta outra vez.');
     expect(document.documentElement.getAttribute('data-ui-theme')).toBe('cinza');
-    expect(localStorage.getItem(UI_THEME_KEY)).toBe('cinza');
+    eq.mockResolvedValueOnce({ error: null });
+    fireEvent.click(screen.getByRole('radio', { name: 'Cinza' }));
+    expect(update).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByTestId('perfil-aspeto-erro')).toBeNull());
+    await waitFor(() => expect(useAppStore.getState().profile.ui_theme).toBe('cinza'));
   });
 
   it('as setas mudam de tema (grupo de rádio)', async () => {

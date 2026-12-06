@@ -20,13 +20,15 @@ export const UI_THEMES = [
 ];
 
 const BY_ID = Object.fromEntries(UI_THEMES.map((t) => [t.id, t]));
+// Só as chaves próprias: 'constructor' ou '__proto__' vindos do storage não passam por tema.
+const has = (value) => typeof value === 'string' && Object.prototype.hasOwnProperty.call(BY_ID, value);
 
 export function normalizeUiTheme(value) {
-  return BY_ID[value] ? value : DEFAULT_UI_THEME;
+  return has(value) ? value : DEFAULT_UI_THEME;
 }
 
 export function isUiTheme(value) {
-  return !!BY_ID[value];
+  return has(value);
 }
 
 export function uiThemeInfo(id) {

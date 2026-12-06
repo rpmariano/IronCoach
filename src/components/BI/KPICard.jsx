@@ -48,7 +48,7 @@ export default function KPICard({
       </div>
       
       <div className="flex items-baseline gap-1 mb-1">
-        <span className="text-2xl font-bold text-white">{value}</span>
+        <span className="text-2xl font-bold text-[var(--text-1)]">{value}</span>
         {unit && <span className="text-xs text-[var(--text-3)] font-medium">{unit}</span>}
       </div>
       

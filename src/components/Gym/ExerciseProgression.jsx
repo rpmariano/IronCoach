@@ -72,7 +72,7 @@ export default function ExerciseProgression({ progression, scope, gate }) {
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-base font-extrabold text-white leading-none">
+              <p className="text-base font-extrabold text-[var(--text-1)] leading-none">
                 {fmtNumber(r.current.oneRm, 0)} <span className="text-[11px] font-medium text-[var(--text-3)]">kg 1RM</span>
               </p>
               <p className="text-[11px] mt-1">

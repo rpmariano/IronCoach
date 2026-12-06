@@ -73,7 +73,7 @@ export default function GymClassesCard({ classes }) {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2 bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-center">
             <div>
-              <p className="text-base font-extrabold text-white leading-none">{time.value}</p>
+              <p className="text-base font-extrabold text-[var(--text-1)] leading-none">{time.value}</p>
               <p className="text-[11px] text-[var(--text-3)] mt-1">Tempo Total</p>
               {time.note && <p className="text-[11px] text-[var(--text-3)]">{time.note}</p>}
             </div>
