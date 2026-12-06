@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "supabase-ironhealth": {
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_IRONHEALTH_TOKEN', 'User'); npx -y @supabase/mcp-server-supabase@latest --project-ref=roxfzsiciizkevopgpnl"
+      ]
+    }
+  }
+}
