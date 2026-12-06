@@ -1727,7 +1727,7 @@ export default function Coach() {
         {coachMessages.length === 0 && !coachLoading && (
           <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">
             <CoachAvatar size={64} radius={24} className="mb-4" />
-            <h3 className="text-sm font-bold text-white mb-1">{jaSeApresentou ? 'Estou aqui.' : 'Sou a Carol, a tua treinadora.'}</h3>
+            <h3 className="text-sm font-bold text-[var(--text-1)] mb-1">{jaSeApresentou ? 'Estou aqui.' : 'Sou a Carol, a tua treinadora.'}</h3>
             <p className="text-xs text-[var(--text-3)] leading-relaxed mb-5 max-w-xs">
               {emptyStateText}
             </p>
