@@ -5,7 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=0, interactive-widget=resizes-content">
   <title>IronCoach</title>
   
-  <meta name="theme-color" content="#0b1120">
+  <meta name="theme-color" content="#1b222c">
+  <!-- O tema da v2 (utils/uiTheme.js; mudar lá é mudar aqui): o atributo data-ui-theme e a classe
+       design-v2 no <html> antes do primeiro render, para o ecrã de entrada e o logo de arranque já
+       virem no tema guardado, sem piscar o padrão. -->
+  <script>
+    (function () {
+      var bg = { ardosia: '#1b222c', cinza: '#26292d', claro: '#e6e8eb' };
+      var t = 'ardosia';
+      try { var s = localStorage.getItem('ironcoach.uiTheme'); if (bg[s]) t = s; } catch (e) {}
+      var h = document.documentElement;
+      h.setAttribute('data-ui-theme', t);
+      h.classList.add('design-v2');
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', bg[t]);
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
@@ -28,16 +43,23 @@
        fundo) é do sistema e não se desliga daqui; isto só o encurta ao
        mínimo e acaba com o intervalo escuro que vinha a seguir. -->
   <style>
-    html, body { background: #0b1120; margin: 0; }
+    html, body { background: #1b222c; margin: 0; }
+    html[data-ui-theme="cinza"], html[data-ui-theme="cinza"] body { background: #26292d; }
+    html[data-ui-theme="claro"], html[data-ui-theme="claro"] body { background: #e6e8eb; }
     #boot-splash {
       position: fixed; inset: 0; z-index: 2147483000;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-      background: #0b1120; color: #f8fafc;
+      background: #1b222c; color: #f3f6f9;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       transition: opacity 260ms cubic-bezier(.16, 1, .3, 1);
     }
     #boot-splash.bs-out { opacity: 0; pointer-events: none; }
+    html[data-ui-theme="cinza"] #boot-splash { background: #26292d; color: #f7f8f9; }
+    html[data-ui-theme="claro"] #boot-splash { background: #e6e8eb; color: #121417; }
+    html[data-ui-theme="claro"] .bs-name span { background: linear-gradient(135deg, #0b6a83, #0e7490 45%, #155e75); -webkit-background-clip: text; background-clip: text; }
+    html[data-ui-theme="claro"] .bs-tag { color: #8f5606; }
+    html[data-ui-theme="claro"] .bs-aura { display: none; }
     #boot-splash svg { overflow: visible; transform-origin: center; animation: bsPop 520ms cubic-bezier(.34, 1.56, .64, 1) 1480ms both; }
     .bs-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
     .bs-hex    { animation: bsDraw 720ms cubic-bezier(.65, 0, .35, 1) 0ms forwards; }

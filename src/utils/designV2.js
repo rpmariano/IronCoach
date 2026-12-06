@@ -1,6 +1,15 @@
 import { useSyncExternalStore } from 'react';
+import { cssVar, hexToRgb } from './cssVars';
 
-/* O Design v2 (direção C · Painel, aprovado pelo Rui, 2026-11-24): um ensaio do design novo que o
+/* 2026-12-06, decisão do Rui: a v2 é o único UI. Na app, isDesignV2() é sempre verdadeiro e a
+   chave 'ironcoach.designV2' deixa de ter efeito (apaga-se no arranque, main.jsx); o interruptor do
+   Admin saiu. O código da v1 fica até à limpeza à parte. Só nos TESTES (MODE 'test') a chave ainda
+   decide, por omissão desligada: é o override que mantém os testes da v1 presos à v1 até essa
+   limpeza (setDesignV2 continua a servir-lhes).
+
+   O que segue é a história do interruptor.
+
+   O Design v2 (direção C · Painel, aprovado pelo Rui, 2026-11-24): um ensaio do design novo que o
    Rui testa em produção sem mudar nada para os atletas. É um interruptor LOCAL, por dispositivo —
    localStorage 'ironcoach.designV2' = '1' — que só um admin vê (Admin › Funcionalidades). Desligado
    (o defeito), a app fica exatamente como está: sem a classe no <html>, os componentes escolhem
@@ -14,19 +23,36 @@ export const DESIGN_V2_CLASS = 'design-v2';
 const EVENT = 'ironcoach:design-v2';
 
 /* A corrida no Design v2 (P2 da 2.ª crítica, 2026-11-26): um ouro velho próprio, longe do ciano da
-   Carol e do âmbar da prova. #b8994a: 6,8:1 sobre o fundo v2, 6,0:1 sobre o painel, e a tinta
-   escura (#1f1704) sobre a cor cheia a 6,5:1 (AA). Na v1, o --run de sempre (#2ee0ff). */
-export const V2_RUN_HEX = '#b8994a';
-export const V2_RUN_RGB = '184, 153, 74';
-export function runHex() { return isDesignV2() ? V2_RUN_HEX : '#2ee0ff'; }
-export function runRgb() { return isDesignV2() ? V2_RUN_RGB : '46, 224, 255'; }
+   Carol e do âmbar da prova. Desde os temas (2026-12-06) o valor é o do --v2-run do tema ativo
+   (v2.css); V2_RUN_HEX é o da Ardósia, o padrão, e serve de recurso sem o CSS (os testes). Na v1,
+   o --run de sempre (#2ee0ff). */
+export const V2_RUN_HEX = '#c2a252';
+export const V2_RUN_RGB = '194, 162, 82';
+export function runHex() { return isDesignV2() ? cssVar('--v2-run', V2_RUN_HEX) : '#2ee0ff'; }
+export function runRgb() { return isDesignV2() ? (hexToRgb(runHex()) || V2_RUN_RGB) : '46, 224, 255'; }
 
-export function isDesignV2() {
+const IS_TEST = (() => {
+  try { return import.meta.env?.MODE === 'test'; } catch { return false; }
+})();
+
+/** A v2 está ligada? Na app, sempre. `testMode` só para os testes deste próprio ficheiro. */
+export function designV2Enabled({ testMode = IS_TEST } = {}) {
+  if (!testMode) return true;
   try {
     return typeof window !== 'undefined' && window.localStorage?.getItem(DESIGN_V2_KEY) === '1';
   } catch {
     return false;
   }
+}
+
+export function isDesignV2() {
+  return designV2Enabled();
+}
+
+/** A chave do interruptor antigo já não decide nada: sai do dispositivo (fora dos testes). */
+export function forgetDesignV2Key() {
+  if (IS_TEST) return;
+  try { window.localStorage?.removeItem(DESIGN_V2_KEY); } catch { /* sem storage */ }
 }
 
 /** Põe ou tira a classe no <html>. Síncrono e barato: corre no main.jsx antes do primeiro render. */

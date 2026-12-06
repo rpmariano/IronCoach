@@ -7,6 +7,7 @@ import { fmtNumber } from '../../utils/verdicts/shared';
 import { fmtMetric, fmtMetricValue, fmtSigned, fmtDayShort } from '../../utils/body';
 import { plural } from '../BI/period';
 import { WEIGHT_TREND_MIN_POINTS, WEIGHT_TREND_MIN_SPAN_DAYS } from '@formulas/weightTrend.ts';
+import { chartGrid, chartInk } from '../../utils/chartTheme';
 
 /**
  * Gráficos do Corpo por período (2026-10-04, fase 5 — plano §3 Corpo, D5).
@@ -41,7 +42,7 @@ export const dayNumber = (iso) => Math.round(Date.parse(`${String(iso).slice(0, 
 const OPTIONS_CACHE = new Map();
 /** Opções de linha com eixo x temporal de `start` a `end` (ISO), estáveis por intervalo. */
 export function timeAxisOptions(start, end) {
-  const key = `${start}|${end}`;
+  const key = `${start}|${end}|${chartGrid()}`; // o tema muda a grelha: opções novas
   let o = OPTIONS_CACHE.get(key);
   if (o) return o;
   o = {
@@ -49,7 +50,7 @@ export function timeAxisOptions(start, end) {
     maintainAspectRatio: false,
     plugins: { legend: { display: false }, tooltip: { enabled: false } },
     scales: {
-      y: { beginAtZero: false, grace: '5%', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false }, border: { display: false } },
+      y: { beginAtZero: false, grace: '5%', grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
       x: {
         type: 'linear',
         min: start ? dayNumber(start) : undefined,
@@ -198,7 +199,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
           label: 'Pesagens',
           data: points.map((p) => ({ x: dayNumber(p.date), y: p.weight })),
           borderColor: 'transparent',
-          backgroundColor: 'rgba(255, 255, 255, 0.4)',
+          backgroundColor: chartInk(0.4),
           pointBackgroundColor: 'rgba(255, 255, 255, 0.4)',
           pointRadius: 4,
           borderWidth: 0,
@@ -228,7 +229,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
   const legend = [];
   if (estimate) legend.push({ label: `Estimativa · ${estimate.n} ${plural(estimate.n, 'pesagem', 'pesagens')}`, color: 'var(--body)', shape: 'dash' });
   else if (line.length) legend.push({ label: ewma ? 'Tendência' : 'Evolução', color: 'var(--body)', shape: 'line' });
-  legend.push({ label: 'Pesagens', color: 'rgba(248,250,252,.4)' });
+  legend.push({ label: 'Pesagens', color: chartInk(0.4) });
 
   return (
     <ChartFrame

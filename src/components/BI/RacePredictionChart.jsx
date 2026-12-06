@@ -9,6 +9,7 @@ import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { LOW_CONFIDENCE } from '@formulas/racePrediction.ts';
 import { formatDuration } from '../../utils/run';
 import { axisDate } from './crossPeriod';
+import { chartGrid } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - O `predictionPlugin` desenhava uma caixa com texto DENTRO da tela
@@ -117,7 +118,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
       x: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
       // Pedido do Rui (2026-11-01): o VDOT na vertical, com escala; as datas vão nos cantos (axis).
       y: {
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         ticks: { display: true, color: runHex(), maxTicksLimit: 4, font: { size: 10 }, padding: 4, callback: (v) => fmtNumber(v, Number.isInteger(v) ? 0 : 1) },
         border: { display: false },
       }

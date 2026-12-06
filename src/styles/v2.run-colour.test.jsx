@@ -23,21 +23,28 @@ const css = readFileSync(resolve(__dirname, 'v2.css'), 'utf8');
 
 describe('O ouro da corrida no v2', () => {
   it('o token vive em v2.css e o --run só se redefine dentro do html.design-v2', () => {
-    expect(css).toMatch(/--v2-run: #b8994a;/);
+    expect(css).toMatch(/--v2-run: #c2a252;/);
     expect(css).toMatch(/--run: var\(--v2-run\);/);
     const global = readFileSync(resolve(__dirname, 'tokens/colors.css'), 'utf8');
     expect(global).toMatch(/--run: #2ee0ff;/);
   });
 
   it('contraste AA: sobre o fundo e o painel do v2, e a tinta escura sobre a cor cheia', () => {
-    expect(V2_RUN_HEX).toBe('#b8994a');
-    expect(ratio(V2_RUN_HEX, '#0d1420')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(V2_RUN_HEX, '#152031')).toBeGreaterThanOrEqual(4.5);
+    expect(V2_RUN_HEX).toBe('#c2a252');
+    expect(ratio(V2_RUN_HEX, '#1b222c')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(V2_RUN_HEX, '#2a3441')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(V2_RUN_HEX, '#1f1704')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('distinto do âmbar da prova e do --warn, e longe do ciano da Carol', () => {
-    expect(ratio(V2_RUN_HEX, '#fbbf24')).toBeGreaterThan(1.5);
+    // Os temas (2026-12-06) aproximaram a luminância; a distância é a saturação (o ouro velho ~48%,
+    // o âmbar da prova ~96%).
+    const sat = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); const l = (mx + mn) / 2;
+      return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    };
+    expect(sat('#fbbf24') - sat(V2_RUN_HEX)).toBeGreaterThan(0.3);
     expect(V2_RUN_HEX).not.toBe('#fbbf24');
     expect(V2_RUN_HEX).not.toBe('#fb7c4d');
     expect(V2_RUN_HEX).not.toBe('#22d3ee');
@@ -47,8 +54,8 @@ describe('O ouro da corrida no v2', () => {
     expect(runHex()).toBe('#2ee0ff');
     expect(runRgb()).toBe('46, 224, 255');
     act(() => setDesignV2(true));
-    expect(runHex()).toBe('#b8994a');
-    expect(runRgb()).toBe('184, 153, 74');
+    expect(runHex()).toBe('#c2a252');
+    expect(runRgb()).toBe('194, 162, 82');
   });
 });
 

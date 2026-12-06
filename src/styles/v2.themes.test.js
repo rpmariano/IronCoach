@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/* Os três temas da v2 (decisão do Rui, 2026-12-06): os tokens existem em cada um e o texto e os
+   acentos passam AA (4,5:1) sobre o fundo e o painel do tema. */
+
+const css = readFileSync(resolve(__dirname, 'v2.css'), 'utf8');
+
+function block(selector) {
+  const i = css.indexOf(`${selector} {`);
+  if (i < 0) throw new Error(`sem bloco ${selector}`);
+  return css.slice(i, css.indexOf('\n}', i));
+}
+function tokens(text) {
+  const out = {};
+  for (const m of text.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2].toLowerCase();
+  return out;
+}
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+// A Ardósia é o bloco base (o primeiro html.design-v2) mais o bloco da corrida; os outros dois
+// herdam dela o que não redefinem.
+const baseText = css.split('\nhtml.design-v2 {').slice(1).map((b) => b.slice(0, b.indexOf('\n}'))).join('\n');
+const ardosia = { ...tokens(baseText), '--coach': '#22d3ee', '--race': '#fbbf24', '--ok': '#34d399', '--gym': '#9ec3d2' };
+const cinza = { ...ardosia, ...tokens(block('html.design-v2[data-ui-theme="cinza"]')) };
+const claro = { ...ardosia, ...tokens(block('html.design-v2[data-ui-theme="claro"]')) };
+const THEMES = { ardosia, cinza, claro };
+
+const TEXT = ['--v2-ink', '--v2-ink2', '--text-2', '--text-4', '--text-muted', '--text-placeholder'];
+const ACCENTS = ['--coach', '--race', '--v2-run', '--warn', '--danger', '--ok', '--gym', '--nutrition', '--body'];
+
+describe('Os temas da v2', () => {
+  it('as cores de base pedidas (fundo, painel, filete, tinta)', () => {
+    expect([ardosia['--v2-bg'], ardosia['--v2-panel'], ardosia['--v2-rule'], ardosia['--v2-ink'], ardosia['--v2-ink2']])
+      .toEqual(['#1b222c', '#2a3441', '#475466', '#f3f6f9', '#c6cfda']);
+    expect([cinza['--v2-bg'], cinza['--v2-panel'], cinza['--v2-rule'], cinza['--v2-ink'], cinza['--v2-ink2']])
+      .toEqual(['#26292d', '#383c42', '#555a62', '#f7f8f9', '#d2d6db']);
+    expect([claro['--v2-bg'], claro['--v2-panel'], claro['--v2-rule'], claro['--v2-ink'], claro['--v2-ink2']])
+      .toEqual(['#e6e8eb', '#ffffff', '#c4cad1', '#121417', '#3f4650']);
+  });
+
+  it('o claro é color-scheme light', () => {
+    expect(block('html.design-v2[data-ui-theme="claro"]')).toMatch(/color-scheme: light;/);
+  });
+
+  for (const [name, t] of Object.entries(THEMES)) {
+    it(`${name}: texto e acentos ≥ 4,5:1 sobre o fundo, o painel e o hover`, () => {
+      const surfaces = [t['--v2-bg'], t['--v2-panel'], t['--surface-glass-hover']];
+      for (const k of [...TEXT, ...ACCENTS]) {
+        for (const s of surfaces) {
+          expect(ratio(t[k], s), `${name} ${k} ${t[k]} sobre ${s}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+
+  it('claro: a tinta branca sobre cada acento cheio passa AA', () => {
+    for (const k of ['--coach', '--race', '--v2-run', '--warn', '--danger', '--ok', '--gym', '--nutrition', '--body']) {
+      expect(ratio('#ffffff', claro[k]), k).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const k of ['--coach-ink', '--race-ink', '--v2-run-ink', '--warn-ink', '--danger-ink', '--ok-ink', '--gym-ink', '--nutrition-ink', '--body-ink']) {
+      expect(claro[k], k).toBe('#ffffff');
+    }
+  });
+
+  it('o scrim do botão + segue o tema, sem rgba fixo', () => {
+    expect(css).toMatch(/\.v2-fab-scrim \{ background: var\(--bg-scrim\); \}/);
+  });
+
+  it('o editor de exercícios já não tem cores fixas (só tokens)', () => {
+    const exed = readFileSync(resolve(__dirname, 'v2-exed.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(exed).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+});

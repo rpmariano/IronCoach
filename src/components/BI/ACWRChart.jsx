@@ -11,6 +11,7 @@ import useReducedMotion from '../../utils/useReducedMotion';
 import { useAppStore, sliceReady } from '../../store';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { classifyAcwrZone, ACWR_DANGER, ACWR_SAFE_MAX, ACWR_UNDER_TRAINING } from '@formulas/acwr.ts';
+import { chartGrid, chartInk } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho: as etiquetas saíram da tela. Os eixos deixaram de
    ter ticks de texto (`ticks.display: false`) — o rácio atual é o número
@@ -144,8 +145,8 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         type: 'line',
         label: 'Rácio ACWR',
         data: weeklyData.map(d => (d.ratio === undefined ? null : d.ratio)),
-        borderColor: 'rgba(248, 250, 252, 0.75)',
-        backgroundColor: 'rgba(248, 250, 252, 0.75)',
+        borderColor: chartInk(0.75),
+        backgroundColor: chartInk(0.75),
         yAxisID: 'ratio',
         tension: 0.4,
         pointRadius: 0,
@@ -223,7 +224,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         type: 'linear',
         position: 'right',
         min: 0,
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         ticks: { display: false },
         border: { display: false },
       }
@@ -236,7 +237,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
 
   const legend = [
     { label: 'Carga da semana (km)', color: 'var(--run)' },
-    { label: 'Rácio ACWR', color: 'rgba(248,250,252,.75)', shape: 'line' },
+    { label: 'Rácio ACWR', color: chartInk(0.75), shape: 'line' },
   ];
   if (inProgressIdx >= 0) legend.push({ label: 'Semana em curso (fora das contas)', color: 'var(--run)', shape: 'dash' });
   if (hasBands) legend.push({ label: `Zona segura ${fmtNumber(ACWR_UNDER_TRAINING, 1)}–${fmtNumber(ACWR_SAFE_MAX, 1)}`, color: 'var(--ok)' });
