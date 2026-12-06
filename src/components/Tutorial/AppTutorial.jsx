@@ -143,8 +143,8 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
         style={{
           maxHeight: '92dvh',
           borderRadius: 24,
-          background: 'rgba(18, 20, 26, 0.97)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
+          background: 'var(--bg-sheet)',
+          border: '1px solid var(--border-glass)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px -10px rgba(34, 211, 238, 0.15)',
         }}
       >
@@ -175,11 +175,11 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
           <button
             type="button"
             onClick={() => handleComplete()}
-            className="flex items-center justify-center rounded-full p-2 text-zinc-400 hover:text-white transition active:scale-95"
+            className="flex items-center justify-center rounded-full p-2 text-[var(--text-4)] hover:text-[var(--text-1)] transition active:scale-95"
             style={{
               minWidth: 44,
               minHeight: 44,
-              background: 'rgba(255, 255, 255, 0.05)',
+              background: 'var(--surface-glass-hover)',
             }}
             aria-label="Saltar tutorial"
           >
@@ -207,7 +207,7 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
           {/* Título & Subtítulo */}
           <h2
             id="tutorial-step-title"
-            className="text-xl sm:text-2xl font-black text-white tracking-tight mt-2 leading-tight"
+            className="text-xl sm:text-2xl font-black text-[var(--text-1)] tracking-tight mt-2 leading-tight"
           >
             {currentStep.title}
           </h2>
@@ -218,7 +218,7 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
 
           <p
             id="tutorial-step-desc"
-            className="text-sm text-zinc-300 leading-relaxed mt-3 max-w-sm"
+            className="text-sm text-[var(--text-3)] leading-relaxed mt-3 max-w-sm"
           >
             {currentStep.description}
           </p>
@@ -228,8 +228,8 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
             <div
               className="w-full mt-4 p-3.5 rounded-xl text-left flex items-start gap-3"
               style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'var(--surface-card-quiet)',
+                border: '1px solid var(--border-glass)',
               }}
             >
               <span
@@ -241,8 +241,8 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
               >
                 <Lightbulb size={16} />
               </span>
-              <p className="text-xs text-zinc-300 leading-normal font-medium m-0">
-                <span className="font-bold text-white block mb-0.5">Dica da Carol</span>
+              <p className="text-xs text-[var(--text-3)] leading-normal font-medium m-0">
+                <span className="font-bold text-[var(--text-1)] block mb-0.5">Dica da Carol</span>
                 {currentStep.tip}
               </p>
             </div>
@@ -250,7 +250,7 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
         </main>
 
         {/* Rodapé: Navegação por pontos + Botões de ação */}
-        <footer className="relative px-6 pt-3 pb-6 flex flex-col gap-4 shrink-0 border-t border-white/10 bg-zinc-950/40">
+        <footer className="relative px-6 pt-3 pb-6 flex flex-col gap-4 shrink-0 border-t border-[var(--border-glass)] bg-[var(--surface-card-quiet)]">
           {/* Indicadores de progresso em pontos */}
           <nav aria-label="Passos do tutorial" className="flex items-center justify-center gap-2">
             {TUTORIAL_STEPS.map((step, idx) => (
@@ -275,7 +275,7 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
                     width: idx === stepIndex ? 24 : 8,
                     height: 8,
                     borderRadius: 4,
-                    background: idx === stepIndex ? accentColor : 'rgba(255, 255, 255, 0.2)',
+                    background: idx === stepIndex ? accentColor : 'var(--border-glass-strong)',
                   }}
                 />
               </button>
@@ -288,10 +288,10 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
               <button
                 type="button"
                 onClick={handlePrev}
-                className="flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-bold text-zinc-300 bg-white/5 hover:bg-white/10 transition active:scale-98"
+                className="flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-bold text-[var(--text-3)] bg-[var(--surface-card-quiet)] hover:bg-[var(--surface-glass-hover)] transition active:scale-98"
                 style={{
                   minHeight: 'var(--tap, 48px)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  border: '1px solid var(--border-glass)',
                 }}
               >
                 <ChevronLeft size={18} />
@@ -324,7 +324,7 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
               <button
                 type="button"
                 onClick={() => handleComplete(isFirstArrival ? null : 'home')}
-                className="text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition py-3 px-4"
+                className="text-xs font-semibold text-[var(--text-4)] hover:text-[var(--text-2)] transition py-3 px-4"
                 style={{ minHeight: 'var(--tap, 44px)' }}
               >
                 {isFirstArrival ? 'Saltar tutorial e ir para o arranque' : 'Saltar tutorial e ir para o Início'}

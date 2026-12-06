@@ -456,3 +456,53 @@ html.design-v2[data-ui-theme="claro"] {
   --shadow-sheet: 0 -6px 24px rgba(18, 20, 23, .14);
   --shadow-dialog: 0 12px 32px rgba(18, 20, 23, .18);
 }
+
+/* A rede do Claro (revisão de 2026-12-06): a v1 que ainda vive dentro da v2 pinta texto, filetes e
+   tintas a branco fixo (text-white, border-white/xx, bg-white/xx do Tailwind), pensados para fundo
+   escuro. No Claro passam aos tokens. Ficam de fora o texto branco sobre cor cheia: o elemento que
+   traz o próprio fundo (uma classe bg-…, ou um background no style) e tudo o que estiver dentro de
+   [data-tinta-branca] (o aviso vermelho dos bugs). */
+html.design-v2[data-ui-theme="claro"] :is(.text-white, .hover\:text-white:hover):not([class*="bg-"]):not([style*="background"]):not([data-tinta-branca] *),
+html.design-v2[data-ui-theme="claro"] .text-white:is([class*="bg-[var(--surface"], [class*="bg-[var(--bg-sheet"]) {
+  color: var(--v2-ink);
+}
+html.design-v2[data-ui-theme="claro"] :is(.border-white, .border-white\/10, .border-white\/15, .border-white\/30, .border-white\/60, .border-white\/70) {
+  border-color: var(--v2-rule);
+}
+html.design-v2[data-ui-theme="claro"] :is(.bg-white\/5, .bg-white\/10, .bg-white\/20, .bg-white\/30) {
+  background-color: var(--surface-chip);
+}
+html.design-v2[data-ui-theme="claro"] :is(.hover\:bg-white\/10, .hover\:bg-white\/20, .hover\:bg-white\/30):hover {
+  background-color: var(--surface-strong);
+}
+
+/* As cenas escuras de propósito (as boas-vindas da Carol, o momento do badge): o fundo é o céu
+   noturno do ambientWorld, escuro em qualquer tema. Dentro delas os tokens voltam aos da Ardósia,
+   senão no Claro o texto ficava quase preto sobre o céu escuro. Os derivados redefinem-se aqui
+   (os do html já vêm resolvidos com a tinta do tema). */
+html.design-v2 .v2-cena-escura {
+  color-scheme: dark;
+  --v2-ink: #f3f6f9;
+  --v2-ink2: #c6cfda;
+  --v2-panel: #2a3441;
+  --v2-rule: #475466;
+  --text-1: #f3f6f9;
+  --text-2: #e2e8ef;
+  --text-3: #c6cfda;
+  --text-4: #a9b4c1;
+  --text-muted: #a9b4c1;
+  --bg-sheet: #2a3441;
+  --surface-glass-hover: #323d4b;
+  --border-glass: #475466;
+  --border-glass-strong: #475466;
+  --coach: #22d3ee;
+  --coach-ink: #04252b;
+  --race: #fbbf24;
+  --race-ink: #1a1206;
+  --grad-race: #fbbf24;
+  --grad-coach: #22d3ee;
+  --grad-coach-legible: #22d3ee;
+  --warn: #ff8f63;
+  --danger: #ff8585;
+  --ok: #34d399;
+}

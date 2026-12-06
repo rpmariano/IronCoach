@@ -18,6 +18,10 @@ describe('uiTheme', () => {
     expect(UI_THEMES.map((t) => [t.id, t.name])).toEqual([['ardosia', 'Ardósia'], ['cinza', 'Cinza'], ['claro', 'Claro']]);
     expect(normalizeUiTheme(undefined)).toBe('ardosia');
     expect(normalizeUiTheme('roxo')).toBe('ardosia');
+    // Só chaves próprias: o que vem do protótipo não é tema.
+    expect(normalizeUiTheme('constructor')).toBe('ardosia');
+    expect(normalizeUiTheme('__proto__')).toBe('ardosia');
+    expect(normalizeUiTheme('toString')).toBe('ardosia');
     expect(getStoredUiTheme()).toBe('ardosia');
   });
 

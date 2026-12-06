@@ -174,7 +174,7 @@ export default function PillarSummaryCard({
 
       {/* KPI */}
       <div className="flex items-baseline gap-1 mb-1">
-        <span className="text-xl font-black text-white leading-none">
+        <span className="text-xl font-black text-[var(--text-1)] leading-none">
           <KpiValue key={reveal.playKey} kpi={kpi} parsed={parsed} animate={motion && !!reveal.animate} zero={zero} />
         </span>
         {kpiUnit && <span className="text-[11px] text-[var(--text-3)] font-semibold">{kpiUnit}</span>}

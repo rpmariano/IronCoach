@@ -380,7 +380,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                 <Trophy className="w-3.5 h-3.5 text-[var(--race)] shrink-0" />
                 <span className="text-[11px] text-[var(--race)] font-bold uppercase tracking-wider">Próxima Prova</span>
               </div>
-              <p className="text-sm font-bold text-white leading-tight truncate">{nextRace.name || nextRace.race_name || 'Prova'}</p>
+              <p className="text-sm font-bold text-[var(--text-1)] leading-tight truncate">{nextRace.name || nextRace.race_name || 'Prova'}</p>
               {trail?.phaseName && (
                 <p
                   data-testid="readiness-race-phase"
@@ -401,7 +401,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                 <Flag className="w-3.5 h-3.5 text-[var(--text-3)] shrink-0" />
                 <span className="text-[11px] text-[var(--text-3)] font-bold uppercase tracking-wider">Forma Geral</span>
               </div>
-              <p className="text-sm font-bold text-white leading-tight">Nenhuma prova agendada</p>
+              <p className="text-sm font-bold text-[var(--text-1)] leading-tight">Nenhuma prova agendada</p>
               <p className="text-[11px] text-[var(--text-3)] mt-0.5">Adiciona uma prova para ver a prontidão direcionada</p>
             </>
           )}
@@ -489,7 +489,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <span className="flex" aria-hidden="true">{PILLAR_ICONS[selectedPillar.key]}</span>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">{selectedPillar.label}</h3>
+                <h3 className="text-sm font-bold text-[var(--text-1)] uppercase tracking-wider">{selectedPillar.label}</h3>
               </div>
               <span className="text-sm font-bold" style={{
                 color: selectedPillar.hasData === false ? 'var(--text-3)'
@@ -515,7 +515,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
                 e.stopPropagation();
                 setSelectedPillar(null);
               }}
-              className="w-full py-3 bg-[var(--surface-strong)] hover:bg-white/20 active:bg-[var(--surface-glass)] text-white text-sm font-bold rounded-2xl transition-colors"
+              className="w-full py-3 bg-[var(--surface-strong)] hover:bg-[var(--surface-glass-hover)] active:bg-[var(--surface-glass)] text-[var(--text-1)] text-sm font-bold rounded-2xl transition-colors"
             >
               Fechar
             </button>

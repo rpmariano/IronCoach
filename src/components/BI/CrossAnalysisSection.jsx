@@ -189,7 +189,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
   }), [gymRunSeries]);
 
   return (
-    <div className="bg-[var(--surface-glass)] backdrop-blur-[20px] border border-white/60 rounded-2xl shadow-[0_8px_20px_rgba(0,0,0,0.2)] overflow-hidden">
+    <div className="bg-[var(--surface-glass)] backdrop-blur-[20px] border border-[var(--border-glass)] rounded-2xl shadow-[0_8px_20px_rgba(0,0,0,0.2)] overflow-hidden">
       {/* Toggle button */}
       <button
         onClick={() => setOpen(v => !v)}
@@ -197,7 +197,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
       >
         <div className="flex items-center gap-2">
           <BarChart2 className="w-4 h-4 text-[var(--run)]" />
-          <span className="text-sm font-bold text-white">{isDesignV2() ? 'Análise cruzada' : 'Análise Cruzada'}</span>
+          <span className="text-sm font-bold text-[var(--text-1)]">{isDesignV2() ? 'Análise cruzada' : 'Análise Cruzada'}</span>
           <span className="text-[11px] text-[var(--text-3)] font-medium ml-1">Interações entre pilares</span>
         </div>
         <ChevronDown

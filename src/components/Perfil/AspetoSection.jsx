@@ -6,10 +6,11 @@ import { UI_THEMES, applyUiTheme, useUiTheme } from '../../utils/uiTheme';
 /* Perfil › Pessoal › Aspeto (decisão do Rui, 2026-12-06): os três temas da v2, cada um com uma
    amostra e o nome. Grava ao tocar, fora do rascunho do Perfil (como os avisos do Troféu): aplica
    logo, guarda no dispositivo (o index.html usa-o antes do primeiro render) e em profiles.ui_theme,
-   para seguir o atleta noutro telemóvel. Se a conta não gravar, o tema fica neste dispositivo e
-   diz-se isso, sem voltar atrás. */
+   para seguir o atleta noutro telemóvel. Se a conta não gravar, o tema fica aplicado por agora mas
+   diz-se que não ficou guardado (no arranque seguinte o perfil manda), e tocar outra vez no mesmo
+   tema volta a tentar. */
 
-export const ASPETO_SAVE_ERROR = 'Ficou neste telemóvel. Não consegui guardar na tua conta.';
+export const ASPETO_SAVE_ERROR = 'Não consegui guardar. Tenta outra vez.';
 
 function Amostra({ t }) {
   return (
@@ -29,7 +30,7 @@ export default function AspetoSection({ className = 'v2-perfil-sec' }) {
   const titleId = useId();
 
   const escolher = async (id) => {
-    if (id === theme) return;
+    if (id === theme && !erro) return;
     applyUiTheme(id);
     setErro(null);
     if (!userId || userId === 'demo-user') return;

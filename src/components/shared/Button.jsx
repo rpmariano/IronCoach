@@ -90,7 +90,7 @@ export function Button({
     // o fundo para --accent-dark, que já é escuro — daí a tinta clara no hover.
     primary: 'bg-[var(--accent)] text-[var(--accent-on)] hover:bg-[var(--accent-dark)] hover:text-[var(--text-1)] shadow-sm',
     secondary: 'bg-[var(--surface-strong)] text-[var(--text-2)] hover:bg-[var(--surface-glass-hover)]',
-    outline: 'border-2 border-[var(--border-glass-strong)] text-[var(--text-3)] hover:bg-[var(--surface-strong)] hover:text-white',
+    outline: 'border-2 border-[var(--border-glass-strong)] text-[var(--text-3)] hover:bg-[var(--surface-strong)] hover:text-[var(--text-1)]',
     ghost: 'bg-transparent text-[var(--text-3)] hover:text-[var(--text-2)] hover:bg-[var(--surface-glass)]',
     danger: 'bg-[var(--tint-danger-bg)] text-[var(--danger)] hover:bg-[var(--tint-danger-bg-hover)]',
     'danger-ghost': 'bg-transparent text-[var(--danger)] hover:bg-[var(--tint-danger-bg)]',
@@ -107,7 +107,7 @@ export function Button({
     // (resolveModuleInk, acima) e aplicada por style — não dá para a pôr numa
     // classe estática porque depende do valor recebido.
     module: 'shadow-sm', // bg e color são setados via style
-    icon: 'bg-[var(--surface-strong)] text-[var(--text-3)] hover:bg-white/20 hover:text-white rounded-full'
+    icon: 'bg-[var(--surface-strong)] text-[var(--text-3)] hover:bg-[var(--surface-glass-hover)] hover:text-[var(--text-1)] rounded-full'
   };
 
   // Sizes

@@ -140,7 +140,7 @@ function WalksNote({ walks }) {
     <div data-testid="caminhadas-periodo" style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 10 }}>
       <PersonStanding className="w-4 h-4 shrink-0" style={{ color: 'var(--run)' }} aria-hidden="true" />
       <div style={{ minWidth: 0 }}>
-        <p className="text-sm font-bold text-white" style={{ margin: 0 }}>
+        <p className="text-sm font-bold text-[var(--text-1)]" style={{ margin: 0 }}>
           {n} {plural(n, 'caminhada', 'caminhadas')}{walks.km > 0 ? ` · ${fmtNumber(walks.km, 1)} km` : ''}
         </p>
         <p className="text-[11px] text-[var(--text-3)]" style={{ margin: '2px 0 0' }}>
@@ -434,7 +434,7 @@ export default function RunDashboard() {
             )}
           </p>
         </div>
-        <p className="text-base font-extrabold text-white">{paceLabel(best.pace)}</p>
+        <p className="text-base font-extrabold text-[var(--text-1)]">{paceLabel(best.pace)}</p>
       </div>
     );
   };
@@ -634,7 +634,7 @@ export default function RunDashboard() {
                   { k: 'cad', v: wm.avgCadence != null ? fmtNumber(wm.avgCadence, 0) : '—', l: 'Cadência (spm)', n: wm.nCadence },
                 ].map((m) => (
                   <div key={m.k}>
-                    <p className="text-base font-extrabold text-white leading-none">{m.v}</p>
+                    <p className="text-base font-extrabold text-[var(--text-1)] leading-none">{m.v}</p>
                     <p className="text-[11px] text-[var(--text-3)] mt-1">{m.l}</p>
                     <p data-testid={`relogio-${m.k}-n`} className="text-[11px] text-[var(--text-4)] mt-0.5">
                       {m.n > 0 ? `${m.n} de ${corridas(wm.total)}` : 'sem dados'}

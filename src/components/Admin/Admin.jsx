@@ -766,7 +766,7 @@ export default function Admin() {
                   key={c.key}
                   onClick={() => setUnknownCategory(c.key)}
                   className={`shrink-0 min-h-[44px] text-xs px-3 py-1.5 rounded-xl border transition ${
-                    unknownCategory === c.key ? 'bg-[var(--surface-strong)] text-white border-[var(--border-glass-strong)] font-semibold' : 'text-[var(--text-3)] border-[var(--border-glass)] hover:border-[var(--border-glass-strong)]'
+                    unknownCategory === c.key ? 'bg-[var(--surface-strong)] text-[var(--text-1)] border-[var(--border-glass-strong)] font-semibold' : 'text-[var(--text-3)] border-[var(--border-glass)] hover:border-[var(--border-glass-strong)]'
                   }`}
                 >
                   {c.label}

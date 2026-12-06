@@ -128,6 +128,7 @@ export default function BugNotificationsHandler() {
         title="Notificações"
         className="tap-h-44 pl-2.5 pr-2 rounded-full flex items-center gap-1.5 active:scale-95 transition shadow-[0_2px_10px_rgba(185,28,28,.45)]"
         style={{ background: 'var(--danger-deep)' }}
+        data-tinta-branca
       >
         {/* Ícone e contador lado a lado, não sobrepostos: num botão redondo
             de 44px não há canto que chegue para um badge de 20px — ficava

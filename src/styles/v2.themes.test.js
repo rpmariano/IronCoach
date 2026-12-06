@@ -73,6 +73,25 @@ describe('Os temas da v2', () => {
     expect(css).toMatch(/\.v2-fab-scrim \{ background: var\(--bg-scrim\); \}/);
   });
 
+  it('a rede do Claro: o branco fixo da v1 passa aos tokens, menos sobre cor cheia', () => {
+    const rede = css.slice(css.indexOf('/* A rede do Claro'), css.indexOf('/* As cenas escuras'));
+    expect(rede).toMatch(/:is\(\.text-white, \.hover\\:text-white:hover\):not\(\[class\*="bg-"\]\):not\(\[style\*="background"\]\):not\(\[data-tinta-branca\] \*\)/);
+    expect(rede).toMatch(/color: var\(--v2-ink\);/);
+    expect(rede).toMatch(/\.border-white\\\/60/);
+    expect(rede).toMatch(/border-color: var\(--v2-rule\);/);
+    expect(rede).toMatch(/\.bg-white\\\/20/);
+    // Tudo dentro do bloco do Claro.
+    for (const m of rede.matchAll(/^html[^{]*\{/gm)) expect(m[0]).toMatch(/^html\.design-v2\[data-ui-theme="claro"\]/);
+  });
+
+  it('as cenas escuras (boas-vindas, momento do badge) voltam aos tokens da Ardósia em qualquer tema', () => {
+    const ilha = css.slice(css.indexOf('html.design-v2 .v2-cena-escura {'));
+    expect(ilha).toMatch(/color-scheme: dark;/);
+    for (const [k, v] of [['--text-1', '#f3f6f9'], ['--text-3', '#c6cfda'], ['--text-4', '#a9b4c1'], ['--coach', '#22d3ee'], ['--race', '#fbbf24']]) {
+      expect(ilha).toContain(`${k}: ${v};`);
+    }
+  });
+
   it('o editor de exercícios já não tem cores fixas (só tokens)', () => {
     const exed = readFileSync(resolve(__dirname, 'v2-exed.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(exed).not.toMatch(/#[0-9a-f]{3,6}\b/i);

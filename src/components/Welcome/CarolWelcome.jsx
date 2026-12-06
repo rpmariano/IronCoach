@@ -150,7 +150,7 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
       data-testid="carol-welcome"
       data-variant={welcome.variant}
       onClick={fechar}
-      className="welcome-root fixed inset-0 overflow-hidden"
+      className="welcome-root v2-cena-escura fixed inset-0 overflow-hidden"
       style={{
         // Acima de tudo o que a app desenha (o menu do FAB é o 50).
         zIndex: 70,
@@ -212,7 +212,7 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
 
         <div className="mt-auto flex flex-col" style={{ gap: 14, padding: '20px 24px 28px' }}>
           {welcome.chip && (
-            <div className="flex items-center" data-testid="welcome-chip" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, background: chipAmber ? 'rgba(251,191,36,.10)' : 'rgba(255,255,255,.05)', border: `1px solid ${chipAmber ? 'rgba(251,191,36,.34)' : 'rgba(255,255,255,.10)'}` }}>
+            <div className="flex items-center" data-testid="welcome-chip" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, background: chipAmber ? 'rgba(251,191,36,.10)' : 'var(--surface-glass-hover)', border: `1px solid ${chipAmber ? 'rgba(251,191,36,.34)' : 'var(--border-glass)'}` }}>
               <span className="shrink-0 flex items-center justify-center" data-testid="welcome-chip-icon" style={{ width: 36, height: 36, borderRadius: 11, background: chipAmber ? 'rgba(251,191,36,.16)' : 'rgba(34,211,238,.14)', color: chipAccent }}>
                 <ChipIcon size={18} aria-hidden="true" />
               </span>
