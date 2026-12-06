@@ -1,4 +1,5 @@
 import { isDesignV2 } from './designV2';
+import { chartColors } from './chartTheme';
 
 /* O eixo X das datas nos gráficos da Evolução no Design v2 (2.ª crítica, 2026-11-28): na v1 os
    gráficos de barras e de linhas não tinham eixo de datas (só os extremos do valor). No v2 mostram
@@ -23,7 +24,7 @@ export function v2DateTicks() {
   if (!isDesignV2()) return null;
   return {
     display: true,
-    color: '#9aa8ba',
+    color: chartColors().tick,
     font: { size: 12 },
     maxRotation: 0,
     minRotation: 0,

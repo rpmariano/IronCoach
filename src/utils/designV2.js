@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { cssVar, hexToRgb } from './cssVars';
 
 /* 2026-12-06, decisão do Rui: a v2 é o único UI. Na app, isDesignV2() é sempre verdadeiro e a
    chave 'ironcoach.designV2' deixa de ter efeito (apaga-se no arranque, main.jsx); o interruptor do
@@ -22,12 +23,13 @@ export const DESIGN_V2_CLASS = 'design-v2';
 const EVENT = 'ironcoach:design-v2';
 
 /* A corrida no Design v2 (P2 da 2.ª crítica, 2026-11-26): um ouro velho próprio, longe do ciano da
-   Carol e do âmbar da prova. #b8994a: 6,8:1 sobre o fundo v2, 6,0:1 sobre o painel, e a tinta
-   escura (#1f1704) sobre a cor cheia a 6,5:1 (AA). Na v1, o --run de sempre (#2ee0ff). */
-export const V2_RUN_HEX = '#b8994a';
-export const V2_RUN_RGB = '184, 153, 74';
-export function runHex() { return isDesignV2() ? V2_RUN_HEX : '#2ee0ff'; }
-export function runRgb() { return isDesignV2() ? V2_RUN_RGB : '46, 224, 255'; }
+   Carol e do âmbar da prova. Desde os temas (2026-12-06) o valor é o do --v2-run do tema ativo
+   (v2.css); V2_RUN_HEX é o da Ardósia, o padrão, e serve de recurso sem o CSS (os testes). Na v1,
+   o --run de sempre (#2ee0ff). */
+export const V2_RUN_HEX = '#c2a252';
+export const V2_RUN_RGB = '194, 162, 82';
+export function runHex() { return isDesignV2() ? cssVar('--v2-run', V2_RUN_HEX) : '#2ee0ff'; }
+export function runRgb() { return isDesignV2() ? (hexToRgb(runHex()) || V2_RUN_RGB) : '46, 224, 255'; }
 
 const IS_TEST = (() => {
   try { return import.meta.env?.MODE === 'test'; } catch { return false; }

@@ -31,6 +31,7 @@ import { useEvolutionView } from '../../store/evolution/useEvolutionView';
 import {
   RUN_MIN_CLOSED, MIN_WEEKS_FOR_AVG, MIN_RUNS_FOR_ZONES, MIN_RUNS_FOR_EFFICIENCY, fmtRange,
 } from '../../store/evolution/views/run';
+import { chartGrid } from '../../utils/chartTheme';
 
 const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 /** "4 out" (de uma data AAAA-MM-DD). */
@@ -218,7 +219,7 @@ export default function RunDashboard() {
     },
     animation: barGrowAnimation({ reduced, count: barCount }),
     scales: {
-      y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false }, border: { display: false } },
+      y: { beginAtZero: true, grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
       // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
       x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
     },

@@ -25,6 +25,7 @@ import { GYM_MIN_CLOSED, fmtRange, dayLabel } from '../../store/evolution/views/
 import ExerciseProgression, { progressionEmptyText } from './ExerciseProgression';
 import GymClassesCard from './GymClassesCard';
 import { perWeekNum, diasFechados, semanasFechadas, treinosForca, aulasN, cap } from './gymText';
+import { chartGrid } from '../../utils/chartTheme';
 
 /* Ginásio por períodos de calendário (2026-10-04, fase 5 da Evolução — erros
    G2, G3, G4, G6, G7 e D5). A forma é a do mock-up aprovado da Nutrição: o
@@ -105,7 +106,7 @@ export default function GymDashboard() {
     animation: barGrowAnimation({ reduced, count: muscleCount }),
     indexAxis: 'y',
     scales: {
-      x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false }, border: { display: false } },
+      x: { beginAtZero: true, grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
       y: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
     },
   }), [reduced, muscleCount]);

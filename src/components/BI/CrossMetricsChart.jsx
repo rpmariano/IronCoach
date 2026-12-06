@@ -5,6 +5,7 @@ import MetricInfo from './MetricInfo';
 import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { axisDate } from './crossPeriod';
+import { chartGrid } from '../../utils/chartTheme';
 
 /* 2026-10-04 (F5, animação ao ficar visível): a revelação é do ChartFrame.
    `data` e `options` passam a useMemo — quem chama (CrossAnalysisSection) já
@@ -120,7 +121,7 @@ export default function CrossMetricsChart({ title, helpText, leftData, rightData
       yLeft: {
         type: 'linear',
         position: 'left',
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         ticks: yTicks(leftData.color),
         border: { display: false },
       },

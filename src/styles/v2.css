@@ -19,12 +19,14 @@
 @import '@fontsource/barlow-condensed/latin-800.css';
 
 html.design-v2 {
-  /* Os tokens próprios do v2. */
-  --v2-bg: #0d1420;
-  --v2-panel: #152031;
-  --v2-rule: #223149;
-  --v2-ink: #eef3f8;
-  --v2-ink2: #b8c4d3;
+  /* Os tokens próprios do v2. Desde 2026-12-06 há três temas (decisão do Rui): estes valores são os
+     da «Ardósia», o padrão; o «Cinza» e o «Claro» redefinem-nos no fim deste ficheiro, em
+     html.design-v2[data-ui-theme="…"] (utils/uiTheme.js põe o atributo). */
+  --v2-bg: #1b222c;
+  --v2-panel: #2a3441;
+  --v2-rule: #475466;
+  --v2-ink: #f3f6f9;
+  --v2-ink2: #c6cfda;
   /* 4.ª crítica (P1, decisão do Rui: tinta neutra). O acento geral é a tinta (branco-azulado): a
      navegação ativa, os links, as barras, o «hoje», o botão primário. O ciano fica só para a Carol
      (--v2-carol: a linha «Carol.», o avatar, a aba, o filete) e para o foco (--v2-focus). */
@@ -38,29 +40,74 @@ html.design-v2 {
   --v2-font-num: "Barlow Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
 
   /* Os tokens globais, redefinidos só aqui: os ecrãs ainda por fazer (fase 2) herdam o fundo, os
-     painéis, os filetes e o texto do v2 sem mudarem uma linha. Contraste (AA) medido contra o
-     painel #152031: --text-1 14,7:1, --text-2 12,6:1, --text-3 9,3:1, --text-4 6,8:1,
-     --text-muted 5,8:1, --text-placeholder 5,2:1 (4,8:1 sobre o painel em hover, #1a283c); o ciano 9,1:1, o âmbar 9,8:1. */
+     painéis, os filetes e o texto do v2 sem mudarem uma linha. Contraste (AA) na Ardósia, contra
+     o fundo #1b222c / o painel #2a3441 / o hover #323d4b: --text-1 14,8 / 11,6 / 10,2; --text-2
+     13,0 / 10,2 / 8,9; --text-3 10,2 / 8,0 / 7,0; --text-4, --text-muted e --text-placeholder 7,6 /
+     6,0 / 5,2; o ciano 8,9 / 7,0; o âmbar 9,6 / 7,6; o ouro da corrida 6,5 / 5,2. */
   --font-sans: var(--v2-font);
   --bg-app: var(--v2-bg);
   --bg-header: var(--v2-bg);
   --bg-nav: var(--v2-bg);
   --bg-sheet: var(--v2-panel);
   --surface-glass: var(--v2-panel);
-  --surface-glass-hover: #1a283c;
+  --surface-glass-hover: #323d4b;
   --surface-raised: var(--v2-panel);
   --surface-card: var(--v2-panel);
-  --surface-card-quiet: #111b2b;
+  --surface-card-quiet: #222a35;
+  /* Os poços (campos), as fichas e as tintas de vidro da v1 passam a degraus opacos do tema. */
+  --input-bg: var(--v2-bg);
+  --surface-well: var(--v2-bg);
+  --surface-soft: var(--surface-card-quiet);
+  --surface-faint: var(--surface-card-quiet);
+  --surface-dim: var(--surface-card-quiet);
+  --surface-chip: var(--surface-glass-hover);
+  --surface-strong: var(--surface-glass-hover);
+  --border-faint: var(--v2-rule);
+  --border-chip: var(--v2-rule);
+  --border-well: var(--text-4);
+  --bg-scrim: rgba(10, 13, 18, .62);
+  --carol-face-bg: var(--v2-panel);
+  /* Os acentos da Ardósia, acertados para AA (≥ 4,5:1) sobre o fundo e o painel. */
+  --warn: #ff8f63;
+  --danger: #ff8585;
+  --nutrition: #d08cff;
+  --body: #ff7dba;
+  /* As tintas seguem os acentos do tema (na v1 eram rgba fixos das cores de sempre). */
+  --tint-race-bg: color-mix(in srgb, var(--race) 16%, transparent);
+  --tint-race-bd: color-mix(in srgb, var(--race) 40%, transparent);
+  --tint-coach-bg: color-mix(in srgb, var(--coach) 8%, transparent);
+  --tint-coach-bd: color-mix(in srgb, var(--coach) 30%, transparent);
+  --tint-gym-bg: color-mix(in srgb, var(--gym) 16%, transparent);
+  --tint-gym-bd: color-mix(in srgb, var(--gym) 40%, transparent);
+  --tint-nutrition-bg: color-mix(in srgb, var(--nutrition) 16%, transparent);
+  --tint-nutrition-bd: color-mix(in srgb, var(--nutrition) 40%, transparent);
+  --tint-body-bg: color-mix(in srgb, var(--body) 16%, transparent);
+  --tint-body-bd: color-mix(in srgb, var(--body) 40%, transparent);
+  --tint-ok-bg: color-mix(in srgb, var(--ok) 16%, transparent);
+  --tint-ok-bd: color-mix(in srgb, var(--ok) 40%, transparent);
+  --tint-warn-bg: color-mix(in srgb, var(--warn) 10%, transparent);
+  --tint-warn-bd: color-mix(in srgb, var(--warn) 34%, transparent);
+  --tint-danger-bg: color-mix(in srgb, var(--danger) 12%, transparent);
+  --tint-danger-bd: color-mix(in srgb, var(--danger) 34%, transparent);
+  --tint-danger-bg-hover: color-mix(in srgb, var(--danger) 22%, transparent);
+  --tint-ok-bg-hover: color-mix(in srgb, var(--ok) 26%, transparent);
+  --carol-ring: color-mix(in srgb, var(--coach) 55%, transparent);
+  /* Os degraus do editor de exercícios e de outras caixas aninhadas (v2-exed.css). */
+  --v2-raise: var(--surface-glass-hover);
+  --v2-well: var(--v2-bg);
+  --v2-ctl-bd: var(--text-4);
+  --v2-step: color-mix(in srgb, var(--v2-ink) 12%, var(--v2-panel));
+  --v2-step-hover: color-mix(in srgb, var(--v2-ink) 20%, var(--v2-panel));
   --border-glass: var(--v2-rule);
   --border-glass-strong: var(--v2-rule);
   --border-hairline: var(--v2-rule);
   --border-card: var(--v2-rule);
   --text-1: var(--v2-ink);
-  --text-2: #dbe3ec;
+  --text-2: #e2e8ef;
   --text-3: var(--v2-ink2);
-  --text-4: #9aa8ba;
-  --text-muted: #8d9bae;
-  --text-placeholder: #8593a6;
+  --text-4: #a9b4c1;
+  --text-muted: #a9b4c1;
+  --text-placeholder: #a9b4c1;
   --brand: var(--v2-ink2);
 
   /* Sem gradientes, sem brilho, sem sombras: os tokens que os davam passam a cor lisa ou nada. */
@@ -154,7 +201,7 @@ html.design-v2 [data-testid="race-hub-screen"] h2.v2-hub-h { font: 600 15px var(
 
 /* O menu do «+» no v2 (Layout, FabSheetV2): aqui e não nas peças, porque o Layout está sempre
    montado. As classes só existem com o v2 ligado. */
-.v2-fab-scrim { background: rgba(5, 9, 16, .6); }
+.v2-fab-scrim { background: var(--bg-scrim); }
 .v2-fab-sheet {
   position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 8px);
@@ -253,16 +300,17 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]):
 /* ── A corrida tem cor própria (P2 da 2.ª crítica, decisão do Rui, 2026-11-26) ──────────────────
    O --run (#2ee0ff) era quase o --coach (#22d3ee): o ciano deixava de ser só da Carol. No v2 a
    corrida passa a um ouro velho dessaturado, longe do âmbar da prova (#fbbf24, saturação 96% contra
-   44%) e do coral --warn. Contraste (AA): #b8994a a 6,8:1 sobre o fundo #0d1420 e a 6,0:1 sobre o
-   painel #152031; a tinta escura #1f1704 sobre a cor cheia a 6,5:1. O --run global não muda (a v1
+   44%) e do coral --warn. Contraste (AA) na Ardósia: #c2a252 a 6,5:1 sobre o fundo e a 5,2:1 sobre
+   o painel; a tinta escura #1f1704 sobre a cor cheia a 7,3:1. O Cinza e o Claro têm o seu (fim do
+   ficheiro). O --run global não muda (a v1
    usa-o); aqui redefine-se só dentro do html.design-v2, e os gráficos usam runHex() (designV2.js). */
 html.design-v2 {
-  --v2-run: #b8994a;
+  --v2-run: #c2a252;
   --v2-run-ink: #1f1704;
   --run: var(--v2-run);
   --run-ink: var(--v2-run-ink);
-  --tint-run-bg: rgba(184, 153, 74, .16);
-  --tint-run-bd: rgba(184, 153, 74, .40);
+  --tint-run-bg: color-mix(in srgb, var(--v2-run) 16%, transparent);
+  --tint-run-bd: color-mix(in srgb, var(--v2-run) 40%, transparent);
   /* A ligação e o número que não são da Carol: a tinta neutra (o ciano fica para a Carol e o foco). */
   --v2-link: var(--v2-ink);
 }
@@ -317,3 +365,94 @@ html.design-v2 .v2-modal:focus, html.design-v2 .v2-modal:focus-visible { outline
 /* O alvo de toque da aba: 44 x 52 px. A parte à vista tem 32 px; uma área invisível de 12 px à esquerda completa os 44. */
 html.design-v2 [data-testid="coach-insight-button"] { overflow: visible !important; }
 html.design-v2 [data-testid="coach-insight-button"]::before { content: ""; position: absolute; top: 0; bottom: 0; left: -12px; width: 12px; }
+
+
+/* ── Os temas (2026-12-06, decisão do Rui) ───────────────────────────────────────────────────────
+   A «Ardósia» é o padrão (os valores do html.design-v2, lá em cima). O atributo data-ui-theme no
+   <html> (utils/uiTheme.js, e o index.html antes do primeiro render) troca para:
+
+   «Cinza»: tudo um tom acima, os acentos também. AA sobre o fundo #26292d / o painel #383c42:
+   tinta 13,7 / 10,4; ink2 10,0 / 7,6; --text-4 8,3 / 6,3; muted 7,7 / 5,9; placeholder 7,1 / 5,4;
+   ciano 9,2 / 7,0; âmbar 9,4 / 7,2; ouro 7,4 / 5,7; coral 7,0 / 5,4; vermelho 7,2 / 5,5; rosa 7,5 / 5,7. */
+html.design-v2[data-ui-theme="cinza"] {
+  --v2-bg: #26292d;
+  --v2-panel: #383c42;
+  --v2-rule: #555a62;
+  --v2-ink: #f7f8f9;
+  --v2-ink2: #d2d6db;
+  --text-2: #e9ebee;
+  --text-4: #bfc3c9;
+  --text-muted: #b8bdc4;
+  --text-placeholder: #b0b5bc;
+  --surface-glass-hover: #40454c;
+  --surface-card-quiet: #2f3237;
+  --bg-scrim: rgba(16, 17, 19, .62);
+  --coach: #3ee0f7;
+  --race: #fcc93d;
+  --v2-run: #d4b66a;
+  --warn: #ff9a73;
+  --danger: #ff9b9b;
+  --ok: #4ade80;
+  --gym: #b3d3df;
+  --nutrition: #d6a2ff;
+  --body: #ff9cc8;
+}
+
+/* «Claro»: fundo cinzento-claro, painéis brancos, tinta quase preta e os acentos escuros (com tinta
+   branca por cima quando são cor cheia). AA sobre o fundo #e6e8eb / o painel #fff: tinta 15,0 /
+   18,5; ink2 7,8 / 9,5; --text-2 11,8 / 14,4; --text-4 5,7 / 7,0; muted 5,2 / 6,4; placeholder
+   4,7 / 5,8; ciano 5,0 / 6,2; âmbar 4,9 / 6,0; ouro 4,6 / 5,7; coral 5,0 / 6,2; vermelho 5,3 / 6,5;
+   verde 5,3 / 6,4; ginásio 5,3 / 6,5; nutrição 5,7 / 7,0; corpo 4,9 / 6,0. Branco sobre cada acento
+   cheio ≥ 4,9:1. */
+html.design-v2[data-ui-theme="claro"] {
+  color-scheme: light;
+  --v2-bg: #e6e8eb;
+  --v2-panel: #ffffff;
+  --v2-rule: #c4cad1;
+  --v2-ink: #121417;
+  --v2-ink2: #3f4650;
+  --text-2: #262a30;
+  --text-4: #535a64;
+  --text-muted: #59606a;
+  --text-placeholder: #5f6670;
+  --surface-glass-hover: #f1f3f5;
+  --surface-card-quiet: #f4f5f7;
+  --input-bg: #f4f5f7;
+  --surface-well: #f4f5f7;
+  --v2-well: #f4f5f7;
+  --surface-chip: #eceef1;
+  --surface-dim: #eceef1;
+  --surface-strong: #e3e6ea;
+  --bg-scrim: rgba(18, 20, 23, .42);
+  --carol-face-bg: #dfe3e8;
+  --carol-ring: color-mix(in srgb, var(--coach) 55%, transparent);
+  --coach: #0b6a83;
+  --coach-deep: #0b6a83;
+  --coach-soft: #0b6a83;
+  --coach-ink: #ffffff;
+  --race: #8f5606;
+  --race-deep: #8f5606;
+  --race-ink: #ffffff;
+  --brand-gold: #8f5606;
+  --v2-run: #7c6420;
+  --v2-run-ink: #ffffff;
+  --warn: #ae3a0a;
+  --warn-soft: #ae3a0a;
+  --warn-ink: #ffffff;
+  --danger: #b91c1c;
+  --danger-soft: #b91c1c;
+  --danger-ink: #ffffff;
+  --ok: #046c4e;
+  --ok-soft: #046c4e;
+  --ok-ink: #ffffff;
+  --gym: #2f6577;
+  --gym-ink: #ffffff;
+  --nutrition: #7e22ce;
+  --nutrition-ink: #ffffff;
+  --body: #be185d;
+  --body-ink: #ffffff;
+  /* Sombras discretas no claro (o v2 escuro não as tem): só as folhas e os diálogos, para se
+     destacarem do fundo claro. */
+  --shadow-sheet: 0 -6px 24px rgba(18, 20, 23, .14);
+  --shadow-dialog: 0 12px 32px rgba(18, 20, 23, .18);
+}

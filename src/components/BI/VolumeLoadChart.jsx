@@ -7,6 +7,7 @@ import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { barGrowAnimation } from '../../utils/introAnimations';
 import useReducedMotion from '../../utils/useReducedMotion';
+import { chartGrid, chartInk } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - O "Média 4s" era escrito com `ctx.fillText` em cima da tela. A linha
@@ -167,7 +168,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
       // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
       x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
       y: {
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         beginAtZero: true,
         ticks: { display: false },
         border: { display: false },
@@ -185,7 +186,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
   const legend = [{ label: 'Volume-carga semanal', color: 'var(--gym)' }];
   if (hasInProgress) legend.push({ label: 'Semana em curso (fora da média)', color: 'rgba(158,195,210,.45)' });
   if (hasCut) legend.push({ label: 'Semana cortada pelo fim do período (fora da média)', color: 'rgba(158,195,210,.45)' });
-  if (avg4w !== null) legend.push({ label: `Média 4 semanas fechadas · ${fmtNumber(avg4w, 0)} kg`, color: 'rgba(248,250,252,.45)', shape: 'dash' });
+  if (avg4w !== null) legend.push({ label: `Média 4 semanas fechadas · ${fmtNumber(avg4w, 0)} kg`, color: chartInk(0.45), shape: 'dash' });
 
   const notes = [];
   if (hasZeroWeek) notes.push('As semanas sem treino contam 0 kg.');

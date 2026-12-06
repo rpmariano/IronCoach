@@ -17,6 +17,8 @@ import {
 } from 'chart.js';
 import { prefersReducedMotion, subscribeReducedMotion } from '../utils/useReducedMotion';
 import { DUR_CHART, DUR_CHART_PERIOD } from '../utils/introAnimations';
+import { applyChartTheme } from '../utils/chartTheme';
+import { UI_THEME_EVENT } from '../utils/uiTheme';
 
 ChartJS.register(
   CategoryScale,
@@ -36,10 +38,16 @@ ChartJS.register(
 );
 
 
-ChartJS.defaults.color = '#cbd5e1';
 ChartJS.defaults.font.family = 'ui-sans-serif, system-ui, sans-serif';
-ChartJS.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.05)';
-ChartJS.defaults.scale.ticks.color = '#94a3b8';
+/* O texto, as marcas dos eixos e a grelha saem dos tokens do tema (utils/chartTheme.js), e mudam
+   com ele: ao trocar de tema (Perfil › Aspeto) os defaults refazem-se e os gráficos abertos
+   redesenham-se. */
+applyChartTheme(ChartJS);
+if (typeof window !== 'undefined') {
+  if (ChartJS._ironThemeListener) window.removeEventListener(UI_THEME_EVENT, ChartJS._ironThemeListener);
+  ChartJS._ironThemeListener = () => applyChartTheme(ChartJS);
+  window.addEventListener(UI_THEME_EVENT, ChartJS._ironThemeListener);
+}
 
 /* Movimento (2026-10-04, F5 — animação ao ficar visível).
    O objeto de animação por omissão do Chart.js é alterado NO SÍTIO e nunca

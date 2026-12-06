@@ -4,6 +4,7 @@ import ChartJS from '../../lib/chartSetup';
 import ChartFrame from '../BI/ChartFrame';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { elevationSeries } from '../../utils/courseMap';
+import { chartGrid } from '../../utils/chartTheme';
 
 /* O perfil de altitude do percurso: o [dist_km, alt_m] do `track` do perfil do GPX (até 1000
    pontos a distâncias iguais), reamostrado para ~300 (utils/courseMap.js, elevationSeries),
@@ -53,7 +54,7 @@ export default function CourseElevationChart({ profile, raceName = null }) {
     scales: {
       x: { type: 'linear', grid: { display: false }, ticks: { display: false }, border: { display: false } },
       y: {
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         ticks: { display: true, color: RACE, maxTicksLimit: 4, font: { size: 10 }, padding: 4, callback: (v) => `${fmtNumber(v, 0)} m` },
         border: { display: false },
       },

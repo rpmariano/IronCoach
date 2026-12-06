@@ -5,6 +5,7 @@ import MetricInfo from './MetricInfo';
 import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { useAppStore, sliceReady } from '../../store';
+import { chartGrid } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - A legenda do Chart.js (desenhada na tela) e os ticks com callback
@@ -141,7 +142,7 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
       y: {
         stacked: true,
         beginAtZero: true,
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         ticks: { display: false },
         border: { display: false },
       }

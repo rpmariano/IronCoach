@@ -8,6 +8,7 @@ import ChartFrame from './ChartFrame';
 import { useAppStore, sliceReady } from '../../store';
 import { formatPace } from '../../utils/run';
 import { axisDate } from './crossPeriod';
+import { chartColors, chartGrid, chartInk } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho: os `title` dos dois eixos ("Ritmo (min/km)", "FC
    Média (bpm)") e os ticks eram texto desenhado na tela. Saem os três; os
@@ -78,7 +79,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         label: 'Tendência',
         data: trend,
         showLine: true,
-        borderColor: 'rgba(255, 255, 255, 0.45)',
+        borderColor: chartInk(0.45),
         borderDash: [5, 4],
         borderWidth: 1.5,
         pointRadius: 0,
@@ -122,9 +123,9 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         border: { display: false },
       },
       y: {
-        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        grid: { color: chartGrid() },
         // A FC com escala (bpm): antes só a legenda «de 128 a 165» e não se sabia o topo da base.
-        ticks: { display: true, color: 'rgba(226, 232, 240, 0.7)', maxTicksLimit: 5, font: { size: 10 }, padding: 4, callback: (v) => `${Math.round(v)}` },
+        ticks: { display: true, color: chartColors().tick, maxTicksLimit: 5, font: { size: 10 }, padding: 4, callback: (v) => `${Math.round(v)}` },
         border: { display: false },
       }
     }
@@ -153,7 +154,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         ? [
           { label: `Última · ${axisDate(latest.date)}`, color: 'var(--run)' },
           ...(data.length > 1 ? [{ label: 'Anteriores (mais claras, mais antigas)', color: `rgba(${runRgb()}, 0.4)` }] : []),
-          ...(trend ? [{ label: 'Tendência', color: 'rgba(255, 255, 255, 0.6)', shape: 'dash' }] : []),
+          ...(trend ? [{ label: 'Tendência', color: chartInk(0.6), shape: 'dash' }] : []),
         ]
         : []}
       height={200}
