@@ -21,6 +21,7 @@ import Armario from '../Armario/Armario';
 import BadgesCard from './BadgesCard';
 import CupNoticePrefs from './CupNoticePrefs';
 import AssistantAccessCard from './AssistantAccessCard';
+import AspetoSection from './AspetoSection';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
 import useCarouselActiveHeight from '../../utils/useCarouselActiveHeight';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
@@ -889,6 +890,9 @@ export default function Perfil() {
               </div>
             </div>
           </div>
+
+          {/* Aspeto: os três temas da v2 (2026-12-06). Grava ao tocar, fora do rascunho. */}
+          {v2 && <AspetoSection className={CARD} />}
           
           <div className={CARD}>
             <p className="text-[11px] text-[var(--text-3)] mb-3">Sessão iniciada como <b className="text-[var(--text-3)]">{session?.user?.email}</b></p>

@@ -10,13 +10,14 @@ const directive = (csp, name) => csp.split('; ').find((d) => d.startsWith(`${nam
 describe('CSP do build', () => {
   const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
 
-  it('script-src sem unsafe-inline nem unsafe-eval: o script inline do index.html entra pelo hash', () => {
+  it('script-src sem unsafe-inline nem unsafe-eval: os scripts inline do index.html entram pelo hash', () => {
     const csp = cspFor(html);
     const script = directive(csp, 'script-src');
     expect(script).not.toMatch(/unsafe-inline|unsafe-eval/);
     const { scripts } = inlineHashes(html);
-    expect(scripts).toHaveLength(1);
-    expect(script).toContain(scripts[0]);
+    // O tema antes do primeiro render (2026-12-06) e a rede de segurança do logo de arranque.
+    expect(scripts).toHaveLength(2);
+    scripts.forEach((h) => expect(script).toContain(h));
   });
 
   it('o hash é o que o browser calcula: com as quebras de linha normalizadas (CRLF → LF)', () => {

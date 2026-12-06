@@ -78,3 +78,27 @@
   min-height: 44px; display: flex; align-items: flex-start; gap: 12px;
   padding: 10px 0; border-top: 1px solid var(--v2-rule); cursor: pointer;
 }
+
+/* ── Aspeto: os três temas, cada um com a amostra e o nome (2026-12-06) ─────────────── */
+.v2-aspeto { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.v2-aspeto-op {
+  min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px 6px; cursor: pointer; text-align: center;
+  background: var(--v2-panel); color: var(--v2-ink);
+  border: 1px solid var(--border-control); border-radius: var(--v2-radius);
+}
+.v2-aspeto-op.is-on { border: 2px solid var(--v2-ink); padding: 9px 5px; }
+.v2-aspeto-op:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-aspeto-nome { font-size: 14px; font-weight: 600; }
+.v2-aspeto-op.is-on .v2-aspeto-nome::before { content: "✓ "; }
+.v2-aspeto-amostra {
+  width: 100%; max-width: 76px; aspect-ratio: 4 / 3; display: flex; align-items: flex-end;
+  padding: 8px; border-radius: 6px; border: 1px solid; box-sizing: border-box;
+}
+.v2-aspeto-amostra-painel {
+  width: 100%; height: 60%; border-radius: 4px; padding: 6px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.v2-aspeto-amostra-painel span { display: block; height: 4px; border-radius: 2px; }
+.v2-aspeto-amostra-painel span:first-child { width: 80%; }
+.v2-aspeto-amostra-painel span:last-child { width: 45%; }

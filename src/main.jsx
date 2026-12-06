@@ -11,6 +11,7 @@ import './styles/globals.css';
 import './styles/v2.css';
 import { bootPhase } from './utils/bootTrace';
 import { applyDesignV2Class, forgetDesignV2Key } from './utils/designV2';
+import { applyUiTheme, getStoredUiTheme, syncUiThemeFromProfile, watchUiThemeStorage } from './utils/uiTheme';
 
 // O JavaScript da app chegou e corre (utils/bootTrace.js).
 bootPhase('main');
@@ -23,6 +24,12 @@ window.useAppStore = useAppStore;
 // Desde 2026-12-06 a v2 é o único UI: a classe põe-se sempre, e a chave do interruptor antigo sai.
 applyDesignV2Class();
 forgetDesignV2Key();
+
+// O tema (utils/uiTheme.js): o index.html já o pôs antes do CSS; aqui confirma-se (e o theme-color),
+// o do perfil manda quando o perfil chega, e outro separador que o mude muda este também.
+applyUiTheme(getStoredUiTheme(), { persist: false });
+syncUiThemeFromProfile(useAppStore);
+watchUiThemeStorage();
 
 // Marca `data-page-hidden` no <html> — o CSS pára os loops enquanto a
 // página está em segundo plano (ver globals.css).
