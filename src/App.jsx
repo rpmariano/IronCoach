@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { offerPlanGapOnOpen, offerPlanGapAfterLoad, logPlanGapFailure } from './utils/planGap';
+import { offerPlanGapAfterLoad } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
 import { bootPhase, bootExit, currentBootTrace, previousUnfinishedTrace, markTraceReported } from './utils/bootTrace';
@@ -721,6 +721,10 @@ export default function App() {
      na URL) — guardada aqui porque só se consome depois de loadInitialData
      trazer os dados frescos (perfil, planos, provas); ver consumeProactiveKey. */
   const proactiveKeyRef = useRef(null);
+  /* A oferta da falha de plano (utils/planGap.js) cede a vez a uma notificação tocada: a que ainda
+     está no URL (proactiveKeyRef) ou a que já foi passada ao Coach (proactiveKeyRequested). A mesma
+     regra no arranque com sessão e no login novo. */
+  const planGapSkip = () => !!proactiveKeyRef.current || !!useAppStore.getState().proactiveKeyRequested;
   // `navigate: false` quando os dados chegaram tarde e o atleta já foi para
   // outro lado: o assunto fica pedido ao Coach, mas não o arranca de onde está.
   const consumeProactiveKey = useCallback((key, { navigate = true } = {}) => {
@@ -1259,7 +1263,7 @@ export default function App() {
           } else {
             // A falha de plano antes da prova (utils/planGap.js): a oferta da semana seguinte, que
             // só chegava por notificação. Uma vez por chave; uma notificação tocada vai primeiro.
-            offerPlanGapOnOpen().catch(logPlanGapFailure);
+            offerPlanGapAfterLoad(null, { skip: planGapSkip });
           }
         });
       } else {
@@ -1287,9 +1291,7 @@ export default function App() {
        já guardada. O mesmo utilizador (TOKEN_REFRESHED, o SIGNED_IN do regresso) não chega aqui
        ('session-only'). Uma notificação tocada vai primeiro; o inFlight e a marca da chave evitam
        pedidos repetidos. */
-    const offerPlanGapAfterNewUser = (loading) => offerPlanGapAfterLoad(loading, {
-      skip: () => !!proactiveKeyRef.current || !!useAppStore.getState().proactiveKeyRequested,
-    });
+    const offerPlanGapAfterNewUser = (loading) => offerPlanGapAfterLoad(loading, { skip: planGapSkip });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
       if (isDemo) return;
       // A regra vive em utils/authEvents.js: com o mesmo utilizador cujos

@@ -53,6 +53,17 @@ describe('App — a oferta da falha de plano depois de um login novo', () => {
     vi.unstubAllGlobals();
   });
 
+  it('no arranque com sessão, a oferta passa pela mesma regra: com proactiveKeyRequested, cede a vez', async () => {
+    localStorage.setItem('sb-roxfzsiciizkevopgpnl-auth-token', JSON.stringify({ access_token: 'a', refresh_token: 'rt', expires_at: 9999999999, user: { id: 'u1' } }));
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' }, access_token: 'a' } }, error: null });
+    render(<App />);
+    await waitFor(() => expect(mocks.offer).toHaveBeenCalledTimes(1), { timeout: 5000 });
+    const [, { skip }] = mocks.offer.mock.calls[0];
+    expect(skip()).toBe(false);
+    useAppStore.setState({ proactiveKeyRequested: 'plan_resume:gap:r1:2026-12-04' });
+    expect(skip()).toBe(true);
+  });
+
   it('o SIGNED_IN de um login novo pede a oferta uma vez; o TOKEN_REFRESHED do mesmo utilizador não', async () => {
     mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
     render(<App />);
