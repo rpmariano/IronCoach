@@ -6,7 +6,7 @@
 // Uma falha a ler qualquer parte devolve null: sem a certeza, não se retoma.
 
 import { detectPlanResume, type PlanGap, type PlanResumeCandidate, type PlanResumeInput, parseStoredContinuation } from "./formulas/planResume.ts";
-import { detectPlanGap, PLAN_GAP_RECENT_PLAN_DAYS, planGapCandidate, type PlanGapInput } from "./formulas/planGap.ts";
+import { detectPlanGap, PLAN_GAP_RECENT_PLAN_DAYS, PLAN_GAP_REFUSED_DAYS, planGapCandidate, type PlanGapInput } from "./formulas/planGap.ts";
 
 const DAY_MS = 86400000;
 /** O plano que a mensagem propôs foi gravado no mesmo turno, pouco antes dela. */
@@ -79,21 +79,28 @@ export async function currentPlanResume(sb: any, userId: string, nowMs: number, 
 export async function fetchPlanGapInput(sb: any, userId: string, todayISO: string): Promise<PlanGapInput | null> {
   try {
     const recentFrom = addDays(todayISO, -PLAN_GAP_RECENT_PLAN_DAYS);
-    const [races, accepted, pending] = await Promise.all([
+    const refusedFrom = `${addDays(todayISO, -PLAN_GAP_REFUSED_DAYS)}T00:00:00Z`;
+    const [races, accepted, pending, refused] = await Promise.all([
       sb.from("race_events").select("id, name, date, status").eq("user_id", userId).eq("status", "agendada")
         .gt("date", todayISO).order("date", { ascending: true }).limit(20),
       // Os aceites que ainda contam: a acabar há pouco, ou ainda em vigor (os da prova vão até ela).
       sb.from("coach_plans").select("race_id, period_end, coach_plan_items(planned_date, kind, status, training_type)")
         .eq("user_id", userId).eq("status", "aceite").gte("period_end", recentFrom),
       sb.from("coach_plans").select("id, coach_plan_items(kind)").eq("user_id", userId).eq("status", "proposto"),
+      // O «não» recente dele: uma proposta de treino recusada nos últimos dias.
+      sb.from("coach_plans").select("id, created_at, coach_plan_items(kind)").eq("user_id", userId).eq("status", "recusado")
+        .gte("created_at", refusedFrom),
     ]);
-    for (const r of [races, accepted, pending]) if (r?.error) throw r.error;
+    for (const r of [races, accepted, pending, refused]) if (r?.error) throw r.error;
+    const withTraining = (rows: unknown) => ((rows ?? []) as { coach_plan_items?: { kind?: string }[] }[])
+      .filter((p) => (p.coach_plan_items || []).some((i) => i?.kind === "corrida" || i?.kind === "ginasio")).length;
     return {
       races: races.data ?? [],
       // deno-lint-ignore no-explicit-any
       acceptedPlans: ((accepted.data ?? []) as any[]).map((p) => ({ race_id: p.race_id ?? null, period_end: p.period_end ?? null, items: p.coach_plan_items || [] })),
-      pendingTrainingPlans: ((pending.data ?? []) as { coach_plan_items?: { kind?: string }[] }[])
-        .filter((p) => (p.coach_plan_items || []).some((i) => i?.kind === "corrida" || i?.kind === "ginasio")).length,
+      pendingTrainingPlans: withTraining(pending.data),
+      // Qualquer proposta recusada conta (uma proposta de plano sem itens lidos também é um «não»).
+      recentlyRefusedTrainingPlans: (refused.data ?? []).length,
     };
   } catch (e) {
     console.warn("falha de plano: dados não lidos:", e instanceof Error ? e.message : (e as { message?: string })?.message ?? e);

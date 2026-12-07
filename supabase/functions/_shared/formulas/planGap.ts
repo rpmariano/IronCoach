@@ -49,7 +49,12 @@ export type PlanGapInput = {
   acceptedPlans: PlanGapPlan[];
   /** Propostas de treino pendentes (status proposto, com corrida/ginásio). */
   pendingTrainingPlans: number;
+  /** Propostas de treino recusadas há menos de PLAN_GAP_REFUSED_DAYS dias: o
+   *  «não» dele vale — não se volta logo a oferecer. */
+  recentlyRefusedTrainingPlans?: number;
 };
+/** Depois de uma proposta de treino recusada, a oferta espera isto. */
+export const PLAN_GAP_REFUSED_DAYS = 3;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -60,7 +65,7 @@ export const isPlanGapKey = (key: string | null | undefined): boolean => (key ||
 
 /** A falha de plano antes da prova, ou null. Ver o topo do ficheiro. */
 export function detectPlanGap(input: PlanGapInput, todayISO: string): PlanGap | null {
-  if (input.pendingTrainingPlans > 0) return null;
+  if (input.pendingTrainingPlans > 0 || (input.recentlyRefusedTrainingPlans ?? 0) > 0) return null;
   const minRace = addDays(todayISO, PLAN_GAP_MIN_RACE_DAYS);
   const races = (input.races || [])
     .filter((r) => r?.id && typeof r.date === "string" && ISO_DATE_RE.test(r.date) && r.date >= minRace && (r.status ?? "agendada") === "agendada")
