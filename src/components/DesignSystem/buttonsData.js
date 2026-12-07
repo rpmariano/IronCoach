@@ -6,20 +6,9 @@ export const buttonsData = [
       "\\components\\Admin\\Admin.jsx",
       "\\components\\Body\\BodyDashboard.jsx",
       "\\components\\Nutrition\\MealRegistration.jsx",
-      "\\components\\Perfil\\Perfil.jsx",
-      "\\components\\Run\\RunCalendar.jsx"
+      "\\components\\Perfil\\Perfil.jsx"
     ],
     "sampleText": "setActiveTab(t.key)}\n            className={`shrink-0 flex items-center gap-1.5 border border-[var(--border-glass-strong)] rounded-xl py-2 px-3 text-xs font-semibold transition ${\n              activeTab === t.key ? 'bg-[var(--accent)] shadow-md' : 'text-[var(--text-3)] hover:text-[var(--text-2)] bg-[var(--surface-glass)]'\n            }`}\n            style={activeTab === t.key ? { color: '#fff' } : undefined}\n          >\n             {t.label}"
-  },
-  {
-    "className": "tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] transition",
-    "count": 6,
-    "files": [
-      "\\components\\Body\\BodyCalendar.jsx",
-      "\\components\\Gym\\GymCalendar.jsx",
-      "\\components\\Nutrition\\NutritionCalendar.jsx"
-    ],
-    "sampleText": "setCurrentDate(subMonths(currentDate, 1))} className=\"tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] transition\">"
   },
   {
     "className": "tap-44 text-[var(--text-3)] hover:text-[var(--text-3)] shrink-0",
@@ -119,24 +108,6 @@ export const buttonsData = [
     "sampleText": "setLeavePrompt(null)} disabled={isSaving} type=\"button\"\r\n            className=\"w-full py-3 rounded-xl font-semibold text-xs text-[var(--text-3)] hover:text-[var(--text-2)] transition disabled:opacity-60\">\r\n            Cancelar"
   },
   {
-    "className": "w-full bg-[var(--accent)] text-neutral-950 font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg",
-    "count": 2,
-    "files": [
-      "\\components\\Body\\BodyCalendar.jsx",
-      "\\components\\Nutrition\\NutritionCalendar.jsx"
-    ],
-    "sampleText": "setOpenCreationMode('assessment')}\r\n        className=\"w-full bg-[var(--accent)] text-neutral-950 font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg\"\r\n      >\r\n         Nova Avaliação"
-  },
-  {
-    "className": "mb-1",
-    "count": 2,
-    "files": [
-      "\\components\\Body\\BodyCalendar.jsx",
-      "\\components\\Gym\\GymCalendar.jsx"
-    ],
-    "sampleText": "setSelectedDate(date)}\r\n                  className={`relative flex flex-col items-center justify-center w-10 h-10 rounded-xl text-xs transition ${\r\n                    isSelected ? 'bg-[var(--bg-sheet)] shadow-md' : 'text-[var(--text-3)] hover:bg-[var(--surface-glass)]'\r\n                  }`}\r\n                  style={isSelected ? { color: '#0f172a' } : undefined}\r\n                >\r\n                  {format(date, 'd')}"
-  },
-  {
     "className": "w-9 h-9 flex items-center justify-center rounded-full border border-white/60 bg-[var(--surface-glass)] text-[var(--text-3)] hover:text-[var(--text-1)] hover:bg-[var(--surface-faint)] transition shadow-sm",
     "count": 2,
     "files": [
@@ -168,22 +139,6 @@ export const buttonsData = [
       "\\components\\GraphicsLibrary\\ExerciseCard.jsx"
     ],
     "sampleText": "Ação / Ícone"
-  },
-  {
-    "className": "hydro-bell-item",
-    "count": 2,
-    "files": [
-      "\\components\\GraphicsLibrary\\HydrationOptionA.jsx"
-    ],
-    "sampleText": "handleSnooze(e, 'next')}>\r\n              Ocultar próximo alarme"
-  },
-  {
-    "className": "hydro-nrc-btn",
-    "count": 2,
-    "files": [
-      "\\components\\GraphicsLibrary\\HydrationOptionA.jsx"
-    ],
-    "sampleText": "handleAddWater(e, 200)}>+ 200 ml"
   },
   {
     "className": "hydro-b-btn",
@@ -243,14 +198,6 @@ export const buttonsData = [
     "sampleText": "handleRemoveManualItem(item.key)}\r\n                      className=\"tap-44 text-[var(--text-3)] hover:text-[var(--danger)] shrink-0\"\r\n                      aria-label={`Remover ${item.name}`}\r\n                    >"
   },
   {
-    "className": "tap-h-44 px-3 rounded-xl text-[11px] font-semibold text-[var(--text-3)] border border-[var(--border-glass)] flex items-center justify-center gap-1.5 disabled:opacity-50 transition active:scale-95",
-    "count": 2,
-    "files": [
-      "\\components\\Nutrition\\WaterTracker.jsx"
-    ],
-    "sampleText": "snoozeReminder('next')} disabled={isUpdating} type=\"button\"\r\n                  className=\"tap-h-44 px-3 rounded-xl text-[11px] font-semibold text-[var(--text-3)] border border-[var(--border-glass)] flex items-center justify-center gap-1.5 disabled:opacity-50 transition active:scale-95\">\r\n                   Adiar próximo"
-  },
-  {
     "className": "w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-xs bg-[var(--accent)] shadow-lg active:scale-95 transition disabled:opacity-60",
     "count": 2,
     "files": [
@@ -272,18 +219,9 @@ export const buttonsData = [
     "className": "w-full text-neutral-950 font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg",
     "count": 2,
     "files": [
-      "\\components\\Run\\RunAgenda.jsx",
-      "\\components\\Run\\RunCalendar.jsx"
+      "\\components\\Run\\RunAgenda.jsx"
     ],
     "sampleText": "handleOpenForm(null)}\r\n          className=\"w-full text-neutral-950 font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg\"\r\n          style={{ background: 'var(--accent)' }}\r\n        >\r\n          \r\n          Nova Prova"
-  },
-  {
-    "className": "tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-2)]",
-    "count": 2,
-    "files": [
-      "\\components\\Run\\RunCalendar.jsx"
-    ],
-    "sampleText": "changeMonth(-1)} className=\"tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-2)]\">"
   },
   {
     "className": "text-[11px] text-[var(--danger)] underline",
@@ -542,14 +480,6 @@ export const buttonsData = [
     "sampleText": "Eliminar treino"
   },
   {
-    "className": "hydro-bell-btn",
-    "count": 1,
-    "files": [
-      "\\components\\GraphicsLibrary\\HydrationOptionA.jsx"
-    ],
-    "sampleText": "{isMutedToday ?  : }"
-  },
-  {
     "className": "btn-premium btn-p-gradient",
     "count": 1,
     "files": [
@@ -622,14 +552,6 @@ export const buttonsData = [
     "sampleText": "Eliminar treino"
   },
   {
-    "className": "w-full bg-[var(--mod-ginasio-to)] font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg",
-    "count": 1,
-    "files": [
-      "\\components\\Gym\\GymCalendar.jsx"
-    ],
-    "sampleText": "setOpenCreationMode('workout')}\r\n        className=\"w-full bg-[var(--mod-ginasio-to)] font-bold text-sm rounded-2xl py-3.5 flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-lg\"\r\n        style={{ color: '#fff' }}\r\n      >\r\n         Novo Treino"
-  },
-  {
     "className": "range-chip flex-1 ${gymRange === r.k ? 'active' : '",
     "count": 1,
     "files": [
@@ -692,38 +614,6 @@ export const buttonsData = [
       "\\components\\Gym\\GymRegistration.jsx"
     ],
     "sampleText": "addSet(ex.key)}\r\n                            type=\"button\"\r\n                            className=\"text-[11px] font-semibold\"\r\n                            style={{ color: 'var(--mod-ginasio-to)' }}\r\n                          >\r\n                             Série"
-  },
-  {
-    "className": "cds-refresh",
-    "count": 1,
-    "files": [
-      "\\components\\Home\\CoachDailySummaryCard.jsx"
-    ],
-    "sampleText": "Ação / Ícone"
-  },
-  {
-    "className": "w-7 h-7 bg-[var(--surface-faint)] rounded-full flex items-center justify-center shadow-sm text-[var(--text-3)] hover:text-[var(--coach)] disabled:opacity-30 transition",
-    "count": 1,
-    "files": [
-      "\\components\\Home\\CoachDailySummaryCard.jsx"
-    ],
-    "sampleText": "scrollTo(Math.max(0, index - 1))}\r\n              disabled={index === 0}\r\n              aria-label=\"Mensagem anterior\"\r\n              className=\"w-7 h-7 bg-[var(--surface-faint)] rounded-full flex items-center justify-center shadow-sm text-[var(--text-3)] hover:text-[var(--coach)] disabled:opacity-30 transition\"\r\n            >"
-  },
-  {
-    "className": "w-7 h-7 bg-[var(--surface-faint)] rounded-full flex items-center justify-center shadow-sm text-[var(--coach)] disabled:opacity-30 transition",
-    "count": 1,
-    "files": [
-      "\\components\\Home\\CoachDailySummaryCard.jsx"
-    ],
-    "sampleText": "scrollTo(Math.min(messages.length - 1, index + 1))}\r\n              disabled={index === messages.length - 1}\r\n              aria-label=\"Próxima mensagem\"\r\n              className=\"w-7 h-7 bg-[var(--surface-faint)] rounded-full flex items-center justify-center shadow-sm text-[var(--coach)] disabled:opacity-30 transition\"\r\n            >"
-  },
-  {
-    "className": "cds-refresh shrink-0",
-    "count": 1,
-    "files": [
-      "\\components\\Home\\CoachDailySummaryCard.jsx"
-    ],
-    "sampleText": "Ação / Ícone"
   },
   {
     "className": "w-full text-left rounded-2xl p-3.5 active:scale-[0.98] transition",
@@ -830,14 +720,6 @@ export const buttonsData = [
     "sampleText": "Adicionar alimento"
   },
   {
-    "className": "leading-none",
-    "count": 1,
-    "files": [
-      "\\components\\Nutrition\\NutritionCalendar.jsx"
-    ],
-    "sampleText": "setSelectedDate(date)}\r\n                  className={`relative flex flex-col items-center justify-center w-10 h-10 rounded-xl text-xs transition ${\r\n                    isSelected ? 'bg-[var(--bg-sheet)] shadow-md' :\r\n                    'text-[var(--text-3)] hover:bg-[var(--surface-glass)]'\r\n                  }`}\r\n                  style={isSelected ? { color: '#0f172a' } : undefined}\r\n                >\r\n                  {format(date, 'd')}\r\n                  {/* Altura fixa para os dias sem ponto de água não saltarem. */}\r\n                  \r\n                    \r\n                    {waterMet && }"
-  },
-  {
     "className": "range-chip flex-1 ${activeRange === r ? 'active' : '",
     "count": 1,
     "files": [
@@ -860,30 +742,6 @@ export const buttonsData = [
       "\\components\\Nutrition\\NutritionDashboard.jsx"
     ],
     "sampleText": "setMicrosExpanded(!microsExpanded)}\r\n          className=\"w-full flex items-center justify-between p-4 text-left hover:bg-[var(--surface-soft)] transition\"\r\n        >\r\n          \r\n            \r\n            Micronutrientes · {activeRange === 'hoje' ? 'Hoje' : activeRange === 'semana' ? 'Semana' : 'Mês'}\r\n          \r\n          {microsExpanded ?  : }"
-  },
-  {
-    "className": "card flex flex-col items-center justify-center rounded-2xl py-4 active:scale-95 transition disabled:opacity-50 border border-transparent hover:border-[var(--tint-run-bd)]",
-    "count": 1,
-    "files": [
-      "\\components\\Nutrition\\WaterTracker.jsx"
-    ],
-    "sampleText": "addWater(preset)}\r\n            disabled={isUpdating}\r\n            className=\"card flex flex-col items-center justify-center rounded-2xl py-4 active:scale-95 transition disabled:opacity-50 border border-transparent hover:border-[var(--tint-run-bd)]\"\r\n          >\r\n            \r\n            {preset} ml"
-  },
-  {
-    "className": "tap-44 -mr-2 flex items-center justify-center text-[var(--text-3)] active:text-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50 transition",
-    "count": 1,
-    "files": [
-      "\\components\\Nutrition\\WaterTracker.jsx"
-    ],
-    "sampleText": "removeWater(w.id)}\r\n                    disabled={isUpdating}\r\n                    aria-label={`Remover registo de ${w.amount_ml} ml`}\r\n                    className=\"tap-44 -mr-2 flex items-center justify-center text-[var(--text-3)] active:text-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50 transition\"\r\n                  >"
-  },
-  {
-    "className": "tap-h-44 px-3 rounded-xl text-[11px] font-bold shrink-0 disabled:opacity-50 transition active:scale-95",
-    "count": 1,
-    "files": [
-      "\\components\\Nutrition\\WaterTracker.jsx"
-    ],
-    "sampleText": "Reativar"
   },
   {
     "className": "animate-spin",
