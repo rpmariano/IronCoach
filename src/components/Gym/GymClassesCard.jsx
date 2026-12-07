@@ -9,7 +9,7 @@ import '../../styles/v2-evo-ginasio.css';
  * Aulas & Modalidades (Ginásio da Evolução, 2026-10-04). A contagem de aulas
  * vive UMA vez, na linha do resumo do período (com "/semana"); aqui só o que
  * ela não diz: o tempo e o esforço, cada um com o seu denominador (R3):
- *  - G7: "Tempo total" é "—" quando nenhuma aula tem duração (a duração é
+ *  - G7: "Tempo total" é «Sem dados» quando nenhuma aula tem duração (a duração é
  *    opcional) e "em N de M aulas" quando só algumas têm — nunca "0 min";
  *  - G6: o RPE por modalidade (antes lia campos que não existem);
  *  - R6: "RPE 7,5 · média de N de M aulas" só a partir de 3 aulas com RPE —
@@ -19,9 +19,12 @@ import '../../styles/v2-evo-ginasio.css';
  * dois números grandes (.v2-num) e as modalidades em linhas separadas pela régua, sem caixas dentro.
  */
 
+// O valor em falta diz-se em texto (sem travessões na UI do v2).
+export const NO_DATA = 'Sem dados';
+
 export function formatDurationMinutes(seconds) {
-  // Sem duração não é "0 min" (G7, 2026-10-04): é dado em falta.
-  if (!seconds) return '—';
+  // Sem duração não é "0 min" (G7, 2026-10-04): é dado em falta. Em texto, sem travessão (v2).
+  if (!seconds) return NO_DATA;
   const mins = Math.round(seconds / 60);
   if (mins >= 60) {
     const h = Math.floor(mins / 60);
@@ -31,10 +34,10 @@ export function formatDurationMinutes(seconds) {
   return `${mins} min`;
 }
 
-/* G7: o total só soma as aulas que têm duração. Nenhuma → "—"; só parte → o
+/* G7: o total só soma as aulas que têm duração. Nenhuma → «Sem dados»; só parte → o
    total com a nota "em N de M aulas", para não se ler como o tempo todo. */
 export function classTimeSummary(totalSeconds, withDuration, totalClasses) {
-  if (!(withDuration > 0)) return { value: '—', note: null };
+  if (!(withDuration > 0)) return { value: NO_DATA, note: null };
   return {
     value: formatDurationMinutes(totalSeconds),
     note: withDuration < totalClasses ? `em ${withDuration} de ${totalClasses} aulas` : null,
@@ -47,9 +50,9 @@ export function classRpeSummary(avgRpe, rpeCount, totalClasses) {
     return { value: `${String(avgRpe).replace('.', ',')} / 10`, note: `média de ${rpeCount} de ${totalClasses} aulas` };
   }
   if (rpeCount > 0) {
-    return { value: '—', note: `só ${rpeCount} ${plural(rpeCount, 'aula com RPE', 'aulas com RPE')}, poucas para média` };
+    return { value: NO_DATA, note: `só ${rpeCount} ${plural(rpeCount, 'aula com RPE', 'aulas com RPE')}, poucas para média` };
   }
-  return { value: '—', note: 'sem RPE registado' };
+  return { value: NO_DATA, note: 'sem RPE registado' };
 }
 
 export default function GymClassesCard({ classes }) {

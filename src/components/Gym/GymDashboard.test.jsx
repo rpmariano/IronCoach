@@ -297,10 +297,11 @@ describe('Aulas e modalidades (G6, G7)', () => {
     expect(within(screen.getByTestId('aulas')).getByText('sem RPE registado')).toBeInTheDocument();
   });
 
-  it('G7: sem nenhuma duração registada, o tempo total é "—" e não "0 min"', () => {
+  it('G7: sem nenhuma duração registada, o tempo total é «Sem dados» e não "0 min"', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08'), aula('2026-09-09')] });
     expect(screen.queryByText('0 min')).not.toBeInTheDocument();
-    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('—');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('Sem dados');
+    expect(screen.getByTestId('aulas')).not.toHaveTextContent(/[—–]/);
   });
 
   it('G7: com duração só em parte das aulas, avisa "em N de M aulas"', () => {

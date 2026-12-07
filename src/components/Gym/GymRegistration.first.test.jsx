@@ -87,6 +87,7 @@ describe('#121 — enquanto a consulta corre, o rascunho não volta', () => {
     let resolver;
     mocks.count.mockReturnValue(new Promise((r) => { resolver = r; }));
     render(<GymRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
     fireEvent.change(screen.getByPlaceholderText('Nome do treino'), { target: { value: 'Pernas' } });
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 't.jpg', { type: 'image/jpeg' })] } });

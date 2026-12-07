@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
@@ -55,6 +55,17 @@ vi.mock('../../lib/image', () => ({
 }));
 
 const PROFILE = { id: 'user-1' };
+
+/* #120: um treino novo começa só pelos prints (o passo do print). Estes testes são do formulário
+   inteiro: abrem-no logo com «Preencher à mão» (quando o botão está lá; com um rascunho, a editar
+   ou com o plano, o formulário já vem aberto). Os testes do passo do print estão em
+   GymRegistration.v2.test.jsx. */
+const render = (...args) => {
+  const r = rtlRender(...args);
+  const manual = screen.queryByRole('button', { name: 'Preencher à mão' });
+  if (manual) fireEvent.click(manual);
+  return r;
+};
 
 /* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
@@ -479,7 +490,7 @@ describe('GymRegistration — editar sessão existente', () => {
   it('pré-preenche os campos, sem seletor Foto/Manual, e mostra os exercícios agrupados', () => {
     render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
 
-    expect(screen.getByText('Editar Treino')).toBeInTheDocument();
+    expect(screen.getByText('Editar treino')).toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('Peito e Tríceps')).toBeInTheDocument();
     expect(screen.getByDisplayValue('50:00')).toBeInTheDocument();
@@ -1414,14 +1425,14 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     expect(screen.getByText(/Escolheste 7/)).toBeInTheDocument();
   });
 
-  /* #120 (2026-11-10, o Rui: «As fotos têm de estar antes do ponto 3»): os prints continuam depois
-     dos exercícios (#98), mas passam a ser o passo 3 — antes de «Como correu». */
-  it('#120: os prints são o passo 3, entre os exercícios e «Como correu»', () => {
+  /* #120: a criar, os prints são o passo 1 (à cabeça, como na Nova corrida); depois «Que treino
+     foi», os exercícios e «Como correu» (passo 4). */
+  it('#120: os prints são o passo 1, antes de «Que treino foi»', () => {
     render(<GymRegistration onClose={onClose} />);
     const titulos = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
-    expect(titulos).toEqual(['Que treino foi', 'Exercícios', 'Prints da sessão', 'Como correu']);
+    expect(titulos).toEqual(['Prints da sessão', 'Que treino foi', 'Exercícios', 'Como correu']);
     const passo = (titulo) => screen.getByRole('heading', { level: 3, name: titulo }).parentElement.textContent;
-    expect(passo('Prints da sessão')).toMatch(/^3/);
+    expect(passo('Prints da sessão')).toMatch(/^1/);
     expect(passo('Como correu')).toMatch(/^4/);
   });
 });

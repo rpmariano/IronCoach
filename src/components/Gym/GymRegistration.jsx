@@ -13,7 +13,6 @@ import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { isFirstInHistory } from '../../utils/firstRecordHistory';
 import { clearGymViewState } from '../../utils/gymViewState';
-import Chip from '../shared/Chip';
 import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
@@ -34,7 +33,10 @@ import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } fro
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
-import { useDesignV2 } from '../../utils/designV2';
+import '../../styles/v2-components.css';
+import '../../styles/v2-partilhadas.css';
+import '../../styles/v2-registo.css';
+import '../../styles/v2-registo-ginasio.css';
 
 const GYM_KINDS = [
   { key: 'forca', label: 'Força', icon: Dumbbell },
@@ -165,9 +167,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   useEffect(() => { useAppStore.getState().loadExerciseLocker?.(); }, []);
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
-  const v2 = useDesignV2();
-  // #120 (v2): «Preencher à mão» abre o formulário inteiro sem passar pelos prints.
-  const [manualOpenV2, setManualOpenV2] = useState(false);
+  // #120: «Preencher à mão» abre o formulário inteiro sem passar pelos prints.
+  const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
 
@@ -469,7 +470,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     setIsFormDirty(true);
   };
   // "Treino livre": campos vazios; ao gravar, o treino do dia risca-se na mesma, como automático.
-  const handleFreeWorkout = () => { setPlanChoice({ id: null, mode: 'livre' }); setManualOpenV2(true); };
+  const handleFreeWorkout = () => { setPlanChoice({ id: null, mode: 'livre' }); setManualOpen(true); };
 
   // Os exercícios do plano do dia, para a Carol casar os nomes (e o objetivo).
   const planBlocks = chosenPlanItem?.prescription?.blocks || [];
@@ -822,11 +823,11 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     doAnalyze();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveAfterMark]);
-  /* #120 (v2, a criar): o registo começa pelo print, como a Nova corrida. Antes de haver alguma coisa
+  /* #120 (a criar): o registo começa pelo print, como a Nova corrida. Antes de haver alguma coisa
      no formulário (rascunho, plano, leitura) só se vê o passo dos prints, com «Ler os prints e
      preencher» e, por baixo, «Preencher à mão». A leitura, o plano e o rascunho abrem o resto. */
-  const shotStageV2 = v2 && !isEditing && !manualOpenV2 && !isFormDirty && reviewedPhotos == null;
-  const primaryAction = shotStageV2 && !photos.length ? (
+  const shotStage = !isEditing && !manualOpen && !isFormDirty && reviewedPhotos == null;
+  const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Analisar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
   ) : isEditing ? (
     <CoachAnalyzeButton
@@ -872,29 +873,27 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // Os diálogos das séries do plano ficam por cima, como antes.
   const unfinishedDialog = confirmUnfinished ? (
     <>
-      <div className="fixed inset-0 z-40 bg-[var(--bg-scrim)]" onClick={closeUnfinishedDialog} aria-hidden="true" />
+      <div className="v2-sh-scrim fixed inset-0 z-40" onClick={closeUnfinishedDialog} aria-hidden="true" />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="gr-unfinished-title"
         aria-describedby="gr-unfinished-desc"
         data-testid="gr-unfinished-dialog"
-        className="fixed inset-x-0 bottom-0 z-50 p-4 pb-[calc(env(safe-area-inset-bottom)+16px)] rounded-t-2xl border-t border-[var(--border-glass)] bg-[var(--bg-sheet)] shadow-2xl"
+        className="v2-sh-sheet v2-rgym-sheet fixed inset-x-0 bottom-0 z-50"
       >
-        <p id="gr-unfinished-title" className="text-sm font-bold text-[var(--text-1)] mb-1">
+        <p id="gr-unfinished-title" className="v2-rgym-sheet-t">
           {unfinishedExercises.length === 1 ? 'Tens um exercício por terminar' : `Tens ${unfinishedExercises.length} exercícios por terminar`}
         </p>
-        <p id="gr-unfinished-desc" className="text-[12px] text-[var(--text-2)] mb-3 break-words">
+        <p id="gr-unfinished-desc" className="v2-rgym-sheet-d">
           {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres gravar o treino assim?
         </p>
-        <div className="flex flex-col gap-2">
+        <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={() => { setConfirmUnfinished(false); doAnalyze(); }}
-            className="min-h-[44px] rounded-xl text-[13px] font-bold"
-            style={{ background: 'var(--mod-ginasio-to)', color: 'var(--gym-ink)' }}>
+            className="v2-btn v2-rgym-go">
             Gravar assim
           </button>
-          <button type="button" onClick={closeUnfinishedDialog}
-            className="min-h-[44px] rounded-xl text-[13px] font-bold border border-[var(--border-glass-strong)] text-[var(--text-1)]">
+          <button type="button" onClick={closeUnfinishedDialog} className="v2-btn is-quiet">
             Cancelar e continuar o treino
           </button>
         </div>
@@ -904,42 +903,34 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
 
   const planSetsDialog = confirmPlanSets ? (
     <>
-      {confirmPlanSets && (
-        <div className="fixed inset-0 z-40 bg-[var(--bg-scrim)]" onClick={closePlanSetsDialog} aria-hidden="true" />
-      )}
-      {confirmPlanSets && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="gr-plan-sets-title"
-          aria-describedby="gr-plan-sets-desc"
-          className="fixed inset-x-0 bottom-0 z-50 p-4 pb-[calc(env(safe-area-inset-bottom)+16px)] rounded-t-2xl border-t border-[var(--border-glass)] bg-[var(--bg-sheet)] shadow-2xl"
-        >
-          <p id="gr-plan-sets-title" className="text-sm font-bold text-[var(--text-1)] mb-1">Há séries do plano por confirmar</p>
-          <p id="gr-plan-sets-desc" className="text-[12px] text-[var(--text-2)] mb-3">
-            Fizeste-as como estavam no plano? As que ficarem por confirmar não contam como feitas.
-          </p>
-          <div className="flex flex-col gap-2">
-            <button type="button" autoFocus onClick={markAllAndSave}
-              className="min-h-[44px] rounded-xl text-[13px] font-bold"
-              style={{ background: 'var(--mod-ginasio-to)', color: 'var(--bg-app)' }}>
-              Marcar todas como feitas e gravar
-            </button>
-            <button type="button" onClick={() => { setConfirmPlanSets(false); doAnalyze(); }}
-              className="min-h-[44px] rounded-xl text-[13px] font-bold border border-[var(--border-glass-strong)] text-[var(--text-1)]">
-              Gravar só as confirmadas
-            </button>
-            <button type="button" onClick={closePlanSetsDialog}
-              className="min-h-[44px] rounded-xl text-[13px] font-semibold text-[var(--text-3)]">
-              Voltar
-            </button>
-          </div>
+      <div className="v2-sh-scrim fixed inset-0 z-40" onClick={closePlanSetsDialog} aria-hidden="true" />
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="gr-plan-sets-title"
+        aria-describedby="gr-plan-sets-desc"
+        className="v2-sh-sheet v2-rgym-sheet fixed inset-x-0 bottom-0 z-50"
+      >
+        <p id="gr-plan-sets-title" className="v2-rgym-sheet-t">Há séries do plano por confirmar</p>
+        <p id="gr-plan-sets-desc" className="v2-rgym-sheet-d">
+          Fizeste-as como estavam no plano? As que ficarem por confirmar não contam como feitas.
+        </p>
+        <div className="v2-rgym-acts">
+          <button type="button" autoFocus onClick={markAllAndSave} className="v2-btn v2-rgym-go">
+            Marcar todas como feitas e gravar
+          </button>
+          <button type="button" onClick={() => { setConfirmPlanSets(false); doAnalyze(); }} className="v2-btn is-quiet">
+            Gravar só as confirmadas
+          </button>
+          <button type="button" onClick={closePlanSetsDialog} className="v2-act v2-rgym-back">
+            Voltar
+          </button>
         </div>
-      )}
+      </div>
     </>
   ) : null;
 
-  /* O banner do plano do dia: dentro de «Que treino foi», ou (v2, no passo do print) por baixo. */
+  /* O banner do plano do dia: dentro de «Que treino foi», ou (no passo do print) por baixo. */
   const planBanner = pendingPlanItems.length > 0 ? (
     <PlanPrefillBanner
       items={pendingPlanItems}
@@ -954,11 +945,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     />
   ) : null;
 
-  /* #120: no v1, os prints vêm a seguir aos exercícios (passo 3); no v2, a criar, à cabeça (passo 1),
-     com o «Ler os prints e preencher» grande. Escondidos a editar (editar é pelos campos). */
-  const printsFirstV2 = v2 && !isEditing;
+  /* #120: a criar, os prints vêm à cabeça (passo 1), como na Nova corrida, com o «Ler os prints e
+     preencher» grande. Escondidos a editar: editar é sempre pelos campos, sem foto nova (o mesmo
+     padrão da Corrida e da Refeição). #106: com prints, o primeiro passo é «Ler os prints e
+     preencher» (desfaz o bug #72); o «Analisar treino» só vem depois da leitura. */
   const printsSection = (
-    <RegistrationSection step={printsFirstV2 ? 1 : 3} title="Prints da sessão" optional done={photos.length > 0} className="[&>*]:mb-0!">
+    <RegistrationSection step={1} title="Prints da sessão" optional done={photos.length > 0} className="[&>*]:mb-0!">
       <PhotoReadSection
         photos={photos}
         maxPhotos={MAX_PHOTOS}
@@ -972,12 +964,14 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
     </RegistrationSection>
   );
+  // A editar não há o passo dos prints: os outros contam a partir de 1.
+  const stepOf = (n) => (isEditing ? n - 1 : n);
 
   return (
     <RegistrationShell
-      accent="var(--mod-ginasio-to)"
+      accent="var(--gym)"
       icon={Dumbbell}
-      title={isEditing ? 'Editar Treino' : 'Novo Treino'}
+      title={isEditing ? 'Editar treino' : 'Novo treino'}
       exit={exit}
       status={status}
       busy={showAnalysis || reading}
@@ -987,70 +981,62 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       primaryAction={primaryAction}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
-      {/* #120 (v2): os prints à cabeça, como na Nova corrida. */}
-      {printsFirstV2 && printsSection}
-      {shotStageV2 && (
-        <div className="flex flex-col items-center gap-2 -mt-1 mb-2">
-          <button type="button" data-testid="gym-reg-manual" onClick={() => setManualOpenV2(true)}
-            className="min-h-[44px] px-3 text-[14px] font-bold underline underline-offset-4 text-[var(--text-1)]">
-            Preencher à mão
-          </button>
-        </div>
+      <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">
+      {/* #120: os prints à cabeça, como na Nova corrida. */}
+      {!isEditing && printsSection}
+      {shotStage && (
+        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => setManualOpen(true)}>
+          Preencher à mão
+        </button>
       )}
-      {shotStageV2 && planBanner}
-      {!shotStageV2 && (<>
-      {/* Um cartão por passo (RegistrationSection): o espaço entre campos é o
-          `gap` da secção — os `mb-*` dos filhos diretos deixam de contar. */}
+      {shotStage && planBanner}
+      {!shotStage && (<>
+      {/* Um painel por passo (RegistrationSection): o espaço entre campos é o `gap` da secção. */}
       <RegistrationSection
-        step={printsFirstV2 ? 2 : 1}
+        step={stepOf(2)}
         title="Que treino foi"
         done={categories.length > 0 || classTypes.length > 0 || !!name.trim()}
         className="[&>*]:mb-0!"
       >
         <div>
-          <label className="text-[11px] text-[var(--text-3)] mb-1.5 block">Tipo de sessão</label>
-          <div className="flex gap-1.5">
+          <p id="gr-tipo-sessao-t" className="v2-rgym-lbl">Tipo de sessão</p>
+          <div role="group" aria-labelledby="gr-tipo-sessao-t" className="v2-rgym-kind" data-testid="gr-kind">
             {GYM_KINDS.map(k => {
               const Icon = k.icon;
-              const isActive = kind === k.key;
               return (
-                <Chip
+                <button
                   key={k.key}
-                  active={isActive}
-                  variant="gym"
-                  rounded="xl"
-                  onClick={() => { handleKindChange(k.key); setIsFormDirty(true); }}
-                  className="flex-1 py-2.5 gap-1.5"
                   type="button"
+                  aria-pressed={kind === k.key}
+                  onClick={() => { handleKindChange(k.key); setIsFormDirty(true); }}
                 >
-                  <Icon size={14} /> {k.label}
-                </Chip>
+                  <Icon size={16} aria-hidden="true" /> {k.label}
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Data · Hora — a hora ao lado da data, opcional. É ela que deixa a
-            Carol ver um treino às 22:30 a cortar o sono
-            (specs/plano-de-prova.md, "A véspera e a hora"). O rótulo passou
-            para cima de cada campo: com dois controlos na grelha já não há
-            onde pôr o texto ao lado. */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* Data e hora: a hora ao lado da data, opcional. É ela que deixa a Carol ver um treino às
+            22:30 a cortar o sono (specs/plano-de-prova.md, «A véspera e a hora»). */}
+        <div className="v2-rgym-grid">
           <div className="min-w-0">
-            <label htmlFor="gr-data-do-treino" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Data do treino</label>
+            <label htmlFor="gr-data-do-treino" className="v2-rgym-lbl">Data do treino</label>
             <FieldInput id="gr-data-do-treino"
               type="date"
               aria-label="Data do treino"
+              className="v2-rgym-field"
               value={date}
               max={todayISO()}
               onChange={e => handleDateChange(e.target.value)}
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="gr-hora-do-treino" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Hora</label>
+            <label htmlFor="gr-hora-do-treino" className="v2-rgym-lbl">Hora (opcional)</label>
             <FieldInput id="gr-hora-do-treino"
               type="time"
               aria-label="Hora do treino"
+              className="v2-rgym-field"
               value={startTime}
               onChange={e => { setStartTime(e.target.value); setIsFormDirty(true); }}
             />
@@ -1060,12 +1046,13 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         {planBanner}
 
         <div>
-          <label htmlFor="gr-nome-da-sessao-opcional-ex" className="text-[11px] text-[var(--text-3)] mb-1.5 block">
-            Nome da sessão (opcional), ex.: "{kind === 'aula' ? 'Aula de HIIT' : 'Peito e Tríceps'}"
+          <label htmlFor="gr-nome-da-sessao-opcional-ex" className="v2-rgym-lbl">
+            Nome da sessão (opcional), por exemplo «{kind === 'aula' ? 'Aula de HIIT' : 'Peito e tríceps'}»
           </label>
           <FieldInput id="gr-nome-da-sessao-opcional-ex"
             type="text"
             maxLength={80}
+            className="v2-rgym-field"
             value={name}
             onChange={e => { setName(e.target.value); setIsFormDirty(true); }}
             placeholder="Nome do treino"
@@ -1091,7 +1078,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         />
       </RegistrationSection>
 
-      <RegistrationSection step={printsFirstV2 ? 3 : 2} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
+      <RegistrationSection step={stepOf(3)} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
         <ExerciseEditor
           exercises={exercises}
           onChange={(next) => { setExercises(next); setIsFormDirty(true); }}
@@ -1102,57 +1089,52 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         />
       </RegistrationSection>
 
-      {/* #120 (2026-11-10, o Rui: «As fotos têm de estar antes do ponto 3»): os prints da app de
-          treino vêm a seguir aos exercícios e antes de «Como correu» (eram o passo 4, desde o #98) —
-          tiram-se depois de registar os exercícios, e a leitura preenche também as métricas do 4.
-          Escondido a editar: editar é sempre pelos campos, sem foto nova (mesmo
-          padrão da Corrida/Refeição). #106: com prints, o primeiro passo é «Ler os prints e
-          preencher» (desfaz o bug #72); o «Analisar treino» só vem depois da leitura. */}
-      {!isEditing && !printsFirstV2 && printsSection}
-
-      {/* A editar não há prints: «Como correu» é o passo 3. */}
-      <RegistrationSection step={isEditing ? 3 : 4} title="Como correu" optional className="[&>*]:mb-0!">
+      <RegistrationSection step={stepOf(4)} title="Como correu" optional className="[&>*]:mb-0!">
         <div>
-          <label className="text-[11px] text-[var(--text-3)] mb-1.5 block font-semibold">Métricas do relógio (opcional)</label>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label htmlFor="gr-duracao-ex-43m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Duração (ex.: 43m)</label>
+          <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
+          <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
+            <div className="min-w-0">
+              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 43m)</label>
               <FieldInput id="gr-duracao-ex-43m"
                 type="text"
                 inputMode="text"
+                className="v2-rgym-field v2-num"
                 value={durationStr}
                 onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 45m"
               />
             </div>
-            <div>
-              <label htmlFor="gr-calorias-kcal" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Calorias (kcal)</label>
+            <div className="min-w-0">
+              <label htmlFor="gr-calorias-kcal" className="v2-rgym-lbl is-sub">Calorias (kcal)</label>
               <FieldInput id="gr-calorias-kcal"
                 type="number"
                 min="0"
                 step="1"
+                className="v2-rgym-field v2-num"
                 value={calories}
                 onChange={e => { setCalories(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 350"
               />
             </div>
-            <div>
-              <label htmlFor="gr-fc-media-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">FC média (bpm)</label>
+            <div className="min-w-0">
+              <label htmlFor="gr-fc-media-bpm" className="v2-rgym-lbl is-sub">FC média (bpm)</label>
               <FieldInput id="gr-fc-media-bpm"
                 type="number"
                 min="0"
                 step="1"
+                className="v2-rgym-field v2-num"
                 value={avgHr}
                 onChange={e => { setAvgHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 135"
               />
             </div>
-            <div>
-              <label htmlFor="gr-fc-maxima-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">FC máxima (bpm)</label>
+            <div className="min-w-0">
+              <label htmlFor="gr-fc-maxima-bpm" className="v2-rgym-lbl is-sub">FC máxima (bpm)</label>
               <FieldInput id="gr-fc-maxima-bpm"
                 type="number"
                 min="0"
                 step="1"
+                className="v2-rgym-field v2-num"
                 value={maxHr}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 168"
@@ -1161,34 +1143,32 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           </div>
         </div>
 
+        {/* O esforço como no registo de corrida: duas linhas de 5, cada botão com 44×44 px no mínimo
+            (dez numa linha não cabiam a 375 px); o grupo tem nome e cada botão diz se está escolhido. */}
         <div>
-          <label className="text-[12px] text-[var(--text-3)] mb-1.5 block">Nível de esforço (RPE, opcional)</label>
-          <div className="flex gap-1.5">
+          <p id="gr-esforco-t" className="v2-rgym-lbl">Esforço (1 a 10, opcional)</p>
+          <div role="group" aria-labelledby="gr-esforco-t" aria-describedby="gr-esforco-d" className="v2-rgym-effort" data-testid="gr-effort">
             {Array.from({ length: 10 }).map((_, i) => (
               <button
                 key={i}
                 type="button"
-                onClick={() => { setExertion(exertion == i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
-                // min-h-[44px] em vez de aspect-square: dez celulas de 44px de LARGURA nao
-                // cabem em 358px, e o piso do handoff e de altura (44 de largura so
-                // se exige a botoes que sao so icone).
+                className="v2-num"
                 aria-pressed={exertion == i + 1}
-                // #107: o escolhido em destaque — cheio na cor do módulo, número escuro e maior, contorno claro.
-                className={`flex-1 min-h-[44px] rounded-lg flex items-center justify-center font-bold transition-colors border shadow-sm ${exertion == i + 1 ? 'bg-[var(--mod-ginasio-to)] border-[var(--text-1)] text-[var(--gym-ink)] text-[16px] font-black ring-2 ring-[var(--mod-ginasio-to)]/45' : 'bg-[var(--surface-glass)] border-[var(--border-glass)] text-[var(--text-3)] text-[13px]'}`}
+                onClick={() => { setExertion(exertion == i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
               >
                 {i + 1}
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-[var(--text-3)] mt-1.5">
-            {exertion ? <strong className="text-[var(--text-1)]">Escolheste {exertion}. </strong> : null}
-            1 = Muito leve · 10 = Máximo. Só preenche se sentires que ajuda a explicar como correu.
+          <p id="gr-esforco-d" className="v2-rgym-hint">
+            {exertion ? <b>Escolheste {exertion}. </b> : null}
+            1 é muito leve e 10 é o máximo. Só preenche se ajudar a explicar como correu.
           </p>
         </div>
 
         <div>
-          <label htmlFor="gr-observacoes-opcional-ex" className="text-[11px] text-[var(--text-3)] mb-1.5 block">
-            Observações (opcional), ex.: "{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}"
+          <label htmlFor="gr-observacoes-opcional-ex" className="v2-rgym-lbl">
+            Observações (opcional), por exemplo «{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}»
           </label>
           <FieldTextarea id="gr-observacoes-opcional-ex"
             rows={2}
@@ -1196,30 +1176,27 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             value={notes}
             onChange={e => { setNotes(e.target.value); setIsFormDirty(true); }}
             placeholder="Contexto do treino..."
-            className="resize-none"
+            className="resize-none v2-rgym-field"
           />
-          {/* #99: sem o botão «Preencher o formulário com isto» — as observações seguem com o
+          {/* #99: sem o botão «Preencher o formulário com isto»: as observações seguem com o
               registo e a Carol lê-as ao analisar. */}
         </div>
       </RegistrationSection>
       </>)}
 
-        {/* A intervenção da Carol neste registo — o mesmo componente do cartão
-            e do "Registo Guardado" (2026-10-05): "Falar com a Carol" não
-            dispensa e só fecha o formulário se o separador mudar de facto;
-            "Dispensar" usa a chave única do tipo (utils/recordIntervention.js) —
-            antes este formulário lia coach_notes || coach_analysis e o cartão
-            outro campo, e a dispensa num não valia no outro. */}
+        {/* A intervenção da Carol neste registo, o mesmo componente do cartão e do «Registo
+            guardado» (2026-10-05): «Falar com a Carol» não dispensa e só fecha o formulário se o
+            separador mudar de facto; «Dispensar» usa a chave única do tipo (utils/recordIntervention.js). */}
         {isEditing && (
           <CarolInterventionActions
             record={(gymSessions || []).find(s => s.id === sessionIdToEdit)}
             type="gym"
             onTalked={exit.close}
-            className="mb-2"
           />
         )}
 
-        <SaveErrorLine message={errorMsg} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
+        <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
+      </div>
     </RegistrationShell>
   );
 }
