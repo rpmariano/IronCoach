@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
@@ -8,6 +8,7 @@ import { interventionKey } from '@formulas/proactiveTriggers.ts';
 import * as F from '@formulas/cup.fixtures.ts';
 import { supabase } from '../../lib/supabase';
 import { CUP_EMPTY } from '../../store/cupSlice';
+import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
 
 /* O Início chama pela Carol quando o plano precisa de um ajuste
@@ -16,7 +17,12 @@ import Home from './Home';
    que é a prioridade entre assuntos e o que leva ao chat.
 
    Desde 2026-09-13 os avisos vivem no botão flutuante e na janela dos
-   insights, não no cabeçalho do cartão da Carol, que é sempre "Carol". */
+   insights. Desde o lote 2 (2026-12-07) o Início é só o v2 (HomeV2): os
+   testes do cartão da Carol e da ordem dos cartões da v1 saíram com ela. */
+
+// Os testes correm com a v2 ligada, como a app (utils/designV2.js).
+beforeEach(() => act(() => setDesignV2(true)));
+afterEach(() => act(() => setDesignV2(false)));
 
 const today = todayISO();
 const tomorrow = addDaysISO(today, 1);
@@ -81,15 +87,6 @@ describe('Home — os avisos da Carol no botão flutuante', () => {
   it('sem divergência, a Carol não chama por nada', () => {
     renderHome();
     expect(alertCount()).toBe(0);
-  });
-
-  it('o cabeçalho do cartão da Carol é sempre "Carol", mesmo com aviso', () => {
-    comDivergencia();
-    renderHome();
-    const cartao = screen.getByTestId('carol-card');
-    expect(cartao).toHaveTextContent('Carol');
-    expect(cartao).not.toHaveTextContent('precisa de falar contigo');
-    expect(cartao).not.toHaveTextContent('o plano precisa de um ajuste');
   });
 
   it('com divergência, o botão flutuante conta o aviso e a janela diz os motivos', () => {
@@ -305,10 +302,9 @@ describe('Home — os avisos da Carol no botão flutuante', () => {
   });
 });
 
-/* A ordem dos cartões (2026-09-15): de perto para longe — quem me fala, o
-   que faço hoje, como estou hoje, para onde vou. "Como estou" subiu para
-   terceiro e a prova passou a fechar o ecrã. */
-describe('Home — a ordem dos cartões', () => {
+/* As refeições sugeridas do plano de hoje: na v1 viviam no "Como estou"; no
+   Início v2 abrem-se em "Nutrição de hoje", na mesma folha (MealSheet). */
+describe('Home — as refeições sugeridas de hoje', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useAppStore.setState({
@@ -319,19 +315,11 @@ describe('Home — a ordem dos cartões', () => {
     });
   });
 
-  it('Carol → o que faço hoje → como estou → para onde vou', () => {
-    renderHome();
-    const rotulos = ['O que faço hoje', 'Como estou', 'Para onde vou'].map((t) => screen.getByText(t));
-    rotulos.slice(1).forEach((rotulo, i) => {
-      // Node.DOCUMENT_POSITION_FOLLOWING: o rótulo seguinte vem depois.
-      expect(rotulos[i].compareDocumentPosition(rotulo) & 4).toBeTruthy();
-    });
-    const carol = screen.getByTestId('carol-card');
-    expect(carol.compareDocumentPosition(rotulos[0]) & 4).toBeTruthy();
-  });
-
-  it('as refeições sugeridas de hoje vivem no "Como estou", não no cartão do plano', () => {
+  it('«Ver as refeições de hoje» abre a folha com as refeições sugeridas do plano', async () => {
     useAppStore.setState({
+      // Com uma refeição com kcal: sem nenhuma, a nutrição de hoje é o painel vazio.
+      profile: { id: 'user-1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160 },
+      meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400 }] }],
       coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: addDaysISO(today, 6) }],
       coachPlanItems: [{
         id: 'i1', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'longo', target_distance_km: 12, status: 'pendente',
@@ -339,11 +327,7 @@ describe('Home — a ordem dos cartões', () => {
       }],
     });
     renderHome();
-    const comoEstou = screen.getByTestId('status-card');
-    expect(comoEstou).toContainElement(screen.getByTestId('status-card-meals'));
-    expect(screen.getByTestId('day-plan-card')).not.toHaveTextContent('Refeições sugeridas');
-
-    fireEvent.click(screen.getByTestId('status-card-meals'));
+    fireEvent.click(await screen.findByTestId('home-v2-meals', {}, { timeout: 15000 }));
     expect(screen.getByTestId('meal-sheet')).toHaveTextContent('Atum com grão-de-bico');
   });
 });
@@ -536,7 +520,7 @@ describe('Home — o mapa da época', () => {
   /* O caso da revisão: intervalos na véspera da Meia (principal) de um
      inscrito com o mapa da inscrição por tratar. O aviso da véspera não pode
      ficar escondido atrás do mapa, nem o toque genérico ir parar ao mapa. */
-  it('o trabalho forte na véspera de uma principal passa à frente do mapa, no aviso e no toque genérico', () => {
+  it('o trabalho forte na véspera de uma principal passa à frente do mapa', () => {
     inscrito();
     const meia = addDaysISO(today, 3);
     useAppStore.setState({
@@ -554,7 +538,7 @@ describe('Home — o mapa da época', () => {
     expect(aviso).toHaveTextContent(/Meia do Tejo.*véspera da prova/);
     expect(screen.queryByTestId('carol-alert-mapa-epoca')).not.toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByTestId('carol-card')).getAllByRole('button', { name: /Carol/ })[0]);
+    fireEvent.click(screen.getByTestId('carol-alert-talk-plano'));
     expect(setCoachIntent.mock.calls[0][0]).toMatchObject({ kind: 'adapt_plan' });
     expect(setCoachIntent.mock.calls[0][0].divergence.join(' ')).toMatch(/véspera da prova/);
   });
@@ -580,15 +564,6 @@ describe('Home — o mapa da época', () => {
     openAlerts();
     expect(screen.getByTestId('carol-alert-assuntos')).toBeInTheDocument();
     expect(screen.queryByTestId('carol-alert-mapa-epoca')).not.toBeInTheDocument();
-  });
-
-  it('o toque genérico no cartão da Carol (openCoach) também vai ao mapa', () => {
-    inscrito();
-    renderHome();
-    fireEvent.click(within(screen.getByTestId('carol-card')).getAllByRole('button', { name: /Carol/ })[0]);
-    expect(setCoachIntent).toHaveBeenCalledTimes(1);
-    expect(setCoachIntent.mock.calls[0][0]).toMatchObject({ kind: 'cup_map', first: true });
-    expect(setActiveTab).toHaveBeenCalledWith('coach');
   });
 
   it('dispensar cala-o aqui e regista a dispensa para os outros dispositivos', () => {

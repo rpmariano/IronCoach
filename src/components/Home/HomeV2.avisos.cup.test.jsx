@@ -3,8 +3,9 @@ import { render, screen, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /* O Troféu no Início (revisão de 2026-11-25): a linha e o cartão da próxima jornada (CupNextLine /
-   CupNextCard) aparecem no v2 como no v1. O interruptor da Taça vive no useCupListing (sem ele a
-   listagem é null e nada aparece); aqui a listagem é fixa, para comparar os dois ecrãs. */
+   CupNextCard) aparecem no v2 como apareciam no v1. O interruptor da Taça vive no useCupListing
+   (sem ele a listagem é null e nada aparece); aqui a listagem é fixa. Até ao lote 2 (2026-12-07)
+   comparava-se com o Início da v1; com ela apagada, cada caso diz o texto que a v1 mostrava. */
 
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: vi.fn(() => { throw new Error('sem rede nos testes'); }), rpc: vi.fn() },
@@ -62,38 +63,33 @@ beforeEach(() => {
 });
 afterEach(() => act(() => setDesignV2(false)));
 
-async function emAmbos(find) {
-  const out = {};
-  for (const v2 of [false, true]) {
-    act(() => setDesignV2(v2));
-    render(<ToastProvider><Home /></ToastProvider>);
-    if (v2) await screen.findByTestId('home-v2');
-    out[v2 ? 'v2' : 'v1'] = find();
-    cleanup();
-  }
+async function noInicio(find) {
+  act(() => setDesignV2(true));
+  render(<ToastProvider><Home /></ToastProvider>);
+  // O HomeV2 é lazy: a primeira carga, numa máquina carregada, passa do segundo por omissão.
+  await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+  const out = find();
+  cleanup();
   return out;
 }
 
-describe('Início — o Troféu no v1 e no v2', () => {
+describe('Início — o Troféu no v2', () => {
   it('sem prova marcada: o cartão da próxima jornada', async () => {
-    const r = await emAmbos(() => screen.queryByTestId('race-card-cup')?.textContent || null);
-    expect(r.v1).toBeTruthy();
-    expect(r.v2).toBe(r.v1);
+    const t = await noInicio(() => screen.queryByTestId('race-card-cup')?.textContent || null);
+    expect(t).toMatch(/Troféu de Cascais · próxima jornada/);
   });
 
   it('com uma prova marcada: a linha da próxima jornada', async () => {
     // A prova marcada não é uma jornada fixa (fica no cartão); as jornadas do catálogo são.
     cupState.listing = { isFixed: (x) => x?.id !== 'r1', loading: false };
     useAppStore.setState({ raceEvents: [{ id: 'r1', name: 'Meia', date: addDaysISO(today, 30), status: 'agendada', distance_km: 21 }] });
-    const r = await emAmbos(() => screen.queryByTestId('race-card-cup-line')?.textContent || null);
-    expect(r.v1).toBeTruthy();
-    expect(r.v2).toBe(r.v1);
+    const t = await noInicio(() => screen.queryByTestId('race-card-cup-line')?.textContent || null);
+    expect(t).toMatch(/Troféu de Cascais · próxima jornada/);
   });
 
-  it('com a Taça desligada (sem listagem): nada, nos dois', async () => {
+  it('com a Taça desligada (sem listagem): nada', async () => {
     cupState.view = null;
     cupState.listing = null;
-    const r = await emAmbos(() => !!(screen.queryByTestId('race-card-cup') || screen.queryByTestId('race-card-cup-line')));
-    expect(r).toEqual({ v1: false, v2: false });
+    expect(await noInicio(() => !!(screen.queryByTestId('race-card-cup') || screen.queryByTestId('race-card-cup-line')))).toBe(false);
   });
 });

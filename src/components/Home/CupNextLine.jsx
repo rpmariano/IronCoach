@@ -1,21 +1,23 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
-import GlassCard from '../shared/GlassCard';
 import { CupStatus } from '../Run/CupBits';
 import { baseStatusOf, courseLine } from '../Run/CupListBlock';
 import { intentLabel, roundDateText } from '../../utils/cupCalendar';
 import { daysUntil } from '../../utils/raceList';
+import '../../styles/v2-inicio-pecas.css';
 
-/* "Para onde vou" com inscrição no Troféu (specs/trofeu.md §4.3 — Fase 3,
-   2026-09-27). As jornadas que não foram promovidas saem do carrossel (onze
-   provas secundárias a passar à frente da principal não diziam para onde ele
-   vai); no lugar delas, uma linha no fundo do cartão — "Troféu · próxima
+/* A próxima jornada do Troféu no Início (specs/trofeu.md §4.3 — Fase 3,
+   2026-09-27). As jornadas que não foram promovidas não contam como "a
+   próxima prova" (onze provas secundárias a passar à frente da principal não
+   diziam para onde ele vai); no lugar delas, uma linha — "Troféu · próxima
    jornada" — ou, quando não há outra prova nenhuma, o cartão inteiro é a
-   próxima jornada. O mesmo no Início e em Provas: é o mesmo cartão.
+   próxima jornada.
 
-   A linha não é âmbar: a regra do âmbar do cartão (o nome da prova e o
-   trilho, mais nada) continua a valer. O cartão da jornada, quando o cartão
-   é ela, tem o âmbar no rótulo, como o nome de uma prova.
+   A linha não é âmbar: o âmbar é da prova. O cartão da jornada, quando o
+   cartão é ela, tem o âmbar no rótulo, como o nome de uma prova.
+
+   Em v2 desde o lote 2 (2026-12-07): classes .v2-inp-cup-* (v2-inicio-pecas.css),
+   só tokens, rótulos em frase e os números em Barlow (.v2-num).
 
    Nada disto aparece sem inscrição: quem monta (Home/RaceCard.jsx) só o
    desenha com o `listing` de useCupListing. */
@@ -38,16 +40,13 @@ function statusLine(view, round) {
   return (
     <>
       <CupStatus status={base} showDetail={false} />
-      {rest ? <span style={{ color: 'var(--text-3)' }}>{` · ${rest}`}</span> : null}
+      {rest ? <span className="v2-inp-cup-rest">{` · ${rest}`}</span> : null}
     </>
   );
 }
 
-// A mesma divisória de "Todas as provas e o Palmarés" (AllRacesLink).
-const lineStyle = { borderTop: '1px solid rgba(255,255,255,.09)' };
-
-/** A linha do Troféu no fundo do cartão, acima de "Todas as provas".
- *  `round`: a jornada a mostrar — a próxima que ainda não está no cartão
+/** A linha do Troféu, acima de "Todas as provas".
+ *  `round`: a jornada a mostrar — a próxima que ainda não está dita
  *  (quem monta escolhe-a, nextRoundApart); null quando não há nenhuma.
  *  `loading`: há pista de inscrição e a vista ainda está a chegar.
  *  `onOpen(round | null)`: com a jornada abre-a (o hub, ou o Troféu sem
@@ -61,21 +60,15 @@ export default function CupNextLine({ view, round = null, loading = false, onOpe
   // ecrã ouve-o sem o foco lá ir.
   if (!view || (loading && !ready)) {
     return (
-      <div
-        role="status"
-        data-testid="race-card-cup-line"
-        data-state="loading"
-        className="w-full flex items-center mt-2.5 text-[12px] font-bold"
-        style={{ minHeight: 44, color: 'var(--text-4)', borderTop: '1px solid rgba(255,255,255,.09)' }}
-      >
+      <div role="status" data-testid="race-card-cup-line" data-state="loading" className="v2-inp-cup-line is-loading">
         {`${shortName} · a ler o calendário…`}
       </div>
     );
   }
 
   if (!ready || !round) {
-    // Há jornadas pela frente, mas todas já estão no cartão (a do próprio
-    // dia, uma promovida a principal): a linha não as repete.
+    // Há jornadas pela frente, mas todas já estão ditas (a do próprio dia,
+    // uma promovida a principal): a linha não as repete.
     if (ready && view.nextRound) return null;
     const l = plural((view.roundLabel || 'Jornada').toLowerCase());
     const count = (view.rounds || []).filter((r) => r.date_status !== 'cancelada').length;
@@ -88,11 +81,10 @@ export default function CupNextLine({ view, round = null, loading = false, onOpe
         data-testid="race-card-cup-line"
         data-state="sem-proxima"
         onClick={(e) => { e.stopPropagation(); onOpen?.(null); }}
-        className="w-full flex items-center justify-between gap-2 mt-2.5 text-left text-[12px] font-bold"
-        style={{ ...lineStyle, minHeight: 44, color: 'var(--text-3)' }}
+        className="v2-inp-cup-line"
       >
-        <span className="min-w-0 truncate">{texto}</span>
-        <ChevronRight size={15} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0 }} />
+        <span className="v2-inp-cup-txt">{texto}</span>
+        <ChevronRight size={16} aria-hidden="true" className="v2-inp-cup-go" />
       </button>
     );
   }
@@ -109,20 +101,15 @@ export default function CupNextLine({ view, round = null, loading = false, onOpe
       aria-label={ariaOf(view, round)}
       aria-describedby={mudancaId}
       onClick={(e) => { e.stopPropagation(); onOpen?.(round); }}
-      className="w-full flex items-center gap-2 mt-2.5 text-left"
-      style={{ ...lineStyle, minHeight: 56, paddingTop: 8 }}
+      className="v2-inp-cup-line is-next"
     >
       {mudancaId && <span id={mudancaId} className="sr-only">{round.dateChange.label}</span>}
-      <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-extrabold uppercase truncate" style={{ color: 'var(--text-4)', letterSpacing: '.05em' }}>
-          {`${shortName} · próxima ${l}`}
-        </span>
-        <span className="block text-[13px] font-extrabold truncate mt-[2px]" style={{ color: 'var(--text-1)' }}>
-          {`${round.chip} ${round.name || ''} · ${roundDateText(round, view.today)}`}
-        </span>
-        <span className="block text-[11.5px] mt-[2px] truncate">{statusLine(view, round)}</span>
+      <span className="v2-inp-cup-txt">
+        <span className="v2-inp-cup-k">{`${shortName} · próxima ${l}`}</span>
+        <span className="v2-inp-cup-t">{`${round.chip} ${round.name || ''} · ${roundDateText(round, view.today)}`}</span>
+        <span className="v2-inp-cup-s">{statusLine(view, round)}</span>
       </span>
-      <ChevronRight size={15} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0 }} />
+      <ChevronRight size={16} aria-hidden="true" className="v2-inp-cup-go" />
     </button>
   );
 }
@@ -141,45 +128,38 @@ export function CupNextCard({ view, round = null, onOpen, footer = null }) {
   // descrição do botão (revisão da Fase 3, aviso [e]).
   const mudancaId = round.dateChange?.label ? `race-card-cup-${round.id}-mudanca` : undefined;
   return (
-    <GlassCard glow tone="race" padding="16px 16px 12px" data-testid="race-card-cup">
+    <section className="v2-inp-cupcard" data-testid="race-card-cup">
       <button
         type="button"
         data-testid="race-card-cup-body"
         aria-label={ariaOf(view, round)}
         aria-describedby={mudancaId}
         onClick={() => onOpen?.(round)}
-        className="w-full text-left"
-        style={{ minHeight: 56, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+        className="v2-inp-cupcard-body"
       >
-        <span className="flex items-end justify-between gap-2.5">
-          <span className="block flex-1 min-w-0">
-            <span className="block text-[11px] font-extrabold uppercase truncate" style={{ color: 'var(--race)', letterSpacing: '.05em' }}>
-              {`${view.shortName} · próxima ${l}`}
-            </span>
-            <span className="block text-[17px] font-black leading-[1.1] mt-1 truncate" style={{ color: 'var(--text-1)' }}>
-              {`${round.chip} · ${round.name || ''}`}
-            </span>
-            {sub && (
-              <span className="block text-[11.5px] mt-[3px] truncate" style={{ color: 'var(--text-3)' }}>{sub}</span>
-            )}
+        <span className="v2-inp-cupcard-head">
+          <span className="v2-inp-cupcard-main">
+            <span className="v2-inp-cupcard-k">{`${view.shortName} · próxima ${l}`}</span>
+            <span className="v2-inp-cupcard-t">{`${round.chip} · ${round.name || ''}`}</span>
+            {sub && <span className="v2-inp-cupcard-s">{sub}</span>}
           </span>
           {days != null ? (
-            <span className="block text-right shrink-0" data-testid="race-card-cup-days">
-              <span className="block text-[26px] font-black leading-none" style={{ color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>{days}</span>
-              <span className="block text-[11px] font-extrabold uppercase mt-0.5" style={{ color: 'var(--text-4)', letterSpacing: '.05em' }}>{days === 1 ? 'dia' : 'dias'}</span>
+            <span className="v2-inp-cupcard-days" data-testid="race-card-cup-days">
+              <b className="v2-num">{days}</b>
+              <span>{days === 1 ? 'dia' : 'dias'}</span>
             </span>
           ) : (
-            <span aria-hidden="true" className="shrink-0 text-[20px] font-black" style={{ color: 'var(--text-3)' }}>▸</span>
+            <ChevronRight size={20} aria-hidden="true" className="v2-inp-cup-go" />
           )}
         </span>
-        <span className="block text-[12px] mt-2.5">
+        <span className="v2-inp-cupcard-status">
           <CupStatus status={base} />
         </span>
         {mudancaId && (
-          <span id={mudancaId} className="block text-[11.5px] mt-1" style={{ color: 'var(--warn)' }}>{round.dateChange.label}</span>
+          <span id={mudancaId} className="v2-inp-cupcard-change">{round.dateChange.label}</span>
         )}
       </button>
       {footer}
-    </GlassCard>
+    </section>
   );
 }

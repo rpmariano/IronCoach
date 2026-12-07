@@ -5,7 +5,7 @@ import { useAppStore } from '../../store';
 import { expectCarolVoice } from '../../test/carolVoice';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { raceMilestoneLine, RACE_MILESTONES, wasMilestoneSeen } from './raceMilestone';
-import RaceCard from './RaceCard';
+import { useRaceCardModel, RaceMilestoneLine } from './RaceCard';
 
 /* Os marcos da contagem: 100, 50, 30, 14, 7 e 3 dias — só nesses dias. */
 
@@ -89,7 +89,16 @@ describe('wasMilestoneSeen', () => {
   });
 });
 
-describe('RaceCard — o marco no cartão', () => {
+/* O marco como o Início v2 o monta (HomeV2): o modelo da prova (useRaceCardModel) e a linha
+   (RaceMilestoneLine). Até ao lote 2 (2026-12-07) testava-se dentro do cartão "Para onde vou" da v1. */
+function Marco({ race, runs }) {
+  const today = todayISO();
+  const m = useRaceCardModel({ race, profile: {}, runs, today });
+  if (!m.model) return null;
+  return <RaceMilestoneLine raceId={race.id} days={m.model.days} prioridade={race.race_priority} flags={m.flags} comPlano={m.comPlano} comCorridas={m.comCorridas} />;
+}
+
+describe('RaceMilestoneLine — o marco no Início', () => {
   let logImpression;
   beforeEach(() => {
     window.localStorage.clear();
@@ -98,7 +107,7 @@ describe('RaceCard — o marco no cartão', () => {
   });
 
   const renderAt = (days, runs = []) => render(
-    <RaceCard raceEvents={[{ id: 'r1', name: 'Meia de Lisboa', date: addDaysISO(todayISO(), days), status: 'agendada', distance_km: 21.1 }]} runs={runs} profile={{}} />,
+    <Marco race={{ id: 'r1', name: 'Meia de Lisboa', date: addDaysISO(todayISO(), days), status: 'agendada', distance_km: 21.1 }} runs={runs} />,
   );
 
   it('a 30 dias, a Carol diz o marco — com o momento só na primeira vez', () => {

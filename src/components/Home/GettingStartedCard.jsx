@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { useAppStore } from '../../store';
-import SectionLabel from '../shared/SectionLabel';
 import { buildGettingStarted, isGettingStartedComplete } from '../../utils/gettingStarted';
 import useTodayISO from '../../utils/useTodayISO';
+import '../../styles/v2-inicio-pecas.css';
 
 /* Cartão "O que falta para começar" no Início (2026-10-04). A dispensa é por
    utilizador, no mesmo padrão do onboardingLocalKey (utils/onboarding.js);
@@ -59,87 +59,54 @@ export default function GettingStartedCard({ onAction }) {
   };
 
   return (
-    // SectionLabel não passa `id` ao div, por isso o nome da secção vai por aria-label.
-    <section aria-label="O que falta para começar" data-testid="getting-started">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '4px 2px 6px' }}>
-        <SectionLabel style={{ margin: 0 }}>O que falta para começar</SectionLabel>
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{doneCount} de {items.length}</span>
+    // Em v2 (lote 2, 2026-12-07): o título e a contagem por cima, um painel plano por baixo, os
+    // passos separados por filetes (v2-inicio-pecas.css). O título fica no 1.º div e o painel no 2.º,
+    // como o .v2-embed do Início v2 os espera (v2-components.css).
+    <section aria-label="O que falta para começar" data-testid="getting-started" className="v2-inp-gs">
+      <div className="v2-inp-gs-head">
+        <h2 className="v2-inp-gs-title">O que falta para começar</h2>
+        <span className="v2-inp-gs-count v2-num">{doneCount} de {items.length}</span>
       </div>
 
-      <div
-        style={{
-          borderRadius: 'var(--radius-xl)',
-          background: 'var(--surface-glass)',
-          border: '1px solid var(--border-glass)',
-          padding: '6px 16px',
-        }}
-      >
+      <div className="v2-inp-gs-panel">
         {/* Uma frase a dizer PARA QUE serve, que a lista do Overview não tinha:
             sem ela, "Registar 3 corridas" parece trabalho de casa. */}
-        <p style={{ margin: '8px 0 4px', fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--text-4)' }}>
+        <p className="v2-inp-gs-why">
           Com isto feito, consigo dizer-te como estás e montar o plano até à prova.
         </p>
 
-        {items.map((item, i) => (
-          <div
-            key={item.key}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 12,
-              borderBottom: i < items.length - 1 ? '1px solid rgba(255,255,255,.08)' : 'none',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={item.done
-                ? {
-                    width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
-                    background: 'var(--tint-ok-bg)', border: '1px solid var(--tint-ok-bd)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ok)',
-                  }
-                : { width: 22, height: 22, borderRadius: '50%', flexShrink: 0, border: '1px dashed rgba(255,255,255,.28)' }}
-            >
-              {item.done && <Check size={12} />}
-            </span>
-
-            {item.done ? (
-              <span style={{ flex: 1, fontSize: 'var(--text-sm)', color: 'var(--text-3)', padding: '13px 0', textDecoration: 'line-through', textDecorationColor: 'rgba(255,255,255,.25)' }}>
-                {item.label}
-                <span className="sr-only"> (feito)</span>
+        <ul className="v2-inp-gs-list">
+          {items.map((item) => (
+            <li key={item.key} className="v2-inp-gs-item">
+              <span aria-hidden="true" className={`v2-inp-gs-mark${item.done ? ' is-done' : ''}`}>
+                {item.done && <Check size={12} />}
               </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onAction(item.key)}
-                style={{
-                  flex: 1, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left',
-                  minHeight: 'var(--tap, 44px)', background: 'none', border: 'none', cursor: 'pointer',
-                  fontSize: 'var(--text-sm)', color: 'var(--text-2)', padding: 0,
-                }}
-              >
-                <span style={{ flex: 1 }}>{item.label}</span>
-                {item.progress
-                  ? <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{item.progress}</span>
-                  : <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
-              </button>
-            )}
-          </div>
-        ))}
+
+              {item.done ? (
+                <span className="v2-inp-gs-done">
+                  {item.label}
+                  <span className="sr-only"> (feito)</span>
+                </span>
+              ) : (
+                <button type="button" className="v2-inp-gs-btn" onClick={() => onAction(item.key)}>
+                  <span>{item.label}</span>
+                  {item.progress
+                    ? <span className="v2-inp-gs-progress">{item.progress}</span>
+                    : <ChevronRight size={16} aria-hidden="true" className="v2-inp-gs-go" />}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
 
         {/* "Dispensar" (era "Agora não", 2026-10-05): a marca é para sempre,
             por utilizador — e na convenção dos botões da Carol "Agora não" é
             só até amanhã. */}
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dispensar este aviso"
-          style={{
-            display: 'flex', alignItems: 'center', gap: 6, minHeight: 'var(--tap, 44px)',
-            background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-            fontSize: 'var(--text-xs)', color: 'var(--text-muted)',
-          }}
-        >
-          <X size={12} aria-hidden="true" /> Dispensar
-        </button>
+        <div className="v2-inp-gs-actions">
+          <button type="button" className="v2-act" onClick={dismiss} aria-label="Dispensar este aviso">
+            <X size={14} aria-hidden="true" /> Dispensar
+          </button>
+        </div>
       </div>
     </section>
   );
