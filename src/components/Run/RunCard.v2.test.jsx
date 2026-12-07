@@ -125,10 +125,10 @@ describe('RunCard v2 — o cartão plano', () => {
     expect(await screen.findByText(/É o registo de «Meia de Lisboa»: a prova volta a ficar por registar/)).toBeInTheDocument();
   });
 
-  it('com o v2 desligado, o cartão de sempre', () => {
+  it('o cartão de sempre saiu: mesmo com a chave do v2 desligada, o cartão é o plano', () => {
     act(() => setDesignV2(false));
     render(<RunCard run={RUN} />);
-    expect(screen.queryByTestId('run-card-v2')).toBeNull();
-    expect(document.querySelector('.module-card-contrast')).toBeTruthy();
+    expect(screen.getByTestId('run-card-v2')).toBeInTheDocument();
+    expect(document.querySelector('.module-card-contrast')).toBeNull();
   });
 });

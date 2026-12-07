@@ -1,71 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useDesignV2 } from '../../utils/designV2';
 import { pushCloseStack, isTopOfCloseStack } from './Sheet';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-/* Ponto 3 do redesenho: cada tema passa à cor do seu significado. O 'gym'
-   era âmbar (#a16207 → #eab308) — o âmbar é da prova; o 'warning' era
-   laranja e passa ao coral; o 'run' era roxo e o 'nutri' verde (que é o
-   --ok), ambos fora do esquema. O subtítulo lê-se sobre a cor cheia, por
-   isso é a tinta escura do tom em vez de um branco esbatido.
-
-   O título e o subtítulo ficam em cima da PONTA ESCURA do gradiente (135deg
-   começa no canto superior esquerdo, que é onde o texto vive), e a ponta
-   escura era uma mistura a 55% com o fundo da app: aí a tinta do tom dava
-   2,46:1 (corpo), 2,66 (nutrição), 2,70 (danger), 2,75 (warn), 3,35 (ginásio),
-   3,62 (corrida) — nenhum chegava a AA. `deep()` mantém o gradiente na mesma
-   matéria e no mesmo sentido, mas pára a 15% do caminho para o fundo: o pior
-   caso passa a 4,53:1 e o melhor a 7,52:1. A prova e a Carol continuam com os
-   seus gradientes próprios (--grad-race já dava 5,73:1; --grad-coach-legible
-   é o --grad-coach travado no degrau que a tinta ainda lê). */
-const deep = (c) => `color-mix(in srgb, ${c} 85%, var(--bg-app))`;
-
-// No v2, a cor do ícone de cada tema (o cabeçalho é o painel, sem gradiente).
-const V2_ICON = { danger: 'var(--danger)', warning: 'var(--warn)', race: 'var(--race)', coach: 'var(--coach)' };
-
-const THEMES = {
-  coach: {
-    bg: 'var(--grad-coach-legible)',
-    subColor: 'var(--coach-ink)'
-  },
-  race: {
-    bg: 'var(--grad-race)',
-    subColor: 'var(--race-ink)'
-  },
-  run: {
-    bg: `linear-gradient(135deg, ${deep('var(--run)')}, var(--run))`,
-    subColor: 'var(--run-ink)'
-  },
-  gym: {
-    bg: `linear-gradient(135deg, ${deep('var(--gym)')}, var(--gym))`,
-    subColor: 'var(--gym-ink)'
-  },
-  nutri: {
-    bg: `linear-gradient(135deg, ${deep('var(--nutrition)')}, var(--nutrition))`,
-    subColor: 'var(--nutrition-ink)'
-  },
-  body: {
-    bg: `linear-gradient(135deg, ${deep('var(--body)')}, var(--body))`,
-    subColor: 'var(--body-ink)'
-  },
-  danger: {
-    bg: `linear-gradient(135deg, ${deep('var(--danger)')}, var(--danger))`,
-    subColor: 'var(--danger-ink)'
-  },
-  warning: {
-    bg: `linear-gradient(135deg, ${deep('var(--warn)')}, var(--warn))`,
-    subColor: 'var(--warn-ink)'
-  },
-  info: {
-    bg: 'var(--grad-coach-legible)',
-    subColor: 'var(--coach-ink)'
-  },
-  neutral: {
-    bg: 'linear-gradient(135deg, var(--brand-deep-1), var(--brand-deep-2))',
-    subColor: 'var(--text-2)'
-  }
-};
+/* O Design v2: o cabeçalho é o painel, sem a faixa em gradiente de cada tema; o título na tinta e o
+   ícone na cor do tema (no perigo, o vermelho). Os outros temas, a tinta secundária. */
+const THEME_ICON = { danger: 'var(--danger)', warning: 'var(--warn)', race: 'var(--race)', coach: 'var(--coach)' };
 
 export default function PremiumModal({
   isOpen,
@@ -80,7 +20,6 @@ export default function PremiumModal({
   enableDrag = true,
   testId,
 }) {
-  const v2 = useDesignV2();
   const [isClosing, setIsClosing] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -102,10 +41,10 @@ export default function PremiumModal({
      do voltar do telemóvel (closeTopOverlay): o que está por cima fecha primeiro. Ao abrir o foco
      entra no próprio diálogo (que se anuncia pelo título), e não num botão: num diálogo de eliminar,
      um Enter apagava logo; o Tab fica preso lá dentro enquanto ele está por cima; ao fechar volta a
-     quem o abriu. Na v1, como sempre. */
+     quem o abriu. */
   const dismissRef = useRef(null);
   useEffect(() => {
-    if (!v2 || !isOpen) return undefined;
+    if (!isOpen) return undefined;
     const box = dragAreaRef.current;
     if (!box) return undefined;
     const back = document.activeElement;
@@ -134,7 +73,7 @@ export default function PremiumModal({
       popClose();
       if (back && back !== document.body && document.contains(back)) back.focus?.();
     };
-  }, [v2, isOpen, renderOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, renderOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle open state transitions
   useEffect(() => {
@@ -224,15 +163,10 @@ export default function PremiumModal({
 
   if (!renderOpen) return null;
 
-  const baseTheme = THEMES[theme] || THEMES.neutral;
-  /* O Design v2 (utils/designV2.js): sem a faixa em gradiente; o painel, o título na tinta e o ícone
-     na cor do tema (no perigo, o vermelho). */
-  const activeTheme = v2 ? { bg: 'var(--v2-panel)', subColor: 'var(--v2-ink)', icon: V2_ICON[theme] || 'var(--v2-ink2)' } : baseTheme;
+  const iconColor = THEME_ICON[theme] || 'var(--v2-ink2)';
   const isDialog = variant === 'dialog';
-  // No v2, o fundo escurece sem desfoque (sem vidro).
-  const overlayAnimation = v2
-    ? (isClosing ? 'opacity-0' : 'opacity-100')
-    : (isClosing ? 'opacity-0 backdrop-blur-none' : 'opacity-100 backdrop-blur-sm');
+  // O fundo escurece sem desfoque (sem vidro).
+  const overlayAnimation = isClosing ? 'opacity-0' : 'opacity-100';
   
   let transformStyle = {};
   if (!isDialog) {
@@ -270,12 +204,8 @@ export default function PremiumModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? "modal-title" : undefined}
-        tabIndex={v2 ? -1 : undefined}
-        className={v2
-          ? `relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : 'is-sheet max-h-[90vh] pb-safe'}`
-          : `relative z-10 w-full ${maxWidth} bg-[var(--bg-sheet)] backdrop-blur-[20px] border border-[var(--border-glass)] flex flex-col shadow-[inset_0_2px_10px_rgba(255,255,255,0.05),0_30px_60px_rgba(0,0,0,0.4)] overflow-hidden ${
-          isDialog ? 'rounded-2xl max-h-[90vh]' : 'rounded-t-[28px] max-h-[90vh] pb-safe'
-        }`}
+        tabIndex={-1}
+        className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : 'is-sheet max-h-[90vh] pb-safe'}`}
         style={transformStyle}
       >
         {/* Grab Handle for Bottom Sheet */}
@@ -290,22 +220,20 @@ export default function PremiumModal({
         {/* Header */}
         <div 
           className={`px-5 ${!isDialog && enableDrag ? 'pt-7' : 'pt-5'} pb-5 flex items-start justify-between relative shrink-0`}
-          style={{ background: activeTheme.bg }}
+          style={{ background: 'var(--v2-panel)' }}
         >
           <div className="flex items-center gap-3 pr-2">
             {Icon && (
               <div
                 data-testid="premium-modal-icon"
-                className={v2
-                  ? 'w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-[var(--surface-chip)] border border-[var(--v2-rule)]'
-                  : 'w-10 h-10 shrink-0 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30 shadow-sm'}
+                className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-[var(--surface-chip)] border border-[var(--v2-rule)]"
               >
-                <Icon className="w-5 h-5" style={{ color: activeTheme.icon || activeTheme.subColor }} strokeWidth={2.5} />
+                <Icon className="w-5 h-5" style={{ color: iconColor }} strokeWidth={2.5} />
               </div>
             )}
             <div className="flex-1 min-w-0 pr-4">
-              {title && <h3 id="modal-title" className="text-base font-bold leading-tight truncate" style={{ color: activeTheme.subColor }}>{title}</h3>}
-              {subtitle && <p className="text-[12.5px] mt-0.5 leading-snug font-medium" style={{ color: activeTheme.subColor, opacity: .82 }}>{subtitle}</p>}
+              {title && <h3 id="modal-title" className="text-base font-bold leading-tight truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h3>}
+              {subtitle && <p className="text-[12.5px] mt-0.5 leading-snug font-medium" style={{ color: 'var(--v2-ink)', opacity: .82 }}>{subtitle}</p>}
             </div>
           </div>
           <button
@@ -314,15 +242,10 @@ export default function PremiumModal({
             className="tap-44 shrink-0 active:scale-95 transition-transform"
             aria-label="Fechar"
           >
-            {/* Era branco sobre um scrim preto a 15% — por cima de um
-                cabeçalho claro isso desaparecia. Mesma insignia do ícone do
-                título (branco a 20%) e a tinta do tom por cima. */}
-            {/* No v2: o botão do painel, por tokens (sem branco translúcido), a tinta secundária. */}
+            {/* O botão do painel, por tokens (sem branco translúcido), a tinta secundária. */}
             <span
-              className={v2
-                ? 'w-8 h-8 rounded-full flex items-center justify-center border border-[var(--v2-rule)] hover:bg-[var(--surface-glass-hover)]'
-                : 'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/30'}
-              style={{ color: v2 ? 'var(--v2-ink2)' : activeTheme.subColor }}
+              className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--v2-rule)] hover:bg-[var(--surface-glass-hover)]"
+              style={{ color: 'var(--v2-ink2)' }}
             >
               <X size={18} />
             </span>

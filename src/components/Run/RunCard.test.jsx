@@ -77,9 +77,12 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
 
     expect(screen.getByText('Splits')).toBeInTheDocument();
-    expect(screen.getAllByText('1.00 km')).toHaveLength(2);
-    expect(screen.getByText('5:00')).toBeInTheDocument();
-    expect(screen.getByText('4:55')).toBeInTheDocument();
+    expect(screen.getAllByText('1 km')).toHaveLength(2);
+    // O tempo de cada volta (e o ritmo, que com 1 km é o mesmo número) na linha do split.
+    const voltas = document.querySelectorAll('.v2-card-run-split');
+    expect(voltas).toHaveLength(2);
+    expect(voltas[0]).toHaveTextContent('5:00');
+    expect(voltas[1]).toHaveTextContent('4:55');
   });
 });
 
