@@ -8,6 +8,7 @@ import { fmtMetric, fmtMetricValue, fmtSigned, fmtDayShort } from '../../utils/b
 import { plural } from '../BI/period';
 import { WEIGHT_TREND_MIN_POINTS, WEIGHT_TREND_MIN_SPAN_DAYS } from '@formulas/weightTrend.ts';
 import { chartGrid, chartInk } from '../../utils/chartTheme';
+import { cssVar, cssVarRgba } from '../../utils/cssVars';
 
 /**
  * Gráficos do Corpo por período (2026-10-04, fase 5 — plano §3 Corpo, D5).
@@ -68,26 +69,38 @@ export function timeAxisOptions(start, end) {
 
 const TONE = { good: 'ok', bad: 'warn', neutral: 'neutral' };
 
+/* As cores das métricas pelo tema (Design v2, 2026-12-07): utils/body.js guarda o hex de recurso
+   de cada métrica (rosa = --body para o peso e a gordura, violeta = --nutrition para a massa magra);
+   o canvas recebe o valor do token no tema ativo, e o HTML (legenda) o var() do token. */
+const BODY_FALLBACK = '#ff7dba'; // --body na Ardósia
+const TOKEN_OF_HEX = { '#ff5fa8': '--body', '#c77dff': '--nutrition' };
+const tokenOf = (metric) => TOKEN_OF_HEX[String(metric?.color || '').toLowerCase()] || '--body';
+export const metricVar = (metric) => `var(${tokenOf(metric)})`;
+export const metricHex = (metric) => cssVar(tokenOf(metric), metric?.color || BODY_FALLBACK);
+
 /** Gráfico de uma métrica (não o peso) no período. `row` é a linha da vista. */
 export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, toToday = false }) {
   const series = row?.series || [];
   const n = series.length;
   const last = n ? series[n - 1] : null;
 
+  // Strings estáveis: só mudam com o tema, e aí o gráfico tem de se redesenhar.
+  const stroke = metricHex(metric);
+  const fill = cssVarRgba(tokenOf(metric), 0.15, metric.color || BODY_FALLBACK);
   const data = useMemo(() => ({
     datasets: [{
       label: `${metric.label}${metric.unit ? ` (${metric.unit})` : ''}`,
       data: series.map((p) => ({ x: dayNumber(p.date), y: p.value })),
-      borderColor: metric.color,
-      backgroundColor: `${metric.color}25`,
-      pointBackgroundColor: metric.color,
+      borderColor: stroke,
+      backgroundColor: fill,
+      pointBackgroundColor: stroke,
       pointRadius: n > 20 ? 2 : 5,
       pointHoverRadius: 7,
       borderWidth: 2.5,
       tension: 0.25,
       fill: true,
     }],
-  }), [series, metric, n]);
+  }), [series, metric, n, stroke, fill]);
 
   const vals = series.map((p) => p.value);
   const cmp = row?.cmp;
@@ -119,10 +132,10 @@ export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, 
       hint={hintParts.join(' · ')}
       value={last ? fmtMetricValue(metric, last.value) : '—'}
       unit={metric.unit || undefined}
-      valueColor={metric.color}
+      valueColor={metricVar(metric)}
       delta={delta}
       axis={vals.length > 1 ? { min: fmtMetric(metric, Math.min(...vals)), max: fmtMetric(metric, Math.max(...vals)) } : undefined}
-      legend={[{ label: metric.label, color: metric.color, shape: 'line' }]}
+      legend={[{ label: metric.label, color: metricVar(metric), shape: 'line' }]}
       height={n ? 192 : 0}
       footer={footer}
     >
@@ -157,7 +170,6 @@ export function weightRateDelta(weight, { isCurrent = true } = {}) {
   };
 }
 
-const BODY_PINK = '#ff5fa8'; // --body (o canvas não resolve var(--x))
 // Referências estáveis (F5): um `[]` novo a cada render mudava `data` e fazia chart.update().
 const NO_POINTS = [];
 
@@ -179,6 +191,9 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
   const estimate = sufficient ? null : weight?.estimate || null;
   const line = sufficient ? (weight?.line || trend?.movingAverage || NO_POINTS) : NO_POINTS;
 
+  // As cores do canvas pelo tema (o canvas não resolve var()): --body e a tinta a 40%.
+  const pink = cssVar('--body', BODY_FALLBACK);
+  const dots = chartInk(0.4);
   const data = useMemo(() => {
     const lineData = estimate
       ? [estimate.first, estimate.last].map((p) => ({ x: dayNumber(p.date), y: p.weight }))
@@ -188,7 +203,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
         {
           label: estimate ? 'Estimativa' : ewma ? 'Tendência (EWMA)' : 'Evolução',
           data: lineData,
-          borderColor: BODY_PINK,
+          borderColor: pink,
           borderWidth: estimate ? 2 : 3,
           borderDash: estimate ? [6, 5] : undefined,
           pointRadius: 0,
@@ -199,8 +214,8 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
           label: 'Pesagens',
           data: points.map((p) => ({ x: dayNumber(p.date), y: p.weight })),
           borderColor: 'transparent',
-          backgroundColor: chartInk(0.4),
-          pointBackgroundColor: 'rgba(255, 255, 255, 0.4)',
+          backgroundColor: dots,
+          pointBackgroundColor: dots,
           pointRadius: 4,
           borderWidth: 0,
           tension: 0,
@@ -209,7 +224,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
         },
       ],
     };
-  }, [line, points, ewma, estimate]);
+  }, [line, points, ewma, estimate, pink, dots]);
 
   const raw = points.map((p) => p.weight);
   const latest = weight?.latest;
@@ -229,7 +244,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
   const legend = [];
   if (estimate) legend.push({ label: `Estimativa · ${estimate.n} ${plural(estimate.n, 'pesagem', 'pesagens')}`, color: 'var(--body)', shape: 'dash' });
   else if (line.length) legend.push({ label: ewma ? 'Tendência' : 'Evolução', color: 'var(--body)', shape: 'line' });
-  legend.push({ label: 'Pesagens', color: chartInk(0.4) });
+  legend.push({ label: 'Pesagens', color: dots });
 
   return (
     <ChartFrame

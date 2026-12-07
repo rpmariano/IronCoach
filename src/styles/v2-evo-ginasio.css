@@ -1,0 +1,39 @@
+/* Evolução › Ginásio no Design v2 (GymDashboard, ExerciseProgression, GymClassesCard). Só tokens
+   (v2.css); peças partilhadas em v2-components.css. Secções planas: um painel por bloco, raio 8,
+   sem vidro, sombra nem gradiente; linhas separadas pela régua; números em .v2-num. */
+
+.v2-evo-gym { display: grid; gap: 12px; }
+
+/* ── Uma secção (a progressão, as aulas) ─────────────────────────────────── */
+.v2-evo-gym-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); }
+.v2-evo-gym-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-evo-gym-t { margin: 0; display: flex; align-items: center; gap: 6px; font: 600 16px var(--v2-font); color: var(--v2-ink); }
+.v2-evo-gym-note { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* As linhas: um exercício, uma modalidade. */
+.v2-evo-gym-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.v2-evo-gym-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-top: 1px solid var(--v2-rule);
+}
+.v2-evo-gym-name { margin: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow-wrap: anywhere; }
+.v2-evo-gym-meta { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-evo-gym-end { flex: none; text-align: right; }
+.v2-evo-gym-end > b { display: block; font: 700 18px/1.1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-gym-end > span { display: block; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-gym-big { margin: 0; line-height: 1; }
+.v2-evo-gym-big > b { font: 700 24px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-gym-big > span { font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-gym-delta { margin: 4px 0 0; font-size: 13px; }
+
+/* O tempo e o esforço das aulas: dois números grandes lado a lado, sem caixa. */
+.v2-evo-gym-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.v2-evo-gym-pair > div { min-width: 0; border-top: 1px solid var(--v2-rule); padding-top: 8px; }
+.v2-evo-gym-pair b { display: block; font: 700 26px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-gym-pair span { display: block; margin-top: 4px; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-gym-pair small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--v2-ink2); }
+
+/* As variações face ao período anterior, no resumo. */
+.v2-evo-gym-deltas { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-gym-dl { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.v2-evo-gym-dl > span:first-child { color: var(--v2-ink2); }

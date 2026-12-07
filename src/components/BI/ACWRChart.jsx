@@ -11,7 +11,7 @@ import useReducedMotion from '../../utils/useReducedMotion';
 import { useAppStore, sliceReady } from '../../store';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { classifyAcwrZone, ACWR_DANGER, ACWR_SAFE_MAX, ACWR_UNDER_TRAINING } from '@formulas/acwr.ts';
-import { chartGrid, chartInk } from '../../utils/chartTheme';
+import { chartGrid, chartInk, chartTooltip, chartAccent } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho: as etiquetas saíram da tela. Os eixos deixaram de
    ter ticks de texto (`ticks.display: false`) — o rácio atual é o número
@@ -32,7 +32,7 @@ const TONE_COLOR = {
   safe: 'var(--ok)',
   caution: 'var(--warn)',
   danger: 'var(--danger)',
-  neutral: 'var(--text-4)',
+  neutral: 'var(--v2-ink2)',
 };
 const DELTA_TONE = { safe: 'ok', caution: 'warn', danger: 'danger', neutral: 'neutral' };
 
@@ -102,9 +102,10 @@ const BACKGROUND_BANDS_PLUGIN = {
     };
 
     ctx.save();
-    drawBand(ACWR_UNDER_TRAINING, ACWR_SAFE_MAX, 'rgba(52, 211, 153, 0.10)');   // --ok
-    drawBand(ACWR_SAFE_MAX, ACWR_DANGER, 'rgba(251, 124, 77, 0.10)');           // --warn
-    drawBand(ACWR_DANGER, 3.0, 'rgba(248, 113, 113, 0.10)');                    // --danger
+    // As cores das bandas lidas do tema na hora de desenhar (eram rgba fixos da v1).
+    drawBand(ACWR_UNDER_TRAINING, ACWR_SAFE_MAX, chartAccent('--ok', 0.1));
+    drawBand(ACWR_SAFE_MAX, ACWR_DANGER, chartAccent('--warn', 0.1));
+    drawBand(ACWR_DANGER, 3.0, chartAccent('--danger', 0.1));
     ctx.restore();
   }
 };
@@ -190,11 +191,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
       legend: { display: false },
       backgroundBands: { enabled: hasBands },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 10,
         boxPadding: 4,
         usePointStyle: true,
@@ -259,7 +256,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
       hint="últimas 12 semanas"
       value={hasEnoughData ? fmtRatio(ratio) : '—'}
       unit={acwr ? 'ACWR hoje · 7 d vs 28 d' : 'ACWR'}
-      valueColor={tone === 'neutral' ? 'var(--text-1)' : TONE_COLOR[tone]}
+      valueColor={tone === 'neutral' ? 'var(--v2-ink)' : TONE_COLOR[tone]}
       delta={delta}
       axis={maxLoad > 0 ? { min: '0 km', max: `${Math.round(maxLoad)} km` } : undefined}
       legend={legend}

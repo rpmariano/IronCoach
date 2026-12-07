@@ -2,6 +2,7 @@ import React from 'react';
 import MetricInfo from '../BI/MetricInfo';
 import { DeltaVsPrevious, MinDataNote, plural } from '../BI/period';
 import { fmtNumber } from '../../utils/verdicts/shared';
+import '../../styles/v2-evo-ginasio.css';
 
 /**
  * Progressão por exercício (Ginásio da Evolução, 2026-10-04, D5). Substitui o
@@ -24,8 +25,10 @@ import { fmtNumber } from '../../utils/verdicts/shared';
  *                (cedo, sem anterior); sem ele usa-se o texto de "sem linhas".
  *                Pode ser { text, actionLabel, onAction } para levar ao período
  *                onde a comparação já existe ("Ver setembro ›", M4).
+ *
+ * Design v2 (v2-evo-ginasio.css): uma secção plana, o título em frase, cada exercício numa linha
+ * separada pela régua e o 1RM em número grande (.v2-num).
  */
-const cardStyle = 'bg-[var(--surface-glass)] backdrop-blur-[20px] border border-white/60 rounded-2xl p-4 shadow-[0_16px_40px_rgba(0,0,0,0.3),inset_0_2px_10px_rgba(255,255,255,0.6)]';
 
 const infoText = (minSessions) => `O 1RM estimado é o peso máximo que levantarias numa repetição, calculado a partir da tua melhor série (fórmula de Epley sobre o peso e as repetições, só séries até 12 repetições; o 1RM guardado nas fotos não conta, para os dois períodos usarem a mesma régua). Assim 80 kg × 8 e 85 kg × 5 comparam-se. Só aparecem exercícios com pelo menos ${minSessions} ${minSessions === 1 ? 'sessão' : 'sessões'} no período e registos no período anterior${minSessions === 1 ? ' (numa semana, cada exercício compara a melhor série com a da semana passada)' : ''}. Exercícios de peso do corpo (sem carga) não entram.`;
 
@@ -50,32 +53,28 @@ export default function ExerciseProgression({ progression, scope, gate }) {
   const { hidden = 0, withoutPrevious = 0, label } = progression;
 
   return (
-    <section className={cardStyle} aria-label="Progressão por exercício" data-testid="progressao">
-      <div className="flex items-center justify-between mb-1 gap-2">
-        <h2 className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">Progressão por exercício</h2>
+    <section className="v2-evo-gym-sec" aria-label="Progressão por exercício" data-testid="progressao">
+      <div className="v2-evo-gym-head">
+        <h2 className="v2-evo-gym-t">Progressão por exercício</h2>
         <MetricInfo text={infoText(minSessions)} />
       </div>
-      <p className="text-[11px] text-[var(--text-3)] mb-2">
+      <p className="v2-evo-gym-note">
         Melhor 1RM estimado {scope}, contra {label}.
       </p>
-      <ul className="m-0 p-0 list-none">
+      <ul className="v2-evo-gym-list">
         {rows.map((r) => (
-          <li
-            key={r.key}
-            data-testid="progressao-linha"
-            className="flex items-start justify-between gap-3 py-2 border-b border-[var(--border-glass)] last:border-0"
-          >
+          <li key={r.key} data-testid="progressao-linha" className="v2-evo-gym-row">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[var(--text-2)] break-words">{r.name}</p>
-              <p className="text-[11px] text-[var(--text-3)] mt-0.5">
+              <p className="v2-evo-gym-name">{r.name}</p>
+              <p className="v2-evo-gym-meta">
                 {r.current.sessions} {plural(r.current.sessions, 'sessão', 'sessões')} · melhor série {fmtNumber(r.current.bestSet.weight, r.current.bestSet.weight % 1 ? 1 : 0)} kg × {r.current.bestSet.reps}
               </p>
             </div>
-            <div className="text-right shrink-0">
-              <p className="text-base font-extrabold text-[var(--text-1)] leading-none">
-                {fmtNumber(r.current.oneRm, 0)} <span className="text-[11px] font-medium text-[var(--text-3)]">kg 1RM</span>
+            <div className="v2-evo-gym-end">
+              <p className="v2-evo-gym-big">
+                <b className="v2-num">{fmtNumber(r.current.oneRm, 0)}</b> <span>kg 1RM</span>
               </p>
-              <p className="text-[11px] mt-1">
+              <p className="v2-evo-gym-delta">
                 <DeltaVsPrevious
                   current={r.current.oneRm}
                   previous={r.previous.oneRm}
@@ -89,7 +88,7 @@ export default function ExerciseProgression({ progression, scope, gate }) {
         ))}
       </ul>
       {(hidden > 0 || withoutPrevious > 0) && (
-        <p data-testid="progressao-notas" className="text-[11px] text-[var(--text-4)] mt-2">
+        <p data-testid="progressao-notas" className="v2-evo-gym-note">
           {hidden > 0 && `Mais ${hidden} ${plural(hidden, 'exercício', 'exercícios')} não cabe${hidden === 1 ? '' : 'm'} aqui. `}
           {withoutPrevious > 0 && `${withoutPrevious} ${minSessions === 1
             ? plural(withoutPrevious, 'exercício desta semana não aparece', 'exercícios desta semana não aparecem')

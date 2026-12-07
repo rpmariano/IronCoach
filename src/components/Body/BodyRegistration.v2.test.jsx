@@ -1,0 +1,93 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+/* O registo corporal v2 começa pelo print, como a Nova corrida e o Ginásio (#120): a criar, só a
+   área dos prints e «Preencher à mão»; um print, um rascunho ou esse botão abrem o formulário; a
+   editar, abre logo. As secções são planas, sem círculos numerados. */
+
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+vi.mock('../../utils/bodyGoal', () => ({ bodyGoalMoment: () => null }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('../../lib/supabase', () => ({
+  supabase: { from: () => ({ update: () => ({ eq: () => Promise.resolve({ error: null }) }) }) },
+  invokeEdgeFunctionWithTimeout: (...args) => mocks.invoke(...args),
+}));
+vi.mock('../../lib/image', () => ({
+  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+}));
+
+const { useAppStore } = await import('../../store');
+const { default: BodyRegistration } = await import('./BodyRegistration');
+
+const selectPhoto = async () => {
+  const input = document.querySelector('input[type="file"]');
+  await fireEvent.change(input, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
+  await screen.findByAltText('Print 1');
+};
+const sectionTitles = () => [...document.querySelectorAll('h3')].map((h) => h.textContent.trim());
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mocks.invoke.mockReset();
+  useAppStore.setState({ profile: { id: 'user-1' }, bodyAssessments: [] });
+});
+
+describe('Corpo v2 — começa pelo print', () => {
+  it('a criar, só a área dos prints e «Preencher à mão»; tocar abre o formulário com os prints à cabeça', () => {
+    render(<BodyRegistration onClose={() => {}} />);
+    expect(screen.getByTestId('body-reg-shot')).toBeInTheDocument();
+    expect(screen.getByText('Prints da balança')).toBeInTheDocument();
+    expect(screen.queryByText('Quando')).toBeNull();
+    expect(screen.queryByText('As medidas')).toBeNull();
+    // Sem prints, o «Analisar» da barra não grava uma avaliação vazia.
+    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
+    expect(screen.queryByTestId('body-reg-manual')).toBeNull();
+    expect(screen.queryByTestId('body-reg-shot')).toBeNull();
+    expect(sectionTitles()).toEqual(['Prints da balança', 'Quando', 'As medidas', 'Condições e observações']);
+    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeEnabled();
+  });
+
+  it('juntar um print na área tracejada abre o formulário com o «Ler os prints e preencher»', async () => {
+    render(<BodyRegistration onClose={() => {}} />);
+    await selectPhoto();
+    expect(screen.getByText('As medidas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
+  });
+
+  it('ler os prints com sucesso preenche o formulário', async () => {
+    render(<BodyRegistration onClose={() => {}} />);
+    await selectPhoto();
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    await waitFor(() => expect(screen.getByLabelText('Peso (kg)')).toHaveValue(72.4));
+    expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
+  });
+
+  it('com um rascunho, abre logo o formulário (a app recarregou a meio)', () => {
+    window.localStorage.setItem('ironcoach:avaliacao-rascunho:nova', JSON.stringify({ metrics: { weight_kg: '78.5' } }));
+    render(<BodyRegistration onClose={() => {}} />);
+    expect(screen.queryByTestId('body-reg-manual')).toBeNull();
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
+  });
+
+  it('a editar, vai direto ao formulário, sem prints nem «Preencher à mão»', () => {
+    const a = { id: 'a-1', date: '2026-01-08', assessment_time: '07:30:00', weight_kg: 78.5 };
+    useAppStore.setState({ bodyAssessments: [a], loadInitialData: vi.fn().mockResolvedValue() });
+    render(<BodyRegistration onClose={() => {}} assessmentIdToEdit="a-1" />);
+    expect(screen.queryByTestId('body-reg-manual')).toBeNull();
+    expect(screen.queryByText('Prints da balança')).toBeNull();
+    expect(sectionTitles()).toEqual(['Quando', 'As medidas', 'Condições e observações']);
+  });
+
+  it('secções planas: sem círculos numerados e os números em .v2-num', () => {
+    render(<BodyRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('body-reg-manual'));
+    expect(document.querySelector('.reg-section')).toBeNull();
+    expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
+    expect(screen.getByLabelText('Peso (kg)')).toHaveClass('v2-num');
+    expect(document.querySelectorAll('.v2-bodyreg-sec')).toHaveLength(4);
+  });
+});

@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
 import { GOAL_KEY, hasRecord } from '@formulas/nutritionPeriod.ts';
 import NutritionChartCard, {
-  DetailRow, INCOMPLETE_READOUT, IncompleteMark, LegendItem, StatusIcon, StatusWord, TrainingIcons, ViewButton, enterStyle, swatch,
-  usePeriodPick, useRovingRadios,
+  DetailRow, INCOMPLETE_READOUT, IncompleteMark, LegendItem, StatusIcon, StatusWord, TODAY_FILL, TrainingIcons, ViewButton, enterStyle, swatch,
+  inkMix, macroColor, usePeriodPick, useRovingRadios,
 } from './NutritionChartCard';
 import { DeltaVsPrevious, STATUS_LONG, nDays } from '../BI/period';
 import { NUTRIENT_META } from '../../utils/nutrition';
 import { dayLong, dayShort, fmtInt, isoParts, trainingText, WD_SHORT, weekdayIdx } from './nutritionText';
+import { capitalize } from '../../utils/verdicts/shared';
 
 /**
  * "<Macro> por dia" — a Semana do mock-up aprovado (ecrã "Semana · esta
@@ -41,6 +42,7 @@ const LAB = 68; // dia da semana, número, estado e treino por baixo
 
 export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }) {
   const meta = NUTRIENT_META[metric];
+  const color = macroColor(metric);
   const sum = view.summary.byKey[metric];
   const goalOf = (row) => Number(row?.goals?.[GOAL_KEY[metric]]) || 0;
   // Objetivo da zona: a média dos objetivos dos dias registados (o de cada
@@ -73,10 +75,11 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
   const anyGym = cols.some((c) => c.training?.gym > 0 || c.training?.classes > 0);
 
   const cmp = view.compare?.byKey?.[metric];
-  const valueTxt = sum.avg != null ? fmtInt(sum.avg) : '—';
+  // Sem média: sem número (nada de «—»), só a frase.
+  const valueTxt = sum.avg != null ? fmtInt(sum.avg) : null;
   const unitTxt = sum.avg != null
     ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}`
-    : sum.tooFew ? `${meta.unit}/dia · ${nDays(sum.nDays)}, poucos para média` : `${meta.unit}/dia · sem dias fechados com registo`;
+    : sum.tooFew ? `${capitalize(nDays(sum.nDays))}, poucos para média` : 'Sem dias fechados com registo';
 
   const selCol = cols.find((c) => c.date === sel);
   let detail = null;
@@ -86,17 +89,17 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
     let text;
     if (selCol.state === 'today') {
       text = selCol.value != null
-        ? <><b style={{ color: 'var(--text-2)' }}>Hoje</b>, até agora: {fmtInt(selCol.value)} de {fmtInt(g)} {meta.unit} · ainda em curso</>
-        : <><b style={{ color: 'var(--text-2)' }}>Hoje</b> · ainda sem registos</>;
+        ? <><b>Hoje</b>, até agora: {fmtInt(selCol.value)} de {fmtInt(g)} {meta.unit} · ainda em curso</>
+        : <><b>Hoje</b> · ainda sem registos</>;
     } else if (selCol.state === 'incomplete') {
-      text = <><b style={{ color: 'var(--text-2)' }}>{dayShort(selCol.date, todayISO)}</b>{` · ${INCOMPLETE_READOUT}`}</>;
+      text = <><b>{dayShort(selCol.date, todayISO)}</b>{` · ${INCOMPLETE_READOUT}`}</>;
     } else if (selCol.value == null) {
-      text = <><b style={{ color: 'var(--text-2)' }}>{dayShort(selCol.date, todayISO)}</b> · sem registo</>;
+      text = <><b>{dayShort(selCol.date, todayISO)}</b> · sem registo</>;
     } else {
       const cls = selCol.row.status[metric];
       text = (
         <>
-          <b style={{ color: 'var(--text-2)' }}>{dayShort(selCol.date, todayISO)}</b>
+          <b>{dayShort(selCol.date, todayISO)}</b>
           {` · ${fmtInt(selCol.value)} de ${fmtInt(g)} ${meta.unit} · ${cls.pctLabel}% · `}
           <StatusWord status={cls.status} />
         </>
@@ -129,35 +132,35 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
       }}
       value={valueTxt}
       unit={unitTxt}
-      valueColor={sum.avg != null ? meta.color : 'var(--text-4)'}
+
       delta={cmp ? (
         <DeltaVsPrevious current={cmp.curAvg} previous={cmp.prevAvg} previousLabel={view.compare.label} better="none" unit={meta.unit} />
       ) : null}
       detail={detail}
       legend={(
         <>
-          <LegendItem swatch={swatch.square(meta.color)}>Comido</LegendItem>
+          <LegendItem swatch={swatch.square(color)}>Comido</LegendItem>
           {meta.ceiling
-            ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90–115%)</LegendItem>
+            ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90 a 115%)</LegendItem>
             : <LegendItem swatch={swatch.dashLine()}>Objetivo: 90% ou mais</LegendItem>}
           {hasToday && <LegendItem swatch={swatch.today()}>Hoje, até agora</LegendItem>}
           {hasIncomplete && <LegendItem swatch={swatch.incomplete()}>Registo parcial (fora das médias)</LegendItem>}
-          {anyRun && <LegendItem swatch={<TrainingIcons training={{ runs: 1 }} />}>corrida</LegendItem>}
-          {anyGym && <LegendItem swatch={<TrainingIcons training={{ gym: 1 }} />}>ginásio</LegendItem>}
+          {anyRun && <LegendItem swatch={<TrainingIcons training={{ runs: 1 }} />}>Corrida</LegendItem>}
+          {anyGym && <LegendItem swatch={<TrainingIcons training={{ gym: 1 }} />}>Ginásio</LegendItem>}
         </>
       )}
     >
       {(motion) => (
         <div style={{ position: 'relative' }}>
           {band && (
-            <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: band.bottom, height: band.height, background: 'rgba(255,255,255,.07)', borderRadius: 4 }} />
+            <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: band.bottom, height: band.height, background: inkMix(10), borderRadius: 4 }} />
           )}
           {line != null && (
             <span
               aria-hidden="true"
               style={meta.ceiling
-                ? { position: 'absolute', left: 0, right: 0, bottom: line, height: 1, background: 'rgba(255,255,255,.35)' }
-                : { position: 'absolute', left: 0, right: 0, bottom: line, height: 0, borderTop: '1px dashed rgba(255,255,255,.45)' }}
+                ? { position: 'absolute', left: 0, right: 0, bottom: line, height: 1, background: inkMix(40) }
+                : { position: 'absolute', left: 0, right: 0, bottom: line, height: 0, borderTop: `1px dashed ${inkMix(50)}` }}
             />
           )}
           <div
@@ -185,23 +188,25 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
               const barStyle = isToday
                 ? {
                     height: barH, borderRadius: '6px 6px 2px 2px', border: barH ? '1px dashed var(--text-4)' : 0,
-                    background: 'repeating-linear-gradient(135deg, rgba(255,255,255,.10) 0 3px, transparent 3px 7px)',
+                    background: TODAY_FILL,
                   }
                 : isIncomplete
                 ? {
                     // Ténue e tracejada: está lá para se ver, não conta.
-                    height: barH, borderRadius: '6px 6px 2px 2px', background: meta.color,
+                    height: barH, borderRadius: '6px 6px 2px 2px', background: color,
                     border: barH ? '1px dashed var(--text-3)' : 0, opacity: 0.45,
                   }
                 : {
-                    height: barH, borderRadius: '6px 6px 2px 2px', background: meta.color,
-                    opacity: checked ? 1 : 0.7, boxShadow: checked ? `0 0 10px ${meta.color}` : undefined,
+                    // Sem brilho (v2): a escolhida é a cheia, as outras a 70%.
+                    height: barH, borderRadius: '6px 6px 2px 2px', background: color,
+                    opacity: checked ? 1 : 0.7,
                   };
               const body = (
                 <>
                   <span style={{ height: BAR_AREA, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <span className="tabular-nums" data-testid="week-value" style={{ height: VALUE_ROW, display: 'flex', alignItems: 'center', fontSize: 'var(--text-xs)', color: isToday || isIncomplete || c.value == null ? 'var(--text-4)' : 'var(--text-3)' }}>
-                      {c.value != null ? fmtInt(c.value) : c.state === 'future' ? '' : '–'}
+                    {/* Sem registo: sem número (o ícone «–» por baixo já o diz, e o nome acessível também). */}
+                    <span className="v2-evo-nutri-colval" data-testid="week-value" style={{ height: VALUE_ROW, display: 'flex', alignItems: 'center', color: isToday || isIncomplete || c.value == null ? 'var(--text-4)' : 'var(--text-2)' }}>
+                      {c.value != null ? fmtInt(c.value) : ''}
                     </span>
                     <span style={{ height: H, display: 'flex', alignItems: 'flex-end' }}>
                       <span
@@ -213,8 +218,8 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
                     </span>
                   </span>
                   <span style={{ height: LAB, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 4, gap: 1 }}>
-                    <span style={{ fontSize: 'var(--text-xs)', lineHeight: '15px', color: 'var(--text-muted)' }}>{wd}</span>
-                    <span style={{ fontSize: 'var(--text-xs)', lineHeight: '15px', fontWeight: 700, color: 'var(--text-3)' }}>{isoParts(c.date)[2]}</span>
+                    <span className="v2-evo-nutri-wd">{wd}</span>
+                    <span className="v2-evo-nutri-dn">{isoParts(c.date)[2]}</span>
                     <span style={{ height: 15, display: 'flex', alignItems: 'center' }}>
                       {c.status && <StatusIcon status={c.status} />}
                       {isIncomplete && <IncompleteMark />}
@@ -225,9 +230,9 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
                   </span>
                 </>
               );
+              // O fundo da escolhida vem da classe (.v2-evo-nutri-col[aria-checked="true"]).
               const colStyle = {
-                border: 0, padding: 0, borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center',
-                background: checked ? 'var(--surface-raised)' : 'transparent', color: 'inherit',
+                padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center',
                 opacity: c.state === 'future' || c.state === 'before' ? 0.45 : 1,
               };
               // Chave pela posição e sempre <button>: o mesmo elemento de uma
@@ -244,6 +249,7 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
                   aria-label={aria}
                   tabIndex={checked ? 0 : -1}
                   onClick={canPick ? () => setPicked(c.date) : undefined}
+                  className="v2-evo-nutri-col"
                   style={colStyle}
                 >
                   {body}

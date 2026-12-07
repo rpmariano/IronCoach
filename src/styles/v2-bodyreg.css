@@ -1,0 +1,60 @@
+/* O registo corporal v2 (BodyRegistration). Só seletores .v2-bodyreg-: fora dele nada acerta.
+   Tokens em v2.css; o padrão do print primeiro é o de v2-registo.css (.v2-reg-shot). */
+
+.v2-bodyreg { display: flex; flex-direction: column; gap: 12px; font-family: var(--v2-font); }
+
+/* Uma secção: um painel plano, raio 8, sem contorno nem sombra, sem círculo numerado. */
+.v2-bodyreg-sec {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 16px; background: var(--v2-panel); border-radius: var(--v2-radius);
+}
+.v2-bodyreg-sec-head { display: flex; align-items: baseline; gap: 8px; }
+.v2-bodyreg-sec-head h3 { flex: 1; min-width: 0; margin: 0; font: 700 16px/1.25 var(--v2-font); color: var(--v2-ink); }
+.v2-bodyreg-opt { flex-shrink: 0; font-size: 13px; color: var(--v2-ink2); }
+
+.v2-bodyreg-lbl { display: block; margin-bottom: 6px; font-size: 13px; line-height: 1.3; color: var(--v2-ink2); }
+
+/* Os campos: raio 8, a superfície dos campos, sem sombra. */
+.v2-bodyreg .v2-bodyreg-field {
+  border-radius: var(--v2-radius); box-shadow: none;
+  background: var(--input-bg); border-color: var(--border-control); color: var(--v2-ink);
+}
+.v2-bodyreg .v2-bodyreg-field.v2-num { font-size: 18px; font-weight: 600; }
+
+/* O print primeiro: a área tracejada grande, o atalho principal do ecrã. */
+.v2-bodyreg-shot {
+  display: grid; place-items: center; min-height: 168px; padding: 20px 16px;
+  border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius);
+  background: var(--v2-bg); color: var(--v2-ink2);
+  text-align: center; cursor: pointer;
+}
+.v2-bodyreg-shot:hover { border-color: var(--v2-ink2); }
+.v2-bodyreg-shot:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-bodyreg-shot-in { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 32ch; }
+.v2-bodyreg-shot-ic { color: var(--body); }
+.v2-bodyreg-shot b { display: block; color: var(--v2-ink); font: 700 17px/1.2 var(--v2-font); }
+.v2-bodyreg-shot-in > span { font-size: 14px; line-height: 1.4; }
+
+.v2-bodyreg-manual {
+  align-self: center; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; cursor: pointer;
+  font: 700 14px var(--v2-font); color: var(--v2-ink);
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.v2-bodyreg-manual:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
+
+/* A secção dos prints já com fotos (PhotoReadSection, partilhado): raio 8 e tokens por cima das
+   classes v1 dele (o «x» de tirar um print vinha a branco e cinza fixos). */
+.v2-bodyreg-prints > div { margin-bottom: 0; }
+.v2-bodyreg-prints img,
+.v2-bodyreg-prints label { border-radius: var(--v2-radius); }
+.v2-bodyreg-prints label { border-width: 1px; }
+.v2-bodyreg-prints button[aria-label^="Remover print"] { color: var(--v2-ink); }
+.v2-bodyreg-prints button[aria-label^="Remover print"] > span {
+  background: var(--v2-bg); border-color: var(--v2-rule); box-shadow: none;
+}
+.v2-bodyreg-prints button[aria-label^="Remover print"]:hover > span { color: var(--danger); }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-bodyreg-shot { transition: none; }
+}

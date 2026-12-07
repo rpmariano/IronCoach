@@ -1,0 +1,122 @@
+/* A Nutrição da Evolução no Design v2 (NutritionDashboard e os seus cartões). Secções planas: um
+   painel, sem caixas com contorno lá dentro; só tokens (v2.css); raio 8; rótulos em frase; os
+   números em Barlow Condensed. As cores dos macros e dos estados vêm de NUTRI_COLOR e NUTRI_STATUS
+   (NutritionChartCard.jsx), também só tokens. */
+
+/* ── O cartão de cada gráfico / bloco ────────────────────────────────────── */
+.v2-evo-nutri-card {
+  display: block; background: var(--v2-panel); border: 0; border-radius: var(--v2-radius);
+  padding: 14px 16px; color: var(--v2-ink); font-family: var(--v2-font);
+}
+.v2-evo-nutri-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; }
+.v2-evo-nutri-h { margin: 0; font: 600 16px/1.25 var(--v2-font); color: var(--v2-ink); }
+.v2-evo-nutri-hint { margin-left: auto; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-nutri-value { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.v2-evo-nutri-value [data-testid="chart-frame-value"] { font-family: var(--v2-font-num); font-weight: 800; }
+.v2-evo-nutri-delta { margin-left: auto; font-size: 13px; font-weight: 600; }
+/* Sem número (sem dias que cheguem): a frase, sem «—». */
+.v2-evo-nutri-none { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--v2-ink2); }
+
+/* A linha do elemento escolhido: um filete por cima, nada de caixa. */
+.v2-evo-nutri-detail {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--v2-rule);
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+}
+.v2-evo-nutri-detail > p { margin: 0; flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-evo-nutri-detail b { color: var(--v2-ink); font-weight: 600; }
+
+/* «Ver dia ›» / «Ver semana ›»: uma ação de texto, alvo de 44 px. */
+.v2-evo-nutri-go {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none; min-height: 44px; padding: 0 4px;
+  display: inline-flex; align-items: center; gap: 2px; border-radius: 4px;
+  font: 600 14px var(--v2-font); color: var(--v2-ink); white-space: nowrap;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+}
+.v2-evo-nutri-go:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* A legenda. */
+.v2-evo-nutri-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
+.v2-evo-nutri-li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--v2-ink2); }
+
+/* As colunas dos gráficos (botões radio): sem aspeto de botão; a escolhida num degrau do painel. */
+.v2-evo-nutri-col { border: 0; color: inherit; border-radius: var(--v2-radius); background: transparent; font: inherit; cursor: pointer; }
+.v2-evo-nutri-col[aria-checked="true"] { background: var(--surface-glass-hover); }
+.v2-evo-nutri-col:disabled { cursor: default; }
+.v2-evo-nutri-col:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-evo-nutri-colval { font: 600 13px var(--v2-font-num); font-variant-numeric: tabular-nums; }
+.v2-evo-nutri-wd { font-size: 12px; line-height: 15px; color: var(--v2-ink2); }
+.v2-evo-nutri-dn { font: 700 13px/15px var(--v2-font-num); color: var(--v2-ink); }
+
+/* O mapa de calor: o número do dia em Barlow Condensed. */
+.v2-evo-nutri-cell { font: inherit; cursor: pointer; }
+.v2-evo-nutri-cell:focus-visible { outline: 2px solid var(--v2-focus) !important; outline-offset: 1px; }
+.v2-evo-nutri-celln { font: 700 14px/1 var(--v2-font-num); }
+
+/* «‹ Anterior» / «Seguinte ›» do trimestre. */
+.v2-evo-nutri-step {
+  flex: 1; min-height: 44px; border: 0; border-radius: var(--v2-radius); background: var(--surface-chip);
+  color: var(--v2-ink); font: 600 14px var(--v2-font); display: inline-flex; align-items: center; justify-content: center;
+  gap: 4px; cursor: pointer;
+}
+.v2-evo-nutri-step:disabled { opacity: .4; cursor: default; }
+.v2-evo-nutri-step:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Textos de apoio dentro dos cartões. */
+.v2-evo-nutri-sub { margin: 12px 0 0; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-evo-nutri-p { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-evo-nutri-p.is-strong { color: var(--v2-ink); font-weight: 600; }
+.v2-evo-nutri-small { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-evo-nutri-sep { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v2-rule); }
+
+/* Os dias de treino com pouca energia: fichas planas (sem contorno), 44 px. */
+.v2-evo-nutri-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: var(--v2-radius); background: var(--surface-chip); color: var(--v2-ink);
+  font: 500 14px var(--v2-font); cursor: pointer;
+}
+.v2-evo-nutri-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* ── O Dia (DayNutritionCard) ────────────────────────────────────────────── */
+.v2-evo-nutri-daynav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-evo-nutri-arrow {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--v2-radius); background: transparent; color: var(--v2-ink2); cursor: pointer;
+}
+.v2-evo-nutri-arrow:disabled { opacity: .35; cursor: default; }
+.v2-evo-nutri-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-evo-nutri-daytitle { margin: 0; font: 700 19px/1.15 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-nutri-daysub { margin: 2px 0 0; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-nutri-day .v2-say { margin-top: 12px; }
+.v2-evo-nutri-rows { list-style: none; margin: 12px 0 0; padding: 0; }
+.v2-evo-nutri-rows > li { padding: 8px 0; border-top: 1px solid var(--v2-rule); }
+.v2-evo-nutri-rows > li:first-child { border-top: 0; }
+.v2-evo-nutri-rowl { font-size: 14px; font-weight: 600; color: var(--v2-ink2); }
+.v2-evo-nutri-rowv { font: 700 17px var(--v2-font-num); font-variant-numeric: tabular-nums; color: var(--v2-ink); white-space: nowrap; }
+.v2-evo-nutri-rowv small { font: 600 14px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-evo-nutri-rowst { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+/* ── Os micronutrientes: a secção que abre e fecha ──────────────────────── */
+.v2-evo-nutri-micros { padding: 0; }
+.v2-evo-nutri-toggle {
+  width: 100%; min-height: 44px; padding: 14px 16px; border: 0; background: transparent; border-radius: var(--v2-radius);
+  display: flex; align-items: center; gap: 10px; text-align: left; color: inherit; font: inherit; cursor: pointer;
+}
+.v2-evo-nutri-toggle:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-evo-nutri-micro { padding: 9px 0; border-top: 1px solid var(--v2-rule); }
+.v2-evo-nutri-micro:first-child { border-top: 0; }
+.v2-evo-nutri-microl { font-size: 14px; color: var(--v2-ink2); }
+.v2-evo-nutri-microv { font: 700 16px var(--v2-font-num); font-variant-numeric: tabular-nums; color: var(--v2-ink); }
+.v2-evo-nutri-microv small { font: 500 13px var(--v2-font); color: var(--v2-ink2); }
+
+/* ── O resumo do período (PeriodSummary, partilhado) dentro da Nutrição ─────────────────────────
+   A linha escolhida (o macro que os gráficos mostram) era contornada na cor do macro: no v2 é um
+   degrau do painel, sem contorno. Só aqui dentro; o componente partilhado não muda. */
+.v2-evo-nutri [data-testid="summary-row"] { border-radius: var(--v2-radius) !important; }
+.v2-evo-nutri [data-testid="summary-row"][aria-checked="true"] {
+  border-color: transparent !important;
+  background: var(--surface-glass-hover) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-evo-nutri-col, .v2-evo-nutri-cell { transition: none !important; }
+}

@@ -10,7 +10,8 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { firstRecordMoment } from '../../utils/firstRecord';
-import Chip from '../shared/Chip';
+import '../../styles/v2-components.css';
+import '../../styles/v2-mealreg.css';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
@@ -199,6 +200,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // Só observações + alimentos, tirada ao mesmo tempo (ver needsReanalysis).
   const [originalContent, setOriginalContent] = useState(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
+  // v2 (como o ginásio, #120): «Preencher à mão» abre o formulário inteiro sem passar pelas fotos.
+  const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
 
@@ -828,7 +831,14 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   /* Ação primária do ecrã — vive na ActionBar fixa (ponto 2 do handoff), não
      no fim do formulário, onde ficava abaixo da dobra. Os rótulos são os de
      sempre. */
-  const primaryAction = isEditing ? (
+  /* v2 (o print primeiro, como a Nova corrida e o Novo treino): a criar, antes de haver alguma
+     coisa no formulário (rascunho, plano, leitura das fotos) só se vê a área das fotos, com «Ler e
+     preencher» e, por baixo, «Preencher à mão». A leitura (mesmo falhada), o plano e o rascunho
+     abrem o resto. A editar vai sempre direto ao formulário. */
+  const shotStage = !isEditing && !manualOpen && !isFormDirty && !readValid && !attemptValid;
+  const primaryAction = shotStage && !photos.length ? (
+    <AwaitingReadAction label="Analisar refeição" hint="Tira foto ao prato, ou preenche à mão." />
+  ) : isEditing ? (
     <CoachAnalyzeButton
       onClick={handleSaveEdit}
       disabled={isAnalyzing || (needsReanalysis && !manualItems.length && !notesOnly)}
@@ -895,26 +905,67 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     </>
   );
 
-  return (
-    <RegistrationShell
-      accent="var(--mod-nutricao-to)"
-      icon={Camera}
-      title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
-      exit={exit}
-      status={status}
-      busy={isAnalyzing}
-      onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
-      isSaving={isAnalyzing}
-      confirmation={confirmation}
-      primaryAction={primaryAction}
-      cardClassName="relative overflow-hidden"
-      // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
-      // Bug #79: só sai enquanto ele escreve um alimento — nas Observações (e
-      // nos outros campos) fica colada ao teclado; antes "desaparecia".
-      actionBarClassName={typingFood ? 'hide-when-keyboard' : ''}
-      bodyTestId="meal-form-fields"
-    >
-        {mealSuggestions.length > 0 && (
+  /* As fotos do prato (opcionais, bug #47). A criar vêm à cabeça (v2, o print primeiro): sem fotos,
+     a área tracejada grande com «Tirar foto» e «Da galeria»; com fotos, as miniaturas e o «Ler e
+     preencher» (#106). Escondidas a editar: editar é pelos alimentos e observações, sem foto nova
+     (mesmo padrão da Corrida). */
+  const photoInputs = (
+    <div className="mealreg-pick">
+      <label className="mealreg-pick-btn">
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhotoSelect} />
+        <Camera size={18} aria-hidden="true" />
+        <span>Tirar foto</span>
+      </label>
+      <label className="mealreg-pick-btn">
+        <input type="file" accept="image/*" multiple className="sr-only" onChange={handlePhotoSelect} />
+        <ImagePlus size={18} aria-hidden="true" />
+        <span>Da galeria</span>
+      </label>
+    </div>
+  );
+  const photosSection = isEditing ? null : (
+    <RegistrationSection title="Fotos da refeição" optional>
+      <div data-testid="meal-photos" className="mealreg-photos">
+        {photos.length === 0 ? (
+          <div className="mealreg-shot" data-testid="meal-reg-shot">
+            <Camera size={26} aria-hidden="true" className="mealreg-shot-ic" />
+            <b>Tirar foto ao prato</b>
+            <span>Tira foto ao prato, escreve os alimentos, ou as duas coisas: eu junto tudo. Podes juntar várias fotos da mesma refeição.</span>
+            {photoInputs}
+          </div>
+        ) : (
+          <>
+            <div className="mealreg-thumbs">
+              {photos.map((p, i) => (
+                <div key={i} className="mealreg-thumb">
+                  <img src={p.dataUrl} alt={`Foto da refeição ${i + 1}`} />
+                  <button type="button" onClick={() => removePhoto(i)} aria-label={`Remover foto ${i + 1}`} className="mealreg-thumb-x">
+                    <span><X size={14} aria-hidden="true" /></span>
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="mealreg-photos-meta">
+              <span><span className="v2-num">{photos.length}/{MAX_PHOTOS}</span> fotos</span>
+              <button type="button" onClick={clearPhotos} className="mealreg-clear">
+                <Trash2 size={14} aria-hidden="true" /> Remover todas as fotos
+              </button>
+            </div>
+            {photos.length < MAX_PHOTOS && photoInputs}
+            {/* #106: a leitura, junto das fotos — preenche os alimentos e faz as perguntas. */}
+            <div data-testid="meal-read">
+              <ReadPrintsButton onRead={handleRead} reading={reading} label="Ler e preencher" busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
+              <p role="status" aria-live="polite" data-testid="meal-read-note" className={`mealreg-note${readNote?.tone === 'warn' ? ' is-warn' : ''}`}>
+                {readNote?.text || ''}
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+    </RegistrationSection>
+  );
+
+  const planBanner = mealSuggestions.length > 0 ? (
           <PlanPrefillBanner
             items={mealSuggestions}
             describe={(m) => `${m.label}: ${m.texto}`}
@@ -936,11 +987,38 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               freeMode: () => 'Comeste outra coisa: a sugestão do plano fica como estava.',
             }}
           />
+  ) : null;
+
+  return (
+    <RegistrationShell
+      accent="var(--mod-nutricao-to)"
+      icon={Camera}
+      title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
+      exit={exit}
+      status={status}
+      busy={isAnalyzing}
+      onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
+      isSaving={isAnalyzing}
+      confirmation={confirmation}
+      primaryAction={primaryAction}
+      containerClassName="mealreg space-y-4 fade-in"
+      cardClassName="relative overflow-hidden"
+      // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
+      // Bug #79: só sai enquanto ele escreve um alimento — nas Observações (e
+      // nos outros campos) fica colada ao teclado; antes "desaparecia".
+      actionBarClassName={typingFood ? 'hide-when-keyboard' : ''}
+      bodyTestId="meal-form-fields"
+    >
+        {photosSection}
+        {shotStage && (
+          <button type="button" data-testid="meal-reg-manual" onClick={() => setManualOpen(true)} className="mealreg-manual">
+            Preencher à mão
+          </button>
         )}
-        {/* Passo 1 — QUE REFEIÇÃO: data, hora e tipo. Cada passo é o seu
-            cartão (RegistrationSection, 2026-10-20); já não há margens a
-            separar os grupos dentro de um cartão só. */}
-        <RegistrationSection step={1} title="Que refeição" done={!!(date && mealTime && mealType)}>
+        {planBanner}
+        {!shotStage && (<>
+        {/* QUE REFEIÇÃO: data, hora e tipo. Secções planas v2, sem números. */}
+        <RegistrationSection title="Que refeição">
         {/* Data · Hora — como na corrida e no ginásio. A hora ordena o dia
             no Calendário e diz à Carol a que horas se comeu. */}
         <div className="grid grid-cols-2 gap-2">
@@ -965,93 +1043,32 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="mealreg-chips" role="group" aria-label="Tipo de refeição">
           {MEAL_TYPES.map(t => {
             const isActive = mealType === t.key;
             return (
-              <Chip
+              <button
                 key={t.key}
-                active={isActive}
+                type="button"
                 aria-pressed={isActive}
-                variant="nutrition"
+                className="mealreg-chip"
                 onClick={() => {
                   setMealType(t.key);
                   // A hora sugerida segue o tipo enquanto o atleta não a tocar.
                   if (!mealTimeTouchedRef.current) setMealTime(mealNominalTime(t.key));
                   setIsFormDirty(true);
                 }}
-                className="px-4 py-1.5"
-                type="button"
               >
                 {t.label}
-              </Chip>
+              </button>
             );
           })}
         </div>
         </RegistrationSection>
 
-        {/* Passo 2 — O QUE COMESTE: fotos e alimentos escritos. Preenchido
-            com uma foto ou um alimento (as observações sozinhas também
-            chegam para analisar, mas vivem no passo 3). */}
-        <RegistrationSection step={2} title="O que comeste" done={photos.length > 0 || manualItems.length > 0}>
-        {/* FOTOS — opcionais (bug #47). Escondidas a editar: editar é pelos
-            alimentos e observações, sem foto nova (mesmo padrão da Corrida). */}
-        {!isEditing && (
-          <div data-testid="meal-photos">
-            <p className="text-[11px] text-[var(--text-3)] mb-1.5 px-1">Fotos</p>
-            {photos.length > 0 && (
-              <>
-                <div className="grid grid-cols-3 gap-2 mb-2">
-                  {photos.map((p, i) => (
-                    <div key={i} className="relative aspect-square">
-                      <img src={p.dataUrl} className="w-full h-full object-cover rounded-xl border border-[var(--border-glass)]" alt={`Foto da refeição ${i + 1}`} />
-                      <button
-                        onClick={() => removePhoto(i)}
-                        aria-label={`Remover foto ${i + 1}`}
-                        className="tap-44 absolute -top-1.5 -right-1.5 text-[var(--text-3)] hover:text-[var(--danger)] transition"
-                      >
-                        <span className="bg-white/90 border border-[var(--border-glass)] rounded-full p-1 shadow-sm flex items-center justify-center">
-                          <X size={14} />
-                        </span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] text-[var(--text-3)]">{photos.length} foto(s) · máx {MAX_PHOTOS}</span>
-                  <button onClick={clearPhotos} className="tap-h-44 text-[11px] text-[var(--text-3)] hover:text-[var(--danger)] flex items-center gap-1 transition">
-                    <Trash2 size={14} /> Limpar todas
-                  </button>
-                </div>
-                {/* #106: a leitura, junto das fotos — preenche os alimentos e faz as perguntas. */}
-                <div className="mb-2" data-testid="meal-read">
-                  <ReadPrintsButton onRead={handleRead} reading={reading} label="Ler e preencher" busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
-                  <p role="status" aria-live="polite" data-testid="meal-read-note" className="text-[12px] mt-2 px-1" style={{ color: readNote?.tone === 'warn' ? 'var(--warn)' : 'var(--text-2)' }}>
-                    {readNote?.text || ''}
-                  </p>
-                </div>
-              </>
-            )}
-            {photos.length < MAX_PHOTOS && (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center justify-center gap-1.5 min-h-[var(--tap)] border-2 border-dashed border-[var(--mod-nutricao)]/40 rounded-xl py-3 text-center cursor-pointer hover:border-[var(--mod-nutricao)]/70 hover:bg-[var(--mod-nutricao)]/5 transition bg-[var(--surface-glass)]">
-                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoSelect} />
-                  <Camera size={16} className="text-[var(--nutrition)]" />
-                  <span className="text-xs font-semibold text-[var(--nutrition)]">Tirar foto</span>
-                </label>
-                <label className="flex items-center justify-center gap-1.5 min-h-[var(--tap)] border-2 border-dashed border-[var(--mod-nutricao)]/40 rounded-xl py-3 text-center cursor-pointer hover:border-[var(--mod-nutricao)]/70 hover:bg-[var(--mod-nutricao)]/5 transition bg-[var(--surface-glass)]">
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoSelect} />
-                  <ImagePlus size={16} className="text-[var(--nutrition)]" />
-                  <span className="text-xs font-semibold text-[var(--nutrition)]">Da galeria</span>
-                </label>
-              </div>
-            )}
-            {photos.length === 0 && (
-              <p className="text-[11px] text-[var(--text-3)] mt-2 px-1 leading-relaxed">Tira foto ao prato, escreve os alimentos, ou as duas coisas: eu junto tudo. Podes juntar várias fotos da mesma refeição.</p>
-            )}
-          </div>
-        )}
-
+        {/* O QUE COMESTE: os alimentos escritos (as fotos vêm à cabeça; as
+            observações sozinhas também chegam para analisar, mais abaixo). */}
+        <RegistrationSection title="O que comeste">
         {/* ALIMENTOS ESCRITOS — sozinhos, ou a completar as fotos (bug #47).
             Também a editar: como guardar passa pelo Coach quando os alimentos
             mudam, os valores de um alimento novo são estimados na mesma
@@ -1059,19 +1076,17 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             topo a escrever (bug #64) vai num espaçador a seguir ao passo 3,
             fora dos cartões — como padding aqui esticava o cartão. */}
         <div>
-          {!isEditing && <p className="text-[11px] text-[var(--text-3)] mb-1.5 px-1">Alimentos</p>}
           {!typingFood && templates.length > 0 && (
             <div className="mb-3" data-testid="meal-templates">
-              <p className="text-[11px] text-[var(--text-3)] mb-1.5 px-1">As tuas refeições</p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="mealreg-label">As tuas refeições</p>
+              <div className="mealreg-chips">
                 {templates.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => applyTemplate(t)}
                     aria-label={`Juntar a refeição ${t.name} (${templateItems(t).length} ${templateItems(t).length === 1 ? 'alimento' : 'alimentos'})`}
-                    className="min-h-[44px] px-3 rounded-full text-[12.5px] font-bold"
-                    style={{ border: '1px solid var(--nutrition)', background: 'var(--tint-nutrition-bg)', color: 'var(--text-1)' }}
+                    className="mealreg-chip is-add"
                   >
                     + {t.name}
                   </button>
@@ -1081,15 +1096,14 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           )}
           {!typingFood && habituals.length > 0 && (
             <div className="mb-3" data-testid="meal-habituals">
-              <p className="text-[11px] text-[var(--text-3)] mb-1.5 px-1">O que costumas comer {MEAL_TYPES.find((t) => t.key === mealType)?.label ? `ao ${MEAL_TYPES.find((t) => t.key === mealType).label.toLowerCase()}` : 'a esta refeição'}</p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="mealreg-label">O que costumas comer {MEAL_TYPES.find((t) => t.key === mealType)?.label ? `ao ${MEAL_TYPES.find((t) => t.key === mealType).label.toLowerCase()}` : 'a esta refeição'}</p>
+              <div className="mealreg-chips">
                 {habituals.map((f) => (
                   <button
                     key={f.id ?? f.name_key}
                     type="button"
                     onClick={() => addHabitual(f)}
-                    className="min-h-[44px] px-3 rounded-full text-[12.5px] font-bold"
-                    style={{ border: '1px solid var(--tint-nutrition-bd)', background: 'var(--tint-nutrition-bg)', color: 'var(--text-1)' }}
+                    className="mealreg-chip is-add"
                   >
                     + {f.name}{habitualLabel(f) ? ` · ${habitualLabel(f)}` : ''}
                   </button>
@@ -1100,13 +1114,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           <div
             ref={addBlockRef}
             data-testid="meal-add-food"
-            className={`rounded-xl border border-[var(--border-glass)] bg-[var(--surface-glass)] p-3 ${manualItems.length > 0 ? 'mb-3' : ''}`}
+            className={`mealreg-add ${manualItems.length > 0 ? 'mb-3' : ''}`}
             // Por baixo do header fixo (~88 px no telemóvel).
             style={{ scrollMarginTop: 96 }}
             onFocus={() => { if (!typingFood) setTypingFood(true); }}
             onBlur={(e) => { if (!addBlockRef.current?.contains(e.relatedTarget)) setTypingFood(false); }}
           >
-            <p className="text-[12px] font-bold text-[var(--text-3)] mb-2">Adicionar alimento</p>
+            <p className="mealreg-label">Adicionar alimento</p>
             <div className="grid grid-cols-[1fr_4.5rem_auto] gap-2">
               <FieldInput
                 ref={itemNameRef}
@@ -1137,31 +1151,28 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleAddItem}
                 disabled={!itemName.trim()}
-                className="w-11 h-11 rounded-xl flex items-center justify-center disabled:opacity-40 transition"
-                style={{ background: 'var(--nutrition)', color: 'var(--nutrition-ink)' }}
+                className="mealreg-plus"
               >
                 <Plus size={20} />
               </button>
             </div>
             {variantPick && (
-              <div role="group" aria-label={`Qual era: ${variantPick.food.name}`} data-testid="meal-variant-pick" className="rounded-xl mt-2 p-3" style={{ border: '1px solid var(--tint-nutrition-bd)', background: 'var(--tint-nutrition-bg)' }}>
-                <p className="text-[12.5px] font-extrabold mb-2" style={{ color: 'var(--text-1)' }}>{variantPick.food.name}: qual era?</p>
-                <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label={`Qual era: ${variantPick.food.name}`} data-testid="meal-variant-pick" className="mealreg-variant">
+                <p className="mealreg-variant-t">{variantPick.food.name}: qual era?</p>
+                <div className="mealreg-chips">
                   {variantPick.variants.map((v) => (
-                    <button key={v.id ?? v.name_key} type="button" onClick={() => chooseVariant(v)}
-                      className="min-h-[44px] px-3 rounded-full text-[12.5px] font-bold"
-                      style={{ border: '1px solid var(--tint-nutrition-bd)', background: 'var(--surface-strong)', color: 'var(--text-1)' }}>
-                      {v.variant_label}<span className="font-normal" style={{ color: 'var(--text-4)' }}> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
+                    <button key={v.id ?? v.name_key} type="button" onClick={() => chooseVariant(v)} className="mealreg-chip">
+                      {v.variant_label}<span className="mealreg-chip-sub"> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="min-h-[44px] px-3 rounded-full text-[12.5px] font-bold" style={{ color: 'var(--text-3)' }}>Cancelar</button>
+                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="mealreg-chip is-quiet">Cancelar</button>
                 </div>
               </div>
             )}
             {suggestions.length > 0 && (
-              <div role="listbox" aria-label="Da tua despensa" data-testid="pantry-suggestions" className="rounded-xl overflow-hidden mt-2" style={{ border: '1px solid var(--border-glass-strong)', background: 'var(--surface-strong)' }}>
-                <p className="px-3 pt-2 pb-1 text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)' }}>Da tua despensa: toca para juntar</p>
-                {suggestions.slice(0, 4).map((f, i) => (
+              <div role="listbox" aria-label="Da tua despensa" data-testid="pantry-suggestions" className="mealreg-sugg">
+                <p className="mealreg-sugg-t">Da tua despensa: toca para juntar</p>
+                {suggestions.slice(0, 4).map((f) => (
                   <button
                     key={f.id ?? f.name_key}
                     type="button"
@@ -1169,11 +1180,10 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     aria-selected={false}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => { addPantryFood(f); itemNameRef.current?.focus(); }}
-                    className="w-full min-h-[48px] px-3 py-1.5 text-left"
-                    style={i ? { borderTop: '1px solid var(--border-glass)' } : undefined}
+                    className="mealreg-sugg-it"
                   >
-                    <span className="block text-[13.5px] font-extrabold" style={{ color: 'var(--text-1)' }}>{f.name}</span>
-                    <span className="block text-[11.5px]" style={{ color: 'var(--text-4)' }}>
+                    <span className="mealreg-sugg-n">{f.name}</span>
+                    <span className="mealreg-sugg-m">
                       {[portionLabel(f), portionKcal(f)].filter(Boolean).join(' · ')}
                     </span>
                   </button>
@@ -1190,10 +1200,10 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           </div>
 
           {readValid && (
-            <div className="space-y-1.5 mb-3" data-testid="meal-read-items">
-              <p className="text-[11px] font-bold text-[var(--text-3)] px-1">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
+            <div className="mealreg-list mb-3" data-testid="meal-read-items">
+              <p className="mealreg-label">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
               {readState.items.map(item => (
-                <div key={item.key} className="flex items-center gap-2 bg-[var(--surface-faint)] border border-[var(--border-glass)] rounded-xl px-3 py-2">
+                <div key={item.key} className="mealreg-row">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-[var(--text-1)] first-letter:uppercase">{item.name}</p>
                     <p className="text-[11px] text-[var(--text-3)]">
@@ -1240,13 +1250,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           )}
 
           {manualItems.length > 0 && !readValid && (
-            <div className="space-y-1.5" data-testid="meal-items">
+            <div className="mealreg-list" data-testid="meal-items">
               {!isEditing && (
-                <p className="text-[11px] font-bold text-[var(--text-3)] px-1">Nesta refeição · {manualItems.length}</p>
+                <p className="mealreg-label">Nesta refeição · {manualItems.length}</p>
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
               {[...manualItems].reverse().map(item => (
-                <div key={item.key} className="flex items-center gap-2 bg-[var(--surface-faint)] border border-[var(--border-glass)] rounded-xl px-3 py-2">
+                <div key={item.key} className="mealreg-row">
                   {isEditing ? (
                     <>
                       <FieldInput
@@ -1268,7 +1278,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     </>
                   ) : (
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-[var(--text-1)] capitalize">{item.name}</p>
+                      <p className="text-xs font-bold text-[var(--text-1)] first-letter:uppercase">{item.name}</p>
                       <p className="text-[11px] text-[var(--text-3)]">
                         {isKnownFood(item.name, pantryFoods)
                           ? knownFoodNote(item.name)
@@ -1310,8 +1320,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         </div>
         </RegistrationSection>
 
-        {/* Passo 3 — OBSERVAÇÕES, opcionais. */}
-        <RegistrationSection step={3} title="Observações" optional done={notes.trim().length > 0}>
+        {/* OBSERVAÇÕES, opcionais. */}
+        <RegistrationSection title="Observações" optional>
         <div>
           <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: "Big Mac", "bife frito em azeite"</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"
@@ -1334,6 +1344,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           </p>
         </div>
         </RegistrationSection>
+        </>)}
 
         {/* Bug #79 (2026-10-20): saiu o espaço vazio de 45vh / 420 px que o #64
             punha por baixo a escrever um alimento — dava um scroll "quase

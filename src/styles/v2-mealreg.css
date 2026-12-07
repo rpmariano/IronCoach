@@ -1,0 +1,107 @@
+/* O registo de refeição no Design v2 (MealRegistration): o print primeiro, como a Nova corrida e o
+   Novo treino. Só seletores .mealreg (o contentor do registo); tokens em v2.css. Secções planas
+   (um painel por secção, sem caixas aninhadas), raio 8, sem sombras nem maiúsculas forçadas. */
+
+/* Os passos de sempre (RegistrationSection): painel plano, raio 8, sem brilho nem sombra. */
+.mealreg .reg-section,
+.mealreg .reg-section--quiet { background: var(--v2-panel); border-color: transparent; border-radius: var(--v2-radius); box-shadow: none; }
+.mealreg .reg-section:focus-within { border-color: var(--v2-focus); box-shadow: none; }
+.mealreg .reg-section h3 { font-family: var(--v2-font); }
+
+.mealreg-label { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+
+/* As fotos: sem nenhuma, a área tracejada grande (o atalho principal do ecrã). */
+.mealreg-photos { display: flex; flex-direction: column; gap: 10px; }
+.mealreg-shot {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: max(220px, 30vh); justify-content: center; padding: 20px 16px;
+  border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius);
+  color: var(--v2-ink2); text-align: center;
+}
+.mealreg-shot-ic { color: var(--nutrition); }
+.mealreg-shot b { display: block; color: var(--v2-ink); font: 700 17px/1.2 var(--v2-font); }
+.mealreg-shot > span { max-width: 34ch; font-size: 14px; line-height: 1.4; }
+.mealreg-shot .mealreg-pick { width: 100%; max-width: 360px; margin-top: 10px; }
+
+.mealreg-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mealreg-pick-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); background: var(--surface-chip);
+  color: var(--v2-ink); font: 600 14.5px var(--v2-font); cursor: pointer;
+}
+.mealreg-pick-btn svg { color: var(--nutrition); }
+.mealreg-pick-btn:hover { border-color: var(--v2-ink2); }
+.mealreg-pick-btn:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+.mealreg-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mealreg-thumb { position: relative; aspect-ratio: 1 / 1; }
+.mealreg-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--v2-radius); border: 1px solid var(--v2-rule); display: block; }
+.mealreg-thumb-x {
+  position: absolute; top: -6px; right: -6px; width: 44px; height: 44px;
+  display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--v2-ink);
+}
+.mealreg-thumb-x > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--v2-bg); border: 1px solid var(--v2-rule); }
+.mealreg-thumb-x:hover > span { color: var(--danger); }
+.mealreg-thumb-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -4px; border-radius: 50%; }
+
+.mealreg-photos-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--v2-ink2); }
+.mealreg-clear {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px;
+  background: none; border: 0; cursor: pointer; color: var(--v2-ink2); font: 600 13.5px var(--v2-font);
+}
+.mealreg-clear:hover { color: var(--danger); }
+
+.mealreg-note { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--v2-ink2); }
+.mealreg-note:empty { margin: 0; }
+.mealreg-note.is-warn { color: var(--warn); }
+
+/* «Preencher à mão»: o caminho para o formulário inteiro, discreto, por baixo das fotos. */
+.mealreg-manual {
+  align-self: center; display: block; margin: 0 auto; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; cursor: pointer;
+  color: var(--v2-ink); font: 700 15px var(--v2-font); text-decoration: underline; text-underline-offset: 4px;
+}
+.mealreg-manual:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* As fichas (tipo de refeição, as tuas refeições, os habituais, as variantes): 44 px, raio 8. */
+.mealreg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mealreg-chip {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); background: var(--surface-chip);
+  color: var(--v2-ink); font: 600 14px var(--v2-font); text-align: left; cursor: pointer;
+}
+.mealreg-chip:hover { border-color: var(--v2-ink2); }
+.mealreg-chip[aria-pressed="true"] { background: var(--nutrition); border-color: var(--nutrition); color: var(--nutrition-ink); }
+.mealreg-chip.is-add { background: var(--tint-nutrition-bg); border-color: var(--tint-nutrition-bd); }
+.mealreg-chip.is-quiet { background: transparent; border-color: transparent; color: var(--v2-ink2); }
+.mealreg-chip-sub { font-weight: 400; color: var(--v2-ink2); }
+.mealreg-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Adicionar alimento: sem caixa à volta, o painel da secção chega. */
+.mealreg-add { display: block; }
+.mealreg-plus {
+  display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--v2-radius);
+  background: var(--nutrition); color: var(--nutrition-ink); cursor: pointer;
+}
+.mealreg-plus:disabled { opacity: .4; cursor: default; }
+
+.mealreg-variant { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--v2-rule); }
+.mealreg-variant-t { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--v2-ink); }
+
+/* As sugestões da despensa: uma lista por baixo do campo (flutua sobre o painel, por isso o contorno). */
+.mealreg-sugg { margin-top: 8px; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); background: var(--v2-bg); overflow: hidden; }
+.mealreg-sugg-t { margin: 0; padding: 8px 12px 4px; font-size: 13px; font-weight: 600; color: var(--v2-ink2); }
+.mealreg-sugg-it { display: block; width: 100%; min-height: 48px; padding: 6px 12px; background: none; border: 0; border-top: 1px solid var(--v2-rule); text-align: left; cursor: pointer; }
+.mealreg-sugg-t + .mealreg-sugg-it { border-top: 0; }
+.mealreg-sugg-it:hover { background: var(--surface-chip); }
+.mealreg-sugg-n { display: block; font-size: 14px; font-weight: 700; color: var(--v2-ink); }
+.mealreg-sugg-m { display: block; font-size: 13px; color: var(--v2-ink2); }
+
+/* Os alimentos (escritos ou lidos das fotos): linhas separadas por um filete, sem caixas. */
+.mealreg-list { display: flex; flex-direction: column; }
+.mealreg-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--v2-rule); }
+.mealreg-label + .mealreg-row { border-top: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mealreg-chip, .mealreg-pick-btn { transition: none; }
+}

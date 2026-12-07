@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import { isDesignV2 } from '../../utils/designV2';
-import { runHex, runRgb } from '../../utils/designV2';
+import { runRgb } from '../../utils/designV2';
 import { Scatter } from 'react-chartjs-2';
 import ChartJS from '../../lib/chartSetup';
 import MetricInfo from './MetricInfo';
@@ -8,7 +7,7 @@ import ChartFrame from './ChartFrame';
 import { useAppStore, sliceReady } from '../../store';
 import { formatPace } from '../../utils/run';
 import { axisDate } from './crossPeriod';
-import { chartColors, chartGrid, chartInk } from '../../utils/chartTheme';
+import { chartColors, chartGrid, chartInk, chartTooltip, chartAccentHex } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho: os `title` dos dois eixos ("Ritmo (min/km)", "FC
    Média (bpm)") e os ticks eram texto desenhado na tela. Saem os três; os
@@ -65,9 +64,9 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         label: 'Sessões',
         data: data.map(d => ({ x: d.paceSecondsPerKm, y: d.avgHR, rawDate: d.date, rawLabel: d.label })),
         backgroundColor: data.map((d, i) => `rgba(${runRgb()}, ${(0.3 + 0.5 * (i / Math.max(data.length - 1, 1))).toFixed(2)})`),
-        borderColor: data.map((d, i) => (i === lastIndex ? '#ffffff' : `rgba(${runRgb()}, ${(0.5 + 0.5 * (i / Math.max(data.length - 1, 1))).toFixed(2)})`)),
+        borderColor: data.map((d, i) => (i === lastIndex ? chartAccentHex('--v2-ink') : `rgba(${runRgb()}, ${(0.5 + 0.5 * (i / Math.max(data.length - 1, 1))).toFixed(2)})`)),
         // Pedido do Rui (2026-11-01): a mais recente não pode ser só um pouco mais opaca —
-        // maior, cheia e com contorno branco (e nomeada na legenda, com a data).
+        // maior, cheia e com contorno na tinta do tema (e nomeada na legenda, com a data).
         pointBackgroundColor: data.map((d, i) => (i === lastIndex ? `rgb(${runRgb()})` : `rgba(${runRgb()}, ${(0.3 + 0.5 * (i / Math.max(data.length - 1, 1))).toFixed(2)})`)),
         pointBorderWidth: data.map((d, i) => (i === lastIndex ? 2 : 1)),
         pointRadius: data.map((d, i) => (i === lastIndex ? 8 : 5)),
@@ -95,11 +94,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 10,
         // A linha de tendência não tem tooltip; cada sessão diz a data (pedido do Rui).
         filter: (item) => item.datasetIndex === 0,
@@ -140,9 +135,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
       ready={ready}
       className={className}
       label="Eficiência aeróbica"
-      info={<MetricInfo text={isDesignV2()
-        ? 'Cruza o teu ritmo com a frequência cardíaca média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco).'
-        : 'Cruza o teu Pace (Ritmo) com a Frequência Cardíaca Média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco).'} />}
+      info={<MetricInfo text="Cruza o teu ritmo com a frequência cardíaca média. O objetivo é ver a nuvem de pontos descer e ir para a direita (correr mais rápido para o mesmo esforço cardíaco)." />}
       hint={data.length > 0 ? `${data.length} ${data.length === 1 ? 'sessão' : 'sessões'}${scope ? ` ${scope}` : ''}` : undefined}
       value={latest ? formatPace(latest.paceSecondsPerKm) : '—'}
       unit={latest ? `/km a ${latest.avgHR} bpm na última` : undefined}
@@ -169,7 +162,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
       } : undefined}
       footer={(
         <>
-          <span className="block" data-testid="scatter-better" style={{ color: 'var(--text-3)' }}>Melhor ↘: mais rápido (para a direita) com a FC mais baixa (para baixo).</span>
+          <span className="block" data-testid="scatter-better" style={{ color: 'var(--v2-ink2)' }}>Melhor ↘: mais rápido (para a direita) com a FC mais baixa (para baixo).</span>
           <span className="block">Ritmo no eixo horizontal; FC média em bpm na vertical{hrs.length ? ` (de ${Math.min(...hrs)} a ${Math.max(...hrs)})` : ''}.</span>
         </>
       )}

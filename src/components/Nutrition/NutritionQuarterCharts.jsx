@@ -2,12 +2,13 @@ import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { GOAL_KEY } from '@formulas/nutritionPeriod.ts';
 import NutritionChartCard, {
-  DetailRow, LegendItem, StatusIcon, StatusWord, ViewButton, enterStyle, swatch, usePeriodPick, useRovingRadios,
+  DetailRow, LegendItem, NUTRI_STATUS, StatusIcon, StatusWord, ViewButton, enterStyle, inkMix, macroColor, mixColor, swatch,
+  usePeriodPick, useRovingRadios,
 } from './NutritionChartCard';
 import { DeltaVsPrevious, MinDataNote, countOf, nDays, plural, scopeOf } from '../BI/period';
 import { WEEKDAY_MIN, WEEKDAY_MIN_DAYS } from '../../store/evolution/views/nutrition';
 import { capitalize } from '../../utils/verdicts/shared';
-import { DAY_STATUS_STYLE, NUTRIENT_META } from '../../utils/nutrition';
+import { NUTRIENT_META } from '../../utils/nutrition';
 import { fmtInt, isoParts, MONTHS_SHORT, rangeText, WD_ON, WD_PLURAL, WD_SHORT, weekdayCount, wherePast } from './nutritionText';
 
 /**
@@ -43,6 +44,14 @@ const PLOT = 140; // altura da área das barras
 const LAB = 42; // marca da semana escolhida + estado + mês, por baixo
 const DAY_PX = 20; // dias no objetivo: 20 px por dia (7 dias = 140 px)
 
+/* Os segmentos «Abaixo» e «Acima» das semanas (e as amostras da legenda), pelo token do aviso:
+   eram corais fixos. O Abaixo é liso com o filete por cima; o Acima, às riscas. */
+const BELOW_STYLE = { background: mixColor('var(--warn)', 22), borderTop: '1px solid var(--warn)' };
+const aboveStyle = (step) => ({
+  background: `repeating-linear-gradient(45deg, var(--warn) 0 ${step}px, ${mixColor('var(--warn)', 35)} ${step}px ${step * 2}px)`,
+});
+const NONE_BORDER = `1px dashed ${inkMix(30)}`;
+
 /* O mês por baixo da 1.ª semana e da semana que contém o dia 1 de cada mês
    (mock-up: "jul", "ago", "set"). As semanas vêm cortadas ao trimestre. */
 function monthLabels(weeks) {
@@ -61,28 +70,15 @@ function WeekStepper({ ids, selected, onSelect, testId, scope }) {
   const i = ids.indexOf(selected);
   const prev = i > 0 ? ids[i - 1] : null;
   const next = i >= 0 && i < ids.length - 1 ? ids[i + 1] : null;
-  const btn = (disabled) => ({
-    flex: 1,
-    minHeight: 'var(--tap)',
-    borderRadius: 11,
-    border: '1px solid var(--border-hairline)',
-    background: 'var(--surface-dim)',
-    color: 'var(--text-2)',
-    fontSize: 'var(--text-sm)',
-    fontWeight: 700,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    opacity: disabled ? 0.35 : 1,
-  });
+  // O resto do aspeto vem da classe (.v2-evo-nutri-step): uma ficha plana, sem contorno.
+  const btn = () => ({ minHeight: 'var(--tap)' });
   return (
     <div data-testid={testId} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-      <button type="button" aria-label={`Semana anterior do trimestre, ${scope}`} disabled={prev == null} onClick={() => prev != null && onSelect(prev)} style={btn(prev == null)}>
+      <button type="button" aria-label={`Semana anterior do trimestre, ${scope}`} disabled={prev == null} onClick={() => prev != null && onSelect(prev)} className="v2-evo-nutri-step" style={btn()}>
         <ChevronLeft size={16} aria-hidden="true" />
         Anterior
       </button>
-      <button type="button" aria-label={`Semana seguinte do trimestre, ${scope}`} disabled={next == null} onClick={() => next != null && onSelect(next)} style={btn(next == null)}>
+      <button type="button" aria-label={`Semana seguinte do trimestre, ${scope}`} disabled={next == null} onClick={() => next != null && onSelect(next)} className="v2-evo-nutri-step" style={btn()}>
         Seguinte
         <ChevronRight size={16} aria-hidden="true" />
       </button>
@@ -144,6 +140,7 @@ function WeekdayMinNote({ view, metric, todayISO, onViewPrevious }) {
 
 export default function NutritionQuarterCharts({ view, metric, onViewWeek, onViewPrevious, todayISO }) {
   const meta = NUTRIENT_META[metric];
+  const color = macroColor(metric);
   const sum = view.summary.byKey[metric];
   const weeks = view.weeks || [];
   const cmp = view.compare?.byKey?.[metric];
@@ -181,13 +178,13 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
     const title = weekTitle(selWeek, todayISO);
     let text;
     if (selWeek.inProgress) {
-      text = <><b style={{ color: 'var(--text-2)' }}>{title}</b>{` · em curso · ${nDays(selWeek.closedDays)} ${selWeek.closedDays === 1 ? 'fechado' : 'fechados'}${selStats.avg != null ? ` · ${fmtInt(selStats.avg)} ${meta.unit}/dia` : ''}`}</>;
+      text = <><b>{title}</b>{` · em curso · ${nDays(selWeek.closedDays)} ${selWeek.closedDays === 1 ? 'fechado' : 'fechados'}${selStats.avg != null ? ` · ${fmtInt(selStats.avg)} ${meta.unit}/dia` : ''}`}</>;
     } else if (selStats.avg == null) {
-      text = <><b style={{ color: 'var(--text-2)' }}>{title}</b> · sem registos</>;
+      text = <><b>{title}</b> · sem registos</>;
     } else {
       text = (
         <>
-          <b style={{ color: 'var(--text-2)' }}>{`${title} (${nDays(selStats.nDays)})`}</b>
+          <b>{`${title} (${nDays(selStats.nDays)})`}</b>
           {` · ${fmtInt(selStats.avg)} ${meta.unit}/dia · ${selStats.pctLabel}% · `}
           <StatusWord status={selStats.status} />
           {` · ${countOf(selStats.ok, selStats.nDays)} ${selStats.nDays === 1 ? 'dia' : 'dias'} no objetivo`}
@@ -209,7 +206,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
     if (w.future) return `${title}: ainda não chegou`;
     if (w.beforeData) return `${title}: antes do primeiro registo`;
     if (s.avg == null) return `${title}: sem registos`;
-    const st = DAY_STATUS_STYLE[s.status];
+    const st = NUTRI_STATUS[s.status];
     return `${title}${w.inProgress ? ', em curso' : ''}: ${fmtInt(s.avg)} ${meta.long} por dia${st ? `, ${st.long}` : ''}, ${s.ok} de ${s.nDays} ${s.nDays === 1 ? 'dia' : 'dias'} no objetivo`;
   };
 
@@ -246,34 +243,33 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           series: [{ label: `Média por dia de cada semana`, unit: meta.unit, values: stats.map((st) => st.avg), decimals: 0 }],
           note: goal > 0 ? `O objetivo é ${fmtInt(goal)} ${meta.unit} por dia.` : null,
         }}
-        value={sum.avg != null ? fmtInt(sum.avg) : '—'}
-        unit={sum.avg != null ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}` : `${meta.unit}/dia · sem dias fechados com registo`}
-        valueColor={sum.avg != null ? meta.color : 'var(--text-4)'}
+        value={sum.avg != null ? fmtInt(sum.avg) : null}
+        unit={sum.avg != null ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}` : 'Sem dias fechados com registo'}
         delta={cmp ? (
           <DeltaVsPrevious current={cmp.curAvg} previous={cmp.prevAvg} previousLabel={view.compare.label} better="none" unit={meta.unit} />
-        ) : view.firstPeriod && !view.period.isCurrent ? <span style={{ color: 'var(--text-4)' }}>Primeiro trimestre</span> : null}
+        ) : view.firstPeriod && !view.period.isCurrent ? <span style={{ color: 'var(--text-3)' }}>Primeiro trimestre</span> : null}
         detail={detailA}
         legend={(
           <>
-            <LegendItem swatch={swatch.square(meta.color)}>Média por dia, nessa semana</LegendItem>
+            <LegendItem swatch={swatch.square(color)}>Média por dia, nessa semana</LegendItem>
             {meta.ceiling
-              ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90–115%)</LegendItem>
+              ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90 a 115%)</LegendItem>
               : <LegendItem swatch={swatch.dashLine()}>Objetivo: 90% ou mais</LegendItem>}
             {anyBefore && <LegendItem swatch={swatch.stub()}>Antes do primeiro registo</LegendItem>}
-            {anyProgress && <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: `1px dashed ${meta.color}`, flexShrink: 0 }} />}>Semana em curso, só dias fechados</LegendItem>}
+            {anyProgress && <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: `1px dashed ${color}`, flexShrink: 0 }} />}>Semana em curso, só dias fechados</LegendItem>}
           </>
         )}
       >
         {(motion) => (
           <>
           <div style={{ position: 'relative' }}>
-            {band && <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: band.bottom, height: band.height, borderRadius: 4, background: 'rgba(255,255,255,.07)' }} />}
+            {band && <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: band.bottom, height: band.height, borderRadius: 4, background: inkMix(10) }} />}
             {line != null && (
               <span
                 aria-hidden="true"
                 style={meta.ceiling
-                  ? { position: 'absolute', left: 0, right: 0, bottom: line, height: 1, background: 'rgba(255,255,255,.35)' }
-                  : { position: 'absolute', left: 0, right: 0, bottom: line, height: 0, borderTop: '1px dashed rgba(255,255,255,.45)' }}
+                  ? { position: 'absolute', left: 0, right: 0, bottom: line, height: 1, background: inkMix(40) }
+                  : { position: 'absolute', left: 0, right: 0, bottom: line, height: 0, borderTop: `1px dashed ${inkMix(50)}` }}
               />
             )}
             <div
@@ -289,17 +285,17 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                 let bar;
                 if (w.future) bar = null;
                 else if (w.beforeData || s.avg == null) {
-                  bar = <span style={{ display: 'block', width: '100%', height: 4, borderRadius: 2, background: w.beforeData ? 'rgba(255,255,255,.06)' : 'transparent', border: w.beforeData ? 0 : '1px dashed rgba(255,255,255,.22)' }} />;
+                  bar = <span style={{ display: 'block', width: '100%', height: 4, borderRadius: 2, background: w.beforeData ? inkMix(12) : 'transparent', border: w.beforeData ? 0 : NONE_BORDER }} />;
                 } else {
                   bar = (
                     <span
                       data-testid="quarter-week-bar"
                       style={{
                         display: 'block', width: '100%', height: px(s.avg), borderRadius: '4px 4px 1px 1px',
-                        background: w.inProgress ? `color-mix(in srgb, ${meta.color} 35%, transparent)` : meta.color,
-                        border: w.inProgress ? `1px dashed ${meta.color}` : 0,
+                        background: w.inProgress ? mixColor(color, 35) : color,
+                        border: w.inProgress ? `1px dashed ${color}` : 0,
+                        // Sem brilho (v2): a escolhida é a cheia, com a marca por baixo.
                         opacity: checked ? 1 : 0.55,
-                        boxShadow: checked ? `0 0 8px ${meta.color}` : undefined,
                         transition: heightTransition(motion),
                         ...enterStyle(motion, i, weeks.length),
                       }}
@@ -313,12 +309,13 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                     <span style={{ height: 12, marginTop: 4, display: 'flex', justifyContent: 'center' }}>
                       {!w.future && !w.beforeData && s.status && <StatusIcon status={s.status} />}
                     </span>
-                    <span style={{ height: 15, marginTop: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'visible' }}>{months[i]}</span>
+                    <span className="v2-evo-nutri-wd" style={{ height: 15, marginTop: 4, whiteSpace: 'nowrap', overflow: 'visible' }}>{months[i]}</span>
                   </>
                 );
                 // Sem intervalo entre colunas: a margem de 1 px fica DENTRO do
                 // botão, que ocupa a fatia inteira (alvo de toque, ver acima).
-                const style = { border: 0, padding: '0 1px', background: 'transparent', color: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 0 };
+                // Sem o fundo da escolhida (.v2-evo-nutri-col): numa coluna de 22 px a marca por baixo chega.
+                const style = { border: 0, padding: '0 1px', background: 'transparent', color: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 0, cursor: can ? 'pointer' : 'default' };
                 return (
                   <button
                     key={i}
@@ -354,15 +351,14 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           note: sum.nDays > 0 ? `No período: ${sum.daysInGoal} de ${sum.nDays} dias no objetivo.` : null,
         }}
         hint={`${meta.label} · ${view.label.title}`}
-        value={sum.nDays > 0 ? String(sum.daysInGoal) : '—'}
-        unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'sem dias fechados com registo'}
-        valueColor={sum.nDays > 0 ? meta.color : 'var(--text-4)'}
+        value={sum.nDays > 0 ? String(sum.daysInGoal) : null}
+        unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias fechados com registo'}
         delta={cmp ? (
           <DeltaVsPrevious current={cmp.curInPct} previous={cmp.prevInPct} previousLabel={view.compare.label} previousText={countOf(cmp.prevIn, cmp.prevN)} better="up" />
         ) : null}
         detail={selWeek && selStats ? (
           <DetailRow testId="quarter-days-detail" action={<ViewButton onClick={() => onViewWeek?.(selWeek.weekStart)}>Ver semana</ViewButton>}>
-            <b style={{ color: 'var(--text-2)' }}>{weekTitle(selWeek, todayISO)}</b>
+            <b>{weekTitle(selWeek, todayISO)}</b>
             {(() => {
               const parts = [];
               if (selStats.ok) parts.push(`${selStats.ok} dentro`);
@@ -376,9 +372,9 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
         legend={(
           <>
             <LegendItem swatch={swatch.square('var(--ok)')}>Dentro</LegendItem>
-            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(251,124,77,.22)', borderTop: '1px solid var(--warn)', flexShrink: 0 }} />}>Abaixo</LegendItem>
-            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: 'repeating-linear-gradient(45deg, #fb7c4d 0 2px, rgba(251,124,77,.35) 2px 4px)', flexShrink: 0 }} />}>Acima</LegendItem>
-            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: '1px dashed rgba(255,255,255,.4)', flexShrink: 0 }} />}>Sem registo</LegendItem>
+            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, ...BELOW_STYLE, flexShrink: 0 }} />}>Abaixo</LegendItem>
+            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, ...aboveStyle(2), flexShrink: 0 }} />}>Acima</LegendItem>
+            <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: `1px dashed ${inkMix(45)}`, flexShrink: 0 }} />}>Sem registo</LegendItem>
           </>
         )}
       >
@@ -386,7 +382,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           <>
             <div style={{ position: 'relative' }}>
               {[1, 3, 5, 7].map((n) => (
-                <span key={n} aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 7 + n * DAY_PX, height: 1, background: 'rgba(255,255,255,.05)' }} />
+                <span key={n} aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 7 + n * DAY_PX, height: 1, background: inkMix(8) }} />
               ))}
               <div
                 role="radiogroup"
@@ -401,13 +397,13 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                   const seg = (n, st) => (n > 0 ? <span key={st.key} data-seg={st.key} style={{ display: 'block', width: '100%', height: n * DAY_PX - 2, borderRadius: 3, transition: heightTransition(motion), ...st.style }} /> : null);
                   const empty = w.future || w.beforeData || (s.ok + s.below + s.above + s.none === 0);
                   const stack = empty
-                    ? <span style={{ display: 'block', width: '100%', height: 4, borderRadius: 2, background: w.future ? 'transparent' : 'rgba(255,255,255,.06)' }} />
+                    ? <span style={{ display: 'block', width: '100%', height: 4, borderRadius: 2, background: w.future ? 'transparent' : inkMix(12) }} />
                     : (
                       <span style={{ display: 'flex', flexDirection: 'column-reverse', gap: 2, width: '100%', ...enterStyle(motion, i, weeks.length) }}>
                         {seg(s.ok, { key: 'ok', style: { background: 'var(--ok)', opacity: checked ? 1 : 0.7 } })}
-                        {seg(s.below, { key: 'below', style: { background: 'rgba(251,124,77,.22)', borderTop: '1px solid var(--warn)' } })}
-                        {seg(s.above, { key: 'above', style: { background: 'repeating-linear-gradient(45deg, #fb7c4d 0 3px, rgba(251,124,77,.35) 3px 6px)' } })}
-                        {seg(s.none, { key: 'none', style: { border: '1px dashed rgba(255,255,255,.22)' } })}
+                        {seg(s.below, { key: 'below', style: BELOW_STYLE })}
+                        {seg(s.above, { key: 'above', style: aboveStyle(3) })}
+                        {seg(s.none, { key: 'none', style: { border: NONE_BORDER } })}
                       </span>
                     );
                   const body = (
@@ -442,7 +438,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                 })}
               </div>
             </div>
-            <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
+            <div aria-hidden="true" className="v2-evo-nutri-wd" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
               <span>0 dias</span>
               <span>7 dias</span>
             </div>
@@ -464,10 +460,10 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           }}
           value={fmtInt(wdDays[lowest].avg)}
           unit={`${meta.unit} ${WD_ON[lowest]}, o dia mais baixo`}
-          valueColor={meta.color}
+
           detail={selWd != null && wdDays[selWd] ? (
             <DetailRow testId="quarter-weekday-detail">
-              <b style={{ color: 'var(--text-2)' }}>{capitalize(WD_PLURAL[selWd])}</b>
+              <b>{capitalize(WD_PLURAL[selWd])}</b>
               {wdDays[selWd].thin ? (
                 ` · ${fmtInt(wdDays[selWd].avg)} ${meta.unit} em média (${weekdayCount(selWd, wdDays[selWd].n)}), poucos para contar, preciso de ${WEEKDAY_MIN}`
               ) : (
@@ -480,9 +476,9 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           ) : null}
           legend={(
             <>
-              <LegendItem swatch={swatch.square(meta.color)}>Média desse dia da semana</LegendItem>
+              <LegendItem swatch={swatch.square(color)}>Média desse dia da semana</LegendItem>
               {meta.ceiling
-                ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90–115%)</LegendItem>
+                ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90 a 115%)</LegendItem>
                 : <LegendItem swatch={swatch.dashLine()}>Objetivo: 90% ou mais</LegendItem>}
               {anyThin && <LegendItem swatch={swatch.square('var(--text-4)')}>{`Menos de ${WEEKDAY_MIN} registos: não conta`}</LegendItem>}
             </>
@@ -491,14 +487,14 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           {(motion) => (
             <div style={{ position: 'relative' }}>
               {meta.ceiling && wdGoal > 0 && (
-                <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal * 0.9), height: Math.max(1, wpx(wdGoal * 1.15) - wpx(wdGoal * 0.9)), borderRadius: 4, background: 'rgba(255,255,255,.07)' }} />
+                <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal * 0.9), height: Math.max(1, wpx(wdGoal * 1.15) - wpx(wdGoal * 0.9)), borderRadius: 4, background: inkMix(10) }} />
               )}
               {wdGoal > 0 && (
                 <span
                   aria-hidden="true"
                   style={meta.ceiling
-                    ? { position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal), height: 1, background: 'rgba(255,255,255,.35)' }
-                    : { position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal * 0.9), height: 0, borderTop: '1px dashed rgba(255,255,255,.45)' }}
+                    ? { position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal), height: 1, background: inkMix(40) }
+                    : { position: 'absolute', left: 0, right: 0, bottom: 34 + wpx(wdGoal * 0.9), height: 0, borderTop: `1px dashed ${inkMix(50)}` }}
                 />
               )}
               <div
@@ -510,7 +506,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                 {wdDays.map((d, i) => {
                   const checked = i === selWd;
                   const thin = !!d?.thin;
-                  const st = d && !thin ? DAY_STATUS_STYLE[d.status] : null;
+                  const st = d && !thin ? NUTRI_STATUS[d.status] : null;
                   // "2 de 4": cabe na coluna (~46 px); o nome acessível e a legenda dizem "registos".
                   const sub = !d ? `0 de ${WEEKDAY_MIN}` : thin ? `${d.n} de ${WEEKDAY_MIN}` : nDays(d.n);
                   const aria = !d
@@ -530,23 +526,24 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
                       tabIndex={checked ? 0 : -1}
                       aria-label={aria}
                       onClick={d ? () => setPickedWd(i) : undefined}
-                      style={{ border: 0, padding: 0, borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'inherit', background: checked ? 'var(--surface-raised)' : 'transparent' }}
+                      className="v2-evo-nutri-col"
+                      style={{ padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}
                     >
                       <span style={{ height: 160, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                         {/* O valor numa linha própria por cima das barras: a zona 90–115% nunca lá chega. */}
-                        <span className="tabular-nums" style={{ height: 20, display: 'flex', alignItems: 'center', fontSize: 'var(--text-xs)', color: thin || !d ? 'var(--text-4)' : 'var(--text-3)' }}>{d ? fmtInt(d.avg) : '–'}</span>
+                        <span className="v2-evo-nutri-colval" style={{ height: 20, display: 'flex', alignItems: 'center', color: thin || !d ? 'var(--text-4)' : 'var(--text-2)' }}>{d ? fmtInt(d.avg) : ''}</span>
                         <span style={{ height: 140, display: 'flex', alignItems: 'flex-end' }}>
                           {d && (
-                            <span style={{ display: 'block', width: 24, height: wpx(d.avg), borderRadius: '6px 6px 2px 2px', background: thin ? 'var(--text-4)' : meta.color, opacity: thin ? 0.4 : checked ? 1 : 0.7, transition: heightTransition(motion), ...enterStyle(motion, i, 7) }} />
+                            <span style={{ display: 'block', width: 24, height: wpx(d.avg), borderRadius: '6px 6px 2px 2px', background: thin ? 'var(--text-4)' : color, opacity: thin ? 0.4 : checked ? 1 : 0.7, transition: heightTransition(motion), ...enterStyle(motion, i, 7) }} />
                           )}
                         </span>
                       </span>
                       <span style={{ height: 34, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 4, gap: 1 }}>
-                        <span style={{ fontSize: 'var(--text-xs)', lineHeight: '15px', color: 'var(--text-3)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <span className="v2-evo-nutri-wd" style={{ color: 'var(--text-2)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                           {d && !thin && <StatusIcon status={d.status} />}
                           {WD_SHORT[i]}
                         </span>
-                        <span style={{ fontSize: 'var(--text-xs)', lineHeight: '15px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{sub}</span>
+                        <span className="v2-evo-nutri-wd" style={{ whiteSpace: 'nowrap' }}>{sub}</span>
                       </span>
                     </button>
                   );

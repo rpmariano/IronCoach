@@ -9,7 +9,7 @@ import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { LOW_CONFIDENCE } from '@formulas/racePrediction.ts';
 import { formatDuration } from '../../utils/run';
 import { axisDate } from './crossPeriod';
-import { chartGrid } from '../../utils/chartTheme';
+import { chartGrid, chartTooltip } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - O `predictionPlugin` desenhava uma caixa com texto DENTRO da tela
@@ -102,11 +102,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 10,
         callbacks: {
           title: (items) => deduped[items?.[0]?.dataIndex]?.date || '',

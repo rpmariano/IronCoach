@@ -270,7 +270,7 @@ describe('D5: progressão por exercício', () => {
   });
 });
 
-describe('Aulas & Modalidades (G6, G7)', () => {
+describe('Aulas e modalidades (G6, G7)', () => {
   const hiit = (d, exertion, extra = {}) => aula(d, { name: 'HIIT', class_types: ['HIIT'], exertion, ...extra });
 
   it('G6: mostra o RPE por modalidade e o geral, com vírgula decimal e denominadores', () => {
@@ -294,21 +294,21 @@ describe('Aulas & Modalidades (G6, G7)', () => {
     expect(within(screen.getByTestId('aulas')).getByText('sem RPE registado')).toBeInTheDocument();
   });
 
-  it('G7: sem nenhuma duração registada, o Tempo Total é "—" e não "0 min"', () => {
+  it('G7: sem nenhuma duração registada, o tempo total é "—" e não "0 min"', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08'), aula('2026-09-09')] });
     expect(screen.queryByText('0 min')).not.toBeInTheDocument();
-    expect(screen.getByText('Tempo Total').previousSibling).toHaveTextContent('—');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('—');
   });
 
   it('G7: com duração só em parte das aulas, avisa "em N de M aulas"', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08', { duration_seconds: 3600 }), aula('2026-09-09')] });
-    expect(screen.getByText('Tempo Total').previousSibling).toHaveTextContent('1h');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1h');
     expect(screen.getByText('em 1 de 2 aulas')).toBeInTheDocument();
   });
 
   it('G7: com duração em todas as aulas, não há aviso', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08', { duration_seconds: 1800 }), aula('2026-09-09', { duration_seconds: 1800 })] });
-    expect(screen.getByText('Tempo Total').previousSibling).toHaveTextContent('1h');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1h');
     expect(screen.queryByText(/em \d+ de \d+ aulas/)).not.toBeInTheDocument();
   });
 
@@ -500,16 +500,17 @@ describe('abrir no mês anterior só depois de os treinos chegarem (revisão 202
   });
 });
 
-/* 3.ª crítica do Design v2 (P2): sem gradientes no v2 — a cor lisa; na v1, o gradiente de sempre. */
-describe('As barras · cor lisa no v2', () => {
+/* 3.ª crítica do Design v2 (P2): sem gradientes — a cor lisa do ginásio, lida do tema (o ramo v1
+   com o gradiente saiu). Sem o CSS carregado vale a Ardósia (--gym #9ec3d2). */
+describe('As barras · cor lisa', () => {
   const fakeCtx = { chart: { ctx: { createLinearGradient: () => ({ addColorStop() {} }) }, chartArea: { left: 0, right: 100, top: 0, bottom: 100 } } };
-  it('v2: a cor do ginásio lisa; v1: o gradiente', () => {
-    act(() => setDesignV2(true));
+  it('a cor do ginásio lisa, com ou sem a chave do v2', () => {
     monta({ sessions: SETEMBRO });
     const fill = h.barProps.at(-1).data.datasets[0].backgroundColor;
     expect(fill(fakeCtx)).toBe('rgba(158, 195, 210, 0.9)');
+    act(() => setDesignV2(true));
+    expect(fill(fakeCtx)).toBe('rgba(158, 195, 210, 0.9)');
     act(() => setDesignV2(false));
-    expect(typeof fill(fakeCtx)).toBe('object');
   });
 });
 

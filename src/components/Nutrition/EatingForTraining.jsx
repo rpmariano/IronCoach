@@ -1,9 +1,9 @@
 import React from 'react';
-import NutritionChartCard, { StatusIcon, enterStyle } from './NutritionChartCard';
+import NutritionChartCard, { StatusIcon, enterStyle, macroColor } from './NutritionChartCard';
 import MetricInfo from '../BI/MetricInfo';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { plural } from '../BI/period';
-import { NUTRIENT_META } from '../../utils/nutrition';
+
 import { dayChip, fmtInt, isoParts, MONTHS_SHORT } from './nutritionText';
 
 /**
@@ -73,24 +73,28 @@ function Row({ label, kcal, goal, motion, index }) {
   const width = kcal != null ? Math.min(100, (kcal / scale) * 100) : 0;
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 'var(--text-sm)' }}>
-        <span style={{ fontWeight: 700, color: 'var(--text-2)' }}>{label}</span>
-        <span className="tabular-nums" style={{ fontWeight: 900, color: kcal != null ? 'var(--text-1)' : 'var(--text-4)' }}>
-          {kcal != null ? fmtInt(kcal) : '—'} <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-4)' }}>kcal/dia</span>
-        </span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span className="v2-evo-nutri-rowl">{label}</span>
+        {kcal != null ? (
+          <span className="v2-evo-nutri-rowv">
+            {fmtInt(kcal)} <small>kcal/dia</small>
+          </span>
+        ) : (
+          <span className="v2-evo-nutri-rowl" style={{ fontWeight: 500 }}>sem dias</span>
+        )}
       </div>
       <div aria-hidden="true" style={{ position: 'relative', height: 8, marginTop: 6, borderRadius: 99, background: 'var(--border-hairline)' }}>
         {kcal != null && (
           <span
             style={{
-              position: 'absolute', left: 0, top: 0, bottom: 0, width: `${width}%`, borderRadius: 99, background: NUTRIENT_META.calories.color,
+              position: 'absolute', left: 0, top: 0, bottom: 0, width: `${width}%`, borderRadius: 99, background: macroColor('calories'),
               // Mudar de período: a barra muda de largura em 300 ms (D4), não reentra.
               transition: motion?.active ? 'width 300ms var(--ease-out)' : undefined,
               ...enterStyle(motion, index, 2, 'growX'),
             }}
           />
         )}
-        {goal > 0 && <span style={{ position: 'absolute', left: `${(100 / 1.1).toFixed(1)}%`, top: -3, width: 2, height: 14, borderRadius: 1, background: 'rgba(248,250,252,.6)' }} />}
+        {goal > 0 && <span style={{ position: 'absolute', left: `${(100 / 1.1).toFixed(1)}%`, top: -3, width: 2, height: 14, borderRadius: 1, background: 'var(--text-2)' }} />}
       </div>
     </div>
   );
@@ -123,9 +127,8 @@ export default function EatingForTraining({ view, onViewDay }) {
       }}
       info={<MetricInfo text={INFO} />}
       hint={hint}
-      value={withT.avgKcal != null ? fmtInt(withT.avgKcal) : '—'}
-      unit={withT.avgKcal != null ? 'kcal/dia nos dias de treino' : 'sem dias de treino com refeições'}
-      valueColor={withT.avgKcal != null ? NUTRIENT_META.calories.color : 'var(--text-4)'}
+      value={withT.avgKcal != null ? fmtInt(withT.avgKcal) : null}
+      unit={withT.avgKcal != null ? 'kcal/dia nos dias de treino' : 'Sem dias de treino com refeições'}
     >
       {(motion) => (
         <>
@@ -133,38 +136,38 @@ export default function EatingForTraining({ view, onViewDay }) {
             <Row label={`Com treino · ${withT.nDays} ${plural(withT.nDays, 'dia', 'dias')}`} kcal={withT.avgKcal} goal={goal} motion={motion} index={0} />
             <Row label={`Sem treino · ${withoutT.nDays} ${plural(withoutT.nDays, 'dia', 'dias')}`} kcal={withoutT.avgKcal} goal={goal} motion={motion} index={1} />
             {goal > 0 && (
-              <p style={{ margin: '8px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
+              <p className="v2-evo-nutri-small" style={{ marginTop: 8 }}>
                 Traço vertical: objetivo de {fmtInt(goal)} kcal
               </p>
             )}
             {eating.lessOnTraining && (
-              <p data-testid="eating-less-on-training" style={{ margin: '10px 0 0', fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-2)', fontWeight: 700 }}>
+              <p data-testid="eating-less-on-training" className="v2-evo-nutri-p is-strong">
                 Comeste menos nos dias de treino do que nos de descanso.
               </p>
             )}
           </div>
-          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
+          <div className="v2-evo-nutri-sep">
             {ea.nDays > 0 && ea.average != null ? (
-              <p data-testid="eating-ea" style={{ margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-3)' }}>
+              <p data-testid="eating-ea" className="v2-evo-nutri-p" style={{ marginTop: 0, color: 'var(--text-1)' }}>
                 Energia que sobra depois do treino: {fmtEa(ea.average)} kcal por kg de massa magra, em média: {eaWord(ea.average)}.
               </p>
             ) : (
-              <p style={{ margin: 0, fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-4)' }}>
+              <p className="v2-evo-nutri-p" style={{ marginTop: 0 }}>
                 Sem dias com refeições para calcular a energia que sobra depois do treino.
               </p>
             )}
             {leanNote && (
-              <p data-testid="eating-lean-mass" style={{ margin: '6px 0 0', fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--text-4)' }}>
+              <p data-testid="eating-lean-mass" className="v2-evo-nutri-small">
                 {leanNote}
               </p>
             )}
             {ea.trainingDaysWithoutMeals > 0 && (
-              <p style={{ margin: '6px 0 0', fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--text-4)' }}>
+              <p className="v2-evo-nutri-small">
                 {ea.trainingDaysWithoutMeals} {plural(ea.trainingDaysWithoutMeals, 'dia de treino sem refeições registadas não entra', 'dias de treino sem refeições registadas não entram')}.
               </p>
             )}
             {kind === 'trimestre' || kind === 'ano' ? (
-              <p data-testid="eating-low-count" style={{ margin: '10px 0 0', fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-3)' }}>
+              <p data-testid="eating-low-count" className="v2-evo-nutri-p">
                 {low.length > 0
                   ? `Em ${low.length} ${plural(low.length, 'dia de treino', 'dias de treino')} sobrou pouca energia (abaixo de 30). Vê-os semana a semana no Mês.`
                   : 'Nenhum dia de treino ficou abaixo de 30.'}
@@ -172,9 +175,9 @@ export default function EatingForTraining({ view, onViewDay }) {
             ) : ea.nDays > 0 && (
               low.length > 0 ? (
                 <>
-                  <div style={{ marginTop: 12, fontSize: 'var(--text-xs)', fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text-3)' }}>
+                  <p className="v2-evo-nutri-sub">
                     Dias de treino com pouca energia (abaixo de 30)
-                  </div>
+                  </p>
                   <div data-testid="eating-low-days" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                     {low.map((d) => (
                       <button
@@ -182,21 +185,17 @@ export default function EatingForTraining({ view, onViewDay }) {
                         type="button"
                         onClick={() => onViewDay?.(d.date)}
                         aria-label={`${dayChip(d.date)}: ${fmtEa(d.ea)} kcal por kg de massa magra, ver o dia`}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 'var(--tap)', padding: '0 12px',
-                          borderRadius: 9999, background: 'var(--surface-raised)', border: '1px solid var(--border-glass)',
-                          fontSize: 'var(--text-sm)', color: 'inherit',
-                        }}
+                        className="v2-evo-nutri-chip"
                       >
                         <StatusIcon status="below" />
-                        <span style={{ fontWeight: 700, color: 'var(--text-1)' }}>{dayChip(d.date)}</span>
-                        <span className="tabular-nums" style={{ color: 'var(--text-3)' }}>{fmtEa(d.ea)}</span>
+                        <span style={{ fontWeight: 600 }}>{dayChip(d.date)}</span>
+                        <span className="v2-num" style={{ color: 'var(--text-3)', fontWeight: 700 }}>{fmtEa(d.ea)}</span>
                       </button>
                     ))}
                   </div>
                 </>
               ) : (
-                <p data-testid="eating-low-count" style={{ margin: '10px 0 0', fontSize: 'var(--text-sm)', lineHeight: 1.5, color: 'var(--text-3)' }}>
+                <p data-testid="eating-low-count" className="v2-evo-nutri-p">
                   Nenhum dia de treino ficou abaixo de 30.
                 </p>
               )

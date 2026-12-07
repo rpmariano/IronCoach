@@ -33,7 +33,7 @@ describe('Eficiência aeróbica (dispersão ritmo × FC)', () => {
     const sessions = data.datasets[0];
     // Ordenadas por data: a última é 28 out — maior, cheia, contorno branco.
     expect(sessions.pointRadius.at(-1)).toBeGreaterThan(sessions.pointRadius[0]);
-    expect(sessions.borderColor.at(-1)).toBe('#ffffff');
+    expect(sessions.borderColor.at(-1)).toBe('#f3f6f9'); // a tinta do tema (Ardósia sem CSS), não o branco fixo
     const title = options.plugins.tooltip.callbacks.title([{ raw: sessions.data[1] }]);
     expect(title).toBe('12 out 2026');
     expect(screen.getByTestId('chart-frame-legend')).toHaveTextContent('Última · 28 out');

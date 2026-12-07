@@ -64,7 +64,7 @@ describe('CrossAnalysisSection — Eficiência Aeróbica vs. Peso (O5)', () => {
         bodyAssessments={[pesagem(200, 90), pesagem(100, 85), pesagem(30, 80), pesagem(10, 78)]}
       />,
     );
-    const c = chart('Eficiência Aeróbica vs. Peso');
+    const c = chart('Eficiência aeróbica e peso');
     // antes: 85, 90, 90 (a 1.ª pesagem de sempre para as duas últimas)
     expect(c.leftData.data.map((d) => d.y)).toEqual([85, 80, 78]);
   });
@@ -78,14 +78,14 @@ describe('CrossAnalysisSection — Eficiência Aeróbica vs. Peso (O5)', () => {
         bodyAssessments={[pesagem(200, 90), pesagem(10, 78)]}
       />,
     );
-    const c = chart('Eficiência Aeróbica vs. Peso');
+    const c = chart('Eficiência aeróbica e peso');
     expect(c.leftData.data).toHaveLength(1);
     expect(c.leftData.data[0].y).toBe(78);
   });
 
   it('sem nenhuma pesagem a ≤7 dias de uma corrida, o gráfico não aparece e diz o que falta', () => {
     render(<CrossAnalysisSection runs={[trial(60)]} gymSessions={[]} meals={[]} bodyAssessments={[pesagem(200, 90)]} />);
-    expect(chart('Eficiência Aeróbica vs. Peso')).toBeUndefined();
+    expect(chart('Eficiência aeróbica e peso')).toBeUndefined();
     expect(screen.getByText(/pesagem a, no máximo, 7 dias de cada uma/)).toBeInTheDocument();
   });
 });
@@ -100,20 +100,20 @@ describe('CrossAnalysisSection — Impacto do Ginásio na Corrida (O6)', () => {
         bodyAssessments={[]}
       />,
     );
-    expect(chart('Impacto do Ginásio na Corrida')).toBeUndefined();
-    expect(document.body.textContent).not.toMatch(/Boa Gestão|Continua assim|Interferência/);
+    expect(chart('Impacto do ginásio na corrida')).toBeUndefined();
+    expect(document.body.textContent).not.toMatch(/Boa [Gg]estão|Continua assim|Interferência/);
     expect(screen.getByTestId('cross-rpe-empty').textContent).toMatch(/nenhuma corrida nos últimos 30 dias com RPE registado/);
   });
 
   it('só ginásio e nenhuma corrida: também sem "Boa Gestão"', () => {
     render(<CrossAnalysisSection runs={[]} gymSessions={[forca(2), forca(9)]} meals={[]} bodyAssessments={[]} />);
-    expect(chart('Impacto do Ginásio na Corrida')).toBeUndefined();
-    expect(document.body.textContent).not.toMatch(/Boa Gestão|Continua assim/);
+    expect(chart('Impacto do ginásio na corrida')).toBeUndefined();
+    expect(document.body.textContent).not.toMatch(/Boa [Gg]estão|Continua assim/);
   });
 
   it('RPE sem ginásio com carga: sem gráfico, diz para registar a carga', () => {
     render(<CrossAnalysisSection runs={[rodagem(3, 5), rodagem(10, 5)]} gymSessions={[]} meals={[]} bodyAssessments={[]} />);
-    expect(chart('Impacto do Ginásio na Corrida')).toBeUndefined();
+    expect(chart('Impacto do ginásio na corrida')).toBeUndefined();
     expect(screen.getByTestId('cross-rpe-empty').textContent).toMatch(/nenhum treino de ginásio com carga/);
   });
 
@@ -126,9 +126,9 @@ describe('CrossAnalysisSection — Impacto do Ginásio na Corrida (O6)', () => {
         bodyAssessments={[]}
       />,
     );
-    const c = chart('Impacto do Ginásio na Corrida');
+    const c = chart('Impacto do ginásio na corrida');
     expect(c).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Boa Gestão|Continua assim|Interferência/);
+    expect(document.body.textContent).not.toMatch(/Boa [Gg]estão|Continua assim|Interferência/);
     expect(screen.getByTestId('cross-rpe-calibrating').textContent).toMatch(/Só tenho 2 semanas fechadas com RPE registado/);
   });
 
@@ -141,7 +141,7 @@ describe('CrossAnalysisSection — Impacto do Ginásio na Corrida (O6)', () => {
         bodyAssessments={[]}
       />,
     );
-    const c = chart('Impacto do Ginásio na Corrida');
+    const c = chart('Impacto do ginásio na corrida');
     const rpes = c.rightData.data.map((d) => d.y);
     expect(rpes.some((y) => y === 0 || y === 5)).toBe(false);
     expect(rpes.filter((y) => y == null).length).toBeGreaterThan(0);
@@ -168,7 +168,7 @@ describe('CrossAnalysisSection — Impacto do Ginásio na Corrida (O6)', () => {
         bodyAssessments={[]}
       />,
     );
-    expect(screen.getByText('Boa Gestão da Carga Cruzada')).toBeInTheDocument();
+    expect(screen.getByText('Boa gestão da carga cruzada')).toBeInTheDocument();
   });
 });
 
@@ -190,9 +190,9 @@ describe('CrossAnalysisSection — ≥3 semanas fechadas mas sem veredicto (revi
         bodyAssessments={[]}
       />,
     );
-    expect(chart('Impacto do Ginásio na Corrida')).toBeTruthy();
+    expect(chart('Impacto do ginásio na corrida')).toBeTruthy();
     expect(screen.queryByTestId('cross-rpe-calibrating')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Só tenho|Boa Gestão|Interferência/);
+    expect(document.body.textContent).not.toMatch(/Só tenho|Boa [Gg]estão|Interferência/);
     const nota = screen.getByTestId('cross-rpe-neutral').textContent;
     expect(nota).toMatch(/Nas últimas 3 semanas fechadas com RPE registado/);
     expect(nota).toMatch(/esforço médio das corridas foi 6,5/);
@@ -210,7 +210,7 @@ describe('CrossAnalysisSection — ≥3 semanas fechadas mas sem veredicto (revi
       />,
     );
     expect(screen.queryByTestId('cross-rpe-calibrating')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Só tenho|Boa Gestão/);
+    expect(document.body.textContent).not.toMatch(/Só tenho|Boa [Gg]estão/);
     expect(screen.getByTestId('cross-rpe-neutral').textContent).toMatch(/não houve treino de ginásio com carga/);
   });
 
@@ -235,13 +235,13 @@ describe('CrossAnalysisSection — revelação dos gráficos (F5, 2026-10-04)', 
     meals: [],
     bodyAssessments: [pesagem(100, 85), pesagem(30, 80), pesagem(10, 78)],
   });
-  const lastVdot = () => charts.filter((c) => c.title === 'Eficiência Aeróbica vs. Peso').at(-1);
+  const lastVdot = () => charts.filter((c) => c.title === 'Eficiência aeróbica e peso').at(-1);
   const grid = () => document.querySelector('.grid.transition-all');
 
   it('fechada, os gráficos não estão prontos; abrir só os liberta no fim da transição', () => {
     render(<CrossAnalysisSection {...props()} />);
     expect(lastVdot().ready).toBe(false);
-    fireEvent.click(screen.getByText('Análise Cruzada'));
+    fireEvent.click(screen.getByText('Análise cruzada'));
     // a meio da abertura ainda não: a área mede metade e animava-se a esconder-se
     expect(lastVdot().ready).toBe(false);
     // o transitionend de um filho que borbulha não conta
@@ -255,11 +255,11 @@ describe('CrossAnalysisSection — revelação dos gráficos (F5, 2026-10-04)', 
     vi.useFakeTimers();
     try {
       render(<CrossAnalysisSection {...props()} />);
-      fireEvent.click(screen.getByText('Análise Cruzada'));
+      fireEvent.click(screen.getByText('Análise cruzada'));
       expect(lastVdot().ready).toBe(false);
       act(() => { vi.advanceTimersByTime(500); });
       expect(lastVdot().ready).toBe(true);
-      fireEvent.click(screen.getByText('Análise Cruzada'));
+      fireEvent.click(screen.getByText('Análise cruzada'));
       expect(lastVdot().ready).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -270,7 +270,7 @@ describe('CrossAnalysisSection — revelação dos gráficos (F5, 2026-10-04)', 
     render(<CrossAnalysisSection {...props()} />);
     const a = lastVdot();
     // mesmas listas, outro render (abrir a secção é um)
-    fireEvent.click(screen.getByText('Análise Cruzada'));
+    fireEvent.click(screen.getByText('Análise cruzada'));
     const b = lastVdot();
     expect(b.leftData).toBe(a.leftData);
     expect(b.rightData).toBe(a.rightData);
@@ -291,10 +291,10 @@ describe('CrossAnalysisSection — o período de cada análise', () => {
       />,
     );
     expect(screen.getByTestId('cross-period-note')).toHaveTextContent('não seguem a semana escolhida');
-    expect(chart('Eficiência Aeróbica vs. Peso').period).toBe(`Todo o histórico · ${periodRange(ago(100), ago(9))}`);
-    expect(chart('Impacto do Ginásio na Corrida').period).toMatch(/^Último mês · .+ – .+$/);
+    expect(chart('Eficiência aeróbica e peso').period).toBe(`Todo o histórico · ${periodRange(ago(100), ago(9))}`);
+    expect(chart('Impacto do ginásio na corrida').period).toMatch(/^Último mês · .+ – .+$/);
     const { axisDate } = await import('./crossPeriod');
-    expect(chart('Impacto do Ginásio na Corrida').period.endsWith(axisDate(todayISO()))).toBe(true);
+    expect(chart('Impacto do ginásio na corrida').period.endsWith(axisDate(todayISO()))).toBe(true);
   });
 });
 
@@ -310,7 +310,7 @@ describe('CrossAnalysisSection — Impacto do Ginásio: buraco sem ginásio e kg
         bodyAssessments={[]}
       />,
     );
-    const c = chart('Impacto do Ginásio na Corrida');
+    const c = chart('Impacto do ginásio na corrida');
     const ys = c.leftData.data.map((d) => d.y);
     expect(ys).toContain(null);
     expect(ys).not.toContain(0);

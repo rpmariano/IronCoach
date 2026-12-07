@@ -5,7 +5,7 @@ import MetricInfo from './MetricInfo';
 import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { useAppStore, sliceReady } from '../../store';
-import { chartGrid } from '../../utils/chartTheme';
+import { chartGrid, chartTooltip, chartAccent, chartAccentHex } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - A legenda do Chart.js (desenhada na tela) e os ticks com callback
@@ -16,8 +16,9 @@ import { chartGrid } from '../../utils/chartTheme';
      no violeta (--nutrition), exatamente como a barra de composição do mock
      ("Gordura 11,5%" rosa, "Músculo 54,8%" violeta). */
 
-const MAGRA = '#c77dff';  // --nutrition
-const GORDA = '#ff5fa8';  // --body
+// As cores lidas do tema na hora de desenhar (eram #c77dff e #ff5fa8 fixos).
+const magra = (alpha = 1) => chartAccent('--nutrition', alpha);
+const gorda = (alpha = 1) => chartAccent('--body', alpha);
 
 /* C3 (2026-10-04): só contam as avaliações com gordura medida. A fórmula
    (compositionTrend.ts) já as filtra; o filtro aqui é a rede para quem
@@ -85,10 +86,10 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
       {
         label: 'Massa magra',
         data: lean.map((y, i) => ({ x: dayNumber(dates[i]), y })),
-        borderColor: MAGRA,
-        backgroundColor: 'rgba(199, 125, 255, 0.18)',
-        pointBackgroundColor: MAGRA,
-        pointBorderColor: 'rgba(11,17,32,1)',
+        borderColor: magra(),
+        backgroundColor: magra(0.18),
+        pointBackgroundColor: magra(),
+        pointBorderColor: chartAccentHex('--v2-panel'),
         pointRadius: 3,
         pointHoverRadius: 6,
         fill: 'origin',
@@ -97,10 +98,10 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
       {
         label: 'Massa gorda',
         data: fat.map((y, i) => ({ x: dayNumber(dates[i]), y })),
-        borderColor: GORDA,
-        backgroundColor: 'rgba(255, 95, 168, 0.18)',
-        pointBackgroundColor: GORDA,
-        pointBorderColor: 'rgba(11,17,32,1)',
+        borderColor: gorda(),
+        backgroundColor: gorda(0.18),
+        pointBackgroundColor: gorda(),
+        pointBorderColor: chartAccentHex('--v2-panel'),
         pointRadius: 3,
         pointHoverRadius: 6,
         fill: '-1',
@@ -115,11 +116,7 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 12,
         mode: 'index',
         intersect: false,
@@ -171,8 +168,8 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
         ? { text: `${leanDelta > 0 ? '+' : '−'}${fmtNumber(Math.abs(leanDelta), 1)} kg de massa magra`, tone: leanDelta >= 0 ? 'ok' : 'warn' }
         : undefined}
       legend={n > 0 ? [
-        { label: `Massa magra ${fmtNumber(lastLean, 1)} kg`, color: MAGRA },
-        { label: `Massa gorda ${fmtNumber(lastFat, 1)} kg`, color: GORDA },
+        { label: `Massa magra ${fmtNumber(lastLean, 1)} kg`, color: 'var(--nutrition)' },
+        { label: `Massa gorda ${fmtNumber(lastFat, 1)} kg`, color: 'var(--body)' },
       ] : []}
       height={canDraw ? 200 : 0}
       footer={canDraw

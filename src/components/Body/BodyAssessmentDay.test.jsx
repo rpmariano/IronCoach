@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import BodyAssessmentDay from './BodyAssessmentDay';
 import { sortAssessments } from '../../utils/body';
 
@@ -111,9 +113,24 @@ describe('BodyAssessmentDay', () => {
     expect(screen.getByText(/Diferenças abaixo do erro da balança contam como iguais/)).toBeInTheDocument();
   });
 
-  it('alvos de toque de 44 px nas setas e no seletor', () => {
+  it('alvos de toque de 44 px nas setas e no seletor (v2-evo-corpo.css)', () => {
     monta();
-    expect(screen.getByRole('button', { name: 'Avaliação anterior' }).style.height).toBe('44px');
-    expect(screen.getByTestId('body-day-compare').style.minHeight).toBe('var(--tap)');
+    expect(screen.getByRole('button', { name: 'Avaliação anterior' })).toHaveClass('v2-evo-corpo-arrow');
+    expect(screen.getByTestId('body-day-compare').parentElement).toHaveClass('v2-evo-corpo-select');
+    const css = readFileSync(resolve(__dirname, '../../styles/v2-evo-corpo.css'), 'utf8');
+    expect(css).toMatch(/\.v2-evo-corpo-arrow \{[^}]*width: 44px; height: 44px;/);
+    expect(css).toMatch(/\.v2-evo-corpo-select select \{[^}]*min-height: 44px;/);
+    expect(css).toMatch(/\.v2-evo-corpo-row \{[^}]*min-height: 44px;/);
+  });
+
+  it('Design v2: um painel plano, números em .v2-num, rótulos em frase e só tokens', () => {
+    monta();
+    const day = screen.getByTestId('body-day');
+    expect(day).toHaveClass('v2-panel');
+    expect(day.getAttribute('style')).toBeNull();
+    expect(screen.getByTestId('body-day-value-weight_kg')).toHaveClass('v2-num');
+    expect(within(screen.getByTestId('body-day-row-weight_kg')).getByText('Peso')).toHaveClass('v2-evo-corpo-row-name');
+    const css = readFileSync(resolve(__dirname, '../../styles/v2-evo-corpo.css'), 'utf8');
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|uppercase|letter-spacing|box-shadow|gradient/i);
   });
 });

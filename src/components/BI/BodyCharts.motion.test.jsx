@@ -70,14 +70,15 @@ describe('RaceReadinessCard — anel e pilares', () => {
   );
   const ring = () => document.querySelector('circle[stroke-dashoffset]');
   const circumference = 2 * Math.PI * 36;
-  const bar = () => document.querySelector('.h-1 > div');
+  const bar = () => document.querySelector('.v2-geral-pillar-bar > span');
 
   it('armado: anel e barras a zero e % a 0 (valor real só para o leitor de ecrã)', () => {
     h.reveal = { active: true, reduced: false, seen: true, armed: true, playKey: 1, animate: false, style: undefined };
     render(card());
     expect(Number(ring().getAttribute('stroke-dashoffset'))).toBeCloseTo(circumference);
     expect(bar().style.transform).toBe('scaleX(0)');
-    expect(screen.getAllByText('0%').length).toBeGreaterThanOrEqual(2);
+    // No v2 os pilares dizem o veredicto em texto (não o %): só o anel mostra 0%.
+    expect(screen.getAllByText('0%').length).toBeGreaterThanOrEqual(1);
     expect(document.querySelector('.sr-only').textContent).toBe('80%');
   });
 

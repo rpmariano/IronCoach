@@ -87,7 +87,9 @@ describe('Os temas da v2', () => {
   it('as cenas escuras (boas-vindas, momento do badge) voltam aos tokens da Ardósia em qualquer tema', () => {
     const ilha = css.slice(css.indexOf('html.design-v2 .v2-cena-escura {'));
     expect(ilha).toMatch(/color-scheme: dark;/);
-    for (const [k, v] of [['--text-1', '#f3f6f9'], ['--text-3', '#c6cfda'], ['--text-4', '#a9b4c1'], ['--coach', '#22d3ee'], ['--race', '#fbbf24']]) {
+    for (const [k, v] of [['--text-1', '#f3f6f9'], ['--text-3', '#c6cfda'], ['--text-4', '#a9b4c1'], ['--coach', '#22d3ee'], ['--race', '#fbbf24'],
+      // Os que o html calcula a partir de outros: sem eles, um .v2-btn saía escuro no Claro (nota da Carol).
+      ['--v2-bg', '#1b222c'], ['--v2-acc', '#f3f6f9'], ['--v2-acc-ink', '#1b222c'], ['--v2-carol', '#22d3ee'], ['--v2-focus', '#22d3ee']]) {
       expect(ilha).toContain(`${k}: ${v};`);
     }
   });

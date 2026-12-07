@@ -67,6 +67,21 @@ describe('WaterSheet', () => {
     await waitFor(() => expect(setWaterSheetOpen).toHaveBeenCalledWith(false));
   });
 
+  /* Design v2 (2026-12-07): o total em .v2-num, a linha lisa (sem gradiente, sem a cor da corrida)
+     e as quantidades em fichas v2, sem cores fixas em linha. */
+  it('v2: o total em .v2-num, a linha lisa e as fichas', () => {
+    setup(1000);
+    const sheet = screen.getByTestId('water-sheet');
+    expect(sheet.querySelector('.v2-agua-total .v2-num')).toHaveTextContent('1,0');
+    const fill = screen.getByRole('progressbar', { name: 'Água de hoje' }).querySelector('i');
+    expect(fill.getAttribute('style')).not.toMatch(/gradient|--run/);
+    const chips = sheet.querySelectorAll('.v2-agua-chip');
+    expect(chips).toHaveLength(3);
+    chips.forEach((b) => expect(b.getAttribute('style')).toBeNull());
+    // O corpo (a moldura é do Sheet partilhado, vestida pelo v2-agua.css).
+    expect(sheet.querySelector('.data-form').innerHTML).not.toMatch(/rgba\(|#[0-9a-f]{3,6}\b|tint-run/i);
+  });
+
   it('com a meta já passada, os copos seguintes voltam a ser normais', async () => {
     setup(2100);
     fireEvent.click(screen.getByRole('button', { name: /\+200 ml/ }));
