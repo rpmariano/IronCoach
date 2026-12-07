@@ -117,7 +117,7 @@ describe('offerPlanGapOnOpen', () => {
   it('um erro a ler os dados ou a chamar não rebenta: devolve null ou retry, e fica uma linha em app_logs', async () => {
     invoke.mockRejectedValue(new Error('boom'));
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('retry');
-    expect(logAppEvent).toHaveBeenCalledWith('warn', 'plan_gap_offer_failed', 'boom', { errorName: 'Error' });
+    expect(logAppEvent).toHaveBeenCalledWith('error', 'plan_gap_offer_failed', 'boom', { errorName: 'Error' });
     useAppStore.setState({ coachPlans: [{ get status() { throw new Error('mau'); } }] });
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
   });
@@ -170,7 +170,7 @@ describe('offerPlanGapAfterLoad (o arranque e o login novo)', () => {
     await expect(offerPlanGapAfterLoad(Promise.reject(new Error('outra vez')))).resolves.toBeNull();
     logPlanGapFailure(new Error('e mais uma'));
     expect(logAppEvent).toHaveBeenCalledTimes(1);
-    expect(logAppEvent).toHaveBeenCalledWith('warn', 'plan_gap_offer_failed', 'dados', { errorName: 'Error' });
+    expect(logAppEvent).toHaveBeenCalledWith('error', 'plan_gap_offer_failed', 'dados', { errorName: 'Error' });
   });
 
   it('o registo nunca lança, mesmo com o logAppEvent a falhar', () => {

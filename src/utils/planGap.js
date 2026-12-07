@@ -126,7 +126,7 @@ export function logPlanGapFailure(err) {
   failureLogged = true;
   try {
     const message = String(err?.message || err || 'Falha na oferta da falha de plano').slice(0, 200);
-    Promise.resolve(logAppEvent('warn', 'plan_gap_offer_failed', message, { errorName: err?.name || null })).catch(() => {});
+    Promise.resolve(logAppEvent('error', 'plan_gap_offer_failed', message, { errorName: err?.name || null })).catch(() => {});
   } catch {
     // sem registo possível: fica por aqui
   }
