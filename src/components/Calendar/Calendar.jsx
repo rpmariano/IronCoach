@@ -7,20 +7,16 @@ import { pt } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from 'lucide-react';
 import { isWalk } from '@formulas/runKinds.ts';
 
-import RunCard from '../Run/RunCard';
 import RaceCard from '../Run/RaceCard';
-import GymSessionCard from '../Gym/GymSessionCard';
-import MealCard from '../Nutrition/MealCard';
-import BodyAssessmentCard from '../Body/BodyAssessmentCard';
 
 import RunRegistration from '../Run/RunRegistration';
 import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import CreatedRecordModal from '../shared/CreatedRecordModal';
+import DayRecordList from '../shared/DayRecordList';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
 import RaceRemoveDialog from '../Run/RaceRemoveDialog';
-import { orderDayRecords } from '../../utils/dayOrder';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { scrollToTop } from '../../utils/scrollToTop';
 import { useDesignV2 } from '../../utils/designV2';
@@ -554,15 +550,15 @@ export default function Calendar() {
             onDelete={() => setRaceToDelete(race)}
           />
         ))}
-        {/* Os registos do dia pela hora (utils/dayOrder.js), não por tipo —
-            o treino das 07:00 antes do almoço, a corrida das 18:30 depois
-            (pedido 2026-09-13). As provas ficam em cima: são o dia. */}
-        {!isRaceList && orderDayRecords({ runs: selectedRuns, gym: selectedGym, meals: selectedMeals, body: selectedBody }).map(({ kind, item }) => {
-          if (kind === 'run') return <RunCard key={`run-${item.id}`} run={item} onEdit={setEditingRunId} onDelete={handleDeleteRun} />;
-          if (kind === 'gym') return <GymSessionCard key={`gym-${item.id}`} session={item} onEdit={setEditingGymId} />;
-          if (kind === 'meal') return <MealCard key={`meal-${item.id}`} meal={item} onEdit={setEditingMealId} onDelete={handleDeleteMeal} />;
-          return <BodyAssessmentCard key={`body-${item.id}`} assessment={item} onEdit={setEditingBodyId} onDelete={handleDeleteBody} />;
-        })}
+        {/* Os registos do dia pela hora (DayRecordList, a mesma lista do dia escolhido no Início).
+            As provas ficam em cima: são o dia. */}
+        {!isRaceList && (
+          <DayRecordList
+            runs={selectedRuns} gym={selectedGym} meals={selectedMeals} body={selectedBody}
+            onEditRun={setEditingRunId} onDeleteRun={handleDeleteRun} onEditGym={setEditingGymId}
+            onEditMeal={setEditingMealId} onDeleteMeal={handleDeleteMeal} onEditBody={setEditingBodyId} onDeleteBody={handleDeleteBody}
+          />
+        )}
       </div>
       
       {/* O mesmo diálogo do hub (RaceRemoveDialog): numa prova com resultado, «Apagar o resultado»

@@ -1,7 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
-import { Check } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-components.css';
+import '../../styles/v2-inicio-semana.css';
+import DayRecordList from '../shared/DayRecordList';
+import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan } from './WeeklyPlanCard';
@@ -83,14 +86,42 @@ export function mondayOf(iso) {
   return addDaysISO(iso, -wd);
 }
 
-/** O que um dia é, para a faixa da semana: prova, corrida, ginásio, descanso ou nada. */
-export function weekDayKind(items, isRaceDay) {
+/** O que um dia é, para a faixa da semana: prova, corrida, ginásio, descanso ou nada. O que foi
+ *  registado nesse dia (`done`: { runs, gym }) também conta, com ou sem plano (2026-12-07: a faixa
+ *  dizia «livre» em dias com uma corrida registada, por o plano ter acabado). */
+export function weekDayKind(items, isRaceDay, done = null) {
   if (isRaceDay) return 'prova';
   const t = trainingItems(liveItems(items)).filter((i) => i.status !== 'cancelado');
   if (t.some((i) => isRacePlanItem(i) || i.isRace)) return 'prova';
-  if (t.some((i) => i.kind === 'corrida')) return 'corrida';
-  if (t.some((i) => i.kind === 'ginasio')) return 'ginasio';
+  if (t.some((i) => i.kind === 'corrida') || done?.runs?.length) return 'corrida';
+  if (t.some((i) => i.kind === 'ginasio') || done?.gym?.length) return 'ginasio';
   return liveItems(items).length ? 'descanso' : 'livre';
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const diaMes = (iso) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return { d, m: MESES_CURTOS[m - 1] };
+};
+
+/** O título da faixa: «Esta semana», «Semana passada», «Próxima semana», ou «1 a 7 dez». */
+export function weekTitle(offset, mondayISO) {
+  if (offset === 0) return 'Esta semana';
+  if (offset === -1) return 'Semana passada';
+  if (offset === 1) return 'Próxima semana';
+  const a = diaMes(mondayISO);
+  const b = diaMes(addDaysISO(mondayISO, 6));
+  return a.m === b.m ? `${a.d} a ${b.d} ${b.m}` : `${a.d} ${a.m} a ${b.d} ${b.m}`;
+}
+
+/** O título do dia escolhido: «Hoje», «Ontem», «Amanhã», ou «qua, 9 dez». */
+export function dayTitle(iso, today) {
+  const n = diasEntre(today, iso);
+  if (n === 0) return 'Hoje';
+  if (n === -1) return 'Ontem';
+  if (n === 1) return 'Amanhã';
+  const { d, m } = diaMes(iso);
+  return `${DIAS_CURTOS[diasEntre(mondayOf(iso), iso)]}, ${d} ${m}`;
 }
 const KIND_LABEL = { prova: 'prova', corrida: 'corrida', ginasio: 'ginásio', descanso: 'descanso', livre: 'livre' };
 // Na faixa cabem 7 colunas a 375 px: «descanso» não cabe, diz-se «folga» (o nome acessível diz «descanso»).
@@ -160,32 +191,108 @@ function CarolMessageActions({ m, onOpenRace }) {
   return null;
 }
 
-/* «Esta semana»: os 7 dias do plano (segunda a domingo), o tipo de cada um e um visto nos feitos.
-   É o que dá contexto à contagem da prova. */
-function WeekStrip({ days, today, raceDate }) {
+/* A faixa da semana (segunda a domingo): o tipo de cada dia e um visto nos feitos. Desliza para
+   trás e para a frente (e tem setas, para quem não desliza e para o teclado), e cada dia é um
+   botão: escolhido, o «Hoje» por baixo passa a mostrar esse dia (pedido do Rui, 2026-12-07).
+   O gesto só conta na horizontal (touch-action: pan-y): o deslizar da página fica com o browser. */
+const SWIPE_MIN = 40;
+function WeekStrip({ days, today, raceDate, selected, onSelect, doneByDay, title, onPrev, onNext }) {
+  const start = useRef(null);
+  const swipedAt = useRef(0);
+  const onPointerDown = (e) => { start.current = { x: e.clientX, y: e.clientY }; };
+  const onPointerUp = (e) => {
+    const s0 = start.current; start.current = null;
+    if (!s0) return;
+    const dx = e.clientX - s0.x; const dy = e.clientY - s0.y;
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
+    swipedAt.current = Date.now();
+    if (dx < 0) onNext(); else onPrev();
+  };
   return (
-    <ol className="v2-week" data-testid="home-v2-week" aria-label="Esta semana">
-      {days.map((d, i) => {
-        const kind = weekDayKind(d.items, raceDate === d.dateISO);
-        const t = trainingItems(liveItems(d.items)).filter((x) => x.status !== 'cancelado' && !isRacePlanItem(x) && !x.isRace);
-        const feito = t.length > 0 && t.every((x) => x.status === 'concluido');
-        const hoje = d.dateISO === today;
-        return (
-          <li
-            key={d.dateISO}
-            className={`v2-week-d${hoje ? ' is-today' : ''}${kind === 'prova' ? ' is-race' : ''}`}
-            data-testid="home-v2-week-day"
-            aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${KIND_LABEL[kind]}${feito ? ', feito' : ''}`}
-          >
-            <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
-            <span className="v2-week-k" aria-hidden="true">
-              {feito ? <Check size={14} strokeWidth={3} /> : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
-            </span>
-            <span className="v2-week-l">{KIND_SHORT[kind]}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="v2-weeknav" data-testid="home-v2-weeknav">
+      <div className="v2-weeknav-head">
+        <button type="button" className="v2-weeknav-arrow" onClick={onPrev} aria-label="Semana anterior" data-testid="home-v2-week-prev"><ChevronLeft size={20} aria-hidden="true" /></button>
+        <h2 className="v2-label v2-weeknav-t" aria-live="polite" data-testid="home-v2-week-title">{title}</h2>
+        <button type="button" className="v2-weeknav-arrow" onClick={onNext} aria-label="Semana seguinte" data-testid="home-v2-week-next"><ChevronRight size={20} aria-hidden="true" /></button>
+      </div>
+      <ol
+        key={days[0]?.dateISO}
+        className="v2-week v2-week-swipe"
+        data-testid="home-v2-week"
+        aria-label={title}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => { start.current = null; }}
+      >
+        {days.map((d, i) => {
+          const done = doneByDay?.get(d.dateISO) || null;
+          const kind = weekDayKind(d.items, raceDate === d.dateISO, done);
+          const t = trainingItems(liveItems(d.items)).filter((x) => x.status !== 'cancelado' && !isRacePlanItem(x) && !x.isRace);
+          const feito = (t.length > 0 && t.every((x) => x.status === 'concluido')) || (!t.length && !!(done?.runs?.length || done?.gym?.length));
+          const hoje = d.dateISO === today;
+          const escolhido = d.dateISO === selected;
+          return (
+            <li key={d.dateISO}>
+              <button
+                type="button"
+                className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
+                data-testid="home-v2-week-day"
+                aria-pressed={escolhido}
+                aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${KIND_LABEL[kind]}${feito ? ', feito' : ''}`}
+                onClick={() => { if (Date.now() - swipedAt.current > 350) onSelect(d.dateISO); }}
+              >
+                <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
+                <span className="v2-week-k" aria-hidden="true">
+                  {feito ? <Check size={14} strokeWidth={3} /> : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                </span>
+                <span className="v2-week-l">{KIND_SHORT[kind]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+const ESTADO = { feito: 'Feito', falhado: 'Falhado', porFazer: 'Por fazer' };
+/* Outro dia que não hoje: o que o plano dizia (com o estado), o que foi registado (os mesmos
+   cartões do detalhe do dia do Calendário, DayRecordList, com a análise da Carol que lá vive) e o
+   caminho para o Calendário, onde se edita. Sem as ações de hoje: nada de começar um treino. */
+function OtherDay({ iso, today, items, raceName, records, onOpenCalendar }) {
+  const vivos = liveItems(items);
+  const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
+  const temRegistos = records.runs.length + records.gym.length + records.meals.length + records.body.length > 0;
+  const passado = iso < today;
+  return (
+    <div className="v2-otherday" data-testid="home-v2-day">
+      {treinos.length > 0 ? (
+        <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
+          {treinos.map((item) => {
+            const estado = item.status === 'concluido' ? 'feito' : passado ? 'falhado' : 'porFazer';
+            const prova = isRacePlanItem(item) || item.isRace;
+            return (
+              <span key={item.id} className="v2-today-head">
+                <i className="v2-dot" style={{ background: prova ? 'var(--race)' : item.kind === 'ginasio' ? 'var(--gym)' : 'var(--run)' }} aria-hidden="true" />
+                <b className="v2-today-t">{planItemTitle(item, raceName)}</b>
+                {!prova && <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'falhado' ? ' is-missed' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
+          <b className="v2-today-t">{vivos.length ? 'Descanso' : 'Sem treino no plano'}</b>
+          {!temRegistos && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : 'O plano ainda não tem nada para este dia.'}</span>}
+        </div>
+      )}
+      {temRegistos && (
+        <div className="v2-otherday-recs" data-testid="home-v2-day-records">
+          <DayRecordList runs={records.runs} gym={records.gym} meals={records.meals} body={records.body} hideActions />
+        </div>
+      )}
+      <button type="button" className="v2-act" data-testid="home-v2-day-calendar" onClick={() => onOpenCalendar(iso)}>Abrir este dia no calendário</button>
+    </div>
   );
 }
 
@@ -254,6 +361,52 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     return buildPlanDays(items, segunda, 7, { plans: aceites, today });
   }, [coachPlans, coachPlanItems, today]);
   const hoje = semana.find((d) => d.dateISO === today)?.items || [];
+
+  /* A faixa que desliza: a semana que se vê (0 é esta) e o dia escolhido. Tudo do store: as semanas
+     vizinhas não pedem nada ao servidor. Fora desta semana, os itens são os de todos os planos
+     aceites (o que se planeou e fez antes), não só os do plano em curso. */
+  const [semanaOffset, setSemanaOffset] = useState(0);
+  const [diaEscolhido, setDiaEscolhido] = useState(today);
+  useEffect(() => { setSemanaOffset(0); setDiaEscolhido(today); }, [today]);
+  const segundaVista = addDaysISO(mondayOf(today), semanaOffset * 7);
+  const semanaVista = useMemo(() => {
+    if (semanaOffset === 0) return semana;
+    const aceites = (coachPlans || []).filter((p) => p.status === 'aceite');
+    const ids = new Set(aceites.map((p) => p.id));
+    const items = (coachPlanItems || []).filter((i) => ids.has(i.plan_id));
+    return buildPlanDays(items, segundaVista, 7, { plans: aceites, today });
+  }, [semanaOffset, semana, segundaVista, coachPlans, coachPlanItems, today]);
+  const { gymSessions, bodyAssessments, setPendingCalendarDate } = useAppStore();
+  const registosDoDia = (iso) => {
+    const provas = (raceEvents || []).filter((r) => r?.date?.slice(0, 10) === iso);
+    return {
+      runs: runsWithoutRaceRuns((runs || []).filter((r) => r?.date === iso), provas),
+      gym: (gymSessions || []).filter((g) => g?.date === iso),
+      meals: (meals || []).filter((m) => m?.date === iso),
+      body: (bodyAssessments || []).filter((b) => b?.date === iso),
+    };
+  };
+  const feitosPorDia = useMemo(() => {
+    const map = new Map();
+    for (const d of semanaVista) {
+      map.set(d.dateISO, {
+        runs: (runs || []).filter((r) => r?.date === d.dateISO),
+        gym: (gymSessions || []).filter((g) => g?.date === d.dateISO),
+      });
+    }
+    return map;
+  }, [semanaVista, runs, gymSessions]);
+  const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
+  const foraDeHoje = diaEscolhido !== today;
+  const itensEscolhido = useMemo(() => {
+    if (!foraDeHoje) return [];
+    const dia = semanaVista.find((d) => d.dateISO === diaEscolhido);
+    if (dia) return dia.items;
+    const aceites = (coachPlans || []).filter((p) => p.status === 'aceite');
+    const ids = new Set(aceites.map((p) => p.id));
+    return buildPlanDays((coachPlanItems || []).filter((i) => ids.has(i.plan_id)), diaEscolhido, 1, { plans: aceites, today })[0]?.items || [];
+  }, [foraDeHoje, semanaVista, diaEscolhido, coachPlans, coachPlanItems, today]);
+  const abrirNoCalendario = (iso) => { setPendingCalendarDate?.(iso); setActiveTab?.('calendario'); };
   const raceDateISO = race?.date?.slice(0, 10) || null;
   // O nome da prova de hoje (pela agenda, como o cartão de sempre), mesmo que o herói seja outra.
   const raceName = raceDateISO === today ? race.name : (raceForDate(raceEvents, today)?.name || null);
@@ -439,7 +592,23 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </button>
       )}
 
-      <h2 className="v2-label">Hoje</h2>
+      <div className="v2-label-row">
+        <h2 className="v2-label" data-testid="home-v2-day-title">{dayTitle(diaEscolhido, today)}</h2>
+        {(foraDeHoje || semanaOffset !== 0) && (
+          <button type="button" className="v2-act" data-testid="home-v2-back-today" onClick={voltarHoje}>Voltar a hoje</button>
+        )}
+      </div>
+      {foraDeHoje ? (
+        <OtherDay
+          iso={diaEscolhido}
+          today={today}
+          items={itensEscolhido}
+          raceName={raceForDate(raceEvents, diaEscolhido)?.name || null}
+          records={registosDoDia(diaEscolhido)}
+          onOpenCalendar={abrirNoCalendario}
+        />
+      ) : (
+      <>
       {semanaFeita && <div className="v2-embed" style={{ marginTop: 0, marginBottom: 8 }}><WeekDoneRibbon done={semanaFeita} /></div>}
       {semPlano ? (
         <div className="v2-panel v2-today" data-testid="home-v2-today">
@@ -450,9 +619,20 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ) : (
         <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceForDate(raceEvents, today), runs, new Date(agoraMin * 60000))} />
       )}
+      </>
+      )}
 
-      <h2 className="v2-label">Esta semana</h2>
-      <WeekStrip days={semana} today={today} raceDate={raceDateISO} />
+      <WeekStrip
+        days={semanaVista}
+        today={today}
+        raceDate={raceDateISO}
+        selected={diaEscolhido}
+        onSelect={(iso) => setDiaEscolhido(iso)}
+        doneByDay={feitosPorDia}
+        title={weekTitle(semanaOffset, segundaVista)}
+        onPrev={() => setSemanaOffset((o) => o - 1)}
+        onNext={() => setSemanaOffset((o) => o + 1)}
+      />
 
       <h2 className="v2-label">Nutrição de hoje</h2>
       {kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (

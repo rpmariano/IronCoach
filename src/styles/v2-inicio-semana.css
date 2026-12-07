@@ -1,0 +1,39 @@
+/* A faixa da semana do Início (2026-12-07): desliza entre semanas, setas de 44 px e dias que são
+   botões. Os estilos base do dia (.v2-week-d, -n, -k, -l) estão em v2-components.css; aqui só o
+   que é novo. Só tokens, raio 8, sem sombras. */
+.v2-weeknav { margin-top: 16px; }
+.v2-weeknav-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.v2-weeknav-t { flex: 1; margin: 0; text-align: center; }
+.v2-weeknav-arrow {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 44px; height: 44px;
+  display: grid; place-items: center; border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-weeknav-arrow:hover { color: var(--v2-ink); background: var(--v2-panel); }
+.v2-weeknav-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* O gesto horizontal é nosso; o vertical fica com o browser (a página continua a rolar). */
+.v2-week-swipe { touch-action: pan-y; user-select: none; animation: v2-week-in 160ms ease-out; }
+@keyframes v2-week-in { from { opacity: .4; } to { opacity: 1; } }
+.v2-week-swipe > li { display: contents; }
+.v2-week-swipe .v2-week-d {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 64px;
+  display: grid; justify-items: center; align-content: center; gap: 4px; padding: 6px 0; border-radius: 6px; min-width: 0;
+}
+.v2-week-swipe .v2-week-d.is-today { background: var(--v2-rule); }
+.v2-week-swipe .v2-week-d:hover { background: var(--v2-rule); }
+.v2-week-swipe .v2-week-d.is-selected { box-shadow: none; outline: 2px solid var(--v2-ink); outline-offset: -2px; }
+.v2-week-swipe .v2-week-d.is-selected .v2-week-n, .v2-week-swipe .v2-week-d.is-selected .v2-week-l { color: var(--v2-ink); }
+.v2-week-swipe .v2-week-d:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+
+.v2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-label-row .v2-label { margin-right: auto; }
+.v2-label-row .v2-act { margin: 6px 4px 0; }
+
+.v2-today-state.is-missed { color: var(--danger); }
+.v2-otherday { display: grid; gap: 8px; }
+.v2-otherday .v2-today-head + .v2-today-head { margin-top: 8px; }
+.v2-otherday-recs { display: grid; gap: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-week-swipe { animation: none; }
+}
