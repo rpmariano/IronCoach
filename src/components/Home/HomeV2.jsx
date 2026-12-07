@@ -7,6 +7,8 @@ import DayRecordList from '../shared/DayRecordList';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
+import { planGapCandidate } from '../../utils/planGap';
+import { wasProactiveSent } from '../../utils/coachProactive';
 import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO, raceForDate } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
@@ -441,7 +443,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const mostrarPropostas = propostas > 0 && (temPlano || !semPlano?.hideBanner);
   const semPlanoAcao = () => {
     if (semPlano?.raceId) { onOpenRace(semPlano.raceId); return; }
-    if (!propostas) useAppStore.getState().setCoachIntent('adapt_plan');
+    const st = useAppStore.getState();
+    // Com uma falha de plano antes da prova, o mesmo caminho da notificação (utils/planGap.js):
+    // a oferta plan_resume com «Manda a próxima semana» / «Agora não». Já dita e respondida (sem
+    // chips à frente), ou sem falha, pede-se a adaptação do plano como antes.
+    const gap = !propostas ? planGapCandidate(st, today) : null;
+    if (gap && !wasProactiveSent(st.profile?.id, gap)) st.setProactiveKeyRequested(gap.key);
+    else if (!propostas && !(gap && st.coachSuggestions?.length)) st.setCoachIntent('adapt_plan');
     setActiveTab?.('coach');
   };
   const semanaFeita = useMemo(() => weekDone({ plans: coachPlans, planItems: coachPlanItems, today }), [coachPlans, coachPlanItems, today]);
