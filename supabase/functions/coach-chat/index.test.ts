@@ -6549,17 +6549,18 @@ Deno.test("handler: plan_resume — a regra volta a correr no turno, no «Manda�
   const gate = src.indexOf("planResumeTurn = await currentPlanResume(sb, userId, Date.now(), lisbonTodayISO());");
   assert(gate > 0 && gate < src.indexOf("async function callGemini("));
   assertStringIncludes(src.slice(gate, gate + 700), 'reason: "plan_resume_gone"');
-  assertStringIncludes(src, 'if (planResumeTurn) finalSystemInstruction += "\\n\\nPLANO A MEIO: " + planResumeFacts(planResumeTurn.resume) + ".";');
+  // Na falha de plano antes da prova (planGap.ts), os factos são outros (planGapTurn.test.ts).
+  assertStringIncludes(src, 'if (planResumeTurn && !planResumeTurn.resume.gap) finalSystemInstruction += "\\n\\nPLANO A MEIO: " + planResumeFacts(planResumeTurn.resume) + ".";');
   // A1: o «Manda» volta a correr a regra e só vale com a chave entregue.
   assertStringIncludes(src, "if (cand && await wasProactiveDelivered(sb, userId, cand.key)) {");
   assertStringIncludes(src, "buildPlanContinuationTurn(planContinuationIn, { applied: planResumeAsked.resume.applied })");
   // A2: o «Agora não» só depois da mensagem dela, e só leitura.
   assertStringIncludes(src, "const planResumeLaterAsked = chipText === PLAN_RESUME_LATER.toLowerCase() && await lastModelIsPlanResume(sb, userId);");
   assertStringIncludes(src, "|| targetsUpdateAsked || planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");
-  assertStringIncludes(src, 'if (proactiveTrigger === "plan_resume") suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];');
+  assertStringIncludes(src, 'if (proactiveTrigger === "plan_resume" || (proactiveTrigger === "week_review" && turnPlanGap)) suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];');
   assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules);");
   // O chip «Manda» sem retoma válida: só leitura, não é turno de plano, e ela diz que o plano já não está a meio.
-  assertStringIncludes(src, "const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked;");
+  assertStringIncludes(src, "const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked && !planGapAsked;");
   assertStringIncludes(src, "|| planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");
   assertStringIncludes(src, "const planTurn = !planResumeSendStale && isPlanTurn(message, turnCase, !!planContinuationIn);");
   assertStringIncludes(src, "mas o plano já não está a meio");

@@ -37,6 +37,20 @@ export type PlanResumeInfo = PlanContinuationData & {
   prevTo: string;
   applied: boolean;
   raceName: string | null;
+  /** O plano sem treinos antes da prova (planGap.ts): não é uma cadeia de
+   *  partes — é a semana seguinte que falta, numa proposta de uma semana. */
+  gap?: PlanGap;
+};
+
+/** O plano aceite deixou de ter treinos e a prova ainda vem aí (planGap.ts,
+ *  pedido do Rui de 2026-12-07). `lastTraining` null: nenhum treino aceite. */
+export type PlanGap = {
+  raceId: string;
+  raceName: string;
+  raceDate: string;
+  lastTraining: string | null;
+  from: string;
+  to: string;
 };
 
 export type PlanResumeCandidate = Omit<ServerProactiveCandidate, "trigger"> & {
@@ -184,11 +198,30 @@ export function planResumeFacts(r: PlanContinuationData & Partial<Pick<PlanResum
 /* A notificação: frase fixa da Carol, sem Gemini (como os avisos do Troféu).
    Não fala do calendário: serve os dois casos (carol-plan-resume-textos.md). */
 export function planResumePushMessage(c: PlanResumeCandidate): { title: string; body: string } {
+  if (c.resume.gap) return planGapPushMessage(c.resume.gap);
   const week = weekText(c.resume.from, c.resume.to);
   // Com mais partes depois desta, não falta só uma semana.
   return c.resume.part < c.resume.of
     ? { title: "Carol", body: `O teu plano ficou a meio. Faltam a semana de ${week} e as seguintes, e eu preparo-tas quando abrires a conversa.` }
     : { title: "Carol", body: `O teu plano ficou a meio. Falta a semana de ${week}, e eu preparo-ta quando abrires a conversa.` };
+}
+
+/** Os factos da falha de plano para o Contexto do turno (os textos são dela). */
+export function planGapFacts(g: PlanGap): string {
+  return [
+    g.lastTraining ? `o plano aceite tem treinos até ${ddmm(g.lastTraining)}` : "o plano aceite não tem treinos marcados",
+    `prova: ${g.raceName} a ${ddmm(g.raceDate)}`,
+    `semana que falta preparar: ${weekText(g.from, g.to)}`,
+  ].join("; ");
+}
+
+/* A notificação da falha de plano: frase fixa da Carol, sem Gemini (como a do
+   plano a meio). */
+export function planGapPushMessage(g: PlanGap): { title: string; body: string } {
+  const week = weekText(g.from, g.to);
+  return g.lastTraining
+    ? { title: "Carol", body: `O teu plano tem treinos até ${ddmm(g.lastTraining)}, mas a prova (${g.raceName}) é só a ${ddmm(g.raceDate)}. Preparo-te a semana de ${week} quando abrires a conversa.` }
+    : { title: "Carol", body: `Ainda não tens treinos marcados até à prova (${g.raceName}), a ${ddmm(g.raceDate)}. Preparo-te a semana de ${week} quando abrires a conversa.` };
 }
 
 /** A resposta dela ao «Agora não» (frase da Carol). */

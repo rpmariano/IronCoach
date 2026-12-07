@@ -88,9 +88,10 @@ import {
 // Só a chave no header (x-goog-api-key); o coach-chat continua no alias.
 import { GEMINI_BUSY_FALLBACK_MODEL, GEMINI_FALLBACK_MODEL, GEMINI_MODEL as SHARED_GEMINI_MODEL, geminiHeaders, geminiWithFallback, thinkingConfig, withBusyFallback } from "../_shared/geminiModel.ts";
 import {
-  isPlanRequest, PLAN_RESUME_LATER, PLAN_RESUME_LATER_REPLY, PLAN_RESUME_SEND, type PlanResumeCandidate, planResumeFacts,
+  isPlanRequest, PLAN_RESUME_LATER, PLAN_RESUME_LATER_REPLY, PLAN_RESUME_SEND, type PlanGap, planGapFacts, type PlanResumeCandidate, planResumeFacts,
 } from "../_shared/formulas/planResume.ts";
-import { currentPlanResume } from "../_shared/planResumeData.ts";
+import { planGapKey } from "../_shared/formulas/planGap.ts";
+import { currentPlanGap, currentPlanResume } from "../_shared/planResumeData.ts";
 import { checkGeminiQuota, geminiQuotaBody } from "../_shared/geminiQuota.ts";
 import { accountDeletionPendingBody, isAccountDeletionPending } from "../_shared/accountDeletion.ts";
 import { geminiResponseSummary } from "../_shared/geminiLog.ts";
@@ -1668,7 +1669,12 @@ const PROACTIVE_INSTRUCTIONS: Record<ProactiveTrigger, string> = {
     `Não inventes números que não estejam no Contexto ou nos blocos. ` +
     // 28/09: "(1 a mais, 1 a menos)" e "subindo dos 0 km da semana anterior".
     `Diz por palavras o que aconteceu a cada treino — por exemplo, «o longo ficou abaixo do previsto» —, nunca as contagens em bruto nem entre parênteses. ` +
-    `O volume de corrida só se compara com a semana anterior se ela teve corridas: sem corridas nela, não compares o volume.`,
+    `O volume de corrida só se compara com a semana anterior se ela teve corridas: sem corridas nela, não compares o volume. ` +
+    // Falha de plano antes da prova (pedido do Rui, 2026-12-07): o balanço de 7/12 disse «cumpriste o plano» e deixou-o sem a semana seguinte.
+    `Se o Contexto trouxer "FALTA PLANO ATÉ À PROVA": a prova ainda vem aí e a semana que começa não tem treinos marcados. ` +
+    `A semana revista pode estar cumprida, mas nunca digas que o plano está cumprido, completo ou terminado. Em (3), em vez do ` +
+    `foco, diz que a semana seguinte ainda não tem treinos (as datas estão no Contexto) e pergunta se lha preparas já. NÃO ` +
+    `proponhas o plano neste turno: espera pelo sim. Sugestões: exatamente «${PLAN_RESUME_SEND}» e «${PLAN_RESUME_LATER}».`,
   // A Vitrina (2026-09-25): as tabelas com nomes e o "Onde estás". O
   // Contexto diz o momento (entrou/saiu, meu/perto); os números vêm do bloco
   // VITRINA — a notificação não os leva, di-los tu aqui.
@@ -1706,6 +1712,29 @@ const PROACTIVE_INSTRUCTIONS: Record<ProactiveTrigger, string> = {
     `proponhas o plano neste turno: espera pelo sim. Nada de culpas (nem dele, nem da app): o plano ficou a meio, ponto. ` +
     `Sugestões: exatamente «${PLAN_RESUME_SEND}» e «${PLAN_RESUME_LATER}».`,
 };
+
+/* A falha de plano antes da prova (planGap.ts, pedido do Rui de 2026-12-07):
+   o plano aceite deixou de ter treinos e a prova ainda vem aí. Vem pelo canal
+   do plano a meio (plan_resume, a chave plan_resume:gap:…) e no balanço da
+   semana; os factos vão no Contexto, depois deste prefixo. */
+export const PLAN_GAP_DETAILS_PREFIX = "FALTA PLANO ATÉ À PROVA: ";
+export const PLAN_GAP_INSTRUCTION =
+  `A preparação dele para a prova ficou sem treinos marcados: o plano aceite deixou de ter treinos e a prova ainda vem aí. ` +
+  `Os factos estão no Contexto (${PLAN_GAP_DETAILS_PREFIX.trim()}). Em duas ou três frases curtas: diz até quando o plano tem ` +
+  `treinos, a prova pelo nome e a data, e que a semana seguinte ainda não tem nada marcado. Acaba a perguntar se lhe preparas ` +
+  `já essa semana, com as datas. NÃO proponhas o plano neste turno: espera pelo sim. Nada de culpas (nem dele, nem da app). ` +
+  `Sugestões: exatamente «${PLAN_RESUME_SEND}» e «${PLAN_RESUME_LATER}».`;
+
+/** O turno do chip «Manda a próxima semana» numa falha de plano: propõe UMA
+ *  semana (fica proposta; ao aceitar, junta-se ao plano da prova). */
+export function buildPlanGapTurn(g: PlanGap): string {
+  return `Falta plano até à prova: o plano aceite ${g.lastTraining ? `tem treinos até ${g.lastTraining}` : "não tem treinos marcados"}, ` +
+    `e a prova (${g.raceName}) é a ${g.raceDate}. O atleta pediu-te agora a semana seguinte. ` +
+    `Propõe JÁ, com propose_training_plan, só os treinos de ${g.from} a ${g.to}, com period_start=${g.from}, period_end=${g.to} e ` +
+    `race_id=${g.raceId} — uma semana só, sem plan_until. Segue o perfil de carga que ele escolheu para a prova, o estado de dor ` +
+    `ou lesão e as regras de carga (estão no contexto). No texto, uma frase curta que diga os dias desta semana («Aqui tens a ` +
+    `semana de … a …») e que a seguinte vem quando esta estiver a acabar. Não cumprimentes nem repitas o que já disseste.`;
+}
 
 // ── Balanço da prova (race_after com a corrida registada) ─────────────────
 // specs/gamificacao-provas.md, "A Carol no balanço". O cliente calcula o
@@ -2324,8 +2353,11 @@ export function buildProactiveInstruction(trigger: ProactiveTrigger, details: st
   // A corrida desse dia existe mas não está ligada à prova: nunca "regista a
   // prova" (revisão pré-deploy de 2026-09-26; o prefixo é o do cliente).
   const unlinkedRun = trigger === "race_after" && !withOutcome && !!details?.startsWith(UNLINKED_RUN_DETAILS_PREFIX);
+  // A falha de plano antes da prova vem pelo canal do plano a meio, com outro texto.
+  const planGap = trigger === "plan_resume" && !!details?.startsWith(PLAN_GAP_DETAILS_PREFIX);
   const instruction = unlinkedRun
     ? RACE_AFTER_UNLINKED_INSTRUCTION
+    : planGap ? PLAN_GAP_INSTRUCTION
     : trigger === "race_after" ? raceAfterInstruction(withOutcome ? raceOutcome : null) : PROACTIVE_INSTRUCTIONS[trigger];
   // No "perto" a pergunta pede resposta — as duas sugestões são a resposta
   // (ver raceAfterInstruction); em todos os outros turnos dela não há
@@ -8417,18 +8449,23 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     const chipText = message ? message.trim().replace(/[.!]+$/, "").toLowerCase() : "";
     // «Agora não» só é desviado se a última mensagem dela for a do retomar (A2).
     const planResumeLaterAsked = chipText === PLAN_RESUME_LATER.toLowerCase() && await lastModelIsPlanResume(sb, userId);
+    // A falha de plano antes da prova (planGap.ts): o chip propõe UMA semana, sem cadeia de partes.
+    let planGapAsked: PlanGap | null = null;
     if (chipText === PLAN_RESUME_SEND.toLowerCase()) {
       const cand = await currentPlanResume(sb, userId, Date.now(), lisbonTodayISO());
       if (cand && await wasProactiveDelivered(sb, userId, cand.key)) {
-        planContinuationIn = parsePlanContinuation(cand.resume);
-        if (planContinuationIn) planResumeAsked = cand;
+        if (cand.resume.gap) planGapAsked = cand.resume.gap;
+        else {
+          planContinuationIn = parsePlanContinuation(cand.resume);
+          if (planContinuationIn) planResumeAsked = cand;
+        }
       }
     }
     // O chip sem retoma válida (revisão do c1d4fb1a): «próxima semana» passava
     // no isPlanRequest e abria o propor — e ela podia propor uma semana fora da
     // cadeia. Fica só de leitura, e ela diz que o plano já não está a meio.
-    const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked;
-    if (planContinuationIn) body.is_plan_checkin = true;
+    const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked && !planGapAsked;
+    if (planContinuationIn || planGapAsked) body.is_plan_checkin = true;
 
     // A revisão dos objetivos das provas (targetsReview.ts): um turno à parte,
     // pedido pelo cliente depois de aceitar um plano ou de um balanço de prova.
@@ -9319,9 +9356,18 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       : cupRaceId && seriesBlock?.jornadaRaceIds.includes(cupRaceId)
       ? await fetchCupResultFacts(sb, userId, { raceId: cupRaceId }, { requireNotify: true })
       : null;
-    const turnDetails = proactiveTrigger === "cup_results"
+    /* A falha de plano antes da prova: no turno plan_resume dela, os factos
+       substituem o Contexto (e escolhem o texto, buildProactiveInstruction);
+       no balanço da semana, juntam-se a ele (pedido do Rui de 2026-12-07). */
+    const turnPlanGap: PlanGap | null = planResumeTurn?.resume.gap
+      ?? (proactiveTrigger === "week_review" ? await currentPlanGap(sb, userId, lisbonTodayISO()) : null);
+    const turnDetailsBase = proactiveTrigger === "cup_results"
       ? [turnProactiveDetails, cupFacts ?? "Os números não foram lidos: diz só que saiu e onde a ver (ecrã do Troféu)."].filter(Boolean).join(" ")
       : cupFacts ? [turnProactiveDetails, cupFacts].filter(Boolean).join(" ") : turnProactiveDetails;
+    const planGapDetails = turnPlanGap ? `${PLAN_GAP_DETAILS_PREFIX}${planGapFacts(turnPlanGap)}.` : null;
+    const turnDetails = planGapDetails && proactiveTrigger === "plan_resume"
+      ? planGapDetails
+      : planGapDetails ? [turnDetailsBase, planGapDetails].filter(Boolean).join(" ") : turnDetailsBase;
     // Só com uma prova com distância há previsão: sem ela, nem se lê.
     const forecastRuns = (upcomingRaces || []).some((e: any) => Number(e?.distance_km) > 0)
       ? await fetchForecastRuns(sb, userId)
@@ -9652,7 +9698,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
 
     if (chatImages.length) finalSystemInstruction += "\n\n" + imagesTurnSection(chatImages.length);
     // Retomar um plano a meio: os factos da regra (verificada à entrada, A3).
-    if (planResumeTurn) finalSystemInstruction += "\n\nPLANO A MEIO: " + planResumeFacts(planResumeTurn.resume) + ".";
+    if (planResumeTurn && !planResumeTurn.resume.gap) finalSystemInstruction += "\n\nPLANO A MEIO: " + planResumeFacts(planResumeTurn.resume) + ".";
     // «Agora não» logo a seguir à mensagem dela de retoma (lastModelIsPlanResume): a frase dela, sem insistir.
     if (planResumeLaterAsked) {
       finalSystemInstruction += `\n\nO atleta respondeu «${PLAN_RESUME_LATER}» ao plano a meio. Responde exatamente: «${PLAN_RESUME_LATER_REPLY}» ` +
@@ -9668,6 +9714,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     if (planResumeAsked && planContinuationIn) {
       finalSystemInstruction += "\n\n" + buildPlanContinuationTurn(planContinuationIn, { applied: planResumeAsked.resume.applied });
     }
+    // O chip na falha de plano antes da prova: propõe a semana que falta.
+    if (planGapAsked) finalSystemInstruction += "\n\n" + buildPlanGapTurn(planGapAsked);
     // O «Atualiza os objetivos» aplicado: ela só confirma o que ficou.
     if (targetsApplied.length) finalSystemInstruction += "\n\n" + buildTargetsAppliedInstruction(targetsApplied);
     else if (targetsNotApplied) finalSystemInstruction += "\n\n" + buildTargetsNotAppliedInstruction(targetsNotApplied);
@@ -10267,7 +10315,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       // Uma revisão dos objetivos acaba sempre com as duas respostas.
       if (targetsReviewLogKey) suggestions = [TARGETS_UPDATE_ANSWER, TARGETS_KEEP_ANSWER];
       // E o retomar de um plano a meio também.
-      if (proactiveTrigger === "plan_resume") suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];
+      // E a falha de plano no balanço da semana.
+      if (proactiveTrigger === "plan_resume" || (proactiveTrigger === "week_review" && turnPlanGap)) suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];
     } catch {
       // JSON inválido/cortado (ex.: resposta truncada a meio) — nunca mostrar
       // o texto bruto ao utilizador (parecia um JSON partido no ecrã); melhor
@@ -10376,6 +10425,12 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       const stamp: RaceAfterStamp = { fingerprint: raceAfterFingerprint(raceOutcome, flags), message_id: modelMsg?.id ?? null, note: raceAfterNote };
       await recordProactiveDelivered(sb, userId, proactiveTrigger, proactiveKey, stamp, { replace: true });
     } else if (proactiveTrigger && proactiveKey) await recordProactiveDelivered(sb, userId, proactiveTrigger, proactiveKey);
+    // O balanço da semana que ofereceu a semana em falta: conta como a oferta
+    // dela (o chip «Manda a próxima semana» precisa dela entregue, e a
+    // notificação do tick não a repete).
+    if (proactiveTrigger === "week_review" && turnPlanGap && !modelMsgErr) {
+      await recordProactiveDelivered(sb, userId, "plan_resume", planGapKey(turnPlanGap.raceId, turnPlanGap.lastTraining));
+    }
     if (targetsReviewLogKey && !modelMsgErr) await recordProactiveDelivered(sb, userId, "targets_review", targetsReviewLogKey, targetsReviewPayload);
     // O mapa fica entregue quando a mensagem fica gravada — chegue a resposta
     // ao cliente ou não (sondagem depois dos 45 s).
