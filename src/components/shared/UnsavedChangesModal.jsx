@@ -1,8 +1,10 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import Button from './Button';
 import PremiumModal from './PremiumModal';
+import '../../styles/v2-folhas.css';
 
+/* Design v2 (lote 2, 2026-12-07): o texto e os botões do v2. «Gravar e sair» é o primário, «Sair sem
+   gravar» diz o que se perde (a vermelho, discreto), e o terceiro volta ao registo. */
 export function UnsavedChangesModal({
   isOpen,
   isSaving = false,
@@ -25,45 +27,42 @@ export function UnsavedChangesModal({
       variant="dialog"
       maxWidth="max-w-[320px]"
     >
-      <div className="p-6">
-        <p className="text-[13px] text-[var(--text-3)] mb-6 leading-relaxed">
-          {message}
-          {missing && <span className="block mt-2 text-[var(--text-2)]" data-testid="unsaved-missing">{missing}</span>}
-        </p>
+      <div className="v2-fol">
+        <div className="grid gap-2">
+          <p className="v2-fol-p">{message}</p>
+          {missing && <p className="v2-fol-p is-ink" data-testid="unsaved-missing">{missing}</p>}
+        </div>
 
-        <div className="space-y-3">
+        <div className="v2-fol-actions">
           {!missing && (
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onSaveAndLeave}
-            disabled={isSaving}
-            isLoading={isSaving}
-            className="w-full"
-          >
-            {isSaving ? 'A guardar…' : 'Gravar e sair'}
-          </Button>
+            <button
+              type="button"
+              onClick={onSaveAndLeave}
+              disabled={isSaving}
+              aria-busy={isSaving ? 'true' : undefined}
+              className="v2-fol-btn"
+            >
+              {isSaving ? 'A guardar…' : 'Gravar e sair'}
+            </button>
           )}
 
-          <Button
+          <button
             type="button"
-            variant="danger-ghost"
             onClick={onDiscardAndLeave}
             disabled={isSaving}
-            className="w-full"
+            className="v2-fol-btn is-danger-quiet"
           >
             Sair sem gravar
-          </Button>
+          </button>
 
-          <Button
+          <button
             type="button"
-            variant="ghost"
             onClick={onCancel}
             disabled={isSaving}
-            className="w-full"
+            className="v2-fol-btn is-quiet"
           >
             {missing ? 'Continuar' : 'Cancelar'}
-          </Button>
+          </button>
         </div>
       </div>
     </PremiumModal>

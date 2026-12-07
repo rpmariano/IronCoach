@@ -1,0 +1,76 @@
+/* Os momentos de conquista no v2 (lote 2): o badge novo (BadgeMoment), a confirmação de registo
+   (RecordConfirmation) e o cartão de uma conquista (AchievementCard). Só tokens, raio 8, sem
+   gradientes, sem brilho (halos, clarões, fagulhas), sem vidro nem sombras, sem maiúsculas. Os
+   tempos e a coreografia de entrada continuam em BadgeMoment.css e globals.css. */
+
+/* ── O badge novo, escala grande: o fundo do tema, liso; as curvas de nível finas na cor do badge ── */
+.ic-bm.v2-mom-scene { background: var(--v2-bg); color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-mom-eyebrow { font: 600 15px var(--v2-font); }
+.v2-mom-title { margin: 0; font: 800 30px/1.1 var(--v2-font-num); color: var(--v2-ink); text-align: center; }
+.v2-mom-line { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--v2-ink2); text-align: center; }
+
+/* Os botões dos momentos. */
+.v2-mom-btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 48px; padding: 8px 16px; border-radius: var(--v2-radius);
+  text-align: center; font: 700 15.5px/1.25 var(--v2-font);
+  background: var(--v2-acc); color: var(--v2-acc-ink);
+}
+.v2-mom-btn.is-race { background: var(--race); color: var(--race-ink); }
+.v2-mom-btn.is-quiet { background: transparent; color: var(--v2-ink); border: 1px solid var(--v2-rule); }
+.v2-mom-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-mom-x {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--v2-radius);
+  color: var(--v2-ink2);
+}
+.v2-mom-x:hover { color: var(--v2-ink); background: var(--surface-glass-hover); }
+.v2-mom-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+
+/* ── O badge novo, escala média: um painel com filete, sem sombra nem vidro ── */
+.v2-mom-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 14px;
+  background: var(--v2-panel); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  color: var(--v2-ink); font-family: var(--v2-font);
+}
+.v2-mom-card-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.v2-mom-card-eyebrow { font-size: 13px; font-weight: 600; }
+.v2-mom-card-t { font: 700 17px/1.2 var(--v2-font-num); color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-mom-card-l { font-size: 13.5px; line-height: 1.4; color: var(--v2-ink2); }
+
+/* ── A confirmação de registo: um painel só, no meio do fundo escurecido ── */
+.v2-mom-overlay { background: var(--bg-scrim); }
+.v2-mom-panel {
+  box-sizing: border-box; width: calc(100% - 48px); max-width: 340px; padding: 24px 20px 20px;
+  display: flex; flex-direction: column; align-items: center;
+  background: var(--v2-panel); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  color: var(--v2-ink); font-family: var(--v2-font);
+}
+.v2-mom-check {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.v2-mom-check.is-ok { color: var(--ok); background: var(--tint-ok-bg); }
+.v2-mom-check.is-race { color: var(--race); background: var(--tint-race-bg); }
+.v2-mom-label { margin-top: 14px; font: 700 18px/1.25 var(--v2-font); color: var(--v2-ink); text-align: center; }
+/* O que vem por baixo do visto (a Carol, a conquista): uma linha plana, separada por um filete. */
+.v2-mom-row { align-self: stretch; display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--v2-rule); text-align: left; }
+.v2-mom-row-txt { min-width: 0; flex: 1; }
+.v2-mom-row-eyebrow { font-size: 13.5px; font-weight: 600; }
+.v2-mom-row-t { font: 700 19px/1.2 var(--v2-font-num); color: var(--v2-ink); margin-top: 2px; }
+.v2-mom-row-d { font-size: 14px; line-height: 1.45; color: var(--v2-ink2); margin-top: 2px; }
+.v2-mom-row-x { font-size: 13px; color: var(--v2-ink2); margin-top: 2px; }
+.v2-mom-panel .v2-mom-btn { margin-top: 20px; }
+
+/* ── O cartão de uma conquista: uma linha plana (quem o põe numa lista dá os filetes) ── */
+.v2-mom-ach { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-mom-ach-txt { min-width: 0; flex: 1; }
+.v2-mom-ach-t { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-mom-ach.is-locked .v2-mom-ach-t { color: var(--v2-ink2); }
+.v2-mom-ach-d { margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-mom-ach-date { margin-top: 2px; font: 600 14px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-mom-ico {
+  display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%;
+  background: var(--surface-chip); border: 1px solid var(--v2-rule); color: var(--v2-ink2);
+}

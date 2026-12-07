@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import BadgeRing, { corDoBadge } from './BadgeRing';
-import { LOOK, ambientBackground, contourRings, lookKeyForNow } from '../../utils/ambientWorld';
+import { contourRings } from '../../utils/ambientWorld';
 import { easeBack, textoContado } from '../../utils/badgeMoment';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
 import { triggerHaptic } from '../../utils/haptics';
 import './BadgeMoment.css';
+import '../../styles/v2-momentos.css';
 
 /* O MOMENTO EM QUE SE GANHA UM BADGE (fase 4 da reforma da gamificação).
    As regras — que escala, que ordem — estão em utils/badgeMoment.js; quando
@@ -28,6 +29,12 @@ import './BadgeMoment.css';
    As curvas e o halo tomam a COR DO BADGE (a lei da cor de utils/badges.js):
    ciano o treino, verde a disciplina, âmbar o que nasce de uma prova, prata
    um amuleto. O mundo pinta-se do significado do que se ganhou.
+
+   Design v2 (lote 2, 2026-12-07): sem gradientes nem brilho. A luz da hora
+   (o céu em gradiente), o halo, o clarão e as fagulhas saíram; o fundo é o
+   do tema (--v2-bg), liso, e ficam as curvas de nível finas na cor do badge,
+   o anel a desenhar-se e o número a contar. O cartão (escala média) é o
+   painel do v2 com filete, sem sombra nem vidro.
 
    ── NÃO FECHA SOZINHO ───────────────────────────────────────────────────
    Não há temporizador nenhum aqui. É o precedente de 2026-09-21 na sala da
@@ -66,26 +73,6 @@ const ANEL_MEDIO = 60;
 /** O atraso do anel no cartão: entra logo a seguir à persiana, não tem
  *  disco nenhum para esperar. */
 const ATRASO_MEDIO_MS = 180;
-
-/* O tom cheio de cada significado, para o halo e o clarão. Vai literal pela
-   mesma razão do BRILHO de shared/BadgeRing.jsx — são gradientes, e um
-   color-mix com variáveis encadeadas não é terreno para se confiar aqui.
-   São os mesmos valores de tokens/colors.css. */
-const TOM = {
-  run: '46,224,255',
-  ok: '52,211,153',
-  race: '251,191,36',
-  // O --text-3 (#cbd5e1): um amuleto não se anuncia com a mesma força.
-  neutro: '203,213,225',
-};
-
-const SPARKS = [
-  { sx: -64, sy: -46, size: 5 },
-  { sx: 68, sy: -36, size: 4 },
-  { sx: 54, sy: 56, size: 5 },
-  { sx: -56, sy: 52, size: 4 },
-  { sx: 10, sy: -72, size: 4 },
-];
 
 /* As curvas de nível à volta do anel. Fixas, calculadas uma vez. */
 const CONTOUR_VIEW = 390;
@@ -158,9 +145,10 @@ function useDialogoModal(botaoRef, fechar, prender) {
  * @param {string}  p.titulo    o nome do que se ganhou (já com o nível, se tiver)
  * @param {string}  p.linha     a frase da conquista
  * @param {number}  p.restantes quantos ficam na fila atrás deste (só na escala grande)
- * @param {Date}    p.now       a hora, para a luz — injetada para os testes
+ * @param {Date}    p.now       a hora (já não muda nada no v2: o fundo é o do tema; fica aceite)
  * @param {Function} p.onClose
  */
+// eslint-disable-next-line no-unused-vars
 export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, restantes = 0, now, onClose }) {
   const reduced = prefersReducedMotion();
   const [final, setFinal] = useState(reduced);
@@ -218,9 +206,7 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
     fechar();
   };
 
-  const look = useMemo(() => LOOK[lookKeyForNow(now || new Date())] || LOOK.manha, [now]);
   const cor = corDoBadge(badge);
-  const tom = TOM[badge?.cor] || TOM.run;
   const anima = !reduced && !final;
   // Lido uma vez: o token não muda a meio de uma cerimónia.
   const totalMs = useMemo(() => tokenMs('--dur-badge-moment', FALLBACK_TOTAL_MS), []);
@@ -241,44 +227,24 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
     ? `Continuar · e mais ${restantes} ${restantes === 1 ? 'badge' : 'badges'}`
     : 'Continuar';
 
+  /* Design v2 (lote 2, 2026-12-07): sem halo, sem clarão e sem fagulhas (sem brilho). O anel a
+     desenhar-se e o número a contar ficam: são o prémio. */
   const anel = (
     <div className="bm-disc-wrap relative">
       <div className="bm-disc relative inline-flex items-center justify-center">
-        {grande && (
-          <span
-            className="bm-halo absolute rounded-full pointer-events-none"
-            aria-hidden="true"
-            style={{ inset: -34, background: `radial-gradient(circle, rgba(${tom},${badge.cor === 'neutro' ? '.16' : '.26'}), transparent 68%)` }}
-          />
-        )}
         <BadgeRing
           badge={badgeContado}
           size={grande ? ANEL_GRANDE : ANEL_MEDIO}
           animate={anima}
           delay={grande ? totalMs * MARCOS.anelInicio : ATRASO_MEDIO_MS}
         />
-        {grande && !final && (
-          <>
-            <span
-              className="bm-flash absolute rounded-full pointer-events-none"
-              aria-hidden="true"
-              style={{ width: 120, height: 120, background: `radial-gradient(circle, rgba(255,255,255,.92) 0%, rgba(${tom},.45) 45%, transparent 70%)` }}
-            />
-            {SPARKS.map((s) => (
-              <span
-                key={`${s.sx},${s.sy}`}
-                className="bm-spark absolute rounded-full pointer-events-none"
-                data-testid="badge-moment-spark"
-                aria-hidden="true"
-                style={{ '--sx': `${s.sx}px`, '--sy': `${s.sy}px`, width: s.size, height: s.size, background: cor }}
-              />
-            ))}
-          </>
-        )}
       </div>
     </div>
   );
 
+  /* A escala grande no v2: o fundo do tema, liso (sem o céu da hora em gradiente, que obrigava a
+     uma cena escura em todos os temas), as curvas de nível finas na cor do badge, o nome em Barlow
+     e o botão do v2. */
   const node = grande ? (
     <div
       role="dialog"
@@ -287,9 +253,8 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
       data-testid="badge-moment"
       data-escala="grande"
       data-final={final ? 'true' : 'false'}
-      className={`ic-bm ic-bm--grande v2-cena-escura ${final ? 'is-final' : ''}`}
+      className={`ic-bm ic-bm--grande v2-mom-scene ${final ? 'is-final' : ''}`}
       onClick={aoTocar}
-      style={{ background: ambientBackground(look) }}
     >
       {/* O mundo: as curvas de nível da app, centradas no anel e na cor do
           significado do badge. */}
@@ -307,15 +272,15 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
       </svg>
 
       <div className="ic-bm-col">
-        <div className="bm-eyebrow text-[11px] font-extrabold uppercase" style={{ letterSpacing: '.2em', color: cor }}>
+        <div className="bm-eyebrow v2-mom-eyebrow" style={{ color: cor }}>
           Badge novo
         </div>
 
         <div style={{ marginTop: 44 }}>{anel}</div>
 
-        <div className="bm-caption text-center" style={{ marginTop: 40 }}>
-          <div className="text-[20px] font-black" style={{ letterSpacing: '-.02em', color: 'var(--text-1)' }}>{titulo}</div>
-          {linha && <div className="text-[12.5px] mt-[6px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>{linha}</div>}
+        <div className="bm-caption" style={{ marginTop: 40 }}>
+          <h2 className="v2-mom-title">{titulo}</h2>
+          {linha && <p className="v2-mom-line">{linha}</p>}
         </div>
 
         <div className="bm-cta" style={{ position: 'absolute', left: 24, right: 24, bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))' }}>
@@ -324,8 +289,7 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
             type="button"
             data-testid="badge-moment-cta"
             onClick={(e) => { e.stopPropagation(); fechar(); }}
-            className="w-full flex items-center justify-center rounded-[11px] text-[12.5px] font-extrabold"
-            style={{ minHeight: 44, background: 'rgba(255,255,255,.06)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-2)' }}
+            className="v2-mom-btn"
           >
             {cta}
           </button>
@@ -343,22 +307,12 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
       className={`ic-bm ic-bm--medio ${final ? 'is-final' : ''}`}
       onClick={aoTocar}
     >
-      <div
-        className="bm-card flex items-center gap-3"
-        style={{
-          padding: '12px 12px 12px 14px',
-          borderRadius: 18,
-          background: 'var(--bg-sheet)',
-          border: '1px solid var(--border-glass-strong)',
-          boxShadow: '0 18px 46px rgba(0,0,0,.45)',
-          backdropFilter: 'blur(14px)',
-        }}
-      >
+      <div className="bm-card v2-mom-card">
         {anel}
-        <span className="flex flex-col min-w-0 flex-1" style={{ gap: 3 }}>
-          <span className="text-[10px] font-extrabold uppercase" style={{ letterSpacing: '.16em', color: cor }}>Badge novo</span>
-          <span className="text-[14px] font-black leading-[1.2] truncate" style={{ color: 'var(--text-1)' }}>{titulo}</span>
-          {linha && <span className="text-[11.5px] leading-[1.35]" style={{ color: 'var(--text-3)' }}>{linha}</span>}
+        <span className="v2-mom-card-txt">
+          <span className="v2-mom-card-eyebrow" style={{ color: cor }}>Badge novo</span>
+          <span className="v2-mom-card-t">{titulo}</span>
+          {linha && <span className="v2-mom-card-l">{linha}</span>}
         </span>
         <button
           ref={botaoRef}
@@ -366,10 +320,9 @@ export default function BadgeMoment({ escala = 'grande', badge, titulo, linha, r
           aria-label="Fechar"
           data-testid="badge-moment-cta"
           onClick={(e) => { e.stopPropagation(); fechar(); }}
-          className="shrink-0 flex items-center justify-center rounded-full"
-          style={{ width: 44, height: 44, background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass)', color: 'var(--text-3)' }}
+          className="v2-mom-x"
         >
-          <X size={17} aria-hidden="true" />
+          <X size={18} aria-hidden="true" />
         </button>
       </div>
     </div>

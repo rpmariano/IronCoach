@@ -35,7 +35,8 @@ describe('BadgeMoment — a escala grande', () => {
     expect(momento).toHaveAttribute('aria-modal', 'true');
     expect(momento).toHaveAttribute('data-escala', 'grande');
     expect(momento).toHaveAttribute('data-final', 'false');
-    expect(screen.getAllByTestId('badge-moment-spark')).toHaveLength(5);
+    // Design v2 (lote 2): sem fagulhas nem clarão (sem brilho).
+    expect(screen.queryAllByTestId('badge-moment-spark')).toHaveLength(0);
     expect(screen.getByTestId('badge-moment-cta')).toHaveFocus();
 
     fireEvent.click(momento);
@@ -67,15 +68,18 @@ describe('BadgeMoment — a escala grande', () => {
     expect(baseElement.querySelectorAll('.bm-contours polyline').length).toBeGreaterThan(0);
   });
 
-  /* A luz é a da hora, e é a mesma da sala da Carol (utils/ambientWorld.js):
-     abrir isto às 7h e às 22h não pode dar o mesmo ecrã. */
-  it('a luz responde à hora do dia', () => {
+  /* Design v2 (lote 2): sem gradientes. O céu da hora saiu; o fundo é o do
+     tema, liso, e segue o tema (nada de cena escura forçada). */
+  it('o fundo é o do tema, liso, sem gradiente nem luz da hora', () => {
     setReducedMotion(true);
     const manha = render(<BadgeMoment badge={BADGE} titulo="X" now={new Date('2026-09-22T07:00:00+01:00')} onClose={() => {}} />);
-    const fundoManha = screen.getByTestId('badge-moment').style.background;
+    const momento = screen.getByTestId('badge-moment');
+    expect(momento).toHaveClass('v2-mom-scene');
+    expect(momento).not.toHaveClass('v2-cena-escura');
+    expect(momento.getAttribute('style') || '').not.toMatch(/gradient/);
+    expect(momento.innerHTML).not.toMatch(/gradient/);
+    expect(screen.getByTestId('badge-moment-cta')).toHaveClass('v2-mom-btn');
     manha.unmount();
-    render(<BadgeMoment badge={BADGE} titulo="X" now={new Date('2026-09-22T21:30:00+01:00')} onClose={() => {}} />);
-    expect(screen.getByTestId('badge-moment').style.background).not.toBe(fundoManha);
   });
 
   /* Precedente de 2026-09-21 na sala da Carol: «todas as mensagens que têm
@@ -130,6 +134,10 @@ describe('BadgeMoment — a escala média', () => {
     expect(cartao).toHaveTextContent('A Coruja · Número certo');
     // Sem clarão nem fagulhas: um cartão não faz fogo de artifício.
     expect(screen.queryAllByTestId('badge-moment-spark')).toHaveLength(0);
+    // O painel do v2, sem sombra nem vidro.
+    const painel = cartao.querySelector('.bm-card');
+    expect(painel).toHaveClass('v2-mom-card');
+    expect(painel.getAttribute('style') || '').not.toMatch(/shadow|blur/);
 
     const fechar = screen.getByTestId('badge-moment-cta');
     expect(fechar).toHaveAccessibleName('Fechar');

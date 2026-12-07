@@ -35,16 +35,24 @@ describe('ConfirmDeleteModal — Design v2', () => {
     // Sem a faixa em gradiente: o cabeçalho é o painel.
     const header = within(dialog).getByText('Confirmar eliminação').closest('[style]').parentElement.closest('[style]');
     expect(header.getAttribute('style')).not.toMatch(/gradient/);
-    expect(within(dialog).getByRole('button', { name: 'Eliminar' })).toHaveClass('v2-btn-danger');
-    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).not.toHaveClass('v2-btn-danger');
+    // Lote 2 (2026-12-07): o botão destrutivo do v2 (o vermelho do tema com a tinta própria).
+    expect(within(dialog).getByRole('button', { name: 'Eliminar' })).toHaveClass('v2-fol-btn', 'is-danger');
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveClass('v2-fol-btn', 'is-quiet');
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).not.toHaveClass('is-danger');
   });
 
-  it('desligado: o diálogo de sempre (a faixa em gradiente, o botão de sempre)', () => {
+  it('quem monta diz o que se apaga, e o botão diz o que está a fazer', () => {
+    act(() => setDesignV2(true));
+    const { rerender } = render(<ConfirmDeleteModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} message={MSG} confirmLabel="Eliminar corrida" />);
+    expect(screen.getByRole('button', { name: 'Eliminar corrida' })).toBeEnabled();
+    rerender(<ConfirmDeleteModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} message={MSG} confirmLabel="Eliminar corrida" isDeleting />);
+    expect(screen.getByRole('button', { name: 'A eliminar…' })).toBeDisabled();
+  });
+
+  it('o corpo é sempre o do v2 (a v1 do corpo saiu no lote 2); a moldura é a do PremiumModal', () => {
     render(<ConfirmDeleteModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} message={MSG} />);
     const dialog = screen.getByRole('dialog');
-    expect(dialog).not.toHaveClass('v2-modal');
-    expect(dialog.innerHTML).toMatch(/linear-gradient/);
-    expect(within(dialog).getByRole('button', { name: 'Eliminar' })).not.toHaveClass('v2-btn-danger');
+    expect(within(dialog).getByRole('button', { name: 'Eliminar' })).toHaveClass('v2-fol-btn', 'is-danger');
   });
 });
 
