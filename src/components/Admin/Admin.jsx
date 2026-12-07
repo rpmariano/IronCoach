@@ -411,7 +411,6 @@ export default function Admin() {
 
   return (
     <div className="v2-adm fade-in" data-testid="admin-screen">
-      <h1 className="v2-title">Administração</h1>
 
       {/* Faixa do revisor de bugs */}
       {isBugReviewer && (
