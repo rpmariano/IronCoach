@@ -189,13 +189,19 @@ describe('computeAcceptedWindow', () => {
     expect(w).toBeNull();
   });
 
-  it('plano terminado mas com item pendente continua visível (atraso)', () => {
-    const w = computeAcceptedWindow(
-      [plan({ period_start: '2026-08-01', period_end: '2026-08-05' })],
-      [{ plan_id: 'p1', status: 'pendente' }],
-      '2026-08-11',
-    );
-    expect(w).toEqual({ start: '2026-08-01', days: 5 });
+  it('plano terminado com um treino atrasado de ontem ou anteontem continua visível (atraso)', () => {
+    const planos = [plan({ period_start: '2026-08-01', period_end: '2026-08-05' })];
+    const treino = { plan_id: 'p1', planned_date: '2026-08-05', kind: 'corrida', status: 'pendente' };
+    expect(computeAcceptedWindow(planos, [treino], '2026-08-06')).toEqual({ start: '2026-08-01', days: 5 });
+    expect(computeAcceptedWindow(planos, [treino], '2026-08-07')).toEqual({ start: '2026-08-01', days: 5 });
+  });
+
+  it('um atraso mais velho, ou um descanso pendente, já não segura um plano acabado (o do Rui, 2026-12-07)', () => {
+    const planos = [plan({ period_start: '2026-08-01', period_end: '2026-08-05' })];
+    const treino = { plan_id: 'p1', planned_date: '2026-08-05', kind: 'corrida', status: 'pendente' };
+    const descanso = { plan_id: 'p1', planned_date: '2026-08-05', kind: 'descanso', status: 'pendente' };
+    expect(computeAcceptedWindow(planos, [treino], '2026-08-08')).toBeNull();
+    expect(computeAcceptedWindow(planos, [descanso], '2026-08-06')).toBeNull();
   });
 
   it('une os períodos de dois planos aceites (treino + refeições) numa só janela', () => {

@@ -9,6 +9,7 @@ import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
+import { isWalk } from '@formulas/runKinds.ts';
 import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO, raceForDate } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
@@ -198,7 +199,7 @@ function CarolMessageActions({ m, onOpenRace }) {
    botão: escolhido, o «Hoje» por baixo passa a mostrar esse dia (pedido do Rui, 2026-12-07).
    O gesto só conta na horizontal (touch-action: pan-y): o deslizar da página fica com o browser. */
 const SWIPE_MIN = 40;
-function WeekStrip({ days, today, raceDate, selected, onSelect, doneByDay, title, onPrev, onNext }) {
+function WeekStrip({ days, today, raceEvents, selected, onSelect, doneByDay, title, onPrev, onNext }) {
   const start = useRef(null);
   const swipedAt = useRef(0);
   const onPointerDown = (e) => { start.current = { x: e.clientX, y: e.clientY }; };
@@ -228,7 +229,9 @@ function WeekStrip({ days, today, raceDate, selected, onSelect, doneByDay, title
       >
         {days.map((d, i) => {
           const done = doneByDay?.get(d.dateISO) || null;
-          const kind = weekDayKind(d.items, raceDate === d.dateISO, done);
+          // A prova de cada dia, de qualquer semana (não só a do herói): um dia de prova sem item no
+          // plano continua a ser dia de prova.
+          const kind = weekDayKind(d.items, !!provaDoDia(raceEvents, d.dateISO), done);
           const t = trainingItems(liveItems(d.items)).filter((x) => x.status !== 'cancelado' && !isRacePlanItem(x) && !x.isRace);
           const feito = (t.length > 0 && t.every((x) => x.status === 'concluido')) || (!t.length && !!(done?.runs?.length || done?.gym?.length));
           const hoje = d.dateISO === today;
@@ -258,16 +261,33 @@ function WeekStrip({ days, today, raceDate, selected, onSelect, doneByDay, title
 }
 
 const ESTADO = { feito: 'Feito', falhado: 'Falhado', porFazer: 'Por fazer' };
-/* Outro dia que não hoje: o que o plano dizia (com o estado), o que foi registado (os mesmos
-   cartões do detalhe do dia do Calendário, DayRecordList, com a análise da Carol que lá vive) e o
-   caminho para o Calendário, onde se edita. Sem as ações de hoje: nada de começar um treino. */
-function OtherDay({ iso, today, items, raceName, records, onOpenCalendar }) {
+/** A prova desse dia, se a houver e não estiver cancelada. */
+const provaDoDia = (raceEvents, iso) => {
+  const r = raceForDate(raceEvents, iso);
+  return r && r.status !== 'cancelada' ? r : null;
+};
+/* Outro dia que não hoje: a prova desse dia (com ou sem item no plano), o que o plano dizia (com
+   o estado), o que foi registado e o caminho para o Calendário. Os registos são os cartões do
+   detalhe do dia do Calendário (DayRecordList) sem Editar nem Eliminar, que se fazem no
+   Calendário; a análise da Carol que pede conversa mantém «Falar com a Carol» / «Dispensar».
+   Sem as ações de hoje: nada de começar um treino. */
+function OtherDay({ iso, today, items, race, records, onOpenCalendar }) {
+  const raceName = race?.name || null;
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
+  const provaNoPlano = treinos.some((i) => isRacePlanItem(i) || i.isRace);
   const temRegistos = records.runs.length + records.gym.length + records.meals.length + records.body.length > 0;
   const passado = iso < today;
   return (
     <div className="v2-otherday" data-testid="home-v2-day">
+      {race && !provaNoPlano && (
+        <div className="v2-panel v2-today" data-testid="home-v2-day-race">
+          <span className="v2-today-head">
+            <i className="v2-dot" style={{ background: 'var(--race)' }} aria-hidden="true" />
+            <b className="v2-today-t">{`Dia de prova${raceName ? `: ${raceName}` : ''}`}</b>
+          </span>
+        </div>
+      )}
       {treinos.length > 0 ? (
         <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
           {treinos.map((item) => {
@@ -285,7 +305,7 @@ function OtherDay({ iso, today, items, raceName, records, onOpenCalendar }) {
       ) : (
         <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
           <b className="v2-today-t">{vivos.length ? 'Descanso' : 'Sem treino no plano'}</b>
-          {!temRegistos && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : 'O plano ainda não tem nada para este dia.'}</span>}
+          {!temRegistos && !race && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : 'O plano ainda não tem nada para este dia.'}</span>}
         </div>
       )}
       {temRegistos && (
@@ -392,7 +412,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     const map = new Map();
     for (const d of semanaVista) {
       map.set(d.dateISO, {
-        runs: (runs || []).filter((r) => r?.date === d.dateISO),
+        // Uma caminhada não é «corrida, feito» (como no Calendário, isWalk).
+        runs: (runs || []).filter((r) => r?.date === d.dateISO && !isWalk(r)),
         gym: (gymSessions || []).filter((g) => g?.date === d.dateISO),
       });
     }
@@ -614,7 +635,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           iso={diaEscolhido}
           today={today}
           items={itensEscolhido}
-          raceName={raceForDate(raceEvents, diaEscolhido)?.name || null}
+          race={provaDoDia(raceEvents, diaEscolhido)}
           records={registosDoDia(diaEscolhido)}
           onOpenCalendar={abrirNoCalendario}
         />
@@ -636,7 +657,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       <WeekStrip
         days={semanaVista}
         today={today}
-        raceDate={raceDateISO}
+        raceEvents={raceEvents}
         selected={diaEscolhido}
         onSelect={(iso) => setDiaEscolhido(iso)}
         doneByDay={feitosPorDia}

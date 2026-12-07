@@ -131,6 +131,37 @@ describe('Início v2 — a faixa da semana', () => {
     expect(setActiveTab).toHaveBeenCalledWith('calendario');
   });
 
+  it('uma caminhada não conta como «corrida, feito»', async () => {
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [], runs: [{ id: 'w1', date: '2026-12-08', kind: 'treino', training_type: 'caminhada', distance_km: 4, duration_seconds: 2700 }] });
+    await renderHome();
+    expect(dias()[1]).toHaveAccessibleName(/terça: livre/i);
+    expect(dias()[1]).not.toHaveAccessibleName(/feito/);
+  });
+
+  it('uma prova noutra semana, sem item no plano, é dia de prova na faixa e no dia escolhido', async () => {
+    useAppStore.setState({ raceEvents: [{ id: 'rx', name: 'São Silvestre', date: '2026-12-31', status: 'agendada', distance_km: 10 }] });
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-next'));
+    fireEvent.click(screen.getByTestId('home-v2-week-next'));
+    fireEvent.click(screen.getByTestId('home-v2-week-next'));
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('28 dez a 3 jan');
+    expect(dias()[3]).toHaveAccessibleName(/quinta: prova/i);
+    fireEvent.click(dias()[3]);
+    expect(screen.getByTestId('home-v2-day-race')).toHaveTextContent('Dia de prova: São Silvestre');
+  });
+
+  it('num dia passado, a análise da Carol que pede conversa tem «Falar com a Carol» e «Dispensar», sem Editar nem Eliminar', async () => {
+    useAppStore.setState({ runs: [{ ...CORRIDA, coach_notes: 'Ritmo alto para um contínuo. Queres adaptar o plano?' }] });
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    fireEvent.click(dias()[1]);
+    const recs = screen.getByTestId('home-v2-day-records');
+    expect(within(recs).getByTestId('carol-intervention-talk-r1')).toBeInTheDocument();
+    expect(within(recs).getByTestId('carol-intervention-dismiss-r1')).toBeInTheDocument();
+    expect(within(recs).queryByRole('button', { name: /^Eliminar/ })).toBeNull();
+    expect(within(recs).queryByRole('button', { name: /^Editar/ })).toBeNull();
+  });
+
   it('amanhã: «Amanhã» e «Por fazer»; «Voltar a hoje» repõe tudo', async () => {
     await renderHome();
     fireEvent.click(dias()[2]);
