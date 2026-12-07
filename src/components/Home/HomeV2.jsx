@@ -7,7 +7,7 @@ import DayRecordList from '../shared/DayRecordList';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
-import { planGapCandidate } from '../../utils/planGap';
+import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
 import { isWalk } from '@formulas/runKinds.ts';
 import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
@@ -468,7 +468,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     // Com uma falha de plano antes da prova, o mesmo caminho da notificação (utils/planGap.js):
     // a oferta plan_resume com «Manda a próxima semana» / «Agora não». Já dita e respondida (sem
     // chips à frente), ou sem falha, pede-se a adaptação do plano como antes.
-    const gap = !propostas ? planGapCandidate(st, today) : null;
+    let gap = null;
+    try { gap = !propostas ? planGapCandidate(st, today) : null; } catch { gap = null; }
+    // A abertura da app ainda está a pedir esta oferta: não se pede outra vez (dava 409); a
+    // resposta entra no chat quando chegar.
+    if (gap && isPlanGapInFlight(gap.key)) { setActiveTab?.('coach'); return; }
     if (gap && !wasProactiveSent(st.profile?.id, gap)) st.setProactiveKeyRequested(gap.key);
     else if (!propostas && !(gap && st.coachSuggestions?.length)) st.setCoachIntent('adapt_plan');
     setActiveTab?.('coach');

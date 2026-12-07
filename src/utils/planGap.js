@@ -47,19 +47,37 @@ export function planGapCandidate(state, today = todayISO()) {
 
 const inFlight = new Set();
 
+/** Este pedido (a chave) já está a caminho do servidor? O botão do Início e o efeito do Coach
+ *  saltam-no: mandá-lo outra vez dava 409 (o lock do coach-chat) e uma bolha de erro. */
+export const isPlanGapInFlight = (key) => !!key && inFlight.has(key);
+
 /**
  * Ao abrir a app: se há falha de plano e esta chave ainda não foi dita, pede a oferta à Carol (o
  * mesmo turno plan_resume da notificação, sem furar as quiet hours). A resposta entra no chat com
- * os chips («Manda a próxima semana» / «Agora não»). Fica marcada como enviada quando o servidor
- * a dá, ou quando diz que já foi dada (already_sent) ou que já não vale (plan_resume_gone); com as
- * quiet hours ou a rede em falha, tenta-se na próxima abertura.
+ * os chips («Manda a próxima semana» / «Agora não»).
+ *
+ * Não pede quando o chat está aberto (activeTab 'coach') ou a meio de um turno (coachLoading): aí
+ * o efeito proativo do Coach é que decide, e dois turnos ao mesmo tempo davam 409 e trocavam os
+ * chips da conversa aberta. Como na silenciosa do Coach: um turno saltado não mexe em nada, e uma
+ * resposta repetida (replayed) que já está no chat não entra outra vez.
+ *
+ * A chave fica marcada quando a oferta é entregue ou o servidor diz que já foi (already_sent).
+ * plan_resume_gone NÃO a marca: a falha deixou de valer agora (uma cadeia a meio, por exemplo), e
+ * tem de poder ser oferecida quando voltar. Quiet hours ou a rede em falha: na próxima abertura.
  * @returns {Promise<'sent'|'skipped'|'retry'|null>} null quando não havia nada a pedir.
  */
 export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
   const s = useAppStore.getState();
+  if (s.coachLoading || s.activeTab === 'coach') return null;
   const userId = s.profile?.id || s.session?.user?.id || null;
   if (!userId) return null;
-  const candidate = planGapCandidate(s, today);
+  let candidate;
+  try {
+    // Dados estranhos no store não podem rebentar o arranque.
+    candidate = planGapCandidate(s, today);
+  } catch {
+    return null;
+  }
   if (!candidate || wasProactiveSent(userId, candidate) || inFlight.has(candidate.key)) return null;
   inFlight.add(candidate.key);
   try {
@@ -74,21 +92,20 @@ export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
     });
     if (error || !data) return 'retry';
     if (data.skipped) {
-      if (data.reason === 'already_sent' || data.reason === 'plan_resume_gone') { markProactiveSent(userId, candidate); return 'skipped'; }
-      return 'retry';
+      if (data.reason === 'already_sent') { markProactiveSent(userId, candidate); return 'skipped'; }
+      return data.reason === 'plan_resume_gone' ? 'skipped' : 'retry';
     }
     markProactiveSent(userId, candidate);
     const store = useAppStore.getState();
-    if (data.model_message?.content) {
-      store.addCoachMessage({
-        id: data.model_message.id || `${Date.now()}`,
-        role: 'assistant',
-        content: data.model_message.content,
-        mood: data.model_message.mood,
-      });
+    const msg = data.model_message;
+    const replayedHere = data.replayed && msg?.id && (store.coachMessages || []).some((m) => m.id === msg.id);
+    if (msg?.content && !replayedHere) {
+      store.addCoachMessage({ id: msg.id || `${Date.now()}`, role: 'assistant', content: msg.content, mood: msg.mood });
     }
-    if (Array.isArray(data.suggestions)) {
-      store.setCoachSuggestions(data.suggestions.filter((x) => typeof x === 'string' && x.trim()));
+    // Os chips só se o chat não abriu entretanto com outra conversa a meio.
+    const agora = useAppStore.getState();
+    if (Array.isArray(data.suggestions) && !agora.coachLoading && agora.activeTab !== 'coach') {
+      agora.setCoachSuggestions(data.suggestions.filter((x) => typeof x === 'string' && x.trim()));
     }
     return 'sent';
   } catch {

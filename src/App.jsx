@@ -1259,7 +1259,7 @@ export default function App() {
           } else {
             // A falha de plano antes da prova (utils/planGap.js): a oferta da semana seguinte, que
             // só chegava por notificação. Uma vez por chave; uma notificação tocada vai primeiro.
-            offerPlanGapOnOpen();
+            offerPlanGapOnOpen().catch(() => {});
           }
         });
       } else {
