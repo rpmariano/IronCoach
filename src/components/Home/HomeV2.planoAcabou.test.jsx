@@ -10,6 +10,7 @@ import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
 import { computeAcceptedWindow, hasCurrentAcceptedPlan, planTrainingEnd, planRaceAhead } from './WeeklyPlanCard';
 import { noPlanCopy } from './DayPlanCard';
+import { markProactiveSent } from '../../utils/coachProactive';
 
 /* O plano do Rui (2026-12-07): aceite até à prova (7 de fevereiro), mas os treinos acabavam a
    6 de dezembro. O Início ficava com «plano» sem nada para fazer e sem o pedido da semana
@@ -126,9 +127,22 @@ describe('O fim do plano é o do treino, não o da prova', () => {
 });
 
 describe('Início v2 — o plano acabou antes da prova', () => {
-  it('mostra «O plano acabou antes da prova» e o botão abre a Carol com adapt_plan', async () => {
+  it('o botão pede a oferta da semana seguinte pelo caminho da notificação (plan_resume:gap)', async () => {
     act(() => setDesignV2(true));
-    useAppStore.setState({ ...PLANO_ATE_A_PROVA, raceEvents: [MEIA] });
+    const setProactiveKeyRequested = vi.fn();
+    useAppStore.setState({ ...PLANO_ATE_A_PROVA, raceEvents: [MEIA], setProactiveKeyRequested });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    fireEvent.click(screen.getByTestId('home-v2-no-plan-cta'));
+    expect(setProactiveKeyRequested).toHaveBeenCalledWith('plan_resume:gap:r1:2026-12-06');
+    expect(setCoachIntent).not.toHaveBeenCalled();
+    expect(setActiveTab).toHaveBeenCalledWith('coach');
+  });
+
+  it('mostra «O plano acabou antes da prova»; com a oferta já dita e respondida, o botão abre a Carol com adapt_plan', async () => {
+    act(() => setDesignV2(true));
+    markProactiveSent('user-1', { trigger: 'plan_resume', key: 'plan_resume:gap:r1:2026-12-06' });
+    useAppStore.setState({ ...PLANO_ATE_A_PROVA, raceEvents: [MEIA], coachSuggestions: [] });
     render(<ToastProvider><Home /></ToastProvider>);
     await screen.findByTestId('home-v2', {}, { timeout: 15000 });
     const hoje = screen.getByTestId('home-v2-today');

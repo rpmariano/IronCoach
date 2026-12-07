@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { offerPlanGapOnOpen } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
 import { bootPhase, bootExit, currentBootTrace, previousUnfinishedTrace, markTraceReported } from './utils/bootTrace';
@@ -1255,6 +1256,10 @@ export default function App() {
             const moved = s.activeTab !== tabAtEntry || isScreenOpen(s) || isBusy(document);
             consumeProactiveKey(proactiveKeyRef.current, { navigate: !moved });
             proactiveKeyRef.current = null;
+          } else {
+            // A falha de plano antes da prova (utils/planGap.js): a oferta da semana seguinte, que
+            // só chegava por notificação. Uma vez por chave; uma notificação tocada vai primeiro.
+            offerPlanGapOnOpen();
           }
         });
       } else {
