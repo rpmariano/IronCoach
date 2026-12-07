@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { isDesignV2 } from '../../utils/designV2';
 import { v2DateTicks } from '../../utils/chartAxisV2';
 import { runRgb } from '../../utils/designV2';
 import { useFeature } from '../../utils/features';
@@ -31,7 +30,8 @@ import { useEvolutionView } from '../../store/evolution/useEvolutionView';
 import {
   RUN_MIN_CLOSED, MIN_WEEKS_FOR_AVG, MIN_RUNS_FOR_ZONES, MIN_RUNS_FOR_EFFICIENCY, fmtRange,
 } from '../../store/evolution/views/run';
-import { chartGrid } from '../../utils/chartTheme';
+import { chartGrid, chartTooltip } from '../../utils/chartTheme';
+import '../../styles/v2-evo-corrida.css';
 
 const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 /** "4 out" (de uma data AAAA-MM-DD). */
@@ -80,42 +80,11 @@ const ACWR_ROW_STATUS = { safe: 'ok', caution: 'above', danger: 'above', undertr
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const corridas = (n) => `${n} ${plural(n, 'corrida', 'corridas')}`;
 
-// A cor da corrida: o --run (ciano) na v1, o ouro velho no v2 (runRgb, utils/designV2.js).
-const GRADIENT = (context) => {
-  const { ctx, chartArea } = context.chart;
-  const rgb = runRgb();
-  // No v2, cor lisa (v2.css: «sem gradientes»; 3.ª crítica, P2).
-  if (isDesignV2()) return `rgba(${rgb}, 0.9)`;
-  if (!chartArea) return `rgba(${rgb}, 0.6)`;
-  const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
-  gradient.addColorStop(0, `rgba(${rgb}, 0.25)`);
-  gradient.addColorStop(1, `rgba(${rgb}, 0.9)`);
-  return gradient;
-};
+// A cor da corrida (o ouro velho do v2, lido do tema por runRgb), lisa: no v2 não há gradientes.
+const BAR_FILL = () => `rgba(${runRgb()}, 0.9)`;
 
-/* O cartão dos recordes e o do relógio são o mesmo cartão dos gráficos
-   (ChartFrame: vidro, borda --border-glass, raio 20, padding 16, sombra do
-   cartão) e o título/pista a mesma tipografia — antes eram um cartão Tailwind
-   à parte (borda branca a 60%, sombra interior) que se via diferente ao lado
-   dos outros (2026-10-04, reparo da verificação no browser). */
-const cardStyle = {
-  background: 'var(--surface-glass)',
-  backdropFilter: 'blur(var(--blur-card))',
-  WebkitBackdropFilter: 'blur(var(--blur-card))',
-  border: '1px solid var(--border-glass)',
-  borderRadius: 20,
-  padding: 16,
-  boxShadow: 'var(--shadow-card)',
-};
-const cardTitle = {
-  margin: 0,
-  fontSize: 'var(--text-xs)',
-  fontWeight: 800,
-  letterSpacing: '.09em',
-  textTransform: 'uppercase',
-  color: 'var(--text-3)',
-};
-const cardHint = { fontSize: 'var(--text-xs)', color: 'var(--text-4)', whiteSpace: 'nowrap', flexShrink: 0 };
+/* Design v2 (v2-evo-corrida.css): o relógio, os recordes e as caminhadas são secções planas (o
+   painel, raio 8, sem vidro nem sombra), o título em frase e os números em .v2-num. */
 
 /* O texto de um bloco que precisa de N corridas com um dado (zonas de FC, FC média).
    Três casos (R2/R3, 2026-10-05): nunca as teve → o convite a registar; já as teve
@@ -137,24 +106,24 @@ function WalksNote({ walks }) {
   if (!walks) return null;
   const n = walks.count;
   return (
-    <div data-testid="caminhadas-periodo" style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 10 }}>
-      <PersonStanding className="w-4 h-4 shrink-0" style={{ color: 'var(--run)' }} aria-hidden="true" />
-      <div style={{ minWidth: 0 }}>
-        <p className="text-sm font-bold text-[var(--text-1)]" style={{ margin: 0 }}>
+    <section data-testid="caminhadas-periodo" className="v2-evo-run-sec v2-evo-run-walks">
+      <PersonStanding size={16} className="v2-evo-run-walks-ic" aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="v2-evo-run-walks-t">
           {n} {plural(n, 'caminhada', 'caminhadas')}{walks.km > 0 ? ` · ${fmtNumber(walks.km, 1)} km` : ''}
         </p>
-        <p className="text-[11px] text-[var(--text-3)]" style={{ margin: '2px 0 0' }}>
-          À parte das corridas: não contam para os km, o pace nem a carga.
+        <p className="v2-evo-run-note">
+          À parte das corridas: não contam para os km, o ritmo nem a carga.
         </p>
       </div>
-    </div>
+    </section>
   );
 }
 
 function DeltaLine({ label, children }) {
   return (
-    <p style={{ margin: 0, display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-      <span style={{ color: 'var(--text-4)' }}>{label}</span>
+    <p className="v2-evo-run-dl">
+      <span>{label}</span>
       {children}
     </p>
   );
@@ -193,9 +162,9 @@ export default function RunDashboard() {
     datasets: [{
       label: 'Distância (km)',
       data: bars.values,
-      // Ponto 6, paleta das séries: ciano da corrida (--run #2ee0ff), em tinta.
-      backgroundColor: GRADIENT,
-      borderRadius: 6,
+      // A cor da corrida, lisa (BAR_FILL).
+      backgroundColor: BAR_FILL,
+      borderRadius: 4,
       borderSkipped: false,
     }],
   } : null), [bars]);
@@ -211,6 +180,7 @@ export default function RunDashboard() {
     plugins: {
       legend: { display: false },
       tooltip: {
+        ...chartTooltip(),
         callbacks: {
           title: (items) => bars?.labels?.[items?.[0]?.dataIndex] || '',
           label: (ctx) => ` ${fmtNumber(ctx.raw, 1)} km`,
@@ -238,7 +208,7 @@ export default function RunDashboard() {
   /* ── Sem nenhuma corrida registada: o convite, com o seletor à vista. ── */
   if (!view.hasRuns) {
     return (
-      <div className="space-y-4 fade-in">
+      <div className="v2-evo-run fade-in">
         <VerdictLine text={NO_DATA.text} tone={NO_DATA.tone} />
         <PeriodHeader tab="corrida" options={CORRIDA} cal={cal} navigator="none" />
         <EmptyModuleState
@@ -277,7 +247,7 @@ export default function RunDashboard() {
   });
   rows.push({
     key: 'pace',
-    label: isDesignV2() ? 'Ritmo médio' : 'Pace médio',
+    label: 'Ritmo médio',
     value: noDays || !cur.paceSec ? null : paceLabel(cur.paceSec),
     // R3/R4: o denominador do ritmo — "N de M com tempo" — só com corridas.
     statusText: !noDays && cur.paceSec ? (cur.withTime < cur.count ? `${cur.withTime} de ${cur.count} com tempo` : `em ${corridas(cur.withTime)}`) : undefined,
@@ -360,7 +330,7 @@ export default function RunDashboard() {
     : (emptyPeriod && dataFb ? { text: fbSummary(dataFb), ...fallbackAction(dataFb, cal) } : undefined);
 
   const deltas = showDeltas ? (
-    <div data-testid="run-deltas" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--text-xs)', color: 'var(--text-3)' }}>
+    <div data-testid="run-deltas" className="v2-evo-run-deltas">
       {(d.count.cur + d.count.prev > 0) && (
         <DeltaLine label="Corridas">
           <DeltaVsPrevious current={d.count.cur} previous={d.count.prev} previousLabel={d.label} better="none"
@@ -373,7 +343,7 @@ export default function RunDashboard() {
         </DeltaLine>
       )}
       {d.pace && (
-        <DeltaLine label={isDesignV2() ? 'Ritmo médio' : 'Pace médio'}>
+        <DeltaLine label="Ritmo médio">
           <DeltaVsPrevious current={d.pace.cur} previous={d.pace.prev} previousLabel={d.label} better="down" unit="s/km" />
         </DeltaLine>
       )}
@@ -408,40 +378,37 @@ export default function RunDashboard() {
     const label = `≈${km} km`;
     if (!best) {
       return (
-        <div key={km} className="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-glass)] last:border-0">
-          <p className="text-xs text-[var(--text-3)] font-medium">{label}</p>
-          <p className="text-xs text-[var(--text-3)]">Sem dados</p>
-        </div>
+        <li key={km} className="v2-evo-run-row">
+          <p className="v2-evo-run-k v2-num">{label}</p>
+          <p className="v2-evo-run-meta">Sem dados</p>
+        </li>
       );
     }
     return (
-      <div key={km} className="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-glass)] last:border-0">
-        <div>
-          <p className="text-xs text-[var(--text-3)] font-medium">{label}</p>
-          <p className="text-[11px] text-[var(--text-3)] mt-0.5 flex items-center gap-1.5 flex-wrap">
+      <li key={km} className="v2-evo-run-row">
+        <div className="min-w-0">
+          <p className="v2-evo-run-k v2-num">{label}</p>
+          <p className="v2-evo-run-meta">
             {formatDatePT(best.date)}
             {best.source === 'run' && best.runCount > 0 && (
               <> · de {best.runCount} corrida{best.runCount > 1 ? 's' : ''} nesta distância</>
             )}
             {best.source === 'split' && (
-              <span
-                className="px-1 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide"
-                style={{ background: 'var(--tint-run-bg)', color: 'var(--run)' }}
-              >{isDesignV2() ? 'parcial' : 'split'}</span>
+              <span className="v2-evo-run-tag">parcial</span>
             )}
             {inPeriod && (
-              <span data-testid="recorde-no-periodo" style={{ color: 'var(--ok)', fontWeight: 700 }}>· neste período</span>
+              <span data-testid="recorde-no-periodo" className="v2-evo-run-in">· neste período</span>
             )}
           </p>
         </div>
-        <p className="text-base font-extrabold text-[var(--text-1)]">{paceLabel(best.pace)}</p>
-      </div>
+        <p className="v2-evo-run-pace v2-num">{paceLabel(best.pace)}</p>
+      </li>
     );
   };
 
   const independent = (
     <>
-      <p data-testid="fora-do-periodo" style={{ margin: 0, padding: '0 12px', textAlign: 'center', fontSize: 'var(--text-xs)', lineHeight: 'var(--leading-normal)', color: 'var(--text-4)' }}>
+      <p data-testid="fora-do-periodo" className="v2-evo-run-apart">
         {advanced ? 'A carga das últimas 12 semanas, a forma atual e os recordes de sempre' : 'A forma atual e os recordes de sempre'} não seguem o período escolhido. Só a comparação da forma e a marca «neste período» dos recordes o usam.
       </p>
       {advanced && <ACWRChart weeklyData={view.weeklyAcwr} acwr={view.acwr} />}
@@ -456,24 +423,24 @@ export default function RunDashboard() {
       )}
 
       {/* Recordes: de sempre, dentro e fora do período (R9 + 2026-10-04) */}
-      <div style={cardStyle}>
-        <h2 style={{ ...cardTitle, marginBottom: 4 }}>{isDesignV2() ? 'Melhor ritmo de sempre' : 'Melhor pace de sempre'}</h2>
-        <p data-testid="recordes-de-sempre" className="text-[11px] text-[var(--text-3)] mb-2">
+      <section className="v2-evo-run-sec" aria-label="Melhor ritmo de sempre">
+        <h2 className="v2-evo-run-t">Melhor ritmo de sempre</h2>
+        <p data-testid="recordes-de-sempre" className="v2-evo-run-note">
           De sempre, hoje incluído: entre todas as tuas corridas, não só as deste período.
         </p>
-        <div className="space-y-1">
+        <ul className="v2-evo-run-list">
           {view.records.map(renderBucket)}
-        </div>
+        </ul>
         {/* R9: o intervalo real de cada escalão (bestPace.ts, DISTANCE_RANGES). */}
-        <p data-testid="recordes-intervalos" className="text-[11px] text-[var(--text-3)] mt-2">{BEST_PACE_LEGEND}</p>
-      </div>
+        <p data-testid="recordes-intervalos" className="v2-evo-run-note">{BEST_PACE_LEGEND}</p>
+      </section>
     </>
   );
 
   /* ── "A começar" (segunda-feira, dia 1): sem gráficos nem médias de 0 dias. ── */
   if (early === 'a_comecar') {
     return (
-      <div className="space-y-4 fade-in">
+      <div className="v2-evo-run fade-in">
         <PeriodHeader tab="corrida" options={CORRIDA} cal={cal} navigator="none" />
         <PeriodSummary
           module="corrida"
@@ -506,7 +473,7 @@ export default function RunDashboard() {
   const showWatch = !emptyPeriod && wm.hasAny;
 
   return (
-    <div className="space-y-4 fade-in">
+    <div className="v2-evo-run fade-in">
       <PeriodHeader tab="corrida" options={CORRIDA} cal={cal} navigator="none" />
 
       <PeriodSummary
@@ -551,7 +518,7 @@ export default function RunDashboard() {
               hint={cal.label?.title}
               value={fmtNumber(bars.total, 1)}
               unit="km no período"
-              valueColor="var(--run)"
+              valueColor="var(--v2-ink)"
               delta={{ text: corridas(cur.count), tone: 'neutral' }}
               axis={{ min: '0 km', max: `${fmtNumber(bars.max, 1)} km` }}
               legend={[{ label: bars.unit === 'day' ? 'Distância diária' : 'Distância semanal', color: 'var(--run)' }]}
@@ -584,7 +551,7 @@ export default function RunDashboard() {
               text={hrGateText({
                 what: 'Distribuição de intensidade',
                 needs: `corridas com zonas de frequência cardíaca`,
-                none: 'Regista corridas com zonas de frequência cardíaca (relógio/app) para veres a Distribuição de intensidade.',
+                none: 'Regista corridas com zonas de frequência cardíaca (do relógio ou da app) para veres a distribuição de intensidade.',
                 min: MIN_RUNS_FOR_ZONES,
                 have: view.zoneRuns,
                 ever: view.zonesEver,
@@ -603,7 +570,7 @@ export default function RunDashboard() {
               text={hrGateText({
                 what: 'Eficiência aeróbica',
                 needs: 'corridas com frequência cardíaca média',
-                none: 'Regista corridas com frequência cardíaca média para veres a Eficiência Aeróbica.',
+                none: 'Regista corridas com frequência cardíaca média para veres a eficiência aeróbica.',
                 min: MIN_RUNS_FOR_EFFICIENCY,
                 have: view.scatter.length,
                 ever: view.hrEver,
@@ -616,40 +583,40 @@ export default function RunDashboard() {
 
           {/* 9. Relógio: cada métrica diz em quantas corridas existe. */}
           {showWatch && (
-            <div style={cardStyle} data-testid="relogio">
-              <div className="flex items-center justify-between mb-3 gap-2">
-                <h2 style={{ ...cardTitle, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Mountain className="w-3.5 h-3.5 text-[var(--text-3)]" aria-hidden="true" /> Desnível, calorias e cadência
+            <section className="v2-evo-run-sec" data-testid="relogio" aria-label="Desnível, calorias e cadência">
+              <div className="v2-evo-run-head">
+                <h2 className="v2-evo-run-t">
+                  <Mountain size={16} className="v2-evo-run-ic" aria-hidden="true" /> Desnível, calorias e cadência
                 </h2>
                 {/* Minúscula como a pista dos outros cartões ("setembro 2026"). */}
-                <p data-testid="relogio-periodo" style={cardHint}>
+                <p data-testid="relogio-periodo" className="v2-evo-run-hint">
                   {cal.label?.title}
                 </p>
               </div>
               {/* 2026-10-04: valor em falta é «—», como no resto da app (era «-»). */}
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="v2-evo-run-three">
                 {[
                   { k: 'elev', v: wm.elevation != null ? fmtNumber(wm.elevation, 0) : '—', l: 'Desnível (m)', n: wm.nElevation },
                   { k: 'cal', v: wm.calories != null ? fmtNumber(wm.calories, 0) : '—', l: 'Calorias', n: wm.nCalories },
                   { k: 'cad', v: wm.avgCadence != null ? fmtNumber(wm.avgCadence, 0) : '—', l: 'Cadência (spm)', n: wm.nCadence },
                 ].map((m) => (
                   <div key={m.k}>
-                    <p className="text-base font-extrabold text-[var(--text-1)] leading-none">{m.v}</p>
-                    <p className="text-[11px] text-[var(--text-3)] mt-1">{m.l}</p>
-                    <p data-testid={`relogio-${m.k}-n`} className="text-[11px] text-[var(--text-4)] mt-0.5">
+                    <b className="v2-num">{m.v}</b>
+                    <span>{m.l}</span>
+                    <small data-testid={`relogio-${m.k}-n`}>
                       {m.n > 0 ? `${m.n} de ${corridas(wm.total)}` : 'sem dados'}
-                    </p>
+                    </small>
                   </div>
                 ))}
               </div>
               {wm.nCadence > 0 && (
-                <p data-testid="relogio-cadencia-nota" className="text-[11px] text-[var(--text-4)] mt-2">
+                <p data-testid="relogio-cadencia-nota" className="v2-evo-run-note">
                   {wm.cadenceWeighted
                     ? 'Cadência: média ponderada pelo tempo das corridas com dados.'
                     : 'Cadência (média simples): nenhuma das corridas com cadência tem tempo registado.'}
                 </p>
               )}
-            </div>
+            </section>
           )}
         </>
       )}

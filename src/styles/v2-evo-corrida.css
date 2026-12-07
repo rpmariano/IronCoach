@@ -1,0 +1,47 @@
+/* Evolução › Corrida no Design v2 (RunDashboard): o relógio, os recordes, as caminhadas e as
+   variações do resumo. Só tokens (v2.css); peças partilhadas em v2-components.css. Secções planas:
+   um painel por bloco, raio 8, sem vidro, sombra nem gradiente; linhas separadas pela régua. */
+
+.v2-evo-run { display: grid; gap: 12px; }
+
+/* ── Uma secção ──────────────────────────────────────────────────────────── */
+.v2-evo-run-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); }
+.v2-evo-run-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-evo-run-t { margin: 0; display: flex; align-items: center; gap: 6px; font: 600 16px var(--v2-font); color: var(--v2-ink); }
+.v2-evo-run-ic { flex: none; color: var(--v2-ink2); }
+.v2-evo-run-hint { margin: 0; flex: none; font-size: 13px; color: var(--v2-ink2); white-space: nowrap; }
+.v2-evo-run-note { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* Os recordes: um escalão por linha, o ritmo em número grande à direita. */
+.v2-evo-run-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.v2-evo-run-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-top: 1px solid var(--v2-rule);
+}
+.v2-evo-run-list > .v2-evo-run-row:last-child { border-bottom: 1px solid var(--v2-rule); }
+.v2-evo-run-k { margin: 0; font: 700 17px var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-run-meta { margin: 2px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-evo-run-pace { margin: 0; flex: none; font: 700 20px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-run-tag { font-size: 12.5px; font-weight: 600; color: var(--v2-ink); background: var(--surface-chip); border-radius: 4px; padding: 1px 6px; }
+.v2-evo-run-in { color: var(--ok); font-weight: 600; }
+
+/* O relógio: três números lado a lado, sem caixas. */
+.v2-evo-run-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.v2-evo-run-three > div { min-width: 0; border-top: 1px solid var(--v2-rule); padding-top: 8px; }
+.v2-evo-run-three b { display: block; font: 700 24px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-run-three span { display: block; margin-top: 4px; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-run-three small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--v2-ink2); }
+
+/* As caminhadas: uma linha com o ícone. */
+.v2-evo-run-walks { display: flex; align-items: center; gap: 10px; }
+.v2-evo-run-walks-ic { flex: none; color: var(--run); }
+.v2-evo-run-walks-t { margin: 0; font: 600 15px var(--v2-font); color: var(--v2-ink); }
+.v2-evo-run-walks .v2-evo-run-note { margin-top: 2px; }
+
+/* O que não segue o período: uma nota entre os blocos. */
+.v2-evo-run-apart { margin: 4px 0 0; padding: 0 4px; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* As variações face ao período anterior, no resumo. */
+.v2-evo-run-deltas { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-run-dl { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.v2-evo-run-dl > span:first-child { color: var(--v2-ink2); }

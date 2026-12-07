@@ -215,7 +215,7 @@ describe('R3 — "na última" é a corrida mais recente', () => {
   });
 });
 
-describe('R4 — Pace médio só com corridas com distância e tempo, e diz "N de M"', () => {
+describe('R4 — Ritmo médio só com corridas com distância e tempo, e diz "N de M"', () => {
   it('10 km a 5:00 mais 10 km sem tempo dá 5:00/km, não 2:30/km, e diz "1 de 2 com tempo"', () => {
     monta({
       runs: [
@@ -223,7 +223,7 @@ describe('R4 — Pace médio só com corridas com distância e tempo, e diz "N d
         corrida({ id: 'b', date: '2026-09-20', distance_km: 10, duration_seconds: null }),
       ],
     });
-    const l = linha('Pace médio');
+    const l = linha('Ritmo médio');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00/km');
     expect(l).toHaveTextContent('1 de 2 com tempo');
   });
@@ -235,28 +235,28 @@ describe('R4 — Pace médio só com corridas com distância e tempo, e diz "N d
         corrida({ id: 'b', date: '2026-09-20', distance_km: null, duration_seconds: 3000 }),
       ],
     });
-    const l = linha('Pace médio');
+    const l = linha('Ritmo médio');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00/km');
     expect(l).toHaveTextContent('1 de 2 com tempo');
   });
 
   it('todas com tempo: sem nota de denominador', () => {
     monta({ runs: [corrida({ id: 'a' }), corrida({ id: 'b', date: '2026-09-20' })] });
-    expect(linha('Pace médio')).not.toHaveTextContent('com tempo');
+    expect(linha('Ritmo médio')).not.toHaveTextContent('com tempo');
     // R3: toda a média diz o denominador, mesmo quando são todas.
-    expect(linha('Pace médio')).toHaveTextContent('em 2 corridas');
+    expect(linha('Ritmo médio')).toHaveTextContent('em 2 corridas');
   });
 
   it('nenhuma com tempo: sem número, e diz o que falta', () => {
     monta({ runs: [corrida({ id: 'a', duration_seconds: null }), corrida({ id: 'b', date: '2026-09-20', duration_seconds: null })] });
-    const l = linha('Pace médio');
+    const l = linha('Ritmo médio');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('—');
     expect(l).toHaveTextContent('sem distância e tempo');
   });
 
   it('o campo "pace" (que a BD não tem) já não conta como tempo', () => {
     monta({ runs: [corrida({ id: 'a', duration_seconds: null, pace: '5:00/km' })] });
-    expect(within(linha('Pace médio')).getByTestId('row-value')).toHaveTextContent('—');
+    expect(within(linha('Ritmo médio')).getByTestId('row-value')).toHaveTextContent('—');
   });
 });
 
@@ -385,10 +385,10 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
     expect(within(card).getByTestId('relogio-periodo').textContent).toBe('setembro 2026');
     // R6: sem text-transform: capitalize ("Semana De 21 Set").
     expect(within(card).getByTestId('relogio-periodo').className).not.toMatch(/capitalize/);
-    // Mesmo cartão dos gráficos (ChartFrame): borda e fundo do vidro, não a borda branca antiga.
-    expect(card.style.border).toBe('1px solid var(--border-glass)');
-    expect(card.style.background).toBe('var(--surface-glass)');
-    expect(card.className).not.toMatch(/border-white/);
+    // Design v2: uma secção plana (v2-evo-corrida.css), sem vidro nem a borda branca antiga.
+    expect(card).toHaveClass('v2-evo-run-sec');
+    expect(card.getAttribute('style')).toBeNull();
+    expect(card.className).not.toMatch(/border-white|backdrop|shadow/);
     expect(within(card).getByTestId('relogio-elev-n')).toHaveTextContent('2 de 3 corridas');
     expect(within(card).getByTestId('relogio-cal-n')).toHaveTextContent('1 de 3 corridas');
     expect(within(card).getByTestId('relogio-cad-n')).toHaveTextContent('sem dados');
@@ -884,7 +884,7 @@ describe('caminhadas à parte', () => {
     monta({ runs: [corrida({ id: 'c1', date: '2026-10-01' }), caminhada({ id: 'w1', date: '2026-10-02' }), caminhada({ id: 'w2', date: '2026-10-03', distance_km: 3.5 })], kind: 'mes' });
     const nota = screen.getByTestId('caminhadas-periodo');
     expect(nota.textContent).toContain('2 caminhadas · 7,5 km');
-    expect(nota.textContent).toContain('não contam para os km, o pace nem a carga');
+    expect(nota.textContent).toContain('não contam para os km, o ritmo nem a carga');
     expect(within(linha('Corridas')).getByText('1')).toBeTruthy();
   });
 
@@ -929,17 +929,17 @@ describe('advanced_charts (v1 lite)', () => {
   });
 });
 
-/* 3.ª crítica do Design v2 (P2): sem gradientes no v2 — a cor lisa; na v1, o gradiente de sempre. */
-describe('As barras · cor lisa no v2', () => {
+/* 3.ª crítica do Design v2 (P2): sem gradientes — a cor lisa da corrida (o ramo v1 com o gradiente
+   saiu). A cor vem do runRgb (o tema). */
+describe('As barras · cor lisa', () => {
   const fakeCtx = { chart: { ctx: { createLinearGradient: () => ({ addColorStop() {} }) }, chartArea: { left: 0, right: 100, top: 0, bottom: 100 } } };
-  it('v2: a cor da corrida lisa; v1: o gradiente', () => {
-    act(() => setDesignV2(true));
+  it('a cor da corrida lisa, com ou sem a chave do v2', () => {
     monta({ runs: [corrida({ date: '2026-10-02', distance_km: 7 })], kind: 'mes' });
     const fill = h.barProps.at(-1).data.datasets[0].backgroundColor;
-    expect(typeof fill(fakeCtx)).toBe('string');
+    expect(fill(fakeCtx)).toMatch(/^rgba\(.*, 0\.9\)$/);
+    act(() => setDesignV2(true));
     expect(fill(fakeCtx)).toMatch(/^rgba\(.*, 0\.9\)$/);
     act(() => setDesignV2(false));
-    expect(typeof fill(fakeCtx)).toBe('object');
   });
 });
 
