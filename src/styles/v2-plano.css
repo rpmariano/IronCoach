@@ -1,0 +1,93 @@
+/* «O plano» no Design v2 (Home/PlanoScreen.jsx) e a folha das refeições do dia (Home/MealSheet.jsx).
+   Secções planas: um painel por bloco (o resumo da semana, a lista das semanas), a régua entre linhas,
+   raio 8, sem caixas dentro do painel, sem vidro, brilho nem sombra. Números em Barlow Condensed
+   (.v2-num), rótulos em frase. Só tokens (v2.css). */
+
+.v2-plano { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.v2-plano .v2-screen-title { margin-bottom: 0; }
+.v2-plano-sub { margin-top: -8px; }
+
+.v2-plano-panel { background: var(--v2-panel); border-radius: var(--v2-radius); color: var(--v2-ink); }
+
+/* O resumo da semana em curso: três números lado a lado, separados pela régua. */
+.v2-plano-stats { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 0; }
+.v2-plano-stat { min-width: 0; padding: 0 12px; text-align: center; }
+.v2-plano-stat + .v2-plano-stat { border-left: 1px solid var(--v2-rule); }
+.v2-plano-stat b { display: block; font: 700 28px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-plano-stat b small { font: 600 16px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-plano-stat > span { display: block; margin-top: 4px; font-size: 13px; color: var(--v2-ink2); }
+
+/* As semanas: cabeçalhos que abrem e fecham, os dias por baixo. */
+.v2-plano-weeks { padding: 0 14px; }
+.v2-plano-weeks > div + div { border-top: 1px solid var(--v2-rule); }
+.v2-plano-week {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 48px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+}
+.v2-plano-week:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-plano-week-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--v2-ink2); }
+.v2-plano-week.is-current .v2-plano-week-l { color: var(--v2-ink); }
+.v2-plano-week-s { flex: none; font-size: 13.5px; color: var(--v2-ink2); }
+.v2-plano-week svg { flex: none; color: var(--v2-ink2); }
+
+/* Um dia: a data (o número e o dia da semana, sem caixa), o treino e o estado. */
+.v2-plano-day { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--v2-rule); scroll-margin-top: 12px; }
+.v2-plano-day.is-today { margin: 0 -14px; padding: 12px 14px; background: var(--v2-step); border-top-color: transparent; }
+.v2-plano-date { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; padding-top: 2px; }
+.v2-plano-date b { font: 700 24px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-plano-date small { margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-plano-day-main { flex: 1; min-width: 0; }
+.v2-plano-day-t { font-size: 15.5px; font-weight: 600; line-height: 1.3; color: var(--v2-ink); }
+.v2-plano-day-t.is-unplanned { color: var(--v2-ink2); font-weight: 500; }
+.v2-plano-note { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); white-space: pre-line; }
+.v2-plano-pill { flex: none; align-self: flex-start; margin-top: 2px; font-size: 13.5px; font-weight: 600; }
+
+/* As ações de um dia (o convite da Carol, as refeições): ligações com alvo de 44 px. */
+.v2-plano-act {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px;
+  display: flex; width: fit-content; align-items: center; gap: 6px; margin: -4px 0;
+  font-size: 14px; font-weight: 600; color: var(--v2-ink2);
+}
+.v2-plano-act:hover { color: var(--v2-ink); }
+.v2-plano-act.is-carol { color: var(--coach); }
+.v2-plano-act .v2-plano-meal-ic { color: var(--nutrition); }
+.v2-plano-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* Sem plano acordado. */
+.v2-plano-empty { padding: 16px; }
+.v2-plano-empty-t { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; color: var(--v2-ink); }
+.v2-plano-empty-b { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* ── A folha das refeições do dia (MealSheet) ─────────────────────────────── */
+[data-testid="meal-sheet"] {
+  border-radius: var(--v2-radius) var(--v2-radius) 0 0 !important;
+  border-top-color: var(--v2-rule) !important;
+  box-shadow: none !important;
+  font-family: var(--v2-font);
+  color: var(--v2-ink);
+}
+[data-testid="meal-sheet"] > div:first-child > span { background: var(--v2-rule) !important; }
+[data-testid="meal-sheet"] button[aria-label="Fechar"] {
+  background: transparent !important;
+  border-color: var(--v2-rule) !important;
+  border-radius: var(--v2-radius) !important;
+  color: var(--v2-ink2) !important;
+}
+[data-testid="meal-sheet"] button[aria-label="Fechar"]:hover { color: var(--v2-ink) !important; }
+
+.v2-plano-kcal { display: flex; align-items: baseline; gap: 6px; }
+.v2-plano-kcal b { font: 800 34px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-plano-kcal span { font-size: 14px; color: var(--v2-ink2); }
+.v2-plano-meal-t0 { font-size: 16px; font-weight: 700; color: var(--v2-ink); }
+
+.v2-plano-meal { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--v2-rule); }
+.v2-plano-meal:first-child { border-top: 0; }
+.v2-plano-meal-i { flex: none; width: 22px; display: flex; margin-top: 1px; color: var(--v2-ink2); }
+.v2-plano-meal.is-main .v2-plano-meal-i { color: var(--nutrition); }
+.v2-plano-meal-b { flex: 1; min-width: 0; }
+.v2-plano-meal-l { font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-plano-meal-x { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-plano-meal-why { margin-top: 8px; }
+.v2-plano-meal-why p { font-size: 14.5px; }
+.v2-plano-meal-none { margin: 0; padding: 12px 0; font-size: 14px; color: var(--v2-ink2); }
+.v2-plano-meal-foot { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--v2-ink2); }

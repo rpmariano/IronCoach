@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
@@ -11,6 +11,8 @@ import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
+import '../../styles/v2-plano.css';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
 
 /* "O plano" — o plano acordado inteiro, dia a dia, em ecrã cheio
@@ -42,7 +44,7 @@ function shortWeekday(dateISO) {
 function dayPill(day, today) {
   const status = dayStatus(day, today);
   if (status.tone === 'race') return { text: 'Prova', color: 'var(--race)' };
-  if (day.dateISO === today) return { text: 'Hoje', color: 'var(--gym)' };
+  if (day.dateISO === today) return { text: 'Hoje', color: 'var(--text-1)' };
   if (status.label === 'Concluído') return { text: 'Feito', color: 'var(--ok)' };
   if (status.label === 'Em atraso') return { text: 'Em atraso', color: 'var(--warn)' };
   if (status.label === 'Cancelado') return { text: 'Cancelado', color: 'var(--danger)' };
@@ -122,13 +124,14 @@ export function propostaNoChat(plans, items, inicio, fim) {
   });
 }
 
-function StatTile({ value, suffix, label, testId }) {
+/* Design v2 (2026-12-07): um número do resumo da semana, sem caixa (o painel é um só, v2-plano.css). */
+function Stat({ value, suffix, label, testId }) {
   return (
-    <div className="flex-1 text-center rounded-[12px]" style={{ padding: '8px 4px', background: 'rgba(255,255,255,.04)', border: '1px solid var(--border-glass)' }}>
-      <div data-testid={testId} className="text-[18px] font-black" style={{ color: 'var(--text-1)' }}>
-        {value}<span className="text-[11px] font-bold" style={{ color: 'var(--text-4)' }}>{suffix}</span>
-      </div>
-      <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-4)' }}>{label}</div>
+    <div className="v2-plano-stat">
+      <b data-testid={testId} className="v2-num">
+        {value}<small>{suffix}</small>
+      </b>
+      <span>{label}</span>
     </div>
   );
 }
@@ -287,16 +290,12 @@ export default function PlanoScreen({ onClose }) {
     setActiveTab?.('coach');
   };
 
+  /* O título como os outros ecrãs v2 (ScreenTitleV2: o voltar e o nome), e o período por baixo. */
   const Header = ({ subtitle }) => (
-    <div className="flex items-center gap-2.5" style={{ minHeight: 44 }}>
-      <button type="button" aria-label="Voltar" onClick={() => onClose?.()} className="flex items-center justify-center shrink-0" style={{ width: 44, height: 44, marginLeft: -10, color: 'var(--text-3)' }}>
-        <ChevronLeft size={20} />
-      </button>
-      <div className="min-w-0">
-        <h2 className="text-[16px] font-black" style={{ color: 'var(--text-1)', letterSpacing: '-.02em' }}>O plano</h2>
-        {subtitle && <div className="text-[11.5px]" style={{ color: 'var(--text-4)' }}>{subtitle}</div>}
-      </div>
-    </div>
+    <>
+      <ScreenTitleV2 title="O plano" onBack={() => onClose?.()} />
+      {subtitle && <p className="v2-sub v2-plano-sub">{subtitle}</p>}
+    </>
   );
 
   if (!planWindow) {
@@ -308,11 +307,11 @@ export default function PlanoScreen({ onClose }) {
       hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
     });
     return (
-      <div className="flex flex-col gap-3 fade-in pb-2" data-testid="plano-screen">
+      <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
         <Header />
-        <div className="rounded-[24px]" style={{ background: 'var(--surface-glass)', border: '1px solid var(--border-glass)', padding: 16 }}>
-          <h3 className="text-[16px] font-black leading-[1.15]" style={{ color: 'var(--text-1)', letterSpacing: '-.02em' }}>{copy.title}</h3>
-          <p className="text-[12.5px] leading-[1.45] mt-1.5" style={{ color: 'var(--text-3)' }}>
+        <section className="v2-plano-panel v2-plano-empty">
+          <h2 className="v2-plano-empty-t">{copy.title}</h2>
+          <p className="v2-plano-empty-b">
             {copy.body}
           </p>
           {/* Convenção única dos botões da Carol (2026-10-05): o primário
@@ -325,25 +324,26 @@ export default function PlanoScreen({ onClose }) {
           >
             {copy.cta}
           </CarolTalkButton>
-        </div>
+        </section>
       </div>
     );
   }
 
   const endISO = addDaysISO(planWindow.start, planWindow.days - 1);
-  const subtitle = [`${formatDayMonth(planWindow.start)} – ${formatDayMonth(endISO)}`, raceName].filter(Boolean).join(' · ');
+  // Sem travessões no texto: «1 set. a 7 set.» (era «1 set. – 7 set.»).
+  const subtitle = [`${formatDayMonth(planWindow.start)} a ${formatDayMonth(endISO)}`, raceName].filter(Boolean).join(' · ');
 
   return (
-    <div className="flex flex-col gap-2 fade-in pb-2" data-testid="plano-screen">
+    <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
       <Header subtitle={subtitle} />
 
-      <div className="flex gap-1.5">
-        <StatTile testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões feitas" />
-        <StatTile testId="plano-km" value={summary.km} suffix=" km" label="esta semana" />
-        <StatTile testId="plano-semana" value={week.current} suffix={`/${week.total}`} label="semana" />
+      <div className="v2-plano-panel v2-plano-stats">
+        <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões feitas" />
+        <Stat testId="plano-km" value={summary.km} suffix=" km" label="esta semana" />
+        <Stat testId="plano-semana" value={week.current} suffix={`/${week.total}`} label="semana" />
       </div>
 
-      <div className="rounded-[24px]" style={{ background: 'var(--surface-glass)', border: '1px solid var(--border-glass)', padding: '4px 16px 8px', boxShadow: 'var(--shadow-card)' }}>
+      <div className="v2-plano-panel v2-plano-weeks">
         {weeks.map((w) => {
           const isOpen = openWeeks.has(w.start);
           const isCurrent = w.start === thisWeekStart;
@@ -357,18 +357,15 @@ export default function PlanoScreen({ onClose }) {
               data-testid={`plano-semana-${w.start}`}
               aria-expanded={isOpen}
               onClick={() => toggleWeek(w.start)}
-              className="w-full flex items-center gap-2 text-left"
-              style={{ minHeight: 44, padding: '10px 0 6px' }}
+              className={`v2-plano-week${isCurrent ? ' is-current' : ''}`}
             >
-              <span className="text-[11px] font-extrabold uppercase flex-1 min-w-0 truncate" style={{ color: isCurrent ? 'var(--text-2)' : 'var(--text-4)', letterSpacing: 'var(--tracking-eyebrow)' }}>
-                {label}
-              </span>
-              <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--text-4)' }}>{weekSummary(w)}</span>
+              <span className="v2-plano-week-l">{label}</span>
+              <span className="v2-plano-week-s">{weekSummary(w)}</span>
               {isOpen
-                ? <ChevronUp size={14} style={{ color: 'var(--text-4)', flexShrink: 0 }} />
-                : <ChevronDown size={14} style={{ color: 'var(--text-4)', flexShrink: 0 }} />}
+                ? <ChevronUp size={18} aria-hidden="true" />
+                : <ChevronDown size={18} aria-hidden="true" />}
             </button>
-            {isOpen && w.days.map((d, i) => {
+            {isOpen && w.days.map((d) => {
               const pill = dayPill(d, today);
               const meals = mealsForDay(d.items);
               const unplanned = isUnplannedDay(d.items);
@@ -379,61 +376,54 @@ export default function PlanoScreen({ onClose }) {
                   key={d.dateISO}
                   ref={d.isToday ? todayRef : null}
                   data-testid={`plano-dia-${d.dateISO}`}
-                  className="flex gap-3"
-                  style={{
-                    padding: '12px 0',
-                    borderTop: i === 0 ? 'none' : '1px solid rgba(255,255,255,.08)',
-                    ...(d.isToday ? { margin: '0 -16px', padding: '12px 16px', background: 'rgba(158,195,210,.06)', borderTopColor: 'rgba(158,195,210,.2)' } : null),
-                  }}
+                  className={`v2-plano-day${d.isToday ? ' is-today' : ''}`}
                 >
-                  <div className="flex flex-col items-center justify-center shrink-0 rounded-[12px]" style={{ width: 44, height: 44, background: d.isToday ? 'rgba(158,195,210,.16)' : 'rgba(255,255,255,.06)', border: `1px solid ${d.isToday ? 'rgba(158,195,210,.4)' : 'var(--border-glass-strong)'}`, color: 'var(--text-2)' }}>
-                    <b className="text-[15px] font-black leading-none">{d.dateISO.slice(8, 10)}</b>
-                    <small className="text-[11px] font-extrabold uppercase leading-none mt-[3px]">{shortWeekday(d.dateISO)}</small>
-                  </div>
+                  <span className="v2-plano-date">
+                    <b className="v2-num">{d.dateISO.slice(8, 10)}</b>
+                    <small>{shortWeekday(d.dateISO)}</small>
+                  </span>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[13.5px] font-extrabold" style={{ color: unplanned ? 'var(--text-4)' : 'var(--text-1)' }}>{dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}</div>
+                  <div className="v2-plano-day-main">
+                    <div className={`v2-plano-day-t${unplanned ? ' is-unplanned' : ''}`}>{dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}</div>
                     {convite && (convite.proposta ? (
                       <button
                         type="button"
                         data-testid={`plano-proposta-${d.dateISO}`}
                         onClick={() => goCoach(null)}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] -my-[7px] text-[11.5px] font-bold text-left"
-                        style={{ color: 'var(--coach)' }}
+                        className="v2-plano-act is-carol"
                       >
-                        <MessageCircle size={13} />
+                        <MessageCircle size={16} aria-hidden="true" />
                         A proposta está no chat
-                        <ChevronRight size={12} />
+                        <ChevronRight size={16} aria-hidden="true" />
                       </button>
                     ) : (
                       <button
                         type="button"
                         data-testid={`plano-pedir-${d.dateISO}`}
                         onClick={() => goCoach({ kind: 'say', text: pedidoPlanear(convite.inicio, convite.fim) })}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] -my-[7px] text-[11.5px] font-bold text-left"
-                        style={{ color: 'var(--coach)' }}
+                        className="v2-plano-act is-carol"
                       >
-                        <MessageCircle size={13} />
+                        <MessageCircle size={16} aria-hidden="true" />
                         {convitePlanear(convite.dias)}
-                        <ChevronRight size={12} />
+                        <ChevronRight size={16} aria-hidden="true" />
                       </button>
                     ))}
                     {treinosVivos(d).filter((it) => it.kind === 'ginasio').map((it) => (
                       <PrescriptionExercises key={'ex-' + it.id} prescription={it.prescription} resumo testid={'plano-exercicios-' + it.id} />
                     ))}
                     {notes.map((it) => (
-                      <p key={it.id} className="text-[12px] leading-[1.45] mt-[3px]" style={{ color: 'var(--text-3)', whiteSpace: 'pre-line' }}>{it.notes.trim()}</p>
+                      <p key={it.id} className="v2-plano-note">{it.notes.trim()}</p>
                     ))}
                     {meals && (
-                      <button type="button" data-testid={`plano-refeicoes-${d.dateISO}`} onClick={() => setMealDay({ dateISO: d.dateISO, items: d.items })} className="inline-flex items-center gap-1.5 min-h-[44px] -my-[7px] text-[11.5px] font-bold" style={{ color: 'var(--text-4)' }}>
-                        <Utensils size={13} style={{ color: 'var(--gym)' }} />
+                      <button type="button" data-testid={`plano-refeicoes-${d.dateISO}`} onClick={() => setMealDay({ dateISO: d.dateISO, items: d.items })} className="v2-plano-act">
+                        <Utensils size={16} className="v2-plano-meal-ic" aria-hidden="true" />
                         Refeições sugeridas{meals.kcal ? ` · ~${meals.kcal} kcal` : ''}
-                        <ChevronRight size={12} />
+                        <ChevronRight size={16} aria-hidden="true" />
                       </button>
                     )}
                   </div>
 
-                  {pill && <span className="shrink-0 self-start text-[11px] font-extrabold uppercase mt-0.5" style={{ color: pill.color, letterSpacing: '.04em' }}>{pill.text}</span>}
+                  {pill && <span className="v2-plano-pill" style={{ color: pill.color }}>{pill.text}</span>}
                 </div>
               );
             })}
@@ -444,7 +434,7 @@ export default function PlanoScreen({ onClose }) {
 
       {/* Um CTA com contexto mantém o verbo, mas é o mesmo botão da Carol:
           gradiente e o balão (2026-10-05; era a tinta ciana e sem ícone). */}
-      <CarolTalkButton className="mt-1" testId="plano-adaptar" onClick={() => goCoach('adapt_plan')}>
+      <CarolTalkButton testId="plano-adaptar" onClick={() => goCoach('adapt_plan')}>
         Adaptar o plano com a Carol
       </CarolTalkButton>
 

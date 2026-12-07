@@ -482,3 +482,36 @@ describe('PlanoScreen — abre no dia de hoje (bug #90)', () => {
     }
   });
 });
+
+/* Design v2 (2026-12-07): o título como os outros ecrãs v2, secções planas (um painel por bloco,
+   sem caixas lá dentro), os números em .v2-num, rótulos em frase, nada de cores fixas, e a folha das
+   refeições também plana. */
+describe('PlanoScreen — Design v2', () => {
+  beforeEach(() => {
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [], raceEvents: [] });
+  });
+
+  it('o título é o ScreenTitleV2 e o período não leva travessões', () => {
+    setup();
+    expect(screen.getByRole('heading', { level: 1, name: 'O plano' })).toBeInTheDocument();
+    expect(screen.getByTestId('plano-screen')).not.toHaveTextContent(/[–—]/);
+  });
+
+  it('os números do resumo em .v2-num, e nada de cores fixas nem maiúsculas forçadas', () => {
+    setup();
+    ['plano-sessoes', 'plano-km', 'plano-semana'].forEach((id) => expect(screen.getByTestId(id)).toHaveClass('v2-num'));
+    const html = screen.getByTestId('plano-screen').innerHTML;
+    expect(html).not.toMatch(/rgba\(|#[0-9a-f]{6}\b|uppercase|rounded-\[(12|24)px\]/i);
+    expect(screen.getByTestId(`plano-dia-${today}`)).toHaveClass('v2-plano-day', 'is-today');
+  });
+
+  it('a folha das refeições: o total em .v2-num, as refeições planas e sem cores fixas', () => {
+    setup();
+    fireEvent.click(screen.getByTestId(`plano-refeicoes-${today}`));
+    const persiana = screen.getByTestId('meal-sheet');
+    expect(persiana.querySelector('.v2-plano-kcal .v2-num')).toHaveTextContent('~2300');
+    const corpo = persiana.querySelector('.data-form');
+    expect(corpo.innerHTML).not.toMatch(/rgba\(|#[0-9a-f]{6}\b|uppercase/i);
+    expect(corpo.querySelector('.v2-plano-meal.is-main')).toHaveTextContent('Atum com grão-de-bico');
+  });
+});
