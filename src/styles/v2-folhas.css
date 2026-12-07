@@ -109,3 +109,39 @@
 .v2-fol-part { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-rule); font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
 .v2-fol-part b { color: var(--v2-ink); }
 .v2-fol-days { display: grid; gap: 8px; }
+
+/* Os dias da proposta (PlanDayCard, partilhado com o Início): dentro da persiana deixam de ser
+   cartões com contorno. Cada dia é uma linha plana com filete; as caixas de informação lá dentro
+   também (lote 2, 2026-12-07). Só aqui: o cartão do Início fica como está. */
+.v2-fol .v2-fol-days { gap: 0; }
+.v2-fol .v2-fol-days .v2-fol-h { margin-bottom: 4px; }
+.v2-fol .v2-fol-days .wpc-day-card {
+  background: transparent; border: 0; border-top: 1px solid var(--v2-rule); border-radius: 0;
+  box-shadow: none; padding: 12px 0; overflow: visible;
+}
+.v2-fol .v2-fol-days .wpc-day-card.race { background: transparent; border-color: var(--v2-rule); }
+.v2-fol .v2-fol-days .wpc-icon-wrap { background: var(--surface-chip); border: 1px solid var(--v2-rule); color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-icon-wrap.race { background: var(--tint-race-bg); border-color: var(--tint-race-bd); color: var(--race); }
+.v2-fol .v2-fol-days .wpc-day-title { color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-fol .v2-fol-days .wpc-day-date { font-family: var(--v2-font-num); color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-day-summary { color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-meal-indicator, .v2-fol .v2-fol-days .wpc-chevron { color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-day-details { border-top: 1px solid var(--v2-rule); margin-top: 12px; padding-top: 12px; }
+.v2-fol .v2-fol-days .wpc-detail-title { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 600; color: var(--v2-ink); }
+.v2-fol .v2-fol-days .wpc-info-box { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.v2-fol .v2-fol-days .wpc-info-box-header { font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-info-box-header.race { color: var(--race); }
+.v2-fol .v2-fol-days .wpc-info-box-text { font-size: 14px; color: var(--v2-ink); }
+.v2-fol .v2-fol-days .wpc-info-box-disclaimer { opacity: 1; font-size: 13px; font-weight: 500; color: var(--v2-ink2); margin-top: 12px; }
+.v2-fol .v2-fol-days .wpc-nutri-total-value { font-family: var(--v2-font-num); letter-spacing: 0; color: var(--v2-ink); }
+.v2-fol .v2-fol-days .wpc-nutri-total-value small,
+.v2-fol .v2-fol-days .wpc-macro-ring-center small,
+.v2-fol .v2-fol-days .wpc-nutri-ring-legend,
+.v2-fol .v2-fol-days .wpc-nutri-meal-icon { color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-nutri-total-label,
+.v2-fol .v2-fol-days .wpc-macro-ring-label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--v2-ink2); }
+.v2-fol .v2-fol-days .wpc-macro-ring-center span { font-family: var(--v2-font-num); color: var(--v2-ink); }
+.v2-fol .v2-fol-days .wpc-macro-ring-svg-wrap circle:first-child { stroke: var(--v2-rule); }
+.v2-fol .v2-fol-days .wpc-nutri-meal-row { border-color: var(--v2-rule); }
+.v2-fol .v2-fol-days .wpc-nutri-meal-name { font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-fol .v2-fol-days .wpc-nutri-meal-text { font-size: 14px; color: var(--v2-ink2); }

@@ -533,6 +533,7 @@ export default function RunCard({ run, onEdit, onDelete, defaultExpanded = false
         </div>
       )}
       <ConfirmDeleteModal
+        confirmLabel="Eliminar corrida"
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}

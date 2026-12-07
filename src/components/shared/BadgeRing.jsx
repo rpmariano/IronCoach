@@ -27,7 +27,7 @@ import { BedDouble, Cake, CheckCheck, Clock, Crosshair, Footprints, Gauge, Heart
    são `neutro`, prata à volta do --text-3. Não é uma quarta cor de
    significado — é o contrário: um amuleto não mede desempenho nenhum, logo
    não tem significado que reclame uma cor. Um anel prateado ganho continua
-   a ler-se como ganho (cheio, com o mesmo halo discreto), mas nunca se
+   a ler-se como ganho (cheio, como os outros), mas nunca se
    confunde com um badge que diz alguma coisa sobre a corrida.
 
    A animação é a mesma dos anéis do Início (shared/Orbit.jsx): o primeiro
@@ -52,17 +52,8 @@ const CORES = {
   neutro: 'var(--text-3)',
 };
 
-/* O tom cheio de cada significado, para a sombra do anel ganho — o
-   color-mix não serve num filter: drop-shadow com variáveis encadeadas, por
-   isso o valor vai literal (são os mesmos de tokens/colors.css). */
-const BRILHO = {
-  run: 'rgba(46,224,255,.45)',
-  ok: 'rgba(52,211,153,.45)',
-  race: 'rgba(251,191,36,.45)',
-  // O --text-3 (#cbd5e1), e mais fraco do que os outros de propósito: um
-  // amuleto ganho não se anuncia com a mesma força de um badge de treino.
-  neutro: 'rgba(203,213,225,.28)',
-};
+/* Design v2 (lote 2, 2026-12-07): sem brilho. O anel ganho já não leva a sombra de cor (o
+   drop-shadow com rgba fixos); a pista e o anel por ganhar são o filete do tema (--v2-rule). */
 
 const GLIFOS = {
   heart: Heart,
@@ -144,12 +135,12 @@ export default function BadgeRing({ badge, size = 64, index = 0, animate = false
     >
       <svg viewBox={`0 0 ${VIEW} ${VIEW}`} width={size} height={size} style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
         {vazio ? (
-          // Por ganhar: o anel pontilhado a 7% de branco. O objetivo fica à
+          // Por ganhar: o anel pontilhado no filete do tema. O objetivo fica à
           // vista — é o encaixe vazio dos medalhões, noutra forma.
-          <circle cx={VIEW / 2} cy={VIEW / 2} r={RAIO} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth={TRACO} strokeDasharray="2 6" strokeLinecap="round" />
+          <circle cx={VIEW / 2} cy={VIEW / 2} r={RAIO} fill="none" stroke="var(--v2-rule)" strokeWidth={TRACO} strokeDasharray="2 6" strokeLinecap="round" />
         ) : (
           <>
-            <circle cx={VIEW / 2} cy={VIEW / 2} r={RAIO} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth={TRACO} />
+            <circle cx={VIEW / 2} cy={VIEW / 2} r={RAIO} fill="none" stroke="var(--v2-rule)" strokeWidth={TRACO} />
             <circle
               cx={VIEW / 2}
               cy={VIEW / 2}
@@ -160,7 +151,7 @@ export default function BadgeRing({ badge, size = 64, index = 0, animate = false
               strokeLinecap="round"
               strokeDasharray={CIRC}
               strokeDashoffset={drawn ? CIRC * (1 - fracao) : CIRC}
-              style={{ filter: ganho ? `drop-shadow(0 0 5px ${BRILHO[badge.cor] || BRILHO.run})` : 'none', transition: transicao }}
+              style={{ transition: transicao }}
             />
           </>
         )}
@@ -171,12 +162,13 @@ export default function BadgeRing({ badge, size = 64, index = 0, animate = false
           <Glifo size={Math.round(size * 0.16)} aria-hidden="true" style={{ color: vazio ? 'var(--text-4)' : cor, opacity: vazio ? 0.6 : 0.75 }} />
         )}
         <span
-          className="font-black leading-none"
+          className="v2-num leading-none"
           style={{
             fontSize: tamanhoDoNumero(size, badge.centro),
+            fontWeight: 700,
+            fontFamily: 'var(--v2-font-num)',
             color: vazio ? 'var(--text-4)' : cor,
             fontVariantNumeric: 'tabular-nums',
-            letterSpacing: '-.03em',
           }}
         >
           {badge.centro}

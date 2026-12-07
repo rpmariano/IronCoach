@@ -91,8 +91,8 @@ describe('MealCard — Design v2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar refeição' }));
     expect(screen.getByText('Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita.')).toBeInTheDocument();
     expect(mocks.del).not.toHaveBeenCalled();
-    const dialogBtns = screen.getAllByRole('button', { name: 'Eliminar' });
-    fireEvent.click(dialogBtns[dialogBtns.length - 1]);
+    // O botão do diálogo diz o que apaga (lote 2).
+    fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar refeição' }));
     await waitFor(() => expect(mocks.del).toHaveBeenCalledWith('meals', 'id', 'm1'));
     // Por defesa, além da RLS: o filtro do dono.
     expect(mocks.del).toHaveBeenCalledWith('meals', 'user_id', expect.anything());

@@ -1,6 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act } from '@testing-library/react';
+import PremiumModal from './PremiumModal';
+import BadgeRing from './BadgeRing';
+import { setDesignV2 } from '../../utils/designV2';
 import ExperienceLevelHelp from './ExperienceLevelHelp';
 import RunTrainingTypeHelp from './RunTrainingTypeHelp';
 import UnsavedChangesModal from './UnsavedChangesModal';
@@ -68,5 +72,27 @@ describe('UnsavedChangesModal no v2', () => {
     render(<UnsavedChangesModal isOpen isSaving onSaveAndLeave={vi.fn()} onDiscardAndLeave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'A guardar…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Sair sem gravar' })).toBeDisabled();
+  });
+});
+
+describe('PremiumModal e BadgeRing no v2: tokens, sem branco translúcido, vidro, sombra nem brilho', () => {
+  afterEach(() => act(() => setDesignV2(false)));
+
+  it('o ícone do cabeçalho e o botão de fechar são por tokens', () => {
+    act(() => setDesignV2(true));
+    render(<PremiumModal isOpen onClose={vi.fn()} title="Atenção" theme="warning" icon={(p) => <svg style={p.style} />}>x</PremiumModal>);
+    const dialog = screen.getByRole('dialog');
+    const icone = within(dialog).getByTestId('premium-modal-icon');
+    expect(icone.className).not.toMatch(/white|blur|shadow/);
+    const fechar = within(dialog).getByRole('button', { name: 'Fechar' });
+    expect(fechar.innerHTML).not.toMatch(/white/);
+    expect(document.body.innerHTML).not.toMatch(/backdrop-blur/);
+  });
+
+  it('o anel ganho não tem brilho e a pista é o filete do tema', () => {
+    const { container } = render(<BadgeRing badge={{ key: 'k', cor: 'run', state: 'won', ring: 1, centro: '94' }} />);
+    expect(container.innerHTML).not.toMatch(/drop-shadow|rgba/);
+    expect(container.querySelector('circle').getAttribute('stroke')).toBe('var(--v2-rule)');
+    expect(screen.getByText('94')).toHaveClass('v2-num');
   });
 });

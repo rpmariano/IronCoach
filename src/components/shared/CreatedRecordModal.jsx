@@ -234,6 +234,7 @@ export default function CreatedRecordModal() {
       </div>
 
       <ConfirmDeleteModal
+        confirmLabel={{ run: 'Eliminar corrida', gym: 'Eliminar treino', meal: 'Eliminar refeição', body: 'Eliminar avaliação' }[type] || 'Eliminar registo'}
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}

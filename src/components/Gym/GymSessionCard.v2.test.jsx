@@ -121,8 +121,8 @@ describe('GymSessionCard no Design v2', () => {
     render(<GymSessionCard session={session} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar treino' }));
     expect(screen.getByText('Tem a certeza que deseja eliminar este treino? Esta ação não pode ser desfeita.')).toBeInTheDocument();
-    const dialogBtns = screen.getAllByRole('button', { name: 'Eliminar' });
-    fireEvent.click(dialogBtns[dialogBtns.length - 1]);
+    // O botão do diálogo diz o que apaga (lote 2).
+    fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar treino' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Treino eliminado'));
     expect(supabase.from).toHaveBeenCalledWith('workout_sessions');
     expect(eqMock).toHaveBeenCalledWith('id', 'g1');

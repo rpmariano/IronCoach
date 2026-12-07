@@ -131,6 +131,9 @@ describe('PlanProposalBottomSheet', () => {
     // Secções planas: nenhuma caixa com contorno à volta das propostas.
     expect(screen.getByTestId('goal-proposal-section').className).not.toMatch(/border|rounded/);
     expect(screen.getByTestId('plan-proposal-section').className).not.toMatch(/border|rounded/);
+    // Os dias (PlanDayCard) vivem na lista plana da folha (v2-folhas.css tira-lhes o contorno).
+    const dia = screen.getByRole('button', { name: 'Ver detalhes do dia 1' }).closest('.wpc-day-card');
+    expect(dia.closest('.v2-fol-days')).not.toBeNull();
   });
 
   it('responder aos objetivos não invoca onRespondPlan nem fecha a persiana inteira', () => {

@@ -132,6 +132,7 @@ export default function BodyAssessmentCardV2({
       {!hideActions && <CarolInterventionActions record={assessment} type="body" />}
 
       <ConfirmDeleteModal
+        confirmLabel="Eliminar avaliação"
         isOpen={showDeleteConfirm}
         onClose={onCloseDelete}
         onConfirm={onConfirmDelete}
