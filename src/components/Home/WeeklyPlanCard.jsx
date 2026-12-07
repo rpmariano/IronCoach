@@ -78,14 +78,16 @@ export function diffDaysISO(aISO, bISO) {
    pode ir até à prova (period_end) e ter os treinos a acabar semanas antes: o do
    Rui (2026-12-07) tinha treinos até 6 de dezembro e a prova a 7 de fevereiro, e
    o Início ficava com «plano» sem nada para fazer e sem o pedido da semana
-   seguinte. Não contam a prova nem os itens cancelados (os estados de um item são
-   pendente, concluido e cancelado). Sem itens que contem, vale o period_end.
+   seguinte. Não contam a prova, os itens cancelados (os estados de um item são
+   pendente, concluido e cancelado) nem os que são só refeições (isMealOnlyItem):
+   o «Hoje» é sobre treino, e as sugestões continuam no bloco das refeições.
+   Sem itens que contem, vale o period_end.
    A janela (computeAcceptedWindow) continua a ir até à prova: os dias por
    escrever aparecem «Por planear», com o convite, na semana e no Plano. */
 export function planTrainingEnd(plan, items = []) {
   let end = null;
   for (const i of items || []) {
-    if (!i || i.plan_id !== plan.id || isRacePlanItem(i) || i.status === 'cancelado') continue;
+    if (!i || i.plan_id !== plan.id || isRacePlanItem(i) || isMealOnlyItem(i) || i.status === 'cancelado') continue;
     const d = String(i.planned_date || '').slice(0, 10);
     if (d && (!end || d > end)) end = d;
   }

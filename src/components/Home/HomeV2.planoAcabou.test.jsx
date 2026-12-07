@@ -82,6 +82,16 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     expect(hasCurrentAcceptedPlan([p], items, HOJE)).toBe(false);
   });
 
+  it('os itens só de refeição não contam para o fim do plano', () => {
+    const [p] = PLANO_ATE_A_PROVA.coachPlans;
+    const refeicoes = [{ id: 'm', plan_id: 'p1', planned_date: '2026-12-20', kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }];
+    expect(planTrainingEnd(p, [...PLANO_ATE_A_PROVA.coachPlanItems, ...refeicoes])).toBe('2026-12-06');
+    expect(hasCurrentAcceptedPlan([p], [...PLANO_ATE_A_PROVA.coachPlanItems, ...refeicoes], HOJE)).toBe(false);
+    // Um descanso planeado (sem ser só refeições) conta.
+    const descanso = [{ id: 'd', plan_id: 'p1', planned_date: '2026-12-08', kind: 'descanso', status: 'pendente' }];
+    expect(hasCurrentAcceptedPlan([p], [...PLANO_ATE_A_PROVA.coachPlanItems, ...descanso], HOJE)).toBe(true);
+  });
+
   it('os descansos «pendente» da semana passada não seguram o plano (o caso do Rui)', () => {
     const descansos = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].map((d, n) => (
       { id: `d${n}`, plan_id: 'p1', planned_date: d, kind: 'descanso', status: 'pendente' }
