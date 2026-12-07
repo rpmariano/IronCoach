@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
-import { buildPlanDays, PLAN_HORIZON_DAYS, computeAcceptedWindow, PlanDayCard, PlanProposalCard, planeadoAte } from './WeeklyPlanCard';
+import { buildPlanDays, PLAN_HORIZON_DAYS, computeAcceptedWindow, PlanDayCard, planeadoAte } from './WeeklyPlanCard';
 import { dayTitle } from '../../utils/homeModels';
 
 const item = (over = {}) => ({
@@ -400,24 +400,6 @@ describe('o aviso do nutricionista aparece uma só vez, abaixo da lista de dias'
     );
     expect(screen.getByText('Sugestão alimentar e nutricional')).toBeInTheDocument();
     expect(screen.queryByText(/nutricionista/)).not.toBeInTheDocument();
-  });
-
-  it('no cartão de proposta (PlanProposalCard), com refeição em dois dias, o aviso aparece uma só vez', () => {
-    const plan = { id: 'p1', period_start: '2026-08-11', period_end: '2026-08-12' };
-    const dia1 = item({ id: 'a', plan_id: 'p1', planned_date: '2026-08-11', kind: 'descanso', meal_suggestion: 'Jantar: arroz.' });
-    const dia2 = item({ id: 'b', plan_id: 'p1', planned_date: '2026-08-12', kind: 'descanso', meal_suggestion: 'Jantar: peixe.' });
-    const { container } = render(<PlanProposalCard plan={plan} items={[dia1, dia2]} onRespond={() => {}} />);
-    // Expande os dois dias — era ao ver as duas caixas abertas que o aviso
-    // se repetia.
-    container.querySelectorAll('.wpc-day-header').forEach((h) => fireEvent.click(h));
-    expect(screen.getAllByText(AVISO)).toHaveLength(1);
-  });
-
-  it('no cartão de proposta (PlanProposalCard) sem nenhuma refeição, não há aviso nenhum', () => {
-    const plan = { id: 'p1', period_start: '2026-08-11', period_end: '2026-08-11' };
-    const dia1 = item({ id: 'a', plan_id: 'p1', planned_date: '2026-08-11', kind: 'corrida', target_distance_km: 8 });
-    render(<PlanProposalCard plan={plan} items={[dia1]} onRespond={() => {}} />);
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
   });
 
 });

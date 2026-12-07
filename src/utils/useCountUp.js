@@ -62,7 +62,7 @@ export const easeBack = cubicBezier(0.22, 1, 0.36, 1);
  *                          comportamento fora da janela de animação do
  *                          useRevealAnimation e com `prefers-reduced-motion`
  * @param options.duration  ms (por omissão --dur-count, 1400)
- * @returns o valor NUMÉRICO corrente (formatar com `useCountUpText` ou à mão)
+ * @returns o valor NUMÉRICO corrente (formatar com `useCountUpDisplay` ou à mão)
  */
 export function useCountUp(target, { animate = false, duration = DUR_COUNT } = {}) {
   const numeric = Number(target);
@@ -125,13 +125,6 @@ export function useCountUpDisplay(target, { animate = false, duration = DUR_COUN
   const final = display !== undefined ? display : target;
   if (!finite || current === numeric) return final;
   return fmtNumber(current, decimals);
-}
-
-/** Igual, mas sempre formatado com `fmtNumber` (para números "crus"). */
-export function useCountUpText(target, { animate = false, duration = DUR_COUNT, decimals = 0 } = {}) {
-  const numeric = Number(target);
-  const finite = Number.isFinite(numeric) && target !== null && target !== '';
-  return useCountUpDisplay(target, { animate, duration, decimals, display: finite ? fmtNumber(numeric, decimals) : target });
 }
 
 export default useCountUp;

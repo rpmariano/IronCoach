@@ -111,7 +111,7 @@ export default function RaceTrail({ weeks = 18, current = 6, phases = [], startL
   const done = Math.max(0, end - x0);
   return (
     <svg viewBox={`0 0 ${width} 58`} style={{ width: '100%', height: 58, display: 'block', overflow: 'visible', marginTop: 14 }} aria-hidden="true">
-      <line x1={x0} y1="34" x2={x1} y2="34" stroke="rgba(255,255,255,.12)" strokeWidth="3" strokeLinecap="round" />
+      <line x1={x0} y1="34" x2={x1} y2="34" stroke="var(--v2-rule)" strokeWidth="3" strokeLinecap="round" />
       {/* O troço feito desenha-se com stroke-dashoffset, como no mock
           (`@keyframes trail`), e não a mexer no x2: x1/x2 são só atributos —
           não são propriedades CSS, e por isso NÃO transitam. O stroke-
@@ -134,18 +134,18 @@ export default function RaceTrail({ weeks = 18, current = 6, phases = [], startL
           testes), o style para a transição. */}
       <circle cx={cur} cy="34" r="7" fill="var(--race)" stroke="var(--bg-app)" strokeWidth="3" style={{ cx: `${cur}px`, transition: 'cx var(--dur-trail) var(--ease-out)' }} />
       {phases.slice(0, -1).map((p, i) => (
-        <line key={i} x1={px(p.to)} y1="24" x2={px(p.to)} y2="44" stroke="rgba(255,255,255,.18)" strokeWidth="2" />
+        <line key={i} x1={px(p.to)} y1="24" x2={px(p.to)} y2="44" stroke="var(--text-4)" strokeWidth="2" />
       ))}
       <polygon points={`${x1 - 8},26 ${x1 + 4},34 ${x1 - 8},42`} fill="var(--race-deep)" />
       {phases.map((p, i) => {
         const from = i ? phases[i - 1].to : 0;
         const active = current > from && current <= p.to;
         return (
-          <text key={p.label} x={px(from) + (i ? 6 : 0)} y="14" fill={active ? 'var(--text-2)' : 'var(--text-muted)'} fontSize="11" fontWeight="700" fontFamily="var(--font-sans)">{p.label}</text>
+          <text key={p.label} x={px(from) + (i ? 6 : 0)} y="14" fill={active ? 'var(--text-2)' : 'var(--text-muted)'} fontSize="12" fontWeight="600" fontFamily="var(--v2-font)">{p.label}</text>
         );
       })}
-      {startLabel && <text x={x0} y="55" fill="var(--text-muted)" fontSize="11" fontWeight="600" fontFamily="var(--font-sans)">{startLabel}</text>}
-      {endLabel && <text x={x1} y="55" fill="var(--text-muted)" fontSize="11" fontWeight="600" fontFamily="var(--font-sans)" textAnchor="end">{endLabel}</text>}
+      {startLabel && <text x={x0} y="55" fill="var(--text-muted)" fontSize="12" fontWeight="600" fontFamily="var(--v2-font)">{startLabel}</text>}
+      {endLabel && <text x={x1} y="55" fill="var(--text-muted)" fontSize="12" fontWeight="600" fontFamily="var(--v2-font)" textAnchor="end">{endLabel}</text>}
     </svg>
   );
 }

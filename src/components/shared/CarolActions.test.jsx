@@ -20,7 +20,9 @@ describe('CarolActions', () => {
     const [falar, percebi, agoraNao] = screen.getAllByRole('button');
     expect(falar).toHaveTextContent('Falar com a Carol');
     expect(falar.querySelector('svg.lucide-message-circle')).not.toBeNull();
+    // v2: a cor dela por token (--grad-coach-legible é a cor lisa --coach na v2) e o raio da v2.
     expect(falar.getAttribute('style')).toContain('--grad-coach-legible');
+    expect(falar.className).toMatch(/rounded-\[var\(--v2-radius\)\]/);
     expect(falar.getAttribute('style')).toContain('--coach-ink');
     expect(falar.className).toMatch(/min-h-\[44px\]/);
     expect(percebi).toHaveTextContent('Percebi');

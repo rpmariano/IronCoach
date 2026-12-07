@@ -3,12 +3,11 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
-import { lisbonParts } from '../../utils/carolWelcome';
 import { supabase } from '../../lib/supabase';
 import { CUP_EMPTY, cupEnrolledHintKey, __resetCupModuleState } from '../../store/cupSlice';
 import * as F from '@formulas/cup.fixtures.ts';
-import CarolCard, { useCoachDailyMessages } from './CarolCard';
-import CarolCardAntesDaFase3, { useCoachDailyMessagesAntesDaFase3 } from '../../test/CarolCardAntesDaFase3';
+import { useCoachDailyMessages, MessageText, MessageAction, MessageActions } from './CarolCard';
+import { useCoachDailyMessagesAntesDaFase3 } from '../../test/CarolCardAntesDaFase3';
 import { FRASES } from './carolCardLines';
 import { expectCarolVoice } from '../../test/carolVoice';
 
@@ -28,6 +27,48 @@ const plano = (items, { start = HOJE, end = HOJE } = {}) => ({
   coachPlanItems: items.map((it, n) => ({ id: `i${n}`, plan_id: 'p1', planned_date: HOJE, status: 'pendente', ...it })),
 });
 const LONGO = { kind: 'corrida', training_type: 'longo', target_distance_km: 16 };
+
+/* A sonda das mensagens. O cartão ciano do Início de sempre (o export por omissão de
+   CarolCard.jsx) saiu no lote 3 (2026-12-07); o que estes testes guardam é o que a Carol diz
+   (useCoachDailyMessages) e as ações das mensagens (MessageText/MessageAction/MessageActions),
+   que o Início v2 usa. A sonda desenha-as como o cartão as desenhava, para as asserções sobre o
+   texto continuarem a ler-se igual: «Carol», a primeira mensagem, e «Ler mais» com as restantes,
+   cada uma com o rótulo. A apresentação no Início v2 é testada em HomeV2*.test.jsx. `usar` troca
+   o hook (a régua da invariância usa o de antes da Fase 3). */
+function CarolCard({ onOpenRace, usar = useCoachDailyMessages }) {
+  const messages = usar(new Date());
+  const [expanded, setExpanded] = React.useState(false);
+  const first = messages[0] || null;
+  const canExpand = messages.length > 1 || (first && first.text.length > 120);
+  const acoes = (m) => (m.actions?.length
+    ? <MessageActions actions={m.actions} onOpenRace={onOpenRace} />
+    : m.action && <MessageAction action={m.action} onOpenRace={onOpenRace} />);
+  return (
+    <div data-testid="carol-card">
+      <span>Carol</span>
+      {!first ? null : !expanded ? (
+        <>
+          <p><MessageText m={first} /></p>
+          {acoes(first)}
+        </>
+      ) : (
+        <div>
+          {messages.map((m) => (
+            <div key={m.key}>
+              <div style={{ color: m.color }}>{m.label}</div>
+              <p><MessageText m={m} /></p>
+              {acoes(m)}
+            </div>
+          ))}
+        </div>
+      )}
+      {(canExpand || expanded) && (
+        <button type="button" onClick={() => setExpanded((e) => !e)}>{expanded ? 'Ler menos' : 'Ler mais'}</button>
+      )}
+    </div>
+  );
+}
+const CarolCardAntesDaFase3 = (props) => <CarolCard {...props} usar={useCoachDailyMessagesAntesDaFase3} />;
 const COM_AGUA = { id: 'u1', water_goal_ml: 2500, water_reminder_enabled: true };
 
 describe('CarolCard — o cartão da Carol no Início', () => {
@@ -48,52 +89,8 @@ describe('CarolCard — o cartão da Carol no Início', () => {
   const abrir = () => fireEvent.click(screen.getByText('Ler mais'));
   const secao = (rotulo) => screen.getByText(rotulo).parentElement.textContent;
 
-  it('a frase da quota aparece junto ao resumo; sem ela, nada', () => {
-    const { unmount } = render(<CarolCard />);
-    expect(screen.queryByTestId('carol-quota-notice')).toBeNull();
-    unmount();
-    useAppStore.setState({ dailySummaryNotice: { text: 'Fizeste muitos pedidos seguidos e preciso de uma pausa. Tenta outra vez daqui a 12 minutos.', scope: 'hour', until: Date.now() + 12 * 60000, day: lisbonParts(new Date()).date } });
-    render(<CarolCard />);
-    expect(screen.getByTestId('carol-quota-notice')).toHaveTextContent('Tenta outra vez daqui a 12 minutos.');
-    expect(screen.getByTestId('carol-quota-notice')).toHaveAttribute('role', 'status');
-  });
-
-  it('o aviso de quota some sozinho quando a hora passa — com o resumo de hoje em memória', () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    useAppStore.setState({ dailySummaryNotice: { text: 'Tenta outra vez daqui a 2 minutos.', scope: 'hour', until: Date.now() + 2 * 60000, day: lisbonParts(new Date()).date } });
-    render(<CarolCard />);
-    expect(screen.getByTestId('carol-quota-notice')).toBeInTheDocument();
-    act(() => { vi.advanceTimersByTime(3 * 60000); });
-    expect(screen.queryByTestId('carol-quota-notice')).toBeNull();
-  });
-
-  it('o aviso de um dia anterior não aparece', () => {
-    useAppStore.setState({ dailySummaryNotice: { text: 'Por hoje chega.', scope: 'day', until: null, day: '2020-01-01' } });
-    render(<CarolCard />);
-    expect(screen.queryByTestId('carol-quota-notice')).toBeNull();
-  });
-
-  it('pede o resumo ao montar, sem reload — não force', () => {
-    render(<CarolCard />);
-    expect(loadDailySummary).toHaveBeenCalledWith();
-  });
-
-  // Os avisos "precisa de falar contigo" vivem no botão flutuante desde
-  // 2026-09-13; o cabeçalho é sempre a Carol e leva ao chat.
-  it('o cabeçalho é sempre a Carol e abre o chat', () => {
-    const onOpenCoach = vi.fn();
-    render(<CarolCard onOpenCoach={onOpenCoach} />);
-    expect(screen.queryByText('A Carol precisa de falar contigo')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Carol'));
-    expect(onOpenCoach).toHaveBeenCalled();
-  });
-
-  // Um bloco só (redesenho "Início e o âmbar"): sem subtítulo, sem fio, sem
-  // ícone de faísca — só a Carol e o resumo.
-  it('já não tem o subtítulo "a tua treinadora"', () => {
-    render(<CarolCard />);
-    expect(screen.queryByText('a tua treinadora')).not.toBeInTheDocument();
-  });
+  // A quota, o pedido do resumo ao montar, o cabeçalho «Carol», o «Atualizar» e o esqueleto eram
+  // do cartão que saiu (lote 3): no Início v2 testam-se em HomeV2*.test.jsx.
 
   it('mostra a primeira mensagem fechada; "Ler mais" abre as restantes com etiqueta', () => {
     useAppStore.setState({ dailySummary: resumo({ recap: 'Treinaste 4x esta semana.', warnings: 'É risco de RED-S — fala com um profissional de saúde.' }) });
@@ -104,8 +101,6 @@ describe('CarolCard — o cartão da Carol no Início', () => {
     expect(screen.getByText('Recapitulação')).toBeInTheDocument();
     expect(screen.getByText('Aviso de hoje')).toBeInTheDocument();
     expect(screen.getByText(/risco de RED-S/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Ler menos'));
-    expect(screen.queryByText(/risco de RED-S/)).not.toBeInTheDocument();
   });
 
   it('uma mensagem curta e única não tem "Ler mais"', () => {
@@ -125,20 +120,6 @@ describe('CarolCard — o cartão da Carol no Início', () => {
     expect(screen.queryByText('Aviso de hoje')).not.toBeInTheDocument();
   });
 
-  it('"Atualizar" força uma nova geração', () => {
-    useAppStore.setState({ dailySummary: resumo({ recap: 'A', warnings: 'B' }) });
-    render(<CarolCard />);
-    abrir();
-    fireEvent.click(screen.getByLabelText('Atualizar resumo'));
-    expect(loadDailySummary).toHaveBeenCalledWith({ force: true });
-  });
-
-  it('esqueleto enquanto carrega sem resumo', () => {
-    useAppStore.setState({ dailySummary: null, dailySummaryLoading: true });
-    render(<CarolCard />);
-    expect(screen.getByTestId('carol-skeleton')).toBeInTheDocument();
-  });
-
   /* ── Backlog CarolCard.jsx:174 (alta): o resumo de outro dia ─────────────
      PWA em segundo plano desde sexta, reaberta no sábado às 03:53 (descanso):
      o resumo de sexta ficava e dizia «Para hoje tens agendado: Corrida (…)»
@@ -153,26 +134,16 @@ describe('CarolCard — o cartão da Carol no Início', () => {
       const texto = textoDoCartao();
       expect(texto).not.toMatch(/Ontem correste|agendado|continuo|Almoço com arroz|aponta para/);
       expect(FRASES.descanso).toContain(screen.getByText(/descans/).textContent);
-      expect(loadDailySummary).toHaveBeenCalled();
     });
 
-    it('a carregar o de hoje, com o de ontem ainda no store: esqueleto, não o de ontem', () => {
-      useAppStore.setState({ dailySummary: deSexta, dailySummaryLoading: true });
-      render(<CarolCard />);
-      expect(screen.getByTestId('carol-skeleton')).toBeInTheDocument();
-      expect(screen.queryByText(/Ontem correste/)).not.toBeInTheDocument();
-    });
-
-    it('o dia muda com o cartão aberto: volta a pedir o resumo e larga o de ontem', () => {
+    it('o dia muda: o resumo de ontem deixa de contar', () => {
       relogio('23:50');
       useAppStore.setState({ dailySummary: resumo({ recap: 'Hoje fechaste a semana.' }) });
-      render(<CarolCard />);
+      const { rerender } = render(<CarolCard />);
       expect(screen.getByText('Hoje fechaste a semana.')).toBeInTheDocument();
-      expect(loadDailySummary).toHaveBeenCalledTimes(1);
-      // 00:10 de domingo: a app volta a ficar à vista.
+      // 00:10 de domingo: as mensagens voltam a ler-se noutro dia.
       relogio('00:10', AMANHA);
-      act(() => { window.dispatchEvent(new Event('focus')); });
-      expect(loadDailySummary).toHaveBeenCalledTimes(2);
+      rerender(<CarolCard key="domingo" />);
       expect(screen.queryByText('Hoje fechaste a semana.')).not.toBeInTheDocument();
     });
   });

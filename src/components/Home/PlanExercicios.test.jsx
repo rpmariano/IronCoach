@@ -1,9 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
-import DayPlanCard from './DayPlanCard';
 import { PlanDayCard } from './WeeklyPlanCard';
 import PlanoScreen from './PlanoScreen';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
@@ -64,54 +63,8 @@ describe('PlanDayCard (dia aberto, folha da proposta) — exercícios do ginási
   });
 });
 
-describe('DayPlanCard (O que faço hoje) — exercícios do ginásio', () => {
-  const plan = { id: 'p1', status: 'aceite', period_start: today, period_end: today };
-  const renderCard = (items) => render(<DayPlanCard plans={[plan]} planItems={items} raceEvents={[]} onComplete={vi.fn()} />);
-
-  it('o resumo está à vista e a gaveta mostra a lista completa', () => {
-    renderCard([gym()]);
-    const resumo = screen.getByTestId('day-plan-exercicios-resumo');
-    expect(resumo).toHaveTextContent('4 exercícios: Cadeira extensora, Leg press, Bicicleta e mais 1');
-    expect(screen.queryByTestId('day-plan-exercicios')).not.toBeInTheDocument();
-    fireEvent.click(resumo);
-    expect(screen.getByTestId('day-plan-detail-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(within(screen.getByTestId('day-plan-exercicios')).getAllByTestId('day-plan-exercicios-item')).toHaveLength(4);
-    expect(screen.getByTestId('day-plan-notes')).toHaveTextContent('Foco na descida.');
-  });
-
-  it('a gaveta existe mesmo sem nota, só com os exercícios', () => {
-    renderCard([gym({ notes: null })]);
-    fireEvent.click(screen.getByTestId('day-plan-detail-toggle'));
-    expect(screen.getByTestId('day-plan-exercicios')).toBeInTheDocument();
-  });
-
-  it('o resumo alterna a gaveta (aria-expanded) e fecha-a ao segundo toque', () => {
-    renderCard([gym()]);
-    const resumo = screen.getByTestId('day-plan-exercicios-resumo');
-    expect(resumo).toHaveAttribute('aria-expanded', 'false');
-    expect(resumo).not.toHaveAttribute('aria-controls');
-    fireEvent.click(resumo);
-    expect(resumo).toHaveAttribute('aria-expanded', 'true');
-    expect(resumo).toHaveAttribute('aria-controls', screen.getByTestId('day-plan-detail').id);
-    fireEvent.click(resumo);
-    expect(screen.queryByTestId('day-plan-detail')).not.toBeInTheDocument();
-  });
-
-  it('treino concluído: a gaveta mostra o que estava previsto; cancelado: nem resumo nem lista', () => {
-    const { unmount } = renderCard([gym({ status: 'concluido' })]);
-    expect(screen.queryByTestId('day-plan-exercicios-resumo')).not.toBeInTheDocument();
-    unmount();
-    renderCard([gym({ status: 'cancelado' })]);
-    expect(screen.queryByTestId('day-plan-exercicios-resumo')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('day-plan-exercicios')).not.toBeInTheDocument();
-  });
-
-  it('sem prescrição: sem resumo', () => {
-    renderCard([gym({ prescription: null })]);
-    expect(screen.queryByTestId('day-plan-exercicios-resumo')).not.toBeInTheDocument();
-  });
-});
-
+/* O «Hoje» do Início (era o DayPlanCard, que saiu no lote 3, 2026-12-07) mostra os exercícios no HomeV2:
+   HomeV2.test.jsx (home-v2-today-exercises). */
 describe('PlanoScreen — exercícios do ginásio', () => {
   const monday = (() => {
     const d = new Date(`${today}T00:00:00Z`);
