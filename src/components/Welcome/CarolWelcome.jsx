@@ -4,7 +4,8 @@ import CoachAvatar from '../Coach/CoachAvatar';
 import { LOOK, ambientBackground, contourRings } from '../../utils/ambientWorld';
 import { slotForHour, welcomeTimeZone } from '../../utils/carolWelcome';
 import { useAppStore } from '../../store';
-import { useDesignV2 } from '../../utils/designV2';
+import '../../styles/v2-components.css';
+import '../../styles/v2-carol-welcome.css';
 
 /* A sala da Carol — as boas-vindas antes da Home (canvas de design
    "Boas-vindas da Carol", 2026-09-19). A decisão de QUANDO aparece e o
@@ -25,6 +26,11 @@ import { useDesignV2 } from '../../utils/designV2';
    mensagens que têm este caráter temporário devem deixar de o ter; quero
    que só desapareçam mediante ação do utilizador». A linha saiu com o
    temporizador — sem contagem para mostrar, era uma promessa falsa.
+
+   Na v2 (2026-12-07) a marcação e o estilo são os da v2 (classes .cw-* em
+   styles/v2-carol-welcome.css, .v2-say e .v2-btn partilhados): as frases dela
+   com o filete, o botão primário, raio 8 e só tokens. A cena fica sempre no
+   céu escuro (.v2-cena-escura), em qualquer tema.
 
    Com movimento reduzido tudo aparece de uma vez
    (regras .welcome-* em globals.css). É um diálogo modal: o foco vai para
@@ -56,35 +62,35 @@ function arcPoint(hourFloat) {
   return [CX + ARC_R * Math.cos(ang), CY - ARC_RY * Math.sin(ang)];
 }
 
-function DayArc({ disc, hourFloat, accent }) {
+function DayArc({ disc, hourFloat }) {
   const [x0, x1] = [CX - ARC_R, CX + ARC_R];
   const [px, py] = arcPoint(hourFloat);
   const dentroDoDia = hourFloat >= 6 && hourFloat <= 21;
   return (
     <>
-      <path d={`M${x0},${CY} A${ARC_R},${ARC_RY} 0 0 1 ${x1},${CY}`} fill="none" stroke="#cbd5e1" strokeOpacity=".22" strokeDasharray="2 5" />
+      <path className="cw-arc" d={`M${x0},${CY} A${ARC_R},${ARC_RY} 0 0 1 ${x1},${CY}`} fill="none" strokeDasharray="2 5" />
       {[[6, '6h'], [21, '21h']].map(([h, lab]) => {
         const [tx, ty] = arcPoint(h);
-        return <text key={lab} x={tx} y={ty + 18} fill="#9aa5b4" fontSize="9.5" fontWeight="700" textAnchor="middle" letterSpacing=".06em">{lab}</text>;
+        return <text key={lab} className="cw-arc-label" x={tx} y={ty + 18} textAnchor="middle">{lab}</text>;
       })}
       {disc !== 'none' && dentroDoDia && (
         <>
-          <path d={`M${x0},${CY} A${ARC_R},${ARC_RY} 0 0 1 ${px.toFixed(1)},${py.toFixed(1)}`} fill="none" stroke={accent} strokeOpacity=".55" strokeWidth="1.5" strokeLinecap="round" />
+          <path className="cw-arc-done" d={`M${x0},${CY} A${ARC_R},${ARC_RY} 0 0 1 ${px.toFixed(1)},${py.toFixed(1)}`} fill="none" strokeWidth="1.5" strokeLinecap="round" />
           {disc === 'sun' ? (
             <>
-              <circle cx={px} cy={py} r="16" fill="#fbbf24" fillOpacity=".14" />
-              <circle cx={px} cy={py} r="6.5" fill="#fbbf24" />
+              <circle className="cw-sun-glow" cx={px} cy={py} r="16" />
+              <circle className="cw-sun" cx={px} cy={py} r="6.5" />
             </>
           ) : (
             <>
-              <circle cx={px} cy={py} r="14" fill="#a5b4fc" fillOpacity=".10" />
-              <circle cx={px} cy={py} r="6.5" fill="none" stroke="#c7d2fe" strokeWidth="1.6" />
+              <circle className="cw-moon-glow" cx={px} cy={py} r="14" />
+              <circle className="cw-moon" cx={px} cy={py} r="6.5" />
             </>
           )}
         </>
       )}
       {(disc === 'none' || !dentroDoDia) && [[64, 70, 1.2, 0.5], [318, 44, 1.5, 0.6], [262, 112, 1, 0.35], [110, 142, 0.9, 0.3], [340, 160, 1.1, 0.4]].map(([x, y, r, o]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#e2e8f0" fillOpacity={o} />
+        <circle key={`${x}-${y}`} className="cw-star" cx={x} cy={y} r={r} fillOpacity={o} />
       ))}
     </>
   );
@@ -105,11 +111,8 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
   const { data, hora, hourFloat } = useMemo(() => welcomeClock(now), [now]);
   // A véspera não tem luz própria: é a da hora a que aparece.
   const look = LOOK[welcome.variant] || LOOK[slotForHour(Math.floor(hourFloat))] || LOOK.manha;
-  const accent = race ? '#fbbf24' : '#22d3ee';
-  /* No v2 (4.ª crítica, P1) o troféu é âmbar, como as conquistas e as provas: o ciano é da Carol. */
-  const v2 = useDesignV2();
-  const chipAmber = race || (v2 && welcome.chip?.icon === 'trophy');
-  const chipAccent = chipAmber ? '#fbbf24' : accent;
+  /* O troféu é âmbar, como as conquistas e as provas (4.ª crítica, P1): o ciano é da Carol. */
+  const chipAmber = race || welcome.chip?.icon === 'trophy';
   const buttonRef = useRef(null);
   const closedRef = useRef(false);
 
@@ -150,75 +153,51 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
       data-testid="carol-welcome"
       data-variant={welcome.variant}
       onClick={fechar}
-      className="welcome-root v2-cena-escura fixed inset-0 overflow-hidden"
-      style={{
-        // Acima de tudo o que a app desenha (o menu do FAB é o 50).
-        zIndex: 70,
-        background: ambientBackground(look),
-        color: 'var(--text-1)',
-        cursor: 'pointer',
-      }}
+      className={`welcome-root v2-cena-escura cw fixed inset-0 overflow-hidden${race ? ' is-race' : ''}`}
+      // Acima de tudo o que a app desenha (o menu do FAB é o 50). O céu é o da hora (ambientWorld).
+      style={{ zIndex: 70, background: ambientBackground(look) }}
     >
-      <div className="relative mx-auto h-full w-full max-w-md flex flex-col overflow-y-auto" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="flex items-baseline justify-between" style={{ padding: '22px 24px 0' }}>
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-4)' }}>{data}</span>
-          <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>{hora}</span>
+      <div className="cw-col">
+        <div className="cw-head">
+          <span className="cw-date">{data}</span>
+          <span className="cw-hora v2-num">{hora}</span>
         </div>
 
         {/* A arte: curvas de nível, o arco do dia e ela ao centro. */}
         <div aria-hidden="true" className="welcome-art relative shrink-0" style={{ height: ART_H - 40, overflow: 'hidden' }}>
           <svg width={W} height={ART_H} viewBox={`0 0 ${W} ${ART_H}`} className="absolute left-1/2 -translate-x-1/2" style={{ top: -40 }}>
             {CONTOURS.map((c, i) => (
-              <polyline key={i} points={c.points} fill="none" stroke={accent} strokeOpacity={c.opacity} strokeWidth="1" />
+              <polyline key={i} className="cw-contour" points={c.points} fill="none" strokeOpacity={c.opacity} strokeWidth="1" />
             ))}
-            <DayArc disc={look.disc} hourFloat={hourFloat} accent={accent} />
+            <DayArc disc={look.disc} hourFloat={hourFloat} />
           </svg>
           <div className="absolute left-1/2" style={{ top: CY - 40 - 44, marginLeft: -44, width: 88, height: 88 }}>
-            <span className="welcome-halo absolute rounded-full" style={{ inset: -22, background: `radial-gradient(circle, ${race ? 'rgba(251,191,36,.28)' : 'rgba(34,211,238,.28)'}, transparent 68%)` }} />
-            <CoachAvatar
-              size={88}
-              mood={welcome.mood || (race ? 'happy' : 'neutral')}
-              style={{ position: 'relative', boxShadow: race ? '0 0 0 10px rgba(251,191,36,.10), 0 18px 40px rgba(251,191,36,.30)' : '0 0 0 10px rgba(34,211,238,.08), 0 18px 40px rgba(34,211,238,.30)' }}
-            />
+            <span className="welcome-halo cw-halo absolute rounded-full" style={{ inset: -22 }} />
+            <CoachAvatar size={88} mood={welcome.mood || (race ? 'happy' : 'neutral')} className="cw-avatar" />
           </div>
         </div>
 
-        <section className="flex flex-col" style={{ gap: 10, padding: '6px 28px 0' }}>
-          <h1 id="carol-welcome-title" className="welcome-greet" style={{ margin: '0 0 8px', fontSize: 40, lineHeight: 1.06, fontWeight: 900, letterSpacing: '-.035em', color: 'var(--text-1)' }}>
-            {welcome.greeting}
-          </h1>
-          {welcome.lines.map((t, i) => (
-            <p
-              key={t}
-              className="welcome-bubble"
-              style={{
-                margin: 0,
-                alignSelf: 'flex-start',
-                maxWidth: 320,
-                padding: '12px 15px',
-                background: race ? 'rgba(251,191,36,.08)' : 'rgba(34,211,238,.09)',
-                border: `1px solid ${race ? 'rgba(251,191,36,.30)' : 'rgba(34,211,238,.26)'}`,
-                borderRadius: '20px 20px 20px 6px',
-                color: 'var(--text-2)',
-                fontSize: 15,
-                lineHeight: 1.5,
-                animationDelay: `${900 + i * 600}ms`,
-              }}
-            >
-              {t}
-            </p>
-          ))}
+        <section className="cw-say-wrap">
+          <h1 id="carol-welcome-title" className="welcome-greet cw-greet">{welcome.greeting}</h1>
+          <div className="v2-say">
+            <i aria-hidden="true" />
+            <div>
+              {welcome.lines.map((t, i) => (
+                <p key={t} className="welcome-bubble" style={{ animationDelay: `${900 + i * 600}ms` }}>{t}</p>
+              ))}
+            </div>
+          </div>
         </section>
 
-        <div className="mt-auto flex flex-col" style={{ gap: 14, padding: '20px 24px 28px' }}>
+        <div className="cw-foot">
           {welcome.chip && (
-            <div className="flex items-center" data-testid="welcome-chip" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, background: chipAmber ? 'rgba(251,191,36,.10)' : 'var(--surface-glass-hover)', border: `1px solid ${chipAmber ? 'rgba(251,191,36,.34)' : 'var(--border-glass)'}` }}>
-              <span className="shrink-0 flex items-center justify-center" data-testid="welcome-chip-icon" style={{ width: 36, height: 36, borderRadius: 11, background: chipAmber ? 'rgba(251,191,36,.16)' : 'rgba(34,211,238,.14)', color: chipAccent }}>
+            <div className={`cw-chip${chipAmber ? ' is-race' : ''}`} data-testid="welcome-chip">
+              <span className="cw-chip-icon" data-testid="welcome-chip-icon">
                 <ChipIcon size={18} aria-hidden="true" />
               </span>
-              <span className="flex flex-col min-w-0" style={{ gap: 2 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-4)' }}>{welcome.chip.label}</span>
-                <span className="truncate" style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text-1)' }}>{welcome.chip.value}</span>
+              <span className="cw-chip-txt">
+                <span className="cw-chip-l">{welcome.chip.label}</span>
+                <span className="cw-chip-v">{welcome.chip.value}</span>
               </span>
             </div>
           )}
@@ -236,22 +215,11 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
               }
               fechar();
             }}
-            className="transition active:scale-[.98]"
-            style={{
-              height: 54,
-              border: 'none',
-              borderRadius: 16,
-              background: race ? 'var(--grad-race)' : 'var(--grad-coach-legible)',
-              color: race ? 'var(--race-ink)' : 'var(--coach-ink)',
-              fontSize: 15.5,
-              fontWeight: 800,
-            }}
+            className={`v2-btn${race ? ' is-race' : ''}`}
           >
             {welcome.cta}
           </button>
-          <div className="flex items-center justify-center" aria-hidden="true">
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-4)' }}>Toca em qualquer sítio para fechar</span>
-          </div>
+          <p className="cw-hint" aria-hidden="true" style={{ margin: 0 }}>Toca em qualquer sítio para fechar</p>
         </div>
       </div>
     </div>
