@@ -1,0 +1,136 @@
+/* A Despensa do Armário no v2 (lote 3, 2026-12-07): a secção (alimentos, «Como cozinhas»,
+   refeições) e as três folhas (um alimento, um hábito, uma refeição). Só tokens (v2.css), raio 8,
+   secções planas (um painel; as linhas separadas por filetes, nunca cartões dentro do painel),
+   sem gradiente, vidro, brilho nem sombra, sem maiúsculas forçadas. Os números em Barlow
+   Condensed (.v2-num). A secção usa o painel do Perfil (.v2-pfs-sec) e as folhas os botões das
+   folhas (.v2-fol-btn); aqui fica só o que é da Despensa. */
+
+/* ── Os separadores (Alimentos, Como cozinhas, Refeições): dentro do painel, só um filete ───── */
+.v2-dsp-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  margin-top: 12px; padding: 3px; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+}
+.v2-dsp-tab {
+  min-height: 44px; padding: 0 4px; cursor: pointer; line-height: 1.2;
+  background: transparent; color: var(--v2-ink2); border: 0; border-radius: 6px;
+  font: 600 13.5px var(--v2-font);
+}
+.v2-dsp-tab[aria-selected="true"] { background: var(--v2-rule); color: var(--v2-ink); font-weight: 700; }
+.v2-dsp-tab:hover { color: var(--v2-ink); }
+
+.v2-dsp-panel { display: grid; gap: 10px; margin-top: 12px; }
+
+/* ── A procura e o «+» ─────────────────────────────────────────────────────────────────────── */
+.v2-dsp-searchrow { display: flex; gap: 8px; }
+.v2-dsp-search {
+  flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--input-bg); border: 1px solid var(--border-control, var(--v2-ctl-bd)); border-radius: var(--v2-radius);
+  color: var(--v2-ink2);
+}
+.v2-dsp-search:focus-within { border-color: var(--v2-focus); }
+.v2-dsp-search input {
+  flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent;
+  color: var(--v2-ink); font: 400 16px var(--v2-font);
+}
+.v2-dsp-search input::placeholder { color: var(--text-placeholder); }
+
+/* ── As listas: linhas planas com filete ───────────────────────────────────────────────────── */
+.v2-dsp-list { list-style: none; margin: 0; padding: 0; }
+.v2-dsp-list > li { border-top: 1px solid var(--v2-rule); }
+.v2-dsp-list > li:first-child { border-top: 0; }
+.v2-dsp-row {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 56px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 0; text-align: left;
+}
+.v2-dsp-row:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-dsp-row > svg { flex-shrink: 0; color: var(--v2-ink2); }
+.v2-dsp-row-m { flex: 1; min-width: 0; }
+.v2-dsp-row-t { display: block; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-dsp-row-s { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+
+/* As variantes de um alimento: por baixo dele, recolhidas com um filete à esquerda. */
+.v2-dsp-vars { list-style: none; margin: 0 0 8px 4px; padding: 0 0 0 12px; border-left: 2px solid var(--v2-rule); }
+.v2-dsp-vars .v2-dsp-row { min-height: 44px; padding: 4px 0; }
+.v2-dsp-vars .v2-dsp-row-t { font-size: 14px; }
+
+/* «+ Variante», «+ Nova refeição», «+ Dizer-lhe como cozinho»: a ação discreta, tracejada. */
+.v2-dsp-more {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; padding: 8px 12px; text-align: center;
+  border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14px/1.25 var(--v2-font); color: var(--v2-ink);
+}
+.v2-dsp-more:hover { background: var(--surface-glass-hover); }
+.v2-dsp-more:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* O texto de rodapé e o vazio. */
+.v2-dsp-note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-dsp-empty { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* A Carol a explicar: o filete ciano dela, como a linha dela nos ecrãs v2 (.v2-say). */
+.v2-dsp-say { display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
+.v2-dsp-say > i { background: var(--v2-carol); border-radius: 2px; }
+.v2-dsp-say p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
+
+/* ── «Como cozinhas»: os hábitos ───────────────────────────────────────────────────────────── */
+.v2-dsp-h { margin: 4px 0 0; font: 600 13.5px var(--v2-font); color: var(--v2-ink2); }
+.v2-dsp-rule { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.v2-dsp-rule.is-varia { padding-left: 10px; border-left: 3px solid var(--warn); }
+.v2-dsp-rule-l { display: block; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-dsp-rule-v { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; color: var(--v2-ink); }
+.v2-dsp-rule.is-varia .v2-dsp-rule-v { color: var(--warn); }
+.v2-dsp-rule-i { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-dsp-icon {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-dsp-icon:hover { color: var(--v2-ink); background: var(--surface-glass-hover); }
+.v2-dsp-icon:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+
+/* ── As folhas (no PremiumModal do v2, que já é o painel) ──────────────────────────────────── */
+.v2-dsp-form { display: grid; gap: 14px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-dsp-field { display: block; }
+.v2-dsp-lbl { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
+/* Os campos: o poço dos formulários (.data-form) dá o fundo e o contorno por tokens; tira-se a
+   sombra interior, que é do v1 (a regra do .data-form é muito específica, daí o !important). */
+.v2-dsp-form .v2-dsp-in { box-shadow: none !important; font-weight: 600; }
+.v2-dsp-form .v2-dsp-in:focus { box-shadow: none !important; }
+.v2-dsp-form .v2-dsp-in.is-num { font-family: var(--v2-font-num); font-size: 18px; font-variant-numeric: tabular-nums; text-align: center; padding-left: 6px; padding-right: 6px; }
+.v2-dsp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.v2-dsp-macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.v2-dsp-macros label { display: block; text-align: center; }
+.v2-dsp-macros span { display: block; margin-top: 4px; font-size: 12.5px; color: var(--v2-ink2); }
+
+/* As três maneiras de juntar um alimento: descrever, foto ao rótulo, da galeria. */
+.v2-dsp-way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.v2-dsp-way-b {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 80px; padding: 8px 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 13.5px/1.2 var(--v2-font); color: var(--v2-ink2);
+}
+.v2-dsp-way-b:hover { color: var(--v2-ink); background: var(--surface-glass-hover); }
+.v2-dsp-way-b.is-on { border: 2px solid var(--nutrition); background: var(--tint-nutrition-bg); color: var(--v2-ink); }
+.v2-dsp-way-b:focus-visible, .v2-dsp-way-b:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-dsp-way-b { position: relative; }
+
+/* O que a Carol confirmou: uma linha com o ✓, sem caixa à volta dos campos. */
+.v2-dsp-ok { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-dsp-ok svg { flex-shrink: 0; color: var(--v2-carol); }
+.v2-dsp-sep { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--v2-rule); }
+
+/* A refeição: os alimentos com as gramas, e as sugestões da despensa. */
+.v2-dsp-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.v2-dsp-grams { display: flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 13px; color: var(--v2-ink2); }
+.v2-dsp-form .v2-dsp-grams .v2-dsp-in { width: 76px; padding-left: 8px; padding-right: 8px; text-align: right; font-family: var(--v2-font-num); font-size: 18px; }
+.v2-dsp-totals { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-dsp-totals b { font: 700 17px var(--v2-font-num); color: var(--v2-ink); }
+.v2-dsp-totals abbr { text-decoration: none; }
+.v2-dsp-sugg { border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); overflow: hidden; }
+.v2-dsp-sugg .v2-dsp-row { min-height: 48px; padding: 6px 12px; border-top: 1px solid var(--v2-rule); }
+.v2-dsp-sugg .v2-dsp-row:first-child { border-top: 0; }
+.v2-dsp-sugg .v2-dsp-row:hover { background: var(--surface-glass-hover); }
+.v2-dsp-sugg .v2-dsp-row:focus-visible { outline-offset: -2px; }
+
+.v2-dsp-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--danger); }

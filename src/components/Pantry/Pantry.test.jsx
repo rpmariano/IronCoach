@@ -49,6 +49,15 @@ describe('PantrySection', () => {
     useAppStore.setState({ profile: { id: 'u1' }, pantryFoods: FOODS, foodRules: RULES, pantryLoaded: true, pantryUserId: 'u1', loadPantry: vi.fn() });
   });
 
+  it('v2 (lote 3): um painel plano do Perfil, as linhas por filete, sem cores fixas nem cartões', () => {
+    render(<PantrySection />);
+    const sec = screen.getByTestId('pantry-section');
+    expect(sec).toHaveClass('v2-pfs-sec');
+    expect(sec.className).not.toMatch(/module-card/);
+    expect(sec.innerHTML).not.toMatch(/rgba\(|#[0-9a-f]{6}|uppercase/i);
+    expect(screen.getByRole('list', { name: 'Alimentos da despensa' })).toHaveClass('v2-dsp-list');
+  });
+
   // Revisão pré-master: outra conta no mesmo separador.
   it('a despensa de outra conta não aparece no Armário', () => {
     useAppStore.setState({ pantryUserId: 'outra-conta' });

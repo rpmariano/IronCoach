@@ -64,6 +64,15 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     expect(screen.getByRole('button', { name: 'Adicionar sapatilhas' })).toBeInTheDocument();
   });
 
+  it('v2 (lote 3): Treino num painel plano; a ficha sem cores fixas', () => {
+    render(<Armario />);
+    const sec = screen.getByTestId('exercise-locker-section');
+    expect(sec).toHaveClass('v2-pfs-sec');
+    expect(sec.innerHTML).not.toMatch(/rgba\(|#[0-9a-f]{6}|module-card/i);
+    fireEvent.click(screen.getByText('Supino'));
+    expect(screen.getByTestId('exercise-sheet').innerHTML).not.toMatch(/rgba\(|#[0-9a-f]{6}/i);
+  });
+
   it('lembra a secção aberta da última vez', () => {
     const { unmount } = render(<Armario />);
     fireEvent.click(screen.getByRole('tab', { name: 'Alimentação' }));
@@ -137,7 +146,7 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     fireEvent.click(screen.getByText('Supino'));
     fireEvent.click(screen.getByRole('button', { name: 'Tirar do Armário' }));
     expect(mocks.calls).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Tirar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar o exercício' }));
     await waitFor(() => expect(mocks.calls).toEqual([{ table: 'athlete_exercises', op: 'delete' }]));
   });
 });
