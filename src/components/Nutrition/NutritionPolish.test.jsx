@@ -60,13 +60,14 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     setData({ meals: [meal('2026-10-03', 2400, 150, 300, 80), meal('2026-10-04', 1240, 64, 150, 38)] });
     usePeriodStore.getState().setKind('nutricao', 'dia');
     render(<NutritionDashboard />);
-    const v = screen.getByTestId('verdict-line');
+    // v2 (2026-12-07): o veredicto de hoje é a linha «Carol.» do v2 (o VerdictLine ficava escondido).
+    const v = screen.getByTestId('day-nutrition-say');
     // O veredicto vive DENTRO do cartão, por baixo do navegador de dias — não solto por cima do seletor (2026-10-05).
     expect(screen.getByTestId('day-nutrition-card')).toContainElement(v);
     expect(screen.getByTestId('day-nutrition-title').compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('group', { name: 'Período' })[0].compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(v).toHaveAttribute('data-tone', 'neutral');
-    expect(plain(v)).toBe('Hoje, até agora: 1 240 de 2 400 kcal e 64 de 150 g de proteína, ainda em curso.');
+    expect(plain(v)).toBe('Carol. Hoje, até agora: 1 240 de 2 400 kcal e 64 de 150 g de proteína, ainda em curso.');
     expect(document.body.textContent).not.toMatch(/Estás a comer|abaixo do que gastas|kcal\/kg|défice|Deficit/i);
     // O cartão também não julga: "Até agora · 52%", nunca "Abaixo · 52%"; e não conta objetivos atingidos.
     const kcal = screen.getByTestId('day-row-calories');
@@ -83,7 +84,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     setData({ meals: [meal('2026-10-03', 2400, 150, 300, 80)] });
     usePeriodStore.getState().setKind('nutricao', 'dia');
     render(<NutritionDashboard />);
-    expect(screen.getByTestId('verdict-line')).toHaveTextContent('Hoje ainda sem refeições registadas. O dia só conta quando acabar.');
+    expect(screen.getByTestId('day-nutrition-say')).toHaveTextContent('Hoje ainda sem refeições registadas. O dia só conta quando acabar.');
     expect(screen.getByTestId('day-nutrition-card')).toHaveTextContent('Ainda sem registos hoje');
   });
 
@@ -91,7 +92,7 @@ describe('Dia de HOJE — só se diz o que já vai (reparo 6)', () => {
     setData({ meals: [meal('2026-10-03', 1200, 60, 150, 40), meal('2026-10-04', 1240, 64, 150, 38)], nutritionDayFocus: '2026-10-03' });
     render(<NutritionDashboard />);
     expect(screen.getByTestId('day-nutrition-title')).toHaveTextContent('Ontem');
-    expect(screen.queryByTestId('verdict-line')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('day-nutrition-say')).not.toBeInTheDocument();
     expect(plain(screen.getByTestId('day-row-calories'))).toMatch(/Abaixo · 50%/);
     expect(screen.getByTestId('day-nutrition-card')).toHaveTextContent('objetivos atingidos');
   });

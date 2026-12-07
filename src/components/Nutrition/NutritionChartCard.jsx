@@ -8,6 +8,42 @@ import {
 } from '../../utils/introAnimations';
 import { DAY_STATUS_STYLE } from '../../utils/nutrition';
 import ExplainChartButton from '../BI/ExplainChartButton';
+import '../../styles/v2-evo-nutricao.css';
+
+/**
+ * As cores dos macros no v2 (2026-12-07): os anéis neon da v1 (--neon-*) não têm versão nos
+ * temas e no Claro (painel #fff) o verde-lima e o ciano ficavam abaixo de 3:1. Passam aos acentos
+ * dos temas, que já passam AA nos três (v2.css): calorias na cor da Nutrição, proteína na do
+ * Corpo, hidratos no âmbar, gordura no azul-acinzentado do Ginásio, água na tinta secundária.
+ * Cada série leva sempre o nome escrito: a cor nunca identifica sozinha.
+ */
+export const NUTRI_COLOR = {
+  calories: 'var(--nutrition)',
+  protein: 'var(--body)',
+  carbs: 'var(--race)',
+  fat: 'var(--gym)',
+  water: 'var(--text-3)',
+};
+export const macroColor = (key) => NUTRI_COLOR[key] || 'var(--nutrition)';
+
+/** Uma cor a uma percentagem, sobre transparente (para tintas e zonas, sem rgba fixo). */
+export const mixColor = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+/* Os estados de um dia (Dentro / Abaixo / Acima / Sem registo) no v2: os de sempre
+   (DAY_STATUS_STYLE), com o Acima às riscas pelo token do aviso (era um coral fixo) e o contorno do
+   «Sem registo» no filete do tema (era branco a 18%, invisível no Claro). As riscas ficam: são a
+   forma que distingue o Acima do Abaixo sem depender da cor. */
+export const NUTRI_STATUS = {
+  ...DAY_STATUS_STYLE,
+  above: {
+    ...DAY_STATUS_STYLE.above,
+    bg: `repeating-linear-gradient(45deg, ${mixColor('var(--warn)', 26)} 0 3px, ${mixColor('var(--warn)', 8)} 3px 7px)`,
+  },
+  none: { ...DAY_STATUS_STYLE.none, bd: 'var(--border-faint)' },
+};
+
+/** A tinta do tema a uma percentagem: a zona e a linha do objetivo (eram brancos rgba fixos). */
+export const inkMix = (pct) => mixColor('var(--text-1)', pct);
 
 /**
  * Moldura dos gráficos da Nutrição por período (fase 4 da Evolução,
@@ -102,7 +138,7 @@ const STATUS_ICON = { ok: Check, below: ArrowDown, above: ArrowUp, none: Minus }
 export function StatusIcon({ status, size = 12 }) {
   const Icon = STATUS_ICON[status];
   if (!Icon) return null;
-  const color = (DAY_STATUS_STYLE[status] || DAY_STATUS_STYLE.none).color;
+  const color = (NUTRI_STATUS[status] || NUTRI_STATUS.none).color;
   return <Icon size={size} strokeWidth={2.2} color={color} aria-hidden="true" style={{ flexShrink: 0 }} />;
 }
 
@@ -120,27 +156,27 @@ export function TrainingIcons({ training, size = 12 }) {
 /** Um item da legenda: amostra (nó) + texto. */
 export function LegendItem({ swatch, children }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-3)' }}>
+    <span className="v2-evo-nutri-li">
       {swatch}
       {children}
     </span>
   );
 }
 
+/* O dia de hoje (ainda em curso): uma barra tracejada com a tinta do tema a 10%, sem riscas. */
+export const TODAY_FILL = inkMix(10);
+
 export const swatch = {
   square: (color) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: color, flexShrink: 0 }} />,
-  zone: () => <span aria-hidden="true" style={{ width: 14, height: 8, borderRadius: 2, background: 'rgba(255,255,255,.16)', flexShrink: 0 }} />,
-  dashLine: () => <span aria-hidden="true" style={{ width: 14, height: 0, borderTop: '1px dashed rgba(255,255,255,.55)', flexShrink: 0 }} />,
+  zone: () => <span aria-hidden="true" style={{ width: 14, height: 8, borderRadius: 2, background: inkMix(16), flexShrink: 0 }} />,
+  dashLine: () => <span aria-hidden="true" style={{ width: 14, height: 0, borderTop: `1px dashed ${inkMix(55)}`, flexShrink: 0 }} />,
   today: () => (
     <span
       aria-hidden="true"
-      style={{
-        width: 8, height: 8, borderRadius: 2, border: '1px dashed var(--text-4)', flexShrink: 0,
-        background: 'repeating-linear-gradient(135deg, rgba(255,255,255,.10) 0 3px, transparent 3px 7px)',
-      }}
+      style={{ width: 8, height: 8, borderRadius: 2, border: '1px dashed var(--text-4)', flexShrink: 0, background: TODAY_FILL }}
     />
   ),
-  stub: () => <span aria-hidden="true" style={{ width: 14, height: 4, borderRadius: 2, background: 'rgba(255,255,255,.12)', flexShrink: 0 }} />,
+  stub: () => <span aria-hidden="true" style={{ width: 14, height: 4, borderRadius: 2, background: inkMix(12), flexShrink: 0 }} />,
   dot: () => <span aria-hidden="true" style={{ width: 4, height: 4, borderRadius: 99, background: 'var(--text-3)', flexShrink: 0 }} />,
   // Dia com registo parcial (opção B, 2026-11-01; antes «marcado como incompleto»): neutro, tracejado — não é um estado.
   incomplete: () => <IncompleteMark />,
@@ -162,28 +198,10 @@ export function IncompleteMark({ size = 9 }) {
  *  depois do dia, na leitura dos gráficos). */
 export const INCOMPLETE_READOUT = 'registo parcial, fica fora das médias';
 
-/** "Ver dia ›" / "Ver semana ›" — 44 px, tinta do módulo. */
+/** "Ver dia ›" / "Ver semana ›": uma ação de texto (v2), alvo de 44 px. */
 export function ViewButton({ children, onClick }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        minHeight: 'var(--tap)',
-        padding: '0 12px',
-        borderRadius: 11,
-        background: 'var(--tint-nutrition-bg)',
-        border: '1px solid var(--tint-nutrition-bd)',
-        color: 'var(--nutrition)',
-        fontSize: 'var(--text-sm)',
-        fontWeight: 800,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4,
-        whiteSpace: 'nowrap',
-        flexShrink: 0,
-      }}
-    >
+    <button type="button" onClick={onClick} className="v2-evo-nutri-go">
       {children}
       <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
     </button>
@@ -191,26 +209,11 @@ export function ViewButton({ children, onClick }) {
 }
 
 /** A linha do elemento escolhido, por baixo do gráfico (aria-live: muda ao
- *  escolher outro dia/semana). */
+ *  escolher outro dia/semana). No v2 é uma linha com filete, não uma caixa. */
 export function DetailRow({ children, action, testId = 'chart-detail' }) {
   return (
-    <div
-      style={{
-        marginTop: 10,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '8px 10px',
-        borderRadius: 12,
-        background: 'var(--surface-dim)',
-        minHeight: 'var(--tap)',
-      }}
-    >
-      <p
-        data-testid={testId}
-        aria-live="polite"
-        style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 'var(--text-sm)', lineHeight: 1.45, color: 'var(--text-3)' }}
-      >
+    <div className="v2-evo-nutri-detail">
+      <p data-testid={testId} aria-live="polite">
         {children}
       </p>
       {action}
@@ -220,10 +223,10 @@ export function DetailRow({ children, action, testId = 'chart-detail' }) {
 
 /** "· ✓ Dentro" dentro de uma frase. */
 export function StatusWord({ status }) {
-  const st = DAY_STATUS_STYLE[status];
+  const st = NUTRI_STATUS[status];
   if (!st || status === 'none') return null;
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 700, whiteSpace: 'nowrap', color: st.color }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 600, whiteSpace: 'nowrap', color: st.color }}>
       <StatusIcon status={status} />
       {st.word}
     </span>
@@ -275,20 +278,13 @@ export function useRovingRadios(ids, selected, onSelect, { vertical } = {}) {
   return { setRef, onKeyDown };
 }
 
-const headerLabel = {
-  fontSize: 'var(--text-xs)',
-  fontWeight: 800,
-  letterSpacing: '.09em',
-  textTransform: 'uppercase',
-  color: 'var(--text-3)',
-};
-
 export default function NutritionChartCard({
   label,
   info,
   hint,
   value,
   unit,
+  // O número é tinta (v2): a cor do macro fica para as marcas do gráfico.
   valueColor = 'var(--text-1)',
   delta,
   ready = true,
@@ -340,26 +336,25 @@ export default function NutritionChartCard({
     <section
       ref={tabMode ? undefined : r.ref}
       data-testid={testId}
-      className={className}
+      className={`v2-evo-nutri-card ${className}`.trim()}
       style={{
-        background: 'var(--surface-glass)',
-        border: '1px solid var(--border-glass)',
-        borderRadius: 20,
-        padding: 16,
-        boxShadow: 'var(--shadow-card)',
         ...style,
         ...(tabMode || quiet ? null : r.style),
       }}
     >
       {/* React 19 junta estas regras no <head> uma vez só (href + precedence). */}
       <style href="nutrition-chart-motion" precedence="default">{KEYFRAMES}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 20 }}>
-        <h3 style={{ margin: 0, ...headerLabel }}>{label}</h3>
+      <div className="v2-evo-nutri-head">
+        <h3 className="v2-evo-nutri-h">{label}</h3>
         {info}
-        {hint && <span style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>{hint}</span>}
+        {hint && <span className="v2-evo-nutri-hint">{hint}</span>}
       </div>
+      {/* Sem número (sem dias que cheguem): só a frase, sem um «—» enorme. */}
+      {(value == null || value === '') && unit && (
+        <p data-testid={`${testId}-none`} className="v2-evo-nutri-none">{unit}</p>
+      )}
       {value != null && value !== '' && (
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 9, flexWrap: 'wrap', opacity: hidden ? 0 : 1, transition: fade }}>
+        <div className="v2-evo-nutri-value" style={{ opacity: hidden ? 0 : 1, transition: fade }}>
           <BigNumber
             key={`n${r.playKey}`}
             value={value}
@@ -370,7 +365,7 @@ export default function NutritionChartCard({
             zero={motion.active && !!r.armed}
           />
           {delta && (
-            <span data-testid="chart-delta" style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', fontWeight: 800 }}>
+            <span data-testid="chart-delta" className="v2-evo-nutri-delta">
               {delta}
             </span>
           )}
@@ -385,7 +380,7 @@ export default function NutritionChartCard({
       </div>
       {detail}
       {legend && (
-        <div data-testid={`${testId}-legend`} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', marginTop: 11 }}>
+        <div data-testid={`${testId}-legend`} className="v2-evo-nutri-legend">
           {legend}
         </div>
       )}

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import { ChevronLeft, ChevronRight, Check, ArrowDown, ArrowUp, Minus } from 'lucide-react';
-import GlassCard from '../shared/GlassCard';
-import VerdictLine from '../BI/VerdictLine';
 import { AnimatedBar, useBarsReveal } from '../BI/period/AnimatedBar';
 import { fmtNumber } from '../../utils/verdicts/shared';
+import { NUTRI_COLOR, inkMix } from './NutritionChartCard';
+import '../../styles/v2-evo-nutricao.css';
 
 /* Um dia de nutrição contra o objetivo DESSE dia (bug #51, 2026-10-02): «se
    quiser saber qual era o objetivo de calorias ou outro macro, no dia de
@@ -12,13 +12,8 @@ import { fmtNumber } from '../../utils/verdicts/shared';
    de dia em dia; o objetivo de cada dia vem do histórico
    (utils/goalHistory.js), não do perfil de hoje. */
 
-const COLOR = {
-  calories: 'var(--neon-kcal)',
-  protein: 'var(--neon-proteina)',
-  carbs: 'var(--neon-hidratos)',
-  fat: 'var(--neon-gordura)',
-  water: 'var(--neon-agua)',
-};
+/* As cores dos macros: os acentos dos temas (NUTRI_COLOR), não os neon da v1. */
+const COLOR = NUTRI_COLOR;
 
 const STATUS = {
   ok: { label: 'Dentro', Icon: Check, color: 'var(--ok)' },
@@ -47,7 +42,10 @@ export function dayTitle(dayISO, todayISO) {
    atingidos" — um dia em curso não se julga. Diz-se o que já vai, sem estado. */
 const IN_PROGRESS = { label: 'Até agora', Icon: null, color: 'var(--text-4)' };
 
-/* 2026-10-05: o veredicto ("Hoje, até agora…") passa a viver DENTRO do cartão,
+/* 2026-12-07 (v2): o cartão é uma secção plana (um painel, sem contorno), os números em Barlow
+   Condensed, os rótulos em frase, e o veredicto de hoje é a linha «Carol.» do v2 (o VerdictLine
+   da v1 ficava escondido pelo v2-evolucao.css, que esconde as frases de veredicto do corpo).
+   2026-10-05: o veredicto ("Hoje, até agora…") passa a viver DENTRO do cartão,
    por baixo do navegador de dias, como o PeriodSummary das outras vistas — antes
    ficava solto por cima do seletor Dia/Semana/Mês/Trimestre.
    As barras são AnimatedBar: crescem quando o separador assenta e o cartão está
@@ -64,27 +62,32 @@ export default function DayNutritionCard({
   const hits = rows.filter((r) => r.status === 'ok').length;
   const recorded = rows.some((r) => r.status !== 'sem_registo');
   return (
-    <GlassCard padding="14px 16px" data-testid="day-nutrition-card">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onPrev} aria-label="Dia anterior" className="tap-44 shrink-0 flex items-center justify-center" style={{ color: 'var(--text-2)' }}>
-          <ChevronLeft size={20} />
+    <section data-testid="day-nutrition-card" className="v2-evo-nutri-card v2-evo-nutri-day">
+      <div className="v2-evo-nutri-daynav">
+        <button type="button" onClick={onPrev} aria-label="Dia anterior" className="v2-evo-nutri-arrow">
+          <ChevronLeft size={20} aria-hidden="true" />
         </button>
         <div className="text-center min-w-0">
-          <p data-testid="day-nutrition-title" className="text-[15px] font-black" style={{ color: 'var(--text-1)' }}>{dayTitle(dayISO, todayISO)}</p>
-          <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+          <p data-testid="day-nutrition-title" className="v2-evo-nutri-daytitle">{dayTitle(dayISO, todayISO)}</p>
+          <p className="v2-evo-nutri-daysub">
             {isToday
               ? (recorded ? 'Ainda em curso, só conta quando acabar' : 'Ainda sem registos hoje')
               : (recorded ? `${hits} de ${rows.length} objetivos atingidos` : 'Sem registos neste dia')}
           </p>
         </div>
-        <button type="button" onClick={onNext} disabled={isToday} aria-label="Dia seguinte" className="tap-44 shrink-0 flex items-center justify-center disabled:opacity-30" style={{ color: 'var(--text-2)' }}>
-          <ChevronRight size={20} />
+        <button type="button" onClick={onNext} disabled={isToday} aria-label="Dia seguinte" className="v2-evo-nutri-arrow">
+          <ChevronRight size={20} aria-hidden="true" />
         </button>
       </div>
 
-      {verdict?.text && <VerdictLine text={verdict.text} tone={verdict.tone} style={{ marginTop: 12 }} />}
+      {verdict?.text && (
+        <div className="v2-say" data-testid="day-nutrition-say" data-tone={verdict.tone}>
+          <i aria-hidden="true" />
+          <p><span className="v2-who">Carol.</span> {verdict.text}</p>
+        </div>
+      )}
 
-      <ul ref={bars.ref} className="mt-3 space-y-3" aria-label="Objetivos do dia">
+      <ul ref={bars.ref} className="v2-evo-nutri-rows" aria-label="Objetivos do dia">
         {rows.filter((r) => waterOn || r.key !== 'water').map((r, i) => {
           // Em hoje, só o que já vai ("Até agora · 52%"); sem registo continua a dizê-lo.
           const s = isToday && r.status !== 'sem_registo' ? IN_PROGRESS : STATUS[r.status];
@@ -92,17 +95,17 @@ export default function DayNutritionCard({
           return (
             <li key={r.key} data-testid={`day-row-${r.key}`} data-status={r.status}>
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] font-extrabold uppercase" style={{ color: 'var(--text-3)', letterSpacing: 'var(--tracking-label)' }}>{r.label}</span>
-                <span className="text-[13px] font-black whitespace-nowrap" style={{ color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>
-                  {fmt(r.value)} <span className="text-[11px] font-bold" style={{ color: 'var(--text-4)' }}>/ {fmt(r.target)} {r.unit}</span>
+                <span className="v2-evo-nutri-rowl">{r.label}</span>
+                <span className="v2-evo-nutri-rowv">
+                  {fmt(r.value)} <small>/ {fmt(r.target)} {r.unit}</small>
                 </span>
               </div>
               <div className="flex items-center justify-end gap-2 mt-1.5">
                 {r.status !== 'sem_registo' && (
-                  <AnimatedBar testId="day-row-bar" pct={pct * 100} color={COLOR[r.key]} index={i} bars={bars} track="rgba(255,255,255,.08)" />
+                  <AnimatedBar testId="day-row-bar" pct={pct * 100} color={COLOR[r.key]} index={i} bars={bars} track={inkMix(10)} />
                 )}
                 {/* min-w em vez de largura fixa (2026-10-04): «Até agora · 25%» partia em duas linhas nos 92 px. */}
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold shrink-0 min-w-[92px] whitespace-nowrap justify-end" style={{ color: s.color }}>
+                <span className="v2-evo-nutri-rowst inline-flex items-center gap-1 shrink-0 min-w-[92px] justify-end" style={{ color: s.color }}>
                   {s.Icon && <s.Icon size={12} aria-hidden="true" />}
                   {s.label}{r.status !== 'sem_registo' && r.pct != null ? ` · ${r.pct}%` : ''}
                 </span>
@@ -113,16 +116,16 @@ export default function DayNutritionCard({
       </ul>
 
       {plan && (
-        <p data-testid="day-nutrition-plan" className="text-[11px] leading-[1.5] mt-3 pt-3" style={{ color: 'var(--text-3)', borderTop: '1px solid rgba(255,255,255,.09)' }}>
+        <p data-testid="day-nutrition-plan" className="v2-evo-nutri-small" style={{ marginTop: 4, paddingTop: 10, borderTop: '1px solid var(--border-faint)' }}>
           O plano da Carol sugeria ~{fmt(plan.kcal)} kcal
           {plan.protein != null && plan.carbs != null && plan.fat != null ? ` · proteína ${plan.protein} g · hidratos ${plan.carbs} g · gordura ${plan.fat} g` : ''}.
         </p>
       )}
       {estimated && (
-        <p data-testid="day-nutrition-estimated" className="text-[11px] leading-[1.5] mt-2" style={{ color: 'var(--text-4)' }}>
+        <p data-testid="day-nutrition-estimated" className="v2-evo-nutri-small" style={{ marginTop: 8 }}>
           Objetivos aproximados: antes de 3 de outubro a app não guardava a mudança dos objetivos, por isso estes são os mais próximos que se conhecem.
         </p>
       )}
-    </GlassCard>
+    </section>
   );
 }

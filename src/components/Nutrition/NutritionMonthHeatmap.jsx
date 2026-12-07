@@ -2,10 +2,10 @@ import React, { useCallback, useMemo } from 'react';
 import { GOAL_KEY, hasRecord } from '@formulas/nutritionPeriod.ts';
 import { addDaysISO } from '@formulas/calendarPeriod.ts';
 import NutritionChartCard, {
-  DetailRow, INCOMPLETE_READOUT, IncompleteMark, LegendItem, StatusIcon, StatusWord, ViewButton, enterStyle, swatch, usePeriodPick, useRovingRadios,
+  DetailRow, INCOMPLETE_READOUT, IncompleteMark, LegendItem, NUTRI_STATUS, StatusIcon, StatusWord, ViewButton, enterStyle, swatch, usePeriodPick, useRovingRadios,
 } from './NutritionChartCard';
 import { DeltaVsPrevious, countOf } from '../BI/period';
-import { DAY_STATUS_STYLE, NUTRIENT_META } from '../../utils/nutrition';
+import { NUTRIENT_META } from '../../utils/nutrition';
 import { dayLong, dayShort, fmtInt, isoParts, MONTHS_LONG, trainingText, WD_LETTER } from './nutritionText';
 
 /**
@@ -72,7 +72,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
     const cls = selCell.row?.status?.[metric];
     detail = (
       <DetailRow action={<ViewButton onClick={() => onViewDay?.(selCell.date)}>Ver dia</ViewButton>}>
-        <b style={{ color: 'var(--text-2)' }}>{dayShort(selCell.date, todayISO)}</b>
+        <b>{dayShort(selCell.date, todayISO)}</b>
         {selCell.state === 'incomplete'
           ? ` · ${INCOMPLETE_READOUT}`
           : selCell.value == null
@@ -84,9 +84,11 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
   }
 
   const cellBase = {
-    height: 44, borderRadius: 10, position: 'relative', display: 'flex', flexDirection: 'column',
+    height: 44, borderRadius: 'var(--v2-radius)', position: 'relative', display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 2, padding: 0, color: 'inherit',
   };
+  // O dia escolhido: um anel na tinta do tema (era a cor do macro, que no Claro se perdia).
+  const ring = (checked) => (checked ? { outline: '2px solid var(--text-1)', outlineOffset: 1 } : null);
 
   return (
     <NutritionChartCard
@@ -101,9 +103,8 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
           ? `No objetivo em ${sum.daysInGoal} de ${sum.nDays} dias com registo completo; os dias com registo parcial ficam de fora.`
           : null,
       }}
-      value={sum.nDays > 0 ? String(sum.daysInGoal) : '—'}
-      unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'sem dias fechados com registo'}
-      valueColor={sum.nDays > 0 ? meta.color : 'var(--text-4)'}
+      value={sum.nDays > 0 ? String(sum.daysInGoal) : null}
+      unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias fechados com registo'}
       delta={cmp ? (
         <DeltaVsPrevious
           current={cmp.curInPct}
@@ -121,7 +122,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
           <LegendItem swatch={<StatusIcon status="above" />}>Acima</LegendItem>
           <LegendItem swatch={<StatusIcon status="none" />}>Sem registo</LegendItem>
           {hasIncomplete && <LegendItem swatch={swatch.incomplete()}>Registo parcial (fora das médias)</LegendItem>}
-          <LegendItem swatch={swatch.dot()}>dia de treino</LegendItem>
+          <LegendItem swatch={swatch.dot()}>Dia de treino</LegendItem>
         </>
       )}
     >
@@ -129,7 +130,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
         <>
           <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: GAP, marginBottom: 6 }}>
             {WD_LETTER.map((l, i) => (
-              <span key={i} style={{ textAlign: 'center', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{l}</span>
+              <span key={i} className="v2-evo-nutri-wd" style={{ textAlign: 'center' }}>{l}</span>
             ))}
           </div>
           <div
@@ -152,10 +153,11 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                     data-state="today"
                     aria-label={`hoje, ${dayLong(c.date, todayISO)}, em curso, ver o dia`}
                     onClick={() => onViewDay?.(c.date)}
+                    className="v2-evo-nutri-cell"
                     style={{ ...cellBase, background: 'transparent', border: '1px dashed var(--text-4)', ...anim }}
                   >
-                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 800, color: 'var(--text-1)' }}>{day}</span>
-                    <span style={{ fontSize: 'var(--text-xs)', lineHeight: 1, color: 'var(--text-4)' }}>hoje</span>
+                    <span className="v2-evo-nutri-celln" style={{ color: 'var(--text-1)' }}>{day}</span>
+                    <span style={{ fontSize: 12, lineHeight: 1, color: 'var(--text-4)' }}>hoje</span>
                   </button>
                 );
               }
@@ -174,17 +176,17 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                     data-state="incomplete"
                     aria-label={`${dayLong(c.date, todayISO)}: registo parcial, fora das médias`}
                     onClick={() => setPicked(c.date)}
+                    className="v2-evo-nutri-cell"
                     style={{
                       ...cellBase,
                       background: 'transparent',
                       border: '1px dashed var(--text-4)',
-                      outline: checked ? `2px solid ${meta.color}` : undefined,
-                      outlineOffset: checked ? 1 : undefined,
+                      ...ring(checked),
                       transition: motion.active ? CELL_TRANSITION : undefined,
                       ...anim,
                     }}
                   >
-                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 800, color: 'var(--text-4)' }}>{day}</span>
+                    <span className="v2-evo-nutri-celln" style={{ color: 'var(--text-4)' }}>{day}</span>
                     <IncompleteMark />
                   </button>
                 );
@@ -199,11 +201,11 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                     data-state={c.state}
                     style={{ ...cellBase, border: '1px solid var(--border-faint)', opacity: 0.4, ...anim }}
                   >
-                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 800, color: 'var(--text-4)' }}>{day}</span>
+                    <span className="v2-evo-nutri-celln" style={{ color: 'var(--text-4)' }}>{day}</span>
                   </span>
                 );
               }
-              const st = DAY_STATUS_STYLE[c.status] || DAY_STATUS_STYLE.none;
+              const st = NUTRI_STATUS[c.status] || NUTRI_STATUS.none;
               const checked = c.date === sel;
               const trained = !!c.training;
               return (
@@ -219,12 +221,12 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                   data-status={c.status}
                   aria-label={`${dayLong(c.date, todayISO)}: ${st.long}${trained ? ', treino' : ''}`}
                   onClick={() => setPicked(c.date)}
+                  className="v2-evo-nutri-cell"
                   style={{
                     ...cellBase,
                     background: st.bg,
                     border: c.status === 'none' ? `1px dashed ${st.bd}` : `1px solid ${st.bd}`,
-                    outline: checked ? `2px solid ${meta.color}` : undefined,
-                    outlineOffset: checked ? 1 : undefined,
+                    ...ring(checked),
                     transition: motion.active ? CELL_TRANSITION : undefined,
                     ...anim,
                   }}
@@ -232,7 +234,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
                   {trained && (
                     <span aria-hidden="true" style={{ position: 'absolute', top: 5, right: 5, width: 4, height: 4, borderRadius: 99, background: 'var(--text-3)' }} />
                   )}
-                  <span style={{ fontSize: 'var(--text-xs)', fontWeight: 800, color: c.status === 'none' ? 'var(--text-4)' : 'var(--text-1)' }}>{day}</span>
+                  <span className="v2-evo-nutri-celln" style={{ color: c.status === 'none' ? 'var(--text-4)' : 'var(--text-1)' }}>{day}</span>
                   <StatusIcon status={c.status} />
                 </button>
               );

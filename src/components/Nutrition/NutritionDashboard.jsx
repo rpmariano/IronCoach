@@ -10,7 +10,8 @@ import { BarsEnteredContext } from '../BI/period/AnimatedBar';
 import { GOAL_KEY, micronutrientAverages } from '@formulas/nutritionPeriod.ts';
 import { mondayOf } from '@formulas/calendarPeriod.ts';
 import DayNutritionCard, { dayTitle } from './DayNutritionCard';
-import { NutritionEnteredContext, useNutritionEntered } from './NutritionChartCard';
+import { NutritionEnteredContext, macroColor, useNutritionEntered } from './NutritionChartCard';
+import '../../styles/v2-evo-nutricao.css';
 import NutritionWeekChart from './NutritionWeekChart';
 import NutritionMonthHeatmap from './NutritionMonthHeatmap';
 import NutritionQuarterCharts from './NutritionQuarterCharts';
@@ -56,7 +57,7 @@ export function summaryRowsOf(view, { aComecar = false } = {}) {
     const meta = NUTRIENT_META[key];
     const s = view.summary.byKey[key];
     const goalVal = s.goal ?? Number(view.goalsToday?.[GOAL_KEY[key]]);
-    const base = { key, label: meta.label, goal: goalVal > 0 ? `${fmtInt(goalVal)} ${meta.unit}` : undefined, color: meta.color };
+    const base = { key, label: meta.label, goal: goalVal > 0 ? `${fmtInt(goalVal)} ${meta.unit}` : undefined, color: macroColor(key) };
     if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias fechados' };
     if (s.nDays === 0) return { ...base, value: null, missingText: view.period.isCurrent ? 'ainda sem registos' : 'sem registos' };
     // Só a água tem este mínimo: diz de que dias fala ("2 dias com água — poucos para média").
@@ -271,7 +272,7 @@ export default function NutritionDashboard() {
   if (isDay && dayView) {
     return (
       <EnteredProviders entered={entered}>
-        <div className="space-y-4 fade-in pb-20">
+        <div className="v2-evo-nutri space-y-3 fade-in pb-20">
           {header}
           {/* O veredicto vive dentro do cartão, por baixo do navegador de dias,
               como nas outras vistas (2026-10-05) — antes ficava por cima do seletor. */}
@@ -305,7 +306,7 @@ export default function NutritionDashboard() {
      linhas a "—" e gráficos vazios (ponto 7 do redesenho). */
   if (!v || (!v.hasAnyMeals && !(waterLogs || []).length)) {
     return (
-      <div className="space-y-4 fade-in pb-20">
+      <div className="v2-evo-nutri space-y-3 fade-in pb-20">
         {header}
         <EmptyModuleState
           tone="nutrition"
@@ -335,7 +336,7 @@ export default function NutritionDashboard() {
     const kcalToday = v.todayRow?.hasMeals ? v.todayRow.values.calories : null;
     return (
       <EnteredProviders entered={entered}>
-        <div className="space-y-4 fade-in pb-20">
+        <div className="v2-evo-nutri space-y-3 fade-in pb-20">
           {header}
           <PeriodSummary navigator={nav} rows={rows} days={0} module="nutricao" />
           <EarlyPeriodState
@@ -385,7 +386,7 @@ export default function NutritionDashboard() {
 
   return (
     <EnteredProviders entered={entered}>
-      <div className="space-y-4 fade-in pb-20">
+      <div className="v2-evo-nutri space-y-3 fade-in pb-20">
         {header}
         <PeriodSummary
           navigator={nav}
