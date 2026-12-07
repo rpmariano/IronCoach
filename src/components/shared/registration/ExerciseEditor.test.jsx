@@ -15,6 +15,12 @@ function Harness({ initial = [], lockerRows = [] }) {
 }
 const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: `Abrir ${nome}` }));
 const state = () => JSON.parse(screen.getByTestId('state').textContent);
+// O editor é só v2: os campos opcionais vazios fecham-se num «Detalhes»; o resto vive no ⋯.
+const detalhes = () => fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
+const menu = (nome, item) => {
+  fireEvent.click(screen.getByRole('button', { name: `Mais opções, ${nome}` }));
+  fireEvent.click(screen.getByRole('button', { name: item }));
+};
 
 const LOCKER = [{ id: 'l1', name: 'Leg Press', name_key: 'leg press', category: 'Pernas Inferiores', block_type: 'forca', last_weight: 100, last_reps: 10 },
   { id: 'l2', name: 'Remo', name_key: 'remo', category: 'Cardio', block_type: 'cardio', cardio_fields: ['duration', 'distance'] }];
@@ -104,6 +110,7 @@ describe('ExerciseEditor', () => {
     try {
       render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
       abrir('Prensa');
+      detalhes();
       fireEvent.focus(screen.getByLabelText('Objetivo, Prensa'));
       vi.advanceTimersByTime(400);
       expect(rolar).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
@@ -120,12 +127,12 @@ describe('ExerciseEditor', () => {
     expect(objetivo.tagName).toBe('TEXTAREA');
     expect(screen.getByText('Objetivo (opcional)')).toBeTruthy();
     expect(screen.getByLabelText(/^Afinação da máquina, Prensa/).tagName).toBe('TEXTAREA');
-    expect(objetivo.className).toMatch(/rounded-xl/);
   });
 
   it('nome, objetivo, reps e kg', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
     abrir('Prensa');
+    detalhes();
     fireEvent.change(screen.getByLabelText('Objetivo, Prensa'), { target: { value: 'descida em 3 s' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '85' } });
@@ -145,7 +152,7 @@ describe('ExerciseEditor', () => {
   it('trocar para cardio mostra os campos do exercício e "+ voltas"', () => {
     render(<Harness initial={[newExercise({ name: 'Remo', type: 'forca', sets: [newSet()] })]} />);
     abrir('Remo');
-    fireEvent.click(screen.getByRole('button', { name: 'Cardio' }));
+    menu('Remo', 'Mudar para cardio');
     expect(screen.getByLabelText('Tempo (min), Remo')).toBeTruthy();
     expect(screen.getByLabelText('Distância (m), Remo')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '+ voltas' }));
@@ -157,7 +164,7 @@ describe('ExerciseEditor', () => {
     abrir('Prensa');
     fireEvent.click(screen.getByLabelText(/^Remover série 2 /));
     expect(state()[0].sets).toHaveLength(1);
-    fireEvent.click(screen.getByLabelText(/^Remover exercício/));
+    menu('Prensa', 'Eliminar Prensa');
     expect(state()).toHaveLength(0);
   });
 
@@ -265,13 +272,12 @@ describe('ExerciseEditor — isométricos em segundos (#118)', () => {
   it('o hollow vem em «Segundos» (5 em 5); pode trocar para reps', () => {
     render(<Harness initial={[newExercise({ name: 'Hollow hold', sets: [newSet()] })]} />);
     abrir('Hollow hold');
-    expect(screen.getByRole('button', { name: 'Segundos' })).toHaveAttribute('aria-pressed', 'true');
     const campo = screen.getByLabelText('Segundos da série 1, Hollow hold');
     fireEvent.change(campo, { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mais 5 segundos da série 1, Hollow hold' }));
     expect(state()[0].sets[0].reps).toBe('35');
     expect(screen.getByText(/1 série × 35 s/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reps' }));
+    menu('Hollow hold', 'Contar em repetições');
     expect(state()[0].repUnit).toBe('reps');
     expect(screen.getByLabelText('Repetições da série 1, Hollow hold')).toBeTruthy();
   });
@@ -279,8 +285,8 @@ describe('ExerciseEditor — isométricos em segundos (#118)', () => {
   it('um exercício de força normal vem em reps, e pode passar a segundos', () => {
     render(<Harness initial={[newExercise({ name: 'Supino', sets: [newSet()] })]} />);
     abrir('Supino');
-    expect(screen.getByRole('button', { name: 'Reps' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Segundos' }));
+    expect(screen.getByLabelText('Repetições da série 1, Supino')).toBeTruthy();
+    menu('Supino', 'Contar em segundos');
     expect(state()[0].repUnit).toBe('s');
     expect(screen.getByLabelText('Segundos da série 1, Supino')).toBeTruthy();
   });

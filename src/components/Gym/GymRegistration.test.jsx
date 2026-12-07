@@ -132,6 +132,8 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Extensões de pernas' } });
+    // O editor é só v2: o objetivo vazio vive em «Detalhes».
+    fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
     fireEvent.change(screen.getByLabelText(/^Objetivo/), { target: { value: 'chegar às 12' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
@@ -1083,7 +1085,9 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     // Os exercícios vêm colapsados (#91): abre-se o da Extensões de pernas.
     fireEvent.click(screen.getByRole('button', { name: /^Abrir Extensões de pernas$/ }));
     // "Marcar todas" confirma o exercício inteiro tal e qual.
-    fireEvent.click(screen.getByRole('button', { name: /Marcar todas as séries de Extensões de pernas/ }));
+    // No v2 está no ⋯ do exercício aberto.
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Extensões de pernas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar todas as séries como feitas' }));
     // As três séries ficam feitas (linhas verdes) com o alvo e o kg da última vez.
     const feitas = screen.getAllByTestId('serie-feita');
     expect(feitas).toHaveLength(3);

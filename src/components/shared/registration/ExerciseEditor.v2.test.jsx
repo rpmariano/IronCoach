@@ -121,14 +121,15 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(within(block('Gémeos na máquina')).getByTestId('exercicio-resumo')).toHaveTextContent('3 séries × 12 reps × 70 kg · 2/3 feitas');
   });
 
-  it('no v1, o cabeçalho de sempre (Força/Cardio, o caixote, «Contar em»)', () => {
+  it('o editor já não tem ramo v1: mesmo com a chave desligada, o cabeçalho é o do v2 (o ⋯)', () => {
     act(() => setDesignV2(false));
     render(<Harness />);
     open('Gémeos na máquina');
     const b = block('Gémeos na máquina');
-    expect(within(b).getByRole('button', { name: 'Força' })).toBeInTheDocument();
-    expect(within(b).getByRole('button', { name: 'Remover exercício Gémeos na máquina' })).toBeInTheDocument();
-    expect(within(b).getByTestId('rep-unit-toggle')).toBeInTheDocument();
-    expect(within(b).queryByRole('button', { name: /Mais opções/ })).toBeNull();
+    expect(within(b).queryByRole('button', { name: 'Força' })).toBeNull();
+    expect(within(b).queryByRole('button', { name: /Remover exercício/ })).toBeNull();
+    expect(within(b).queryByTestId('rep-unit-toggle')).toBeNull();
+    expect(within(b).getByRole('button', { name: /Mais opções/ })).toBeInTheDocument();
+    expect(b).toHaveClass('v2-exed-ex');
   });
 });

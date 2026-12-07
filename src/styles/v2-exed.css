@@ -48,6 +48,11 @@ html.design-v2 .v2-exed .v2-exed-choice[aria-pressed="false"] {
   border-color: var(--v2-ctl-bd) !important;
   color: var(--v2-ink2) !important;
 }
+html.design-v2 .v2-exed .v2-exed-choice[aria-pressed="true"] {
+  border-color: var(--tint-gym-bd);
+  background: var(--tint-gym-bg);
+  color: var(--v2-ink);
+}
 
 /* #126: o ⋯ do exercício aberto e o que ele mostra (uma lista de botões por baixo do cabeçalho). */
 html.design-v2 .v2-exed .v2-exed-more {

@@ -60,6 +60,16 @@
 .v2-arm-lib[aria-expanded="true"] { border: 2px solid var(--gym); }
 .v2-arm-lib:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
+/* «Adicionar exercício», ao lado: o botão cheio do ginásio. */
+.v2-arm-add {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  background: var(--gym); color: var(--gym-ink); border-radius: var(--v2-radius);
+  font: 700 14px/1.2 var(--v2-font);
+}
+.v2-arm-add:hover { background: color-mix(in srgb, var(--gym) 88%, var(--v2-ink)); }
+.v2-arm-add:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
 /* ── A biblioteca no editor de exercícios (v2-exed.css: painel → degrau --v2-raise → campo) ── */
 .v2-arm-pick {
   margin-bottom: 12px; padding: 12px;
