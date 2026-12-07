@@ -8,13 +8,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 vi.mock('../../utils/bodyGoal', () => ({ bodyGoalMoment: () => null }));
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), compress: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => ({ update: () => ({ eq: () => Promise.resolve({ error: null }) }) }) },
   invokeEdgeFunctionWithTimeout: (...args) => mocks.invoke(...args),
 }));
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  compressImage: (...args) => mocks.compress(...args),
 }));
 
 const { useAppStore } = await import('../../store');
@@ -30,6 +30,8 @@ const sectionTitles = () => [...document.querySelectorAll('h3')].map((h) => h.te
 beforeEach(() => {
   window.localStorage.clear();
   mocks.invoke.mockReset();
+  mocks.compress.mockReset();
+  mocks.compress.mockImplementation(() => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }));
   useAppStore.setState({ profile: { id: 'user-1' }, bodyAssessments: [] });
 });
 
@@ -89,5 +91,16 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
     expect(screen.getByLabelText('Peso (kg)')).toHaveClass('v2-num');
     expect(document.querySelectorAll('.v2-bodyreg-sec')).toHaveLength(4);
+  });
+});
+
+describe('Corpo v2 — um print que não abre', () => {
+  it('mostra um erro na primeira fase, em vez de ficar calado', async () => {
+    mocks.compress.mockRejectedValueOnce(new Error('heic'));
+    render(<BodyRegistration onClose={() => {}} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'p.heic', { type: 'image/heic' })] } });
+    expect(await screen.findByText('Não consegui abrir esta imagem. Tenta outra.')).toBeInTheDocument();
+    expect(screen.getByTestId('body-reg-shot')).toBeInTheDocument();
   });
 });

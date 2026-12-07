@@ -7,13 +7,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
    em secções planas e sem números. */
 
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), compress: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => ({}) },
   invokeEdgeFunctionWithTimeout: (...args) => mocks.invoke(...args),
 }));
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  compressImage: (...args) => mocks.compress(...args),
 }));
 
 const { useAppStore } = await import('../../store');
@@ -29,6 +29,8 @@ const titles = () => [...document.querySelectorAll('h3')].map((h) => h.textConte
 beforeEach(() => {
   window.localStorage.clear();
   mocks.invoke.mockReset();
+  mocks.compress.mockReset();
+  mocks.compress.mockImplementation(() => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }));
   useAppStore.setState({ profile: { id: 'user-1' }, session: null, meals: [], coachPlans: [], coachPlanItems: [] });
 });
 
@@ -128,5 +130,33 @@ describe('Refeição v2 — só tokens', () => {
     const html = container.innerHTML;
     expect(html).not.toMatch(/bg-white|text-white|border-white|text-slate|text-zinc|bg-black/);
     await waitFor(() => expect(screen.getByText('O que comeste')).toBeInTheDocument());
+  });
+});
+
+describe('Refeição v2 — respostas na primeira fase', () => {
+  it('uma foto que não abre (HEIC, por exemplo) mostra um erro, em vez de ficar calada', async () => {
+    mocks.compress.mockRejectedValueOnce(new Error('heic'));
+    render(<MealRegistration onClose={() => {}} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'p.heic', { type: 'image/heic' })] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui abrir esta foto. Tenta outra.');
+    expect(screen.getByTestId('meal-reg-shot')).toBeInTheDocument();
+  });
+
+  it('«Comi outra coisa» na sugestão do plano abre o formulário, sem nada por gravar', () => {
+    const d = new Date();
+    const DAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    useAppStore.setState({
+      coachPlans: [{ id: 'p1', status: 'aceite' }],
+      coachPlanItems: [{ id: 'd1', plan_id: 'p1', planned_date: DAY, kind: 'descanso', status: 'pendente', created_at: '2026-10-18T10:00:00Z',
+        meal_macros: { kcal: 2200, items: [{ tipo: 'almoco', texto: '150 g de frango, arroz e salada' }] } }],
+    });
+    render(<MealRegistration onClose={() => {}} />);
+    expect(screen.queryByText('Que refeição')).toBeNull();
+    const region = screen.getByRole('region', { name: 'Refeição do plano' });
+    fireEvent.click(within(region).getByRole('button', { name: 'Comi outra coisa' }));
+    expect(screen.getByText('Que refeição')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/).value).toBe('');
+    expect(useAppStore.getState().navGuard).toBeNull();
   });
 });

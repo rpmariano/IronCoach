@@ -6,6 +6,7 @@ import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { useAppStore, sliceReady } from '../../store';
 import { chartGrid, chartTooltip, chartAccent, chartAccentHex } from '../../utils/chartTheme';
+import { useUiTheme } from '../../utils/uiTheme';
 
 /* Ponto 6 do redesenho:
    - A legenda do Chart.js (desenhada na tela) e os ticks com callback
@@ -80,6 +81,8 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
   const firstLean = lean.length ? Number(lean[0]) : 0;
   const leanDelta = lean.length >= 2 ? lastLean - firstLean : null;
 
+  // As cores saem do tema: ao trocar de tema, o gráfico refaz-se.
+  const uiTheme = useUiTheme();
   const chartData = useMemo(() => ({
     // Pontos {x: dia, y} — o eixo x não escreve nada (as datas estão no tooltip).
     datasets: [
@@ -108,7 +111,7 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
         tension: 0.2,
       }
     ]
-  }), [dates, lean, fat]);
+  }), [dates, lean, fat, uiTheme]);
 
   const options = useMemo(() => ({
     responsive: true,
@@ -145,7 +148,7 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
       }
     },
     interaction: { mode: 'nearest', axis: 'x', intersect: false }
-  }), [dates, start, end]);
+  }), [dates, start, end, uiTheme]);
 
   return (
     <ChartFrame

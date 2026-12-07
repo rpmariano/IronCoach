@@ -399,6 +399,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       setErrorMsg(`Máximo de ${MAX_PHOTOS} fotos.`);
       return;
     }
+    let failed = 0;
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
@@ -408,9 +409,12 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
         setIsFormDirty(true);
       } catch (err) {
+        failed += 1;
         console.warn('Falha a processar imagem', err);
       }
     }
+    // Uma imagem que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
+    if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas imagens. Tenta outras.' : 'Não consegui abrir esta imagem. Tenta outra.');
   };
 
   const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); setIsFormDirty(true); };

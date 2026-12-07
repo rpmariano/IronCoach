@@ -12,6 +12,7 @@ import { useAppStore, sliceReady } from '../../store';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { classifyAcwrZone, ACWR_DANGER, ACWR_SAFE_MAX, ACWR_UNDER_TRAINING } from '@formulas/acwr.ts';
 import { chartGrid, chartInk, chartTooltip, chartAccent } from '../../utils/chartTheme';
+import { useUiTheme } from '../../utils/uiTheme';
 
 /* Ponto 6 do redesenho: as etiquetas saíram da tela. Os eixos deixaram de
    ter ticks de texto (`ticks.display: false`) — o rácio atual é o número
@@ -139,6 +140,8 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
   const hasBands = useMemo(() => weeklyData.some((d) => d.ratio !== null && d.ratio !== undefined), [weeklyData]);
   const inProgressIdx = weeklyData.findIndex((d) => d.inProgress);
 
+  // As cores saem do tema: ao trocar de tema, o gráfico refaz-se.
+  const uiTheme = useUiTheme();
   const data = useMemo(() => ({
     labels: weeklyData.map(d => d.weekLabel),
     datasets: [
@@ -170,7 +173,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         order: 2
       }
     ]
-  }), [weeklyData, loads, inProgressIdx]);
+  }), [weeklyData, loads, inProgressIdx, uiTheme]);
 
   // Nenhum eixo mostra texto: `ticks.display: false` nos três. A escala
   // continua a existir (as bandas e a linha precisam dela), só não escreve.
@@ -226,7 +229,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         border: { display: false },
       }
     }
-  }), [reduced, n, hasBands, weeklyData]);
+  }), [reduced, n, hasBands, weeklyData, uiTheme]);
 
   // O estado é sempre o do rácio de cima (o do KPI, ou o da última semana
   // fechada no uso antigo) — a variação entre semanas saiu: não era o ACWR.

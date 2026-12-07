@@ -8,6 +8,7 @@ import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { barGrowAnimation } from '../../utils/introAnimations';
 import useReducedMotion from '../../utils/useReducedMotion';
 import { chartGrid, chartInk, chartTooltip, chartAccent } from '../../utils/chartTheme';
+import { useUiTheme } from '../../utils/uiTheme';
 
 /* Ponto 6 do redesenho:
    - O "Média 4s" era escrito com `ctx.fillText` em cima da tela. A linha
@@ -112,6 +113,8 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
     [weeklyData],
   );
 
+  // As cores saem do tema: ao trocar de tema, o gráfico refaz-se.
+  const uiTheme = useUiTheme();
   const data = useMemo(() => {
     /* 2026-10-05: as semanas fechadas têm todas a mesma tinta — o degradê "as
        antigas mais apagadas" fazia parecer que as semanas de um trimestre
@@ -134,7 +137,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
         },
       ],
     };
-  }, [weeklyData, values]);
+  }, [weeklyData, values, uiTheme]);
 
   const n = weeklyData.length;
   const options = useMemo(() => ({
@@ -171,7 +174,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
         border: { display: false },
       }
     }
-  }), [reduced, n, avg4w, weeklyData]);
+  }), [reduced, n, avg4w, weeklyData, uiTheme]);
 
   const delta = weekDelta
     ? {

@@ -224,7 +224,7 @@ describe('R4 — Ritmo médio só com corridas com distância e tempo, e diz "N 
       ],
     });
     const l = linha('Ritmo médio');
-    expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00/km');
+    expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00 /km');
     expect(l).toHaveTextContent('1 de 2 com tempo');
   });
 
@@ -236,7 +236,7 @@ describe('R4 — Ritmo médio só com corridas com distância e tempo, e diz "N 
       ],
     });
     const l = linha('Ritmo médio');
-    expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00/km');
+    expect(within(l).getByTestId('row-value')).toHaveTextContent('5:00 /km');
     expect(l).toHaveTextContent('1 de 2 com tempo');
   });
 
@@ -245,6 +245,14 @@ describe('R4 — Ritmo médio só com corridas com distância e tempo, e diz "N 
     expect(linha('Ritmo médio')).not.toHaveTextContent('com tempo');
     // R3: toda a média diz o denominador, mesmo quando são todas.
     expect(linha('Ritmo médio')).toHaveTextContent('em 2 corridas');
+  });
+
+  it('os dias com corrida vão no texto da linha das corridas, sem segunda coluna nem cabeçalho dela', () => {
+    monta({ runs: [corrida({ id: 'a' }), corrida({ id: 'b', date: '2026-09-20' })] });
+    const l = linha('Corridas');
+    expect(within(l).getByTestId('row-value')).toHaveTextContent(/^2$/);
+    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^em 2 de \d+ dias$/);
+    expect(screen.getByTestId('summary-columns')).not.toHaveTextContent('Dias com corrida');
   });
 
   it('nenhuma com tempo: sem número, e diz o que falta', () => {
