@@ -78,7 +78,7 @@ function rowAria(r, countLabel) {
   const bits = [main];
   const st = statusTextOf(r);
   if (st) bits.push(st);
-  if (r.count) bits.push(`${countLabel.toLowerCase()}: ${r.count}`);
+  if (r.count) bits.push(`${countLabel?.toLowerCase() ?? 'dias'}: ${r.count}`);
   return `${r.label}: ${bits.join(', ')}`;
 }
 

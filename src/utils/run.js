@@ -249,9 +249,12 @@ export function formatPace(secondsPerKm) {
   return sharedFormatPaceMinKm(secondsPerKm);
 }
 
-/** O ritmo com a unidade, como no resto da app: "5:15 /km" (com espaço). */
+/** O ritmo com a unidade, como no resto da app: "5:15 /km" (com espaço).
+ *  Sem ritmo válido (vazio, zero, negativo, infinito) devolve "—", nunca " /km". */
 export function formatPaceKm(secondsPerKm) {
-  return `${formatPace(secondsPerKm)} /km`;
+  const n = Number(secondsPerKm);
+  if (secondsPerKm == null || !Number.isFinite(n) || n <= 0) return '—';
+  return `${formatPace(n)} /km`;
 }
 
 /** "3h20", "3h", "45min" — a duração curta das tabelas de nível. */
