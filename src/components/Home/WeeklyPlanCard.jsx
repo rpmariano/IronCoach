@@ -223,7 +223,7 @@ function MacroRing({ grams, share, color, label }) {
     <div className="wpc-macro-ring">
       <div className="wpc-macro-ring-svg-wrap">
         <svg width="68" height="68" viewBox="0 0 74 74">
-          <circle cx="37" cy="37" r={R} fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="5" />
+          <circle cx="37" cy="37" r={R} fill="none" stroke="var(--v2-rule)" strokeWidth="5" />
           <circle cx="37" cy="37" r={R} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"
             strokeDasharray={C} strokeDashoffset={C * (1 - share)} transform="rotate(-90 37 37)" />
         </svg>
@@ -615,11 +615,7 @@ export function buildPlanDays(items, from = todayISO(), horizon = PLAN_HORIZON_D
   return days;
 }
 
-/* O cartão "Plano de N dias" do Início (o export por omissão deste ficheiro)
-   saiu a 2026-10-05: já ninguém o importava — o Início usa o DayPlanCard e o
-   ecrã do plano o PlanoScreen — e era o último sítio com um "Adaptar Plano"
-   fora da convenção dos botões da Carol. O PlanProposalCard (a proposta em
-   carrossel, com os CarouselDots) saiu a 2026-12-07 (lote 3): nenhum ecrã o
-   montava, a proposta abre na PlanProposalBottomSheet. Ficam as peças que os
-   outros usam (PlanDayCard, a folha da proposta; buildPlanDays,
-   computeAcceptedWindow…). */
+/* Deste ficheiro ficam só as peças que os outros usam: o PlanDayCard (a folha
+   da proposta, PlanProposalBottomSheet) e as funções do plano (buildPlanDays,
+   computeAcceptedWindow, planTrainingEnd…). Os cartões do Início antigo
+   saíram (o último a 2026-12-07, lote 3). */
