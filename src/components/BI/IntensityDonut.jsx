@@ -4,6 +4,7 @@ import { Doughnut } from 'react-chartjs-2';
 import ChartJS from '../../lib/chartSetup';
 import MetricInfo from './MetricInfo';
 import ChartFrame from './ChartFrame';
+import { chartTooltip, chartAccentHex } from '../../utils/chartTheme';
 import { useAppStore, sliceReady } from '../../store';
 
 /* Ponto 6 do redesenho. Duas mudanças:
@@ -22,7 +23,8 @@ import { useAppStore, sliceReady } from '../../store';
 
 // A cor da corrida: --run na v1, o ouro velho no v2 (utils/designV2.js).
 const runSoft = () => `rgba(${runRgb()}, 0.4)`;
-const WARN = '#fb7c4d';          // --warn
+// O coral do aviso, lido do tema (era #fb7c4d fixo).
+const warnHex = () => chartAccentHex('--warn');
 
 /* 2026-10-04 (fase 5): `hint` diz de que período é e sobre quantas corridas
    ("4 de 6 corridas com zonas · neste mês"): a distribuição soma os minutos
@@ -32,7 +34,7 @@ export default function IntensityDonut({ distribution = {}, targetLowPct, hint, 
   const target = targetLowPct ?? distribution.targetLowPct ?? 80;
   const targetHigh = 100 - target;
   const overTarget = highIntensityPct > targetHigh;
-  const highColor = overTarget ? WARN : runSoft();
+  const highColor = overTarget ? warnHex() : runSoft();
 
   const data = useMemo(() => ({
     labels: ['Z1-Z2', 'Z3+'],
@@ -57,11 +59,7 @@ export default function IntensityDonut({ distribution = {}, targetLowPct, hint, 
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 10,
         callbacks: {
           label: (context) => ` ${context.label}: ${context.raw}%`
@@ -85,7 +83,7 @@ export default function IntensityDonut({ distribution = {}, targetLowPct, hint, 
       info={<MetricInfo text="Regra 80/20. Cerca de 80% do tempo de treino deve ser feito em intensidades baixas (Zonas 1 e 2) para maximizar as adaptações aeróbicas sem acumular fadiga. Só 20% deve ser intenso." />}
       value={lowIntensityPct}
       unit="% em Z1-Z2"
-      valueColor={overTarget ? 'var(--warn)' : 'var(--text-1)'}
+      valueColor={overTarget ? 'var(--warn)' : 'var(--v2-ink)'}
       delta={{ text: `alvo ${target}%`, tone: overTarget ? 'warn' : 'ok' }}
       legend={[
         { label: 'Z1-Z2 (fácil)', color: runHex() },

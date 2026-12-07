@@ -42,26 +42,27 @@ describe('PillarSummaryCard', () => {
     expect(d.querySelector('[aria-hidden="true"]')).toHaveTextContent('= igual a x');
   });
 
-  it('subtítulo em várias linhas: uma <p> por frase, sem vazias', () => {
+  it('subtítulo em várias linhas: uma linha por frase, sem vazias', () => {
     render(<PillarSummaryCard {...base} subtitle={['2 corridas esta semana', '', null, 'ACWR no fim dessa semana']} />);
     const card = screen.getByRole('button');
     const linhas = within(card).getAllByText(/corridas|ACWR no fim/);
     expect(linhas).toHaveLength(2);
-    expect(card.querySelectorAll('p')).toHaveLength(2);
+    expect(card.querySelectorAll('.v2-geral-card-sub')).toHaveLength(2);
   });
 
   it('subtítulo em texto simples e sem subtítulo', () => {
     const { rerender } = render(<PillarSummaryCard {...base} subtitle="Sem corridas esta semana" />);
     expect(screen.getByText('Sem corridas esta semana')).toBeInTheDocument();
     rerender(<PillarSummaryCard {...base} />);
-    expect(screen.getByRole('button').querySelectorAll('p')).toHaveLength(0);
+    expect(screen.getByRole('button').querySelectorAll('.v2-geral-card-sub')).toHaveLength(0);
   });
 
   it('o alvo de toque tem pelo menos 44 px e o clique chama onClick', () => {
     let clicks = 0;
     render(<PillarSummaryCard {...base} onClick={() => { clicks++; }} />);
     const b = screen.getByRole('button');
-    expect(b.className).toMatch(/min-h-\[44px\]/);
+    // O alvo de 44 px vem do v2-geral.css (.v2-geral-card { min-height: 44px }).
+    expect(b).toHaveClass('v2-geral-card');
     b.click();
     expect(clicks).toBe(1);
   });

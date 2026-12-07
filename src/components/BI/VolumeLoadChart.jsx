@@ -7,7 +7,7 @@ import ChartFrame from './ChartFrame';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { barGrowAnimation } from '../../utils/introAnimations';
 import useReducedMotion from '../../utils/useReducedMotion';
-import { chartGrid, chartInk } from '../../utils/chartTheme';
+import { chartGrid, chartInk, chartTooltip, chartAccent } from '../../utils/chartTheme';
 
 /* Ponto 6 do redesenho:
    - O "Média 4s" era escrito com `ctx.fillText` em cima da tela. A linha
@@ -19,7 +19,8 @@ import { chartGrid, chartInk } from '../../utils/chartTheme';
      ginásio, com as semanas antigas mais apagadas (tintas da cor do
      módulo, como no mock "Dashboard · Ginásio"). */
 
-const GYM_RGB = '158, 195, 210';   // --gym #9ec3d2
+// A cor do ginásio, lida do tema (--gym) na hora de desenhar.
+const gym = (alpha) => chartAccent('--gym', alpha);
 
 /* 2026-10-04: a linha da média de 4 semanas é um plugin CONSTANTE que lê o
    valor das opções na hora de desenhar (`options.plugins.avgLine.value`). O
@@ -44,7 +45,7 @@ const AVG_LINE_PLUGIN = {
     ctx.moveTo(chartArea.left, yPos);
     ctx.lineTo(chartArea.right, yPos);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+    ctx.strokeStyle = chartInk(0.45);
     ctx.setLineDash([5, 5]);
     ctx.stroke();
     ctx.restore();
@@ -124,9 +125,9 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
           label: 'Volume-carga',
           data: values,
           backgroundColor: weeklyData.map((d) => (open(d)
-            ? `rgba(${GYM_RGB}, 0.12)`
-            : `rgba(${GYM_RGB}, 0.85)`)),
-          borderColor: weeklyData.map(() => `rgba(${GYM_RGB}, 0.9)`),
+            ? gym(0.12)
+            : gym(0.85))),
+          borderColor: weeklyData.map(() => gym(0.9)),
           borderWidth: weeklyData.map((d) => (open(d) ? 1.5 : 0)),
           borderSkipped: false,
           borderRadius: 6,
@@ -146,11 +147,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#f8fafc',
-        borderColor: 'rgba(255,255,255,0.15)',
-        borderWidth: 1,
+        ...chartTooltip(),
         padding: 10,
         callbacks: {
           title: (items) => {
@@ -184,8 +181,8 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
     : undefined;
 
   const legend = [{ label: 'Volume-carga semanal', color: 'var(--gym)' }];
-  if (hasInProgress) legend.push({ label: 'Semana em curso (fora da média)', color: 'rgba(158,195,210,.45)' });
-  if (hasCut) legend.push({ label: 'Semana cortada pelo fim do período (fora da média)', color: 'rgba(158,195,210,.45)' });
+  if (hasInProgress) legend.push({ label: 'Semana em curso (fora da média)', color: 'color-mix(in srgb, var(--gym) 45%, transparent)' });
+  if (hasCut) legend.push({ label: 'Semana cortada pelo fim do período (fora da média)', color: 'color-mix(in srgb, var(--gym) 45%, transparent)' });
   if (avg4w !== null) legend.push({ label: `Média 4 semanas fechadas · ${fmtNumber(avg4w, 0)} kg`, color: chartInk(0.45), shape: 'dash' });
 
   const notes = [];

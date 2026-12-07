@@ -3,7 +3,7 @@ import {
   UI_THEME_KEY, UI_THEME_EVENT, applyUiTheme, currentUiTheme, getStoredUiTheme, normalizeUiTheme,
   syncUiThemeFromProfile, UI_THEMES,
 } from './uiTheme';
-import { chartColors, chartGrid, chartInk, applyChartTheme } from './chartTheme';
+import { chartColors, chartGrid, chartInk, applyChartTheme, chartTooltip, chartAccent, chartAccentHex } from './chartTheme';
 import { cssVar, hexToRgb } from './cssVars';
 
 beforeEach(() => {
@@ -90,6 +90,23 @@ describe('chartTheme', () => {
     expect(ChartJS.defaults.scale.ticks.color).toBe('#a9b4c1');
     expect(ChartJS.defaults.scale.grid.color).toBe('rgba(243, 246, 249, 0.08)');
     expect(update).toHaveBeenCalledWith('none');
+  });
+
+  it('o tooltip e os acentos saem dos tokens (Ardósia sem CSS, o tema quando há)', () => {
+    expect(chartTooltip()).toEqual({
+      backgroundColor: '#2a3441', titleColor: '#f3f6f9', bodyColor: '#f3f6f9', borderColor: '#475466', borderWidth: 1,
+    });
+    expect(chartAccent('--gym', 0.5)).toBe('rgba(158, 195, 210, 0.5)');
+    expect(chartAccentHex('--ok')).toBe('#34d399');
+    const html = document.documentElement;
+    html.style.setProperty('--v2-panel', '#ffffff');
+    html.style.setProperty('--v2-ink', '#121417');
+    html.style.setProperty('--v2-rule', '#c4cad1');
+    html.style.setProperty('--gym', '#2f6577');
+    expect(chartTooltip()).toEqual({
+      backgroundColor: '#ffffff', titleColor: '#121417', bodyColor: '#121417', borderColor: '#c4cad1', borderWidth: 1,
+    });
+    expect(chartAccent('--gym', 1)).toBe('rgba(47, 101, 119, 1)');
   });
 
   it('hexToRgb', () => {

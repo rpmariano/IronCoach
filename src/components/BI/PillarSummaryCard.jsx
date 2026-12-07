@@ -5,7 +5,6 @@ import { useCountUp } from '../../utils/useCountUp';
 import { DUR_COUNT_REVEAL } from '../../utils/introAnimations';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { deltaColor } from './period/DeltaVsPrevious';
-import { useDesignV2 } from '../../utils/designV2';
 import '../../styles/v2-geral.css';
 
 /**
@@ -42,7 +41,7 @@ const BADGE_COLORS = {
   yellow: { background: 'var(--tint-warn-bg)', color: 'var(--warn)' },
   red: { background: 'var(--tint-danger-bg)', color: 'var(--danger)' },
   blue: { background: 'var(--tint-coach-bg)', color: 'var(--coach)' },
-  neutral: { background: 'rgba(255,255,255,.06)', color: 'var(--text-4)' },
+  neutral: { background: 'var(--surface-chip)', color: 'var(--v2-ink2)' },
 };
 
 /* 2026-10-04 (F5, animação ao ficar visível — plano §2.1, ponto 5): o KPI
@@ -102,112 +101,54 @@ export default function PillarSummaryCard({
   const motion = reveal.active === true && !reveal.reduced;
   const zero = motion && (reveal.seen === false || reveal.armed === true);
   const parsed = useMemo(() => parseKpi(kpi), [kpi]);
-  const v2 = useDesignV2();
 
   /* Design v2 (direção C · Painel): o cartão plano (painel, régua, raio 8, sem vidro nem sombra),
      o título em texto simples e o estado sem pílula, em texto na cor do significado com um ponto. */
-  if (v2) {
-    const lines = (Array.isArray(subtitle) ? subtitle : [subtitle]).filter(Boolean);
-    return (
-      <button
-        type="button"
-        ref={motion ? reveal.ref : undefined}
-        onClick={onClick}
-        className="v2-geral-panel v2-geral-card"
-        data-testid="pillar-card-v2"
-      >
-        <span className="v2-geral-card-head">
-          <span className="v2-geral-card-title">
-            <span className="flex items-center leading-none shrink-0">{icon}</span>
-            <span>{title}</span>
-          </span>
-          <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--v2-ink2)', flexShrink: 0 }} />
-        </span>
-        <span className="v2-geral-card-kpi">
-          <b className="v2-num">
-            <KpiValue key={reveal.playKey} kpi={kpi} parsed={parsed} animate={motion && !!reveal.animate} zero={zero} />
-          </b>
-          {kpiUnit && <span>{kpiUnit}</span>}
-        </span>
-        {(badge || delta) && (
-          <span className="v2-geral-card-state">
-            {badge && (
-              <span data-testid="pillar-badge" style={{ color: badgeStyle.color }}>
-                <i className="v2-dot" aria-hidden="true" style={{ background: badgeStyle.color }} />
-                {badge.label}
-              </span>
-            )}
-            {delta && typeof delta === 'string' && <span style={{ color: 'var(--v2-ink2)' }}>{delta}</span>}
-            {delta && typeof delta === 'object' && (
-              <span
-                data-testid="pillar-delta"
-                data-direction={delta.direction}
-                style={{ color: deltaColor(delta.direction, delta.better || 'none') }}
-              >
-                <span aria-hidden="true">{`${DELTA_ARROW[delta.direction] || ''} ${delta.text}`.trim()}</span>
-                <span className="sr-only">{delta.spoken || delta.text}</span>
-              </span>
-            )}
-          </span>
-        )}
-        {lines.map((line, i) => (
-          <span key={i} className="v2-geral-card-sub" style={{ display: 'block' }}>{line}</span>
-        ))}
-      </button>
-    );
-  }
-
+  const lines = (Array.isArray(subtitle) ? subtitle : [subtitle]).filter(Boolean);
   return (
     <button
+      type="button"
       ref={motion ? reveal.ref : undefined}
       onClick={onClick}
-      className="bg-[var(--surface-glass)] backdrop-blur-[20px] border border-white/60 rounded-2xl p-3 min-h-[44px] shadow-[0_8px_20px_rgba(0,0,0,0.2),inset_0_1px_6px_rgba(255,255,255,0.4)] text-left w-full active:scale-[0.97] transition-transform"
+      className="v2-geral-panel v2-geral-card"
+      data-testid="pillar-card-v2"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-1.5">
+      <span className="v2-geral-card-head">
+        <span className="v2-geral-card-title">
           <span className="flex items-center leading-none shrink-0">{icon}</span>
-          <span className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-wider">{title}</span>
-        </div>
-        <ChevronRight size={12} className="text-[var(--text-3)]" />
-      </div>
-
-      {/* KPI */}
-      <div className="flex items-baseline gap-1 mb-1">
-        <span className="text-xl font-black text-[var(--text-1)] leading-none">
-          <KpiValue key={reveal.playKey} kpi={kpi} parsed={parsed} animate={motion && !!reveal.animate} zero={zero} />
+          <span>{title}</span>
         </span>
-        {kpiUnit && <span className="text-[11px] text-[var(--text-3)] font-semibold">{kpiUnit}</span>}
-      </div>
-
-      {/* Badge + delta */}
-      <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-        {badge && (
-          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md" style={badgeStyle}>
-            {badge.label}
-          </span>
-        )}
-        {/* 12,5px: ver nota em RaceReadinessCard — a variação é um dado que
-            se lê de relance, não uma etiqueta. */}
-        {delta && typeof delta === 'string' && (
-          <span className="text-[12.5px] text-[var(--text-3)] font-medium">{delta}</span>
-        )}
-        {delta && typeof delta === 'object' && (
-          <span
-            data-testid="pillar-delta"
-            data-direction={delta.direction}
-            className="text-[12.5px] font-bold"
-            style={{ color: deltaColor(delta.direction, delta.better || 'none') }}
-          >
-            <span aria-hidden="true">{`${DELTA_ARROW[delta.direction] || ''} ${delta.text}`.trim()}</span>
-            <span className="sr-only">{delta.spoken || delta.text}</span>
-          </span>
-        )}
-      </div>
-
-      {/* Subtítulo — sempre visível, ocupa o espaço que era do sparkline */}
-      {(Array.isArray(subtitle) ? subtitle : [subtitle]).filter(Boolean).map((line, i) => (
-        <p key={i} className={`text-[11px] text-[var(--text-3)] font-medium leading-snug${i > 0 ? ' mt-0.5' : ''}`}>{line}</p>
+        <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--v2-ink2)', flexShrink: 0 }} />
+      </span>
+      <span className="v2-geral-card-kpi">
+        <b className="v2-num">
+          <KpiValue key={reveal.playKey} kpi={kpi} parsed={parsed} animate={motion && !!reveal.animate} zero={zero} />
+        </b>
+        {kpiUnit && <span>{kpiUnit}</span>}
+      </span>
+      {(badge || delta) && (
+        <span className="v2-geral-card-state">
+          {badge && (
+            <span data-testid="pillar-badge" style={{ color: badgeStyle.color }}>
+              <i className="v2-dot" aria-hidden="true" style={{ background: badgeStyle.color }} />
+              {badge.label}
+            </span>
+          )}
+          {delta && typeof delta === 'string' && <span style={{ color: 'var(--v2-ink2)' }}>{delta}</span>}
+          {delta && typeof delta === 'object' && (
+            <span
+              data-testid="pillar-delta"
+              data-direction={delta.direction}
+              style={{ color: deltaColor(delta.direction, delta.better || 'none') }}
+            >
+              <span aria-hidden="true">{`${DELTA_ARROW[delta.direction] || ''} ${delta.text}`.trim()}</span>
+              <span className="sr-only">{delta.spoken || delta.text}</span>
+            </span>
+          )}
+        </span>
+      )}
+      {lines.map((line, i) => (
+        <span key={i} className="v2-geral-card-sub" style={{ display: 'block' }}>{line}</span>
       ))}
     </button>
   );

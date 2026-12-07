@@ -1,0 +1,56 @@
+/* Os blocos do BI no Design v2 (KPICard, PeriodNavigator, CrossAnalysisSection). Só tokens (v2.css);
+   peças partilhadas em v2-components.css. Raio 8, sem vidro, sombra nem gradiente; números em .v2-num. */
+
+/* ── O mosaico de um KPI ─────────────────────────────────────────────────── */
+.v2-bi-kpi {
+  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; min-width: 0;
+  color: var(--v2-ink);
+}
+.v2-bi-kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.v2-bi-kpi-l { font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-bi-kpi-ic { flex: none; color: var(--v2-ink2); }
+.v2-bi-kpi-n { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.v2-bi-kpi-n > b { font: 700 30px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-bi-kpi-n > span { font-size: 13px; color: var(--v2-ink2); }
+.v2-bi-kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font: 600 15px var(--v2-font-num); }
+.v2-bi-kpi-foot .v2-dot { margin: 0; }
+
+/* ── O navegador de período ‹ título › ───────────────────────────────────── */
+.v2-bi-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-bi-pnav-arrow {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--v2-radius); background: transparent; color: var(--v2-ink2); cursor: pointer;
+}
+.v2-bi-pnav-arrow:disabled { opacity: .35; cursor: default; }
+.v2-bi-pnav-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-bi-pnav-when { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.v2-bi-pnav-t { font: 700 19px/1.15 var(--v2-font-num); color: var(--v2-ink); }
+.v2-bi-pnav-s { margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--v2-ink2); font-variant-numeric: tabular-nums; }
+
+/* ── A Análise cruzada: um painel só, que abre ───────────────────────────── */
+.v2-bi-cross { background: var(--v2-panel); border-radius: var(--v2-radius); overflow: hidden; color: var(--v2-ink); }
+.v2-bi-cross-toggle {
+  width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.v2-bi-cross-toggle:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; border-radius: var(--v2-radius); }
+.v2-bi-cross-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.v2-bi-cross-ic { flex: none; align-self: center; color: var(--v2-ink2); }
+.v2-bi-cross-t { font-size: 16px; font-weight: 600; color: var(--v2-ink); }
+.v2-bi-cross-s { font-size: 13px; color: var(--v2-ink2); }
+.v2-bi-cross-chev { flex: none; color: var(--v2-ink2); transition: transform var(--dur-tap) var(--ease-out); }
+.v2-bi-cross-chev.is-open { transform: rotate(180deg); }
+.v2-bi-cross-body { display: grid; gap: 12px; padding: 12px 14px 14px; border-top: 1px solid var(--v2-rule); }
+.v2-bi-note { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-bi-cross-empty { padding-top: 12px; border-top: 1px solid var(--v2-rule); }
+/* Os gráficos dentro da secção: sem cartão dentro do cartão, só a régua por cima. A moldura
+   (ChartFrame) traz o estilo em linha, daí o !important. */
+.v2-bi-cross [data-testid="chart-frame"] {
+  background: transparent !important; border: 0 !important; border-top: 1px solid var(--v2-rule) !important;
+  border-radius: 0 !important; box-shadow: none !important; padding: 12px 0 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-bi-cross-chev { transition: none; }
+}

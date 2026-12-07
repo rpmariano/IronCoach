@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { isDesignV2 } from '../../utils/designV2';
-import { runHex, runRgb } from '../../utils/designV2';
+import { runHex } from '../../utils/designV2';
+import { chartAccentHex } from '../../utils/chartTheme';
+import '../../styles/v2-bi.css';
 import { ChevronDown, BarChart2 } from 'lucide-react';
 import CrossMetricsChart from './CrossMetricsChart';
 import { periodRange } from './crossPeriod';
@@ -131,9 +132,9 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
     const avgGym = recent.reduce((s, d) => s + (d.gymVolume || 0), 0) / recent.length;
     const avgRPE = recent.reduce((s, d) => s + (d.runRPE || 0), 0) / recent.length;
     if (avgGym > 5000 && avgRPE > 7) {
-      return { enough: true, verdict: { title: 'Interferência Ginásio → Corrida', desc: 'O volume de ginásio elevado das últimas semanas coincide com um esforço percebido alto nas corridas. Reduz o volume de força antes das sessões de corrida de qualidade.', severity: 'warning' } };
+      return { enough: true, verdict: { title: 'Interferência do ginásio na corrida', desc: 'O volume de ginásio elevado das últimas semanas coincide com um esforço percebido alto nas corridas. Reduz o volume de força antes das sessões de corrida de qualidade.', severity: 'warning' } };
     } else if (avgGym > 0 && avgRPE < 6) {
-      return { enough: true, verdict: { title: 'Boa Gestão da Carga Cruzada', desc: 'O teu volume de ginásio e o esforço nas corridas estão bem equilibrados. Continua assim!', severity: 'success' } };
+      return { enough: true, verdict: { title: 'Boa gestão da carga cruzada', desc: 'O teu volume de ginásio e o esforço nas corridas estão bem equilibrados. Continua assim!', severity: 'success' } };
     }
     const n = recent.length;
     const semanas = `${n} ${n === 1 ? 'semana fechada' : 'semanas fechadas'}`;
@@ -162,7 +163,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
   const weightSeries = useMemo(() => ({
     label: 'Peso (kg)',
     data: vdotVsWeightData.map(d => ({ x: d.date, y: d.left })),
-    color: '#ff5fa8', // --body
+    color: chartAccentHex('--body'), // a cor do corpo, lida do tema
     unit: 'kg'
   }), [vdotVsWeightData]);
   const vdotSeries = useMemo(() => ({
@@ -172,36 +173,40 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
     unit: ''
   }), [vdotVsWeightData]);
   const gymVolumeSeries = useMemo(() => ({
-    label: 'Volume Ginásio (kg)',
+    label: 'Volume de ginásio (kg)',
     // Uma semana com RPE mas sem ginásio é um buraco, não um 0: a curva caía a pique até ao chão
     // e voltava (2026-11-01).
     data: gymRunSeries.map(d => ({ x: d.date, y: d.gymVolume > 0 ? d.gymVolume : null })),
-    color: '#9ec3d2', // --gym (era #facc15, amarelo reservado ao âmbar da prova)
+    color: chartAccentHex('--gym'), // a cor do ginásio, lida do tema (nunca o âmbar da prova)
     unit: 'kg',
     // Quilos levantados por semana: sem casas decimais («6 000 kg», não «6 000,0 kg»).
     decimals: 0,
   }), [gymRunSeries]);
   const runRpeSeries = useMemo(() => ({
-    label: 'Esforço Corrida (RPE)',
+    label: 'Esforço na corrida (RPE)',
     data: gymRunSeries.map(d => ({ x: d.date, y: d.runRPE })),
     color: runHex(), // --run (o ouro velho no v2)
     unit: 'RPE'
   }), [gymRunSeries]);
 
   return (
-    <div className="bg-[var(--surface-glass)] backdrop-blur-[20px] border border-[var(--border-glass)] rounded-2xl shadow-[0_8px_20px_rgba(0,0,0,0.2)] overflow-hidden">
-      {/* Toggle button */}
+    <section className="v2-bi-cross" data-testid="cross-analysis">
+      {/* Abre e fecha a secção: um painel só, sem cartões lá dentro. */}
       <button
+        type="button"
         onClick={() => setOpen(v => !v)}
-        className="w-full min-h-[44px] flex items-center justify-between px-4 py-3 hover:bg-[var(--surface-glass)] transition"
+        aria-expanded={open}
+        className="v2-bi-cross-toggle"
       >
-        <div className="flex items-center gap-2">
-          <BarChart2 className="w-4 h-4 text-[var(--run)]" />
-          <span className="text-sm font-bold text-[var(--text-1)]">{isDesignV2() ? 'Análise cruzada' : 'Análise Cruzada'}</span>
-          <span className="text-[11px] text-[var(--text-3)] font-medium ml-1">Interações entre pilares</span>
-        </div>
+        <span className="v2-bi-cross-head">
+          <BarChart2 className="v2-bi-cross-ic" size={16} aria-hidden="true" />
+          <span className="v2-bi-cross-t">Análise cruzada</span>
+          <span className="v2-bi-cross-s">Interações entre pilares</span>
+        </span>
         <ChevronDown
-          className={`w-4 h-4 text-[var(--text-3)] transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+          size={18}
+          aria-hidden="true"
+          className={`v2-bi-cross-chev${open ? ' is-open' : ''}`}
         />
       </button>
 
@@ -214,8 +219,8 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
         }}
       >
         <div className="overflow-hidden">
-          <div className="px-4 pb-4 space-y-4 pt-2 border-t border-[var(--border-glass)]">
-            <p className="text-[11.5px] leading-[1.5] text-[var(--text-3)] px-1" data-testid="cross-period-note">
+          <div className="v2-bi-cross-body">
+            <p className="v2-bi-note" data-testid="cross-period-note">
               Estas análises não seguem a semana escolhida em cima: precisam de várias semanas. Cada uma diz o período que usa.
             </p>
 
@@ -223,7 +228,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
             {vdotVsWeightData.length > 0 ? (
               <>
                 <CrossMetricsChart
-                  title="Eficiência Aeróbica vs. Peso"
+                  title="Eficiência aeróbica e peso"
                   helpText="Mostra se perder peso está a melhorar o teu VDOT (capacidade aeróbica). Uma descida de peso com VDOT a subir é o sinal ideal de recomposição corporal eficaz para o corredor."
                   leftData={weightSeries}
                   rightData={vdotSeries}
@@ -232,16 +237,14 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
                 />
               </>
             ) : (
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] rounded-xl p-4 text-center">
-                <p className="text-xs text-[var(--text-3)]">Preciso de corridas com tempo e de uma pesagem a, no máximo, 7 dias de cada uma para cruzar Peso e VDOT.</p>
-              </div>
+              <p className="v2-bi-note v2-bi-cross-empty">Preciso de corridas com tempo e de uma pesagem a, no máximo, 7 dias de cada uma para cruzar o peso e o VDOT.</p>
             )}
 
             {/* Gym vs Run RPE */}
             {hasRpe && hasGymLoad ? (
               <>
                 <CrossMetricsChart
-                  title="Impacto do Ginásio na Corrida"
+                  title="Impacto do ginásio na corrida"
                   helpText="Cruza o volume de ginásio (kg levantados) com o esforço percebido (RPE) nas corridas da mesma semana. As semanas sem RPE registado ficam em branco. Um RPE alto nas semanas de muito ginásio pode indicar fadiga central acumulada."
                   leftData={gymVolumeSeries}
                   rightData={runRpeSeries}
@@ -251,11 +254,11 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
                 {gymRunAnalysis.verdict ? (
                   <AnalysisAlert title={gymRunAnalysis.verdict.title} desc={gymRunAnalysis.verdict.desc} severity={gymRunAnalysis.verdict.severity} />
                 ) : gymRunAnalysis.enough ? (
-                  <p className="text-[11px] text-[var(--text-3)] px-1" data-testid="cross-rpe-neutral">
+                  <p className="v2-bi-note" data-testid="cross-rpe-neutral">
                     {gymRunAnalysis.neutral}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-[var(--text-3)] px-1" data-testid="cross-rpe-calibrating">
+                  <p className="v2-bi-note" data-testid="cross-rpe-calibrating">
                     {closedWeeksWithRpe.length === 0
                       ? 'Ainda não tenho nenhuma semana fechada com RPE registado.'
                       : `Só tenho ${closedWeeksWithRpe.length} ${closedWeeksWithRpe.length === 1 ? 'semana fechada' : 'semanas fechadas'} com RPE registado.`}
@@ -264,8 +267,8 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
                 )}
               </>
             ) : (
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] rounded-xl p-4 text-center" data-testid="cross-rpe-empty">
-                <p className="text-xs text-[var(--text-3)]">
+              <div className="v2-bi-cross-empty" data-testid="cross-rpe-empty">
+                <p className="v2-bi-note">
                   {!hasRpe && !hasGymLoad
                     ? 'Para cruzar ginásio e corrida preciso, nos últimos 30 dias, de treinos de ginásio com carga e do esforço (RPE) das corridas. Regista o RPE ao fechar cada corrida.'
                     : !hasRpe
@@ -278,6 +281,6 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

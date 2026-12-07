@@ -1,12 +1,14 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import '../../styles/v2-bi.css';
 
 /**
  * Navegador de período ‹ título / intervalo · estado › (2026-10-04), como a
  * secção "Resumo do período" do mock-up aprovado. Só apresenta: recebe o
  * `label` de periodLabel() e os callbacks (ver useCalendarPeriod).
  * Setas com alvo de toque de 44 px; o › fica desativado (aria-disabled) no
- * período atual porque não há futuro.
+ * período atual porque não há futuro. No Design v2 (v2-bi.css): o título na letra dos números
+ * (.v2-num), a linha de baixo na tinta secundária, só tokens.
  */
 const UNIT = {
   dia: { prev: 'Dia anterior', next: 'Dia seguinte' },
@@ -48,17 +50,9 @@ export default function PeriodNavigator({
     subtitle = [label?.range, ...since, label?.status, ...rest].filter(Boolean).join(' · ');
   } else subtitle = coverage || rangeStatus;
 
-  const arrow = (disabled) => ({
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    color: 'var(--text-2, #e2e8f0)',
-    opacity: disabled ? 0.3 : 1,
-  });
-
   return (
     <div
-      className={`flex items-center justify-between gap-2 ${className}`}
+      className={`v2-bi-pnav ${className}`.trim()}
       data-testid="period-navigator"
       data-module={module}
     >
@@ -66,17 +60,16 @@ export default function PeriodNavigator({
         type="button"
         aria-label={names.prev}
         onClick={onPrev}
-        className="flex items-center justify-center rounded-xl bg-transparent border-0"
-        style={arrow(false)}
+        className="v2-bi-pnav-arrow"
       >
         <ChevronLeft size={20} aria-hidden="true" />
       </button>
-      <div aria-live="polite" className="flex flex-col items-center min-w-0 text-center">
-        <div className="text-[15px] font-black" style={{ color: 'var(--text-1, #f8fafc)' }} data-testid="period-title">
+      <div aria-live="polite" className="v2-bi-pnav-when">
+        <div className="v2-bi-pnav-t v2-num" data-testid="period-title">
           {label?.title}
         </div>
         {subtitle && (
-          <div className="text-[11px] leading-snug mt-0.5 tabular-nums" style={{ color: 'var(--text-3, #cbd5e1)' }}>
+          <div className="v2-bi-pnav-s">
             {subtitle}
           </div>
         )}
@@ -87,8 +80,7 @@ export default function PeriodNavigator({
         aria-disabled={!canGoNext}
         disabled={!canGoNext}
         onClick={canGoNext ? onNext : undefined}
-        className="flex items-center justify-center rounded-xl bg-transparent border-0"
-        style={arrow(!canGoNext)}
+        className="v2-bi-pnav-arrow"
       >
         <ChevronRight size={20} aria-hidden="true" />
       </button>

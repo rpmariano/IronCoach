@@ -99,8 +99,9 @@ describe('PeriodNavigator', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Semana seguinte' }));
     expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
-    expect(prev.style.width).toBe('44px');
-    expect(prev.style.height).toBe('44px');
+    // O alvo de 44 px vem do v2-bi.css (.v2-bi-pnav-arrow); o título na letra dos números.
+    expect(prev).toHaveClass('v2-bi-pnav-arrow');
+    expect(screen.getByTestId('period-title')).toHaveClass('v2-num');
     expect(screen.getByTestId('period-title').parentElement).toHaveAttribute('aria-live', 'polite');
   });
 

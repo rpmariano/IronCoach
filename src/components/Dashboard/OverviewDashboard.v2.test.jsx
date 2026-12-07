@@ -116,7 +116,7 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
     expect(container.querySelector('h3.v2-label')).toBeNull();
     expect(screen.getByText('Visão Estratégica', { selector: 'p' })).toHaveClass('uppercase');
     expect(screen.queryByTestId('overview-period-v2')).toBeNull();
-    expect(screen.queryByTestId('pillar-card-v2')).toBeNull();
+    // Os cartões dos pilares (PillarSummaryCard) já só têm o v2: deixaram de seguir a chave.
     expect(container.firstChild).toHaveClass('space-y-4');
   });
 });
@@ -153,11 +153,11 @@ describe('RaceReadinessCard v2 — o anel e os pilares', () => {
     expect(container.textContent).not.toMatch(/—\s*21/);
   });
 
-  it('com o v2 desligado, o cartão de sempre (com o nome cortado)', () => {
+  it('o ramo de sempre saiu: mesmo com a chave desligada, o cartão é o v2 (sem nomes cortados)', () => {
     const { container } = renderCard();
-    expect(screen.queryByTestId('readiness-v2')).toBeNull();
-    expect(screen.getByText('Próxima Prova')).toHaveClass('uppercase');
-    expect(container.querySelectorAll('.truncate').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('readiness-v2')).toHaveClass('v2-geral-panel');
+    expect(screen.queryByText('Próxima Prova')).toBeNull();
+    expect(container.querySelector('.truncate')).toBeNull();
   });
 });
 
@@ -216,7 +216,7 @@ describe('O jargão na Evolução (3.ª crítica, 2026-11-30: a frase primeiro)'
     expect(PILLAR_QUESTION.tactic).toBe('O treino chega para a prova?');
   });
 
-  it('«Aulas e modalidades» no v2; «Aulas & Modalidades» na v1', () => {
+  it('«Aulas e modalidades», com ou sem a chave do v2 (o ramo v1 saiu)', () => {
     on();
     const classes = { total: 0, byType: [], avgRpe: null, rpeCount: 0 };
     const a = render(<GymClassesCard classes={classes} />);
@@ -224,7 +224,8 @@ describe('O jargão na Evolução (3.ª crítica, 2026-11-30: a frase primeiro)'
     a.unmount();
     act(() => setDesignV2(false));
     render(<GymClassesCard classes={classes} />);
-    expect(screen.getByRole('heading', { name: 'Aulas & Modalidades' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Aulas e modalidades' })).toBeInTheDocument();
+    expect(screen.queryByText(/Aulas & Modalidades/)).toBeNull();
   });
 });
 
