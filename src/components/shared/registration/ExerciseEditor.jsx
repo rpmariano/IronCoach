@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Trash2, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lucide-react';
 import { useDesignV2 } from '../../../utils/designV2';
 import '../../../styles/v2-exed.css';
+import '../../../styles/v2-armario.css';
 import AddButton from '../AddButton';
 import Chip from '../Chip';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
@@ -428,12 +429,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
           onClick={() => { setPickerOpen(o => !o); if (!pickerOpen && onOpenLocker) onOpenLocker(); }}
           type="button"
           aria-expanded={pickerOpen}
-          className="min-h-[48px] rounded-xl border text-[13px] font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
-          style={{
-            background: pickerOpen ? 'color-mix(in srgb, var(--mod-ginasio-to) 22%, transparent)' : 'color-mix(in srgb, var(--mod-ginasio-to) 12%, transparent)',
-            borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 55%, transparent)',
-            color: 'var(--text-1)',
-          }}
+          className="v2-arm-lib"
         >
           <BookOpen size={16} aria-hidden="true" /> Da biblioteca
         </button>

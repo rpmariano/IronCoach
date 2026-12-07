@@ -40,16 +40,25 @@
 .v2-arm-form { display: grid; gap: 14px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); }
 .v2-arm-field { display: block; }
 .v2-arm-lbl { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
-/* O poço dos formulários (.data-form) dá o fundo e o contorno; sai a sombra interior do v1 (a regra
-   do .data-form é muito específica, daí o !important). */
-.v2-arm-form .v2-arm-in { box-shadow: none !important; font-weight: 600; }
-.v2-arm-form .v2-arm-in:focus { box-shadow: none !important; }
+/* O poço dos formulários (.data-form) dá o fundo e o contorno por tokens. */
+.v2-arm-form .v2-arm-in { font-weight: 600; }
 .v2-arm-note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
 .v2-arm-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--danger); }
 /* Confirmar «Tirar do Armário»: um filete, o aviso e as duas saídas, sem caixa. */
 .v2-arm-confirm { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--v2-rule); }
 .v2-arm-confirm p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 .v2-arm-confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* «Da biblioteca» no editor de exercícios: a tinta do ginásio, raio 8; aberta, o contorno cheio. */
+.v2-arm-lib {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  background: var(--tint-gym-bg); border: 1px solid var(--tint-gym-bd); border-radius: var(--v2-radius);
+  font: 700 14px/1.2 var(--v2-font); color: var(--v2-ink);
+}
+.v2-arm-lib:hover { background: var(--surface-glass-hover); }
+.v2-arm-lib[aria-expanded="true"] { border: 2px solid var(--gym); }
+.v2-arm-lib:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 /* ── A biblioteca no editor de exercícios (v2-exed.css: painel → degrau --v2-raise → campo) ── */
 .v2-arm-pick {
@@ -60,7 +69,7 @@
 .v2-arm-pick-top { display: flex; align-items: center; gap: 4px; }
 .v2-arm-pick .v2-arm-pick-in {
   flex: 1; min-width: 0;
-  background: var(--v2-raise) !important; border-color: var(--v2-ctl-bd) !important; box-shadow: none !important;
+  background: var(--v2-raise) !important; border-color: var(--v2-ctl-bd) !important;
 }
 .v2-arm-pick .v2-arm-pick-in:focus { border-color: var(--v2-focus) !important; }
 .v2-arm-x {

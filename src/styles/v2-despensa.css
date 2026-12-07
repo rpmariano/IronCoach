@@ -92,10 +92,8 @@
 .v2-dsp-form { display: grid; gap: 14px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); }
 .v2-dsp-field { display: block; }
 .v2-dsp-lbl { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
-/* Os campos: o poço dos formulários (.data-form) dá o fundo e o contorno por tokens; tira-se a
-   sombra interior, que é do v1 (a regra do .data-form é muito específica, daí o !important). */
-.v2-dsp-form .v2-dsp-in { box-shadow: none !important; font-weight: 600; }
-.v2-dsp-form .v2-dsp-in:focus { box-shadow: none !important; }
+/* Os campos: o poço dos formulários (.data-form) dá o fundo e o contorno por tokens. */
+.v2-dsp-form .v2-dsp-in { font-weight: 600; }
 .v2-dsp-form .v2-dsp-in.is-num { font-family: var(--v2-font-num); font-size: 18px; font-variant-numeric: tabular-nums; text-align: center; padding-left: 6px; padding-right: 6px; }
 .v2-dsp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .v2-dsp-macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
