@@ -25,6 +25,7 @@ import ExerciseProgression, { progressionEmptyText } from './ExerciseProgression
 import GymClassesCard from './GymClassesCard';
 import { perWeekNum, diasFechados, semanasFechadas, treinosForca, aulasN, cap } from './gymText';
 import { chartGrid, chartTooltip, chartAccent } from '../../utils/chartTheme';
+import { useUiTheme } from '../../utils/uiTheme';
 import '../../styles/v2-evo-ginasio.css';
 
 /* Ginásio por períodos de calendário (2026-10-04, fase 5 da Evolução — erros
@@ -78,6 +79,8 @@ export default function GymDashboard() {
      revelação é da ChartFrame; aqui só opções estáveis e reduced-aware. */
   const muscle = view?.muscle;
   const muscleCount = muscle?.groups?.length || 0;
+  // As cores saem do tema: ao trocar de tema, o gráfico refaz-se.
+  const uiTheme = useUiTheme();
   const muscleData = useMemo(() => ({
     labels: (muscle?.groups || []).map((g) => g.name),
     datasets: [{
@@ -87,7 +90,7 @@ export default function GymDashboard() {
       backgroundColor: () => chartAccent('--gym', 0.9),
       borderRadius: 4,
     }],
-  }), [muscle]);
+  }), [muscle, uiTheme]);
   const muscleOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
@@ -101,7 +104,7 @@ export default function GymDashboard() {
       x: { beginAtZero: true, grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
       y: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
     },
-  }), [reduced, muscleCount]);
+  }), [reduced, muscleCount, uiTheme]);
 
   if (!view) return null;
 

@@ -68,3 +68,17 @@ describe('closeTopOverlay — a ordem da pilha não muda com re-renders', () => 
     expect(closeTopOverlay()).toBe(false);
   });
 });
+
+describe('Sheet — o nome do diálogo', () => {
+  it('com um título em JSX, o nome é o texto do título, não «[object Object]»', () => {
+    const { getByRole } = render(<Sheet onClose={() => {}} title={<span>Água <b>de hoje</b></span>}>x</Sheet>);
+    const dialog = getByRole('dialog');
+    expect(dialog.getAttribute('aria-label')).toBeNull();
+    expect(getByRole('dialog', { name: 'Água de hoje' })).toBe(dialog);
+  });
+
+  it('sem título, o nome vem do sobretítulo', () => {
+    const { getByRole } = render(<Sheet onClose={() => {}} eyebrow="Ginásio">x</Sheet>);
+    expect(getByRole('dialog', { name: 'Ginásio' })).toBeInTheDocument();
+  });
+});

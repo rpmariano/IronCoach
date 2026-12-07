@@ -513,12 +513,6 @@ a[href]:not(.no-tap-scale):active {
   to   { transform: translateY(0); opacity: 1; }
 }
 
-/* O bloco "Copo de água" saiu daqui (impeccable polish). Era o desenho do
-   WaterTracker.jsx, que nenhum ecrã importa desde o redesenho — a água
-   regista-se na persiana (WaterSheet.jsx). Eram onze regras nas cores
-   legadas --blue/--blue-glow, duas delas com texto em hex do tema claro
-   (#0f172a, #1e293b), ilegível sobre fundo escuro se voltasse a ser usado. */
-
 /* ===== Bolhas do chat da Carol (mock "Coach", redesenho 2026-09) =====
    A dela em tinta ciano, a do atleta em vidro neutro. Raio 20 com o canto
    "de onde vem" a 6. */

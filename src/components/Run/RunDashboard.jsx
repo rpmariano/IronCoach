@@ -22,7 +22,7 @@ import {
   VerdictLine, countOf, plural, earlyVerdict, firstPeriodNote, TODAY_EXCLUDED,
 } from '../BI/period';
 import { fmtNumber, fmtDatePt, NO_DATA } from '../../utils/verdicts/shared';
-import { formatPace } from '../../utils/run';
+import { formatPaceKm } from '../../utils/run';
 import { useCalendarPeriod } from '../../utils/useCalendarPeriod';
 import { useOpenInClosedPeriod } from '../../store/periodStore';
 import { fallbackAction } from '../BI/period/periodText';
@@ -31,6 +31,7 @@ import {
   RUN_MIN_CLOSED, MIN_WEEKS_FOR_AVG, MIN_RUNS_FOR_ZONES, MIN_RUNS_FOR_EFFICIENCY, fmtRange,
 } from '../../store/evolution/views/run';
 import { chartGrid, chartTooltip } from '../../utils/chartTheme';
+import { useUiTheme } from '../../utils/uiTheme';
 import '../../styles/v2-evo-corrida.css';
 
 const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -55,7 +56,7 @@ const dayLabel = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS_ABBR[Number(iso.
 // texto (o formatPace canónico devolve só o número).
 function paceLabel(secPerKm) {
   if (!isFinite(secPerKm) || secPerKm <= 0) return '—';
-  return `${formatPace(secPerKm)}/km`;
+  return formatPaceKm(secPerKm);
 }
 
 function formatDatePT(dateStr) {
@@ -157,6 +158,8 @@ export default function RunDashboard() {
 
   const bars = view?.bars || null;
   const barCount = bars?.values?.length;
+  // As cores saem do tema: ao trocar de tema, o gráfico refaz-se.
+  const uiTheme = useUiTheme();
   const chartData = useMemo(() => (bars ? {
     labels: bars.labels,
     datasets: [{
@@ -167,7 +170,7 @@ export default function RunDashboard() {
       borderRadius: 4,
       borderSkipped: false,
     }],
-  } : null), [bars]);
+  } : null), [bars, uiTheme]);
 
   // Ponto 6: os ticks deixam de escrever dentro da tela. O total do período
   // é o número grande do ChartFrame e os extremos do eixo vão para os
@@ -193,7 +196,7 @@ export default function RunDashboard() {
       // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
       x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
     },
-  }), [reduced, barCount, bars]);
+  }), [reduced, barCount, bars, uiTheme]);
 
   if (!view) return null;
 
@@ -237,7 +240,9 @@ export default function RunDashboard() {
     label: 'Corridas',
     value: noDays ? null : String(cur.count),
     missingText: noDays ? missingNoDays : undefined,
-    count: noDays ? undefined : countOf(cur.daysWithRun, closedN),
+    // Os dias com corrida vão no texto da linha, não numa segunda coluna por baixo do número
+    // de corridas: dois números empilhados na mesma célula liam-se mal.
+    statusText: noDays ? undefined : `em ${countOf(cur.daysWithRun, closedN)} ${plural(closedN, 'dia', 'dias')}`,
   });
   rows.push({
     key: 'distancia',
@@ -447,7 +452,7 @@ export default function RunDashboard() {
           navigator={navigator}
           rows={rows}
           averageLabel={averageLabel}
-          countLabel="Dias com corrida"
+          countLabel={null}
           notes={[notes[notes.length - 1]]}
         />
         <EarlyPeriodState
@@ -482,7 +487,7 @@ export default function RunDashboard() {
         verdict={verdict}
         rows={rows}
         averageLabel={averageLabel}
-        countLabel="Dias com corrida"
+        countLabel={null}
         previous={previousLine}
         notes={notes}
       >

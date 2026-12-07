@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
@@ -112,6 +112,10 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
   const panelRef = useRef(null);
   const bodyRef = useRef(null);
   const [dragY, setDragY] = useState(0);
+  // O nome do diálogo aponta para o título que se vê: com um título em JSX, o aria-label
+  // dava «[object Object]».
+  const titleId = useId();
+  const eyebrowId = useId();
   const dragRef = useRef({ startY: 0, y: 0, active: false });
 
   // Arrastar para fechar — só quando o corpo está no topo, para não
@@ -160,7 +164,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title || eyebrow}
+        aria-labelledby={title ? titleId : eyebrow ? eyebrowId : undefined}
         data-testid={testId}
         className="fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
         style={{
@@ -177,8 +181,8 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         <div className="flex justify-center pb-3"><span aria-hidden="true" style={{ width: 44, height: 4, borderRadius: 99, background: 'rgba(255,255,255,.25)' }} /></div>
         <div className="flex items-start justify-between gap-2.5 pb-3" style={{ borderBottom: '1px solid var(--border-glass)' }}>
           <div className="min-w-0">
-            {eyebrow && <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
-            {title && <div style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
+            {eyebrow && <div id={eyebrowId} className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
+            {title && <div id={titleId} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
           </div>
           <button type="button" onClick={requestClose} aria-label="Fechar" className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, marginTop: -8, border: '1px solid var(--border-glass-strong)', background: 'rgba(255,255,255,.06)', color: 'var(--text-3)' }}>
             <X size={16} />

@@ -397,6 +397,9 @@ export default function NutritionDashboard() {
           // Opção B: "Média por dia · 5 de 6 dias com registo completo (1–6 out)"; ao
           // atleta ocasional, "Dias no objetivo · 3 de 6 dias com registo completo".
           averageLabel={summaryHeaderText(v, today)}
+          // Ao atleta ocasional o cabeçalho da esquerda já diz «Dias no objetivo»: a coluna
+          // da direita não o repete.
+          countLabel={v.loggingKind === 'ocasional' ? null : undefined}
           selectedKey={metric}
           onSelect={setMetric}
           summaryLine={summaryLine}

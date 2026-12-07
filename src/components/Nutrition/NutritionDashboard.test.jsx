@@ -777,5 +777,7 @@ describe('NutritionDashboard — atleta ocasional', () => {
     const values = within(summary()).getAllByTestId('row-value').map((el) => el.textContent);
     expect(values[0]).toMatch(/^\d+ de \d+$/);
     expect(within(summary()).getByTestId('summary-columns')).not.toHaveTextContent('Média');
+    // O título da coluna da direita não repete o da esquerda.
+    expect(within(summary()).getByTestId('summary-columns').textContent.match(/Dias no objetivo/g)).toHaveLength(1);
   });
 });

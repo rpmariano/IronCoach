@@ -387,15 +387,19 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       setErrorMsg(`Máximo de ${MAX_PHOTOS} fotos.`);
       return;
     }
+    let failed = 0;
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
         setPhotos(prev => [...prev, { dataUrl, base64 }]);
         forgetRead();
       } catch (err) {
+        failed += 1;
         console.warn('Falha a processar imagem', err);
       }
     }
+    // Uma foto que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
+    if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
   };
 
   const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); forgetRead(); };
@@ -972,8 +976,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             chosenId={planChoice?.mode === 'plano' ? planChoice.id : null}
             mode={planChoice?.mode || null}
             onUse={handleUseMealSuggestion}
-            // "Comi outra coisa" não mexe no formulário: não o deixa por gravar.
-            onFree={() => setPlanChoice({ id: null, mode: 'livre' })}
+            // "Comi outra coisa" não preenche o formulário (não o deixa por gravar), mas abre-o:
+            // na primeira fase, sem isto, o toque ficava sem resposta.
+            onFree={() => { setPlanChoice({ id: null, mode: 'livre' }); setManualOpen(true); }}
             onChange={handleChangeMealSuggestion}
             dayLabel={mealDayLabel}
             accent="var(--mod-nutricao-to)"

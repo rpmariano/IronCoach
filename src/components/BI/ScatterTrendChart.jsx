@@ -5,7 +5,7 @@ import ChartJS from '../../lib/chartSetup';
 import MetricInfo from './MetricInfo';
 import ChartFrame from './ChartFrame';
 import { useAppStore, sliceReady } from '../../store';
-import { formatPace } from '../../utils/run';
+import { formatPace, formatPaceKm } from '../../utils/run';
 import { axisDate } from './crossPeriod';
 import { chartColors, chartGrid, chartInk, chartTooltip, chartAccentHex } from '../../utils/chartTheme';
 
@@ -105,7 +105,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
           },
           label: (context) => {
             const p = context.raw;
-            return `${p.rawLabel || 'Sessão'}: ${formatPace(p.x)}/km @ ${p.y} bpm`;
+            return `${p.rawLabel || 'Sessão'}: ${formatPaceKm(p.x)} @ ${p.y} bpm`;
           }
         }
       }
@@ -141,7 +141,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
       unit={latest ? `/km a ${latest.avgHR} bpm na última` : undefined}
       valueColor="var(--run)"
       axis={paces.length > 0
-        ? { min: `${formatPace(Math.max(...paces))}/km`, max: `${formatPace(Math.min(...paces))}/km` }
+        ? { min: formatPaceKm(Math.max(...paces)), max: formatPaceKm(Math.min(...paces)) }
         : undefined}
       legend={latest
         ? [
@@ -155,7 +155,7 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         title: 'Eficiência aeróbica',
         period: `${data.length} ${data.length === 1 ? 'sessão' : 'sessões'}${scope ? ` ${scope}` : ''}, de ${axisDate(data[0].date)} a ${axisDate(latest.date)}`,
         series: [
-          { label: 'Ritmo', values: data.map((d) => d.paceSecondsPerKm), format: (v) => `${formatPace(v)}/km` },
+          { label: 'Ritmo', values: data.map((d) => d.paceSecondsPerKm), format: (v) => formatPaceKm(v) },
           { label: 'FC média', unit: 'bpm', values: data.map((d) => d.avgHR), decimals: 0 },
         ],
         note: 'Cada ponto é uma sessão: ritmo na horizontal (mais rápido à direita), FC na vertical.',
