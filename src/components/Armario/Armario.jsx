@@ -3,11 +3,14 @@ import { useFeature } from '../../utils/features';
 import ExerciseLockerSection from './ExerciseLockerSection';
 import PantrySection from '../Pantry/PantrySection';
 import ShoeCabinet from '../Perfil/ShoeCabinet';
+import '../../styles/v2-perfil-seccoes.css';
 
 /* O Armário do Perfil, com submenus por secção (decisão 14 de
    specs/plano-registo-plano-coach.md): Treino (os exercícios), Alimentação (a
    despensa) e Equipamento (as sapatilhas). Cada secção grava sozinha, à parte
-   do rascunho do perfil. O que se abriu da última vez lembra-se. */
+   do rascunho do perfil. O que se abriu da última vez lembra-se.
+   Design v2 (lote 2, 2026-12-07): os separadores num painel, raio 8, o ativo
+   no degrau do filete e a negrito de tinta (não só pela cor). */
 const SECTIONS = [
   { key: 'treino', label: 'Treino', Panel: ExerciseLockerSection },
   { key: 'alimentacao', label: 'Alimentação', Panel: PantrySection },
@@ -47,7 +50,7 @@ export default function Armario({ initial = null }) {
 
   return (
     <div className="space-y-3" data-testid="armario">
-      <div role="tablist" aria-label="Secções do Armário" className={`grid ${sections.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1 rounded-[14px]`} style={{ background: 'rgba(255,255,255,.05)' }} onKeyDown={onTabKey}>
+      <div role="tablist" aria-label="Secções do Armário" className={`v2-pfs-tabs ${sections.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} onKeyDown={onTabKey}>
         {sections.map((s) => (
           <button
             key={s.key}
@@ -58,8 +61,7 @@ export default function Armario({ initial = null }) {
             tabIndex={active === s.key ? 0 : -1}
             aria-controls="armario-painel"
             onClick={() => choose(s.key)}
-            className="min-h-[44px] rounded-[10px] text-[12.5px] font-extrabold leading-tight px-1"
-            style={active === s.key ? { background: 'rgba(255,255,255,.14)', color: 'var(--text-1)' } : { color: 'var(--text-3)' }}
+            className="v2-pfs-tab"
           >
             {s.label}
           </button>

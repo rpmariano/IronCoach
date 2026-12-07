@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, ChevronRight, Gauge, Lock } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Lock } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
-import SubNav from '../shared/SubNav';
 import { Sheet, useEscapeClose } from '../shared/Sheet';
 import PfsScreenV2 from './PfsScreenV2';
 import { todayISO } from '../../lib/utils';
@@ -50,12 +49,11 @@ import { ownSegmentFor } from '@formulas/vitrina.ts';
    Barlow Condensed, os três seletores num só painel e as opções das persianas em linhas com
    filete. A curva e as barras em tokens (o verde do «dentro do alvo», o filete do tema). */
 
-/* O seletor de métrica. Uma só, por agora — é a única que a base aceita
-   (check `metric in ('plan_execution')`). Fica como seletor, e não como
-   título, porque é o sítio onde as próximas entram. */
-const METRICAS = [
-  { key: 'plan_execution', label: 'Plano', srLabel: 'Execução do plano', icon: <Gauge size={14} />, tone: 'ok' },
-];
+/* A métrica. Uma só, por agora — é a única que a base aceita (check
+   `metric in ('plan_execution')`). O seletor de métricas (um SubNav que só
+   aparecia com duas ou mais) saiu no v2 (lote 2, 2026-12-07): com uma só
+   nunca se via. Quando entrar a segunda, volta como SegmentedV2. */
+const METRIC = 'plan_execution';
 
 /* As colunas que o cliente pode pedir. O `n` exato NÃO está aqui, e não é por
    educação: os GRANTs por coluna da migração recusam-no, e um `select('*')`
@@ -155,7 +153,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
   const { profile, runs, gymSessions, coachPlanItems, raceEvents } = useAppStore();
   useEscapeClose(onClose);
 
-  const [metric, setMetric] = useState('plan_execution');
+  const metric = METRIC;
   const [snapshots, setSnapshots] = useState(null);   // null = ainda a carregar
   const [erro, setErro] = useState(false);
   const [seletor, setSeletor] = useState(null);       // 'escalao' | 'modalidade' | 'janela'
@@ -322,16 +320,6 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
       z={55}
       after={persianas}
     >
-      {/* Um seletor com uma opção só parecia um botão sem função (2026-09-25):
-          aparece quando houver a segunda métrica. */}
-      {METRICAS.length > 1 && (
-        <SubNav
-          items={METRICAS}
-          activeIndex={Math.max(0, METRICAS.findIndex((m) => m.key === metric))}
-          onChange={(_, item) => setMetric(item.key)}
-        />
-      )}
-
       {!consentiu ? (
         /* Sem consentimento não se mostra percentil nenhum. Dava para
            mostrar — o índice é dele e a distribuição é pública — mas isso
