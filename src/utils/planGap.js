@@ -1,5 +1,5 @@
-import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
-import { useAppStore } from '../store';
+import { invokeEdgeFunctionWithTimeout, logAppEvent } from '../lib/supabase';
+import { useAppStore, whenDataReady } from '../store';
 import { todayISO, addDaysISO } from '../lib/utils';
 import { detectPlanGap, planGapKey, PLAN_GAP_REFUSED_DAYS } from '@formulas/planGap.ts';
 import { wasProactiveSent, markProactiveSent } from './coachProactive';
@@ -75,7 +75,8 @@ export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
   try {
     // Dados estranhos no store não podem rebentar o arranque.
     candidate = planGapCandidate(s, today);
-  } catch {
+  } catch (err) {
+    logPlanGapFailure(err);
     return null;
   }
   if (!candidate || wasProactiveSent(userId, candidate) || inFlight.has(candidate.key)) return null;
@@ -108,9 +109,39 @@ export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
       agora.setCoachSuggestions(data.suggestions.filter((x) => typeof x === 'string' && x.trim()));
     }
     return 'sent';
-  } catch {
+  } catch (err) {
+    logPlanGapFailure(err);
     return 'retry';
   } finally {
     inFlight.delete(candidate.key);
   }
+}
+
+/* As falhas inesperadas da oferta (uma exceção, não a rede: essa o invokeEdgeFunctionWithTimeout
+   já regista) vão para app_logs, para se verem — uma vez por sessão da página, para uma falha que
+   se repete a cada abertura ou login não encher a tabela. Nunca lança. */
+let failureLogged = false;
+export function logPlanGapFailure(err) {
+  if (failureLogged) return;
+  failureLogged = true;
+  try {
+    const message = String(err?.message || err || 'Falha na oferta da falha de plano').slice(0, 200);
+    Promise.resolve(logAppEvent('warn', 'plan_gap_offer_failed', message, { errorName: err?.name || null })).catch(() => {});
+  } catch {
+    // sem registo possível: fica por aqui
+  }
+}
+/** Só para os testes: volta a deixar registar. */
+export function resetPlanGapFailureLog() { failureLogged = false; }
+
+/**
+ * Depois de um carregamento de dados (o arranque com sessão, ou um login novo): espera pelos dados
+ * todos (whenDataReady) e oferece a semana seguinte, se houver falha (offerPlanGapOnOpen). `skip`
+ * é lido no fim: uma notificação tocada vai primeiro. Nunca rejeita; uma falha fica em app_logs.
+ */
+export function offerPlanGapAfterLoad(loading, { skip = () => false } = {}) {
+  return Promise.resolve(loading)
+    .then(() => whenDataReady())
+    .then(() => (skip() ? null : offerPlanGapOnOpen()))
+    .catch((err) => { logPlanGapFailure(err); return null; });
 }

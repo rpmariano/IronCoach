@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const invoke = vi.fn();
+const { invoke, logAppEvent } = vi.hoisted(() => ({ invoke: vi.fn(), logAppEvent: vi.fn() }));
 vi.mock('../lib/supabase', () => ({
   supabase: {},
   invokeEdgeFunctionWithTimeout: (...args) => invoke(...args),
-  logAppEvent: vi.fn(),
+  logAppEvent: (...args) => logAppEvent(...args),
 }));
 
 import { useAppStore } from '../store';
-import { planGapCandidate, planGapInputFromStore, offerPlanGapOnOpen, isPlanGapInFlight } from './planGap';
+import { planGapCandidate, planGapInputFromStore, offerPlanGapOnOpen, isPlanGapInFlight, offerPlanGapAfterLoad, logPlanGapFailure, resetPlanGapFailureLog } from './planGap';
 import { wasProactiveSent } from './coachProactive';
 
 /* O caso do Rui (2026-12-07): o plano aceite de 30/11 vai até à Meia de Cascais (7/2), mas os
@@ -34,6 +34,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 7, 10, 0));
   window.localStorage.clear();
   invoke.mockReset();
+  logAppEvent.mockReset();
+  resetPlanGapFailureLog();
   useAppStore.setState({ ...RUI, profile: { id: 'rui' }, coachMessages: [], coachSuggestions: [], coachLoading: false, activeTab: 'home' });
 });
 afterEach(() => vi.useRealTimers());
@@ -112,9 +114,10 @@ describe('offerPlanGapOnOpen', () => {
     expect(wasProactiveSent('rui', { trigger: 'plan_resume', key: KEY })).toBe(true);
   });
 
-  it('um erro a ler os dados ou a chamar não rebenta: devolve null ou retry', async () => {
+  it('um erro a ler os dados ou a chamar não rebenta: devolve null ou retry, e fica uma linha em app_logs', async () => {
     invoke.mockRejectedValue(new Error('boom'));
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('retry');
+    expect(logAppEvent).toHaveBeenCalledWith('warn', 'plan_gap_offer_failed', 'boom', { errorName: 'Error' });
     useAppStore.setState({ coachPlans: [{ get status() { throw new Error('mau'); } }] });
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
   });
@@ -139,5 +142,39 @@ describe('offerPlanGapOnOpen', () => {
     useAppStore.setState({ raceEvents: [] });
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('offerPlanGapAfterLoad (o arranque e o login novo)', () => {
+  it('espera pelos dados todos e só então pede a oferta, uma vez', async () => {
+    invoke.mockResolvedValue({ data: { model_message: { id: 'm1', content: 'Mando a próxima semana?' }, suggestions: [] }, error: null });
+    useAppStore.setState({ dataPending: true });
+    const p = offerPlanGapAfterLoad(Promise.resolve());
+    await Promise.resolve(); await Promise.resolve();
+    expect(invoke).not.toHaveBeenCalled();
+    useAppStore.setState({ dataPending: false });
+    expect(await p).toBe('sent');
+    expect(await offerPlanGapAfterLoad(Promise.resolve())).toBeNull();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('com uma notificação tocada (skip), não pede', async () => {
+    useAppStore.setState({ dataPending: false });
+    expect(await offerPlanGapAfterLoad(Promise.resolve(), { skip: () => true })).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('um carregamento que falha não rejeita: fica em app_logs, uma vez por sessão', async () => {
+    useAppStore.setState({ dataPending: false });
+    await expect(offerPlanGapAfterLoad(Promise.reject(new Error('dados')))).resolves.toBeNull();
+    await expect(offerPlanGapAfterLoad(Promise.reject(new Error('outra vez')))).resolves.toBeNull();
+    logPlanGapFailure(new Error('e mais uma'));
+    expect(logAppEvent).toHaveBeenCalledTimes(1);
+    expect(logAppEvent).toHaveBeenCalledWith('warn', 'plan_gap_offer_failed', 'dados', { errorName: 'Error' });
+  });
+
+  it('o registo nunca lança, mesmo com o logAppEvent a falhar', () => {
+    logAppEvent.mockImplementation(() => { throw new Error('sem rede'); });
+    expect(() => logPlanGapFailure('x'.repeat(500))).not.toThrow();
   });
 });

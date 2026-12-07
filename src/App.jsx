@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { offerPlanGapOnOpen } from './utils/planGap';
+import { offerPlanGapOnOpen, offerPlanGapAfterLoad, logPlanGapFailure } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
 import { bootPhase, bootExit, currentBootTrace, previousUnfinishedTrace, markTraceReported } from './utils/bootTrace';
@@ -1259,7 +1259,7 @@ export default function App() {
           } else {
             // A falha de plano antes da prova (utils/planGap.js): a oferta da semana seguinte, que
             // só chegava por notificação. Uma vez por chave; uma notificação tocada vai primeiro.
-            offerPlanGapOnOpen().catch(() => {});
+            offerPlanGapOnOpen().catch(logPlanGapFailure);
           }
         });
       } else {
@@ -1282,6 +1282,14 @@ export default function App() {
     retryBootRef.current = startBoot;
     startBoot();
 
+    /* Um utilizador novo nesta página (login a partir do ecrã de entrada, ou outra conta): a oferta
+       da falha de plano sai depois dos dados, como no arranque — o arranque só a fazia com a sessão
+       já guardada. O mesmo utilizador (TOKEN_REFRESHED, o SIGNED_IN do regresso) não chega aqui
+       ('session-only'). Uma notificação tocada vai primeiro; o inFlight e a marca da chave evitam
+       pedidos repetidos. */
+    const offerPlanGapAfterNewUser = (loading) => offerPlanGapAfterLoad(loading, {
+      skip: () => !!proactiveKeyRef.current || !!useAppStore.getState().proactiveKeyRequested,
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
       if (isDemo) return;
       // A regra vive em utils/authEvents.js: com o mesmo utilizador cujos
@@ -1324,9 +1332,11 @@ export default function App() {
         // onboarding montava e desmontava logo a seguir. Enquanto os dados
         // carregam, é o loader que se vê.
         setIsInitializing(true);
-        Promise.resolve(loadInitialData(userId, { join: true })).finally(() => setIsInitializing(false));
+        const loading = Promise.resolve(loadInitialData(userId, { join: true }));
+        loading.finally(() => setIsInitializing(false));
+        offerPlanGapAfterNewUser(loading);
       } else {
-        loadInitialData(userId, { join: true });
+        offerPlanGapAfterNewUser(loadInitialData(userId, { join: true }));
       }
     });
 
