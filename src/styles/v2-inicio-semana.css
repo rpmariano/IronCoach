@@ -11,19 +11,21 @@
 .v2-weeknav-arrow:hover { color: var(--v2-ink); background: var(--v2-panel); }
 .v2-weeknav-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
-/* O gesto horizontal é nosso; o vertical fica com o browser (a página continua a rolar). */
-.v2-week-swipe { touch-action: pan-y; user-select: none; animation: v2-week-in 160ms ease-out; }
-@keyframes v2-week-in { from { opacity: .4; } to { opacity: 1; } }
-.v2-week-swipe > li { display: contents; }
-.v2-week-swipe .v2-week-d {
+/* O gesto horizontal é nosso; o vertical fica com o browser (a página continua a rolar). A faixa
+   tem três semanas lado a lado (300%) e só a do meio se vê; o HomeV2 mexe no transform. */
+.v2-week-viewport { overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: var(--v2-radius); }
+.v2-week-track { display: flex; width: 300%; transform: translateX(calc(-100% / 3)); will-change: transform; }
+.v2-week-track > .v2-week { flex: 0 0 calc(100% / 3); box-sizing: border-box; border-radius: 0; }
+.v2-week-track > .v2-week > li { display: contents; }
+.v2-week-track .v2-week-d {
   all: unset; box-sizing: border-box; cursor: pointer; min-height: 64px;
   display: grid; justify-items: center; align-content: center; gap: 4px; padding: 6px 0; border-radius: 6px; min-width: 0;
 }
-.v2-week-swipe .v2-week-d.is-today { background: var(--v2-rule); }
-.v2-week-swipe .v2-week-d:hover { background: var(--v2-rule); }
-.v2-week-swipe .v2-week-d.is-selected { box-shadow: none; outline: 2px solid var(--v2-ink); outline-offset: -2px; }
-.v2-week-swipe .v2-week-d.is-selected .v2-week-n, .v2-week-swipe .v2-week-d.is-selected .v2-week-l { color: var(--v2-ink); }
-.v2-week-swipe .v2-week-d:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-week-track .v2-week-d.is-today { background: var(--v2-rule); }
+.v2-week-track .v2-week-d:hover { background: var(--v2-rule); }
+.v2-week-track .v2-week-d.is-selected { box-shadow: none; outline: 2px solid var(--v2-ink); outline-offset: -2px; }
+.v2-week-track .v2-week-d.is-selected .v2-week-n, .v2-week-track .v2-week-d.is-selected .v2-week-l { color: var(--v2-ink); }
+.v2-week-track .v2-week-d:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 
 .v2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-label-row .v2-label { margin-right: auto; }
@@ -31,9 +33,9 @@
 
 .v2-today-state.is-missed { color: var(--danger); }
 .v2-otherday { display: grid; gap: 8px; }
-.v2-otherday .v2-today-head + .v2-today-head { margin-top: 8px; }
 .v2-otherday-recs { display: grid; gap: 8px; }
 
+/* Sem movimento: a troca de semana é direta (o HomeV2 também não segue o dedo). */
 @media (prefers-reduced-motion: reduce) {
-  .v2-week-swipe { animation: none; }
+  .v2-week-track { transition: none !important; }
 }

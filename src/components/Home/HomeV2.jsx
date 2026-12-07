@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-components.css';
@@ -131,6 +131,35 @@ const KIND_LABEL = { prova: 'prova', corrida: 'corrida', ginasio: 'ginásio', de
 const KIND_SHORT = { ...KIND_LABEL, descanso: 'folga' };
 const KIND_DOT = { prova: 'var(--race)', corrida: 'var(--run)', ginasio: 'var(--gym)' };
 
+/* Um treino do plano por extenso: o título, o estado (quem chama decide qual), a duração da
+   corrida, os exercícios do ginásio (prescription.blocks) e a nota da Carol, onde vêm o ritmo e as
+   zonas. É o «Hoje» e o dia escolhido na faixa da semana (pedido do Rui, 2026-12-07: um dia
+   futuro só dizia «Ginásio»). Os testids levam o prefixo de quem chama. */
+function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
+  const prova = isRacePlanItem(item) || item.isRace;
+  const exercicios = !prova && item.kind === 'ginasio' ? prescriptionExercises(item.prescription) : [];
+  const nota = !prova && typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim().replace(/\s+—\s+/g, ': ') : null;
+  return (
+    <>
+      <span className="v2-today-head">
+        <i className="v2-dot" style={{ background: prova ? 'var(--race)' : item.kind === 'ginasio' ? 'var(--gym)' : 'var(--run)' }} aria-hidden="true" />
+        <b className="v2-today-t">{planItemTitle(item, raceName)}</b>
+        {state}
+      </span>
+      {/* A distância já vem no título («Corrida contínua · 8 km»); a duração, se o plano a tiver. */}
+      {!prova && item.kind === 'corrida' && item.target_duration_min > 0 && (
+        <span className="v2-today-s" data-testid={`${testPrefix}-duration`}>{item.target_duration_min} min</span>
+      )}
+      {exercicios.length > 0 && (
+        <ul className="v2-today-ex" data-testid={`${testPrefix}-exercises`}>
+          {exercicios.map((e) => <li key={e.name}><span>{e.name}</span>{e.target && <b className="v2-num">{e.target}</b>}</li>)}
+        </ul>
+      )}
+      {nota && <span className="v2-today-note" data-testid={`${testPrefix}-note`}>{nota}</span>}
+    </>
+  );
+}
+
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
 function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false }) {
@@ -153,26 +182,13 @@ function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed =
       {treinos.map((item) => {
         const feito = item.status === 'concluido';
         const titulo = planItemTitle(item, raceName);
-        const exercicios = item.kind === 'ginasio' ? prescriptionExercises(item.prescription) : [];
-        const nota = typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim().replace(/\s+—\s+/g, ': ') : null;
         const detalhe = (
-          <>
-            <span className="v2-today-head">
-              <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--gym)' : 'var(--run)' }} aria-hidden="true" />
-              <b className="v2-today-t">{titulo}</b>
-              <span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>
-            </span>
-            {/* A distância já vem no título («Corrida contínua · 8 km»); a duração, se o plano a tiver. */}
-            {item.kind === 'corrida' && item.target_duration_min > 0 && (
-              <span className="v2-today-s">{item.target_duration_min} min</span>
-            )}
-            {exercicios.length > 0 && (
-              <ul className="v2-today-ex" data-testid="home-v2-today-exercises">
-                {exercicios.map((e) => <li key={e.name}><span>{e.name}</span>{e.target && <b className="v2-num">{e.target}</b>}</li>)}
-              </ul>
-            )}
-            {nota && <span className="v2-today-note">{nota}</span>}
-          </>
+          <PlanItemDetail
+            item={item}
+            raceName={raceName}
+            testPrefix="home-v2-today"
+            state={<span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
+          />
         );
         return feito ? (
           <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-today">{detalhe}</div>
@@ -197,65 +213,148 @@ function CarolMessageActions({ m, onOpenRace }) {
 /* A faixa da semana (segunda a domingo): o tipo de cada dia e um visto nos feitos. Desliza para
    trás e para a frente (e tem setas, para quem não desliza e para o teclado), e cada dia é um
    botão: escolhido, o «Hoje» por baixo passa a mostrar esse dia (pedido do Rui, 2026-12-07).
-   O gesto só conta na horizontal (touch-action: pan-y): o deslizar da página fica com o browser. */
+
+   O deslizar segue o dedo (2.º pedido do Rui, 2026-12-07: «mais suave»): a faixa tem três
+   semanas lado a lado (a anterior, a que se vê, a seguinte) e só a do meio se vê. Durante o gesto
+   a faixa anda com o dedo; ao largar, um gesto curto volta ao sítio e um gesto comprido troca de
+   semana. A troca muda logo o estado (o título, os dias) e a faixa parte de onde o dedo a deixou
+   até ao centro, com ease-out (FLIP: a semana que se via passa a ser a vizinha, no mesmo sítio do
+   ecrã). As setas fazem a mesma animação. Com prefers-reduced-motion, troca direta, sem seguir o
+   dedo. O gesto só conta na horizontal (touch-action: pan-y): o deslizar da página fica com o
+   browser, que cancela o nosso (pointercancel) e a faixa volta ao sítio. */
 const SWIPE_MIN = 40;
-function WeekStrip({ days, today, raceEvents, selected, onSelect, doneByDay, title, onPrev, onNext }) {
-  const start = useRef(null);
+const DRAG_START = 8;
+const SLIDE = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+const reducedMotion = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A faixa tem 300% de largura: 100%/3 é uma semana. -1 é a do meio.
+const trackAt = (weeks, px = 0) => `translateX(calc(${weeks} * 100% / 3 + ${px}px))`;
+
+function WeekDays({ days, today, raceEvents, selected, onSelect, doneByDay, label, live, canSelect }) {
+  return (
+    <ol
+      className="v2-week"
+      data-testid={live ? 'home-v2-week' : undefined}
+      aria-label={live ? label : undefined}
+      aria-hidden={live ? undefined : 'true'}
+      inert={live ? undefined : true}
+    >
+      {days.map((d, i) => {
+        const done = doneByDay?.get(d.dateISO) || null;
+        // A prova de cada dia, de qualquer semana (não só a do herói): um dia de prova sem item no
+        // plano continua a ser dia de prova.
+        const kind = weekDayKind(d.items, !!provaDoDia(raceEvents, d.dateISO), done);
+        const t = trainingItems(liveItems(d.items)).filter((x) => x.status !== 'cancelado' && !isRacePlanItem(x) && !x.isRace);
+        const feito = (t.length > 0 && t.every((x) => x.status === 'concluido')) || (!t.length && !!(done?.runs?.length || done?.gym?.length));
+        const hoje = d.dateISO === today;
+        const escolhido = live && d.dateISO === selected;
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
+              data-testid={live ? 'home-v2-week-day' : undefined}
+              aria-pressed={live ? escolhido : undefined}
+              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${KIND_LABEL[kind]}${feito ? ', feito' : ''}`}
+              tabIndex={live ? undefined : -1}
+              onClick={live ? () => { if (canSelect()) onSelect(d.dateISO); } : undefined}
+            >
+              <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
+              <span className="v2-week-k" aria-hidden="true">
+                {feito ? <Check size={14} strokeWidth={3} /> : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+              </span>
+              <span className="v2-week-l">{KIND_SHORT[kind]}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function WeekStrip({ weeks, today, raceEvents, selected, onSelect, doneByDay, title, onPrev, onNext }) {
+  const track = useRef(null);
+  const gesture = useRef(null);
   const swipedAt = useRef(0);
-  const onPointerDown = (e) => { start.current = { x: e.clientX, y: e.clientY }; };
-  const onPointerUp = (e) => {
-    const s0 = start.current; start.current = null;
-    if (!s0) return;
-    const dx = e.clientX - s0.x; const dy = e.clientY - s0.y;
-    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy)) return;
-    swipedAt.current = Date.now();
-    if (dx < 0) onNext(); else onPrev();
+  const slideFrom = useRef(null);
+  const setTrack = (weeksPos, px, animate) => {
+    const el = track.current;
+    if (!el) return;
+    el.style.transition = animate ? SLIDE : 'none';
+    el.style.transform = trackAt(weeksPos, px);
   };
+  // dir +1: a semana seguinte; -1: a anterior. px: onde o dedo deixou a faixa.
+  const go = (dir, px = 0) => {
+    slideFrom.current = reducedMotion() ? null : { pos: dir > 0 ? 0 : -2, px };
+    if (dir > 0) onNext(); else onPrev();
+  };
+  const monday = weeks[1]?.[0]?.dateISO;
+  useLayoutEffect(() => {
+    const from = slideFrom.current;
+    slideFrom.current = null;
+    if (!from) { setTrack(-1, 0, false); return; }
+    setTrack(from.pos, from.px, false);
+    track.current?.getBoundingClientRect(); // o ponto de partida fica pintado antes da transição
+    setTrack(-1, 0, true);
+  }, [monday]);
+
+  const onPointerDown = (e) => {
+    if (e.button > 0) return;
+    gesture.current = { x: e.clientX, y: e.clientY, dragging: false };
+  };
+  const onPointerMove = (e) => {
+    const g = gesture.current;
+    if (!g || reducedMotion()) return;
+    const dx = e.clientX - g.x;
+    if (!g.dragging) {
+      if (Math.abs(dx) < DRAG_START || Math.abs(dx) < Math.abs(e.clientY - g.y)) return;
+      g.dragging = true;
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* sem captura: segue na mesma */ }
+    }
+    setTrack(-1, dx, false);
+  };
+  const onPointerUp = (e) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    const dx = e.clientX - g.x; const dy = e.clientY - g.y;
+    if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) >= Math.abs(dy)) {
+      swipedAt.current = Date.now();
+      go(dx < 0 ? 1 : -1, g.dragging ? dx : 0);
+    } else if (g.dragging) {
+      // Curto de mais: volta ao sítio, e o toque não escolhe um dia.
+      swipedAt.current = Date.now();
+      setTrack(-1, 0, !reducedMotion());
+    }
+  };
+  const onPointerCancel = () => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (g?.dragging) setTrack(-1, 0, !reducedMotion());
+  };
+  const canSelect = () => Date.now() - swipedAt.current > 350;
+  const shared = { today, raceEvents, selected, onSelect, doneByDay, canSelect };
   return (
     <div className="v2-weeknav" data-testid="home-v2-weeknav">
       <div className="v2-weeknav-head">
-        <button type="button" className="v2-weeknav-arrow" onClick={onPrev} aria-label="Semana anterior" data-testid="home-v2-week-prev"><ChevronLeft size={20} aria-hidden="true" /></button>
+        <button type="button" className="v2-weeknav-arrow" onClick={() => go(-1)} aria-label="Semana anterior" data-testid="home-v2-week-prev"><ChevronLeft size={20} aria-hidden="true" /></button>
         <h2 className="v2-label v2-weeknav-t" aria-live="polite" data-testid="home-v2-week-title">{title}</h2>
-        <button type="button" className="v2-weeknav-arrow" onClick={onNext} aria-label="Semana seguinte" data-testid="home-v2-week-next"><ChevronRight size={20} aria-hidden="true" /></button>
+        <button type="button" className="v2-weeknav-arrow" onClick={() => go(1)} aria-label="Semana seguinte" data-testid="home-v2-week-next"><ChevronRight size={20} aria-hidden="true" /></button>
       </div>
-      <ol
-        key={days[0]?.dateISO}
-        className="v2-week v2-week-swipe"
-        data-testid="home-v2-week"
-        aria-label={title}
+      <div
+        className="v2-week-viewport"
+        data-testid="home-v2-week-viewport"
         onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => { start.current = null; }}
+        onPointerCancel={onPointerCancel}
       >
-        {days.map((d, i) => {
-          const done = doneByDay?.get(d.dateISO) || null;
-          // A prova de cada dia, de qualquer semana (não só a do herói): um dia de prova sem item no
-          // plano continua a ser dia de prova.
-          const kind = weekDayKind(d.items, !!provaDoDia(raceEvents, d.dateISO), done);
-          const t = trainingItems(liveItems(d.items)).filter((x) => x.status !== 'cancelado' && !isRacePlanItem(x) && !x.isRace);
-          const feito = (t.length > 0 && t.every((x) => x.status === 'concluido')) || (!t.length && !!(done?.runs?.length || done?.gym?.length));
-          const hoje = d.dateISO === today;
-          const escolhido = d.dateISO === selected;
-          return (
-            <li key={d.dateISO}>
-              <button
-                type="button"
-                className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
-                data-testid="home-v2-week-day"
-                aria-pressed={escolhido}
-                aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${KIND_LABEL[kind]}${feito ? ', feito' : ''}`}
-                onClick={() => { if (Date.now() - swipedAt.current > 350) onSelect(d.dateISO); }}
-              >
-                <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
-                <span className="v2-week-k" aria-hidden="true">
-                  {feito ? <Check size={14} strokeWidth={3} /> : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
-                </span>
-                <span className="v2-week-l">{KIND_SHORT[kind]}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+        <div className="v2-week-track" ref={track} data-testid="home-v2-week-track">
+          <WeekDays days={weeks[0]} {...shared} live={false} />
+          <WeekDays days={weeks[1]} {...shared} live label={title} />
+          <WeekDays days={weeks[2]} {...shared} live={false} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -289,16 +388,19 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar }) {
         </div>
       )}
       {treinos.length > 0 ? (
-        <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
+        <div className="v2-today-list" data-testid="home-v2-day-plan">
           {treinos.map((item) => {
             const estado = item.status === 'concluido' ? 'feito' : passado ? 'falhado' : 'porFazer';
             const prova = isRacePlanItem(item) || item.isRace;
             return (
-              <span key={item.id} className="v2-today-head">
-                <i className="v2-dot" style={{ background: prova ? 'var(--race)' : item.kind === 'ginasio' ? 'var(--gym)' : 'var(--run)' }} aria-hidden="true" />
-                <b className="v2-today-t">{planItemTitle(item, raceName)}</b>
-                {!prova && <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'falhado' ? ' is-missed' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
-              </span>
+              <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-day-item">
+                <PlanItemDetail
+                  item={item}
+                  raceName={raceName}
+                  testPrefix="home-v2-day"
+                  state={prova ? null : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'falhado' ? ' is-missed' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
+                />
+              </div>
             );
           })}
         </div>
@@ -391,13 +493,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const [diaEscolhido, setDiaEscolhido] = useState(today);
   useEffect(() => { setSemanaOffset(0); setDiaEscolhido(today); }, [today]);
   const segundaVista = addDaysISO(mondayOf(today), semanaOffset * 7);
-  const semanaVista = useMemo(() => {
-    if (semanaOffset === 0) return semana;
+  // A semana que se vê e as duas vizinhas (a faixa desliza entre elas e mostra-as durante o gesto).
+  const semanasFaixa = useMemo(() => {
     const aceites = (coachPlans || []).filter((p) => p.status === 'aceite');
     const ids = new Set(aceites.map((p) => p.id));
     const items = (coachPlanItems || []).filter((i) => ids.has(i.plan_id));
-    return buildPlanDays(items, segundaVista, 7, { plans: aceites, today });
-  }, [semanaOffset, semana, segundaVista, coachPlans, coachPlanItems, today]);
+    return [-1, 0, 1].map((d) => (semanaOffset + d === 0
+      ? semana
+      : buildPlanDays(items, addDaysISO(mondayOf(today), (semanaOffset + d) * 7), 7, { plans: aceites, today })));
+  }, [semanaOffset, semana, coachPlans, coachPlanItems, today]);
+  const semanaVista = semanasFaixa[1];
   const { gymSessions, bodyAssessments, setPendingCalendarDate } = useAppStore();
   const registosDoDia = (iso) => {
     const provas = (raceEvents || []).filter((r) => r?.date?.slice(0, 10) === iso);
@@ -410,7 +515,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   };
   const feitosPorDia = useMemo(() => {
     const map = new Map();
-    for (const d of semanaVista) {
+    for (const d of semanasFaixa.flat()) {
       map.set(d.dateISO, {
         // Uma caminhada não é «corrida, feito» (como no Calendário, isWalk).
         runs: (runs || []).filter((r) => r?.date === d.dateISO && !isWalk(r)),
@@ -418,7 +523,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       });
     }
     return map;
-  }, [semanaVista, runs, gymSessions]);
+  }, [semanasFaixa, runs, gymSessions]);
   const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
   const foraDeHoje = diaEscolhido !== today;
   const itensEscolhido = useMemo(() => {
@@ -659,7 +764,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       )}
 
       <WeekStrip
-        days={semanaVista}
+        weeks={semanasFaixa}
         today={today}
         raceEvents={raceEvents}
         selected={diaEscolhido}

@@ -19,7 +19,11 @@ const PLANO = {
     { id: 'i1', plan_id: 'p1', planned_date: '2026-12-01', kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'concluido' },
     { id: 'i2', plan_id: 'p1', planned_date: '2026-12-03', kind: 'ginasio', training_type: 'forca', status: 'pendente' },
     { id: 'i3', plan_id: 'p1', planned_date: '2026-12-07', kind: 'corrida', training_type: 'continuo', target_distance_km: 6, status: 'pendente' },
-    { id: 'i4', plan_id: 'p1', planned_date: '2026-12-09', kind: 'corrida', training_type: 'longo', target_distance_km: 14, status: 'pendente' },
+    { id: 'i4', plan_id: 'p1', planned_date: '2026-12-09', kind: 'corrida', training_type: 'longo', target_distance_km: 14, target_duration_min: 80, notes: 'Ritmo fácil, 5:40 a 5:55/km — zona 2 do início ao fim.', status: 'pendente' },
+    { id: 'i5', plan_id: 'p1', planned_date: '2026-12-10', kind: 'ginasio', categories: ['Pernas'], status: 'pendente', prescription: { blocks: [
+      { type: 'forca', name: 'Agachamento', sets: 4, reps: 8 },
+      { type: 'forca', name: 'Prancha', sets: 3, seconds: 40 },
+    ] } },
   ],
 };
 const CORRIDA = { id: 'r1', date: '2026-12-01', distance_km: 8.2, duration_seconds: 2700, run_type: 'continuo' };
@@ -165,6 +169,28 @@ describe('Início v2 — a faixa da semana', () => {
     expect(within(recs).queryByRole('button', { name: /^Editar/ })).toBeNull();
   });
 
+  it('um dia futuro com ginásio mostra os exercícios do plano, com as séries', async () => {
+    await renderHome();
+    fireEvent.click(dias()[3]);
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('qui, 10 dez');
+    expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Por fazer');
+    const ex = screen.getByTestId('home-v2-day-exercises');
+    expect(within(ex).getByText('Agachamento')).toBeInTheDocument();
+    expect(within(ex).getByText('4×8')).toBeInTheDocument();
+    expect(within(ex).getByText('3×40 s')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-today')).toBeNull();
+  });
+
+  it('um dia futuro com corrida mostra a distância, a duração e o ritmo e as zonas da Carol', async () => {
+    await renderHome();
+    fireEvent.click(dias()[2]);
+    const item = screen.getByTestId('home-v2-day-item');
+    expect(item).toHaveTextContent(/14 km/);
+    expect(screen.getByTestId('home-v2-day-duration')).toHaveTextContent('80 min');
+    expect(screen.getByTestId('home-v2-day-note')).toHaveTextContent('Ritmo fácil, 5:40 a 5:55/km: zona 2 do início ao fim.');
+    expect(screen.queryByTestId('home-v2-day-exercises')).toBeNull();
+  });
+
   it('amanhã: «Amanhã» e «Por fazer»; «Voltar a hoje» repõe tudo', async () => {
     await renderHome();
     fireEvent.click(dias()[2]);
@@ -179,5 +205,71 @@ describe('Início v2 — a faixa da semana', () => {
     expect(dias()[0]).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('home-v2-today')).toBeInTheDocument();
     expect(screen.queryByTestId('home-v2-back-today')).toBeNull();
+  });
+});
+
+/* O deslizar que segue o dedo (2.º pedido do Rui, 2026-12-07). O jsdom não tem matchMedia: sem
+   ele a faixa troca direto (como com prefers-reduced-motion); aqui é posto à mão. */
+describe('Início v2 — o deslizar da faixa', () => {
+  const comMovimento = (reduce) => {
+    window.matchMedia = vi.fn((q) => ({ matches: reduce && /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {} }));
+  };
+  afterEach(() => { delete window.matchMedia; });
+  const faixa = () => screen.getByTestId('home-v2-week-track');
+
+  it('as três semanas estão lado a lado, e só a do meio tem os botões que contam', async () => {
+    await renderHome();
+    expect(faixa().querySelectorAll('ol')).toHaveLength(3);
+    expect(dias()).toHaveLength(7);
+    const vizinha = faixa().querySelectorAll('ol')[0];
+    expect(vizinha).toHaveAttribute('aria-hidden', 'true');
+    expect(vizinha.querySelector('button')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('durante o gesto a faixa anda com o dedo; ao largar, troca de semana e anima até ao centro', async () => {
+    comMovimento(false);
+    await renderHome();
+    const vp = screen.getByTestId('home-v2-week-viewport');
+    fireEvent.pointerDown(vp, { clientX: 300, clientY: 10 });
+    fireEvent.pointerMove(vp, { clientX: 240, clientY: 12 });
+    expect(faixa().style.transform).toBe('translateX(calc(-1 * 100% / 3 + -60px))');
+    expect(faixa().style.transition).toBe('none');
+    fireEvent.pointerUp(vp, { clientX: 220, clientY: 12 });
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Próxima semana');
+    expect(faixa().style.transform).toBe('translateX(calc(-1 * 100% / 3 + 0px))');
+    expect(faixa().style.transition).toMatch(/^transform 280ms/);
+  });
+
+  it('um gesto curto volta ao sítio, sem trocar de semana nem escolher o dia', async () => {
+    comMovimento(false);
+    await renderHome();
+    const vp = screen.getByTestId('home-v2-week-viewport');
+    fireEvent.pointerDown(dias()[2], { clientX: 200, clientY: 10 });
+    fireEvent.pointerMove(dias()[2], { clientX: 225, clientY: 10 });
+    fireEvent.pointerUp(vp, { clientX: 225, clientY: 10 });
+    fireEvent.click(dias()[2]);
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Esta semana');
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('Hoje');
+    expect(faixa().style.transform).toBe('translateX(calc(-1 * 100% / 3 + 0px))');
+    expect(faixa().style.transition).toMatch(/^transform 280ms/);
+  });
+
+  it('as setas fazem a mesma animação; com prefers-reduced-motion a troca é direta e a faixa não segue o dedo', async () => {
+    comMovimento(false);
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Semana passada');
+    expect(faixa().style.transition).toMatch(/^transform 280ms/);
+
+    comMovimento(true);
+    fireEvent.click(screen.getByTestId('home-v2-week-next'));
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Esta semana');
+    expect(faixa().style.transition).toBe('none');
+    const vp = screen.getByTestId('home-v2-week-viewport');
+    fireEvent.pointerDown(vp, { clientX: 300, clientY: 10 });
+    fireEvent.pointerMove(vp, { clientX: 200, clientY: 10 });
+    expect(faixa().style.transform).toBe('translateX(calc(-1 * 100% / 3 + 0px))');
+    fireEvent.pointerUp(vp, { clientX: 200, clientY: 10 });
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Próxima semana');
   });
 });
