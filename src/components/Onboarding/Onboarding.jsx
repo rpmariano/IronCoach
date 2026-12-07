@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store';
-import AppBackground from '../Layout/AppBackground';
 import ActionBar from '../shared/ActionBar';
 import { todayISO } from '../../lib/utils';
 import {
@@ -17,6 +16,8 @@ import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { firstName, reactToRace } from './carolReactions';
+import '../../styles/v2-components.css';
+import '../../styles/v2-arranque.css';
 
 /* ════════════════════════════════════════════════════════════════════════
    Onboarding — o arranque (ponto 8 do handoff 2026-09, direção 6c)
@@ -156,51 +157,28 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
 
 /* ── botões da barra de ação ─────────────────────────────────────────────── */
 
-function PrimaryButton({ children, tone = 'coach', hero = false, ...rest }) {
+/* O botão principal é o .v2-btn (a tinta do tema, cheia); o secundário, o .v2-arr-link (texto
+   sublinhado, alvo de 44 px). Os estilos estão em v2-components.css e v2-arranque.css. */
+function PrimaryButton({ children, ...rest }) {
   return (
-    <button
-      type="button"
-      {...rest}
-      className="w-full inline-flex items-center justify-center gap-2 transition active:scale-[.98] disabled:opacity-60"
-      style={{
-        minHeight: hero ? 'var(--tap-hero)' : 50,
-        borderRadius: 'var(--radius-md)',
-        border: 'none',
-        // --grad-coach desce ate --coach-deep, onde a tinta da 3,00:1 (medido no
-        // primeiro ecra do arranque). O -legible e o mesmo gradiente travado
-        // no degrau anterior: 5,6:1.
-        background: tone === 'race' ? 'var(--grad-race)' : 'var(--grad-coach-legible)',
-        color: tone === 'race' ? 'var(--race-ink)' : 'var(--coach-ink)',
-        fontSize: hero ? 15 : 14.5,
-        fontWeight: 800,
-      }}
-    >
+    <button type="button" {...rest} className="v2-btn v2-arr-btn-ic">
       {children}
     </button>
   );
 }
 
-function GhostButton({ children, style, ...rest }) {
+function GhostButton({ children, ...rest }) {
   return (
-    <button
-      type="button"
-      {...rest}
-      className="inline-flex items-center justify-center transition active:scale-[.98]"
-      style={{
-        minHeight: 'var(--tap)',
-        padding: '0 16px',
-        borderRadius: 'var(--radius-md)',
-        border: 'none',
-        background: 'transparent',
-        color: 'var(--text-muted)',
-        fontSize: 13,
-        fontWeight: 700,
-        ...style,
-      }}
-    >
+    <button type="button" {...rest} className="v2-arr-link is-ghost">
       {children}
     </button>
   );
+}
+
+/* A barra de ação do arranque: colada ao fundo (não há nav), no fundo do tema, sem vidro. */
+const BARRA_V2 = { background: 'var(--v2-bg)', backdropFilter: 'none', WebkitBackdropFilter: 'none', borderTop: '1px solid var(--v2-rule)' };
+function Barra({ style, ...rest }) {
+  return <ActionBar aboveNav={false} style={{ ...BARRA_V2, ...style }} {...rest} />;
 }
 
 /* ════════════════════════════════════════════════════════════════════════ */
@@ -542,46 +520,46 @@ export default function Onboarding({ reentry = false, onDone }) {
     switch (STEP_KEYS[step]) {
       case 'carol':
         return (
-          <ActionBar aboveNav={false} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 9 }}>
-            <PrimaryButton hero onClick={avancar}>Vamos a isso</PrimaryButton>
-            <GhostButton disabled={isSaving} onClick={() => terminar('skip')} style={{ minHeight: 'var(--tap)' }}>
+          <Barra style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <PrimaryButton onClick={avancar}>Vamos a isso</PrimaryButton>
+            <GhostButton disabled={isSaving} onClick={() => terminar('skip')}>
               Já uso a app noutro dispositivo
             </GhostButton>
-          </ActionBar>
+          </Barra>
         );
       case 'objetivo':
         return (
-          <ActionBar aboveNav={false}>
+          <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={() => { set('goal', ''); avancar(); }}>Saltar</GhostButton>
-          </ActionBar>
+          </Barra>
         );
       case 'como-comes':
         return (
-          <ActionBar aboveNav={false}>
+          <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); avancar(); }}>
               Como tudo
             </GhostButton>
-          </ActionBar>
+          </Barra>
         );
       case 'memorias':
         return (
-          <ActionBar aboveNav={false}>
+          <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={avancar}>Saltar</GhostButton>
-          </ActionBar>
+          </Barra>
         );
       case 'alertas':
         return (
-          <ActionBar aboveNav={false}>
+          <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
-          </ActionBar>
+          </Barra>
         );
       case 'prova':
         return (
-          <ActionBar aboveNav={false} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 9 }}>
-            <PrimaryButton hero onClick={avancar}>
+          <Barra style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <PrimaryButton onClick={avancar}>
               Continuar
             </PrimaryButton>
             <GhostButton onClick={() => {
@@ -595,29 +573,29 @@ export default function Onboarding({ reentry = false, onDone }) {
             }}>
               Ainda não tenho prova marcada
             </GhostButton>
-          </ActionBar>
+          </Barra>
         );
       case 'fecho':
         return (
-          <ActionBar aboveNav={false} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 9 }}>
+          <Barra style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
             {/* O destino principal é o chat, não a Home: o arranque promete
                 um plano ("escrevo o plano, tu decides") e acabava sem plano
                 nenhum e sem conversa — o atleta ficava à espera de algo que
                 não vinha (relatado pelo utilizador). Quem quiser ver a app
                 primeiro continua a poder ir para o Início. */}
-            <PrimaryButton hero tone="race" disabled={isSaving} onClick={() => terminar('coach')}>
+            <PrimaryButton disabled={isSaving} onClick={() => terminar('coach')}>
               <Sparkles size={17} /> Combinar o meu plano
             </PrimaryButton>
-            <GhostButton disabled={isSaving} onClick={() => terminar('home')} style={{ minHeight: 'var(--tap)' }}>
+            <GhostButton disabled={isSaving} onClick={() => terminar('home')}>
               Ver o Início primeiro
             </GhostButton>
-          </ActionBar>
+          </Barra>
         );
       default:
         return (
-          <ActionBar aboveNav={false}>
+          <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
-          </ActionBar>
+          </Barra>
         );
     }
   })();
@@ -626,48 +604,31 @@ export default function Onboarding({ reentry = false, onDone }) {
     <div
       data-testid="onboarding"
       data-step={STEP_KEYS[step]}
-      className="fixed inset-0 flex flex-col"
-      // O anel de foco de todo o arranque é o ciano da Carol (ponto 5 da
-      // tarefa; a regra global *:focus-visible já o lê de --focus-ring).
-      style={{ background: 'var(--bg-app)', color: 'var(--text-1)', '--focus-ring': 'var(--coach)' }}
+      // O anel de foco de todo o arranque é o da v2 (--v2-focus, o ciano dela): a regra global
+      // *:focus-visible lê-o de --focus-ring, posto em .v2-arr-onb.
+      className="v2-arr v2-arr-onb fixed inset-0 flex flex-col"
     >
-      <AppBackground />
-
       {(mostraVoltar || mostraProgresso) && (
-        <div
-          className="absolute left-1/2 -translate-x-1/2 w-full max-w-md flex items-center gap-3"
-          style={{ top: 0, zIndex: 'var(--z-header)', padding: 'max(22px, calc(env(safe-area-inset-top, 0px) + 6px)) 20px 0' }}
-        >
-          <button
-            type="button"
-            aria-label="Voltar"
-            onClick={recuar}
-            className="shrink-0 flex items-center justify-center transition active:scale-95"
-            style={{ width: 'var(--tap)', height: 'var(--tap)', marginLeft: -10, borderRadius: 'var(--radius-md)', border: 'none', background: 'transparent', color: 'var(--text-4)' }}
-          >
-            <ChevronLeft size={20} />
+        <div className="v2-arr-top">
+          <button type="button" aria-label="Voltar" onClick={recuar} className="v2-arr-back">
+            <ChevronLeft size={22} />
           </button>
           {mostraProgresso && (
             <>
               <div
-                className="flex-1 flex"
+                className="v2-arr-prog"
                 role="progressbar"
                 aria-valuemin={1}
                 aria-valuemax={TOTAL_PASSOS}
                 aria-valuenow={step}
                 aria-label="Progresso do arranque"
                 aria-valuetext={`Passo ${step} de ${TOTAL_PASSOS}`}
-                style={{ gap: 5 }}
               >
                 {Array.from({ length: TOTAL_PASSOS }, (_, i) => (
-                  <span
-                    key={i}
-                    aria-hidden="true"
-                    style={{ flex: 1, height: 4, borderRadius: 99, background: i < step ? 'var(--coach)' : 'rgba(255,255,255,.14)', transition: 'background-color var(--dur-tab-content) var(--ease-out)' }}
-                  />
+                  <span key={i} aria-hidden="true" className={i < step ? 'is-done' : undefined} />
                 ))}
               </div>
-              <span className="shrink-0" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
+              <span className="v2-arr-count v2-num" aria-hidden="true">
                 {step}/{TOTAL_PASSOS}
               </span>
             </>

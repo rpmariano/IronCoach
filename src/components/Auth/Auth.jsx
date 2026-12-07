@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import Button from '../shared/Button';
 import BrandMark from '../shared/BrandMark';
-import AppBackground from '../Layout/AppBackground';
 import { FieldInput } from '../shared/registration/Field';
 import { authErrorText } from '../../utils/authNetwork';
+import '../../styles/v2-components.css';
+import '../../styles/v2-arranque.css';
+
+/* A entrada, no Design v2 (lote 2 da migração): um painel plano sobre o fundo, o logótipo e o nome
+   da app, os dois campos, «Entrar» e «Entrar com Google». Os estilos estão em v2-arranque.css
+   (.v2-arr-*); os botões são os .v2-btn de v2-components.css. */
 export default function Auth() {
   const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup'
   const [email, setEmail] = useState('');
@@ -37,7 +41,7 @@ export default function Auth() {
           password
         });
         if (error) throw error;
-        setInfoMsg('Conta criada! Se exigido, verifica o teu email para confirmar e depois entra.');
+        setInfoMsg('Conta criada. Se for pedido, confirma o email e depois entra.');
         setAuthMode('signin');
       }
     } catch (err) {
@@ -63,37 +67,37 @@ export default function Auth() {
     }
   };
 
+  const signin = authMode === 'signin';
+
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center p-4 bg-transparent text-[var(--text-1)] fade-in" style={{ paddingTop: 'max(16px, env(safe-area-inset-top, 0px))', paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))' }}>
-      <AppBackground />
-      <div className="data-form card rounded-3xl p-6 max-w-sm w-full space-y-4">
-        {/* Header */}
-        <div className="flex justify-center mb-1">
-          <BrandMark variant="lockup" animated size={272} alt="IronCoach, treino com inteligência artificial" className="rounded-2xl" />
+    <div className="v2-arr v2-arr-auth fade-in" data-testid="auth-screen">
+      <div className="v2-arr-auth-panel">
+        <div className="v2-arr-brand">
+          <BrandMark variant="icon" size={64} alt="" />
+          <h1 className="v2-arr-word">IronCoach</h1>
         </div>
-        <p className="text-xs text-[var(--text-3)] text-center">
-          {authMode === 'signin' ? 'Entra na tua conta' : 'Cria a tua conta'}
+        <p className="v2-arr-lead">
+          {signin ? 'Entra na tua conta' : 'Cria a tua conta'}
         </p>
 
-        {/* Info & Error alerts */}
         {infoMsg && (
-          <div role="status" className="bg-[var(--tint-ok-bg)] border border-[var(--tint-ok-bd)] text-[var(--ok)] text-xs rounded-xl p-3">
+          <p role="status" className="v2-arr-msg is-ok">
             {infoMsg}
-          </div>
+          </p>
         )}
         {errorMsg && (
-          <div id="auth-error" role="alert" className="bg-[var(--tint-danger-bg)] border border-[var(--tint-danger-bd)] text-[var(--danger)] text-xs rounded-xl p-3">
+          <p id="auth-error" role="alert" className="v2-arr-msg is-danger">
             {errorMsg}
-          </div>
+          </p>
         )}
 
-        {/* Email & Password Form */}
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="v2-arr-form">
           <div>
-            <label htmlFor="auth-email" className="text-xs font-semibold text-[var(--text-3)] mb-1 block">Email</label>
+            <label htmlFor="auth-email" className="v2-arr-label">Email</label>
             <FieldInput
               id="auth-email"
               type="email"
+              className="v2-arr-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="exemplo@email.com"
@@ -106,10 +110,11 @@ export default function Auth() {
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="text-xs font-semibold text-[var(--text-3)] mb-1 block">Palavra-passe</label>
+            <label htmlFor="auth-password" className="v2-arr-label">Palavra-passe</label>
             <FieldInput
               id="auth-password"
               type="password"
+              className="v2-arr-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -119,52 +124,35 @@ export default function Auth() {
             />
           </div>
 
-          <Button
-            type="submit"
-            disabled={loading}
-            isLoading={loading}
-            className="w-full"
-          >
-            {authMode === 'signin' ? 'Entrar' : 'Criar conta'}
-          </Button>
+          <button type="submit" className="v2-btn" disabled={loading} aria-busy={loading || undefined}>
+            {loading ? (signin ? 'A entrar…' : 'A criar a conta…') : (signin ? 'Entrar' : 'Criar conta')}
+          </button>
         </form>
 
-        {/* Divider */}
-        <div className="relative flex py-1 items-center">
-          <div className="flex-grow border-t border-[var(--border-glass)]"></div>
-          <span className="flex-shrink mx-3 text-[11px] text-[var(--text-3)] uppercase tracking-wider">ou</span>
-          <div className="flex-grow border-t border-[var(--border-glass)]"></div>
-        </div>
+        <div className="v2-arr-or" aria-hidden="true">ou</div>
 
-        {/* Google OAuth */}
-        <Button
-          type="button"
-          variant="light"
-          onClick={handleGoogleLogin}
-          className="w-full text-xs py-2.5"
-          icon={
-            <svg viewBox="0 0 24 24" className="w-4 h-4">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-            </svg>
-          }
-        >
+        <button type="button" className="v2-btn is-quiet v2-arr-btn-ic" onClick={handleGoogleLogin}>
+          {/* O «G» do Google leva as cores da marca dele (as regras de marca do Google não o deixam
+              noutras cores); é a única cor fixa deste ecrã. */}
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+          </svg>
           Entrar com Google
-        </Button>
+        </button>
 
-        {/* Toggle Mode */}
         <button
           type="button"
+          className="v2-arr-link"
           onClick={() => {
-            setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+            setAuthMode(signin ? 'signup' : 'signin');
             setErrorMsg(null);
             setInfoMsg(null);
           }}
-          className="w-full min-h-[44px] text-center font-medium text-xs text-[var(--text-3)] hover:text-[var(--text-2)] transition py-2 rounded-xl focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] outline-none"
         >
-          {authMode === 'signin' ? 'Ainda não tens conta? Criar conta' : 'Já tens conta? Entrar'}
+          {signin ? 'Ainda não tens conta? Criar conta' : 'Já tens conta? Entrar'}
         </button>
       </div>
     </div>
