@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
 import { setDesignV2 } from '../../utils/designV2';
@@ -20,6 +20,10 @@ const PLANO_18 = {
 };
 
 const renderHome = () => render(<ToastProvider><Home /></ToastProvider>);
+
+// O Home carrega o HomeV2 em lazy: sem o módulo já em cache, o primeiro teste do ficheiro esperava
+// pela importação dentro do findBy (1 s) e falhava com a máquina carregada (2026-12-07).
+beforeAll(async () => { await import('./HomeV2'); }, 30000);
 
 beforeEach(() => {
   window.localStorage.clear();
