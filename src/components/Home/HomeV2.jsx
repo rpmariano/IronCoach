@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import '../../styles/v2-components.css';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
-import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan } from './WeeklyPlanCard';
+import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO, raceForDate } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
@@ -276,11 +276,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // Só conta como plano o que ainda tem treino de hoje em diante: um plano que vai até à prova
   // com os treinos acabados é «o plano acabou», com o pedido da semana seguinte (2026-12-07).
   const temPlano = hasCurrentAcceptedPlan(coachPlans, coachPlanItems, today);
+  // A prova do plano (race_id) quando a há e ainda vem aí; senão, a próxima (a do herói).
+  const provaDoPlano = planRaceAhead(coachPlans, raceEvents, today, race && raceDateISO > today ? race : null);
+  const provaDoPlanoISO = provaDoPlano?.date?.slice(0, 10) || null;
   const semPlano = temPlano ? null : noPlanCopy({
     pendingCount: propostas,
     hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
     raceToday: raceForDate(raceEvents, today),
-    nextRace: race && raceDateISO && raceDateISO > today ? { name: race.name, days: diasEntre(today, raceDateISO) } : null,
+    nextRace: provaDoPlano && provaDoPlanoISO > today ? { name: provaDoPlano.name, days: diasEntre(today, provaDoPlanoISO) } : null,
   });
   const mostrarPropostas = propostas > 0 && (temPlano || !semPlano?.hideBanner);
   const semPlanoAcao = () => {

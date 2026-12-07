@@ -5,7 +5,7 @@ import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
 import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
-import { computeAcceptedWindow, hasCurrentAcceptedPlan, planTrainingEnd } from './WeeklyPlanCard';
+import { computeAcceptedWindow, hasCurrentAcceptedPlan, planTrainingEnd, planRaceAhead } from './WeeklyPlanCard';
 import { noPlanCopy } from './DayPlanCard';
 
 /* O plano do Rui (2026-12-07): aceite até à prova (7 de fevereiro), mas os treinos acabavam a
@@ -65,11 +65,40 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     expect(hasCurrentAcceptedPlan(PLANO_ATE_A_PROVA.coachPlans, items, HOJE)).toBe(true);
   });
 
-  it('um plano que acaba hoje ainda conta; um que acabou ontem já não', () => {
+  it('um plano que acaba hoje ainda conta; um que acabou ontem já não (com o treino feito)', () => {
     const [p] = PLANO_ATE_A_PROVA.coachPlans;
-    const comHoje = [{ id: 'h', plan_id: 'p1', planned_date: HOJE, kind: 'corrida', training_type: 'continuo', status: 'pendente' }];
+    const comHoje = [{ id: 'h', plan_id: 'p1', planned_date: HOJE, kind: 'corrida', training_type: 'continuo', status: 'concluido' }];
     expect(hasCurrentAcceptedPlan([p], comHoje, HOJE)).toBe(true);
     expect(hasCurrentAcceptedPlan([p], comHoje, '2026-12-08')).toBe(false);
+  });
+
+  it('itens cancelados não contam como treino', () => {
+    const [p] = PLANO_ATE_A_PROVA.coachPlans;
+    const items = [...PLANO_ATE_A_PROVA.coachPlanItems, { id: 'c', plan_id: 'p1', planned_date: '2026-12-10', kind: 'corrida', training_type: 'continuo', status: 'cancelado' }];
+    expect(planTrainingEnd(p, items)).toBe('2026-12-06');
+    expect(hasCurrentAcceptedPlan([p], items, HOJE)).toBe(false);
+  });
+
+  it('os descansos «pendente» da semana passada não seguram o plano (o caso do Rui)', () => {
+    const descansos = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'].map((d, n) => (
+      { id: `d${n}`, plan_id: 'p1', planned_date: d, kind: 'descanso', status: 'pendente' }
+    ));
+    expect(hasCurrentAcceptedPlan(PLANO_ATE_A_PROVA.coachPlans, [...PLANO_ATE_A_PROVA.coachPlanItems, ...descansos], HOJE)).toBe(false);
+  });
+
+  it('um treino atrasado de ontem ou anteontem ainda segura o plano; de há 3 dias já não', () => {
+    const atrasado = (d) => [...PLANO_ATE_A_PROVA.coachPlanItems, { id: 'a', plan_id: 'p1', planned_date: d, kind: 'ginasio', status: 'pendente' }];
+    expect(hasCurrentAcceptedPlan(PLANO_ATE_A_PROVA.coachPlans, atrasado('2026-12-06'), HOJE)).toBe(true);
+    expect(hasCurrentAcceptedPlan(PLANO_ATE_A_PROVA.coachPlans, atrasado('2026-12-05'), HOJE)).toBe(true);
+    expect(hasCurrentAcceptedPlan(PLANO_ATE_A_PROVA.coachPlans, atrasado('2026-12-04'), HOJE)).toBe(false);
+  });
+
+  it('planRaceAhead: a prova do plano antes da próxima; sem ela (ou já passada), a próxima', () => {
+    const plano = [{ ...PLANO_ATE_A_PROVA.coachPlans[0], race_id: 'r1' }];
+    const antes = { id: 'r0', name: 'São Silvestre', date: '2026-12-31', status: 'agendada' };
+    expect(planRaceAhead(plano, [antes, MEIA], HOJE, antes)).toBe(MEIA);
+    expect(planRaceAhead(PLANO_ATE_A_PROVA.coachPlans, [antes, MEIA], HOJE, antes)).toBe(antes);
+    expect(planRaceAhead(plano, [antes, { ...MEIA, date: '2026-12-01' }], HOJE, antes)).toBe(antes);
   });
 
   it('noPlanCopy: com a prova à frente, diz a prova e pede a semana seguinte', () => {
@@ -96,5 +125,18 @@ describe('Início v2 — o plano acabou antes da prova', () => {
     fireEvent.click(screen.getByTestId('home-v2-no-plan-cta'));
     expect(setCoachIntent).toHaveBeenCalledWith('adapt_plan');
     expect(setActiveTab).toHaveBeenCalledWith('coach');
+  });
+
+  it('com outra prova antes, diz a prova do plano', async () => {
+    act(() => setDesignV2(true));
+    const silvestre = { id: 'r0', name: 'São Silvestre', date: '2026-12-31', status: 'agendada', distance_km: 10 };
+    useAppStore.setState({
+      coachPlans: [{ ...PLANO_ATE_A_PROVA.coachPlans[0], race_id: 'r1' }],
+      coachPlanItems: PLANO_ATE_A_PROVA.coachPlanItems,
+      raceEvents: [silvestre, MEIA],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.getByTestId('home-v2-today')).toHaveTextContent('Faltam 62 dias para a prova: Meia Maratona do Porto.');
   });
 });

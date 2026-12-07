@@ -74,6 +74,58 @@ export function diffDaysISO(aISO, bISO) {
   return Math.round((new Date(bISO + 'T00:00:00') - new Date(aISO + 'T00:00:00')) / 86400000);
 }
 
+/* O fim real de um plano: o último dia com um item que conta como plano. Um plano
+   pode ir até à prova (period_end) e ter os treinos a acabar semanas antes: o do
+   Rui (2026-12-07) tinha treinos até 6 de dezembro e a prova a 7 de fevereiro, e
+   o Início ficava com «plano» sem nada para fazer e sem o pedido da semana
+   seguinte. Não contam a prova nem os itens cancelados (os estados de um item são
+   pendente, concluido e cancelado). Sem itens que contem, vale o period_end.
+   A janela (computeAcceptedWindow) continua a ir até à prova: os dias por
+   escrever aparecem «Por planear», com o convite, na semana e no Plano. */
+export function planTrainingEnd(plan, items = []) {
+  let end = null;
+  for (const i of items || []) {
+    if (!i || i.plan_id !== plan.id || isRacePlanItem(i) || i.status === 'cancelado') continue;
+    const d = String(i.planned_date || '').slice(0, 10);
+    if (d && (!end || d > end)) end = d;
+  }
+  return end || String(plan.period_end || '').slice(0, 10);
+}
+
+/* Um treino atrasado ainda segura o plano durante 2 dias (ontem e anteontem): é a
+   janela em que ainda se regista o treino que ficou por registar, e o destaque de
+   atraso ajuda a fazê-lo. Mais velho do que isso, a semana já passou e o pedido
+   certo é a semana seguinte. Só corrida e ginásio: um descanso «pendente» não é
+   nada por fazer (o Rui tinha 7, de 30 nov a 6 dez, e o Início ficava preso). */
+export const OVERDUE_GRACE_DAYS = 2;
+function hasRecentOverdueTraining(plan, items, today) {
+  const from = addDaysISO(today, -OVERDUE_GRACE_DAYS);
+  return (items || []).some((i) => i && i.plan_id === plan.id && i.status === 'pendente'
+    && (i.kind === 'corrida' || i.kind === 'ginasio') && !isRacePlanItem(i)
+    && String(i.planned_date || '').slice(0, 10) >= from && String(i.planned_date || '').slice(0, 10) < today);
+}
+
+/** Há um plano aceite em curso? Com itens de hoje em diante (a prova sozinha não conta), ou com
+ *  um treino atrasado de ontem ou anteontem por resolver. */
+export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
+  return (plans || []).some((p) => p?.status === 'aceite'
+    && (planTrainingEnd(p, items) >= today || hasRecentOverdueTraining(p, items, today)));
+}
+
+/** A prova que vem aí para o «o plano acabou antes da prova»: a do plano aceite mais recente
+ *  (race_id), se ainda estiver à frente; senão, a próxima (`fallback`). */
+export function planRaceAhead(plans = [], raceEvents = [], today = todayISO(), fallback = null) {
+  const comProva = (plans || [])
+    .filter((p) => p?.status === 'aceite' && p.race_id)
+    .sort((a, b) => String(b.period_end || '').localeCompare(String(a.period_end || '')));
+  for (const p of comProva) {
+    const r = (raceEvents || []).find((e) => e?.id === p.race_id);
+    const d = String(r?.date || '').slice(0, 10);
+    if (r && d > today && r.status !== 'cancelada' && r.status !== 'concluida') return r;
+  }
+  return fallback;
+}
+
 /* Janela de dias a mostrar. Os planos aceites ainda relevantes — em
    curso/futuros (period_end >= hoje) ou já terminados mas com itens por
    resolver (ficam visíveis, com destaque de atraso, até o atleta confirmar
@@ -85,28 +137,6 @@ export function diffDaysISO(aISO, bISO) {
    dias" com 29 dias vazios pelo meio. Dois planos que se tocam continuam a
    contar como um só; um que está a um mês de distância é outro plano.
    Sem planos aceites relevantes, null. */
-/* O fim real de um plano: o último dia com um item que não é a prova. Um plano
-   pode ir até à prova (period_end) e ter os treinos a acabar semanas antes: o do
-   Rui (2026-12-07) tinha treinos até 6 de dezembro e a prova a 7 de fevereiro, e
-   o Início ficava com «plano» sem nada para fazer e sem o pedido da semana
-   seguinte. Sem itens fora da prova, vale o period_end.
-   A janela (computeAcceptedWindow) continua a ir até à prova: os dias por
-   escrever aparecem «Por planear», com o convite, na semana e no Plano. */
-export function planTrainingEnd(plan, items = []) {
-  let end = null;
-  for (const i of items || []) {
-    if (!i || i.plan_id !== plan.id || isRacePlanItem(i)) continue;
-    const d = String(i.planned_date || '').slice(0, 10);
-    if (d && (!end || d > end)) end = d;
-  }
-  return end || String(plan.period_end || '').slice(0, 10);
-}
-
-/** Há um plano aceite com treino (ou refeições) de hoje em diante? A prova sozinha não conta. */
-export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
-  return (plans || []).some((p) => p?.status === 'aceite' && planTrainingEnd(p, items) >= today);
-}
-
 export function computeAcceptedWindow(plans = [], items = [], today = todayISO()) {
   const accepted = (plans || []).filter(p => p.status === 'aceite');
   if (accepted.length === 0) return null;
