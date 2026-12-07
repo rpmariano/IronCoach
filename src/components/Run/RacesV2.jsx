@@ -13,7 +13,7 @@ import { useToast } from '../shared/ToastProvider';
    RacesScreen escolhe-a com o v2 ligado. Sai o carrossel «Para onde vou»: a lista é o ecrã. Cada
    linha: a data grande, o nome inteiro (sem reticências), a distância e o objetivo, e à direita os
    dias (nas próximas) ou o tempo final (nas concluídas). A próxima vai a âmbar. «Por registar»
-   fica à parte, com a ação. Os dados são os do RaceListCard (groupRaces), e o Troféu entra com os
+   fica à parte, com a ação. Os dados vêm do groupRaces (utils/raceList), e o Troféu entra com os
    mesmos blocos. */
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
