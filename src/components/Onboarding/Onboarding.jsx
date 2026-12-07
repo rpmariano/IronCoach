@@ -175,10 +175,9 @@ function GhostButton({ children, ...rest }) {
   );
 }
 
-/* A barra de ação do arranque: colada ao fundo (não há nav), no fundo do tema, sem vidro. */
-const BARRA_V2 = { background: 'var(--v2-bg)', backdropFilter: 'none', WebkitBackdropFilter: 'none', borderTop: '1px solid var(--v2-rule)' };
-function Barra({ style, ...rest }) {
-  return <ActionBar aboveNav={false} style={{ ...BARRA_V2, ...style }} {...rest} />;
+/* A barra de ação do arranque: colada ao fundo (não há nav). */
+function Barra(props) {
+  return <ActionBar aboveNav={false} {...props} />;
 }
 
 /* ════════════════════════════════════════════════════════════════════════ */

@@ -36,7 +36,7 @@ describe('AppTutorial', () => {
     fireEvent.click(nextBtn);
 
     expect(screen.getByText(/2\/5/)).toBeInTheDocument();
-    expect(screen.getByText(/Omnisciente: Reparo em tudo o que fazes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Omnisciente: reparo em tudo o que fazes/)).toBeInTheDocument();
     expect(screen.getByText(/Anterior/i)).toBeInTheDocument();
   });
 

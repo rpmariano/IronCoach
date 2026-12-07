@@ -25,6 +25,14 @@ describe('ActionBar', () => {
     expect(bar.className).toContain('max-w-md');
   });
 
+  it('no Design v2: o fundo e o filete do tema, sem vidro nem cores fixas', () => {
+    render(<ActionBar><Button>Guardar</Button></ActionBar>);
+    const st = screen.getByTestId('action-bar').getAttribute('style');
+    expect(st).toContain('background: var(--v2-bg)');
+    expect(st).toContain('border-top: 1px solid var(--v2-rule)');
+    expect(st).not.toMatch(/rgba?\(|#[0-9a-fA-F]{3,8}\b|blur|backdrop/);
+  });
+
   it('com aboveNav={false} cola ao fundo do ecrã', () => {
     render(<ActionBar aboveNav={false}><Button>Continuar</Button></ActionBar>);
     expect(screen.getByTestId('action-bar').style.bottom).toBe('0px');
