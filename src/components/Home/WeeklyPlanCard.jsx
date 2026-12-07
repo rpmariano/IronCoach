@@ -107,11 +107,15 @@ function hasRecentOverdueTraining(plan, items, today) {
     && String(i.planned_date || '').slice(0, 10) >= from && String(i.planned_date || '').slice(0, 10) < today);
 }
 
-/** Há um plano aceite em curso? Com itens de hoje em diante (a prova sozinha não conta), ou com
- *  um treino atrasado de ontem ou anteontem por resolver. */
+/** Este plano aceite ainda está em curso? Com itens de hoje em diante (a prova sozinha não
+ *  conta), ou com um treino atrasado de ontem ou anteontem por resolver. */
+function isPlanCurrent(plan, items, today) {
+  return planTrainingEnd(plan, items) >= today || hasRecentOverdueTraining(plan, items, today);
+}
+
+/** Há um plano aceite em curso? (isPlanCurrent) */
 export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
-  return (plans || []).some((p) => p?.status === 'aceite'
-    && (planTrainingEnd(p, items) >= today || hasRecentOverdueTraining(p, items, today)));
+  return (plans || []).some((p) => p?.status === 'aceite' && isPlanCurrent(p, items, today));
 }
 
 /** A prova que vem aí para o «o plano acabou antes da prova»: a do plano aceite mais recente
@@ -129,9 +133,13 @@ export function planRaceAhead(plans = [], raceEvents = [], today = todayISO(), f
 }
 
 /* Janela de dias a mostrar. Os planos aceites ainda relevantes — em
-   curso/futuros (period_end >= hoje) ou já terminados mas com itens por
-   resolver (ficam visíveis, com destaque de atraso, até o atleta confirmar
-   ou recusar) — são agrupados em BLOCOS CONTÍGUOS, e mostra-se só o bloco
+   curso/futuros (period_end >= hoje: um plano até à prova mostra os dias
+   «Por planear» com o convite, que é o «plano acabou» do Início dito no
+   Plano) ou já terminados com um treino atrasado de ontem ou anteontem
+   (fica visível, com destaque de atraso: hasRecentOverdueTraining, a mesma
+   régua do Início). Os descansos pendentes e os atrasos mais velhos já não
+   seguram um plano acabado (o do Rui, 2026-12-07) — são agrupados em
+   BLOCOS CONTÍGUOS, e mostra-se só o bloco
    em que hoje cai (ou o mais próximo, se hoje ainda não lá chegou).
 
    Unir todos os períodos às cegas dava planos absurdos: um microciclo de 7
@@ -143,10 +151,7 @@ export function computeAcceptedWindow(plans = [], items = [], today = todayISO()
   const accepted = (plans || []).filter(p => p.status === 'aceite');
   if (accepted.length === 0) return null;
 
-  const relevant = accepted.filter(p => {
-    if (p.period_end >= today) return true;
-    return (items || []).some(i => i.plan_id === p.id && i.status === 'pendente');
-  });
+  const relevant = accepted.filter((p) => p.period_end >= today || hasRecentOverdueTraining(p, items, today));
   if (relevant.length === 0) return null;
 
   // Agrupa em blocos: um plano junta-se ao bloco anterior se começar antes
