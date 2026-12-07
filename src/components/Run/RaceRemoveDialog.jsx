@@ -3,7 +3,8 @@ import { Trash2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import PremiumModal from '../shared/PremiumModal';
-import Button from '../shared/Button';
+import '../../styles/v2-folhas.css';
+import '../../styles/v2-provas-folhas.css';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { useToast } from '../shared/ToastProvider';
@@ -61,44 +62,38 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
     ];
     return (
       <PremiumModal isOpen onClose={close} title="Eliminar registo" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm">
-        <div className="p-6 space-y-4" data-testid="race-remove-record">
-          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-3)' }}>
+        <div className="v2-fol" data-testid="race-remove-record">
+          <p className="v2-fol-p">
             {nome} fica na agenda e volta a «agendada», para a registares outra vez. O balanço da Carol sai;
             o diploma, a medalha e as fotos ficam na prova.
           </p>
           {resultRuns.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="text-[12px] font-bold mb-2" style={{ color: 'var(--text-2)' }}>O que apagar?</legend>
+            <fieldset className="v2-pvf-opts">
+              <legend>O que apagar?</legend>
               {options.map((opt) => (
-                <label
-                  key={opt.key}
-                  className="flex items-start gap-3 rounded-[12px] p-3 cursor-pointer min-h-[44px]"
-                  style={{ border: `1px solid ${runChoice === opt.key ? 'var(--danger)' : 'var(--border-glass-strong)'}` }}
-                >
+                <label key={opt.key} className={`v2-pvf-opt${runChoice === opt.key ? ' is-on' : ''}`}>
                   <input
                     type="radio"
                     name="race-record-remove"
                     value={opt.key}
                     checked={runChoice === opt.key}
                     onChange={() => setRunChoice(opt.key)}
-                    className="mt-1"
-                    style={{ accentColor: 'var(--danger)' }}
                   />
                   <span>
-                    <span className="block text-[13px] font-bold" style={{ color: 'var(--text-1)' }}>{opt.title}</span>
-                    <span className="block text-[12px]" style={{ color: 'var(--text-3)' }}>{opt.help}</span>
+                    <b>{opt.title}</b>
+                    <span>{opt.help}</span>
                   </span>
                 </label>
               ))}
             </fieldset>
           )}
-          <div className="space-y-3 pt-1">
-            <Button type="button" variant="danger" className="w-full" onClick={doClear} disabled={busy} isLoading={busy}>
+          <div className="v2-fol-actions">
+            <button type="button" className="v2-fol-btn is-danger" onClick={doClear} disabled={busy} aria-busy={busy ? 'true' : undefined}>
               {busy ? 'A eliminar…' : 'Eliminar registo'}
-            </Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={close} disabled={busy}>
+            </button>
+            <button type="button" className="v2-fol-btn is-quiet" onClick={close} disabled={busy}>
               Cancelar
-            </Button>
+            </button>
           </div>
         </div>
       </PremiumModal>
@@ -130,15 +125,15 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
 
   return (
     <PremiumModal isOpen onClose={close} title="Eliminar prova" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm">
-      <div className="p-6" data-testid="race-remove-race">
-        <p className="text-[13px] mb-6 leading-relaxed" style={{ color: 'var(--text-3)' }}>{message}</p>
-        <div className="space-y-3">
-          <Button type="button" variant="danger" className="w-full" onClick={doDelete} disabled={busy} isLoading={busy}>
+      <div className="v2-fol" data-testid="race-remove-race">
+        <p className="v2-fol-p">{message}</p>
+        <div className="v2-fol-actions">
+          <button type="button" className="v2-fol-btn is-danger" onClick={doDelete} disabled={busy} aria-busy={busy ? 'true' : undefined}>
             {busy ? 'A eliminar…' : 'Eliminar prova'}
-          </Button>
-          <Button type="button" variant="ghost" className="w-full" onClick={close} disabled={busy}>
+          </button>
+          <button type="button" className="v2-fol-btn is-quiet" onClick={close} disabled={busy}>
             Cancelar
-          </Button>
+          </button>
         </div>
       </div>
     </PremiumModal>

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useId } from 'react';
 import { Bug, Send, Upload, X } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { supabase, logAppEvent } from '../../lib/supabase';
@@ -9,9 +9,9 @@ import { dataUrlToBlob } from '../../utils/raceMemories';
 import { isAcceptedReportImage, REPORT_IMAGE_ACCEPT, REPORT_IMAGE_MAX_BYTES } from '../../utils/reportImages';
 import { useToast } from './ToastProvider';
 import PremiumModal from './PremiumModal';
-import { Button } from './Button';
 import { FieldInput, FieldTextarea } from './registration/Field';
 import { storageRefusalText } from '../../utils/storageErrors';
+import '../../styles/v2-reportar.css';
 
 /* O botão arrasta-se (pedido 2026-09-23: tapava a caixa de texto do Coach).
    Ao largar encosta à margem mais perto e a posição fica neste telemóvel
@@ -63,6 +63,8 @@ export default function ReportIssueButton() {
   const [dragXY, setDragXY] = useState(null); // {x, y} do canto sup. esq. a meio do arrasto
   const drag = useRef(null);
   const draggedAt = useRef(0);
+  const titleId = useId();
+  const descId = useId();
 
   const onPointerDown = (e) => {
     if (e.button != null && e.button !== 0) return;
@@ -270,6 +272,7 @@ export default function ReportIssueButton() {
   return (
     <>
       <button
+        type="button"
         onClick={handleOpen}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -279,11 +282,11 @@ export default function ReportIssueButton() {
         title="Reportar um problema (arrasta para mudar de sítio)"
         data-testid="report-issue-button"
         // touch-action none: arrastar o botão não faz scroll ao ecrã.
-        // Sem transition durante o arrasto, senão o botão ficava atrás do dedo.
-        className={`hide-when-keyboard tap-44 fixed z-30 w-9 h-9 rounded-full flex items-center justify-center bg-[var(--surface-strong)] backdrop-blur-xl border border-[var(--border-glass)] text-[var(--text-3)] hover:text-[var(--text-1)] hover:bg-white/20 shadow-[0_2px_10px_rgba(0,0,0,0.25)] ${dragXY ? 'scale-110 cursor-grabbing' : 'active:scale-95 transition'}`}
+        // Sem transição durante o arrasto, senão o botão ficava atrás do dedo.
+        className={`v2-rep-fab hide-when-keyboard tap-44 fixed z-30${dragXY ? ' is-dragging' : ''}`}
         style={{ ...placement, touchAction: 'none' }}
       >
-        <Bug size={15} />
+        <Bug size={15} aria-hidden="true" />
       </button>
 
       <PremiumModal
@@ -296,102 +299,91 @@ export default function ReportIssueButton() {
         variant="dialog"
         maxWidth="max-w-lg"
       >
-        <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[var(--text-3)]">Título <span className="text-[var(--danger)]">*</span></label>
+        <div className="v2-rep">
+          <div className="v2-rep-field">
+            <label htmlFor={titleId} className="v2-rep-label">Título<span className="is-req" aria-hidden="true">*</span></label>
             <FieldInput
+              id={titleId}
               type="text"
               autoFocus
+              required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Resume o problema numa frase curta..."
+              placeholder="Resume o problema numa frase curta…"
               maxLength={80}
               disabled={submitting}
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[var(--text-3)]">O que aconteceu?</label>
+          <div className="v2-rep-field">
+            <label htmlFor={descId} className="v2-rep-label">O que aconteceu?</label>
             <FieldTextarea
+              id={descId}
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descreve o problema: o que fizeste e o que esperavas que acontecesse..."
+              placeholder="Descreve o problema: o que fizeste e o que esperavas que acontecesse…"
               className="resize-none"
               maxLength={5000}
               disabled={submitting}
             />
           </div>
 
-          {/* File Upload Section */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-[var(--text-3)]">
-              Adicionar imagens (opcional)
-            </label>
-            <label className="flex flex-col items-center justify-center gap-2 w-full bg-[var(--bg-app)] border-2 border-dashed border-[var(--border-glass-strong)] rounded-xl py-6 px-3 cursor-pointer hover:border-[var(--border-control)] transition">
-              <Upload size={18} className="text-[var(--text-3)]" />
-              <span className="text-xs text-[var(--text-3)]">Clica para selecionar ficheiros</span>
-              <span className="text-[11px] text-[var(--text-3)]">JPEG, PNG, WebP ou HEIC</span>
+          {/* As imagens (opcional) */}
+          <div className="v2-rep-field">
+            <span className="v2-rep-label">Juntar imagens (opcional)</span>
+            <label className="v2-rep-drop">
+              <Upload size={18} aria-hidden="true" />
+              <b>Escolher imagens</b>
+              <span>JPEG, PNG, WebP ou HEIC, até 5</span>
               <input
                 type="file"
                 multiple
                 accept={REPORT_IMAGE_ACCEPT}
                 onChange={handleFileSelect}
                 disabled={submitting}
-                className="hidden"
+                className="sr-only"
               />
             </label>
 
-            {/* File Preview */}
             {files.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs text-[var(--text-3)]">{files.length} ficheiro(s) selecionado(s)</div>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              <>
+                <p className="v2-rep-hint">{files.length} ficheiro(s) selecionado(s)</p>
+                <ul className="v2-rep-files">
                   {files.map((file, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between bg-[var(--bg-app)] border border-[var(--border-glass-strong)] rounded-lg p-2.5 text-xs"
-                    >
-                      <span className="truncate text-[var(--text-3)]">{file.name}</span>
+                    <li key={index}>
+                      <span>{file.name}</span>
                       <button
+                        type="button"
                         onClick={() => handleRemoveFile(index)}
                         disabled={submitting}
                         aria-label={`Remover ${file.name}`}
-                        className="tap-44 shrink-0 text-[var(--text-3)] hover:text-[var(--danger)] disabled:opacity-50"
+                        className="v2-rep-x"
                       >
-                        <X size={14} />
+                        <X size={16} aria-hidden="true" />
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </>
             )}
 
-            {/* Upload Progress */}
             {submitting && uploadProgress > 0 && uploadProgress < 100 && (
-              <div className="w-full bg-[var(--bg-app)] rounded-lg overflow-hidden border border-[var(--border-glass-strong)]">
-                <div
-                  className="h-1.5 bg-[var(--run)] transition-all duration-300"
-                  style={{ width: `${uploadProgress}%` }}
-                />
+              <div className="v2-rep-progress" role="progressbar" aria-label="A enviar as imagens" aria-valuenow={uploadProgress} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${uploadProgress}%` }} />
               </div>
             )}
           </div>
 
-          <div className="flex gap-2 pt-1">
-            <Button variant="light" onClick={handleClose} disabled={submitting} className="flex-1">
+          {/* Em linha: o que faz à esquerda, «Cancelar» à direita (convenção única dos botões). */}
+          <div className="v2-rep-acts">
+            <button type="button" className="v2-rep-btn" onClick={handleSubmit} disabled={submitting} aria-busy={submitting ? 'true' : undefined}>
+              {submitting ? <span className="v2-rep-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
+              {submitting ? 'A enviar…' : 'Enviar à equipa'}
+            </button>
+            <button type="button" className="v2-rep-btn is-quiet" onClick={handleClose} disabled={submitting}>
               Cancelar
-            </Button>
-            <Button
-              variant="module"
-              moduleColor="var(--mod-coach-to)"
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex-1"
-              icon={submitting ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Send size={15} />}
-            >
-              {submitting ? 'A enviar…' : 'Enviar report'}
-            </Button>
+            </button>
           </div>
         </div>
       </PremiumModal>

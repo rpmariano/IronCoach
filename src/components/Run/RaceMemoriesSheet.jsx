@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Award, ChevronLeft } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { useEscapeClose } from '../shared/Sheet';
+import PfsScreenV2 from '../Perfil/PfsScreenV2';
+import '../../styles/v2-provas-folhas.css';
 import Warning, { WarningAction } from '../shared/Warning';
 import RaceMemoriesFields from './RaceMemoriesFields';
 import { useAppStore } from '../../store';
@@ -129,37 +130,21 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
   // ecrã inteiro — um listener próprio não sabe o que está por baixo dele).
   useEscapeClose(onClose);
 
-  const content = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Memórias: ${race?.name || 'a prova'}`}
-      data-testid="race-memories-sheet"
-      className="fixed inset-0 z-[80] flex flex-col fade-in"
-      style={{ background: 'var(--bg-app)' }}
+  const nome = race?.name || 'A prova';
+  return (
+    <PfsScreenV2
+      title={<><span className="v2-pvf-kick">{diplomaOnly ? 'Diploma' : 'Memórias'}</span>{nome}</>}
+      ariaLabel={`Memórias: ${race?.name || 'a prova'}`}
+      backLabel="Fechar"
+      onBack={onClose}
+      testId="race-memories-sheet"
     >
-      <div className="flex items-center gap-2.5 shrink-0" style={{ minHeight: 52, padding: '8px 14px', borderBottom: '1px solid var(--border-glass)' }}>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar"
-          className="shrink-0 flex items-center justify-center rounded-full"
-          style={{ width: 44, height: 44, background: 'none', border: 'none', color: 'var(--text-3)' }}
-        >
-          <ChevronLeft size={22} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--race)' }}>{diplomaOnly ? 'Diploma' : 'Memórias'}</div>
-          <div className="text-[14.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>{race?.name || 'A prova'}</div>
-        </div>
-      </div>
+      <p className="v2-pvf-lead">
+        {diplomaOnly ? 'O diploma da prova: eu leio-o e o tempo e a classificação ficam na corrida. Podes juntar agora ou voltar cá quando chegar.' : 'O diploma, a medalha e as fotografias do dia. Podes juntar agora ou voltar cá quando chegarem.'}
+      </p>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar" style={{ padding: '0 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
-        <p className="text-[12.5px] leading-[1.5] mt-3 mb-4" style={{ color: 'var(--text-3)' }}>
-          {diplomaOnly ? 'O diploma da prova: eu leio-o e o tempo e a classificação ficam na corrida. Podes juntar agora ou voltar cá quando chegar.' : 'O diploma, a medalha e as fotografias do dia. Podes juntar agora ou voltar cá quando chegarem.'}
-        </p>
-
-        {loaded ? (
+      {loaded ? (
+        <div className="v2-pvf-mem">
           <RaceMemoriesFields
             diplomaOnly={diplomaOnly}
             diploma={diploma}
@@ -177,38 +162,35 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
                 state={diplomaReading.state}
                 appliedLabel="Aplicado à corrida"
                 appliedHint="O que o diploma diz ficou na corrida, por cima do que estava. Guarda as memórias para ficares com o diploma."
-                manualHint="Podes acrescentar à mão em “Editar a corrida”."
+                manualHint="Podes acrescentar à mão em «Editar a corrida»."
               />
             )}
           />
-        ) : (
-          <div className="animate-pulse rounded-2xl" style={{ height: 180, background: 'var(--surface-faint)' }} aria-label="A carregar as memórias" />
-        )}
+        </div>
+      ) : (
+        <div className="v2-pvf-skel animate-pulse" aria-label="A carregar as memórias" />
+      )}
 
-        {saveFailed && (
-          <Warning
-            title={diplomaOnly ? 'Diploma por guardar' : 'Memórias por guardar'}
-            className="mt-3"
-            actions={saveFailed?.final ? null : <WarningAction onClick={save} disabled={saving}>{saving ? 'A guardar…' : 'Tentar de novo'}</WarningAction>}
-          >
-            {saveFailed?.final
-              ? `${saveFailed.text} Troca a imagem e grava outra vez.`
-              : 'Não consegui guardar as memórias. Podes tentar outra vez sem perder nada.'}
-          </Warning>
-        )}
-
-        <button
-          type="button"
-          data-testid="race-memories-save"
-          onClick={save}
-          disabled={!dirty || saving || !loaded}
-          className="w-full inline-flex items-center justify-center gap-2 mt-5 rounded-[14px] text-[13.5px] font-extrabold disabled:opacity-45"
-          style={{ minHeight: 'var(--tap)', background: 'var(--grad-race)', color: 'var(--race-ink)', border: 'none' }}
+      {saveFailed && (
+        <Warning
+          title={diplomaOnly ? 'Diploma por guardar' : 'Memórias por guardar'}
+          actions={saveFailed?.final ? null : <WarningAction onClick={save} disabled={saving}>{saving ? 'A guardar…' : 'Tentar de novo'}</WarningAction>}
         >
-          <Award size={16} /> {saving ? 'A guardar…' : diplomaOnly ? 'Guardar o diploma' : 'Guardar as memórias'}
-        </button>
-      </div>
-    </div>
+          {saveFailed?.final
+            ? `${saveFailed.text} Troca a imagem e grava outra vez.`
+            : 'Não consegui guardar as memórias. Podes tentar outra vez sem perder nada.'}
+        </Warning>
+      )}
+
+      <button
+        type="button"
+        data-testid="race-memories-save"
+        onClick={save}
+        disabled={!dirty || saving || !loaded}
+        className="v2-pvf-btn is-wide v2-pvf-save"
+      >
+        <Award size={16} aria-hidden="true" /> {saving ? 'A guardar…' : diplomaOnly ? 'Guardar o diploma' : 'Guardar as memórias'}
+      </button>
+    </PfsScreenV2>
   );
-  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

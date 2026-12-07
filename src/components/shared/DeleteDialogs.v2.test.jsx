@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within, act } from '@testing-library/react';
+import { render, screen, within, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /* Os diálogos de eliminar no Design v2 (P1 da crítica de design, 2026-11-25): o painel do v2 com um
@@ -63,8 +63,26 @@ describe('RaceRemoveDialog — Design v2', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveClass('v2-modal');
     expect(screen.getByTestId('race-remove-race')).toHaveTextContent('«Meia de Lisboa» sai do calendário');
-    expect(within(dialog).getByRole('button', { name: 'Eliminar prova' })).toHaveClass('v2-btn-danger');
+    expect(within(dialog).getByRole('button', { name: 'Eliminar prova' })).toHaveClass('v2-fol-btn', 'is-danger');
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveClass('v2-fol-btn', 'is-quiet');
     expect(dialog.innerHTML).not.toMatch(/linear-gradient/);
+    expect(screen.getByTestId('race-remove-race').innerHTML).not.toMatch(/rgba\(|uppercase|style=/);
+  });
+
+  it('«Eliminar registo»: as duas opções em linhas do v2, a escolhida a vermelho, e o botão diz o que apaga', () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ runs: [{ id: 'run1', date: '2026-12-01', distance_km: 21.1, race_id: 'r1' }] });
+    render(<RaceRemoveDialog mode="registo" runId="run1" isOpen race={{ id: 'r1', name: 'Meia de Lisboa', date: '2026-12-01', status: 'concluida' }} onClose={vi.fn()} />);
+    const corpo = screen.getByTestId('race-remove-record');
+    expect(corpo).toHaveClass('v2-fol');
+    const apagar = screen.getByRole('radio', { name: /Apagar a corrida/ });
+    expect(apagar).toBeChecked();
+    expect(apagar.closest('label')).toHaveClass('v2-pvf-opt', 'is-on');
+    fireEvent.click(screen.getByRole('radio', { name: /Apagar só o resultado/ }));
+    expect(screen.getByRole('radio', { name: /Apagar só o resultado/ }).closest('label')).toHaveClass('is-on');
+    expect(apagar.closest('label')).not.toHaveClass('is-on');
+    expect(screen.getByRole('button', { name: 'Eliminar registo' })).toHaveClass('v2-fol-btn', 'is-danger');
+    expect(corpo.innerHTML).not.toMatch(/uppercase|rgba\(|gradient/);
   });
 });
 

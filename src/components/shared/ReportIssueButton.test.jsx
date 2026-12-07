@@ -64,6 +64,22 @@ describe('ReportIssueButton', () => {
     expect(screen.queryByText('O que aconteceu?')).not.toBeInTheDocument();
   });
 
+  it('v2 (lote 3): o botão e a folha do v2, sem vidro, sombra nem cores fixas; enviar à esquerda, cancelar à direita', () => {
+    renderButton();
+    const fab = screen.getByTestId('report-issue-button');
+    expect(fab).toHaveClass('v2-rep-fab');
+    expect(fab.className).not.toMatch(/backdrop-blur|shadow|bg-white/);
+    fireEvent.click(fab);
+    expect(screen.getByLabelText(/Título/)).toBe(screen.getByPlaceholderText(/Resume o problema/));
+    expect(screen.getByLabelText('O que aconteceu?')).toBe(screen.getByPlaceholderText(/Descreve o problema/));
+    const enviar = screen.getByRole('button', { name: 'Enviar à equipa' });
+    const cancelar = screen.getByRole('button', { name: 'Cancelar' });
+    expect(enviar).toHaveClass('v2-rep-btn');
+    expect(enviar.nextElementSibling).toBe(cancelar);
+    const folha = enviar.closest('.v2-rep');
+    expect(folha.innerHTML).not.toMatch(/rgba\(|uppercase|tracking-|bg-\[var\(--bg-app\)\]/);
+  });
+
   it('ao clicar, abre a caixa de descrição sem pedir mais nada (sem screenshot)', () => {
     renderButton();
     fireEvent.click(screen.getByLabelText('Reportar um problema'));
@@ -80,7 +96,7 @@ describe('ReportIssueButton', () => {
     fireEvent.change(screen.getByPlaceholderText(/Descreve o problema/), {
       target: { value: 'O botão de guardar não responde.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
     expect(await screen.findByText('Dá um título ao problema antes de enviar.')).toBeInTheDocument();
     expect(insertMock).not.toHaveBeenCalled();
@@ -91,7 +107,7 @@ describe('ReportIssueButton', () => {
     fireEvent.click(screen.getByLabelText('Reportar um problema'));
 
     fillTitle('Botão não responde');
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
     expect(await screen.findByText('Descreve o problema antes de enviar.')).toBeInTheDocument();
     expect(insertMock).not.toHaveBeenCalled();
@@ -105,7 +121,7 @@ describe('ReportIssueButton', () => {
     fireEvent.change(screen.getByPlaceholderText(/Descreve o problema/), {
       target: { value: 'O botão de guardar não responde.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
     await waitFor(() => expect(insertMock).toHaveBeenCalledTimes(1));
 
@@ -139,7 +155,7 @@ describe('ReportIssueButton', () => {
     fireEvent.change(screen.getByPlaceholderText(/Descreve o problema/), {
       target: { value: 'Falha ao carregar o dashboard.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
     // O motivo concreto tem de chegar ao utilizador — um "tenta novamente"
     // genérico esconde exatamente a informação necessária para diagnosticar.
@@ -168,7 +184,7 @@ describe('ReportIssueButton', () => {
       expect(screen.getByText('1 ficheiro(s) selecionado(s)')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
     // A descrição escrita pelo utilizador não se perde por causa do anexo.
     await waitFor(() => expect(insertMock).toHaveBeenCalledTimes(1));
@@ -190,7 +206,7 @@ describe('ReportIssueButton', () => {
     fireEvent.change(screen.getByPlaceholderText(/Descreve o problema/), { target: { value: 'Algo.' } });
     fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } });
     await waitFor(() => expect(screen.getByText('1 ficheiro(s) selecionado(s)')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
     expect(await screen.findByText(/não foram anexados\. A imagem é demasiado grande para guardar\./)).toBeInTheDocument();
   });
 
@@ -245,7 +261,7 @@ describe('ReportIssueButton', () => {
     fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['h'], 'a.heic', { type: 'image/heic' })] } });
     await waitFor(() => expect(screen.getByText('1 ficheiro(s) selecionado(s)')).toBeInTheDocument());
     uploadMock.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
     await waitFor(() => expect(insertMock).toHaveBeenCalled());
     expect(uploadMock).not.toHaveBeenCalled();
     expect(await screen.findByText(/1 ficheiro\(s\) não foram anexados/)).toBeInTheDocument();
@@ -270,7 +286,7 @@ describe('ReportIssueButton', () => {
         expect(screen.getByText('1 ficheiro(s) selecionado(s)')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Enviar report/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Enviar à equipa/ }));
 
       await waitFor(() => expect(insertMock).toHaveBeenCalledTimes(1));
 

@@ -1,0 +1,115 @@
+/* Reportar um problema no Design v2 (lote 3, 2026-12-07): o botão flutuante (o inseto), a folha de
+   reportar, e o aviso das mensagens da equipa sobre um problema reportado (BugNotificationsHandler).
+   Só tokens (v2.css), raio 8, secções planas, sem gradiente, vidro, brilho nem sombra, sem maiúsculas
+   forçadas. O invólucro (PremiumModal) já é o painel do v2. */
+
+/* O botão flutuante: o painel, um filete, a tinta discreta. Desenha-se a 36 px; o alvo é de 44 (tap-44). */
+.v2-rep-fab {
+  width: 36px; height: 36px; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--v2-rule);
+  background: var(--v2-panel); color: var(--v2-ink2);
+  transition: color var(--dur-fast, 150ms), transform var(--dur-fast, 150ms);
+}
+.v2-rep-fab:hover { color: var(--v2-ink); background: var(--surface-glass-hover); }
+.v2-rep-fab:active { transform: scale(.95); }
+.v2-rep-fab.is-dragging { transition: none; transform: scale(1.1); cursor: grabbing; }
+
+/* A folha (o formulário e a mensagem da equipa). */
+.v2-rep { display: grid; gap: 16px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); background: var(--v2-panel); }
+.v2-rep-field { display: grid; gap: 6px; }
+.v2-rep-label { font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-rep-label .is-req { color: var(--danger); margin-left: 2px; }
+.v2-rep-hint { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* Juntar imagens: a área tracejada, como a dos prints dos registos (.v2-reg-shot). */
+.v2-rep-drop {
+  display: grid; place-items: center; gap: 4px; min-height: 96px; padding: 16px; text-align: center; cursor: pointer;
+  border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-rep-drop:hover { border-color: var(--v2-ink2); }
+.v2-rep-drop:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-rep-drop b { font: 600 15px var(--v2-font); color: var(--v2-ink); }
+.v2-rep-drop span { font-size: 13.5px; }
+
+/* Os ficheiros escolhidos: linhas com filete, nada de caixas. */
+.v2-rep-files { list-style: none; margin: 0; padding: 0; max-height: 12rem; overflow-y: auto; }
+.v2-rep-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--v2-rule); font-size: 14px; color: var(--v2-ink2); }
+.v2-rep-files li:first-child { border-top: 0; }
+.v2-rep-files li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-rep-x {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; width: 44px; height: 44px;
+  display: grid; place-items: center; border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-rep-x:hover { color: var(--danger); }
+.v2-rep-x:disabled { opacity: .5; cursor: default; }
+.v2-rep-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -4px; }
+.v2-rep-progress { height: 6px; border-radius: 3px; background: var(--v2-rule); overflow: hidden; }
+.v2-rep-progress > i { display: block; height: 100%; background: var(--v2-acc); transition: width 300ms var(--ease-out); }
+
+/* Os botões em linha: o que faz à esquerda, o «Cancelar» à direita (convenção única, 2026-10-05). */
+.v2-rep-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v2-rep-btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 8px 16px; border-radius: var(--v2-radius);
+  font: 700 15.5px/1.25 var(--v2-font); text-align: center;
+  background: var(--v2-acc); color: var(--v2-acc-ink);
+}
+.v2-rep-btn.is-quiet { background: transparent; color: var(--v2-ink); border: 1px solid var(--v2-rule); }
+.v2-rep-btn.is-quiet:hover { background: var(--surface-glass-hover); }
+.v2-rep-btn:disabled { opacity: .55; cursor: default; }
+.v2-rep-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-rep-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: v2-rep-spin 800ms linear infinite; }
+@keyframes v2-rep-spin { to { transform: rotate(360deg); } }
+
+/* ── As mensagens da equipa ──────────────────────────────────────────────────────────────────── */
+/* O aviso no cabeçalho: o vermelho do tema com a tinta própria (AA nos três temas), sem sombra. */
+.v2-rep-mail {
+  min-height: 44px; padding: 0 10px 0 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 22px;
+  background: var(--danger); color: var(--danger-ink);
+  font: 700 15px/1 var(--v2-font-num);
+}
+.v2-rep-mail:active { transform: scale(.95); }
+.v2-rep-mail:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Anterior / seguinte entre várias mensagens. */
+.v2-rep-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--v2-rule); font-size: 14px; font-weight: 600; color: var(--v2-ink2); }
+.v2-rep-nav .v2-rep-x:disabled:hover { color: var(--v2-ink2); }
+
+.v2-rep-bug { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.v2-rep-bug b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; color: var(--v2-ink); }
+.v2-rep-bug span { flex-shrink: 0; font-size: 14px; color: var(--v2-ink2); }
+/* A mensagem da equipa: um filete à esquerda, não uma caixa. */
+.v2-rep-msg { margin: 0; padding-left: 12px; border-left: 3px solid var(--v2-rule); font-size: 15px; line-height: 1.5; color: var(--v2-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2-rep-when { margin: 0; font-size: 13.5px; color: var(--v2-ink2); }
+
+/* A resposta: duas escolhas; a escolhida, a cor do que diz (ok ou perigo). */
+.v2-rep-answer { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--v2-rule); }
+.v2-rep-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v2-rep-choice {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 15px var(--v2-font); color: var(--v2-ink);
+}
+.v2-rep-choice:hover { background: var(--surface-glass-hover); }
+.v2-rep-choice.is-ok[aria-pressed="true"] { background: var(--tint-ok-bg); border-color: var(--ok); }
+.v2-rep-choice.is-ok[aria-pressed="true"] svg { color: var(--ok); }
+.v2-rep-choice.is-no[aria-pressed="true"] { background: var(--tint-danger-bg); border-color: var(--danger); }
+.v2-rep-choice.is-no[aria-pressed="true"] svg { color: var(--danger); }
+.v2-rep-choice:disabled { opacity: .55; cursor: default; }
+.v2-rep-choice:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-rep .v2-rep-input {
+  box-sizing: border-box; width: 100%; min-height: 72px; padding: 10px 12px; resize: none;
+  border: 1px solid var(--border-control, var(--v2-rule)); border-radius: var(--v2-radius);
+  background: var(--input-bg); color: var(--v2-ink); font: 400 16px/1.45 var(--v2-font);
+}
+.v2-rep .v2-rep-input::placeholder { color: var(--text-placeholder); }
+.v2-rep .v2-rep-input:focus { border-color: var(--v2-focus); outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-rep-fab, .v2-rep-progress > i { transition: none; }
+  .v2-rep-spin { animation-duration: 2s; }
+}
