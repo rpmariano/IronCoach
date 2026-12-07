@@ -1,0 +1,73 @@
+/* Registar água no Design v2 (Home/WaterSheet.jsx): a folha plana como as outras folhas v2 (o
+   painel, a régua, raio 8, sem sombra), o total em Barlow Condensed, a linha lisa na cor da água
+   (--neon-agua, a mesma do resto da app; nunca texto nessa cor: só a barra, um gráfico, a ≥ 3:1
+   sobre o painel nos três temas: Ardósia 3,8, Cinza 3,3, Claro 3,3) e as quantidades em fichas
+   neutras de 48 px. Só tokens. */
+
+/* A folha (o Sheet partilhado põe raio, sombra, pega e fechar por estilo em linha). */
+[data-testid="water-sheet"] {
+  border-radius: var(--v2-radius) var(--v2-radius) 0 0 !important;
+  border-top-color: var(--v2-rule) !important;
+  box-shadow: none !important;
+  font-family: var(--v2-font);
+  color: var(--v2-ink);
+}
+[data-testid="water-sheet"] > div:first-child > span { background: var(--v2-rule) !important; }
+[data-testid="water-sheet"] button[aria-label="Fechar"] {
+  background: transparent !important;
+  border-color: var(--v2-rule) !important;
+  border-radius: var(--v2-radius) !important;
+  color: var(--v2-ink2) !important;
+}
+[data-testid="water-sheet"] button[aria-label="Fechar"]:hover { color: var(--v2-ink) !important; }
+
+/* O total do dia. */
+.v2-agua-total { display: flex; align-items: baseline; gap: 6px; }
+.v2-agua-total b { font: 800 34px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-agua-total span { font-size: 14px; color: var(--v2-ink2); }
+
+/* A linha de água: lisa, sem gradiente. scaleX anima no compositor. */
+.v2-agua-bar { position: relative; overflow: hidden; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--v2-step); }
+.v2-agua-bar > i {
+  position: absolute; inset: 0; display: block; border-radius: 3px;
+  background: var(--neon-agua);
+  transform-origin: left;
+  transition: transform var(--dur-rings, 700ms) var(--ease-out);
+}
+
+/* As quantidades: fichas neutras, a gota na cor da água. */
+.v2-agua-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 16px; }
+.v2-agua-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 0 8px;
+  background: var(--v2-step); color: var(--v2-ink);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 15px var(--v2-font); cursor: pointer;
+}
+.v2-agua-chip b { font: 700 18px/1 var(--v2-font-num); }
+.v2-agua-chip svg { color: var(--neon-agua); flex: none; }
+.v2-agua-chip:hover { background: var(--v2-step-hover); }
+.v2-agua-chip:disabled { opacity: .5; cursor: default; }
+.v2-agua-chip:focus-visible, .v2-agua-quiet:focus-visible, .v2-agua-goal:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Silenciar os lembretes: o botão discreto. */
+.v2-agua-quiet {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 44px; margin-top: 12px; padding: 0 12px;
+  background: transparent; color: var(--v2-ink2);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 500 14px var(--v2-font); cursor: pointer;
+}
+.v2-agua-quiet:hover:not(:disabled) { color: var(--v2-ink); }
+.v2-agua-quiet:disabled { opacity: .6; cursor: default; }
+
+/* A meta passada: a linha da Carol (o traço ciano), toda ela o botão que fecha. */
+.v2-agua-goal {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px;
+  margin-top: 16px; display: grid; grid-template-columns: 4px 1fr; gap: 12px;
+  border-radius: 4px;
+}
+.v2-agua-goal > i { background: var(--v2-carol); border-radius: 2px; }
+.v2-agua-goal-t { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink); }
+.v2-agua-goal-t .v2-who { color: var(--v2-carol); }
+.v2-agua-goal-s { display: block; margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
