@@ -9,7 +9,7 @@ import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
-import { ScanLine } from 'lucide-react';
+import { ScanLine, ImagePlus } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
 import Chip from '../shared/Chip';
@@ -22,31 +22,31 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import RegistrationShell from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
-import RegistrationSection from '../shared/registration/RegistrationSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
+import '../../styles/v2-bodyreg.css';
 
 const BODY_METRICS = [
-  { key:'weight_kg',            label:'Peso',              unit:'kg',   dec:1, color:'#dd3c71' },
-  { key:'bmi',                  label:'IMC',               unit:'',     dec:1, color:'#da2fd7' },
-  { key:'body_fat_pct',         label:'Gordura corporal',  unit:'%',    dec:1, color:'#dd3c94' },
-  { key:'skeletal_muscle_pct',  label:'Músculo esquelético', unit:'%',  dec:1, color:'#468f19' },
-  { key:'muscle_mass_kg',       label:'Massa muscular',    unit:'kg',   dec:1, color:'#2c931a' },
-  { key:'body_water_pct',       label:'Água corporal',     unit:'%',    dec:1, color:'#2b82da' },
-  { key:'protein_pct',          label:'Proteína',          unit:'%',    dec:1, color:'#5f8b18' },
-  { key:'bone_mass_kg',         label:'Massa óssea',       unit:'kg',   dec:1, color:'#643cdd' },
-  { key:'bmr_kcal',             label:'Metabolismo basal', unit:'kcal', dec:0, color:'#768618' },
-  { key:'visceral_fat',         label:'Gordura visceral',  unit:'',     dec:0, color:'#bc3cdd' },
-  { key:'subcutaneous_fat_pct', label:'Gordura subcutânea', unit:'%',   dec:1, color:'#1a9324' },
-  { key:'metabolic_age',        label:'Idade metabólica',  unit:'anos', dec:0, color:'#1a9340' },
-  { key:'lean_body_mass_kg',    label:'Massa magra',       unit:'kg',   dec:1, color:'#198f89' },
+  { key:'weight_kg',            label:'Peso',              unit:'kg',   dec:1 },
+  { key:'bmi',                  label:'IMC',               unit:'',     dec:1 },
+  { key:'body_fat_pct',         label:'Gordura corporal',  unit:'%',    dec:1 },
+  { key:'skeletal_muscle_pct',  label:'Músculo esquelético', unit:'%',  dec:1 },
+  { key:'muscle_mass_kg',       label:'Massa muscular',    unit:'kg',   dec:1 },
+  { key:'body_water_pct',       label:'Água corporal',     unit:'%',    dec:1 },
+  { key:'protein_pct',          label:'Proteína',          unit:'%',    dec:1 },
+  { key:'bone_mass_kg',         label:'Massa óssea',       unit:'kg',   dec:1 },
+  { key:'bmr_kcal',             label:'Metabolismo basal', unit:'kcal', dec:0 },
+  { key:'visceral_fat',         label:'Gordura visceral',  unit:'',     dec:0 },
+  { key:'subcutaneous_fat_pct', label:'Gordura subcutânea', unit:'%',   dec:1 },
+  { key:'metabolic_age',        label:'Idade metabólica',  unit:'anos', dec:0 },
+  { key:'lean_body_mass_kg',    label:'Massa magra',       unit:'kg',   dec:1 },
 ];
 
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-body
-const ACCENT = 'var(--mod-corpo-to)';
+const ACCENT = 'var(--body)';
 
 // Segmentos "Em jejum" / "Não em jejum" (bug #60): escrevem uma frase fixa no
 // início das observações — é por aí que a analyze-body já sabe do jejum
@@ -124,9 +124,25 @@ export function bodyReadNote({ filled, kept }) {
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
 }
 
+/* Uma secção v2 do registo: um painel plano (raio 8, tokens), o título e, se for o caso,
+   «opcional». Sem cartões dentro de cartões nem círculos numerados (v2-bodyreg.css). */
+function BodySection({ title, optional = false, className = '', children }) {
+  return (
+    <section className={`v2-bodyreg-sec ${className}`.trim()}>
+      <div className="v2-bodyreg-sec-head">
+        <h3>{title}</h3>
+        {optional && <span className="v2-bodyreg-opt">opcional</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /* O registo do Corpo — o primeiro no formulário único (registo unificado,
    specs/plano-registo-plano-coach.md §1, decisões 2, 6 e 12). Já não há
-   "Foto | Manual": os prints são opcionais e os campos estão sempre à vista.
+   "Foto | Manual": os prints são opcionais. No v2 (2026-12) o registo novo começa pelo print,
+   como a Nova corrida e o Ginásio: a área dos prints e «Preencher à mão»; o formulário abre com
+   um print, um rascunho ou esse botão (a editar, abre logo).
    · "Ler os prints e preencher" (analyze-body, mode "preview") enche os
      campos vazios SEM gravar; o atleta revê.
    · "Analisar avaliação" grava: com prints já lidos e os mesmos, não se
@@ -189,6 +205,8 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
+  // «Preencher à mão» abre o formulário inteiro sem passar pelos prints (como no Ginásio, #120).
+  const [manualOpen, setManualOpen] = useState(false);
 
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
 
@@ -502,8 +520,15 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     else saveFromFields();
   };
 
+  /* O print primeiro (como a Nova corrida e o Ginásio, #120): a criar, antes de haver alguma coisa
+     no formulário (rascunho, prints, leitura) só se vê a área dos prints, com «Preencher à mão» por
+     baixo. Juntar um print, um rascunho ou tocar em «Preencher à mão» abrem o resto. */
+  const shotStage = !isEditing && !manualOpen && !isFormDirty && !readState && !photos.length;
+
   // A ação primária vive na ActionBar fixa (ponto 2 do handoff).
-  const primaryAction = isEditing ? (
+  const primaryAction = shotStage ? (
+    <AwaitingReadAction label="Analisar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
+  ) : isEditing ? (
     <CoachAnalyzeButton
       onClick={handleSaveEdit}
       disabled={isSaving}
@@ -538,15 +563,18 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     </>
   );
 
-  /* Os passos (solução B, 2026-10-20): a editar não há o passo dos prints,
-     por isso a numeração dos seguintes recua um. */
-  const stepMeasures = isEditing ? 2 : 3;
+  /* O ecrã principal da Renpho, pelo nome que tem na app (catálogo em
+     supabase/functions/_shared/sourceApps.ts); sem ele, a linha sai. */
+  const renphoMain = ecraPrincipal('renpho');
+  const renphoExtra = renphoMain ? (
+    <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez</>
+  ) : null;
 
   return (
     <RegistrationShell
       accent={ACCENT}
       icon={ScanLine}
-      title={isEditing ? 'Editar Avaliação' : 'Nova Avaliação'}
+      title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
       status={status}
       busy={showAnalysis}
@@ -558,108 +586,130 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       confirmation={confirmation}
       primaryAction={primaryAction}
     >
-      {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
-      <RegistrationSection step={1} title="Quando" done={!!date && !!normalizeStartTime(assessmentTime)}>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="min-w-0">
-          <label htmlFor="br-data-da-avaliacao" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Data da avaliação</label>
-          <FieldInput
-            id="br-data-da-avaliacao"
-            type="date"
-            value={date}
-            max={todayISO()}
-            onChange={e => { setDate(e.target.value); setIsFormDirty(true); }}
-          />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="br-hora-da-avaliacao" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Hora da avaliação</label>
-          <FieldInput
-            id="br-hora-da-avaliacao"
-            type="time"
-            required
-            value={assessmentTime}
-            onChange={e => { setAssessmentTime(e.target.value); setIsFormDirty(true); }}
-          />
-        </div>
-      </div>
-      </RegistrationSection>
-
-      {/* Ler de uma foto (opcional) — a editar não há prints novos: os
-          valores corrigem-se nos campos. */}
+      <div className="v2-bodyreg">
+      {/* Os prints à cabeça, como na Nova corrida e no Ginásio. A editar não há prints novos:
+          os valores corrigem-se nos campos. */}
       {!isEditing && (
-        <RegistrationSection step={2} title="Ler de um print" optional done={!!readState}>
-        <PhotoReadSection
-          photos={photos}
-          maxPhotos={MAX_PHOTOS}
-          onSelect={handlePhotoSelect}
-          onRemove={removePhoto}
-          // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
-          onRead={handleRead}
-          reading={reading}
-          note={readNote}
-          accent={ACCENT}
-          emptyTitle="Prints da Renpho Health (opcional)"
-          emptyHint="Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres."
-          // O ecrã que traz a pesagem toda, pelo nome que tem na app (catálogo
-          // em supabase/functions/_shared/sourceApps.ts); sem ele, a linha sai.
-          emptyExtra={ecraPrincipal('renpho') ? (
-            <>O ecrã <span className="font-bold">{ecraPrincipal('renpho').nome}</span> é o que traz todas as métricas de uma vez</>
-          ) : null}
-        />
-        <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
-        </RegistrationSection>
+        <BodySection title="Prints da balança" optional className="v2-bodyreg-prints">
+          {shotStage ? (
+            <>
+              <label className="v2-bodyreg-shot" data-testid="body-reg-shot">
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={handlePhotoSelect} />
+                <span className="v2-bodyreg-shot-in">
+                  <ImagePlus size={28} className="v2-bodyreg-shot-ic" aria-hidden="true" />
+                  <b>Junta os prints da Renpho Health</b>
+                  <span>Os ecrãs da mesma pesagem. Eu leio os valores e preencho o formulário para reveres.</span>
+                  {renphoExtra && <span>{renphoExtra}</span>}
+                </span>
+              </label>
+              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => setManualOpen(true)}>
+                Preencher à mão
+              </button>
+            </>
+          ) : (
+            <>
+              <PhotoReadSection
+                photos={photos}
+                maxPhotos={MAX_PHOTOS}
+                onSelect={handlePhotoSelect}
+                onRemove={removePhoto}
+                // #110: a leitura faz-se sempre aqui, junto das fotos (por ler, o «Analisar» da barra fica desativado); depois de lidos, este deixa reler.
+                onRead={handleRead}
+                reading={reading}
+                note={readNote}
+                accent={ACCENT}
+                emptyTitle="Prints da Renpho Health (opcional)"
+                emptyHint="Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres."
+                emptyExtra={renphoExtra}
+              />
+              <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+            </>
+          )}
+        </BodySection>
       )}
 
-      {/* Os valores — sempre à vista (formulário único). */}
-      <RegistrationSection step={stepMeasures} title="As medidas" done={!isBlank(metrics.weight_kg)}>
-      <div className="grid grid-cols-2 gap-2">
-        {BODY_METRICS.map(m => (
-          <label key={m.key} className="block">
-            <span className="text-[11px] text-[var(--text-3)] block mb-1">{m.label} {m.unit && `(${m.unit})`}</span>
+      {!shotStage && (<>
+      {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
+      <BodySection title="Quando">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <label htmlFor="br-data-da-avaliacao" className="v2-bodyreg-lbl">Data da avaliação</label>
             <FieldInput
-              type="number"
-              inputMode="decimal"
-              step={m.dec > 0 ? '0.1' : '1'}
-              value={metrics[m.key] ?? ''}
-              onChange={e => handleMetricChange(m.key, e.target.value)}
+              id="br-data-da-avaliacao"
+              type="date"
+              className="v2-bodyreg-field v2-num"
+              value={date}
+              max={todayISO()}
+              onChange={e => { setDate(e.target.value); setIsFormDirty(true); }}
             />
-          </label>
-        ))}
-      </div>
-      </RegistrationSection>
-
-      <RegistrationSection step={stepMeasures + 1} title="Condições e observações" optional>
-      <div>
-        <span id="br-jejum-label" className="text-[12px] font-bold text-[var(--text-2)] mb-1.5 block">Em jejum?</span>
-        <div role="group" aria-labelledby="br-jejum-label" className="flex gap-2 mb-3">
-          {[['yes', 'Sim'], ['no', 'Não']].map(([value, label]) => {
-            const active = fastingFromNotes(notes) === value;
-            return (
-              <Chip
-                key={value}
-                type="button"
-                variant="body"
-                active={active}
-                aria-pressed={active}
-                aria-label={`Em jejum: ${label.toLowerCase()}`}
-                onClick={() => { setNotes(withFasting(notes, active ? null : value)); setIsFormDirty(true); }}
-              >
-                {label}
-              </Chip>
-            );
-          })}
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação</label>
+            <FieldInput
+              id="br-hora-da-avaliacao"
+              type="time"
+              required
+              className="v2-bodyreg-field v2-num"
+              value={assessmentTime}
+              onChange={e => { setAssessmentTime(e.target.value); setIsFormDirty(true); }}
+            />
+          </div>
         </div>
-        <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Observações (opcional), ex.: "após treino"</label>
-        <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
-          rows={2}
-          maxLength={500}
-          value={notes}
-          onChange={e => { setNotes(e.target.value); setIsFormDirty(true); }}
-          placeholder="Contexto da pesagem..."
-          className="resize-none"
-        />
+      </BodySection>
+
+      {/* Os valores. */}
+      <BodySection title="As medidas">
+        <div className="grid grid-cols-2 gap-2">
+          {BODY_METRICS.map(m => (
+            <label key={m.key} className="block min-w-0">
+              <span className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</span>
+              <FieldInput
+                type="number"
+                inputMode="decimal"
+                step={m.dec > 0 ? '0.1' : '1'}
+                className="v2-bodyreg-field v2-num"
+                value={metrics[m.key] ?? ''}
+                onChange={e => handleMetricChange(m.key, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      </BodySection>
+
+      <BodySection title="Condições e observações" optional>
+        <div>
+          <span id="br-jejum-label" className="v2-bodyreg-lbl">Em jejum?</span>
+          <div role="group" aria-labelledby="br-jejum-label" className="flex gap-2 mb-3">
+            {[['yes', 'Sim'], ['no', 'Não']].map(([value, label]) => {
+              const active = fastingFromNotes(notes) === value;
+              return (
+                <Chip
+                  key={value}
+                  type="button"
+                  variant="body"
+                  active={active}
+                  aria-pressed={active}
+                  aria-label={`Em jejum: ${label.toLowerCase()}`}
+                  onClick={() => { setNotes(withFasting(notes, active ? null : value)); setIsFormDirty(true); }}
+                >
+                  {label}
+                </Chip>
+              );
+            })}
+          </div>
+          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: "após treino"</label>
+          <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            onChange={e => { setNotes(e.target.value); setIsFormDirty(true); }}
+            placeholder="Contexto da pesagem..."
+            className="v2-bodyreg-field resize-none"
+          />
+        </div>
+      </BodySection>
+      </>)}
       </div>
-      </RegistrationSection>
 
       {/* A intervenção da Carol neste registo — o mesmo componente do cartão
           e do "Registo Guardado" (2026-10-05). */}

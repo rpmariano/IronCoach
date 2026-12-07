@@ -55,6 +55,9 @@ const passarLeitura = async () => {
     mocks.skipRead = false;
   }
 };
+// O registo novo começa pelo print (v2): «Preencher à mão» abre o formulário sem prints.
+const abrirFormulario = () => fireEvent.click(screen.getByTestId('body-reg-manual'));
+
 const selectPhoto = async ({ ler = true } = {}) => {
   const input = document.querySelector('input[type="file"]');
   const file = new File(['conteudo'], 'pesagem.jpg', { type: 'image/jpeg' });
@@ -72,8 +75,9 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
 
-  it('os prints (opcionais) e os campos estão juntos — já não há Foto | Manual', () => {
+  it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     expect(screen.getByText('Prints da Renpho Health (opcional)')).toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Foto$/ })).not.toBeInTheDocument();
@@ -85,12 +89,16 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
      nomeava «a IA» ao lado da Carol. Aqui fala só ela, na primeira pessoa. */
   it('os prints falam na voz da Carol, sem nomear a IA', () => {
     render(<BodyRegistration onClose={onClose} />);
+    expect(screen.getByText('Os ecrãs da mesma pesagem. Eu leio os valores e preencho o formulário para reveres.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/IA/);
+    abrirFormulario();
     expect(screen.getByText('Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bIA\b/);
   });
 
   it('sem prints e sem valores não analisa e diz porquê', async () => {
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     setHora();
     fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Junta um print da balança ou escreve pelo menos um valor.');
@@ -115,6 +123,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
   it('enche só os campos vazios, sem gravar, e diz o que leu', async () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: PREVIEW }, error: null });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
@@ -229,6 +238,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
   it('envia o payload correto (imagens, data, observações)', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     fireEvent.change(screen.getByPlaceholderText('Contexto da pesagem...'), { target: { value: 'em jejum' } });
     await selectPhoto();
 
@@ -247,6 +257,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
   it('os segmentos "Em jejum" / "Não em jejum" escrevem-se nas observações e alternam (bug #60)', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     const emJejum = screen.getByRole('button', { name: 'Em jejum: sim' });
     const naoJejum = screen.getByRole('button', { name: 'Em jejum: não' });
     const notas = screen.getByPlaceholderText('Contexto da pesagem...');
@@ -333,6 +344,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
   it('envia o registo manual para analyze-body em modo manual, sem imagens', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-2' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
     fireEvent.change(screen.getByLabelText('Gordura corporal (%)'), { target: { value: '18.2' } });
 
@@ -353,6 +365,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
     const newAssessment = { id: 'assess-2', ai_summary: 'Boa evolução na massa muscular.' };
     mocks.invoke.mockResolvedValue({ data: { assessment: newAssessment }, error: null });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
 
     setHora();
@@ -367,6 +380,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
   it('mostra o erro da Edge Function e não fecha o formulário', async () => {
     mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a gravar avaliação.' });
     render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
 
     setHora();
@@ -407,7 +421,8 @@ describe('BodyRegistration — editar avaliação existente', () => {
   it('pré-preenche os campos e não mostra os prints', () => {
     render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-3" />);
 
-    expect(screen.getByText('Editar Avaliação')).toBeInTheDocument();
+    expect(screen.getByText('Editar avaliação')).toBeInTheDocument();
+    expect(screen.queryByTestId('body-reg-manual')).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
     expect(screen.queryByText('Prints da Renpho Health (opcional)')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
@@ -603,6 +618,7 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     vi.useFakeTimers();
     try {
       const { unmount } = render(<BodyRegistration onClose={onClose} />);
+      abrirFormulario();
       fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
 
       // Debounce da persistência (formDraftPersistence.js).
@@ -640,8 +656,10 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
 
     expect(localStorage.getItem('ironcoach:avaliacao-rascunho:nova')).toBeNull();
 
-    // Próxima avaliação nova: sem vestígios do rascunho gravado.
+    // Próxima avaliação nova: sem vestígios do rascunho gravado (começa pelo print).
     render(<BodyRegistration onClose={onClose} />);
+    expect(screen.queryByLabelText('Peso (kg)')).not.toBeInTheDocument();
+    abrirFormulario();
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue(null);
   });
 });
@@ -687,8 +705,8 @@ describe('BodyRegistration — hora da avaliação', () => {
   it('vazia por omissão; a escrita grava-se em body_assessments.assessment_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1', date: '2026-09-13' } }, error: null });
     render(<BodyRegistration onClose={() => {}} />);
-    expect(screen.getByLabelText('Hora da avaliação')).toHaveValue('');
     await selectPhoto();
+    expect(screen.getByLabelText('Hora da avaliação')).toHaveValue('');
 
     setHora();
 
