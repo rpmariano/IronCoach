@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import MealRegistration from './MealRegistration';
@@ -46,6 +46,16 @@ vi.mock('../../lib/image', () => ({
 }));
 
 const PROFILE = { id: 'user-1' };
+
+/* v2 (o print primeiro): uma refeição nova abre só com as fotos e «Preencher à mão». Estes testes
+   são do formulário inteiro: abrem-no logo, como quem toca em «Preencher à mão». O passo das fotos
+   em si testa-se em MealRegistration.v2.test.jsx. */
+const render = (ui, options) => {
+  const result = rtlRender(ui, options);
+  const manual = screen.queryByTestId('meal-reg-manual');
+  if (manual) fireEvent.click(manual);
+  return result;
+};
 
 const addPhoto = async () => {
   const input = document.querySelector('input[type="file"]');
