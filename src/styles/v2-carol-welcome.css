@@ -1,0 +1,70 @@
+/* As boas-vindas da Carol na v2 (CarolWelcome). Só classes .cw-*; as peças partilhadas (.v2-say,
+   .v2-btn, .v2-num) vêm de v2-components.css. A cena desenha-se sobre o céu escuro do ambientWorld
+   em qualquer tema: a .v2-cena-escura repõe lá dentro os tokens da Ardósia. Os que ela não repõe e
+   esta cena usa ficam aqui, no mesmo elemento, para não herdarem os valores do tema claro (um
+   .v2-btn escuro sobre o céu escuro). */
+.cw {
+  --v2-bg: #1b222c;
+  --v2-acc: var(--v2-ink);
+  --v2-acc-ink: var(--v2-bg);
+  --v2-carol: var(--coach);
+  --v2-focus: var(--coach);
+  /* O acento da cena: o ciano dela; no dia da prova, o âmbar. */
+  --cw-acc: var(--coach);
+  font-family: var(--v2-font);
+  color: var(--v2-ink);
+  cursor: pointer;
+}
+.cw.is-race { --cw-acc: var(--race); }
+
+.cw-col {
+  position: relative; display: flex; flex-direction: column;
+  width: 100%; max-width: 28rem; height: 100%; margin: 0 auto; overflow-y: auto;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+}
+
+.cw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 22px 24px 0; }
+.cw-date { font-size: 13.5px; color: var(--v2-ink2); }
+.cw-hora { font-size: 17px; font-weight: 700; color: var(--v2-ink); }
+
+/* A arte: as curvas de nível, o arco do dia e ela ao centro. As cores vêm dos tokens da cena. */
+.cw-contour { stroke: var(--cw-acc); }
+.cw-arc { stroke: var(--v2-ink2); stroke-opacity: .3; }
+.cw-arc-done { stroke: var(--cw-acc); stroke-opacity: .6; }
+.cw-arc-label { fill: var(--v2-ink2); font: 600 11px var(--v2-font-num); }
+.cw-sun-glow { fill: var(--race); fill-opacity: .16; }
+.cw-sun { fill: var(--race); }
+.cw-moon-glow { fill: var(--v2-ink2); fill-opacity: .12; }
+.cw-moon { fill: none; stroke: var(--v2-ink); stroke-width: 1.6; }
+.cw-star { fill: var(--v2-ink); }
+.cw-halo { background: radial-gradient(circle, color-mix(in srgb, var(--cw-acc) 28%, transparent), transparent 68%); }
+.cw-avatar {
+  position: relative;
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--cw-acc) 10%, transparent),
+    0 18px 40px color-mix(in srgb, var(--cw-acc) 30%, transparent);
+}
+
+.cw-say-wrap { display: flex; flex-direction: column; padding: 6px 28px 0; }
+.cw-greet { margin: 0; font: 800 40px/1.05 var(--v2-font-num); letter-spacing: .005em; color: var(--v2-ink); }
+.cw .v2-say { margin-top: 16px; }
+.cw .v2-say > i { background: var(--cw-acc); }
+.cw .v2-say p + p { margin-top: 10px; }
+
+.cw-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px 24px 28px; }
+.cw-chip {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--v2-panel); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+}
+.cw-chip.is-race { border-color: color-mix(in srgb, var(--race) 45%, transparent); }
+.cw-chip-icon {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: var(--v2-radius);
+  background: color-mix(in srgb, var(--coach) 14%, transparent); color: var(--coach);
+}
+.cw-chip.is-race .cw-chip-icon { background: color-mix(in srgb, var(--race) 16%, transparent); color: var(--race); }
+.cw-chip-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cw-chip-l { font-size: 13px; color: var(--v2-ink2); }
+.cw-chip-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; color: var(--v2-ink); }
+.cw .v2-btn { margin-top: 0; }
+.cw .v2-btn:focus-visible { outline-color: var(--v2-focus); }
+.cw-hint { text-align: center; font-size: 13px; color: var(--v2-ink2); }

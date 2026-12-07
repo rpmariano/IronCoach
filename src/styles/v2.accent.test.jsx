@@ -80,17 +80,17 @@ describe('Nos ecrãs', () => {
     expect(up[0].closest('.v2-sp-wrap')).toHaveClass('is-up');
   });
 
-  it('as boas-vindas: o troféu é âmbar no v2; o ícone do dia continua ciano; a v1 fica', () => {
+  // Desde 2026-12-07 as boas-vindas são v2 inteiras (só tokens, v2-carol-welcome.css): o âmbar do
+  // troféu é a classe .is-race da ficha, não um hex no estilo; e já não há v1 para comparar.
+  it('as boas-vindas: o troféu é âmbar (a ficha .is-race); o ícone do dia continua o da Carol', () => {
     const base = { variant: 'manha', greeting: 'Bom dia.', lines: ['x'], cta: 'Começar o dia', race: false };
     act(() => setDesignV2(true));
     const a = render(<CarolWelcome welcome={{ ...base, chip: { label: 'Conquista', value: 'Bronze', icon: 'trophy' } }} now={new Date('2026-09-19T07:12:00+01:00')} onClose={() => {}} />);
-    expect(screen.getByTestId('welcome-chip-icon').getAttribute('style')).toMatch(/#fbbf24|251, 191, 36/i);
+    expect(screen.getByTestId('welcome-chip')).toHaveClass('is-race');
     a.unmount();
-    const b = render(<CarolWelcome welcome={{ ...base, chip: { label: 'Hoje', value: '8 km', icon: 'run' } }} now={new Date('2026-09-19T07:12:00+01:00')} onClose={() => {}} />);
-    expect(screen.getByTestId('welcome-chip-icon').getAttribute('style')).toMatch(/#22d3ee|34, 211, 238/i);
-    b.unmount();
-    act(() => setDesignV2(false));
-    render(<CarolWelcome welcome={{ ...base, chip: { label: 'Conquista', value: 'Bronze', icon: 'trophy' } }} now={new Date('2026-09-19T07:12:00+01:00')} onClose={() => {}} />);
-    expect(screen.getByTestId('welcome-chip-icon').getAttribute('style')).toMatch(/#22d3ee|34, 211, 238/i);
+    render(<CarolWelcome welcome={{ ...base, chip: { label: 'Hoje', value: '8 km', icon: 'run' } }} now={new Date('2026-09-19T07:12:00+01:00')} onClose={() => {}} />);
+    expect(screen.getByTestId('welcome-chip')).not.toHaveClass('is-race');
+    // Só tokens: nem a ficha nem o ícone levam cores escritas à mão.
+    expect(screen.getByTestId('welcome-chip-icon').getAttribute('style') || '').not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 });
