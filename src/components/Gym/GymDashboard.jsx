@@ -3,7 +3,6 @@ import { useAppStore, sliceReady } from '../../store';
 import { useShallow } from 'zustand/react/shallow';
 import { Dumbbell } from 'lucide-react';
 import { Bar } from 'react-chartjs-2';
-import { isDesignV2 } from '../../utils/designV2';
 import '../../lib/chartSetup';
 import { GINASIO } from '../BI/TimeFilterBar';
 import VolumeLoadChart from '../BI/VolumeLoadChart';
@@ -25,7 +24,8 @@ import { GYM_MIN_CLOSED, fmtRange, dayLabel } from '../../store/evolution/views/
 import ExerciseProgression, { progressionEmptyText } from './ExerciseProgression';
 import GymClassesCard from './GymClassesCard';
 import { perWeekNum, diasFechados, semanasFechadas, treinosForca, aulasN, cap } from './gymText';
-import { chartGrid } from '../../utils/chartTheme';
+import { chartGrid, chartTooltip, chartAccent } from '../../utils/chartTheme';
+import '../../styles/v2-evo-ginasio.css';
 
 /* Ginásio por períodos de calendário (2026-10-04, fase 5 da Evolução — erros
    G2, G3, G4, G6, G7 e D5). A forma é a do mock-up aprovado da Nutrição: o
@@ -39,12 +39,13 @@ import { chartGrid } from '../../utils/chartTheme';
    ginásio — somavam kg de exercícios diferentes ou davam "Perigo" com 2
    sessões. Entrou a progressão por exercício. */
 
-const cardStyle = 'bg-[var(--surface-glass)] backdrop-blur-[20px] border border-white/60 rounded-2xl p-4 shadow-[0_16px_40px_rgba(0,0,0,0.3),inset_0_2px_10px_rgba(255,255,255,0.6)]';
+/* Design v2 (v2-evo-ginasio.css): os blocos em secções planas, sem vidro nem sombra; as barras na
+   cor do ginásio lida do tema (chartAccent), lisa, e o tooltip pelos tokens (chartTooltip). */
 
 function DeltaLine({ label, children }) {
   return (
-    <p style={{ margin: 0, display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-      <span style={{ color: 'var(--text-4)' }}>{label}</span>
+    <p className="v2-evo-gym-dl">
+      <span>{label}</span>
       {children}
     </p>
   );
@@ -82,18 +83,9 @@ export default function GymDashboard() {
     datasets: [{
       label: 'Séries por semana',
       data: (muscle?.groups || []).map((g) => Math.round(g.perWeek * 10) / 10),
-      // Ardósia do ginásio (--gym #9ec3d2), em tinta; o âmbar é da prova.
-      backgroundColor: (context) => {
-        const { ctx, chartArea } = context.chart;
-        // No v2, cor lisa (v2.css: «sem gradientes»; 3.ª crítica, P2).
-        if (isDesignV2()) return 'rgba(158, 195, 210, 0.9)';
-        if (!chartArea) return 'rgba(158, 195, 210, 0.7)';
-        const gradient = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
-        gradient.addColorStop(0, 'rgba(158, 195, 210, 0.25)');
-        gradient.addColorStop(1, 'rgba(158, 195, 210, 0.9)');
-        return gradient;
-      },
-      borderRadius: 6,
+      // A cor do ginásio (--gym) lida do tema na hora de desenhar, lisa (v2: «sem gradientes»).
+      backgroundColor: () => chartAccent('--gym', 0.9),
+      borderRadius: 4,
     }],
   }), [muscle]);
   const muscleOptions = useMemo(() => ({
@@ -101,7 +93,7 @@ export default function GymDashboard() {
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
-      tooltip: { callbacks: { label: (ctx) => ` ${fmtNumber(ctx.raw, 1)} séries/semana` } },
+      tooltip: { ...chartTooltip(), callbacks: { label: (ctx) => ` ${fmtNumber(ctx.raw, 1)} séries/semana` } },
     },
     animation: barGrowAnimation({ reduced, count: muscleCount }),
     indexAxis: 'y',
@@ -123,7 +115,7 @@ export default function GymDashboard() {
   /* ── Sem nenhuma sessão registada: o convite, com o seletor à vista. ── */
   if (!view.hasSessions) {
     return (
-      <div className="space-y-4 fade-in">
+      <div className="v2-evo-gym fade-in">
         <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
         <VerdictLine text={NO_DATA.text} tone={NO_DATA.tone} />
         <EmptyModuleState
@@ -251,7 +243,7 @@ export default function GymDashboard() {
     : undefined;
 
   const deltas = showDeltas ? (
-    <div data-testid="gym-deltas" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--text-xs)', color: 'var(--text-3)' }}>
+    <div data-testid="gym-deltas" className="v2-evo-gym-deltas">
       {(d.strength.cur + d.strength.prev > 0) && (
         <DeltaLine label="Treinos de força">
           <DeltaVsPrevious current={d.strength.cur} previous={d.strength.prev} previousLabel={d.label} better="none"
@@ -282,7 +274,7 @@ export default function GymDashboard() {
   /* ── "A começar" (segunda-feira, dia 1): sem gráficos nem médias de 0 dias. ── */
   if (early === 'a_comecar') {
     return (
-      <div className="space-y-4 fade-in">
+      <div className="v2-evo-gym fade-in">
         <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
         <PeriodSummary
           module="ginasio"
@@ -340,7 +332,7 @@ export default function GymDashboard() {
           : null;
 
   return (
-    <div className="space-y-4 fade-in">
+    <div className="v2-evo-gym fade-in">
       <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
 
       <PeriodSummary
@@ -388,7 +380,7 @@ export default function GymDashboard() {
               hint={semanasFechadas(muscle.weeks)}
               value={perWeekNum(topMuscle.perWeek)}
               unit={`séries/semana em ${topMuscle.name}`}
-              valueColor="var(--gym)"
+              valueColor="var(--v2-ink)"
               legend={[{ label: 'Séries por semana', color: 'var(--gym)' }]}
               height={192}
               explain={{

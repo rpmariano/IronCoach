@@ -3,7 +3,7 @@ import { Users } from 'lucide-react';
 import MetricInfo from '../BI/MetricInfo';
 import { plural } from '../BI/period';
 import { MIN_CLASSES_FOR_RPE } from '../../store/evolution/views/gym';
-import { useDesignV2 } from '../../utils/designV2';
+import '../../styles/v2-evo-ginasio.css';
 
 /**
  * Aulas & Modalidades (Ginásio da Evolução, 2026-10-04). A contagem de aulas
@@ -14,8 +14,10 @@ import { useDesignV2 } from '../../utils/designV2';
  *  - G6: o RPE por modalidade (antes lia campos que não existem);
  *  - R6: "RPE 7,5 · média de N de M aulas" só a partir de 3 aulas com RPE —
  *    uma média de 1–2 aulas não é um nível de esforço.
+ *
+ * Design v2 (v2-evo-ginasio.css): uma secção plana (o painel, raio 8), o tempo e o esforço como
+ * dois números grandes (.v2-num) e as modalidades em linhas separadas pela régua, sem caixas dentro.
  */
-const cardStyle = 'bg-[var(--surface-glass)] backdrop-blur-[20px] border border-white/60 rounded-2xl p-4 shadow-[0_16px_40px_rgba(0,0,0,0.3),inset_0_2px_10px_rgba(255,255,255,0.6)]';
 
 export function formatDurationMinutes(seconds) {
   // Sem duração não é "0 min" (G7, 2026-10-04): é dado em falta.
@@ -51,50 +53,46 @@ export function classRpeSummary(avgRpe, rpeCount, totalClasses) {
 }
 
 export default function GymClassesCard({ classes }) {
-  const v2 = useDesignV2();
   const total = classes?.totalClasses || 0;
   const time = classTimeSummary(classes?.totalClassSeconds, classes?.classesWithDuration, total);
   const rpe = classRpeSummary(classes?.avgRpe, classes?.rpeCount || 0, total);
 
   return (
-    <div className={cardStyle} data-testid="aulas">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <Users className="w-4 h-4" style={{ color: 'var(--gym)' }} aria-hidden="true" />
-          {/* No v2, maiúsculas à portuguesa e sem «&» (3.ª crítica). */}
-          {v2
-            ? <h2 className="text-[13px] font-bold text-[var(--text-2)]">Aulas e modalidades</h2>
-            : <h2 className="text-[12px] font-bold text-[var(--text-2)] uppercase tracking-wider">Aulas & Modalidades</h2>}
-        </div>
+    <section className="v2-evo-gym-sec" data-testid="aulas" aria-label="Aulas e modalidades">
+      <div className="v2-evo-gym-head">
+        <h2 className="v2-evo-gym-t">
+          <Users size={16} style={{ color: 'var(--gym)' }} aria-hidden="true" />
+          Aulas e modalidades
+        </h2>
         <MetricInfo text="Registo das tuas aulas de grupo e modalidades (HIIT, Cycling, Pilates, CrossFit, etc.): o tempo investido e o esforço percebido (RPE), cada um com o número de aulas em que se baseia. O RPE só aparece a partir de 3 aulas com RPE." />
       </div>
 
       {total > 0 ? (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-center">
+        <>
+          <div className="v2-evo-gym-pair">
             <div>
-              <p className="text-base font-extrabold text-[var(--text-1)] leading-none">{time.value}</p>
-              <p className="text-[11px] text-[var(--text-3)] mt-1">Tempo Total</p>
-              {time.note && <p className="text-[11px] text-[var(--text-3)]">{time.note}</p>}
+              <b className="v2-num">{time.value}</b>
+              <span>Tempo total</span>
+              {time.note && <small>{time.note}</small>}
             </div>
             <div>
-              <p className="text-base font-extrabold leading-none" style={{ color: 'var(--gym)' }}>{rpe.value}</p>
-              <p className="text-[11px] text-[var(--text-3)] mt-1">Esforço Médio (RPE)</p>
-              <p className="text-[11px] text-[var(--text-3)]">{rpe.note}</p>
+              <b className="v2-num">{rpe.value}</b>
+              <span>Esforço médio (RPE)</span>
+              <small>{rpe.note}</small>
             </div>
           </div>
 
-          <div className="space-y-1.5 mt-2">
+          <ul className="v2-evo-gym-list">
             {classes.classList.map((c) => {
               const n = classes.rpeCountByName?.[c.name] || 0;
               const withDur = classes.durationCountByName?.[c.name] ?? c.count;
               // G6: avgRpe vem já formatado ("7.5"); só se mostra com 3+ aulas com RPE.
               const avg = c.avgRpe && n >= MIN_CLASSES_FOR_RPE ? String(c.avgRpe).replace('.', ',') : null;
               return (
-                <div key={c.name} className="flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-[var(--surface-glass)] border border-[var(--border-faint)]">
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--text-2)]">{c.name}</p>
-                    <p className="text-[11px] text-[var(--text-3)]">
+                <li key={c.name} className="v2-evo-gym-row">
+                  <div className="min-w-0">
+                    <p className="v2-evo-gym-name">{c.name}</p>
+                    <p className="v2-evo-gym-meta">
                       {c.count} {plural(c.count, 'aula', 'aulas')}
                       {c.totalSeconds > 0 ? ` · ${formatDurationMinutes(c.totalSeconds)}` : ''}
                       {/* G7 por modalidade: o tempo só soma as aulas com duração. */}
@@ -102,24 +100,21 @@ export default function GymClassesCard({ classes }) {
                     </p>
                   </div>
                   {avg && (
-                    <div className="text-right">
-                      <span className="text-[11px] font-bold text-[var(--text-3)]">RPE {avg}</span>
-                      <p className="text-[11px] text-[var(--text-4)]">{n} de {c.count}</p>
+                    <div className="v2-evo-gym-end">
+                      <b className="v2-num">RPE {avg}</b>
+                      <span>{n} de {c.count}</span>
                     </div>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ul>
+        </>
       ) : (
-        <div className="py-6 flex flex-col items-center justify-center text-center">
-          <Users className="w-8 h-8 text-[var(--text-3)] mb-2 opacity-50" aria-hidden="true" />
-          <p className="text-xs text-[var(--text-3)] max-w-xs leading-relaxed">
-            Sem aulas registadas neste período. Ao registares aulas (HIIT, Cycling, Pilates, etc.), verás aqui o tempo e o esforço.
-          </p>
-        </div>
+        <p className="v2-evo-gym-note">
+          Sem aulas registadas neste período. Ao registares aulas (HIIT, Cycling, Pilates, etc.), verás aqui o tempo e o esforço.
+        </p>
       )}
-    </div>
+    </section>
   );
 }
