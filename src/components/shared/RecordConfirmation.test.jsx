@@ -30,11 +30,21 @@ describe('RecordConfirmation', () => {
     expect(screen.getByText('Corrida registada')).toBeInTheDocument();
   });
 
-  it('o check tem a classe do impulso elástico e o halo a dissipar-se', () => {
+  it('o check tem a classe do impulso elástico; no v2, sem o halo e num painel só', () => {
     const { container } = render(<RecordConfirmation onDone={() => {}} />);
     expect(container.querySelector('.record-confirm-check')).not.toBeNull();
-    expect(container.querySelector('.record-confirm-halo')).not.toBeNull();
     expect(container.querySelector('.record-confirm-label')).not.toBeNull();
+    // Design v2 (lote 2): sem brilho (o halo) nem desfoque; o painel do v2 com o botão do v2.
+    expect(container.querySelector('.record-confirm-halo')).toBeNull();
+    expect(screen.getByTestId('record-confirmation-panel')).toHaveClass('v2-mom-panel');
+    expect(screen.getByTestId('record-confirmation').getAttribute('style')).not.toMatch(/blur/);
+    expect(screen.getByTestId('record-confirmation-close')).toHaveClass('v2-mom-btn');
+  });
+
+  it('na prova, o visto e o botão são da prova (âmbar)', () => {
+    const { container } = render(<RecordConfirmation label="Meia concluída" tone="race" onDone={() => {}} />);
+    expect(container.querySelector('.v2-mom-check')).toHaveClass('is-race');
+    expect(screen.getByTestId('record-confirmation-close')).toHaveClass('v2-mom-btn', 'is-race');
   });
 
   /* Bug #49 (2026-10-02): «a mensagem de conclusão 3 seg depois». O visto

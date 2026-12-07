@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { ToastProvider } from '../shared/ToastProvider';
+import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
 
 /* O primeiro dia do Início, a olhar para o contexto (pedido 2026-09-26).
@@ -34,6 +35,11 @@ const baseState = {
   impressionShown: new Set(),
   impressionDismissed: new Set(),
 };
+
+// Os testes correm com a v2 ligada, como a app; o Início de todos os dias é o HomeV2 (lazy).
+beforeEach(() => act(() => setDesignV2(true)));
+afterEach(() => act(() => setDesignV2(false)));
+const esperarInicio = () => screen.findByTestId('home-v2', {}, { timeout: 15000 });
 
 const renderHome = () => render(
   <ToastProvider>
@@ -74,23 +80,25 @@ describe('Home — o primeiro dia não nega o plano que ela escreveu', () => {
     expect(setActiveTab).toHaveBeenCalledWith('coach');
   });
 
-  it('com o plano do arranque aceite e sem registos: o Início de todos os dias, com o treino de hoje', () => {
+  it('com o plano do arranque aceite e sem registos: o Início de todos os dias, com o treino de hoje', async () => {
     const today = todayISO();
     useAppStore.setState({
       coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: addDaysISO(today, 6) }],
       coachPlanItems: [{ id: 'i1', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'rodagem', target_distance_km: 5, status: 'pendente' }],
     });
     renderHome();
+    await esperarInicio();
     expect(screen.queryByTestId('first-day-card')).not.toBeInTheDocument();
     // "Antes de te dar volume, quero ver as primeiras saídas" — com o volume já no plano.
     expect(screen.queryByText(/Antes de te dar volume/)).not.toBeInTheDocument();
-    expect(screen.getByText('O que faço hoje')).toBeInTheDocument();
-    expect(screen.getByTestId('day-plan-card')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hoje' })).toBeInTheDocument();
+    expect(screen.getByTestId('home-v2-today')).toBeInTheDocument();
   });
 
-  it('com a proposta por decidir e sem registos: a proposta está no chat, não "vamos escolher a tua prova"', () => {
+  it('com a proposta por decidir e sem registos: a proposta está no chat, não "vamos escolher a tua prova"', async () => {
     useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'proposto' }], coachNotes: [] });
     renderHome();
+    await esperarInicio();
     expect(screen.queryByTestId('first-day-card')).not.toBeInTheDocument();
     expect(screen.queryByText(/Vamos escolher a tua prova/)).not.toBeInTheDocument();
     expect(screen.getByText('A proposta está no chat')).toBeInTheDocument();

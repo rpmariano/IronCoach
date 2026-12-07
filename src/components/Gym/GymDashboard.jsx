@@ -12,7 +12,7 @@ import useReducedMotion from '../../utils/useReducedMotion';
 import EmptyModuleState, { EmptyChartFrame } from '../BI/EmptyModuleState';
 import {
   PeriodHeader, PeriodNav, PeriodSummary, EarlyPeriodState, TodayExcludedNote, DeltaVsPrevious, MinDataNote,
-  VerdictLine, countOf, earlyVerdict, firstPeriodNote,
+  VerdictLine, countOf, earlyVerdict, firstPeriodNote, plural,
 } from '../BI/period';
 import { fmtNumber, fmtDatePt, NO_DATA } from '../../utils/verdicts/shared';
 import { gymFrequencyStatus, GYM_TARGET_PER_WEEK } from '../../utils/verdicts/gym';
@@ -152,9 +152,10 @@ export default function GymDashboard() {
       value: noDays ? null : String(n),
       missingText: noDays ? missingNoDays : undefined,
       status: noDays ? null : reached ? 'ok' : period.isCurrent ? null : 'below',
-      statusText: noDays ? undefined : reached ? `No alvo (${GYM_TARGET_PER_WEEK})` : period.isCurrent ? `Alvo: ${GYM_TARGET_PER_WEEK} por semana` : `Abaixo do alvo (${GYM_TARGET_PER_WEEK})`,
+      // Os dias com treino vão no texto da linha (como as Corridas), não numa segunda coluna por
+      // baixo do número: dois números empilhados na mesma célula liam-se mal.
+      statusText: noDays ? undefined : `${reached ? `No alvo (${GYM_TARGET_PER_WEEK})` : period.isCurrent ? `Alvo: ${GYM_TARGET_PER_WEEK} por semana` : `Abaixo do alvo (${GYM_TARGET_PER_WEEK})`} · em ${countOf(cur.strengthDays, closedN)} ${plural(closedN, 'dia', 'dias')}`,
       barPct: noDays ? undefined : Math.min(100, (n / GYM_TARGET_PER_WEEK) * 100),
-      count: noDays ? undefined : countOf(cur.strengthDays, closedN),
     });
   } else {
     const perWeek = w.perWeekStrength;
@@ -174,11 +175,12 @@ export default function GymDashboard() {
       /* Sem repetir "treinos de força" (a etiqueta da linha já o diz): o texto
          longo, ao lado do "2 de 5", deixava a calha da barra a 0 px num ecrã
          de 390 px (verificação no browser, 2026-10-05). */
+      /* As semanas no alvo (as com 2+ treinos) também vão no texto, depois do " · ", e não numa
+         segunda coluna por baixo do número (como as Corridas). */
       statusText: noDays ? undefined : w.count >= 1
-        ? (w.strength !== cur.strength ? `${w.strength} em ${semanasFechadas(w.count)}` : `em ${semanasFechadas(w.count)}`)
+        ? `${w.strength !== cur.strength ? `${w.strength} em ${semanasFechadas(w.count)}` : `em ${semanasFechadas(w.count)}`} · ${w.onTarget} com ${GYM_TARGET_PER_WEEK}+ treinos`
         : 'sem semanas fechadas ainda',
       barPct: !noDays && enough ? Math.min(100, (perWeek / GYM_TARGET_PER_WEEK) * 100) : undefined,
-      count: !noDays && w.count >= 1 ? countOf(w.onTarget, w.count) : undefined,
     });
   }
   if (cur.classes > 0) {
@@ -193,7 +195,6 @@ export default function GymDashboard() {
   }
 
   const averageLabel = noDays ? (view.beforeData ? 'No período' : 'No período (0 dias fechados)') : `No período (${diasFechados(closedN)})`;
-  const countLabel = isWeek ? 'Dias com treino' : `Semanas com ${GYM_TARGET_PER_WEEK}+ treinos`;
 
   /* ── O veredicto: "cedo" substitui só o que fala do período (neutro). ── */
   /* Em "cedo" o veredicto neutro dá lugar à frase de "ainda é cedo". Um veredicto
@@ -284,7 +285,7 @@ export default function GymDashboard() {
           navigator={navigator}
           rows={rows}
           averageLabel={averageLabel}
-          countLabel={countLabel}
+          countLabel={null}
         />
         <EarlyPeriodState
           state="a_comecar"
@@ -344,7 +345,7 @@ export default function GymDashboard() {
         verdict={verdict}
         rows={rows}
         averageLabel={averageLabel}
-        countLabel={countLabel}
+        countLabel={null}
         summaryLine={summaryLine}
         delta={view.weeksDelta && summaryLine ? view.weeksDelta : undefined}
         previous={previousLine}

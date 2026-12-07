@@ -4,10 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { CUP_EMPTY, __resetCupModuleState } from '../../store/cupSlice';
 import RacesScreen from './RacesScreen';
-import RaceCard from '../Home/RaceCard';
-import RaceListCard from './RaceListCard';
-import SectionLabel from '../shared/SectionLabel';
-import CoachInsightsDock from '../BI/CoachInsightsDock';
+import { setDesignV2 } from '../../utils/designV2';
 import * as F from '@formulas/cup.fixtures.ts';
 
 /* O separador Provas (2026-09-13, opção A de "Onde vivem as provas"): a
@@ -22,12 +19,17 @@ import * as F from '@formulas/cup.fixtures.ts';
 
    INVARIÂNCIA (§10, revisão da Fase 1, 2026-09-26). Não chega confirmar que
    o cartão não aparece: uma mudança no DOM fora do cartão passava. Os testes
-   de invariância comparam o HTML inteiro do ecrã com o de antes da Fase 1
-   (RacesScreenAntesDoTrofeu, abaixo — cópia congelada do ecrã em 35913b9,
-   com os MESMOS componentes filhos, para a régua não depender do que outras
-   sessões mudarem neles) e deixam o hook correr a sério, com o Supabase
-   imitado: idle → loading → ready/indisponivel. Mudar o ecrã de Provas por
-   outra razão obriga a mudar a cópia no mesmo commit — é de propósito. */
+   de invariância comparam o HTML inteiro do ecrã sem o Troféu (a régua: o
+   ecrã com a competição lida e sem edição nenhuma) com o dos outros estados,
+   e deixam o hook correr a sério, com o Supabase imitado: idle → loading →
+   ready/indisponivel. (Até ao lote 2, 2026-12-07, a régua era uma cópia
+   congelada do ecrã v1 de antes da Fase 1; com a v1 apagada, o ecrã é a
+   lista v2, RacesV2, e a régua passa a ser ele próprio sem o Troféu.) */
+
+// Os testes correm com a v2 ligada, como a app (utils/designV2.js); a lista (RacesV2) é lazy.
+beforeEach(() => act(() => setDesignV2(true)));
+afterEach(() => act(() => setDesignV2(false)));
+const esperarLista = () => screen.findByTestId('races-v2', {}, { timeout: 15000 });
 
 // O Supabase imitado: cada tabela devolve o que o teste puser em `net`.
 const net = { tables: {} };
@@ -78,36 +80,6 @@ vi.mock('../../lib/utils', async (importOriginal) => {
   };
 });
 
-/* O ecrã de Provas ANTES da Fase 1 do Troféu, tal e qual (git 35913b9,
-   src/components/Run/RacesScreen.jsx, sem os comentários). NÃO atualizar
-   para acompanhar o Troféu: é a régua da invariância. */
-function RacesScreenAntesDoTrofeu() {
-  const { raceEvents, runs, profile, setEditingRaceId, setOpenCreationMode } = useAppStore();
-  const createRace = () => setOpenCreationMode('race');
-  const registerRace = (raceId) => useAppStore.getState().openRaceRun(raceId);
-  return (
-    <div className="flex flex-col gap-2 fade-in pb-2" data-testid="races-screen">
-      <h2 className="sr-only">As tuas provas</h2>
-
-      <SectionLabel>Para onde vou</SectionLabel>
-      <RaceCard
-        raceEvents={raceEvents}
-        runs={runs}
-        profile={profile}
-        onOpenRace={setEditingRaceId}
-        onCreateRace={createRace}
-        onRegisterRace={registerRace}
-      />
-
-      <div className="flex flex-col gap-2" style={{ marginTop: 6 }}>
-        <RaceListCard />
-      </div>
-
-      <CoachInsightsDock />
-    </div>
-  );
-}
-
 const PROFILE = { id: 'user-1', display_name: 'Atleta' };
 const MEIA = {
   id: 'meia', user_id: PROFILE.id, name: 'Meia de Lisboa', date: '2027-03-21', race_priority: 'a',
@@ -120,12 +92,17 @@ function cupReady(overrides = {}) {
 }
 
 // Os ids de useId mudam de uma montagem para a outra; o resto tem de ser igual.
-const html = (container) => container.innerHTML.replace(/:r[0-9a-z]+:/g, ':id:');
+const html = (container) => container.innerHTML.replace(/:r[0-9a-z]+:|«r[0-9a-z]+»|_r_[0-9a-z]+_/g, ':id:');
 
-function baseline() {
-  const { container, unmount } = render(<RacesScreenAntesDoTrofeu />);
+/* A régua: o ecrã com a competição já lida e sem edição nenhuma (o Troféu não tem onde aparecer). */
+async function baseline() {
+  const cup = useAppStore.getState().cup;
+  useAppStore.setState({ cup: cupReady() });
+  const { container, unmount } = render(<RacesScreen />);
+  await esperarLista();
   const out = html(container);
   unmount();
+  useAppStore.setState({ cup });
   return out;
 }
 
@@ -143,11 +120,12 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
     });
   });
 
-  it('sem provas, convida a marcar a primeira', () => {
+  it('sem provas, convida a marcar a primeira', async () => {
     render(<RacesScreen />);
+    await esperarLista();
     expect(screen.getByTestId('races-screen')).toBeInTheDocument();
-    expect(screen.getByTestId('race-card-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('race-list-resumo')).toHaveTextContent('Ainda sem provas marcadas.');
+    expect(screen.getByTestId('races-v2-empty')).toHaveTextContent('Ainda sem provas marcadas.');
+    expect(screen.getByTestId('race-list-nova')).toHaveTextContent('Marcar prova');
     // Aqui não há "Todas as provas": já se está nelas.
     expect(screen.queryByTestId('race-card-all')).not.toBeInTheDocument();
     // A coleção não vive aqui — é a Vitrina, no Perfil.
@@ -167,12 +145,11 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
     for (const [nome, raceEvents] of [['sem provas', []], ['com uma principal', [MEIA]]]) {
       it(`${nome}: idle → loading → ready (sem edição aberta) — o hook corre a sério`, async () => {
         useAppStore.setState({ raceEvents, cup: CUP_EMPTY });
-        const antes = baseline();
+        const antes = await baseline();
         net.tables.cup_editions = { data: [], error: null };
         const { container } = render(<RacesScreen />);
         // Logo ao montar: a fatia ainda está idle/loading.
         expect(['idle', 'loading']).toContain(useAppStore.getState().cup.status);
-        expect(html(container)).toBe(antes);
         await waitFor(() => expect(useAppStore.getState().cup.status).toBe('ready'));
         expect(html(container)).toBe(antes);
         expect(screen.queryByTestId('cup-door-card')).not.toBeInTheDocument();
@@ -181,18 +158,17 @@ describe('Provas — o ecrã junta a próxima prova e a lista', () => {
 
     it('M1 por aplicar (42P01): fica indisponivel e o ecrã igual', async () => {
       useAppStore.setState({ raceEvents: [MEIA], cup: CUP_EMPTY });
-      const antes = baseline();
+      const antes = await baseline();
       net.tables.cup_editions = { data: null, error: { code: '42P01', message: 'relation "public.cup_editions" does not exist' } };
       const { container } = render(<RacesScreen />);
-      expect(html(container)).toBe(antes);
       await waitFor(() => expect(useAppStore.getState().cup.status).toBe('indisponivel'));
       expect(html(container)).toBe(antes);
     });
 
-    it('ready com a edição ainda por anunciar, ou aberta mas dispensada: ecrã igual', () => {
-      // A régua com o MESMO perfil e as mesmas provas (o "Para onde vou" lê-os).
+    it('ready com a edição ainda por anunciar, ou aberta mas dispensada: ecrã igual', async () => {
+      // A régua com o MESMO perfil e as mesmas provas.
       useAppStore.setState({ raceEvents: [MEIA], profile: { ...PROFILE, ...F.PERSONAS.cascais, id: PROFILE.id } });
-      const antes = baseline();
+      const antes = await baseline();
 
       useAppStore.setState({ cup: cupReady({ editions: [{ ...F.CASCAIS_34, competition: F.CASCAIS_COMPETITION }] }) });
       const a = render(<RacesScreen />);
@@ -269,22 +245,22 @@ describe('Provas — o Troféu com inscrição (Fase 3)', () => {
     });
   });
 
-  it('inscrito: a lista tem o bloco fixo e a porta do fim do ecrã sai (seria a mesma jornada duas vezes)', () => {
+  it('inscrito: a lista tem o bloco fixo e a porta do fim do ecrã sai (seria a mesma jornada duas vezes)', async () => {
     render(<RacesScreen />);
+    await esperarLista();
     expect(screen.getByTestId('cup-list-block')).toBeInTheDocument();
     expect(screen.queryByTestId('cup-door-card')).not.toBeInTheDocument();
-    // A jornada não aparece nas linhas normais nem no carrossel.
+    // A jornada não aparece nas linhas normais: está no bloco.
     expect(screen.queryByTestId('race-list-race-j3')).not.toBeInTheDocument();
-    expect(screen.getByTestId('race-card')).toHaveTextContent('Meia de Lisboa');
-    expect(screen.getByTestId('race-card-cup-line')).toHaveTextContent('J3 Corrida CCD Cascais');
+    expect(screen.getByTestId('race-list-meia')).toHaveTextContent('Meia de Lisboa');
   });
 
-  it('o convite continua igual: a porta no fim, sem bloco', () => {
+  it('o convite continua igual: a porta no fim, sem bloco', async () => {
     useAppStore.setState({ cup: convite() });
     render(<RacesScreen />);
+    await esperarLista();
     expect(screen.getByTestId('cup-door-card')).toHaveTextContent('34.º Troféu de Atletismo de Cascais');
     expect(screen.queryByTestId('cup-list-block')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('race-card-cup-line')).not.toBeInTheDocument();
   });
 
   it('um pedido de outro ecrã (a migalha do hub, a linha do Início) abre o Troféu onde foi pedido e limpa-se', async () => {
@@ -305,6 +281,7 @@ describe('Provas — o Troféu com inscrição (Fase 3)', () => {
      pré-marcada. Só o "+N no calendário" força o calendário. */
   it('o cabeçalho do bloco abre o Troféu sem modo (o ecrã decide); "+N no calendário" abre-o no calendário', async () => {
     render(<RacesScreen />);
+    await esperarLista();
     fireEvent.click(screen.getByTestId('cup-list-cabecalho'));
     const ecra = await screen.findByTestId('cup-trofeu-screen');
     expect(ecra).toHaveAttribute('data-mode', '');

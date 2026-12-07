@@ -7,8 +7,7 @@ import { fmtNumber } from '../../utils/verdicts/shared';
 import { fmtMetric, fmtMetricValue, fmtSigned, fmtDayShort } from '../../utils/body';
 import { plural } from '../BI/period';
 import { WEIGHT_TREND_MIN_POINTS, WEIGHT_TREND_MIN_SPAN_DAYS } from '@formulas/weightTrend.ts';
-import { chartGrid, chartInk } from '../../utils/chartTheme';
-import { cssVar, cssVarRgba } from '../../utils/cssVars';
+import { chartAccent, chartAccentHex, chartGrid, chartInk } from '../../utils/chartTheme';
 
 /**
  * Gráficos do Corpo por período (2026-10-04, fase 5 — plano §3 Corpo, D5).
@@ -72,11 +71,10 @@ const TONE = { good: 'ok', bad: 'warn', neutral: 'neutral' };
 /* As cores das métricas pelo tema (Design v2, 2026-12-07): utils/body.js guarda o hex de recurso
    de cada métrica (rosa = --body para o peso e a gordura, violeta = --nutrition para a massa magra);
    o canvas recebe o valor do token no tema ativo, e o HTML (legenda) o var() do token. */
-const BODY_FALLBACK = '#ff7dba'; // --body na Ardósia
-const TOKEN_OF_HEX = { '#ff5fa8': '--body', '#c77dff': '--nutrition' };
-const tokenOf = (metric) => TOKEN_OF_HEX[String(metric?.color || '').toLowerCase()] || '--body';
+const TOKEN_RE = /^var\((--[\w-]+)\)$/;
+const tokenOf = (metric) => TOKEN_RE.exec(String(metric?.color || ''))?.[1] || '--body';
 export const metricVar = (metric) => `var(${tokenOf(metric)})`;
-export const metricHex = (metric) => cssVar(tokenOf(metric), metric?.color || BODY_FALLBACK);
+export const metricHex = (metric) => chartAccentHex(tokenOf(metric));
 
 /** Gráfico de uma métrica (não o peso) no período. `row` é a linha da vista. */
 export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, toToday = false }) {
@@ -86,7 +84,7 @@ export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, 
 
   // Strings estáveis: só mudam com o tema, e aí o gráfico tem de se redesenhar.
   const stroke = metricHex(metric);
-  const fill = cssVarRgba(tokenOf(metric), 0.15, metric.color || BODY_FALLBACK);
+  const fill = chartAccent(tokenOf(metric), 0.15);
   const data = useMemo(() => ({
     datasets: [{
       label: `${metric.label}${metric.unit ? ` (${metric.unit})` : ''}`,
@@ -192,7 +190,7 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
   const line = sufficient ? (weight?.line || trend?.movingAverage || NO_POINTS) : NO_POINTS;
 
   // As cores do canvas pelo tema (o canvas não resolve var()): --body e a tinta a 40%.
-  const pink = cssVar('--body', BODY_FALLBACK);
+  const pink = chartAccentHex('--body');
   const dots = chartInk(0.4);
   const data = useMemo(() => {
     const lineData = estimate

@@ -41,10 +41,9 @@ export default function ActionBar({ children, aboveNav = true, className = '', s
         bottom: aboveNav ? 'calc(var(--actionbar-bottom) + env(safe-area-inset-bottom, 0px))' : 0,
         zIndex: 'var(--z-actionbar, 30)',
         padding: aboveNav ? '12px 16px' : '14px 20px max(26px, env(safe-area-inset-bottom, 0px))',
-        background: 'rgba(4,8,15,.9)',
-        backdropFilter: 'blur(var(--blur-sheet))',
-        WebkitBackdropFilter: 'blur(var(--blur-sheet))',
-        borderTop: '1px solid var(--border-glass)',
+        // O Design v2: o fundo do tema e o filete, sem vidro nem cores fixas (lote 2).
+        background: 'var(--v2-bg)',
+        borderTop: '1px solid var(--v2-rule)',
         ...style,
       }}
       {...rest}

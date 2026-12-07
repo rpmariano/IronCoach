@@ -36,7 +36,7 @@ describe('AppTutorial', () => {
     fireEvent.click(nextBtn);
 
     expect(screen.getByText(/2\/5/)).toBeInTheDocument();
-    expect(screen.getByText(/Omnisciente: Reparo em tudo o que fazes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Omnisciente: reparo em tudo o que fazes/)).toBeInTheDocument();
     expect(screen.getByText(/Anterior/i)).toBeInTheDocument();
   });
 
@@ -102,6 +102,32 @@ describe('AppTutorial', () => {
 
     expect(onClose).toHaveBeenCalled();
     expect(isTutorialDoneLocally(userId)).toBe(true);
+  });
+
+  /* Lote 2 da migração v2: o véu e o cartão do v2, sem desfoque, brilho nem cores fixas. */
+  it('no Design v2: o cartão plano, os pontos com alvo de 44 px, sem cores fixas', () => {
+    render(<AppTutorial onClose={vi.fn()} />);
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo).toHaveClass('v2-arr-tut');
+    expect(dialogo.querySelector('.v2-arr-tut-card')).not.toBeNull();
+    expect(screen.getByText('1/5')).toHaveClass('v2-num');
+    expect(screen.getByRole('button', { name: /Continuar/ })).toHaveClass('v2-btn');
+    expect(screen.getByRole('button', { name: 'Saltar tutorial' })).toHaveClass('v2-arr-x');
+    const pontos = screen.getAllByRole('button', { name: /^Ir para passo/ });
+    expect(pontos).toHaveLength(5);
+    pontos.forEach((p) => expect(p).toHaveClass('v2-arr-dot'));
+    expect(pontos[0]).toHaveAttribute('aria-current', 'step');
+    for (const el of dialogo.querySelectorAll('[style]')) {
+      expect(el.getAttribute('style')).not.toMatch(/rgba?\(|#[0-9a-fA-F]{3,8}\b|gradient|blur|box-shadow/);
+    }
+  });
+
+  it('no Design v2: o passo da prova leva o âmbar no cartão e no botão', () => {
+    render(<AppTutorial onClose={vi.fn()} />);
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByText(/Continuar/i));
+    expect(screen.getByText(/4\/5/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog').querySelector('.v2-arr-tut-card')).toHaveClass('is-race');
+    expect(screen.getByRole('button', { name: /Continuar/ })).toHaveClass('v2-btn', 'is-race');
   });
 
   it('fecha e conclui com a tecla Escape', () => {

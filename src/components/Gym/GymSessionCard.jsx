@@ -325,6 +325,7 @@ export default function GymSessionCard({ session, onEdit, defaultExpanded = fals
         </div>
       )}
       <ConfirmDeleteModal
+        confirmLabel="Eliminar treino"
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteSession}

@@ -8,30 +8,29 @@ import {
   ChevronRight,
   ChevronLeft,
   X,
-  Lightbulb,
 } from 'lucide-react';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { TUTORIAL_STEPS, markTutorialDoneLocally } from '../../utils/tutorial';
 import { useAppStore } from '../../store';
+import '../../styles/v2-components.css';
+import '../../styles/v2-arranque.css';
 
-/* Mapa de ícones principais de cada passo do tutorial */
-function StepIcon({ iconKey, tone, size = 32 }) {
-  const isRace = tone === 'race';
-  const color = isRace ? 'var(--race, #fbbf24)' : 'var(--coach, #22d3ee)';
-
+/* O ícone de cada passo do tutorial, na cor do passo (o ciano dela, ou o âmbar da prova): a cor
+   vem de --tut, posto no cartão (.v2-arr-tut-card, em v2-arranque.css). */
+function StepIcon({ iconKey, size = 32 }) {
   switch (iconKey) {
     case 'coach':
       return <CoachAvatar size={size + 14} mood="proud" />;
     case 'home':
-      return <House size={size} style={{ color }} />;
+      return <House size={size} aria-hidden="true" />;
     case 'plus':
-      return <Plus size={size + 4} style={{ color }} />;
+      return <Plus size={size + 4} aria-hidden="true" />;
     case 'trophy':
-      return <Trophy size={size} style={{ color }} />;
+      return <Trophy size={size} aria-hidden="true" />;
     case 'chat':
-      return <MessageSquare size={size} style={{ color }} />;
+      return <MessageSquare size={size} aria-hidden="true" />;
     default:
-      return <Sparkles size={size} style={{ color }} />;
+      return <Sparkles size={size} aria-hidden="true" />;
   }
 }
 
@@ -111,27 +110,16 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
   }, [stepIndex]);
 
   const isRace = currentStep.tone === 'race';
-  const accentColor = isRace ? 'var(--race, #fbbf24)' : 'var(--coach, #22d3ee)';
-  const glowBg = isRace
-    ? 'radial-gradient(circle at 50% 20%, rgba(251,191,36,0.18), transparent 70%)'
-    : 'radial-gradient(circle at 50% 20%, rgba(34,211,238,0.18), transparent 70%)';
 
+  /* No Design v2 (lote 2 da migração): o véu do tema (--bg-scrim) sem desfoque, um painel plano
+     de raio 8, sem brilhos nem sombras; os pontos são alvos de 44 px. Estilos em v2-arranque.css. */
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="tutorial-step-title"
       aria-describedby="tutorial-step-desc"
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{
-        background: 'rgba(0, 0, 0, 0.82)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        paddingTop: 'max(16px, env(safe-area-inset-top, 0px))',
-        paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
-        paddingLeft: 16,
-        paddingRight: 16,
-      }}
+      className="v2-arr v2-arr-tut"
       onClick={(e) => {
         // Clicar fora do cartão principal fecha o tutorial
         if (e.target === e.currentTarget) handleComplete();
@@ -139,120 +127,55 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
     >
       <div
         ref={containerRef}
-        className="relative w-full max-w-md flex flex-col overflow-hidden animate-fade-in"
-        style={{
-          maxHeight: '92dvh',
-          borderRadius: 24,
-          background: 'var(--bg-sheet)',
-          border: '1px solid var(--border-glass)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px -10px rgba(34, 211, 238, 0.15)',
-        }}
+        className={`v2-arr-tut-card animate-fade-in${isRace ? ' is-race' : ''}`}
       >
-        {/* Glow de fundo */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: glowBg, opacity: 0.8 }}
-          aria-hidden="true"
-        />
-
-        {/* Barra de Topo: Badge do passo + Botão Fechar/Saltar */}
-        <header className="relative flex items-center justify-between px-6 pt-6 pb-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-              style={{
-                background: isRace ? 'rgba(251, 191, 36, 0.14)' : 'rgba(34, 211, 238, 0.14)',
-                color: isRace ? 'var(--race-ink-soft, #fcd34d)' : 'var(--coach-soft, #67e8f9)',
-                border: `1px solid ${isRace ? 'rgba(251, 191, 36, 0.28)' : 'rgba(34, 211, 238, 0.28)'}`,
-              }}
-            >
-              <span>{stepIndex + 1}/{totalSteps}</span>
-              <span className="opacity-40">·</span>
-              <span>{currentStep.badge}</span>
-            </span>
-          </div>
+        <header className="v2-arr-tut-head">
+          <span className="v2-arr-tut-step">
+            <span className="v2-num">{stepIndex + 1}/{totalSteps}</span>
+            {currentStep.badge}
+          </span>
 
           <button
             type="button"
             onClick={() => handleComplete()}
-            className="flex items-center justify-center rounded-full p-2 text-[var(--text-4)] hover:text-[var(--text-1)] transition active:scale-95"
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              background: 'var(--surface-glass-hover)',
-            }}
+            className="v2-arr-x"
             aria-label="Saltar tutorial"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </header>
 
-        {/* Corpo scrollável */}
-        <main className="relative flex-1 overflow-y-auto px-6 py-4 flex flex-col items-center text-center">
-          {/* Ícone com halo iluminado */}
-          <div
-            className="relative my-3 flex items-center justify-center shrink-0"
-            style={{
-              width: 84,
-              height: 84,
-              borderRadius: 26,
-              background: isRace ? 'rgba(251, 191, 36, 0.12)' : 'rgba(34, 211, 238, 0.12)',
-              border: `1px solid ${isRace ? 'rgba(251, 191, 36, 0.28)' : 'rgba(34, 211, 238, 0.28)'}`,
-              boxShadow: `0 0 24px -4px ${accentColor}`,
-            }}
-          >
-            <StepIcon iconKey={currentStep.iconKey} tone={currentStep.tone} />
+        <main className="v2-arr-tut-body">
+          <div className="v2-arr-tut-ic">
+            <StepIcon iconKey={currentStep.iconKey} />
           </div>
 
-          {/* Título & Subtítulo */}
-          <h2
-            id="tutorial-step-title"
-            className="text-xl sm:text-2xl font-black text-[var(--text-1)] tracking-tight mt-2 leading-tight"
-          >
+          <h2 id="tutorial-step-title" className="v2-arr-tut-h">
             {currentStep.title}
           </h2>
 
-          <p className="text-sm font-semibold mt-1" style={{ color: accentColor }}>
+          <p className="v2-arr-tut-lead">
             {currentStep.lead}
           </p>
 
-          <p
-            id="tutorial-step-desc"
-            className="text-sm text-[var(--text-3)] leading-relaxed mt-3 max-w-sm"
-          >
+          <p id="tutorial-step-desc" className="v2-arr-tut-d">
             {currentStep.description}
           </p>
 
-          {/* Dica da Carol (Pro-Tip) */}
+          {/* A dica da Carol: o traço dela à esquerda, como as notas do arranque. */}
           {currentStep.tip && (
-            <div
-              className="w-full mt-4 p-3.5 rounded-xl text-left flex items-start gap-3"
-              style={{
-                background: 'var(--surface-card-quiet)',
-                border: '1px solid var(--border-glass)',
-              }}
-            >
-              <span
-                className="shrink-0 p-1 rounded-lg"
-                style={{
-                  background: isRace ? 'rgba(251, 191, 36, 0.15)' : 'rgba(34, 211, 238, 0.15)',
-                  color: accentColor,
-                }}
-              >
-                <Lightbulb size={16} />
-              </span>
-              <p className="text-xs text-[var(--text-3)] leading-normal font-medium m-0">
-                <span className="font-bold text-[var(--text-1)] block mb-0.5">Dica da Carol</span>
+            <div className="v2-arr-say">
+              <i aria-hidden="true" />
+              <p>
+                <b>Dica da Carol</b>
                 {currentStep.tip}
               </p>
             </div>
           )}
         </main>
 
-        {/* Rodapé: Navegação por pontos + Botões de ação */}
-        <footer className="relative px-6 pt-3 pb-6 flex flex-col gap-4 shrink-0 border-t border-[var(--border-glass)] bg-[var(--surface-card-quiet)]">
-          {/* Indicadores de progresso em pontos */}
-          <nav aria-label="Passos do tutorial" className="flex items-center justify-center gap-2">
+        <footer className="v2-arr-tut-foot">
+          <nav aria-label="Passos do tutorial" className="v2-arr-dots">
             {TUTORIAL_STEPS.map((step, idx) => (
               <button
                 key={step.id}
@@ -260,41 +183,17 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
                 onClick={() => setStepIndex(idx)}
                 aria-label={`Ir para passo ${idx + 1}: ${step.title}`}
                 aria-current={idx === stepIndex ? 'step' : undefined}
-                className="transition-all duration-200"
-                style={{
-                  padding: '18px 6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                className="v2-arr-dot"
               >
-                <span
-                  className="transition-all duration-200"
-                  style={{
-                    display: 'block',
-                    width: idx === stepIndex ? 24 : 8,
-                    height: 8,
-                    borderRadius: 4,
-                    background: idx === stepIndex ? accentColor : 'var(--border-glass-strong)',
-                  }}
-                />
+                <span aria-hidden="true" />
               </button>
             ))}
           </nav>
 
-          {/* Botões de Ação */}
-          <div className="flex items-center gap-3">
+          <div className="v2-arr-tut-acts">
             {stepIndex > 0 && (
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-bold text-[var(--text-3)] bg-[var(--surface-card-quiet)] hover:bg-[var(--surface-glass-hover)] transition active:scale-98"
-                style={{
-                  minHeight: 'var(--tap, 48px)',
-                  border: '1px solid var(--border-glass)',
-                }}
-              >
-                <ChevronLeft size={18} />
+              <button type="button" onClick={handlePrev} className="v2-btn is-quiet">
+                <ChevronLeft size={18} aria-hidden="true" />
                 <span>Anterior</span>
               </button>
             )}
@@ -303,33 +202,22 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
               ref={primaryBtnRef}
               type="button"
               onClick={handleNext}
-              className="flex-1 flex items-center justify-center gap-2 px-5 rounded-xl text-sm font-extrabold transition active:scale-98"
-              style={{
-                minHeight: 'var(--tap, 48px)',
-                background: isRace ? 'var(--grad-race)' : 'var(--grad-coach-legible)',
-                color: isRace ? 'var(--race-ink)' : 'var(--coach-ink)',
-                border: 'none',
-                boxShadow: `0 4px 14px 0 ${isRace ? 'rgba(251, 191, 36, 0.35)' : 'rgba(34, 211, 238, 0.35)'}`,
-              }}
+              className={`v2-btn${isRace ? ' is-race' : ''}`}
             >
               <span>{isLastStep ? (isFirstArrival ? 'Avançar para o arranque' : 'Começar a treinar') : 'Continuar'}</span>
-              {isLastStep && isFirstArrival && <Sparkles size={18} />}
-              {!isLastStep && <ChevronRight size={18} />}
+              {isLastStep && isFirstArrival && <Sparkles size={18} aria-hidden="true" />}
+              {!isLastStep && <ChevronRight size={18} aria-hidden="true" />}
             </button>
           </div>
 
-          {/* Botão Saltar */}
           {!isLastStep && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => handleComplete(isFirstArrival ? null : 'home')}
-                className="text-xs font-semibold text-[var(--text-4)] hover:text-[var(--text-2)] transition py-3 px-4"
-                style={{ minHeight: 'var(--tap, 44px)' }}
-              >
-                {isFirstArrival ? 'Saltar tutorial e ir para o arranque' : 'Saltar tutorial e ir para o Início'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleComplete(isFirstArrival ? null : 'home')}
+              className="v2-arr-link"
+            >
+              {isFirstArrival ? 'Saltar tutorial e ir para o arranque' : 'Saltar tutorial e ir para o Início'}
+            </button>
           )}
         </footer>
       </div>

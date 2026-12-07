@@ -1,9 +1,9 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { useAppStore } from '../../store';
-import CoachAvatar from '../Coach/CoachAvatar';
 import { weekDoneLine, weekDoneMomentKey, wasWeekCelebrated, markWeekCelebrated } from './weekDone';
 import useMomentOnce from '../../utils/useMomentOnce';
+import '../../styles/v2-inicio-pecas.css';
 
 /* A semana cumprida (weekDone.js), por cima de "O que faço hoje": a frase
    dela e os sete dias da semana do plano, com os treinos feitos marcados.
@@ -32,38 +32,25 @@ export default function WeekDoneRibbon({ done }) {
   );
 
   const line = weekDoneLine(done);
+  // Em v2 (lote 2, 2026-12-07): um painel plano com o ponto verde e a frase, e os sete dias por
+  // baixo; o «hoje» com um contorno em vez da sombra (v2-inicio-pecas.css). O momento é o mesmo.
   return (
-    <div
-      data-testid="week-done"
-      data-celebrate={celebrate ? 'true' : undefined}
-      className="rounded-[18px]"
-      style={{ background: 'var(--tint-ok-bg)', border: '1px solid var(--tint-ok-bd)', padding: '12px 14px 10px' }}
-    >
-      <div className="flex items-center gap-2.5">
-        <CoachAvatar size={40} mood="happy" breathing={celebrate} />
-        <p className={`flex-1 min-w-0 text-[13px] font-extrabold leading-[1.35]${celebrate ? ' week-done-line' : ''}`} style={{ color: 'var(--text-1)', margin: 0 }}>
-          {line}
-        </p>
-      </div>
-      <ol aria-label={`Os sete dias da semana ${done.week}`} className="grid mt-2.5" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, padding: 0, margin: '10px 0 0', listStyle: 'none' }}>
+    <div data-testid="week-done" data-celebrate={celebrate ? 'true' : undefined} className="v2-inp-week">
+      <p className={`v2-inp-week-line${celebrate ? ' week-done-line' : ''}`}>
+        <i className="v2-dot" aria-hidden="true" />
+        <span className="min-w-0">{line}</span>
+      </p>
+      <ol aria-label={`Os sete dias da semana ${done.week}`} className="v2-inp-week-days">
         {done.days.map((d, i) => (
-          <li key={d.dateISO} className="flex flex-col items-center" style={{ gap: 4 }} aria-label={`${d.initial}: ${d.state === 'done' ? 'treino feito' : 'descanso'}`}>
+          <li key={d.dateISO} aria-label={`${d.initial}: ${d.state === 'done' ? 'treino feito' : 'descanso'}`}>
             <span
               aria-hidden="true"
-              className={`flex items-center justify-center rounded-full${celebrate && d.state === 'done' ? ' week-done-dot' : ''}`}
-              style={{
-                width: 22,
-                height: 22,
-                background: d.state === 'done' ? 'var(--ok)' : 'transparent',
-                border: d.state === 'done' ? 'none' : '1px dashed rgba(255,255,255,.2)',
-                color: 'var(--bg-app)',
-                boxShadow: d.isToday ? '0 0 0 2px var(--bg-app), 0 0 0 3.5px var(--ok)' : undefined,
-                animationDelay: celebrate ? `${250 + i * 90}ms` : undefined,
-              }}
+              className={`v2-inp-week-dot${d.state === 'done' ? ' is-done' : ''}${d.isToday ? ' is-today' : ''}${celebrate && d.state === 'done' ? ' week-done-dot' : ''}`}
+              style={celebrate ? { animationDelay: `${250 + i * 90}ms` } : undefined}
             >
               {d.state === 'done' && <Check size={12} strokeWidth={3.2} />}
             </span>
-            <span aria-hidden="true" className="text-[10px] font-bold" style={{ color: d.isToday ? 'var(--ok)' : 'var(--text-4)' }}>{d.initial}</span>
+            <span aria-hidden="true" className={`v2-inp-week-d${d.isToday ? ' is-today' : ''}`}>{d.initial}</span>
           </li>
         ))}
       </ol>

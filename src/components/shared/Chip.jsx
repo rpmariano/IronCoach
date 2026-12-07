@@ -8,38 +8,38 @@ import { cn } from './Button';
  * @param {Object} props
  * @param {boolean} [props.active=false] - Define o estado selecionado
  * @param {'accent'|'gym'|'run'|'nutrition'|'body'|'coach'|'light'} [props.variant='accent'] - A cor a usar quando ativo
- * @param {'full'|'xl'} [props.rounded='full'] - Arredondamento dos cantos
+ * @param {'full'|'xl'} [props.rounded='full'] - Arredondamento dos cantos (no v2 os dois dão o raio 8)
  */
 export function Chip({
   active = false,
   variant = 'accent',
   children,
   className,
+  // Sai do ...props para não chegar ao <button>; no v2 os dois valores dão o mesmo raio.
+  // eslint-disable-next-line no-unused-vars
   rounded = 'full',
   ...props
 }) {
-  const baseClasses = 'inline-flex items-center justify-center font-semibold text-xs px-4 py-2 transition-all active:scale-95 cursor-pointer tap-44';
-  
-  const roundedClass = rounded === 'xl' ? 'rounded-xl' : 'rounded-full';
+  // v2 (lote 2, 2026-12-07): só tokens, raio 8 (os dois `rounded` dão o raio do v2), sem sombra.
+  // Ficam classes do Tailwind (e não uma classe .v2-sh-*) para o `className` de quem usa poder
+  // continuar a ajustar o padding e o tamanho por cima.
+  const baseClasses = 'inline-flex items-center justify-center font-semibold text-xs px-4 py-2 border transition-colors cursor-pointer tap-44';
+
+  const roundedClass = 'rounded-[var(--v2-radius)]';
 
   // Estilo por defeito para estado não ativo
-  const inactiveClass = 'bg-[var(--surface-faint)] border border-[var(--border-glass)] text-[var(--text-3)] hover:bg-[var(--surface-soft)] hover:text-[var(--text-2)]';
+  const inactiveClass = 'bg-[var(--surface-chip)] border-[var(--v2-rule)] text-[var(--v2-ink2)] hover:bg-[var(--surface-glass-hover)] hover:text-[var(--v2-ink)]';
 
-  // Estilos para estado ativo consoante a variante/módulo — pílula de vidro
-  // (fundo e borda como tint translúcido da cor, texto na própria cor) em
-  // vez de preenchimento sólido, para condizer com o glassmorphism escuro do
-  // resto da app. Mesma receita /15 bg · /40 border já usada nos botões
-  // tracejados de upload (RunRegistration, GymRegistration, ...).
+  // Ativo: a tinta da cor (fundo e borda --tint-*-bg/-bd) e o texto na própria cor.
   const activeVariants = {
-    // 'accent' é o nome histórico da variante por omissão; a cor é a da
-    // Carol, tal como o --accent de globals.css (alias de --coach).
-    accent: 'bg-[var(--coach)]/15 text-[var(--coach)] border-[var(--coach)]/40 shadow-sm',
-    gym: 'bg-[var(--mod-ginasio-to)]/15 text-[var(--mod-ginasio-to)] border-[var(--mod-ginasio-to)]/40 shadow-sm',
-    run: 'bg-[var(--mod-corrida-to)]/15 text-[var(--mod-corrida-to)] border-[var(--mod-corrida-to)]/40 shadow-sm',
-    nutrition: 'bg-[var(--mod-nutricao-to)]/15 text-[var(--mod-nutricao-to)] border-[var(--mod-nutricao-to)]/40 shadow-sm',
-    body: 'bg-[var(--mod-corpo-to)]/15 text-[var(--mod-corpo-to)] border-[var(--mod-corpo-to)]/40 shadow-sm',
-    coach: 'bg-[var(--mod-coach-to)]/15 text-[var(--mod-coach-to)] border-[var(--mod-coach-to)]/40 shadow-sm',
-    light: 'bg-[var(--surface-strong)] text-[var(--text-1)] border-transparent shadow-sm'
+    // 'accent' é o nome histórico da variante por omissão; a cor é a da Carol.
+    accent: 'bg-[var(--tint-coach-bg)] text-[var(--coach)] border-[var(--tint-coach-bd)]',
+    gym: 'bg-[var(--tint-gym-bg)] text-[var(--gym)] border-[var(--tint-gym-bd)]',
+    run: 'bg-[var(--tint-run-bg)] text-[var(--v2-run)] border-[var(--tint-run-bd)]',
+    nutrition: 'bg-[var(--tint-nutrition-bg)] text-[var(--nutrition)] border-[var(--tint-nutrition-bd)]',
+    body: 'bg-[var(--tint-body-bg)] text-[var(--body)] border-[var(--tint-body-bd)]',
+    coach: 'bg-[var(--tint-coach-bg)] text-[var(--coach)] border-[var(--tint-coach-bd)]',
+    light: 'bg-[var(--surface-strong)] text-[var(--v2-ink)] border-transparent'
   };
 
   return (

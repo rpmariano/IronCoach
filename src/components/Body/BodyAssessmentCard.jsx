@@ -225,6 +225,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         </div>
       )}
       <ConfirmDeleteModal
+        confirmLabel="Eliminar avaliação"
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}

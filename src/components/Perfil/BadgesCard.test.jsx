@@ -182,7 +182,8 @@ describe('BadgesCard — a Vitrina só mostra o que já foi ganho', () => {
     render(<BadgesCard />);
     fireEvent.click(screen.getByTestId('badge-tile-z2_mestre'));
     const ecra = screen.getByTestId('badge-detalhe-z2_mestre');
-    expect(ecra).toHaveTextContent('Vitrina · Badges');
+    // Design v2 (lote 2, 2026-12-07): o cabeçalho é o nome do badge, sem a etiqueta «Vitrina · Badges».
+    expect(within(ecra).getByRole('heading', { level: 2 })).toHaveTextContent('Mestre da Z2');
     expect(within(ecra).getByTestId('badge-detalhe-regra')).toHaveTextContent('A regra do badge X, numa frase inteira.');
     expect(ecra).toHaveTextContent('Ganho · 2×');
     expect(ecra).toHaveTextContent('Contaram');

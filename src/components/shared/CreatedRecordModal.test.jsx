@@ -221,7 +221,8 @@ describe('CreatedRecordModal', () => {
         expect(found).toBeTruthy();
         return found;
       });
-      fireEvent.click(within(dialog).getByRole('button', { name: /^Eliminar$/i }));
+      // O botão do diálogo diz o que apaga (lote 2): é um treino.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar treino' }));
 
       await waitFor(() => expect(clearNewlyCreatedRecord).toHaveBeenCalled());
       expect(supabase.from).toHaveBeenCalledWith('workout_sessions');

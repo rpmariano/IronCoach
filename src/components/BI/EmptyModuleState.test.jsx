@@ -30,9 +30,19 @@ describe('EmptyModuleState', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
-  it('a ação respeita o piso de toque de 44px (ponto 2 do handoff)', () => {
+  it('a ação é o botão discreto do v2 (.v2-btn: 48 px de alvo), não cheio com a cor do módulo', () => {
     render(<EmptyModuleState tone="run" actionLabel="Registar corrida" onAction={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Registar corrida' })).toHaveStyle({ minHeight: 'var(--tap)' });
+    const b = screen.getByRole('button', { name: 'Registar corrida' });
+    expect(b).toHaveClass('v2-btn', 'is-quiet');
+    expect(b).toHaveAttribute('data-testid', 'empty-module-action');
+    expect(b.style.background).toBe('');
+  });
+
+  it('v2: o painel e o ícone vêm das classes com tokens, sem brancos fixos nem tracejado', () => {
+    render(<EmptyModuleState tone="gym" icon={<Dumbbell size={22} />}>sem dados</EmptyModuleState>);
+    const card = screen.getByTestId('empty-module-state');
+    expect(card).toHaveClass('v2-sh-empty');
+    expect(card.outerHTML).not.toMatch(/rgba\(|dashed/);
   });
 
   it('sem ação, não desenha botão nenhum — o cartão é só a explicação', () => {

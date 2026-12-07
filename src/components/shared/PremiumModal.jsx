@@ -229,7 +229,10 @@ export default function PremiumModal({
      na cor do tema (no perigo, o vermelho). */
   const activeTheme = v2 ? { bg: 'var(--v2-panel)', subColor: 'var(--v2-ink)', icon: V2_ICON[theme] || 'var(--v2-ink2)' } : baseTheme;
   const isDialog = variant === 'dialog';
-  const overlayAnimation = isClosing ? 'opacity-0 backdrop-blur-none' : 'opacity-100 backdrop-blur-sm';
+  // No v2, o fundo escurece sem desfoque (sem vidro).
+  const overlayAnimation = v2
+    ? (isClosing ? 'opacity-0' : 'opacity-100')
+    : (isClosing ? 'opacity-0 backdrop-blur-none' : 'opacity-100 backdrop-blur-sm');
   
   let transformStyle = {};
   if (!isDialog) {
@@ -291,7 +294,12 @@ export default function PremiumModal({
         >
           <div className="flex items-center gap-3 pr-2">
             {Icon && (
-              <div className="w-10 h-10 shrink-0 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30 shadow-sm">
+              <div
+                data-testid="premium-modal-icon"
+                className={v2
+                  ? 'w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-[var(--surface-chip)] border border-[var(--v2-rule)]'
+                  : 'w-10 h-10 shrink-0 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md border border-white/30 shadow-sm'}
+              >
                 <Icon className="w-5 h-5" style={{ color: activeTheme.icon || activeTheme.subColor }} strokeWidth={2.5} />
               </div>
             )}
@@ -309,7 +317,13 @@ export default function PremiumModal({
             {/* Era branco sobre um scrim preto a 15% — por cima de um
                 cabeçalho claro isso desaparecia. Mesma insignia do ícone do
                 título (branco a 20%) e a tinta do tom por cima. */}
-            <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/30" style={{ color: activeTheme.subColor }}>
+            {/* No v2: o botão do painel, por tokens (sem branco translúcido), a tinta secundária. */}
+            <span
+              className={v2
+                ? 'w-8 h-8 rounded-full flex items-center justify-center border border-[var(--v2-rule)] hover:bg-[var(--surface-glass-hover)]'
+                : 'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/30'}
+              style={{ color: v2 ? 'var(--v2-ink2)' : activeTheme.subColor }}
+            >
               <X size={18} />
             </span>
           </button>

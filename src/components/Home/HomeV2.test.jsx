@@ -44,13 +44,6 @@ beforeEach(() => {
 afterEach(() => act(() => setDesignV2(false)));
 
 describe('Início — Design v2', () => {
-  it('desligado (o defeito): o Início de sempre, sem nada do v2', () => {
-    useAppStore.setState(PLANO);
-    renderHome();
-    expect(screen.getByTestId('carol-card')).toBeInTheDocument();
-    expect(screen.queryByTestId('home-v2')).toBeNull();
-  });
-
   it('ligado: o herói da próxima prova a âmbar, o objetivo, «Hoje», a semana, a nutrição; a ação é o treino do dia', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ ...PLANO, raceEvents: [{ id: 'r1', name: 'Meia do Porto', date: inDays(70), status: 'agendada', distance_km: 21.0975, target_time: '1:45:00', target_time_seconds: 6300 }] });
@@ -333,11 +326,6 @@ describe('Início v2: um só h1 (2.ª crítica, 2026-11-28)', () => {
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent('Início');
     expect(h1s[0]).toHaveClass('sr-only');
-  });
-
-  it('v1: sem o h1 novo', () => {
-    renderHome();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Início' })).toBeNull();
   });
 });
 

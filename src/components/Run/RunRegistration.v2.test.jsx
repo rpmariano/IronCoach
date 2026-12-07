@@ -257,7 +257,9 @@ describe('RunRegistration · v2 desligado', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     expect(screen.queryByTestId('run-registration-v2')).not.toBeInTheDocument();
     expect(screen.queryByText('Carregar o print do relógio')).not.toBeInTheDocument();
-    expect(document.querySelector('[class*="v2-"]')).toBeNull();
+    // As peças partilhadas (Chip, a pílula «opcional», o X da foto) já só têm desenho v2;
+    // o que não pode aparecer é o registo v2 (a área do print primeiro, .v2-reg-*).
+    expect(document.querySelector('[class*="v2-reg"]')).toBeNull();
     const prints = screen.getByText('Prints da app de corrida (opcional)');
     const date = screen.getByLabelText('Data da corrida');
     expect(date.compareDocumentPosition(prints) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -15,6 +15,7 @@ import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNa
 import { useAppStore, whenDataReady } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
+import OfflineBootScreen from './components/Auth/OfflineBootScreen';
 import Layout from './components/Layout/Layout';
 import { shouldShowOnboarding, shouldSilentlyMarkDone, onboardingLocalKey } from './utils/onboarding';
 import { ToastProvider } from './components/shared/ToastProvider';
@@ -287,41 +288,6 @@ function FullScreenLoader({ still = false, decorative = false }) {
           AI-POWERED
         </span>
       </div>
-    </div>
-  );
-}
-
-/* Sem rede no arranque, com a sessão guardada (2026-11-09, a Patty): nunca o login. O logo, a
-   frase, e a app volta a tentar sozinha quando a rede voltar (evento online e de 15 em 15 s) —
-   ou já, no botão. utils/authNetwork.js explica a causa. */
-function OfflineBootScreen({ onRetry, retrying = false, reason = 'network' }) {
-  const server = reason === 'server';
-  // «slow»: o arranque passou do prazo à espera da sessão (a rede respondia, mas não a tempo).
-  const slow = reason === 'slow';
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-transparent px-6 text-center" data-testid="boot-offline" data-reason={reason} style={{ gap: 20 }}>
-      <LogoLoader size={112} label={null} still />
-      <div className="flex flex-col items-center" style={{ gap: 8 }}>
-        <p role="status" aria-live="polite" className="text-[15px] font-bold" style={{ color: 'var(--text-1)' }}>
-          {retrying ? 'A ligar…' : server ? 'O servidor não está a responder' : slow ? 'A ligação está lenta' : 'Sem ligação à internet'}
-        </p>
-        <p className="text-[13px] leading-relaxed max-w-[280px]" style={{ color: 'var(--text-2)' }}>
-          {server
-            ? 'A tua sessão está guardada. Tenta daqui a pouco. Eu também volto a tentar.'
-            : slow
-              ? 'A tua sessão está guardada. Continuo a tentar e entro assim que a rede responder.'
-              : 'A tua sessão está guardada. Entro assim que a rede voltar.'}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={retrying}
-        className="min-h-[44px] px-5 rounded-xl text-[13px] font-bold disabled:opacity-60"
-        style={{ border: '1px solid var(--border-glass-strong)', color: 'var(--text-1)', background: 'var(--surface-glass)' }}
-      >
-        {retrying ? 'A tentar…' : 'Tentar agora'}
-      </button>
     </div>
   );
 }

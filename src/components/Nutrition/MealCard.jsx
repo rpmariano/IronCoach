@@ -311,6 +311,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         </div>
       )}
       <ConfirmDeleteModal
+        confirmLabel="Eliminar refeição"
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteMeal}

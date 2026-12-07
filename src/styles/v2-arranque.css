@@ -1,0 +1,259 @@
+/* O arranque da app no Design v2: a entrada (Auth), o ecrã sem rede (OfflineBootScreen), o
+   Onboarding com a Carol e o tutorial. Só classes .v2-arr-*; tokens em v2.css, peças partilhadas
+   (.v2-btn, .v2-num, .v2-label) em v2-components.css. Raio 8, sem gradientes, vidro nem sombras,
+   sem maiúsculas forçadas; os números em Barlow Condensed (.v2-num). */
+
+.v2-arr { color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-arr .v2-btn { margin-top: 0; }
+.v2-arr .v2-btn:disabled { opacity: .6; cursor: default; }
+.v2-arr-btn-ic { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* ── Entrada (Auth) ──────────────────────────────────────────────────────── */
+.v2-arr-auth {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  background: var(--v2-bg);
+}
+.v2-arr-auth-panel {
+  width: 100%; max-width: 24rem; box-sizing: border-box; display: grid; gap: 14px;
+  padding: 24px 20px 12px; background: var(--v2-panel); border-radius: var(--v2-radius);
+}
+.v2-arr-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 2px; }
+.v2-arr-word { margin: 0; font: 800 34px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-arr-lead { margin: 0; text-align: center; font-size: 15px; color: var(--v2-ink2); }
+.v2-arr-form { display: grid; gap: 12px; }
+.v2-arr-label { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+/* O FieldInput partilhado traz as classes dos registos; aqui ganha o poço do v2. */
+.v2-arr .v2-arr-input {
+  border-radius: var(--v2-radius); background: var(--input-bg); border: 1px solid var(--border-control);
+  color: var(--v2-ink); box-shadow: none;
+}
+.v2-arr .v2-arr-input::placeholder { color: var(--text-placeholder); }
+.v2-arr-msg {
+  margin: 0; padding: 10px 12px; border-radius: var(--v2-radius); border: 1px solid;
+  font-size: 14px; line-height: 1.45; color: var(--v2-ink);
+}
+.v2-arr-msg.is-ok { background: var(--tint-ok-bg); border-color: var(--tint-ok-bd); }
+.v2-arr-msg.is-danger { background: var(--tint-danger-bg); border-color: var(--tint-danger-bd); }
+.v2-arr-or { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--v2-ink2); }
+.v2-arr-or::before, .v2-arr-or::after { content: ''; flex: 1; border-top: 1px solid var(--v2-rule); }
+.v2-arr-link {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; min-height: 44px;
+  text-align: center; font-size: 14px; font-weight: 600; color: var(--v2-ink2);
+  text-decoration: underline; text-underline-offset: 3px; border-radius: 4px;
+}
+.v2-arr-link:hover { color: var(--v2-ink); }
+.v2-arr-link.is-ghost { width: auto; flex-shrink: 0; padding: 0 12px; }
+.v2-arr-link:disabled { opacity: .6; cursor: default; }
+.v2-arr-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* ── Sem rede no arranque (OfflineBootScreen) ────────────────────────────── */
+.v2-arr-off {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: 0 24px; text-align: center; background: var(--v2-bg);
+}
+.v2-arr-off-text { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.v2-arr-off-t { margin: 0; font-size: 17px; font-weight: 700; color: var(--v2-ink); }
+.v2-arr-off-d { margin: 0; max-width: 30ch; font-size: 14.5px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-arr-off .v2-btn { width: auto; padding: 0 20px; min-height: 44px; }
+
+/* ── Onboarding ──────────────────────────────────────────────────────────── */
+.v2-arr-onb { background: var(--v2-bg); --focus-ring: var(--v2-focus); }
+.v2-arr-top {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 28rem;
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; z-index: var(--z-header);
+  padding: max(22px, calc(env(safe-area-inset-top, 0px) + 6px)) 20px 0; background: var(--v2-bg);
+}
+.v2-arr-back {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; display: grid; place-items: center;
+  width: 44px; height: 44px; margin-left: -10px; border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-arr-back:hover { color: var(--v2-ink); }
+.v2-arr-back:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 0; }
+.v2-arr-prog { flex: 1; display: flex; gap: 4px; }
+.v2-arr-prog > span { flex: 1; height: 4px; border-radius: 2px; background: var(--v2-rule); transition: background-color var(--dur-tab-content) var(--ease-out); }
+.v2-arr-prog > span.is-done { background: var(--v2-carol); }
+.v2-arr-count { flex-shrink: 0; font-size: 16px; font-weight: 600; color: var(--v2-ink2); }
+
+/* A cabeça de cada passo: ela, o título e o porquê da pergunta. */
+.v2-arr-who { flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+.v2-arr-who > span { font-size: 15px; font-weight: 600; color: var(--v2-carol); }
+.v2-arr-h { flex-shrink: 0; margin: 14px 0 0; font: 800 30px/1.08 var(--v2-font-num); color: var(--v2-ink); text-wrap: balance; }
+.v2-arr-h.is-center { text-align: center; }
+.v2-arr-why { flex-shrink: 0; margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-arr-why.is-center { text-align: center; }
+.v2-arr-why strong { color: var(--v2-ink); font-weight: 600; }
+
+/* A nota da Carol: o traço dela à esquerda (o mesmo da .v2-say). */
+.v2-arr-say { flex-shrink: 0; margin-top: 20px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
+.v2-arr-say > i { background: var(--v2-carol); border-radius: 2px; }
+.v2-arr-say p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-arr-say.is-reacting p { color: var(--v2-ink); }
+.v2-arr-typing { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; font-size: 14px; color: var(--v2-ink2); }
+
+/* Os campos: o poço do v2, 48 px. */
+.v2-arr-field { display: block; }
+.v2-arr-field-wrap { position: relative; }
+.v2-arr-ctl {
+  width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px;
+  background: var(--input-bg); border: 1px solid var(--border-control); border-radius: var(--v2-radius);
+  outline: none; font: 500 16px var(--v2-font); color: var(--v2-ink); resize: none;
+}
+.v2-arr-ctl.has-suffix { padding-right: 44px; }
+textarea.v2-arr-ctl { min-height: 80px; padding: 12px 14px; line-height: 1.5; }
+.v2-arr-ctl::placeholder { color: var(--text-placeholder); }
+.v2-arr-ctl:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-arr-suffix {
+  position: absolute; right: 14px; top: 0; height: 48px; display: flex; align-items: center;
+  pointer-events: none; font-size: 14px; color: var(--v2-ink2);
+}
+.v2-arr-row { display: flex; gap: 10px; }
+.v2-arr-row > * { flex: 1; min-width: 0; }
+.v2-arr-row > .is-narrow { flex: 0 0 112px; }
+.v2-arr-stack { flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+
+/* As opções de escolha única (o objetivo, há quanto tempo corres). */
+.v2-arr-opts { display: flex; flex-direction: column; gap: 8px; }
+.v2-arr-opt {
+  --opt: var(--coach); --opt-ink: var(--coach-ink); --opt-bg: var(--tint-coach-bg);
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 56px;
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--v2-panel); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+}
+.v2-arr-opt.is-race { --opt: var(--race); --opt-ink: var(--race-ink); --opt-bg: var(--tint-race-bg); }
+.v2-arr-opt.is-run { --opt: var(--v2-run); --opt-ink: var(--v2-run-ink); --opt-bg: var(--tint-run-bg); }
+.v2-arr-opt:hover { background: var(--surface-glass-hover); }
+.v2-arr-opt[aria-pressed="true"] { border: 2px solid var(--opt); padding: 11px 13px; background: var(--v2-panel); }
+.v2-arr-opt:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-arr-opt-ic { flex-shrink: 0; display: grid; place-items: center; width: 28px; color: var(--v2-ink2); }
+.v2-arr-opt[aria-pressed="true"] .v2-arr-opt-ic { color: var(--opt); }
+.v2-arr-opt-txt { flex: 1; min-width: 0; }
+.v2-arr-opt-txt b { display: block; font-size: 16px; font-weight: 600; color: var(--v2-ink); }
+.v2-arr-opt-txt span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-arr-opt-ok {
+  flex-shrink: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--opt); color: var(--opt-ink);
+}
+
+/* Os chips (restrições, exemplos de memórias, categorias, terreno). */
+.v2-arr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.v2-arr-chip {
+  --chip: var(--coach); --chip-bg: var(--tint-coach-bg);
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--surface-chip); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14.5px var(--v2-font); color: var(--v2-ink);
+}
+.v2-arr-chip.is-nutrition { --chip: var(--nutrition); --chip-bg: var(--tint-nutrition-bg); }
+.v2-arr-chip.is-race { --chip: var(--race); --chip-bg: var(--tint-race-bg); }
+.v2-arr-chip:hover { border-color: var(--v2-ink2); }
+.v2-arr-chip.is-on { background: var(--chip-bg); border: 2px solid var(--chip); padding: 0 13px; }
+.v2-arr-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-arr-chip > svg { color: var(--chip); }
+
+/* Um painel plano, com linhas separadas por filetes (nada de caixas dentro de caixas). */
+.v2-arr-panel { flex-shrink: 0; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px; }
+.v2-arr-panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.v2-arr-panel-h b { font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-arr-panel-h span { font-size: 13.5px; color: var(--v2-ink2); }
+.v2-arr-panel .v2-arr-chips { gap: 6px; }
+.v2-arr-memform { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.v2-arr-memform .v2-btn { align-self: flex-end; width: auto; padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.v2-arr-sec { flex-shrink: 0; margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--v2-ink2); }
+.v2-arr-sec.is-tight { margin-top: 0; }
+
+.v2-arr-rows { flex-shrink: 0; margin: 0; padding: 0 14px; list-style: none; background: var(--v2-panel); border-radius: var(--v2-radius); }
+.v2-arr-rows > * { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--v2-rule); }
+.v2-arr-rows > :first-child { border-top: 0; }
+.v2-arr-rows .v2-arr-k { font-size: 14px; color: var(--v2-ink2); }
+.v2-arr-rows .v2-arr-v { margin-left: auto; text-align: right; font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-arr-mem { flex: 1; min-width: 0; }
+.v2-arr-mem small { display: block; font-size: 13px; font-weight: 600; color: var(--v2-carol); }
+.v2-arr-mem small.is-danger { color: var(--danger); }
+.v2-arr-mem p { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: var(--v2-ink); }
+.v2-arr-del {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; display: grid; place-items: center;
+  width: 44px; height: 44px; margin-right: -10px; border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-arr-del:hover { color: var(--danger); }
+.v2-arr-del:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+
+/* As linhas com ícone (as promessas do 1.º passo, «Onde me encontras», os alertas). */
+.v2-arr-ic { flex-shrink: 0; display: grid; place-items: center; width: 24px; align-self: flex-start; margin-top: 1px; color: var(--v2-ink2); }
+.v2-arr-ic.is-coach { color: var(--v2-carol); }
+.v2-arr-ic.is-nutrition { color: var(--nutrition); }
+.v2-arr-txt { flex: 1; min-width: 0; }
+.v2-arr-txt b { display: block; font-size: 15.5px; font-weight: 600; color: var(--v2-ink); }
+.v2-arr-txt span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-arr-promises { flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; margin-top: 26px; }
+.v2-arr-promises > div { display: flex; align-items: flex-start; gap: 12px; }
+
+/* O interruptor: 44 px de alvo, a calha de 26. */
+.v2-arr-switch {
+  --sw: var(--coach); --sw-ink: var(--coach-ink);
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; position: relative;
+  width: 52px; height: 44px; display: grid; place-items: center;
+}
+.v2-arr-switch.is-nutrition { --sw: var(--nutrition); --sw-ink: var(--nutrition-ink, var(--v2-bg)); }
+.v2-arr-switch > span { position: relative; display: block; width: 46px; height: 26px; border-radius: 13px; background: var(--v2-rule); transition: background-color 160ms var(--ease-out); }
+.v2-arr-switch > span::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--v2-ink); transition: transform 160ms var(--ease-out);
+}
+.v2-arr-switch[aria-checked="true"] > span { background: var(--sw); }
+.v2-arr-switch[aria-checked="true"] > span::after { transform: translateX(20px); background: var(--sw-ink); }
+.v2-arr-switch:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 0; border-radius: var(--v2-radius); }
+
+/* O fecho: ela contente, com o visto ao canto, e as semanas até à prova. */
+.v2-arr-face { flex-shrink: 0; display: flex; justify-content: center; }
+.v2-arr-face > span { position: relative; display: inline-flex; }
+.v2-arr-done {
+  position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--ok); color: var(--v2-bg); border: 2px solid var(--v2-bg);
+}
+.v2-arr-weeks { flex-shrink: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px 4px; margin-top: 22px; padding: 0 6px; }
+.v2-arr-week { width: 5px; height: 20px; border-radius: 2px; background: var(--v2-carol); }
+.v2-arr-week-race { display: grid; place-items: center; width: 26px; height: 30px; margin-left: 3px; border-radius: 6px; background: var(--race); color: var(--race-ink); }
+
+/* ── Tutorial ────────────────────────────────────────────────────────────── */
+.v2-arr-tut {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  background: var(--bg-scrim);
+}
+.v2-arr-tut-card {
+  --tut: var(--coach);
+  position: relative; width: 100%; max-width: 28rem; max-height: 92dvh; display: flex; flex-direction: column;
+  overflow: hidden; background: var(--v2-panel); border-radius: var(--v2-radius);
+}
+.v2-arr-tut-card.is-race { --tut: var(--race); }
+.v2-arr-tut-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 0 20px; flex-shrink: 0; }
+.v2-arr-tut-step { font-size: 14px; color: var(--v2-ink2); }
+.v2-arr-tut-step .v2-num { font-size: 17px; font-weight: 700; color: var(--v2-ink); margin-right: 6px; }
+.v2-arr-x {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-arr-x:hover { color: var(--v2-ink); background: var(--surface-glass-hover); }
+.v2-arr-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 0; }
+.v2-arr-tut-body { flex: 1; overflow-y: auto; padding: 8px 20px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.v2-arr-tut-ic { flex-shrink: 0; display: grid; place-items: center; min-height: 56px; margin: 8px 0 4px; color: var(--tut); }
+.v2-arr-tut-h { margin: 8px 0 0; font: 800 28px/1.1 var(--v2-font-num); color: var(--v2-ink); text-wrap: balance; }
+.v2-arr-tut-lead { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--tut); }
+.v2-arr-tut-d { margin: 10px 0 0; max-width: 34ch; font-size: 15px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-arr-tut-body .v2-arr-say { align-self: stretch; text-align: left; margin-top: 18px; }
+.v2-arr-tut-body .v2-arr-say b { display: block; font-weight: 600; color: var(--v2-carol); }
+.v2-arr-tut-foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 20px 16px; border-top: 1px solid var(--v2-rule); }
+.v2-arr-dots { display: flex; align-items: center; justify-content: center; }
+.v2-arr-dot { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--v2-radius); }
+.v2-arr-dot > span { display: block; width: 8px; height: 8px; border-radius: 4px; background: var(--v2-rule); transition: width 200ms var(--ease-out), background-color 200ms var(--ease-out); }
+.v2-arr-dot[aria-current="step"] > span { width: 24px; background: var(--tut); }
+.v2-arr-dot:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -4px; }
+.v2-arr-tut-acts { display: flex; align-items: center; gap: 10px; }
+.v2-arr-tut-acts .v2-btn { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.v2-arr-tut-acts .v2-btn.is-quiet { width: auto; flex-shrink: 0; padding: 0 14px; }
+.v2-arr-tut-acts .v2-btn:not(.is-quiet) { flex: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-arr-prog > span, .v2-arr-switch > span, .v2-arr-switch > span::after, .v2-arr-dot > span { transition: none; }
+}

@@ -209,6 +209,7 @@ export default function RunCardV2({
       )}
 
       <ConfirmDeleteModal
+        confirmLabel="Eliminar corrida"
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}

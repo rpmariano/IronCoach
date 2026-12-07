@@ -1,8 +1,11 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
-import Button from './Button';
 import PremiumModal from './PremiumModal';
+import '../../styles/v2-folhas.css';
 
+/* Design v2 (lote 2, 2026-12-07): o texto e os botões do v2. O botão destrutivo é o vermelho do tema
+   com a tinta própria (--danger / --danger-ink, AA nos três temas); quem monta diz o que se apaga
+   (`confirmLabel`, ex.: «Eliminar corrida»). */
 export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, message, isDeleting, confirmLabel = 'Eliminar', busyLabel = 'A eliminar…' }) {
   return (
     <PremiumModal
@@ -14,30 +17,28 @@ export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, 
       variant="dialog"
       maxWidth="max-w-sm"
     >
-      <div className="p-6">
-        <p className="text-[13px] text-[var(--text-3)] mb-6 leading-relaxed">
+      <div className="v2-fol">
+        <p className="v2-fol-p">
           {message || 'Tem a certeza que deseja eliminar este registo? Esta ação não pode ser desfeita.'}
         </p>
-        <div className="space-y-3">
-          <Button 
-            onClick={onConfirm} 
-            disabled={isDeleting} 
-            isLoading={isDeleting}
+        <div className="v2-fol-actions">
+          <button
             type="button"
-            variant="danger"
-            className="w-full"
+            onClick={onConfirm}
+            disabled={isDeleting}
+            aria-busy={isDeleting ? 'true' : undefined}
+            className="v2-fol-btn is-danger"
           >
             {isDeleting ? busyLabel : confirmLabel}
-          </Button>
-          <Button 
-            onClick={onClose} 
-            disabled={isDeleting} 
+          </button>
+          <button
             type="button"
-            variant="ghost"
-            className="w-full"
+            onClick={onClose}
+            disabled={isDeleting}
+            className="v2-fol-btn is-quiet"
           >
             Cancelar
-          </Button>
+          </button>
         </div>
       </div>
     </PremiumModal>

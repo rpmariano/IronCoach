@@ -88,16 +88,19 @@ describe('o seletor e o navegador (R1)', () => {
 });
 
 describe('KPIs (G2): treinos de força com "/semana (semanas fechadas)"', () => {
-  it('"N · X/semana" em semanas fechadas, com X de N semanas e sem bolinha decorativa', () => {
+  it('"N · X/semana" em semanas fechadas, com as semanas no alvo no texto e sem bolinha decorativa', () => {
     monta({ sessions: [...SETEMBRO, aula('2026-09-22', { exertion: 7 })] });
     const l = linha('Treinos de força');
     // 6 sessões em setembro (7, 10, 21, 24, 28, 30); 4 nas 4 semanas fechadas que tocam o mês
     // (31 ago, 7, 14 e 21 set — a de 28 set só fecha a 4 out, 2026-10-05).
     expect(within(l).getByTestId('row-value')).toHaveTextContent('6 · 1/semana');
-    expect(within(l).getByText('4 em 4 semanas fechadas')).toBeInTheDocument();
-    expect(within(l).getByText('2 de 4')).toBeInTheDocument(); // semanas com 2+ treinos
+    // As semanas com 2+ treinos vão no texto da linha, não numa contagem empilhada por baixo
+    // (como as Corridas).
+    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^4 em 4 semanas fechadas · 2 com 2\+ treinos$/);
+    expect(within(l).queryByText('2 de 4')).not.toBeInTheDocument();
     expect(screen.getByText(/As contas por semana usam as semanas seg–dom já fechadas que tocam o período \(31 ago – 27 set\)\./)).toBeInTheDocument();
-    expect(screen.getByText('Semanas com 2+ treinos')).toBeInTheDocument();
+    // Sem a coluna da contagem: o cabeçalho só diz o período.
+    expect(screen.queryByText('Semanas com 2+ treinos')).not.toBeInTheDocument();
     expect(screen.getByText('No período (30 dias fechados)')).toBeInTheDocument();
     expect(screen.queryByText('Vol. Carga')).not.toBeInTheDocument();
   });
@@ -120,8 +123,8 @@ describe('KPIs (G2): treinos de força com "/semana (semanas fechadas)"', () => 
     monta({ sessions: SETEMBRO, kind: 'semana', offset: -1 });
     const l = linha('Treinos de força');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('2');
-    expect(within(l).getByText('No alvo (2)')).toBeInTheDocument();
-    expect(screen.getByText('Dias com treino')).toBeInTheDocument();
+    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^No alvo \(2\) · em 2 de 7 dias$/);
+    expect(screen.queryByText('Dias com treino')).not.toBeInTheDocument();
     expect(screen.getByText(/Duas sessões de força na semana passada/)).toBeInTheDocument();
   });
 
@@ -129,7 +132,7 @@ describe('KPIs (G2): treinos de força com "/semana (semanas fechadas)"', () => 
     monta({ sessions: [forca('2026-09-01'), forca('2026-09-29')], kind: 'semana', offset: 0 });
     const l = linha('Treinos de força');
     expect(within(l).getByTestId('row-status')).toHaveAttribute('data-status', 'none');
-    expect(within(l).getByText('Alvo: 2 por semana')).toBeInTheDocument();
+    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^Alvo: 2 por semana · em \d+ de \d+ dias?$/);
   });
 });
 

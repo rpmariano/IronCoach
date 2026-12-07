@@ -271,3 +271,10 @@ describe('PeriodSummary — barras que se veem', () => {
     });
   });
 });
+
+describe('PeriodSummary — sem coluna de contagem', () => {
+  it('countLabel null com uma linha que tem contagem não rebenta e lê «dias»', () => {
+    render(<PeriodSummary rows={[{ key: 'a', label: 'Água', value: '2,1 L', count: '3 de 5' }]} countLabel={null} />);
+    expect(screen.getByLabelText('Água: 2,1 L, dias: 3 de 5')).toBeInTheDocument();
+  });
+});

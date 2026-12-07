@@ -1,7 +1,7 @@
 import React from 'react';
 import { FAMILIAS } from '../../utils/badges';
 import BadgeRing, { corDoBadge } from '../shared/BadgeRing';
-import { useDesignV2 } from '../../utils/designV2';
+import '../../styles/v2-perfil-seccoes.css';
 
 /* A grelha de badges agrupada por família — o desenho, sem opinião nenhuma
    sobre QUE badges mostrar.
@@ -26,15 +26,10 @@ import { useDesignV2 } from '../../utils/designV2';
    useRevealAnimation de quem monta (daí o `innerRef`, o `style` e o
    `animate` chegarem por prop); o COMO é do BadgeRing. O `key={playKey}` é
    o que faz a grelha remontar e voltar a desenhar a cada aparecimento — e
-   vale nos dois sítios, incluindo dentro do painel. */
+   vale nos dois sítios, incluindo dentro do painel.
 
-const TILE = {
-  minHeight: 44,
-  borderRadius: 16,
-  padding: '10px 2px 8px',
-  background: 'none',
-  border: 'none',
-};
+   Design v2 (lote 2, 2026-12-07): o nome da família e a legenda em texto
+   simples, sem maiúsculas espaçadas; a célula sem caixa, com o alvo de 44 px. */
 
 /** O que se lê por baixo do nome: o nível ganho, ou o que falta. */
 export function legendaDe(badge) {
@@ -76,21 +71,14 @@ export default function BadgesGrelha({
      exatamente como estava. */
   rodapeDoGrupo,
 }) {
-  // Design v2: o nome da família e a legenda em texto simples, sem maiúsculas espaçadas.
-  const v2 = useDesignV2();
   const grupos = agrupaPorFamilia(lista || []);
 
   return (
-    <div ref={innerRef} style={style} className="flex flex-col gap-2" data-testid={testId}>
+    <div ref={innerRef} style={style} className="v2-pfs-grelha" data-testid={testId}>
       {grupos.map((grupo) => (
         <div key={grupo.key} data-testid={`badges-familia-${grupo.key}`}>
-          <div
-            className={v2 ? 'v2-perfil-cat' : 'text-[10px] font-extrabold uppercase'}
-            style={v2 ? { padding: '2px 2px 4px' } : { letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)', padding: '2px 2px 4px' }}
-          >
-            {grupo.label}
-          </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="v2-pfs-fam">{grupo.label}</div>
+          <div className="v2-pfs-grid">
             {grupo.lista.map((badge, i) => {
               const legenda = legendaDe(badge);
               const novo = novos?.has(badge.key) || false;
@@ -103,8 +91,7 @@ export default function BadgesGrelha({
                   data-novo={novo ? 'true' : undefined}
                   aria-label={badge.centroAria || badge.name}
                   onClick={() => onAbrir?.(badge.key)}
-                  className={`flex flex-col items-center gap-1.5 text-center min-w-0${novo ? ' badge-salto' : ''}`}
-                  style={TILE}
+                  className={`v2-pfs-tile${novo ? ' badge-salto' : ''}`}
                 >
                   {/* `key` com o playKey: o anel só desenha ao montar, por
                       isso tem de remontar a cada aparecimento — é o padrão
@@ -112,11 +99,9 @@ export default function BadgesGrelha({
                   <BadgeRing key={`${badge.key}-${playKey}`} badge={badge} size={56} index={i} animate={animate} />
                   {/* Spans: isto é um <button>, cujo conteúdo só admite
                       phrasing content (achado 2026-09-15). */}
-                  <span className="block w-full text-[10.5px] font-extrabold leading-[1.2]" style={{ color: badge.state === 'empty' ? 'var(--text-4)' : 'var(--text-2)' }}>
-                    {badge.name}
-                  </span>
+                  <span className={`v2-pfs-tile-n${badge.state === 'empty' ? ' is-empty' : ''}`}>{badge.name}</span>
                   {legenda && (
-                    <span className={v2 ? 'block w-full text-[11px] font-semibold leading-none' : 'block w-full text-[9.5px] font-extrabold uppercase leading-none'} style={v2 ? { color: badge.state === 'won' ? corDoBadge(badge) : 'var(--text-4)' } : { letterSpacing: '.04em', color: badge.state === 'won' ? corDoBadge(badge) : 'var(--text-4)' }}>
+                    <span className="v2-pfs-tile-l" style={badge.state === 'won' ? { color: corDoBadge(badge) } : undefined}>
                       {legenda}
                     </span>
                   )}

@@ -5,7 +5,7 @@ import { pt } from 'date-fns/locale';
 /* O azulejo da data das listas de provas ("24 / JAN"). Vivia dentro de
    RaceListCard.jsx; saiu para aqui na Fase 3 do Troféu (2026-09-27) para o
    bloco do Troféu (CupListBlock.jsx) o usar sem um import circular com a
-   lista. RaceListCard continua a exportá-lo, para quem já o importava de lá.
+   lista (o RaceListCard já saiu da app).
    O HTML é o mesmo de sempre. */
 
 function dayNumber(dateIso) {

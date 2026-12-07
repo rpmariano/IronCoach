@@ -34,7 +34,7 @@ describe('PlanProposalBottomSheet', () => {
 
   it('renderiza proposta de plano com botão de aceitar plano', () => {
     render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={() => {}} onClose={() => {}} />);
-    expect(screen.getByText('Nova Proposta de Plano')).toBeInTheDocument();
+    expect(screen.getByText('Nova proposta de plano')).toBeInTheDocument();
     expect(screen.getByText(/Período: 2026-08-15 a 2026-08-20/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceitar plano/i })).toBeInTheDocument();
   });
@@ -98,7 +98,7 @@ describe('PlanProposalBottomSheet', () => {
 
   it('renderiza proposta de objetivos com botão de aceitar objetivos', () => {
     render(<PlanProposalBottomSheet goalProposal={mockGoalProposal} profile={mockProfile} onRespondGoal={() => {}} onClose={() => {}} />);
-    expect(screen.getByText('Proposta de Objetivos')).toBeInTheDocument();
+    expect(screen.getByText('Proposta de objetivos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceitar objetivos/i })).toBeInTheDocument();
   });
 
@@ -117,15 +117,23 @@ describe('PlanProposalBottomSheet', () => {
     expect(screen.getByText('Propostas da Carol')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceitar objetivos/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceitar plano/i })).toBeInTheDocument();
-    // 2026-10-05: os dois "Aceitar" com o mesmo estilo (gradiente da Carol)
-    // e os dois "Recusar" iguais.
+    // 2026-10-05: os dois "Aceitar" com o mesmo estilo (o botão da Carol;
+    // no v2, o ciano liso, sem gradiente) e os dois "Recusar" iguais, cada
+    // um a dizer o que recusa.
     const aceitarPlano = screen.getByRole('button', { name: /Aceitar plano/i });
     const aceitarObjetivos = screen.getByRole('button', { name: /Aceitar objetivos/i });
-    expect(aceitarPlano.getAttribute('style')).toContain('--grad-coach-legible');
-    expect(aceitarPlano.getAttribute('style')).toBe(aceitarObjetivos.getAttribute('style'));
+    expect(aceitarPlano).toHaveClass('v2-fol-btn', 'is-coach');
     expect(aceitarPlano.className).toBe(aceitarObjetivos.className);
-    const [recusarObjetivos, recusarPlano] = screen.getAllByRole('button', { name: /Recusar/i });
+    expect(aceitarPlano.getAttribute('style') || '').not.toMatch(/grad/);
+    const recusarObjetivos = screen.getByRole('button', { name: 'Recusar objetivos' });
+    const recusarPlano = screen.getByRole('button', { name: 'Recusar plano' });
     expect(recusarPlano.className).toBe(recusarObjetivos.className);
+    // Secções planas: nenhuma caixa com contorno à volta das propostas.
+    expect(screen.getByTestId('goal-proposal-section').className).not.toMatch(/border|rounded/);
+    expect(screen.getByTestId('plan-proposal-section').className).not.toMatch(/border|rounded/);
+    // Os dias (PlanDayCard) vivem na lista plana da folha (v2-folhas.css tira-lhes o contorno).
+    const dia = screen.getByRole('button', { name: 'Ver detalhes do dia 1' }).closest('.wpc-day-card');
+    expect(dia.closest('.v2-fol-days')).not.toBeNull();
   });
 
   it('responder aos objetivos não invoca onRespondPlan nem fecha a persiana inteira', () => {

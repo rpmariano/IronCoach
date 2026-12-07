@@ -4,6 +4,8 @@ import { prefersReducedMotion } from '../../utils/coachBubbles';
 import { useEscapeClose } from './Sheet';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { useAppStore } from '../../store';
+import { AchievementIcon } from './AchievementCard';
+import '../../styles/v2-momentos.css';
 
 /**
  * "Registo confirmado" — animação 6 de `design/IronCoach - Animacoes.dc.html`:
@@ -48,19 +50,12 @@ import { useAppStore } from '../../store';
  * continuam à espera da dispensa. Movimento reduzido não encurta: é tempo de
  * leitura, não de animação.
  */
+/* Design v2 (lote 2, 2026-12-07): um painel só no meio do fundo escurecido (sem o desfoque), o visto
+   na cor do tom (verde, ou âmbar na prova) sem o halo a dissipar-se, o rótulo na tinta, a Carol e a
+   conquista como linhas planas por baixo (filete, não cartões), e «Continuar» como botão do v2. */
 const TONES = {
-  ok: {
-    ring: 'var(--ok)',
-    fill: 'rgba(52,211,153,.16)',
-    label: 'var(--ok-soft)',
-    Icon: Check,
-  },
-  race: {
-    ring: 'var(--race)',
-    fill: 'var(--tint-race-bg)',
-    label: 'var(--race)',
-    Icon: Trophy,
-  },
+  ok: { cls: 'is-ok', btn: '', Icon: Check },
+  race: { cls: 'is-race', btn: 'is-race', Icon: Trophy },
 };
 
 /* A conquista nova (specs/gamificacao-provas.md §1): entra 300 ms depois do
@@ -83,7 +78,7 @@ export const DUR_CONFIRM_EXIT_FIRST = 3000;
 export const DUR_CONFIRM_AUTO_CLOSE = 3000;
 
 export default function RecordConfirmation({ label = 'Registo guardado', tone = 'ok', achievement = null, first = null, onDone }) {
-  const { ring, fill, label: labelColor, Icon } = TONES[tone] || TONES.ok;
+  const { cls, btn, Icon } = TONES[tone] || TONES.ok;
   const [showAchievement, setShowAchievement] = useState(() => !!achievement && prefersReducedMotion());
   // Com movimento reduzido, ela já lá está no primeiro render.
   const [showFirst, setShowFirst] = useState(() => !!first && prefersReducedMotion());
@@ -153,96 +148,51 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
       aria-modal="true"
       aria-label={label}
       onClick={finish}
-      className="fixed inset-0 z-[95] flex flex-col items-center justify-center"
-      style={{ background: 'var(--bg-scrim)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', cursor: 'pointer' }}
+      className="v2-mom-overlay fixed inset-0 z-[95] flex flex-col items-center justify-center"
+      style={{ cursor: 'pointer' }}
     >
       {/* Clicar NA mensagem não a fecha — só clicar fora dela. */}
       <div
-        className="flex flex-col items-center"
+        className="v2-mom-panel"
+        data-testid="record-confirmation-panel"
         onClick={(e) => e.stopPropagation()}
         style={{ cursor: 'auto' }}
       >
-        <div className="relative flex items-center justify-center" style={{ width: 56, height: 56 }}>
-          <span aria-hidden="true" className="record-confirm-halo absolute inset-0 rounded-full" style={{ border: `2px solid ${ring}` }} />
-          <span
-            aria-hidden="true"
-            className="record-confirm-check flex items-center justify-center rounded-full"
-            style={{ width: 56, height: 56, background: fill, border: `1.5px solid ${ring}`, color: ring }}
-          >
-            <Icon size={26} />
-          </span>
-        </div>
-        <div className="record-confirm-label text-[13px] font-extrabold mt-[15px]" style={{ color: labelColor }}>{label}</div>
+        <span aria-hidden="true" className={`record-confirm-check v2-mom-check ${cls}`}>
+          <Icon size={26} />
+        </span>
+        <div className="record-confirm-label v2-mom-label">{label}</div>
 
         {showFirst && first && (
-          <div
-            data-testid="record-confirmation-first"
-            className="first-record-card flex items-start gap-3 mx-6 mt-6"
-            style={{
-              maxWidth: 330,
-              borderRadius: 20,
-              background: 'rgba(12,20,34,.92)',
-              border: '1px solid rgba(34,211,238,.32)',
-              padding: '14px 16px 12px',
-              boxShadow: '0 18px 40px rgba(0,0,0,.45)',
-            }}
-          >
+          <div data-testid="record-confirmation-first" className="first-record-card v2-mom-row">
             <CoachAvatar size={40} mood="happy" breathing draw />
-            <div className="min-w-0 flex-1">
-              <div className="text-[17px] font-black leading-[1.2]" style={{ color: 'var(--text-1)', letterSpacing: '-.015em' }}>{first.title}</div>
-              <div className="text-[13px] leading-[1.5] mt-1" style={{ color: 'var(--text-3)' }}>{first.sub}</div>
+            <div className="v2-mom-row-txt">
+              <div className="v2-mom-row-t">{first.title}</div>
+              <div className="v2-mom-row-d">{first.sub}</div>
             </div>
           </div>
         )}
 
         {showAchievement && achievement && (
-          <div
-            data-testid="record-confirmation-achievement"
-            className="record-confirm-label flex items-center gap-3 mx-6 mt-5"
-            style={{
-              maxWidth: 320,
-              borderRadius: 20,
-              background: 'var(--surface-glass)',
-              border: `1px solid var(--tint-${achievement.tone}-bd)`,
-              padding: '12px 14px',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="inline-flex items-center justify-center shrink-0"
-              style={{
-                width: 44, height: 44, borderRadius: '50%',
-                background: `var(--tint-${achievement.tone}-bg)`,
-                border: `1px solid var(--tint-${achievement.tone}-bd)`,
-                color: `var(--${achievement.tone})`,
-              }}
-            >
-              {achievement.Icon && <achievement.Icon size={20} />}
-            </span>
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: '.05em', color: `var(--${achievement.tone})` }}>Nova conquista</div>
-              <div className="text-[17px] font-black leading-[1.15] mt-0.5" style={{ color: 'var(--text-1)' }}>{achievement.name}</div>
-              {achievement.detail && <div className="text-[11.5px] leading-[1.35] mt-[3px]" style={{ color: 'var(--text-3)' }}>{achievement.detail}</div>}
-              {achievement.extra && <div className="text-[11px] mt-[3px]" style={{ color: 'var(--text-4)' }}>{achievement.extra}</div>}
+          <div data-testid="record-confirmation-achievement" className="record-confirm-label v2-mom-row">
+            <AchievementIcon achievement={{ unlocked: true, tone: achievement.tone, Icon: achievement.Icon || Trophy }} />
+            <div className="v2-mom-row-txt">
+              <div className="v2-mom-row-eyebrow" style={{ color: `var(--${achievement.tone})` }}>Nova conquista</div>
+              <div className="v2-mom-row-t">{achievement.name}</div>
+              {achievement.detail && <div className="v2-mom-row-d">{achievement.detail}</div>}
+              {achievement.extra && <div className="v2-mom-row-x">{achievement.extra}</div>}
             </div>
           </div>
         )}
 
         <button
-            type="button"
-            ref={closeRef}
-            data-testid="record-confirmation-close"
-            onClick={finish}
-            className="inline-flex items-center justify-center min-h-[44px] mt-6 rounded-[11px] text-[12.5px] font-extrabold"
-            style={{
-              padding: '0 28px',
-              background: tone === 'race' ? 'var(--tint-race-bg)' : 'var(--surface-glass)',
-              border: `1px solid ${tone === 'race' ? 'var(--tint-race-bd)' : 'var(--border-glass-strong)'}`,
-              color: tone === 'race' ? 'var(--race)' : 'var(--text-1)',
-            }}
-          >
-            Continuar
+          type="button"
+          ref={closeRef}
+          data-testid="record-confirmation-close"
+          onClick={finish}
+          className={`v2-mom-btn ${btn}`}
+        >
+          Continuar
         </button>
       </div>
     </div>

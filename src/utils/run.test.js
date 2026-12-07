@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parsePaceToSeconds,
   formatPace,
+  formatPaceKm,
   parseDurationToSeconds,
   RACE_TERRAIN_TYPES,
   RACE_DISTANCE_OPTIONS,
@@ -152,5 +153,16 @@ describe('findRaceRun', () => {
     const porData = { id: 'x', kind: 'competicao', date: '2026-09-13' };
     expect(findRaceRun([porData], race)?.id).toBe('x');
     expect(findRaceRun([porData], { ...race, status: 'agendada' })).toBeNull();
+  });
+});
+
+describe('formatPaceKm', () => {
+  it('põe a unidade com espaço', () => {
+    expect(formatPaceKm(315)).toBe('5:15 /km');
+  });
+  it('sem ritmo válido devolve um traço, nunca " /km"', () => {
+    for (const v of [null, undefined, 0, NaN, Infinity, -Infinity, -300]) {
+      expect(formatPaceKm(v)).toBe('—');
+    }
   });
 });

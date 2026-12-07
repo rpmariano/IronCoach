@@ -1,18 +1,16 @@
 import { computeItemNutrients, computeMealNutrients } from '@formulas/mealNutrients.ts';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
 
-/* Cores das macros. Até 2026-10-04 eram as do mock "Dashboard · Nutrição"
-   (calorias e hidratos com o mesmo violeta do módulo, proteína no rosa do
-   Corpo, gordura no ciano da Corrida — cores com outro significado). Passam
-   aos neon das macros (--neon-*, bug #51), os mesmos dos anéis da vista Dia e
-   do mock-up aprovado "Evolução · Nutrição por período". Em hexadecimal porque
-   quem desenha em <canvas> não resolve variáveis CSS — são os valores de
-   tokens/colors.css. */
+/* Cores das macros: os tokens das macros (--neon-*, bug #51), os mesmos dos
+   anéis da vista Dia e do NUTRIENT_META abaixo. Em var() (lote 2 do v2,
+   2026-12-07; eram os hexadecimais de tokens/colors.css): só o HTML as usa.
+   Um gráfico (canvas, que não resolve var()) lê o token do tema ativo com
+   chartAccentHex()/chartAccent() de utils/chartTheme.js. */
 export const MACROS = [
-  { key: 'calories', goalKey: 'calorie_goal', label: 'Calorias', unit: 'kcal', color: '#ff3d9a' },
-  { key: 'protein', goalKey: 'protein_goal', label: 'Proteína', unit: 'g', color: '#9f6bff' },
-  { key: 'carbs', goalKey: 'carbs_goal', label: 'Hidratos', unit: 'g', color: '#b8f53d' },
-  { key: 'fat', goalKey: 'fat_goal', label: 'Gordura', unit: 'g', color: '#2ee6ff' },
+  { key: 'calories', goalKey: 'calorie_goal', label: 'Calorias', unit: 'kcal', color: 'var(--neon-kcal)' },
+  { key: 'protein', goalKey: 'protein_goal', label: 'Proteína', unit: 'g', color: 'var(--neon-proteina)' },
+  { key: 'carbs', goalKey: 'carbs_goal', label: 'Hidratos', unit: 'g', color: 'var(--neon-hidratos)' },
+  { key: 'fat', goalKey: 'fat_goal', label: 'Gordura', unit: 'g', color: 'var(--neon-gordura)' },
 ];
 
 /* As cinco linhas do resumo da Evolução (fase 4, 2026-10-04), por ordem:
@@ -31,19 +29,24 @@ export const NUTRIENT_ORDER = ['calories', 'protein', 'carbs', 'fat', 'water'];
 
 /* Estado de um dia/valor contra o objetivo (Dentro/Abaixo/Acima/Sem registo),
    em cor: verde dentro, coral fora (nunca âmbar), cinzento sem registo — a
-   mesma régua de cor da vista Dia. `bg`/`bd` são as tintas do mapa de calor. */
+   mesma régua de cor da vista Dia. `bg`/`bd` são as tintas do mapa de calor.
+   Só tokens (lote 2 do v2): o Acima às riscas pelo token do aviso (era um
+   coral fixo) e o contorno do «Sem registo» no filete do tema (era branco a
+   18%, invisível no Claro). As riscas ficam: são a forma que distingue o
+   Acima do Abaixo sem depender da cor. */
+const warnMix = (pct) => `color-mix(in srgb, var(--warn) ${pct}%, transparent)`;
 export const DAY_STATUS_STYLE = {
   ok: { color: 'var(--ok)', bg: 'var(--tint-ok-bg)', bd: 'var(--tint-ok-bd)', word: 'Dentro', long: 'dentro do objetivo' },
   below: { color: 'var(--warn)', bg: 'var(--tint-warn-bg)', bd: 'var(--tint-warn-bd)', word: 'Abaixo', long: 'abaixo do objetivo' },
   // Acima leva riscas: com o mesmo coral do Abaixo, a forma distingue-os sem depender da cor.
   above: {
     color: 'var(--warn)',
-    bg: 'repeating-linear-gradient(45deg, rgba(251,124,77,.24) 0 3px, rgba(251,124,77,.08) 3px 7px)',
+    bg: `repeating-linear-gradient(45deg, ${warnMix(26)} 0 3px, ${warnMix(8)} 3px 7px)`,
     bd: 'var(--tint-warn-bd)',
     word: 'Acima',
     long: 'acima do objetivo',
   },
-  none: { color: 'var(--text-4)', bg: 'transparent', bd: 'rgba(255,255,255,.18)', word: 'Sem registo', long: 'sem registo' },
+  none: { color: 'var(--text-4)', bg: 'transparent', bd: 'var(--border-faint)', word: 'Sem registo', long: 'sem registo' },
 };
 
 /* Micronutrientes — `unit` por dia na Evolução ("g/dia"). `note` só no sódio:

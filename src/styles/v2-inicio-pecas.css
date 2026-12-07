@@ -1,0 +1,118 @@
+/* As peças do Início de sempre que ainda aparecem dentro do Início v2, já em v2 (lote 2, 2026-12-07):
+   o que falta para começar (GettingStartedCard), a semana cumprida (WeekDoneRibbon) e o que o
+   cartão da prova diz além da próxima prova (RaceCard only="extras": a prova concluída do dia a
+   seguir, a linha e o cartão da jornada do Troféu). Só tokens (v2.css), raio 8, secções planas. */
+
+/* ── O que falta para começar ─────────────────────────────────────────────────────────────────── */
+.v2-inp-gs { font-family: var(--v2-font); color: var(--v2-ink); }
+.v2-inp-gs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 4px 6px; }
+.v2-inp-gs-title { margin: 0; font: 600 13.5px var(--v2-font); color: var(--v2-ink2); }
+.v2-inp-gs-count { font-size: 16px; font-weight: 600; color: var(--v2-ink2); white-space: nowrap; }
+.v2-inp-gs-panel { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 4px 14px 0; }
+.v2-inp-gs-why { margin: 8px 0 4px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-inp-gs-list { list-style: none; margin: 0; padding: 0; }
+.v2-inp-gs-item { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--v2-rule); }
+.v2-inp-gs-mark {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--text-4);
+}
+.v2-inp-gs-mark.is-done { border: 1px solid var(--tint-ok-bd); background: var(--tint-ok-bg); color: var(--ok); }
+.v2-inp-gs-done {
+  flex: 1; min-height: 44px; display: flex; align-items: center; padding: 10px 0;
+  font-size: 15px; color: var(--v2-ink2); text-decoration: line-through; text-decoration-color: var(--v2-rule);
+}
+.v2-inp-gs-btn {
+  all: unset; box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; padding: 10px 0;
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  font: 500 15px var(--v2-font); color: var(--v2-ink);
+}
+.v2-inp-gs-btn > span:first-child { flex: 1; min-width: 0; }
+.v2-inp-gs-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-inp-gs-progress { font: 600 16px var(--v2-font-num); color: var(--v2-ink2); white-space: nowrap; }
+.v2-inp-gs-go { flex-shrink: 0; color: var(--v2-ink2); }
+.v2-inp-gs-actions { display: flex; border-top: 1px solid var(--v2-rule); }
+.v2-inp-gs-actions .v2-act { gap: 6px; }
+
+/* ── A semana cumprida ────────────────────────────────────────────────────────────────────────── */
+.v2-inp-week { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; font-family: var(--v2-font); }
+.v2-inp-week-line { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--v2-ink); }
+.v2-inp-week-line .v2-dot { flex-shrink: 0; margin: 0; background: var(--ok); }
+.v2-inp-week-days { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.v2-inp-week-days li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.v2-inp-week-dot {
+  width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--text-4); color: var(--ok-ink, var(--v2-bg));
+}
+.v2-inp-week-dot.is-done { border: 0; background: var(--ok); }
+.v2-inp-week-dot.is-today { outline: 2px solid var(--ok); outline-offset: 2px; }
+.v2-inp-week-d { font-size: 12.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-inp-week-d.is-today { color: var(--ok); }
+
+/* ── A prova concluída do dia a seguir (RaceCard only="extras") ───────────────────────────────── */
+.v2-inp-done { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px 0; font-family: var(--v2-font); color: var(--v2-ink); }
+.v2-inp-done-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.v2-inp-done-kicker { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--race); }
+.v2-inp-done-name { margin: 6px 0 0; font: 700 22px/1.15 var(--v2-font-num); color: var(--v2-ink); overflow-wrap: anywhere; }
+.v2-inp-done-line { margin: 2px 0 0; font: 600 16px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-inp-done-rank { flex-shrink: 0; text-align: right; }
+.v2-inp-done-rank b { display: block; font: 700 30px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-inp-done-rank span { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-inp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.v2-inp-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px;
+  border-radius: var(--v2-radius); background: var(--surface-chip); color: var(--v2-ink); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.v2-inp-done-actions { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; border-top: 1px solid var(--v2-rule); }
+.v2-inp-done-actions .v2-act { gap: 6px; }
+
+/* «Todas as provas e o Palmarés»: a saída para o separador Provas, por baixo do que ficou acima. */
+.v2-inp-all {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-top: 1px solid var(--v2-rule); font: 600 14px var(--v2-font); color: var(--v2-ink2);
+}
+.v2-inp-all:hover { color: var(--v2-ink); }
+.v2-inp-all:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ── O Troféu no Início v2: a linha da próxima jornada e o cartão da jornada (CupNextLine.jsx) ─── */
+.v2-inp-cup-line {
+  all: unset; box-sizing: border-box; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  border-top: 1px solid var(--v2-rule); font: 600 14px var(--v2-font); color: var(--v2-ink2); text-align: left;
+}
+.v2-inp-cup-line.is-loading { cursor: default; }
+.v2-inp-cup-line.is-next { min-height: 56px; padding: 8px 0; }
+.v2-inp-cup-line:hover { color: var(--v2-ink); }
+.v2-inp-cup-line:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+/* Sozinha por baixo do herói (há prova pela frente): um painel próprio, sem o filete de cima. */
+.v2-race-extras > .v2-inp-cup-line { background: var(--v2-panel); border-radius: var(--v2-radius); border-top: 0; padding-left: 14px; padding-right: 14px; }
+.v2-inp-cup-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-inp-cup-line.is-next .v2-inp-cup-txt { white-space: normal; }
+.v2-inp-cup-k, .v2-inp-cup-t, .v2-inp-cup-s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-inp-cup-k { font-size: 13px; font-weight: 600; color: var(--v2-ink2); }
+.v2-inp-cup-t { margin-top: 2px; font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-inp-cup-s { margin-top: 2px; font-size: 13.5px; font-weight: 500; }
+.v2-inp-cup-rest { color: var(--v2-ink2); }
+.v2-inp-cup-go { flex-shrink: 0; color: var(--v2-ink2); }
+
+.v2-inp-cupcard { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 0 14px; font-family: var(--v2-font); color: var(--v2-ink); }
+.v2-inp-cupcard-body {
+  all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 56px; padding: 12px 0; cursor: pointer; text-align: left;
+}
+.v2-inp-cupcard-body:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-inp-cupcard-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.v2-inp-cupcard-main { display: block; flex: 1; min-width: 0; }
+.v2-inp-cupcard-k { display: block; font-size: 13.5px; font-weight: 600; color: var(--race); }
+.v2-inp-cupcard-t { display: block; margin-top: 6px; font: 700 22px/1.15 var(--v2-font-num); color: var(--v2-ink); overflow-wrap: anywhere; }
+.v2-inp-cupcard-s { display: block; margin-top: 2px; font-size: 13.5px; color: var(--v2-ink2); }
+.v2-inp-cupcard-days { display: block; flex-shrink: 0; text-align: right; }
+.v2-inp-cupcard-days b { display: block; font: 700 30px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-inp-cupcard-days span { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-inp-cupcard-status { display: block; margin-top: 10px; font-size: 14px; }
+.v2-inp-cupcard-change { display: block; margin-top: 4px; font-size: 13.5px; color: var(--warn); }
+
+/* ── O marco da contagem da prova (RaceMilestoneLine): a frase da Carol com o filete dela ───────── */
+.v2-inp-mile { display: grid; grid-template-columns: 4px 1fr; gap: 12px; font-family: var(--v2-font); }
+.v2-inp-mile > i { background: var(--v2-carol); border-radius: 2px; }
+.v2-inp-mile > p { margin: 0; font-size: 15.5px; line-height: 1.45; color: var(--v2-ink); }

@@ -4,6 +4,7 @@ import VerdictLine from '../VerdictLine';
 import DeltaVsPrevious, { hasDelta } from './DeltaVsPrevious';
 import { STATUS_COLOR, STATUS_WORD, avgHeader, toneOf } from './periodText';
 import { AnimatedBar, useBarsReveal } from './AnimatedBar';
+import '../../../styles/v2-partilhadas.css';
 
 /**
  * PeriodSummary — o cartão "Resumo do período" do mock-up aprovado
@@ -78,7 +79,7 @@ function rowAria(r, countLabel) {
   const bits = [main];
   const st = statusTextOf(r);
   if (st) bits.push(st);
-  if (r.count) bits.push(`${countLabel.toLowerCase()}: ${r.count}`);
+  if (r.count) bits.push(`${countLabel?.toLowerCase() ?? 'dias'}: ${r.count}`);
   return `${r.label}: ${bits.join(', ')}`;
 }
 
@@ -114,29 +115,19 @@ function RowBody({ r, color, bars, index, observeRef }) {
   return (
     <>
       <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <span
-          style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 800,
-            letterSpacing: '.06em',
-            textTransform: 'uppercase',
-            color: 'var(--text-3)',
-          }}
-        >
-          {r.label}
-        </span>
+        <span className="v2-sh-psum-label">{r.label}</span>
         <span>
           <span
-            className="tabular-nums"
+            className="v2-num v2-sh-psum-value"
             data-testid="row-value"
-            style={{ fontSize: 13, fontWeight: 900, color: missing ? 'var(--text-4)' : 'var(--text-1)' }}
+            style={{ color: missing ? 'var(--text-4)' : 'var(--v2-ink)' }}
           >
             {missing ? '—' : r.value}
           </span>
           {r.goal && (
             <>
               {' '}
-              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-4)' }}>/ {r.goal}</span>
+              <span className="v2-sh-psum-goal">/ {r.goal}</span>
             </>
           )}
         </span>
@@ -184,13 +175,13 @@ function RowBody({ r, color, bars, index, observeRef }) {
             </span>
             {r.count != null && (
               <span
-                className="tabular-nums"
+                className="v2-num"
                 style={{
                   minWidth: 44,
                   textAlign: 'right',
                   fontSize: 'var(--text-xs)',
-                  fontWeight: 700,
-                  color: 'var(--text-3)',
+                  fontWeight: 600,
+                  color: 'var(--v2-ink2)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -204,7 +195,7 @@ function RowBody({ r, color, bars, index, observeRef }) {
   );
 }
 
-const footP = (color = 'var(--text-3)') => ({
+const footP = (color = 'var(--v2-ink2)') => ({
   margin: 0,
   fontSize: 'var(--text-xs)',
   lineHeight: 'var(--leading-normal)',
@@ -274,15 +265,8 @@ export default function PeriodSummary({
     <section
       aria-label={ariaLabel}
       data-testid="period-summary"
-      className={className}
-      style={{
-        borderRadius: 'var(--radius-2xl)',
-        padding: '14px 16px',
-        background: 'var(--surface-glass)',
-        border: '1px solid var(--border-glass)',
-        boxShadow: 'var(--shadow-card)',
-        ...style,
-      }}
+      className={`v2-sh-panel ${className}`.trim()}
+      style={style}
     >
       {navigator}
       {verdict?.text && <VerdictLine text={verdict.text} tone={verdict.tone} style={{ marginTop: 12 }} />}
@@ -292,14 +276,13 @@ export default function PeriodSummary({
           {(leftHeader || countLabel) && (
             <div
               data-testid="summary-columns"
+              className="v2-sh-psum-cols"
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 gap: 8,
                 marginTop: 14,
                 padding: '0 10px',
-                fontSize: 'var(--text-xs)',
-                color: 'var(--text-4)',
               }}
             >
               <span>{leftHeader}</span>
@@ -318,16 +301,15 @@ export default function PeriodSummary({
                 width: '100%',
                 textAlign: 'left',
                 minHeight: 48,
-                borderRadius: 12,
                 padding: '8px 10px',
                 display: 'block',
                 border: `1px solid ${checked ? mix(color, 45) : 'transparent'}`,
-                background: checked ? 'var(--surface-raised)' : 'transparent',
+                background: checked ? 'var(--surface-glass-hover)' : 'transparent',
               };
               const aria = rowAria(r, countLabel);
               if (!interactive) {
                 return (
-                  <div key={r.key} role="listitem" aria-label={aria} style={rowStyle} data-testid="summary-row">
+                  <div key={r.key} role="listitem" aria-label={aria} className="v2-sh-psum-row" style={rowStyle} data-testid="summary-row">
                     <RowBody r={r} color={color} bars={bars} index={i} observeRef={i === firstBar ? bars.ref : undefined} />
                   </div>
                 );
@@ -346,6 +328,7 @@ export default function PeriodSummary({
                   onClick={() => onSelect(r.key)}
                   onKeyDown={(e) => onKey(e, i)}
                   data-testid="summary-row"
+                  className="v2-sh-psum-row"
                   style={rowStyle}
                 >
                   <RowBody r={r} color={color} bars={bars} index={i} observeRef={i === firstBar ? bars.ref : undefined} />
@@ -361,10 +344,10 @@ export default function PeriodSummary({
       {hasFooter && (
         <div
           data-testid="summary-footer"
+          className="v2-sh-psum-foot"
           style={{
             marginTop: 12,
             paddingTop: 12,
-            borderTop: '1px solid var(--border-hairline)',
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
@@ -387,6 +370,7 @@ export default function PeriodSummary({
                 <button
                   type="button"
                   onClick={previous.onAction}
+                  className="v2-sh-psum-link"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -397,7 +381,6 @@ export default function PeriodSummary({
                     background: 'transparent',
                     color: tone.color,
                     fontSize: 'inherit',
-                    fontWeight: 700,
                   }}
                 >
                   {previous.actionLabel}

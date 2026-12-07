@@ -41,18 +41,12 @@ describe('Lista de provas v2', () => {
   ];
   const RUNS = [{ id: 'r-d', race_id: 'd', kind: 'competicao', date: inDays(-60), distance_km: 10, duration_seconds: 2998, details: { official_time_seconds: 2998 } }];
 
-  it('desligado: o ecrã de sempre, com o «Para onde vou»', () => {
-    useAppStore.setState({ raceEvents: PROVAS, runs: RUNS });
-    render(<RacesScreen />);
-    expect(screen.getByText('Para onde vou')).toBeInTheDocument();
-    expect(screen.queryByTestId('races-v2')).toBeNull();
-  });
-
-  it('ligado: sem o carrossel; a lista é o ecrã', async () => {
+  // Desde o lote 2 (2026-12-07) não há outro: o ecrã de Provas da v1 («Para onde vou») saiu.
+  it('a lista é o ecrã, sem o carrossel', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ raceEvents: PROVAS, runs: RUNS });
     render(<RacesScreen />);
-    await screen.findByTestId('races-v2');
+    await screen.findByTestId('races-v2', {}, { timeout: 15000 });
     expect(screen.queryByText('Para onde vou')).toBeNull();
   });
 

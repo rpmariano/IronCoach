@@ -7,14 +7,16 @@ import PhotoReadSection, { ReadPrintsButton } from './PhotoReadSection';
    principal junto das fotos — cheio na cor do módulo, com a tinta legível dele, largo e com ícone —
    no ginásio, na corrida, no corpo (PhotoReadSection) e na refeição (ReadPrintsButton à parte). */
 describe('ReadPrintsButton — #119', () => {
-  it('cheio na cor do módulo, com a tinta do módulo, largo e com ícone', () => {
+  it('v2: o botão discreto (painel, filete, tinta), largo, com o ícone na cor do módulo', () => {
     const onRead = vi.fn();
     render(<ReadPrintsButton onRead={onRead} accent="var(--mod-nutricao-to)" label="Ler e preencher" />);
     const b = screen.getByRole('button', { name: 'Ler e preencher' });
-    expect(b.style.background).toBe('var(--mod-nutricao-to)');
-    expect(b.style.color).toBe('var(--nutrition-ink)');
-    expect(b.className).toMatch(/w-full/);
-    expect(b.className).toMatch(/min-h-\[52px\]/);
+    expect(b.className).toMatch(/\bv2-btn\b/);
+    expect(b.className).toMatch(/\bis-quiet\b/);
+    expect(b.className).toMatch(/\bv2-sh-read\b/);
+    // A cor do módulo fica só no ícone (a variável que o CSS usa), nunca a encher o botão.
+    expect(b.style.getPropertyValue('--v2-sh-accent')).toBe('var(--mod-nutricao-to)');
+    expect(b.style.background).toBe('');
     expect(b.querySelector('svg')).not.toBeNull();
     fireEvent.click(b);
     expect(onRead).toHaveBeenCalledTimes(1);
@@ -30,7 +32,20 @@ describe('ReadPrintsButton — #119', () => {
   it('na secção das fotos leva a cor do módulo da secção (ginásio por omissão)', () => {
     render(<PhotoReadSection photos={[{ dataUrl: 'data:,' }]} maxPhotos={6} onSelect={() => {}} onRemove={() => {}} onRead={() => {}} />);
     const b = screen.getByRole('button', { name: 'Ler os prints e preencher' });
-    expect(b.style.background).toBe('var(--mod-ginasio-to)');
-    expect(b.style.color).toBe('var(--gym-ink)');
+    expect(b.style.getPropertyValue('--v2-sh-accent')).toBe('var(--mod-ginasio-to)');
+  });
+
+  it('na prova: cheio de âmbar (is-race), sem a variável do ícone', () => {
+    render(<ReadPrintsButton onRead={() => {}} accent="var(--race)" />);
+    const b = screen.getByRole('button', { name: 'Ler os prints e preencher' });
+    expect(b.className).toMatch(/\bis-race\b/);
+    expect(b.style.getPropertyValue('--v2-sh-accent')).toBe('');
+  });
+
+  it('o X de tirar um print: classe v2 com tokens, sem branco fixo', () => {
+    render(<PhotoReadSection photos={[{ dataUrl: 'data:,' }]} maxPhotos={6} onSelect={() => {}} onRemove={() => {}} />);
+    const x = screen.getByRole('button', { name: 'Remover print 1' });
+    expect(x.className).toMatch(/\bv2-sh-photo-x\b/);
+    expect(x.innerHTML).not.toMatch(/bg-white|text-slate/);
   });
 });

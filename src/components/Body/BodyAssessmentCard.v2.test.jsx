@@ -98,7 +98,8 @@ describe('BodyAssessmentCard · Design v2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar avaliação' }));
     expect(await screen.findByText('Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita.')).toBeInTheDocument();
     expect(fromMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    // O botão do diálogo diz o que apaga (lote 2): o mesmo nome do do cartão, por isso procura-se no diálogo.
+    fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar avaliação' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Avaliação eliminada'));
     expect(fromMock).toHaveBeenCalledWith('body_assessments');
     expect(eqMock).toHaveBeenCalledWith('id', 'b1');

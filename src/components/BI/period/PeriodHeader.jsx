@@ -4,6 +4,7 @@ import PeriodNavigator from '../PeriodNavigator';
 import { useCalendarPeriod } from '../../../utils/useCalendarPeriod';
 import { useTodayISO } from '../../../utils/useTodayISO';
 import { closedCoverageLabel, kindText, toneOf } from './periodText';
+import '../../../styles/v2-partilhadas.css';
 
 /**
  * PeriodHeader / PeriodNav — o topo de cada separador da Evolução
@@ -15,7 +16,7 @@ import { closedCoverageLabel, kindText, toneOf } from './periodText';
  *   - <PeriodHeader navigator="none" cal={cal} …/> + <PeriodSummary navigator={<PeriodNav cal={cal} …/>} …/>
  *     é a forma do mock-up (Nutrição);
  *   - <PeriodHeader …/> sozinho (navigator="card") põe o navegador no seu
- *     próprio cartão de vidro, para quem ainda não tem resumo.
+ *     próprio painel, para quem ainda não tem resumo.
  *
  * `cal` é o resultado de useCalendarPeriod(tab, opts). Passa-se o MESMO
  * objeto ao cabeçalho e ao resumo para os dois lerem o mesmo rótulo (o
@@ -23,15 +24,15 @@ import { closedCoverageLabel, kindText, toneOf } from './periodText';
  * chama useCalendarPeriod(tab, calOpts) ele próprio.
  */
 
-/* O TimeFilterBar não é deste agente: a forma do mock-up (pílula com fundo
-   de vidro, botões a dividir a largura, 12,5 px, inativos transparentes)
-   chega-lhe por classes de variante do Tailwind 4 no contentor. Um seletor
-   ".x > button" é mais específico que as classes do próprio botão, por isso
-   ganha sem `!important`. */
+/* O TimeFilterBar não é deste agente: a forma (o painel do v2 com o filete,
+   raio 8, botões a dividir a largura, inativos transparentes) chega-lhe por
+   classes de variante do Tailwind 4 no contentor. Um seletor ".x > button" é
+   mais específico que as classes do próprio botão, por isso ganha sem
+   `!important`. */
 const FILTER_CLASS = [
-  'rounded-full border border-[var(--border-glass)] bg-[var(--surface-glass)]',
-  '[&>button]:flex-1 [&>button]:text-[12.5px] [&>button]:font-bold',
-  '[&>button[aria-pressed=false]]:bg-transparent [&>button[aria-pressed=true]]:font-extrabold',
+  'rounded-[var(--v2-radius)] border border-[var(--v2-rule)] bg-[var(--v2-panel)]',
+  '[&>button]:flex-1 [&>button]:text-[13px] [&>button]:font-semibold',
+  '[&>button[aria-pressed=false]]:bg-transparent [&>button[aria-pressed=true]]:font-bold',
 ].join(' ');
 
 /* `closedDays` + `dataStartISO` (opcionais, 2026-10-04): os dias fechados que a
@@ -71,7 +72,7 @@ export function PeriodNav({ cal, module = 'nutricao', className = '', style, clo
               background: 'transparent',
               color: tone.color,
               fontSize: 'var(--text-xs)',
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
             {kindText(cal.kind).back}
@@ -117,16 +118,7 @@ export default function PeriodHeader({
         className={FILTER_CLASS}
       />
       {navigator === 'card' && (
-        <section
-          aria-label="Período"
-          style={{
-            borderRadius: 'var(--radius-2xl)',
-            padding: '14px 16px',
-            background: 'var(--surface-glass)',
-            border: '1px solid var(--border-glass)',
-            boxShadow: 'var(--shadow-card)',
-          }}
-        >
+        <section aria-label="Período" className="v2-sh-panel">
           <PeriodNav cal={cal} module={module} />
         </section>
       )}

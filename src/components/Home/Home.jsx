@@ -2,28 +2,23 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import { Footprints, ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
-import { buildNutritionGauges, hasAnyRecord, mealsForDay } from '../../utils/homeModels';
-import { todayISO, addDaysISO } from '../../lib/utils';
+import { buildNutritionGauges, hasAnyRecord } from '../../utils/homeModels';
+import { todayISO } from '../../lib/utils';
 import { goalFromNotes, knownFacts, isFirstDay, firstRunLine } from '../../utils/firstDay';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import SectionLabel from '../shared/SectionLabel';
-import CarolCard from './CarolCard';
-import DayPlanCard from './DayPlanCard';
 import MealSheet from './MealSheet';
-import RaceCard from './RaceCard';
 import StatusCard from './StatusCard';
 import FirstDayCard from './FirstDayCard';
 import GettingStartedCard from './GettingStartedCard';
-import CheckinCard from './CheckinCard';
 import { CarolNoticesDock } from '../BI/CoachInsightsDock';
 import useCarolNotices from '../BI/useCarolNotices';
 import BadgeMoment from '../shared/BadgeMoment';
 import useBadgeMoment from '../../utils/useBadgeMoment';
 import { eventoDaVida } from '../../utils/carolVida';
 import { lisbonParts } from '../../utils/carolWelcome';
-import { useDesignV2 } from '../../utils/designV2';
 import { retryOnce } from '../../lib/retryOnce';
-// O v2 só se descarrega a quem o liga: o bundle principal fica o de sempre.
+// O Início é o v2 (o único UI desde 2026-12-06; o ramo v1 saiu no lote 2, 2026-12-07).
 // Com o retryOnce: um chunk velho depois de um deploy não pode partir o Início.
 const HomeV2 = lazy(retryOnce(() => import('./HomeV2')));
 
@@ -61,8 +56,6 @@ export default function Home() {
   // As conquistas têm interruptor (v1 lite).
   const badgesOn = useFeature('badges');
   const badgeVisivel = badgeMoment.grande || badgeMoment.medio;
-  // O Design v2 (utils/designV2.js): só neste dispositivo, só com o interruptor do admin.
-  const v2 = useDesignV2();
 
   const today = todayISO();
 
@@ -124,7 +117,6 @@ export default function Home() {
     const acceptedIds = new Set((coachPlans || []).filter((p) => p.status === 'aceite').map((p) => p.id));
     return buildPlanDays((coachPlanItems || []).filter((i) => acceptedIds.has(i.plan_id)), today, 1)[0]?.items || [];
   }, [coachPlans, coachPlanItems, today]);
-  const todayMeals = useMemo(() => mealsForDay(todayPlanItems), [todayPlanItems]);
 
   /* Os avisos da Carol e os insights — os mesmos em todos os ecrãs
      (pedido 2026-09-27, ver BI/useCarolNotices.js). O Início usa a lista
@@ -151,11 +143,6 @@ export default function Home() {
   // trata do prefill e do separador (specs/prova-concluida.md §3).
   const registerRace = (raceId) => useAppStore.getState().openRaceRun(raceId);
   const registerMeal = () => { if (setActiveTab('nutricao')) setOpenCreationMode('meal'); };
-  // Bug #51: o objetivo de ontem e se foi atingido — a Nutrição abre na vista Dia, em ontem.
-  const openNutritionHistory = () => {
-    useAppStore.getState().setNutritionDayFocus(addDaysISO(today, -1));
-    setActiveTab('nutricao');
-  };
   const registerRun = () => { if (setActiveTab('corrida')) setOpenCreationMode('run'); };
 
   // O cartão "O que falta para começar" reaproveita os handlers do Início (2026-10-04).
@@ -228,51 +215,26 @@ export default function Home() {
     />
   ));
 
-  if (v2) {
-    return (
-      <>
-        <Suspense fallback={null}>
-        <HomeV2
-          today={today}
-          gauges={gauges}
-          notices={notices}
-          onOpenRace={setEditingRaceId}
-          onRegisterRace={registerRace}
-          onCreateRace={createRace}
-          onCompleteItem={handleCompleteItem}
-          onOpenMeals={() => setMealDay({ dateISO: today, items: todayPlanItems })}
-          onGettingStarted={handleGettingStarted}
-          onRegisterMeal={registerMeal}
-          onOpenAllRaces={() => setActiveTab('provas')}
-        />
-        </Suspense>
-        {mealDay && <MealSheet day={mealDay} onClose={() => setMealDay(null)} />}
-        <CarolNoticesDock notices={notices} />
-        {badges}
-      </>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-2 fade-in pb-2">
-      <CarolCard onOpenRace={setEditingRaceId} onOpenCoach={notices.openCoach} />
-      {/* O perfil de carga deixou de ser um cartão aqui (bug #123): é um assunto da Carol, no aviso dela. */}
-      <GettingStartedCard onAction={handleGettingStarted} />
-
-      <SectionLabel>O que faço hoje</SectionLabel>
-      <DayPlanCard plans={coachPlans} planItems={coachPlanItems} raceEvents={raceEvents} onComplete={handleCompleteItem} onNav={setActiveTab} onOpenRace={setEditingRaceId} onOpenPlano={() => setOpenCreationMode('plano')} />
-
-      <SectionLabel>Como estou</SectionLabel>
-      <CheckinCard />
-      <StatusCard gauges={gauges} mealsModel={todayMeals} onOpenMeals={() => setMealDay({ dateISO: today, items: todayPlanItems })} onOpenHistory={openNutritionHistory} />
-
-      <SectionLabel>Para onde vou</SectionLabel>
-      <RaceCard raceEvents={raceEvents} runs={runs} profile={profile} onOpenRace={setEditingRaceId} onCreateRace={createRace} onRegisterRace={registerRace} onOpenAllRaces={() => setActiveTab('provas')} />
-
+    <>
+      <Suspense fallback={null}>
+      <HomeV2
+        today={today}
+        gauges={gauges}
+        notices={notices}
+        onOpenRace={setEditingRaceId}
+        onRegisterRace={registerRace}
+        onCreateRace={createRace}
+        onCompleteItem={handleCompleteItem}
+        onOpenMeals={() => setMealDay({ dateISO: today, items: todayPlanItems })}
+        onGettingStarted={handleGettingStarted}
+        onRegisterMeal={registerMeal}
+        onOpenAllRaces={() => setActiveTab('provas')}
+      />
+      </Suspense>
       {mealDay && <MealSheet day={mealDay} onClose={() => setMealDay(null)} />}
-
       <CarolNoticesDock notices={notices} />
       {badges}
-    </div>
+    </>
   );
 }
