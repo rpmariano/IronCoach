@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, within, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /* Corpo na Evolução por períodos de calendário (2026-10-04, fase 5 — plano §3
    Corpo e D1; C1–C5). Monta-se o separador inteiro com o store real e os
@@ -433,5 +433,31 @@ describe('F5 — gráficos com props estáveis', () => {
     expect(again.options).toBe(first.options);
     expect(again.updateMode).toBe('period');
     expect(again.options.animation).toBeUndefined();
+  });
+});
+
+describe('Design v2: as cores dos gráficos pelo tema', () => {
+  const root = () => document.documentElement.style;
+  afterEach(() => { ['--body', '--nutrition', '--v2-ink'].forEach((t) => root().removeProperty(t)); });
+
+  it('peso pelo --body e pesagens pela tinta do tema; outra métrica pelo token dela', () => {
+    root().setProperty('--body', '#be185d');
+    root().setProperty('--nutrition', '#7e22ce');
+    root().setProperty('--v2-ink', '#101418');
+    setPeriod('mes', -1);
+    monta();
+    const peso = h.lines.at(-1).data.datasets;
+    expect(peso[0].borderColor).toBe('#be185d');
+    expect(peso.find((d) => d.label === 'Pesagens').pointBackgroundColor).toBe('rgba(16, 20, 24, 0.4)');
+    fireEvent.click(row('Massa muscular'));
+    const mm = h.lines.at(-1).data.datasets[0];
+    expect(mm.borderColor).toBe('#7e22ce');
+    expect(mm.backgroundColor).toBe('rgba(126, 34, 206, 0.15)');
+  });
+
+  it('o separador é uma coluna v2 (sem os espaçamentos do v1)', () => {
+    const { container } = monta();
+    expect(container.firstChild).toHaveClass('v2-evo-corpo');
+    expect(container.firstChild).not.toHaveClass('space-y-4');
   });
 });

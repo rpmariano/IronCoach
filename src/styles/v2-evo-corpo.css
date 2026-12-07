@@ -1,0 +1,64 @@
+/* A Evolução › Corpo no Design v2 (BodyDashboard, BodyAssessmentDay, BodyCalendar). Só classes
+   .v2-evo-corpo-*; tokens de v2.css; peças partilhadas (.v2-panel, .v2-num, .v2-dot, .v2-btn) de
+   v2-components.css; o calendário usa as .v2-cal-* de v2-calendar.css. Secções planas: um painel
+   por bloco, linhas separadas por filetes, sem caixas dentro de caixas. */
+
+.v2-evo-corpo { display: flex; flex-direction: column; gap: 12px; padding-bottom: 64px; font-family: var(--v2-font); color: var(--v2-ink); }
+/* O valor de cada linha do resumo do período em número v2 (o resto do resumo é do PeriodSummary). */
+.v2-evo-corpo [data-testid="row-value"] { font-family: var(--v2-font-num); font-variant-numeric: tabular-nums; }
+
+/* ── O Dia: uma avaliação ────────────────────────────────────────────────── */
+.v2-evo-corpo-day { padding: 8px 12px 12px; }
+.v2-evo-corpo-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-evo-corpo-arrow {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--v2-radius); background: transparent; color: var(--v2-ink2); cursor: pointer;
+}
+.v2-evo-corpo-arrow:disabled { opacity: .35; cursor: default; }
+.v2-evo-corpo-arrow:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-evo-corpo-when { min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.v2-evo-corpo-title { font: 700 22px/1.1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-evo-corpo-pos { margin-top: 2px; font-size: 13px; color: var(--v2-ink2); font-variant-numeric: tabular-nums; }
+
+.v2-evo-corpo-cmp { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--v2-rule); }
+.v2-evo-corpo-cmp-l { display: block; margin-bottom: 4px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-evo-corpo-select { position: relative; display: block; }
+.v2-evo-corpo-select select {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box;
+  width: 100%; min-height: 44px; padding: 0 32px 0 12px;
+  background: var(--v2-panel); color: var(--v2-ink);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14.5px var(--v2-font); cursor: pointer;
+}
+.v2-evo-corpo-select::after {
+  content: ''; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -5px;
+  border-right: 2px solid var(--v2-ink2); border-bottom: 2px solid var(--v2-ink2);
+  transform: rotate(45deg); pointer-events: none;
+}
+.v2-evo-corpo-select select:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-evo-corpo-select option, .v2-evo-corpo-select optgroup { background: var(--v2-panel); color: var(--v2-ink); }
+.v2-evo-corpo-gap { margin: 6px 0 0; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-corpo-first { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--v2-rule); font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* As métricas: linhas planas, rótulo à esquerda, número e diferença à direita. */
+.v2-evo-corpo-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+.v2-evo-corpo-row {
+  min-height: 44px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-top: 1px solid var(--v2-rule);
+}
+.v2-evo-corpo-row-l { min-width: 0; }
+.v2-evo-corpo-row-name { display: block; font-size: 14.5px; font-weight: 600; color: var(--v2-ink); }
+.v2-evo-corpo-row-goal { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-corpo-row-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.v2-evo-corpo-row-v { font: 700 20px/1.1 var(--v2-font-num); color: var(--v2-ink); white-space: nowrap; }
+.v2-evo-corpo-diff { font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--v2-ink2); }
+.v2-evo-corpo-diff[data-tone="good"] { color: var(--ok); }
+.v2-evo-corpo-diff[data-tone="bad"] { color: var(--warn); }
+.v2-evo-corpo-diff.is-none { font-weight: 500; }
+.v2-evo-corpo-legend { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--v2-rule); font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* ── O calendário corporal ───────────────────────────────────────────────── */
+.v2-evo-corpo-cal .v2-btn { margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--body); color: var(--body-ink); }
+.v2-evo-corpo-cal .v2-cal-mark { background: var(--body); }
+.v2-evo-corpo-cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--v2-rule); font-size: 13px; color: var(--v2-ink2); }
+.v2-evo-corpo-cal-list { display: flex; flex-direction: column; gap: 8px; }

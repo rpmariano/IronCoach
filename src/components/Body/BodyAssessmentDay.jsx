@@ -11,6 +11,8 @@ import {
   fmtMetric,
   isoDay,
 } from '../../utils/body';
+import '../../styles/v2-components.css';
+import '../../styles/v2-evo-corpo.css';
 
 /**
  * O "Dia" do Corpo = UMA AVALIAÇÃO (2026-10-04, decisão D1 do plano da
@@ -35,33 +37,11 @@ import {
  * Props: assessments (ordem cronológica, de sortAssessments), profile, todayISO.
  */
 
-const card = {
-  borderRadius: 'var(--radius-2xl)',
-  padding: '14px 16px',
-  background: 'var(--surface-glass)',
-  border: '1px solid var(--border-glass)',
-  boxShadow: 'var(--shadow-card)',
-};
+/* Design v2 (2026-12-07): um só painel plano (.v2-panel), as métricas em linhas com filete e os
+   números em .v2-num; a cor da diferença vem do data-tone (v2-evo-corpo.css: --ok / --warn). */
 
-const TONE_COLOR = { good: 'var(--ok)', bad: 'var(--warn)', neutral: 'var(--text-3)' };
 const TONE_WORD = { good: 'no bom sentido', bad: 'no sentido contrário', neutral: '' };
 const ARROW = { up: '▲', down: '▼', flat: '=' };
-
-function arrowBtn(disabled) {
-  return {
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    border: 0,
-    background: 'transparent',
-    color: 'var(--text-2)',
-    opacity: disabled ? 0.3 : 1,
-  };
-}
 
 /** "Hoje" / "Ontem" / "qui, 1 out". */
 export function assessmentTitle(iso, todayISO) {
@@ -81,7 +61,7 @@ function DiffText({ row, refDate, todayISO }) {
   const m = row.metric;
   if (row.refValue === null) {
     return (
-      <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
+      <span className="v2-evo-corpo-diff is-none">
         {`sem leitura a ${fmtDayShort(refDate, todayISO)}`}
       </span>
     );
@@ -90,12 +70,11 @@ function DiffText({ row, refDate, todayISO }) {
   const dir = cmp.direction;
   const abs = Math.abs(cmp.diff);
   const amount = fmtMetric(m, abs);
-  const color = TONE_COLOR[cmp.tone] || TONE_COLOR.neutral;
   const spoken = dir === 'flat'
     ? `igual (diferença dentro do erro da medição)`
     : `${dir === 'up' ? 'subiu' : 'desceu'} ${amount}${TONE_WORD[cmp.tone] ? `, ${TONE_WORD[cmp.tone]}` : ''}`;
   return (
-    <span data-testid={`body-day-diff-${m.key}`} data-tone={cmp.tone} data-direction={dir} style={{ fontSize: 'var(--text-xs)', fontWeight: 800, color, whiteSpace: 'nowrap' }}>
+    <span data-testid={`body-day-diff-${m.key}`} data-tone={cmp.tone} data-direction={dir} className="v2-evo-corpo-diff">
       <span aria-hidden="true">{dir === 'flat' ? '= igual' : `${ARROW[dir]} ${amount}`}</span>
       <span className="sr-only">{spoken}</span>
     </span>
@@ -139,89 +118,80 @@ export default function BodyAssessmentDay({ assessments = [], profile, todayISO 
   const anyColor = rows.some((r) => r.cmp && r.cmp.tone !== 'neutral');
 
   return (
-    <section aria-label="Avaliação" data-testid="body-day" style={card}>
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label="Avaliação" data-testid="body-day" className="v2-panel v2-evo-corpo-day">
+      <div className="v2-evo-corpo-day-head">
         <button
           type="button"
+          className="v2-evo-corpo-arrow"
           aria-label="Avaliação anterior"
           aria-disabled={!canPrev}
           disabled={!canPrev}
           onClick={canPrev ? () => go(index - 1) : undefined}
-          style={arrowBtn(!canPrev)}
         >
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
-        <div aria-live="polite" className="flex flex-col items-center min-w-0 text-center">
-          <div className="text-[15px] font-black" style={{ color: 'var(--text-1)' }} data-testid="body-day-title">
+        <div aria-live="polite" className="v2-evo-corpo-when">
+          <div className="v2-evo-corpo-title" data-testid="body-day-title">
             {assessmentTitle(curISO, todayISO)}
           </div>
-          <div className="text-[11px] leading-snug mt-0.5 tabular-nums" style={{ color: 'var(--text-3)' }}>
+          <div className="v2-evo-corpo-pos">
             {`Avaliação ${index + 1} de ${total}${index === total - 1 ? ' · a mais recente' : ''}`}
           </div>
         </div>
         <button
           type="button"
+          className="v2-evo-corpo-arrow"
           aria-label="Avaliação seguinte"
           aria-disabled={!canNext}
           disabled={!canNext}
           onClick={canNext ? () => go(index + 1) : undefined}
-          style={arrowBtn(!canNext)}
         >
           <ChevronRight size={20} aria-hidden="true" />
         </button>
       </div>
 
       {ref ? (
-        <div style={{ marginTop: 12 }}>
-          <label htmlFor={selectId} style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-3)', marginBottom: 4 }}>
+        <div className="v2-evo-corpo-cmp">
+          <label htmlFor={selectId} className="v2-evo-corpo-cmp-l">
             {/* "Comparar com…" (D1); as reticências não entram no nome lido. */}
             Comparar com<span aria-hidden="true">…</span>
           </label>
-          <select
-            id={selectId}
-            value={modeValue}
-            onChange={(e) => setMode(e.target.value)}
-            data-testid="body-day-compare"
-            style={{
-              width: '100%',
-              minHeight: 'var(--tap)',
-              padding: '0 12px',
-              borderRadius: 12,
-              border: '1px solid var(--border-glass-strong)',
-              background: 'var(--surface-raised)',
-              color: 'var(--text-1)',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 700,
-            }}
-          >
-            <option value="prev">{`A anterior · ${optionDate(sorted, choices.previous, curISO, todayISO)}`}</option>
-            {choices.quarter !== null && (
-              <option value="quarter">{`Há ~3 meses · ${optionDate(sorted, choices.quarter, curISO, todayISO)}`}</option>
-            )}
-            {choices.first !== null && (
-              <option value="first">{`A primeira · ${optionDate(sorted, choices.first, curISO, todayISO)}`}</option>
-            )}
-            <optgroup label="Todas as anteriores">
-              {choices.earlier.map((i) => (
-                <option key={String(sorted[i].id ?? i)} value={`id:${sorted[i].id}`}>
-                  {optionDate(sorted, i, curISO, todayISO)}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-          <p data-testid="body-day-gap" style={{ margin: '6px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-3)' }}>
+          <span className="v2-evo-corpo-select">
+            <select
+              id={selectId}
+              value={modeValue}
+              onChange={(e) => setMode(e.target.value)}
+              data-testid="body-day-compare"
+            >
+              <option value="prev">{`A anterior · ${optionDate(sorted, choices.previous, curISO, todayISO)}`}</option>
+              {choices.quarter !== null && (
+                <option value="quarter">{`Há ~3 meses · ${optionDate(sorted, choices.quarter, curISO, todayISO)}`}</option>
+              )}
+              {choices.first !== null && (
+                <option value="first">{`A primeira · ${optionDate(sorted, choices.first, curISO, todayISO)}`}</option>
+              )}
+              <optgroup label="Todas as anteriores">
+                {choices.earlier.map((i) => (
+                  <option key={String(sorted[i].id ?? i)} value={`id:${sorted[i].id}`}>
+                    {optionDate(sorted, i, curISO, todayISO)}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </span>
+          <p data-testid="body-day-gap" className="v2-evo-corpo-gap">
             {gap === 0
               ? `${fmtDayShort(refISO, todayISO)} e ${fmtDayShort(curISO, todayISO)} · no mesmo dia`
               : `${fmtDayShort(refISO, todayISO)} → ${fmtDayShort(curISO, todayISO)} · ${fmtDaysCount(gap)} entre as duas`}
           </p>
         </div>
       ) : (
-        <p data-testid="body-day-first" style={{ margin: '12px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
+        <p data-testid="body-day-first" className="v2-evo-corpo-first">
           Esta é a primeira avaliação registada. Ainda não há outra anterior para comparar.
         </p>
       )}
 
-      <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <ul className="v2-evo-corpo-rows">
         {rows.map((r) => {
           const m = r.metric;
           const aria = [
@@ -229,24 +199,18 @@ export default function BodyAssessmentDay({ assessments = [], profile, todayISO 
             r.goal != null ? `objetivo ${fmtMetric(m, r.goal)}` : null,
           ].filter(Boolean).join(', ');
           return (
-            <li
-              key={m.key}
-              data-testid={`body-day-row-${m.key}`}
-              style={{ minHeight: 44, padding: '6px 10px', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
-            >
-              <span style={{ minWidth: 0 }}>
+            <li key={m.key} data-testid={`body-day-row-${m.key}`} className="v2-evo-corpo-row">
+              <span className="v2-evo-corpo-row-l">
                 <span className="sr-only">{`${aria}; `}</span>
-                <span aria-hidden="true" style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text-3)' }}>
-                  {m.label}
-                </span>
+                <span aria-hidden="true" className="v2-evo-corpo-row-name">{m.label}</span>
                 {r.goal != null && (
-                  <span aria-hidden="true" style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
+                  <span aria-hidden="true" className="v2-evo-corpo-row-goal">
                     {`objetivo ${fmtMetric(m, r.goal)}`}
                   </span>
                 )}
               </span>
-              <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                <span aria-hidden="true" className="tabular-nums" data-testid={`body-day-value-${m.key}`} style={{ fontSize: 14, fontWeight: 900, color: 'var(--text-1)' }}>
+              <span className="v2-evo-corpo-row-r">
+                <span aria-hidden="true" className="v2-num v2-evo-corpo-row-v" data-testid={`body-day-value-${m.key}`}>
                   {fmtMetric(m, r.value)}
                 </span>
                 {ref && <DiffText row={r} refDate={refISO} todayISO={todayISO} />}
@@ -257,7 +221,7 @@ export default function BodyAssessmentDay({ assessments = [], profile, todayISO 
       </ul>
 
       {ref && (anyColor || anyFlat) && (
-        <p style={{ margin: '10px 0 0', fontSize: 'var(--text-xs)', lineHeight: 'var(--leading-normal)', color: 'var(--text-4)' }}>
+        <p className="v2-evo-corpo-legend">
           {[
             anyColor ? 'A verde, no bom sentido (o do teu objetivo, ou o da métrica); a coral, no sentido contrário.' : null,
             anyFlat ? 'Diferenças abaixo do erro da balança contam como iguais.' : null,

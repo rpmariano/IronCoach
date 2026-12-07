@@ -19,6 +19,8 @@ import {
 import BodyAssessmentDay from './BodyAssessmentDay';
 import { BodyMetricChart, WeightTrendChart } from './BodyCharts';
 import { BODY_DELTA_MIN_SPAN_DAYS } from '../../store/evolution/views/body';
+import '../../styles/v2-components.css';
+import '../../styles/v2-evo-corpo.css';
 
 /**
  * Corpo na Evolução por períodos de calendário (2026-10-04, fase 5 — plano §3
@@ -224,7 +226,7 @@ export default function BodyDashboard() {
      o botão que funciona — antes "Ir para o Calendário" não fazia nada). */
   if (!v || !v.hasAny) {
     return (
-      <div className="space-y-4 fade-in pb-16">
+      <div className="v2-evo-corpo">
         {header}
         <EmptyModuleState
           tone="body"
@@ -240,7 +242,7 @@ export default function BodyDashboard() {
 
   if (isDay) {
     return (
-      <div className="space-y-4 fade-in pb-16">
+      <div className="v2-evo-corpo">
         {header}
         <BodyAssessmentDay assessments={v.assessments} profile={profile} todayISO={today} />
       </div>
@@ -260,7 +262,7 @@ export default function BodyDashboard() {
     // R8 (ecrã "Semana · segunda-feira" do mock-up): ainda nada neste período
     // — sem gráficos vazios; o que houve no anterior e o caminho para a última.
     return (
-      <div className="space-y-4 fade-in pb-16">
+      <div className="v2-evo-corpo">
         {header}
         <PeriodSummary
           navigator={nav}
@@ -324,7 +326,7 @@ export default function BodyDashboard() {
     : null;
 
   return (
-    <div className="space-y-4 fade-in pb-16">
+    <div className="v2-evo-corpo">
       {header}
       <PeriodSummary
         navigator={nav}
