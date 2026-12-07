@@ -44,6 +44,8 @@ Deno.test("fetchPlanResumeInput: a cadeia recusada e um plano criado depois cala
   assertEquals(await currentPlanResume(refused, U, NOW, TODAY), null);
   const later = world();
   later.tables.coach_plans.push({ id: "p9", user_id: U, status: "recusado", created_at: "2026-10-26T12:00:00Z", period_start: "2026-11-02", period_end: "2026-11-08" });
+  // A proposta recusada tem treinos: é o «não» dele, e cala também a falha de plano (3 dias).
+  later.tables.coach_plan_items.push({ id: "i9", plan_id: "p9", planned_date: "2026-11-03", kind: "corrida", status: "pendente" });
   assertEquals(await currentPlanResume(later, U, NOW, TODAY), null);
   const done = world();
   done.tables.race_events[0].status = "concluida";
@@ -86,6 +88,8 @@ function fakeSb(tables: Record<string, Row[]>, failTable: string | null = null) 
         lte: (c: string, v: string) => (filters.push((r) => r[c] <= v), q),
         not: (c: string, _op: string, _v: unknown) => (filters.push((r) => r[c] != null), q),
         like: () => q,
+        ilike: (c: string, v: string) => (filters.push((r) => new RegExp(`^${v.replace(/%/g, ".*")}$`, "i").test(String(r[c] ?? ""))), q),
+        insert: (row: Row) => ((tables.app_logs ??= []).push(row), Promise.resolve({ error: null })),
         order: () => q,
         limit: () => q,
         result() {
@@ -119,7 +123,7 @@ const RUI_DB = {
 Deno.test("currentPlanResume: sem cadeia a meio, a falha de plano do Rui (7/12), pelo canal plan_resume", async () => {
   const c = await currentPlanResume(fakeSb(RUI_DB), USER, Date.parse("2026-12-07T18:00:00Z"), "2026-12-07");
   assertEquals(c?.trigger, "plan_resume");
-  assertEquals(c?.key, `plan_resume:gap:${RACE}:2026-12-04`);
+  assertEquals(c?.key, `plan_resume:gap:${RACE}:2026-12-06`);
   assertEquals(c?.resume.gap?.from, "2026-12-08");
   assertEquals(c?.resume.gap?.to, "2026-12-14");
 });
@@ -141,9 +145,29 @@ Deno.test("currentPlanGap: com a semana seguinte aceite, nada", async () => {
   assertEquals(await currentPlanGap(fakeSb(withWeek), USER, "2026-12-07"), null);
 });
 
-Deno.test("currentPlanGap: uma proposta recusada há menos de 3 dias cala a oferta (o «não» dele vale)", async () => {
-  const refused = { ...RUI_DB, coach_plans: [...RUI_DB.coach_plans, { user_id: USER, status: "recusado", created_at: "2026-12-06T20:00:00Z", coach_plan_items: [] }] };
-  assertEquals(await currentPlanGap(fakeSb(refused), USER, "2026-12-07"), null);
-  const old = { ...RUI_DB, coach_plans: [...RUI_DB.coach_plans, { user_id: USER, status: "recusado", created_at: "2026-12-01T20:00:00Z", coach_plan_items: [] }] };
-  assertEquals((await currentPlanGap(fakeSb(old), USER, "2026-12-07"))?.from, "2026-12-08");
+Deno.test("currentPlanGap: uma recusa de treino nos últimos 3 dias cala a oferta (o «não» dele vale); a de refeições não", async () => {
+  const refusedTraining = { user_id: USER, status: "recusado", created_at: "2026-12-06T20:00:00Z", coach_plan_items: [{ kind: "corrida" }] };
+  assertEquals(await currentPlanGap(fakeSb({ ...RUI_DB, coach_plans: [...RUI_DB.coach_plans, refusedTraining] }), USER, "2026-12-07"), null);
+  // Só de refeições: não conta.
+  const refusedMeals = { ...refusedTraining, coach_plan_items: [{ kind: "descanso" }] };
+  assertEquals((await currentPlanGap(fakeSb({ ...RUI_DB, coach_plans: [...RUI_DB.coach_plans, refusedMeals] }), USER, "2026-12-07"))?.from, "2026-12-08");
+  // Antiga: não conta.
+  const old = { ...refusedTraining, created_at: "2026-12-01T20:00:00Z" };
+  assertEquals((await currentPlanGap(fakeSb({ ...RUI_DB, coach_plans: [...RUI_DB.coach_plans, old] }), USER, "2026-12-07"))?.from, "2026-12-08");
+  // A frase de decisão da persiana («Recusei o plano.») é a hora da recusa: conta.
+  const said = { ...RUI_DB, coach_messages: [{ user_id: USER, role: "user", content: "Recusei o plano.", created_at: "2026-12-06T21:00:00Z" }] };
+  assertEquals(await currentPlanGap(fakeSb(said), USER, "2026-12-07"), null);
+});
+
+Deno.test("currentPlanResume: uma leitura falhada fica em app_logs (além da consola), sem dados", async () => {
+  const db: Record<string, Row[]> = { ...RUI_DB, app_logs: [] };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assertEquals(await currentPlanGap(fakeSb(db, "race_events"), USER, "2026-12-07"), null);
+  } finally {
+    console.warn = warn;
+  }
+  assertEquals(db.app_logs.length, 1);
+  assertEquals([db.app_logs[0].level, db.app_logs[0].event, db.app_logs[0].meta.part], ["error", "plan_resume_read_failed", "falha_de_plano"]);
 });

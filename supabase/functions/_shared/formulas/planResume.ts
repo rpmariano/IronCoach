@@ -49,6 +49,8 @@ export type PlanGap = {
   raceName: string;
   raceDate: string;
   lastTraining: string | null;
+  /** O fim do plano: o último item planeado, contado como na app (planTrainingEnd). */
+  planEnd: string | null;
   from: string;
   to: string;
 };
