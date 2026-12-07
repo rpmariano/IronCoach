@@ -505,4 +505,19 @@ html.design-v2 .v2-cena-escura {
   --warn: #ff8f63;
   --danger: #ff8585;
   --ok: #34d399;
+  /* Os do v2 que o html calcula a partir de outros (var(--v2-ink), var(--coach)…): ficavam com os
+     valores do tema, e no Claro um .v2-btn saía escuro sobre o céu escuro (nota da Carol). */
+  --v2-bg: #1b222c;
+  --v2-acc: #f3f6f9;
+  --v2-acc-ink: #1b222c;
+  --v2-carol: #22d3ee;
+  --v2-carol-ink: #04252b;
+  --v2-focus: #22d3ee;
+  --v2-link: #f3f6f9;
+  --v2-run: #c2a252;
+  --v2-run-ink: #1f1704;
+  --run: #c2a252;
+  --run-ink: #1f1704;
+  --border-control: #a9b4c1;
+  --carol-ring: rgba(34, 211, 238, .55);
 }
