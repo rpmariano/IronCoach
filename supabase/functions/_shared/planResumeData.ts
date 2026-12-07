@@ -57,8 +57,30 @@ export async function fetchPlanResumeInput(sb: any, userId: string): Promise<Pla
       raceName: race.data?.name ?? null,
     };
   } catch (e) {
-    console.warn("plano a meio: dados não lidos:", e instanceof Error ? e.message : (e as { message?: string })?.message ?? e);
+    console.warn("plano a meio: dados não lidos:", errorText(e));
+    await logReadFailure(sb, userId, "cadeia", e);
     return null;
+  }
+}
+
+const errorText = (e: unknown): string => e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
+
+/** Uma leitura falhada fica também em app_logs (revisão de 93a81625): sem isto,
+ *  uma falha persistente calava o plano a meio e a falha de plano sem rasto
+ *  fora da consola. Nunca falha: um registo que não se grava fica na consola. */
+// deno-lint-ignore no-explicit-any
+async function logReadFailure(sb: any, userId: string, part: "cadeia" | "falha_de_plano", e: unknown): Promise<void> {
+  try {
+    const { error } = await sb.from("app_logs").insert({
+      user_id: userId,
+      level: "error",
+      event: "plan_resume_read_failed",
+      message: `Plano a meio: a leitura (${part}) falhou — nesta vez não se oferece nada.`,
+      meta: { part, error: errorText(e).slice(0, 300) },
+    });
+    if (error) console.warn("plano a meio: o registo da falha não ficou:", error.message);
+  } catch (logErr) {
+    console.warn("plano a meio: o registo da falha não ficou:", errorText(logErr));
   }
 }
 
@@ -80,18 +102,24 @@ export async function fetchPlanGapInput(sb: any, userId: string, todayISO: strin
   try {
     const recentFrom = addDays(todayISO, -PLAN_GAP_RECENT_PLAN_DAYS);
     const refusedFrom = `${addDays(todayISO, -PLAN_GAP_REFUSED_DAYS)}T00:00:00Z`;
-    const [races, accepted, pending, refused] = await Promise.all([
+    const [races, accepted, pending, refused, refusedMsgs] = await Promise.all([
       sb.from("race_events").select("id, name, date, status").eq("user_id", userId).eq("status", "agendada")
         .gt("date", todayISO).order("date", { ascending: true }).limit(20),
       // Os aceites que ainda contam: a acabar há pouco, ou ainda em vigor (os da prova vão até ela).
-      sb.from("coach_plans").select("race_id, period_end, coach_plan_items(planned_date, kind, status, training_type)")
+      sb.from("coach_plans").select("race_id, period_end, coach_plan_items(planned_date, kind, status, training_type, categories)")
         .eq("user_id", userId).eq("status", "aceite").gte("period_end", recentFrom),
       sb.from("coach_plans").select("id, coach_plan_items(kind)").eq("user_id", userId).eq("status", "proposto"),
-      // O «não» recente dele: uma proposta de treino recusada nos últimos dias.
+      /* O «não» recente dele. coach_plans não guarda quando foi recusado (só
+         accepted_at, na aceitação), por isso dois sinais baratos: a frase de
+         decisão «Recusei o plano.» que a persiana do Coach grava no chat (a hora
+         da recusa), e, para uma recusa feita fora do Coach, uma proposta de
+         treino recusada CRIADA nos últimos dias (a criação como aproximação). */
       sb.from("coach_plans").select("id, created_at, coach_plan_items(kind)").eq("user_id", userId).eq("status", "recusado")
         .gte("created_at", refusedFrom),
+      sb.from("coach_messages").select("content, created_at").eq("user_id", userId).eq("role", "user")
+        .gte("created_at", refusedFrom).ilike("content", "recusei o plano%").limit(5),
     ]);
-    for (const r of [races, accepted, pending, refused]) if (r?.error) throw r.error;
+    for (const r of [races, accepted, pending, refused, refusedMsgs]) if (r?.error) throw r.error;
     const withTraining = (rows: unknown) => ((rows ?? []) as { coach_plan_items?: { kind?: string }[] }[])
       .filter((p) => (p.coach_plan_items || []).some((i) => i?.kind === "corrida" || i?.kind === "ginasio")).length;
     return {
@@ -99,11 +127,12 @@ export async function fetchPlanGapInput(sb: any, userId: string, todayISO: strin
       // deno-lint-ignore no-explicit-any
       acceptedPlans: ((accepted.data ?? []) as any[]).map((p) => ({ race_id: p.race_id ?? null, period_end: p.period_end ?? null, items: p.coach_plan_items || [] })),
       pendingTrainingPlans: withTraining(pending.data),
-      // Qualquer proposta recusada conta (uma proposta de plano sem itens lidos também é um «não»).
-      recentlyRefusedTrainingPlans: (refused.data ?? []).length,
+      // As só de refeições não contam (como nas pendentes).
+      recentlyRefusedTrainingPlans: withTraining(refused.data) + (refusedMsgs.data ?? []).length,
     };
   } catch (e) {
-    console.warn("falha de plano: dados não lidos:", e instanceof Error ? e.message : (e as { message?: string })?.message ?? e);
+    console.warn("falha de plano: dados não lidos:", errorText(e));
+    await logReadFailure(sb, userId, "falha_de_plano", e);
     return null;
   }
 }

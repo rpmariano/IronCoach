@@ -88,6 +88,7 @@ class FakeQuery {
   lt(c: string, v: unknown) { return this.f("lt", c, v); }
   lte(c: string, v: unknown) { return this.f("lte", c, v); }
   like(c: string, v: string) { return this.f("like", c, v); }
+  ilike(c: string, v: string) { return this.f("ilike", c, v); }
   order(c?: string, o?: { ascending?: boolean }) {
     if (c) this.orders.push([c, o?.ascending !== false]);
     return this;
@@ -116,6 +117,7 @@ class FakeQuery {
         : op === "lt" ? r[c] != null && String(r[c]) < String(v)
         : op === "lte" ? r[c] != null && String(r[c]) <= String(v)
         : op === "like" ? new RegExp(`^${String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`).test(String(r[c] ?? ""))
+        : op === "ilike" ? new RegExp(`^${String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`, "i").test(String(r[c] ?? ""))
         : false
     );
   }

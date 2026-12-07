@@ -4393,6 +4393,10 @@ export async function runProposeTrainingPlan(
   // para a variedade face à última sessão antes desta proposta.
   // deno-lint-ignore no-explicit-any
   gymRules: { upperBodyRestricted?: boolean; priorGym?: any[] } | null = null,
+  // A semana que falta antes da prova (planGap.ts, o chip «Manda a próxima
+  // semana»): uma proposta só dessa semana, sem cadeia — como o partWindow, um
+  // guarda no servidor e não só texto no prompt (revisão de 93a81625).
+  weekWindow: { from: string; to: string; raceId: string | null } | null = null,
 ): Promise<string> {
   const { period_start, period_end, summary, items, replace_active_plan } = args || {};
   const raceId = typeof args?.race_id === "string" && args.race_id.trim() ? args.race_id.trim() : null;
@@ -4443,6 +4447,25 @@ export async function runProposeTrainingPlan(
   if (partWindow && (period_start !== partWindow.from || period_end !== partWindow.to)) {
     return `Erro: esta parte é a semana de ${partWindow.from} a ${partWindow.to} — period_start=${partWindow.from} e period_end=${partWindow.to} ` +
       `(estão ${period_start} e ${period_end}); o bloco junta as partes sozinho quando o atleta as aceita.`;
+  }
+  if (weekWindow) {
+    const weekDates = (Array.isArray(items) ? items : [])
+      // deno-lint-ignore no-explicit-any
+      .map((i: any) => i?.planned_date)
+      .filter((d: unknown): d is string => typeof d === "string" && ISO_DATE_RE.test(d))
+      .sort();
+    if (weekDates.length && (weekDates[0] < weekWindow.from || weekDates[weekDates.length - 1] > weekWindow.to)) {
+      return `Erro: esta proposta é só a semana de ${weekWindow.from} a ${weekWindow.to} — os treinos vão de ${weekDates[0]} a ` +
+        `${weekDates[weekDates.length - 1]}. Tira os que ficam fora dela.`;
+    }
+    if (period_start !== weekWindow.from || period_end !== weekWindow.to) {
+      return `Erro: esta proposta é a semana de ${weekWindow.from} a ${weekWindow.to} — period_start=${weekWindow.from} e ` +
+        `period_end=${weekWindow.to} (estão ${period_start} e ${period_end}).`;
+    }
+    if (planUntil !== null) return `Erro: esta proposta é uma semana só — sem plan_until; a seguinte vem quando esta estiver a acabar.`;
+    if (weekWindow.raceId && raceId !== weekWindow.raceId) {
+      return `Erro: esta semana é da preparação da prova — race_id=${weekWindow.raceId} (está ${raceId ?? "vazio"}).`;
+    }
   }
   if (isPart && !partWindow && daysBetweenISO(period_start, period_end) + 1 > MAX_PLAN_SPAN_DAYS) {
     return `Erro: numa parte de um plano partido, o período é o da semana dela — period_end tem de ser no máximo ` +
@@ -10189,7 +10212,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
               if (fresh?.active) planSeriesIntents = fresh.intentByRaceId;
               planSeriesIntentsStale = false;
             }
-            result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules);
+            result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,
+              planGapAsked ? { from: planGapAsked.from, to: planGapAsked.to, raceId: planGapAsked.raceId } : null);
             planWasProposed = planWasProposed || result.startsWith("Plano criado");
             // A parte que falta (se falta): vai na resposta como plan_continuation.
             if (result.startsWith("Plano criado")) planContinuationOut = nextPlanContinuation(args || {}, planContinuationIn);
@@ -10429,7 +10453,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // dela (o chip «Manda a próxima semana» precisa dela entregue, e a
     // notificação do tick não a repete).
     if (proactiveTrigger === "week_review" && turnPlanGap && !modelMsgErr) {
-      await recordProactiveDelivered(sb, userId, "plan_resume", planGapKey(turnPlanGap.raceId, turnPlanGap.lastTraining));
+      await recordProactiveDelivered(sb, userId, "plan_resume", planGapKey(turnPlanGap.raceId, turnPlanGap.planEnd));
     }
     if (targetsReviewLogKey && !modelMsgErr) await recordProactiveDelivered(sb, userId, "targets_review", targetsReviewLogKey, targetsReviewPayload);
     // O mapa fica entregue quando a mensagem fica gravada — chegue a resposta

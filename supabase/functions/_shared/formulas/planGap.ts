@@ -6,21 +6,28 @@
 // treinos só iam até 6/12 — a seguir, só o item da prova. O balanço de 7/12
 // disse «cumpriste o plano» e ninguém propôs a semana seguinte.
 //
-// A regra: há uma prova agendada daqui a mais de uma semana, ele tem um plano
-// aceite, e os treinos aceites (corrida/ginásio, sem o item da prova nem os
-// cancelados) acabam até depois de amanhã — já acabaram, acabam hoje, ou
-// estão a acabar. Sem proposta de treino pendente. A Carol oferece a semana
-// seguinte pelo canal do plano a meio (trigger plan_resume, planResume.ts):
-// a notificação, a mensagem com «Manda a próxima semana» / «Agora não», e o
-// chip abre um turno que propõe UMA semana (fica proposta, ele aceita). Uma
-// semana de cada vez — e quando ela estiver a acabar, a regra volta a valer.
+// A regra (alinhada com a app, revisão de 93a81625): há uma prova agendada a 8
+// dias ou mais, um plano aceite (o da prova, ou acabado há menos de 14 dias),
+// nenhuma proposta de treino pendente nem recusada nos últimos 3 dias, e já
+// não há treino (corrida/ginásio) aceite depois de hoje. A semana oferecida
+// começa no dia a seguir ao FIM DO PLANO — o último item planeado, contado como
+// na app (planTrainingEnd, src/components/Home/WeeklyPlanCard.jsx): os
+// descansos contam; a prova, os cancelados e os só de refeição não — e nunca
+// antes de amanhã; tem 7 dias e acaba no máximo na véspera da prova. Assim nunca
+// se sobrepõe a descansos já planeados.
 //
-// A chave é a do estado do plano, não a do dia: plan_resume:gap:<prova>:<o
-// último treino aceite>. Igual de um dia para o outro (a notificação de
-// ontem continua a valer hoje) e nova quando ele aceita mais uma semana.
+// A Carol oferece-a pelo canal do plano a meio (trigger plan_resume,
+// planResume.ts): a notificação, a mensagem com «Manda a próxima semana» /
+// «Agora não», e o chip abre um turno que propõe UMA semana (fica proposta,
+// ele aceita; o coach-chat recusa o que sair dela). Uma semana de cada vez.
+//
+// A chave é a do estado do plano, não a do dia: plan_resume:gap:<prova>:<fim
+// do plano>. Igual de um dia para o outro (a notificação de ontem continua a
+// valer hoje) e nova quando ele aceita mais uma semana.
 //
 // Pura, para se testar com o relógio congelado.
 
+import { isMealOnlyItem } from "./mealSuggestions.ts";
 import {
   type AcceptedPlanItem,
   PLAN_RESUME_TRIGGER,
@@ -30,17 +37,18 @@ import {
 
 /** A prova tem de estar a mais disto: na semana dela mandam a véspera e o polimento. */
 export const PLAN_GAP_MIN_RACE_DAYS = 8;
-/** Os treinos aceites acabam até hoje + isto: oferece-se a semana seguinte antes do buraco. */
-export const PLAN_GAP_LEAD_DAYS = 2;
 /** Um plano aceite conta se ainda não acabou há mais disto, ou se é da prova. */
 export const PLAN_GAP_RECENT_PLAN_DAYS = 14;
+/** Depois de uma proposta de treino recusada, a oferta espera isto. */
+export const PLAN_GAP_REFUSED_DAYS = 3;
 export const PLAN_GAP_KEY_PREFIX = "plan_resume:gap:";
 
 export type PlanGapRace = { id: string; name: string | null; date: string; status?: string | null };
+export type PlanGapItem = AcceptedPlanItem & { training_type?: string | null; categories?: string[] | null };
 export type PlanGapPlan = {
   race_id: string | null;
   period_end: string | null;
-  items: (AcceptedPlanItem & { training_type?: string | null })[];
+  items: PlanGapItem[];
 };
 export type PlanGapInput = {
   /** As provas agendadas dele (status agendada), de qualquer data. */
@@ -49,18 +57,23 @@ export type PlanGapInput = {
   acceptedPlans: PlanGapPlan[];
   /** Propostas de treino pendentes (status proposto, com corrida/ginásio). */
   pendingTrainingPlans: number;
-  /** Propostas de treino recusadas há menos de PLAN_GAP_REFUSED_DAYS dias: o
-   *  «não» dele vale — não se volta logo a oferecer. */
+  /** Recusas de treino nos últimos PLAN_GAP_REFUSED_DAYS dias: o «não» dele
+   *  vale — não se volta logo a oferecer. */
   recentlyRefusedTrainingPlans?: number;
 };
-/** Depois de uma proposta de treino recusada, a oferta espera isto. */
-export const PLAN_GAP_REFUSED_DAYS = 3;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-export const planGapKey = (raceId: string, lastTraining: string | null): string =>
-  `${PLAN_GAP_KEY_PREFIX}${raceId}:${lastTraining ?? "nenhum"}`;
+/** O item da prova (isRacePlanItem da app, src/utils/homeModels.js). */
+const isRaceItem = (i: PlanGapItem) => i?.kind === "corrida" && (i?.training_type === "prova" || i?.training_type === "competicao");
+/** Um item que conta como plano (planTrainingEnd da app). */
+const countsAsPlan = (i: PlanGapItem) =>
+  !!i && typeof i.planned_date === "string" && ISO_DATE_RE.test(i.planned_date) && !isRaceItem(i) && !isMealOnlyItem(i) && i.status !== "cancelado";
+const isTraining = (i: PlanGapItem) => i?.kind === "corrida" || i?.kind === "ginasio";
+
+export const planGapKey = (raceId: string, planEnd: string | null): string =>
+  `${PLAN_GAP_KEY_PREFIX}${raceId}:${planEnd ?? "nenhum"}`;
 export const isPlanGapKey = (key: string | null | undefined): boolean => (key || "").startsWith(PLAN_GAP_KEY_PREFIX);
 
 /** A falha de plano antes da prova, ou null. Ver o topo do ficheiro. */
@@ -79,31 +92,27 @@ export function detectPlanGap(input: PlanGapInput, todayISO: string): PlanGap | 
   // A prova: a do plano aceite, se houver; senão a próxima.
   const linked = races.find((r) => plans.some((p) => p.race_id === r.id));
   const race = linked ?? races[0];
-  const training = plans
-    .flatMap((p) => p.items || [])
-    .filter((i) =>
-      (i?.kind === "corrida" || i?.kind === "ginasio") && i?.status !== "cancelado" && i?.training_type !== "prova" &&
-      typeof i?.planned_date === "string" && ISO_DATE_RE.test(i.planned_date) && i.planned_date < race.date
-    )
-    .map((i) => i.planned_date as string)
-    .sort();
-  const lastTraining = training.at(-1) ?? null;
-  if (lastTraining && lastTraining > addDays(todayISO, PLAN_GAP_LEAD_DAYS)) return null;
+  const counted = plans.flatMap((p) => p.items || []).filter((i) => countsAsPlan(i) && (i.planned_date as string) < race.date);
+  // Ainda há treino à frente: o plano não acabou.
+  if (counted.some((i) => isTraining(i) && (i.planned_date as string) > todayISO)) return null;
+  const dates = counted.map((i) => i.planned_date as string).sort();
+  const planEnd = dates.at(-1) ?? null;
+  const lastTraining = counted.filter(isTraining).map((i) => i.planned_date as string).sort().at(-1) ?? null;
   const tomorrow = addDays(todayISO, 1);
-  const afterLast = lastTraining ? addDays(lastTraining, 1) : tomorrow;
-  const from = afterLast > tomorrow ? afterLast : tomorrow;
+  const afterEnd = planEnd ? addDays(planEnd, 1) : tomorrow;
+  const from = afterEnd > tomorrow ? afterEnd : tomorrow;
   const sevenDays = addDays(from, 6);
   const dayBeforeRace = addDays(race.date, -1);
   const to = sevenDays < dayBeforeRace ? sevenDays : dayBeforeRace;
   if (from > to) return null;
-  return { raceId: race.id, raceName: (race.name || "").trim() || "a prova", raceDate: race.date, lastTraining, from, to };
+  return { raceId: race.id, raceName: (race.name || "").trim() || "a prova", raceDate: race.date, lastTraining, planEnd, from, to };
 }
 
 /** O candidato do canal do plano a meio (o tick e o chat usam o mesmo). */
 export function planGapCandidate(gap: PlanGap, nowISO: string): PlanResumeCandidate {
   return {
     trigger: PLAN_RESUME_TRIGGER,
-    key: planGapKey(gap.raceId, gap.lastTraining),
+    key: planGapKey(gap.raceId, gap.planEnd),
     // Como no plano a meio: sem prova no candidato (as regras do tick por prova não se aplicam).
     raceId: null,
     raceName: null,

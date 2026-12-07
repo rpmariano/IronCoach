@@ -1,7 +1,7 @@
 // A falha de plano antes da prova (pedido do Rui, 2026-12-07). Relógio congelado:
 // cada teste dá o «hoje» à regra.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { detectPlanGap, isPlanGapKey, PLAN_GAP_LEAD_DAYS, PLAN_GAP_MIN_RACE_DAYS, planGapCandidate, planGapKey, type PlanGapInput } from "./planGap.ts";
+import { detectPlanGap, isPlanGapKey, PLAN_GAP_MIN_RACE_DAYS, planGapCandidate, planGapKey, type PlanGapInput } from "./planGap.ts";
 import { PLAN_RESUME_TRIGGER, planGapFacts, planGapPushMessage, planResumePushMessage } from "./planResume.ts";
 
 const RACE = "ab21f00a-e15e-407c-b4c3-e3068bf42a48";
@@ -24,20 +24,20 @@ const RUI: PlanGapInput = {
   pendingTrainingPlans: 0,
 };
 
-Deno.test("planGap: o caso do Rui a 7/12 — sem treinos desde 4/12, a semana de 8 a 14/12 até à Meia de Cascais", () => {
+Deno.test("planGap: o caso do Rui a 7/12 — treinos até 4/12, o plano até 6/12 (descansos), a semana de 8 a 14/12 até à Meia de Cascais", () => {
   assertEquals(detectPlanGap(RUI, "2026-12-07"), {
-    raceId: RACE, raceName: "Meia de Cascais", raceDate: "2027-02-07", lastTraining: "2026-12-04", from: "2026-12-08", to: "2026-12-14",
+    raceId: RACE, raceName: "Meia de Cascais", raceDate: "2027-02-07", lastTraining: "2026-12-04", planEnd: "2026-12-06", from: "2026-12-08", to: "2026-12-14",
   });
 });
 
 Deno.test("planGap: a chave é a do estado do plano — igual de um dia para o outro, nova com mais uma semana aceite", () => {
   const a = detectPlanGap(RUI, "2026-12-07")!;
   const b = detectPlanGap(RUI, "2026-12-08")!;
-  assertEquals(planGapKey(a.raceId, a.lastTraining), `plan_resume:gap:${RACE}:2026-12-04`);
-  assertEquals(planGapKey(b.raceId, b.lastTraining), planGapKey(a.raceId, a.lastTraining));
+  assertEquals(planGapKey(a.raceId, a.planEnd), `plan_resume:gap:${RACE}:2026-12-06`);
+  assertEquals(planGapKey(b.raceId, b.planEnd), planGapKey(a.raceId, a.planEnd));
   // No dia seguinte, a semana anda um dia (de amanhã), a chave não.
   assertEquals([b.from, b.to], ["2026-12-09", "2026-12-15"]);
-  assert(isPlanGapKey(planGapKey(a.raceId, a.lastTraining)));
+  assert(isPlanGapKey(planGapKey(a.raceId, a.planEnd)));
   assert(!isPlanGapKey("plan_resume:3f0c4a1e-0000-4000-8000-000000000000"));
   assertEquals(planGapKey(RACE, null), `plan_resume:gap:${RACE}:nenhum`);
 });
@@ -45,15 +45,26 @@ Deno.test("planGap: a chave é a do estado do plano — igual de um dia para o o
 Deno.test("planGap: o último treino é hoje — a semana começa amanhã", () => {
   const input = { ...RUI, acceptedPlans: [{ ...RUI.acceptedPlans[0], items: [...RUI.acceptedPlans[0].items, item("2026-12-07", "corrida")] }] };
   const g = detectPlanGap(input, "2026-12-07")!;
-  assertEquals([g.lastTraining, g.from, g.to], ["2026-12-07", "2026-12-08", "2026-12-14"]);
+  assertEquals([g.lastTraining, g.planEnd, g.from, g.to], ["2026-12-07", "2026-12-07", "2026-12-08", "2026-12-14"]);
 });
 
-Deno.test("planGap: a última semana a acabar — oferece-se até 2 dias antes; com mais treinos à frente, nada", () => {
-  assertEquals(PLAN_GAP_LEAD_DAYS, 2);
+Deno.test("planGap: com treino à frente (amanhã ou depois), o plano não acabou — nada", () => {
   const withLast = (d: string) => ({ ...RUI, acceptedPlans: [{ ...RUI.acceptedPlans[0], items: [item("2026-12-04", "ginasio"), item(d, "corrida")] }] });
-  const g = detectPlanGap(withLast("2026-12-09"), "2026-12-07")!;
-  assertEquals([g.lastTraining, g.from, g.to], ["2026-12-09", "2026-12-10", "2026-12-16"]);
-  assertEquals(detectPlanGap(withLast("2026-12-10"), "2026-12-07"), null);
+  assertEquals(detectPlanGap(withLast("2026-12-08"), "2026-12-07"), null);
+  assertEquals(detectPlanGap(withLast("2026-12-09"), "2026-12-07"), null);
+});
+
+Deno.test("planGap: a semana começa depois do fim do plano contado como na app — descansos planeados ficam", () => {
+  // Treinos até hoje e descansos até 10/12: a semana é de 11 a 17/12 (não se sobrepõe aos descansos).
+  const input = { ...RUI, acceptedPlans: [{ ...RUI.acceptedPlans[0], items: [
+    item("2026-12-07", "corrida"), item("2026-12-08", "descanso"), item("2026-12-09", "descanso"), item("2026-12-10", "descanso"),
+    // Não contam: um só de refeições, um cancelado, e a prova.
+    item("2026-12-12", "descanso", { categories: ["so-refeicoes"] }), item("2026-12-13", "corrida", { status: "cancelado" }),
+    item("2027-02-07", "corrida", { training_type: "competicao" }),
+  ] }] };
+  const g = detectPlanGap(input, "2026-12-07")!;
+  assertEquals([g.lastTraining, g.planEnd, g.from, g.to], ["2026-12-07", "2026-12-10", "2026-12-11", "2026-12-17"]);
+  assertEquals(planGapKey(g.raceId, g.planEnd), `plan_resume:gap:${RACE}:2026-12-10`);
 });
 
 Deno.test("planGap: o plano acaba antes da prova (sem a prova ligada) — conta se acabou há pouco", () => {
@@ -70,6 +81,7 @@ Deno.test("planGap: o plano acaba antes da prova (sem a prova ligada) — conta 
 
 Deno.test("planGap: sem falha — proposta pendente, prova perto, sem prova, sem plano", () => {
   assertEquals(detectPlanGap({ ...RUI, pendingTrainingPlans: 1 }, "2026-12-07"), null);
+  assertEquals(detectPlanGap({ ...RUI, recentlyRefusedTrainingPlans: 1 }, "2026-12-07"), null);
   // A prova a menos de 8 dias: a semana dela é da véspera e do polimento.
   assertEquals(PLAN_GAP_MIN_RACE_DAYS, 8);
   assertEquals(detectPlanGap({ ...RUI, races: [{ ...CASCAIS, date: "2026-12-14" }], acceptedPlans: [{ ...RUI.acceptedPlans[0], race_id: null, period_end: "2026-12-14" }] }, "2026-12-07"), null);
@@ -85,21 +97,23 @@ Deno.test("planGap: o item da prova, os cancelados e os descansos não contam co
     item("2026-12-13", "descanso"),
     item("2027-02-07", "corrida", { training_type: "prova" }),
   ] }] };
-  assertEquals(detectPlanGap(input, "2026-12-07")!.lastTraining, "2026-12-04");
+  // O descanso de 13/12 conta como plano: a semana começa a 14/12.
+  const g = detectPlanGap(input, "2026-12-07")!;
+  assertEquals([g.lastTraining, g.planEnd, g.from], ["2026-12-04", "2026-12-13", "2026-12-14"]);
   // Sem nenhum treino aceite: a semana começa amanhã, e a chave diz «nenhum».
   const none = detectPlanGap({ ...RUI, acceptedPlans: [{ ...RUI.acceptedPlans[0], items: [item("2027-02-07", "corrida", { training_type: "prova" })] }] }, "2026-12-07")!;
-  assertEquals([none.lastTraining, none.from], [null, "2026-12-08"]);
+  assertEquals([none.lastTraining, none.planEnd, none.from], [null, null, "2026-12-08"]);
 });
 
 Deno.test("planGap: a semana acaba na véspera da prova", () => {
   const input = { ...RUI, races: [{ ...CASCAIS, date: "2026-12-18" }], acceptedPlans: [{ ...RUI.acceptedPlans[0], period_end: "2026-12-18" }] };
   const g = detectPlanGap(input, "2026-12-07")!;
   assertEquals([g.from, g.to], ["2026-12-08", "2026-12-14"]);
-  // Os treinos até 9/12 e a prova a 16/12: a semana é de 10 a 15/12, não até 16.
+  // O plano (descansos) até 9/12 e a prova a 16/12: a semana é de 10 a 15/12, não até 16.
   const late = detectPlanGap({
     ...input,
     races: [{ ...CASCAIS, date: "2026-12-16" }],
-    acceptedPlans: [{ ...input.acceptedPlans[0], items: [item("2026-12-09", "corrida")] }],
+    acceptedPlans: [{ ...input.acceptedPlans[0], items: [item("2026-12-04", "corrida"), item("2026-12-09", "descanso")] }],
   }, "2026-12-07")!;
   assertEquals([late.from, late.to], ["2026-12-10", "2026-12-15"]);
 });
@@ -113,7 +127,7 @@ Deno.test("planGap: o candidato vai pelo canal do plano a meio, sem cadeia de pa
   const g = detectPlanGap(RUI, "2026-12-07")!;
   const c = planGapCandidate(g, "2026-12-07T18:00:00.000Z");
   assertEquals(c.trigger, PLAN_RESUME_TRIGGER);
-  assertEquals(c.key, `plan_resume:gap:${RACE}:2026-12-04`);
+  assertEquals(c.key, `plan_resume:gap:${RACE}:2026-12-06`);
   assertEquals([c.resume.part, c.resume.of], [1, 1]);
   assertEquals(c.resume.gap, g);
   assertEquals(c.raceId, null);

@@ -8,7 +8,9 @@ import {
   parsePlanContinuation,
   PLAN_GAP_DETAILS_PREFIX,
   PLAN_GAP_INSTRUCTION,
+  runProposeTrainingPlan,
 } from "./index.ts";
+import { FakeFoodsDb } from "../analyze-meal/foodsTestkit.ts";
 import { detectPlanGap, planGapCandidate } from "../_shared/formulas/planGap.ts";
 import { PLAN_RESUME_LATER, PLAN_RESUME_SEND, planGapFacts } from "../_shared/formulas/planResume.ts";
 
@@ -64,5 +66,25 @@ Deno.test("a ligação: o turno, o chip, o balanço, as sugestões e o registo",
   assertStringIncludes(src, "if (planResumeTurn && !planResumeTurn.resume.gap) finalSystemInstruction += \"\\n\\nPLANO A MEIO: \"");
   // As duas respostas também no balanço com a falha, e a oferta fica entregue (o chip precisa dela).
   assertStringIncludes(src, "if (proactiveTrigger === \"plan_resume\" || (proactiveTrigger === \"week_review\" && turnPlanGap)) suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];");
-  assertStringIncludes(src, "await recordProactiveDelivered(sb, userId, \"plan_resume\", planGapKey(turnPlanGap.raceId, turnPlanGap.lastTraining));");
+  assertStringIncludes(src, "await recordProactiveDelivered(sb, userId, \"plan_resume\", planGapKey(turnPlanGap.raceId, turnPlanGap.planEnd));");
+  // O guarda da semana no servidor (revisão de 93a81625): o chip passa a semana ao propose.
+  assertStringIncludes(src, "planGapAsked ? { from: planGapAsked.from, to: planGapAsked.to, raceId: planGapAsked.raceId } : null);");
+});
+
+Deno.test("o guarda da semana no runProposeTrainingPlan: fora da semana, outro período, plan_until ou outra prova — recusado", async () => {
+  const sb = new FakeFoodsDb();
+  const week = { from: "2026-12-08", to: "2026-12-14", raceId: RACE };
+  const base = {
+    period_start: "2026-12-08", period_end: "2026-12-14", race_id: RACE, summary: "Semana de base.",
+    items: [{ planned_date: "2026-12-09", kind: "corrida", training_type: "continuo", target_distance_km: 6 }],
+  };
+  const run = (args: Record<string, unknown>) => runProposeTrainingPlan(sb, "u1", args, null, null, null, week);
+  assertStringIncludes(await run({ ...base, items: [...base.items, { planned_date: "2026-12-15", kind: "corrida", training_type: "longo", target_distance_km: 10 }] }),
+    "Erro: esta proposta é só a semana de 2026-12-08 a 2026-12-14 — os treinos vão de 2026-12-09 a 2026-12-15.");
+  assertStringIncludes(await run({ ...base, period_end: "2027-02-07" }), "Erro: esta proposta é a semana de 2026-12-08 a 2026-12-14 — period_start=2026-12-08 e period_end=2026-12-14");
+  assertStringIncludes(await run({ ...base, plan_until: "2027-02-07" }), "Erro: esta proposta é uma semana só — sem plan_until");
+  assertStringIncludes(await run({ ...base, race_id: null }), `Erro: esta semana é da preparação da prova — race_id=${RACE}`);
+  // Sem a semana (um turno normal), o guarda não se aplica.
+  const free = await runProposeTrainingPlan(sb, "u1", { ...base, period_end: "2026-12-10", items: [{ planned_date: "2026-12-09", kind: "descanso" }] }, null, null, null, null);
+  assert(!free.includes("esta proposta é só a semana"));
 });
