@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
+import '../../styles/v2-partilhadas.css';
 
 /* Persiana e popup do redesenho 2026-09 (design-system/components/feedback/
    Sheet). Os dois montam-se na mesma coluna max-w-md do header e da nav,
@@ -10,8 +11,10 @@ import { prefersReducedMotion } from '../../utils/coachBubbles';
    de fluxo · 90 camada de espera das análises (AnalysisState) · 95 «Registo
    Guardado» (RecordConfirmation) · 100 PremiumModal.
    - Sheet: sobe do fundo em 340 ms (cubic-bezier(.16,1,.3,1)), fecha em
-     240 ms; scrim a 62% + blur 3 em sincronia. Pega de 44px, cabeçalho,
+     240 ms; scrim (--bg-scrim) em sincronia. Pega de 44px, cabeçalho,
      corpo com scroll. Arrastável para baixo para fechar.
+   - Estilo v2 (lote 2, 2026-12-07): classes .v2-sh-* em v2-partilhadas.css, só
+     tokens, raio 8, sem vidro nem sombra; em linha só o que muda (posição, opacidade).
    - Dialog: scale .96→1 + opacidade, 220 ms. Confirmações e insights; nunca
      formulários.
    Quem monta controla a existência (`{open && <Sheet …/>}`); o componente
@@ -157,8 +160,8 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
       <div
         onClick={requestClose}
         aria-hidden="true"
-        className="fixed inset-0 z-[60]"
-        style={{ background: 'var(--bg-scrim)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', opacity: visible ? 1 : 0, transition: `opacity var(--dur-sheet-open)` }}
+        className="v2-sh-scrim is-sheet fixed inset-0 z-[60]"
+        style={{ opacity: visible ? 1 : 0 }}
       />
       <div
         ref={panelRef}
@@ -166,25 +169,20 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         aria-modal="true"
         aria-labelledby={title ? titleId : eyebrow ? eyebrowId : undefined}
         data-testid={testId}
-        className="fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
+        className="v2-sh-sheet fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
         style={{
-          background: 'var(--bg-sheet)',
-          borderTop: '1px solid var(--border-glass-strong)',
-          borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
-          boxShadow: 'var(--shadow-sheet)',
-          padding: '12px 18px calc(26px + env(safe-area-inset-bottom, 0px))',
           maxHeight,
           transform: `translate(-50%, ${visible ? dragY : '100%'}${visible ? 'px' : ''})`,
           transition: dragging ? 'none' : `transform ${visible ? 'var(--dur-sheet-open)' : 'var(--dur-sheet-close)'} var(--ease-out)`,
         }}
       >
-        <div className="flex justify-center pb-3"><span aria-hidden="true" style={{ width: 44, height: 4, borderRadius: 99, background: 'rgba(255,255,255,.25)' }} /></div>
-        <div className="flex items-start justify-between gap-2.5 pb-3" style={{ borderBottom: '1px solid var(--border-glass)' }}>
+        <div className="flex justify-center pb-3"><span aria-hidden="true" className="v2-sh-handle" /></div>
+        <div className="v2-sh-head flex items-start justify-between gap-2.5 pb-3">
           <div className="min-w-0">
-            {eyebrow && <div id={eyebrowId} className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
+            {eyebrow && <div id={eyebrowId} className="v2-sh-eyebrow" style={{ color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
             {title && <div id={titleId} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
           </div>
-          <button type="button" onClick={requestClose} aria-label="Fechar" className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, marginTop: -8, border: '1px solid var(--border-glass-strong)', background: 'rgba(255,255,255,.06)', color: 'var(--text-3)' }}>
+          <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center" style={{ marginTop: -8 }}>
             <X size={16} />
           </button>
         </div>
@@ -201,31 +199,24 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
       <div
         onClick={requestClose}
         aria-hidden="true"
-        className="fixed inset-0 z-[60]"
-        style={{ background: 'rgba(4,8,15,.68)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', opacity: visible ? 1 : 0, transition: 'opacity 200ms' }}
+        className="v2-sh-scrim is-dialog fixed inset-0 z-[60]"
+        style={{ opacity: visible ? 1 : 0 }}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
         data-testid={testId}
-        className="fixed z-[70] left-1/2 top-1/2 w-[calc(100%-32px)] max-w-[calc(28rem-32px)] flex flex-col gap-3.5"
+        className={`v2-sh-dialog${tone === 'coach' ? ' is-coach' : ''} fixed z-[70] left-1/2 top-1/2 w-[calc(100%-32px)] max-w-[calc(28rem-32px)] flex flex-col gap-3.5`}
         style={{
-          background: 'var(--bg-sheet)',
-          border: `1px solid ${tone === 'coach' ? 'rgba(34,211,238,.28)' : 'var(--border-glass-strong)'}`,
-          borderRadius: 26,
-          boxShadow: 'var(--shadow-dialog)',
-          padding: 20,
-          maxHeight: '86dvh',
           transform: `translate(-50%, -50%) scale(${visible ? 1 : 0.96})`,
           opacity: visible ? 1 : 0,
-          transition: 'transform 220ms var(--ease-out), opacity 220ms var(--ease-out)',
         }}
       >
         {(header || title) && (
           <div className="flex items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1">{header || <div className="text-[16px] font-black" style={{ color: 'var(--text-1)', letterSpacing: '-.01em' }}>{title}</div>}</div>
-            <button type="button" onClick={requestClose} aria-label="Fechar" className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, border: '1px solid var(--border-glass-strong)', background: 'rgba(255,255,255,.06)', color: 'var(--text-3)' }}>
+            <div className="min-w-0 flex-1">{header || <div className="v2-sh-dialog-title">{title}</div>}</div>
+            <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center">
               <X size={15} />
             </button>
           </div>

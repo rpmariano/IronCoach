@@ -29,18 +29,9 @@ export const macroColor = (key) => NUTRI_COLOR[key] || 'var(--nutrition)';
 /** Uma cor a uma percentagem, sobre transparente (para tintas e zonas, sem rgba fixo). */
 export const mixColor = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
-/* Os estados de um dia (Dentro / Abaixo / Acima / Sem registo) no v2: os de sempre
-   (DAY_STATUS_STYLE), com o Acima às riscas pelo token do aviso (era um coral fixo) e o contorno do
-   «Sem registo» no filete do tema (era branco a 18%, invisível no Claro). As riscas ficam: são a
-   forma que distingue o Acima do Abaixo sem depender da cor. */
-export const NUTRI_STATUS = {
-  ...DAY_STATUS_STYLE,
-  above: {
-    ...DAY_STATUS_STYLE.above,
-    bg: `repeating-linear-gradient(45deg, ${mixColor('var(--warn)', 26)} 0 3px, ${mixColor('var(--warn)', 8)} 3px 7px)`,
-  },
-  none: { ...DAY_STATUS_STYLE.none, bd: 'var(--border-faint)' },
-};
+/* Os estados de um dia (Dentro / Abaixo / Acima / Sem registo): os de utils/nutrition.js, que já
+   são só tokens (lote 2 do v2, 2026-12-07: a cópia v2 que vivia aqui passou para lá). */
+export const NUTRI_STATUS = DAY_STATUS_STYLE;
 
 /** A tinta do tema a uma percentagem: a zona e a linha do objetivo (eram brancos rgba fixos). */
 export const inkMix = (pct) => mixColor('var(--text-1)', pct);

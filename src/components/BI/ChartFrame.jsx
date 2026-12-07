@@ -6,6 +6,7 @@ import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { scheduleWhenSettled, useTabNearSettled, useTabPage } from '../../utils/settledTab';
 import ChartJS from '../../lib/chartSetup';
 import ExplainChartButton from './ExplainChartButton';
+import '../../styles/v2-partilhadas.css';
 
 /**
  * ChartFrame — a moldura de qualquer gráfico dos dashboards (ponto 6 do
@@ -30,7 +31,7 @@ import ExplainChartButton from './ExplainChartButton';
  * para a animação de contagem do ponto 9 (1400 ms). Aqui não anima.
  *
  * Props:
- *   label     string — etiqueta uppercase do gráfico
+ *   label     string — etiqueta do gráfico (em frase, sem maiúsculas forçadas)
  *   info      nó — normalmente um <MetricInfo />
  *   hint      string — nota curta à direita ("últimos 90 dias")
  *   value     string|number — o valor ATUAL, em número grande
@@ -228,13 +229,10 @@ export function BigNumber({ value, unit, color = 'var(--text-1)', size = 'var(--
         data-testid="chart-frame-value"
         data-count-to={isFinite(numeric) ? numeric : undefined}
         aria-hidden={zeroText != null ? true : undefined}
+        className="v2-num v2-sh-bignum"
         style={{
           fontSize: size,
-          fontWeight: 900,
-          lineHeight: 1,
           color,
-          fontVariantNumeric: 'tabular-nums',
-          fontFeatureSettings: '"tnum"',
           ...(zero && zeroText == null ? { opacity: 0 } : null),
         }}
       >
@@ -242,12 +240,7 @@ export function BigNumber({ value, unit, color = 'var(--text-1)', size = 'var(--
       </span>
       {zeroText != null && <span className="sr-only">{value}</span>}
       {unit && (
-        <span
-          data-testid="chart-frame-unit"
-          style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-4)' }}
-        >
-          {unit}
-        </span>
+        <span data-testid="chart-frame-unit" className="v2-sh-bignum-unit">{unit}</span>
       )}
     </span>
   );
@@ -476,41 +469,18 @@ export default function ChartFrame({
     <div
       ref={tabMode ? setFrameRef : r.ref}
       data-testid="chart-frame"
-      className={className}
+      className={`v2-sh-frame ${className}`.trim()}
       style={{
-        background: 'var(--surface-glass)',
-        backdropFilter: 'blur(var(--blur-card))',
-        WebkitBackdropFilter: 'blur(var(--blur-card))',
-        border: '1px solid var(--border-glass)',
-        borderRadius: 20,
-        padding: 16,
-        boxShadow: 'var(--shadow-card)',
         ...style,
         ...(tabMode ? {} : (r.style || {})),
       }}
       {...rest}
     >
       {(label || info || hint) && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-          {label && (
-            <span
-              style={{
-                fontSize: 'var(--text-xs)',
-                fontWeight: 800,
-                letterSpacing: '.09em',
-                textTransform: 'uppercase',
-                color: 'var(--text-3)',
-              }}
-            >
-              {label}
-            </span>
-          )}
+        <div className="v2-sh-frame-head">
+          {label && <span className="v2-sh-frame-label">{label}</span>}
           {info}
-          {hint && (
-            <span style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', color: 'var(--text-4)' }}>
-              {hint}
-            </span>
-          )}
+          {hint && <span className="v2-sh-frame-hint">{hint}</span>}
         </div>
       )}
 
@@ -541,12 +511,8 @@ export default function ChartFrame({
           {delta?.text && (
             <span
               data-testid="chart-frame-delta"
-              style={{
-                marginLeft: 'auto',
-                fontSize: 'var(--text-xs)',
-                fontWeight: 800,
-                color: DELTA_COLOR[delta.tone] || DELTA_COLOR.neutral,
-              }}
+              className="v2-sh-frame-delta"
+              style={{ color: DELTA_COLOR[delta.tone] || DELTA_COLOR.neutral }}
             >
               {delta.text}
             </span>
@@ -575,39 +541,16 @@ export default function ChartFrame({
       </div>
 
       {axis && (axis.min != null || axis.max != null) && (
-        <div
-          data-testid="chart-frame-axis"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginTop: 6,
-            fontSize: 'var(--text-xs)',
-            color: 'var(--text-muted)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
+        <div data-testid="chart-frame-axis" className="v2-sh-frame-axis v2-num">
           <span>{axis.min}</span>
           <span>{axis.max}</span>
         </div>
       )}
 
       {legend.length > 0 && (
-        <div
-          data-testid="chart-frame-legend"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 11 }}
-        >
+        <div data-testid="chart-frame-legend" className="v2-sh-frame-legend">
           {legend.map((item) => (
-            <span
-              key={item.label}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 'var(--text-xs)',
-                fontWeight: 700,
-                color: 'var(--text-3)',
-              }}
-            >
+            <span key={item.label} className="v2-sh-frame-legend-item">
               <span
                 aria-hidden="true"
                 style={
@@ -631,9 +574,7 @@ export default function ChartFrame({
       )}
 
       {footer && (
-        <div style={{ marginTop: 10, fontSize: 'var(--text-xs)', color: 'var(--text-4)', lineHeight: 1.5 }}>
-          {footer}
-        </div>
+        <div className="v2-sh-frame-foot">{footer}</div>
       )}
       {/* «Pedir à Carol que explique» (2026-11-01): com `explain`, o botão no fundo do cartão. */}
       {explain && <ExplainChartButton explain={explain} />}

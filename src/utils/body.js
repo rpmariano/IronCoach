@@ -13,10 +13,12 @@ import {
    composição: rosa (--body) para peso e gordura, violeta (--nutrition)
    para tudo o que é massa magra, músculo, água e osso. Nunca aparecem duas
    ao mesmo tempo no mesmo gráfico — só se vê uma métrica de cada vez — por
-   isso não há ambiguidade. Em hexadecimal porque o Chart.js pinta em
-   <canvas> e não resolve var(--x); os valores são os de tokens/colors.css. */
-const C_MASSA = '#ff5fa8';  // --body
-const C_MAGRA = '#c77dff';  // --nutrition
+   isso não há ambiguidade. Em var() (lote 2 do v2, 2026-12-07; eram os
+   hexadecimais de tokens/colors.css): o HTML usa-as tal como estão, e o
+   canvas do Chart.js (que não resolve var()) lê o token do tema ativo em
+   BodyCharts (metricHex/chartAccent de utils/chartTheme.js). */
+const C_MASSA = 'var(--body)';
+const C_MAGRA = 'var(--nutrition)';
 
 /* `noise` (2026-10-04, plano §3 Corpo — "deltas só acima do limiar de
    ruído"): a diferença abaixo da qual duas leituras contam como IGUAIS. As

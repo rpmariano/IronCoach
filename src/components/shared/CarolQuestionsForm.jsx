@@ -4,6 +4,7 @@ import CoachAvatar from '../Coach/CoachAvatar';
 import { CAROL_TALK_CLASS, CAROL_TALK_STYLE, CAROL_SECONDARY_CLASS, CAROL_SECONDARY_STYLE } from './CarolActions';
 import { fmtNumber } from '../../utils/verdicts/shared';
 import { FieldInput } from './registration/Field';
+import '../../styles/v2-partilhadas.css';
 
 /* As perguntas da Carol — só a apresentação, para servir qualquer registo (bug #106: as leituras
    do treino, da corrida e do corporal vão trazer perguntas no MESMO formato das da refeição).
@@ -52,25 +53,21 @@ export function QuestionCard({ q, picked, other, onPick, onOther, impact = '' })
   // Carol volta a estimar a porção. As perguntas de contexto (leituras dos prints, #106) não.
   const placeholder = q.kind === 'quantidade' ? 'ex.: 20 g, ou "duas fatias grossas"' : undefined;
   return (
-    <fieldset data-testid={`carol-question-${q.id}`} className="rounded-2xl p-3.5 m-0" style={{ background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}>
+    <fieldset data-testid={`carol-question-${q.id}`} className="v2-sh-q">
       <legend className="sr-only">{q.question}</legend>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[14px] font-extrabold" style={{ color: 'var(--text-1)' }} aria-hidden="true">{q.question}</p>
-        {impact && <span className="text-[11px] shrink-0" style={{ color: 'var(--text-4)' }}>{impact}</span>}
+        <p className="v2-sh-q-title" aria-hidden="true">{q.question}</p>
+        {impact && <span className="v2-sh-q-impact">{impact}</span>}
       </div>
       <div className="flex flex-wrap gap-2 mt-2.5">
         {[...(q.options || []), OUTRO].map((opt) => {
-          const on = picked === opt;
           return (
             <button
               key={opt}
               type="button"
-              aria-pressed={on}
+              aria-pressed={picked === opt}
               onClick={() => onPick(opt)}
-              className="min-h-[44px] px-[15px] rounded-full text-[13px] font-bold"
-              style={on
-                ? { background: 'rgba(34,211,238,.16)', border: '1px solid rgba(34,211,238,.6)', color: 'var(--coach)' }
-                : { background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.16)', color: 'var(--text-2)' }}
+              className="v2-sh-q-opt"
             >
               {opt === OUTRO ? 'Outro…' : opt}
             </button>
@@ -85,11 +82,10 @@ export function QuestionCard({ q, picked, other, onPick, onOther, impact = '' })
           autoFocus
           placeholder={placeholder}
           onChange={(e) => onOther(e.target.value)}
-          className="mt-2.5"
-          style={{ background: 'var(--surface-soft)', border: '1px solid var(--border-glass)', color: 'var(--text-1)' }}
+          className="v2-sh-q-other mt-2.5"
         />
       )}
-      {q.assumed && <p className="text-[11.5px] mt-2" style={{ color: 'var(--text-muted)' }}>Assumi {String(q.assumed).toLowerCase()}.</p>}
+      {q.assumed && <p className="v2-sh-q-assumed">Assumi {String(q.assumed).toLowerCase()}.</p>}
     </fieldset>
   );
 }
@@ -215,8 +211,8 @@ export function PrintQuestions({ questions, answers, onChange, testid = 'print-q
     <div data-testid={testid} className="space-y-3">
       <div className="flex gap-2.5 items-start">
         <CoachAvatar size={36} mood="thinking" />
-        <p className="text-[13px] leading-[1.5] mt-0.5" style={{ color: 'var(--text-2)' }}>
-          {intro || `${questions.length === 1 ? 'Li os prints. Uma pergunta' : 'Li os prints. Umas perguntas'} para acertar a análise. Se não souberes, deixa: fico com o que assumi.`}
+        <p className="v2-sh-q-intro">
+          {intro ||`${questions.length === 1 ? 'Li os prints. Uma pergunta' : 'Li os prints. Umas perguntas'} para acertar a análise. Se não souberes, deixa: fico com o que assumi.`}
         </p>
       </div>
       {questions.map((q) => (

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import '../../../styles/v2-partilhadas.css';
 
 /* Um passo do registo (solução B do canvas "Registo — contraste e
    hierarquia", 2026-10-20): cada grupo de campos é o seu próprio cartão, com
@@ -30,7 +31,7 @@ export default function RegistrationSection({ step, title, done = false, optiona
         <h3 className="flex-1 min-w-0 m-0 text-base font-bold text-[var(--text-1)]">{title}</h3>
         {aside}
         {optional && (
-          <span className="shrink-0 text-[11px] text-[var(--text-4)] border border-[var(--border-chip)] rounded-full px-2 py-0.5">opcional</span>
+          <span className="v2-sh-optional">opcional</span>
         )}
       </div>
       {children}

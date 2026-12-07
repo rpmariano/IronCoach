@@ -1,6 +1,7 @@
 import React from 'react';
 import { ImagePlus, Loader2, Sparkles, X } from 'lucide-react';
-import Button from '../Button';
+import '../../../styles/v2-components.css';
+import '../../../styles/v2-partilhadas.css';
 
 /* Os prints de um registo, opcionais — escolher, ver, tirar e "Ler os prints":
    a Carol lê-os e preenche o formulário SEM gravar; o atleta revê e só
@@ -13,20 +14,29 @@ import Button from '../Button';
     refeições, junto das fotos (com `label`/`busyLabel` próprios).
     #119 (2026-11-10, o Rui: «tem de ter muito mais destaque»): botão principal — cheio na cor do
     módulo (`accent`), largo, 14 px e com ícone; o mesmo Button do «Analisar» da barra. */
+/*  v2 (lote 2, 2026-12-07): o botão discreto do v2 (.v2-btn.is-quiet: o painel, o filete, a tinta),
+    com o ícone na cor do módulo, como o Button «module» do v2 já o desenhava; na prova (accent
+    --race) fica cheio de âmbar com a tinta dele, como os outros botões da prova. */
+const RACE_ACCENT_RE = /--(?:race|mod-prova|grad-race)\b/;
+
 export function ReadPrintsButton({ onRead, reading = false, label = 'Ler os prints e preencher', busyLabel = 'A ler os prints…', accent = null }) {
+  const color = accent || 'var(--pr-accent)';
+  const race = RACE_ACCENT_RE.test(color);
   return (
-    <Button
-      variant="module"
-      moduleColor={accent || 'var(--pr-accent)'}
+    <button
+      type="button"
       onClick={onRead}
       disabled={reading}
       aria-busy={reading || undefined}
       data-testid="read-prints-button"
-      className="w-full min-h-[52px] text-[14px]"
-      icon={reading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Sparkles size={18} aria-hidden="true" />}
+      className={`v2-btn ${race ? 'is-race' : 'is-quiet'} v2-sh-read`}
+      style={race ? undefined : { '--v2-sh-accent': color }}
     >
+      <span className="v2-sh-read-icon shrink-0 flex">
+        {reading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Sparkles size={18} aria-hidden="true" />}
+      </span>
       <span>{reading ? busyLabel : label}</span>
-    </Button>
+    </button>
   );
 }
 
@@ -51,9 +61,9 @@ export default function PhotoReadSection({
                   type="button"
                   onClick={() => onRemove(i)}
                   aria-label={`Remover print ${i + 1}`}
-                  className="tap-44 absolute -top-1.5 -right-1.5 text-slate-800 hover:text-[var(--danger)] transition"
+                  className="v2-sh-photo-x tap-44 absolute -top-1.5 -right-1.5 transition"
                 >
-                  <span className="bg-white/90 border border-[var(--border-glass)] rounded-full p-1 shadow-sm flex items-center justify-center">
+                  <span>
                     <X size={14} />
                   </span>
                 </button>

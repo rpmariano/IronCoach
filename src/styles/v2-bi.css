@@ -1,19 +1,5 @@
-/* Os blocos do BI no Design v2 (KPICard, PeriodNavigator, CrossAnalysisSection). Só tokens (v2.css);
+/* Os blocos do BI no Design v2 (PeriodNavigator, CrossAnalysisSection). Só tokens (v2.css);
    peças partilhadas em v2-components.css. Raio 8, sem vidro, sombra nem gradiente; números em .v2-num. */
-
-/* ── O mosaico de um KPI ─────────────────────────────────────────────────── */
-.v2-bi-kpi {
-  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; min-width: 0;
-  color: var(--v2-ink);
-}
-.v2-bi-kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.v2-bi-kpi-l { font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
-.v2-bi-kpi-ic { flex: none; color: var(--v2-ink2); }
-.v2-bi-kpi-n { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.v2-bi-kpi-n > b { font: 700 30px/1 var(--v2-font-num); color: var(--v2-ink); }
-.v2-bi-kpi-n > span { font-size: 13px; color: var(--v2-ink2); }
-.v2-bi-kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font: 600 15px var(--v2-font-num); }
-.v2-bi-kpi-foot .v2-dot { margin: 0; }
 
 /* ── O navegador de período ‹ título › ───────────────────────────────────── */
 .v2-bi-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
