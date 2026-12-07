@@ -1,0 +1,264 @@
+/* As secções do Perfil que eram v1 por dentro, passadas a v2 (lote 2, 2026-12-07): os teus dados,
+   apagar a conta (e a faixa do pedido), as tabelas e o consentimento, «Onde estás», o detalhe de um
+   badge, «O que há para ganhar» e o armário das sapatilhas. Só tokens (v2.css), raio 8, secções
+   planas (um painel, nunca um cartão dentro de outro), sem gradiente, vidro, brilho nem sombra, sem
+   maiúsculas forçadas. Números em Barlow Condensed (.v2-num). Segue o estilo de v2-perfil.css. */
+
+/* ── Um ecrã inteiro (tabelas, consentimento, «Onde estás», detalhe do badge) ─────────────────── */
+.v2-pfs-screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  background: var(--v2-bg); color: var(--v2-ink); font-family: var(--v2-font);
+}
+.v2-pfs-top {
+  flex-shrink: 0; display: flex; align-items: center; gap: 4px;
+  min-height: 56px; padding: 6px 14px; border-bottom: 1px solid var(--v2-rule);
+}
+.v2-pfs-back {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  width: 44px; height: 44px; margin-left: -8px; display: grid; place-items: center;
+  border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-pfs-back:hover { color: var(--v2-ink); }
+.v2-pfs-title {
+  margin: 0; min-width: 0; flex: 1;
+  font: 700 22px/1.1 var(--v2-font-num); color: var(--v2-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.v2-pfs-body {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.v2-pfs-body > * { flex-shrink: 0; }
+
+/* ── A secção: um painel plano, com título em texto simples ─────────────────────────────────── */
+.v2-pfs-sec {
+  background: var(--v2-panel); border: 0; border-radius: var(--v2-radius);
+  padding: 14px 16px; color: var(--v2-ink);
+}
+.v2-pfs-h { margin: 0; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
+.v2-pfs-h.is-big { font: 700 20px/1.15 var(--v2-font-num); }
+.v2-pfs-p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pfs-p.is-ink { color: var(--v2-ink); }
+.v2-pfs-small { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pfs-center { text-align: center; }
+.v2-pfs-label { margin: 8px 2px 0; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+
+/* Uma lista simples dentro de uma secção: só o filete entre itens. */
+.v2-pfs-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.v2-pfs-list > li {
+  padding: 8px 0; border-top: 1px solid var(--v2-rule);
+  font-size: 14px; line-height: 1.4; color: var(--v2-ink);
+}
+.v2-pfs-list > li:first-child { border-top: 0; }
+
+/* ── Os botões ─────────────────────────────────────────────────────────────────────────────── */
+.v2-pfs-btn {
+  margin-top: 12px; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 14px; cursor: pointer;
+  background: transparent; color: var(--v2-ink);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14.5px var(--v2-font);
+}
+.v2-pfs-btn.is-primary { background: var(--v2-acc); color: var(--v2-acc-ink); border-color: var(--v2-acc); }
+.v2-pfs-btn.is-danger { color: var(--danger); border-color: var(--tint-danger-bd); }
+.v2-pfs-btn.is-danger:hover { background: var(--tint-danger-bg); }
+.v2-pfs-btn:disabled { opacity: .6; cursor: default; }
+.v2-pfs-btn:focus-visible,
+.v2-pfs-row:focus-visible,
+.v2-pfs-opt:focus-visible,
+.v2-pfs-pick-b:focus-visible,
+.v2-pfs-act:focus-visible,
+.v2-pfs-add:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Uma linha que leva a outro sítio: o texto e a seta, sem caixa. */
+.v2-pfs-row {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px; text-align: left; cursor: pointer;
+  background: var(--v2-panel); color: var(--v2-ink); border: 0; border-radius: var(--v2-radius);
+  font: 600 15px var(--v2-font);
+}
+.v2-pfs-row.is-inline { padding: 10px 0; background: transparent; border-top: 1px solid var(--v2-rule); border-radius: 0; margin-top: 10px; }
+.v2-pfs-row-s { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--v2-ink2); }
+.v2-pfs-row svg { flex-shrink: 0; color: var(--v2-ink2); }
+
+/* Uma opção de uma persiana (escalão, modalidade, janela): filete por cima, a escolhida com ✓. */
+.v2-pfs-opt {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 2px; text-align: left; cursor: pointer;
+  background: transparent; color: var(--v2-ink); border: 0; border-top: 1px solid var(--v2-rule); border-radius: 0;
+  font: 500 15px var(--v2-font);
+}
+.v2-pfs-opt:first-child { border-top: 0; }
+.v2-pfs-opt.is-on { font-weight: 700; }
+.v2-pfs-opt svg { color: var(--v2-ink); flex-shrink: 0; }
+
+/* ── Um aviso: o painel com um filete de cor à esquerda (sem caixa tingida dentro de caixa) ──── */
+.v2-pfs-aviso {
+  background: var(--v2-panel); border-radius: var(--v2-radius);
+  border-left: 3px solid var(--warn); padding: 12px 14px 12px 13px;
+}
+.v2-pfs-aviso.is-ok { border-left-color: var(--ok); }
+.v2-pfs-aviso.is-danger { border-left-color: var(--danger); }
+.v2-pfs-aviso .v2-pfs-h { display: flex; align-items: center; gap: 8px; }
+.v2-pfs-aviso .v2-pfs-h svg { color: var(--warn); flex-shrink: 0; }
+
+/* ── Os teus dados e apagar a conta ────────────────────────────────────────────────────────── */
+/* A faixa do pedido de eliminação, no topo de todo o lado (Layout/AccountDeletionBanner.jsx). */
+.v2-pfs-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 16px; font-family: var(--v2-font);
+  background: color-mix(in srgb, var(--danger) 14%, var(--v2-bg));
+  border-top: 1px solid var(--tint-danger-bd); border-bottom: 1px solid var(--tint-danger-bd);
+}
+.v2-pfs-banner-t { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--v2-ink); }
+.v2-pfs-banner .v2-pfs-btn { margin: 0; width: auto; flex-shrink: 0; padding: 8px 12px; font-size: 14px; border-color: var(--tint-danger-bd); }
+
+/* ── Consentimento das tabelas: os dois interruptores ──────────────────────────────────────── */
+.v2-pfs-switch {
+  display: flex; align-items: flex-start; gap: 12px; min-height: 44px;
+  padding: 12px 0; border-top: 1px solid var(--v2-rule); cursor: pointer;
+}
+.v2-pfs-switch:first-of-type { border-top: 0; padding-top: 4px; }
+.v2-pfs-switch.is-off { cursor: default; }
+.v2-pfs-switch input { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--ok); }
+.v2-pfs-switch-t { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--v2-ink); }
+.v2-pfs-switch.is-off .v2-pfs-switch-t { color: var(--v2-ink2); }
+.v2-pfs-switch-d { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pfs-switch-m { display: block; margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--v2-ink); }
+
+/* ── As tabelas com nomes ──────────────────────────────────────────────────────────────────── */
+.v2-pfs-rank { list-style: none; margin: 10px 0 0; padding: 0; }
+.v2-pfs-rank > li {
+  display: flex; align-items: center; gap: 10px; min-height: 48px;
+  padding: 6px 0; border-top: 1px solid var(--v2-rule);
+}
+.v2-pfs-rank > li:first-child { border-top: 0; }
+.v2-pfs-rank > li.is-me { border-left: 3px solid var(--ok); padding-left: 10px; }
+.v2-pfs-rank-pos { width: 26px; flex-shrink: 0; text-align: center; font: 700 18px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-pfs-rank-n { min-width: 0; flex: 1; }
+.v2-pfs-rank-n b { display: block; font-size: 14.5px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pfs-rank-n span { display: block; font-size: 13px; color: var(--v2-ink2); }
+.v2-pfs-rank-v { flex-shrink: 0; font: 700 18px var(--v2-font-num); color: var(--v2-ink); }
+.v2-pfs-rank > li.is-me .v2-pfs-rank-v { color: var(--ok); }
+
+/* ── Onde estás ────────────────────────────────────────────────────────────────────────────── */
+.v2-pfs-big { margin-top: 4px; font: 800 64px/.95 var(--v2-font-num); color: var(--ok); }
+.v2-pfs-curve { display: block; margin-top: 12px; }
+.v2-pfs-curve-area { fill: var(--ok); fill-opacity: .14; }
+.v2-pfs-curve-line { fill: none; stroke: var(--ok); stroke-opacity: .6; stroke-width: 1.5; stroke-linejoin: round; }
+.v2-pfs-curve-base { stroke: var(--v2-rule); stroke-width: 1; }
+.v2-pfs-curve-mark { stroke: var(--ok); stroke-width: 2; }
+.v2-pfs-curve-dot { fill: var(--ok); }
+.v2-pfs-curve-tu { fill: var(--ok); font: 700 13px var(--v2-font); }
+/* Os três seletores (escalão, modalidade, janela): um painel, três colunas separadas por filetes. */
+.v2-pfs-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+.v2-pfs-pick-b {
+  min-width: 0; min-height: 56px; padding: 10px 12px; text-align: left; cursor: pointer;
+  background: transparent; color: var(--v2-ink); border: 0; border-left: 1px solid var(--v2-rule); border-radius: 0;
+  font-family: var(--v2-font);
+}
+.v2-pfs-pick-b:first-child { border-left: 0; }
+.v2-pfs-pick-b span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pfs-pick-l { font-size: 13px; color: var(--v2-ink2); }
+.v2-pfs-pick-v { margin-top: 2px; font-size: 14.5px; font-weight: 600; color: var(--v2-ink); }
+/* «Como se lê»: as três barras na mesma escala. */
+.v2-pfs-bars { display: grid; gap: 10px; margin-top: 12px; }
+.v2-pfs-bar-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--v2-ink2); }
+.v2-pfs-bar-h b { font: 700 18px var(--v2-font-num); color: var(--v2-ink); }
+.v2-pfs-bar { height: 8px; margin-top: 4px; border-radius: 4px; background: var(--v2-rule); overflow: hidden; }
+.v2-pfs-bar > i { display: block; height: 100%; border-radius: 4px; }
+.v2-pfs-link {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; min-height: 44px;
+  margin-top: 6px; padding: 10px 0; text-align: center; font-size: 14px; font-weight: 600;
+  color: var(--v2-ink); text-decoration: underline; text-underline-offset: 3px;
+}
+.v2-pfs-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ── O detalhe de um badge ─────────────────────────────────────────────────────────────────── */
+.v2-pfs-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 2px; }
+.v2-pfs-state { font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-state.is-empty { color: var(--v2-ink2); }
+.v2-pfs-levels { display: grid; gap: 0; margin-top: 8px; }
+.v2-pfs-level {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 6px 0; border-top: 1px solid var(--v2-rule); font-size: 14px; color: var(--v2-ink2);
+}
+.v2-pfs-level:first-child { border-top: 0; }
+.v2-pfs-level b { font-weight: 600; }
+.v2-pfs-level.is-won { color: var(--v2-ink); }
+.v2-pfs-level.is-won b::before { content: "✓ "; }
+.v2-pfs-level .v2-num { font-size: 17px; font-weight: 700; }
+/* As sessões: data em número grande à esquerda, título e o porquê à direita. */
+.v2-pfs-sess { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+  padding: 8px 0; border: 0; border-top: 1px solid var(--v2-rule); border-radius: 0;
+  background: transparent; color: var(--v2-ink); text-align: left; font-family: var(--v2-font);
+}
+.v2-pfs-sess:first-child { border-top: 0; }
+button.v2-pfs-sess { cursor: pointer; }
+button.v2-pfs-sess:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-pfs-sess-d { width: 40px; flex-shrink: 0; text-align: center; font: 800 22px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-pfs-sess-d small { display: block; margin-top: 2px; font: 600 12px var(--v2-font); color: var(--v2-ink2); }
+.v2-pfs-sess.is-muted .v2-pfs-sess-d { color: var(--v2-ink2); }
+.v2-pfs-sess-m { min-width: 0; flex: 1; }
+.v2-pfs-sess-m span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pfs-sess-t { font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-sess-s { margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-pfs-sess > svg { flex-shrink: 0; color: var(--v2-ink2); }
+/* «O que há para ganhar»: as regras de cada família, por baixo dos anéis, sem caixa. */
+.v2-pfs-rules { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--v2-rule); }
+.v2-pfs-rules p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pfs-rules b { font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-rules small { display: block; font-size: 13px; color: var(--v2-ink2); }
+
+/* ── O armário das sapatilhas ──────────────────────────────────────────────────────────────── */
+.v2-pfs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-pfs-add {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: var(--v2-radius); background: var(--v2-acc); color: var(--v2-acc-ink);
+}
+.v2-pfs-shoes { margin-top: 4px; }
+.v2-pfs-shoe { padding: 12px 0 4px; border-top: 1px solid var(--v2-rule); }
+.v2-pfs-shoe-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.v2-pfs-shoe-n { margin: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pfs-shoe-s { margin: 2px 0 0; font-size: 13px; color: var(--v2-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* O estado do desgaste: texto na cor do nível, com o ponto; sem pílula. */
+.v2-pfs-wear { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--v2-ink2); }
+.v2-pfs-wear i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.v2-pfs-shoe-km { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13.5px; color: var(--v2-ink2); }
+.v2-pfs-shoe-km b { font: 700 20px var(--v2-font-num); color: var(--v2-ink); }
+.v2-pfs-shoe-km .v2-num { font-size: 18px; font-weight: 700; }
+.v2-pfs-shoe-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: var(--v2-rule); overflow: hidden; }
+.v2-pfs-shoe-bar > i { display: block; height: 100%; border-radius: 3px; }
+.v2-pfs-shoe-warn { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink); }
+.v2-pfs-shoe-warn svg { flex-shrink: 0; margin-top: 2px; }
+.v2-pfs-shoe.is-retired .v2-pfs-shoe-n,
+.v2-pfs-shoe.is-retired .v2-pfs-shoe-km b { color: var(--v2-ink2); }
+.v2-pfs-acts { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
+.v2-pfs-act {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--v2-ink2);
+}
+.v2-pfs-act:hover { color: var(--v2-ink); }
+.v2-pfs-act.is-danger { color: var(--danger); }
+.v2-pfs-empty { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--v2-rule); font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+/* O formulário (no PremiumModal v2): os campos de sempre, o resto em tokens. */
+.v2-pfs-form { padding: 16px; display: grid; gap: 14px; color: var(--v2-ink); background: var(--v2-panel); }
+.v2-pfs-field { display: grid; gap: 6px; }
+.v2-pfs-field > label { font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-field-h { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pfs-life { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--v2-rule); }
+.v2-pfs-life-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-pfs-life-h label { font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-carol-note { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink); border-left: 3px solid var(--v2-carol); padding-left: 10px; }
+.v2-pfs-ask {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 4px;
+  font-size: 14px; font-weight: 600; color: var(--v2-carol);
+}
+.v2-pfs-ask:disabled { opacity: .5; cursor: default; }
+.v2-pfs-ask:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-pfs-form-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 4px; }
+.v2-pfs-form-acts .v2-pfs-btn { margin: 0; }

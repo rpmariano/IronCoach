@@ -2,9 +2,11 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { pendingDeletionDay, deletionDayLabel, cancelAccountDeletion } from '../../utils/accountDeletion';
+import '../../styles/v2-perfil-seccoes.css';
 
 /* O aviso fixo no topo, em todo o lado, enquanto o pedido para apagar a conta está de pé (decisão
-   do Rui, 2026-11-30): a data e «Cancelar e manter a conta». v1 e v2. Sem pedido, nada. */
+   do Rui, 2026-11-30): a data e «Cancelar e manter a conta». Sem pedido, nada. Design v2 (lote 2,
+   2026-12-07): a faixa lisa, num tom do vermelho sobre o fundo, a tinta do tema por cima. */
 export default function AccountDeletionBanner() {
   const profile = useAppStore((s) => s.profile);
   const toast = useToast();
@@ -46,17 +48,15 @@ export default function AccountDeletionBanner() {
       ref={ref}
       role="status"
       data-testid="account-deletion-banner"
-      className="flex items-center justify-between gap-3 px-4 py-2"
-      style={{ background: 'var(--tint-danger-bg)', borderTop: '1px solid var(--tint-danger-bd)', borderBottom: '1px solid var(--tint-danger-bd)' }}
+      className="v2-pfs-banner"
     >
-      <p className="m-0 text-[13px] font-semibold" style={{ color: 'var(--text-1)' }}>A tua conta vai ser apagada a {deletionDayLabel(day)}.</p>
+      <p className="v2-pfs-banner-t">A tua conta vai ser apagada a {deletionDayLabel(day)}.</p>
       <button
         type="button"
         onClick={cancelar}
         disabled={busy}
         aria-busy={busy || undefined}
-        className="shrink-0 min-h-[44px] px-3 rounded-lg text-[13px] font-semibold disabled:opacity-60"
-        style={{ color: 'var(--text-1)', border: '1px solid var(--tint-danger-bd)', background: 'transparent' }}
+        className="v2-pfs-btn"
       >
         {busy ? 'A cancelar…' : 'Cancelar e manter a conta'}
       </button>

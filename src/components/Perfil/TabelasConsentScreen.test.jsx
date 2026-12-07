@@ -103,14 +103,18 @@ describe('TabelasConsentScreen', () => {
     expect(ecra).not.toHaveTextContent('efeito imediato');
   });
 
-  /* Bug #43 (2026-09-22): o cartão do interruptor tem minHeight explícito e
-     vive num flex em coluna com scroll — sem flexShrink 0 encolhia até 44px
-     e o texto passava por cima do cartão seguinte ("ecrã partido no final"). */
-  it('os cartões dos interruptores não encolhem', () => {
+  /* Bug #43 (2026-09-22): um cartão de interruptor solto no flex em coluna com
+     scroll encolhia e o texto passava por cima do seguinte. No v2 (lote 2,
+     2026-12-07) os dois vivem na mesma secção plana, filho direto do corpo do
+     ecrã (.v2-pfs-body > * não encolhe), e não há cartões soltos. */
+  it('os dois interruptores vivem na mesma secção do corpo do ecrã', () => {
     useAppStore.setState({ profile: { id: 'u1', display_name: 'Rui Mariano' } });
     render(<TabelasConsentScreen onClose={() => {}} />);
-    expect(screen.getByTestId('tabelas-switch-stats-pool')).toHaveStyle({ flexShrink: '0' });
-    expect(screen.getByTestId('tabelas-switch-leaderboard')).toHaveStyle({ flexShrink: '0' });
+    const seccao = screen.getByTestId('tabelas-decisoes');
+    expect(seccao).toHaveClass('v2-pfs-sec');
+    expect(seccao.parentElement).toHaveClass('v2-pfs-body');
+    expect(seccao).toContainElement(screen.getByTestId('tabelas-switch-stats-pool'));
+    expect(seccao).toContainElement(screen.getByTestId('tabelas-switch-leaderboard'));
   });
 
   /* Revisão pré-deploy do bug #43: o grupo da média é escalão (idade e

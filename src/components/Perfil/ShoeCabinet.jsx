@@ -1,29 +1,29 @@
 import React, { useState, useMemo, useImperativeHandle, forwardRef } from 'react';
-import { Footprints, Plus, Pencil, Trash2, Archive, RotateCcw, Sparkles, AlertTriangle } from 'lucide-react';
+import { Footprints, Plus, Pencil, Trash2, Archive, RotateCcw, Sparkles, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import PremiumModal from '../shared/PremiumModal';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
-import Button from '../shared/Button';
 import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
 } from '../../utils/shoes';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { FieldInput, FieldSelect } from '../shared/registration/Field';
+import '../../styles/v2-perfil-seccoes.css';
 
-// Tom de cada nível de desgaste. 'ok' é deliberadamente discreto — a maior
+// A cor de cada nível de desgaste. 'ok' é deliberadamente discreto — a maior
 // parte dos pares está em bom estado e não precisa de chamar a atenção.
-/* Ponto 3 do redesenho: 'atencao' era âmbar e 'substituir' laranja — duas
-   cores só para dizer a mesma coisa (aviso), e uma delas era a da prova.
-   Passam as duas ao coral --warn e distinguem-se pela força da tinta;
-   'excedida' é o vermelho do erro, 'ok' o verde do dentro-do-alvo. */
-const LEVEL_STYLES = {
-  sem_estimativa: { bar: 'var(--text-muted)', color: 'var(--text-4)', chipBg: 'rgba(255,255,255,.05)', chipBd: 'rgba(255,255,255,.10)' },
-  ok:             { bar: 'var(--ok)',     color: 'var(--ok)',     chipBg: 'var(--tint-ok-bg)',     chipBd: 'var(--tint-ok-bd)' },
-  atencao:        { bar: 'var(--warn)',   color: 'var(--warn)',   chipBg: 'var(--tint-warn-bg)',   chipBd: 'var(--tint-warn-bd)' },
-  substituir:     { bar: 'var(--warn)',   color: 'var(--warn)',   chipBg: 'rgba(251,124,77,.22)',  chipBd: 'rgba(251,124,77,.55)' },
-  excedida:       { bar: 'var(--danger)', color: 'var(--danger)', chipBg: 'var(--tint-danger-bg)', chipBd: 'var(--tint-danger-bd)' },
+/* Ponto 3 do redesenho: 'atencao' e 'substituir' são os dois o coral --warn
+   (aviso; o âmbar é da prova); 'excedida' é o vermelho do erro, 'ok' o verde do
+   dentro-do-alvo. Design v2 (lote 2, 2026-12-07): sem pílula tingida; o nível
+   diz-se em texto na cor, com o ponto, e a barra na mesma cor. */
+const LEVEL_COLOR = {
+  sem_estimativa: 'var(--v2-ink2)',
+  ok: 'var(--ok)',
+  atencao: 'var(--warn)',
+  substituir: 'var(--warn)',
+  excedida: 'var(--danger)',
 };
 
 const MONTHS = [
@@ -55,7 +55,10 @@ function startedOnLabel(iso) {
 
 /* forwardRef: o "Adicionar sapatilhas" do separador Equipamento vive agora na
    ActionBar fixa do Perfil (ponto 2 do handoff) e precisa de abrir o mesmo
-   formulário que o botão "Adicionar" do cabeçalho deste cartão. */
+   formulário que o botão "Adicionar" do cabeçalho deste cartão.
+   Design v2 (lote 2, 2026-12-07): uma secção plana; cada par é uma linha com
+   filete (sem cartão dentro do cartão), os km em Barlow Condensed, as ações em
+   texto, e o formulário com os botões do v2. */
 const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const { shoes, runs, profile, addShoe, updateShoe, deleteShoe } = useAppStore();
   const { showToast } = useToast();
@@ -222,24 +225,15 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   };
 
   return (
-    <div className="module-card-contrast">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <Footprints size={16} className="text-[var(--mod-corrida)]" />
-          <h3 className="text-sm font-semibold">Armário de Sapatilhas</h3>
-        </div>
-        <button
-          type="button"
-          aria-label="Adicionar sapatilhas"
-          onClick={openNew}
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 active:scale-95 transition"
-          style={{ background: 'var(--mod-corrida)', color: 'var(--run-ink)' }}
-        >
-          <Plus size={20} />
+    <section className="v2-pfs-sec" aria-labelledby="armario-sapatilhas-t">
+      <div className="v2-pfs-head">
+        <h3 id="armario-sapatilhas-t" className="v2-pfs-h">Armário de sapatilhas</h3>
+        <button type="button" aria-label="Adicionar sapatilhas" onClick={openNew} className="v2-pfs-add">
+          <Plus size={20} aria-hidden="true" />
         </button>
       </div>
 
-      <p className="text-[11px] text-[var(--text-3)] mb-3 leading-relaxed">
+      <p className="v2-pfs-p" style={{ marginTop: 4 }}>
         Os km de cada par somam-se sozinhos a partir das corridas em que o
         escolheres. A vida útil mostrada já está ajustada ao teu peso
         {/* Vírgula decimal, como o resto da app (design-system: "72,4 kg"). */}
@@ -248,34 +242,31 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       </p>
 
       {active.length === 0 && retired.length === 0 && (
-        <div className="rounded-2xl border border-[var(--border-glass)] bg-[var(--surface-glass)] p-6 text-center">
-          <Footprints size={24} className="mx-auto mb-2 text-[var(--text-3)]" />
-          <p className="text-[11px] text-[var(--text-3)]">
-            Ainda não tens sapatilhas no armário. Adiciona um par para
-            começares a contar os km.
-          </p>
+        <p className="v2-pfs-empty">
+          Ainda não tens sapatilhas no armário. Adiciona um par para
+          começares a contar os km.
+        </p>
+      )}
+
+      {active.length > 0 && (
+        <div className="v2-pfs-shoes" style={{ marginTop: 10 }}>
+          {active.map(({ shoe, wear }) => (
+            <ShoeRow
+              key={shoe.id}
+              shoe={shoe}
+              wear={wear}
+              onEdit={() => openEdit(shoe)}
+              onToggleRetired={() => handleToggleRetired(shoe)}
+              onDelete={() => setDeleteTarget(shoe)}
+            />
+          ))}
         </div>
       )}
 
-      <div className="space-y-2.5">
-        {active.map(({ shoe, wear }) => (
-          <ShoeRow
-            key={shoe.id}
-            shoe={shoe}
-            wear={wear}
-            onEdit={() => openEdit(shoe)}
-            onToggleRetired={() => handleToggleRetired(shoe)}
-            onDelete={() => setDeleteTarget(shoe)}
-          />
-        ))}
-      </div>
-
       {retired.length > 0 && (
-        <div className="mt-4">
-          <p className="text-[11px] uppercase font-bold tracking-wide text-[var(--text-3)] mb-2">
-            Aposentadas
-          </p>
-          <div className="space-y-2.5 opacity-60">
+        <div style={{ marginTop: 14 }}>
+          <h4 className="v2-pfs-label" style={{ margin: '0 0 2px' }}>Aposentadas</h4>
+          <div className="v2-pfs-shoes">
             {retired.map(({ shoe, wear }) => (
               <ShoeRow
                 key={shoe.id}
@@ -301,7 +292,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         variant="dialog"
         maxWidth="max-w-lg"
       >
-        <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]">
+        <div className="v2-pfs-form">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Marca" htmlFor="shoe-marca">
               <FieldInput
@@ -357,24 +348,13 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             />
           </Field>
 
-          <div className="space-y-1.5 pt-1 border-t border-[var(--border-glass)]">
-            <div className="flex items-center justify-between pt-3">
-              <label htmlFor="shoe-vida-util" className="text-xs font-semibold text-[var(--text-3)]">
-                Vida útil (km)
-              </label>
-              <button
-                onClick={handleAskCarol}
-                disabled={askingCarol || saving}
-                className="flex items-center gap-1.5 min-h-[44px] text-[11px] font-bold px-2.5 py-1.5 rounded-lg border transition disabled:opacity-50"
-                style={{
-                  background: 'color-mix(in srgb, var(--mod-coach-to) 15%, transparent)',
-                  borderColor: 'color-mix(in srgb, var(--mod-coach-to) 40%, transparent)',
-                  color: 'var(--mod-coach-to)',
-                }}
-              >
+          <div className="v2-pfs-life">
+            <div className="v2-pfs-life-h">
+              <label htmlFor="shoe-vida-util">Vida útil (km)</label>
+              <button type="button" onClick={handleAskCarol} disabled={askingCarol || saving} className="v2-pfs-ask">
                 {askingCarol
-                  ? <><div className="w-3 h-3 border-2 border-[var(--border-glass-strong)] border-t-current rounded-full animate-spin" /> A perguntar...</>
-                  : <><Sparkles size={12} /> Perguntar à Carol</>}
+                  ? <><Loader2 size={16} className="animate-spin" aria-hidden="true" /> A perguntar…</>
+                  : <><Sparkles size={16} aria-hidden="true" /> Perguntar à Carol</>}
               </button>
             </div>
             <FieldInput
@@ -384,32 +364,29 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
               onChange={e => setForm(f => ({ ...f, lifespan_km: e.target.value, lifespan_source: 'manual' }))}
               placeholder="Ex.: 700"
             />
-            <p className="text-[11px] text-[var(--text-3)] leading-relaxed">
+            <p className="v2-pfs-field-h">
               Valor de referência para um corredor de {REFERENCE_WEIGHT_KG} kg. A app
               ajusta-o ao teu peso. A Carol consegue estimá-lo a partir da marca e
               modelo; se não conhecer o par, escreve-o à mão.
             </p>
             {form.lifespan_notes && (
-              <p className="text-[11px] italic mt-1 leading-relaxed" style={{ color: 'var(--mod-coach-to)' }}>
-                {form.lifespan_notes}
-              </p>
+              <p className="v2-pfs-carol-note">{form.lifespan_notes}</p>
             )}
           </div>
 
-          <div className="flex gap-2 pt-2">
-            <Button variant="light" onClick={closeForm} disabled={saving} className="flex-1">
+          <div className="v2-pfs-form-acts">
+            <button type="button" onClick={closeForm} disabled={saving} className="v2-pfs-btn">
               Cancelar
-            </Button>
-            <Button
-              variant="module"
-              moduleColor="var(--mod-corrida)"
+            </button>
+            <button
+              type="button"
               onClick={handleSave}
               disabled={saving || askingCarol}
-              isLoading={saving}
-              className="flex-1"
+              aria-busy={saving || undefined}
+              className="v2-pfs-btn is-primary"
             >
               {saving ? 'A guardar…' : 'Guardar'}
-            </Button>
+            </button>
           </div>
         </div>
       </PremiumModal>
@@ -419,14 +396,15 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         isDeleting={deleting}
-        title="Remover sapatilhas"
+        title="Apagar estas sapatilhas?"
+        confirmLabel="Apagar o par"
         message={
           deleteTarget
-            ? `Remover "${shoeLabel(deleteTarget)}" do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
+            ? `Apagar "${shoeLabel(deleteTarget)}" do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
             : ''
         }
       />
-    </div>
+    </section>
   );
 });
 
@@ -438,63 +416,54 @@ export default ShoeCabinet;
    (auditoria a11y). Quem usa passa o mesmo id ao controlo em children. */
 function Field({ label, hint, htmlFor, children }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-xs font-semibold text-[var(--text-3)]" htmlFor={htmlFor}>{label}</label>
+    <div className="v2-pfs-field">
+      <label htmlFor={htmlFor}>{label}</label>
       {children}
-      {hint && <p className="text-[11px] text-[var(--text-3)]">{hint}</p>}
+      {hint && <p className="v2-pfs-field-h">{hint}</p>}
     </div>
   );
 }
 
 function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
-  const style = LEVEL_STYLES[wear.level] || LEVEL_STYLES.sem_estimativa;
+  const color = LEVEL_COLOR[wear.level] || LEVEL_COLOR.sem_estimativa;
   const retired = shoe.status === 'aposentada';
   // A barra é o desgaste real, mas visualmente trava nos 100% — passar disso
   // transbordava o contentor e deixava de se ler como proporção.
   const barPct = wear.pct == null ? 0 : Math.min(100, wear.pct);
+  const sub = [startedOnLabel(shoe.started_on), shoe.shoe_category].filter(Boolean).join(' · ');
 
   return (
-    <div className="rounded-2xl border border-[var(--border-glass)] bg-[var(--surface-glass)] p-3.5 space-y-2.5">
-      <div className="flex items-start justify-between gap-2">
+    <div className={`v2-pfs-shoe${retired ? ' is-retired' : ''}`}>
+      <div className="v2-pfs-shoe-top">
         <div className="min-w-0">
-          <p className="text-[13px] font-bold text-[var(--text-1)] truncate">{shoeLabel(shoe)}</p>
-          <p className="text-[11px] text-[var(--text-3)] truncate">
-            {[startedOnLabel(shoe.started_on), shoe.shoe_category].filter(Boolean).join(' · ') || '—'}
-          </p>
+          <p className="v2-pfs-shoe-n">{shoeLabel(shoe)}</p>
+          {sub && <p className="v2-pfs-shoe-s">{sub}</p>}
         </div>
-        {/* Mesmo aposentado, o chip mostra o desgaste com que o par ficou —
-            que estão aposentados já se percebe pelo cabeçalho da secção e
-            pela opacidade; repetir isso aqui não acrescentava nada. */}
-        <span
-          className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded border"
-          style={{ background: style.chipBg, borderColor: style.chipBd, color: style.color }}
-        >
-          {WEAR_LEVEL_LABELS[wear.level]}
+        {/* Mesmo aposentado, mostra o desgaste com que o par ficou — que
+            estão aposentados já se percebe pelo título da lista. */}
+        <span className="v2-pfs-wear" style={{ color }}>
+          <i aria-hidden="true" />{WEAR_LEVEL_LABELS[wear.level]}
         </span>
       </div>
 
       {wear.level === 'sem_estimativa' ? (
-        <p className="text-[11px] text-[var(--text-3)]">
-          <span className="font-bold text-[var(--text-2)]">{wear.km} km</span> acumulados ·
-          <span className="text-[var(--text-3)]"> sem vida útil definida</span>
+        <p className="v2-pfs-shoe-km" style={{ justifyContent: 'flex-start' }}>
+          <span><b className="v2-num">{wear.km}</b> km acumulados, sem vida útil definida</span>
         </p>
       ) : (
         <>
-          <div className="flex items-baseline justify-between text-[11px]">
-            <span className="text-[var(--text-3)]">
-              <span className="font-bold text-[var(--text-1)]">{wear.km}</span> / {wear.lifespanKm} km
+          <div className="v2-pfs-shoe-km">
+            <span>
+              <b className="v2-num">{wear.km}</b> / {wear.lifespanKm} km
             </span>
-            <span className="font-bold" style={{ color: style.color }}>{wear.pct}%</span>
+            <span className="v2-num" style={{ color }}>{wear.pct}%</span>
           </div>
-          <div className="h-1.5 rounded-full bg-[var(--surface-strong)] overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all"
-              style={{ width: `${barPct}%`, background: style.bar }}
-            />
+          <div className="v2-pfs-shoe-bar">
+            <i style={{ width: `${barPct}%`, background: color }} />
           </div>
           {!retired && (wear.level === 'substituir' || wear.level === 'excedida') && (
-            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed" style={{ color: style.color }}>
-              <AlertTriangle size={12} className="shrink-0 mt-px" />
+            <p className="v2-pfs-shoe-warn">
+              <AlertTriangle size={14} aria-hidden="true" style={{ color }} />
               {wear.level === 'excedida'
                 ? `Já passaste a vida útil estimada em ${Math.abs(wear.remainingKm)} km. Correr com a entressola gasta aumenta o risco de lesão. Está na hora de trocar.`
                 : `Faltam cerca de ${wear.remainingKm} km para o fim da vida útil. Começa a pensar no par seguinte.`}
@@ -503,14 +472,14 @@ function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
         </>
       )}
 
-      <div className="flex gap-1.5 pt-0.5">
+      <div className="v2-pfs-acts">
         <RowAction icon={Pencil} label="Editar" onClick={onEdit} />
         <RowAction
           icon={retired ? RotateCcw : Archive}
           label={retired ? 'Reativar' : 'Aposentar'}
           onClick={onToggleRetired}
         />
-        <RowAction icon={Trash2} label="Remover" onClick={onDelete} danger />
+        <RowAction icon={Trash2} label="Apagar" onClick={onDelete} danger />
       </div>
     </div>
   );
@@ -518,15 +487,8 @@ function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
 
 function RowAction({ icon: Icon, label, onClick, danger }) {
   return (
-    <button
-      onClick={onClick}
-      className={`flex-1 flex items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold py-1.5 rounded-lg border transition active:scale-95 ${
-        danger
-          ? 'border-[var(--tint-danger-bd)] text-[var(--danger)] hover:bg-[var(--tint-danger-bg)]'
-          : 'border-[var(--border-glass)] text-[var(--text-3)] hover:bg-[var(--surface-strong)]'
-      }`}
-    >
-      <Icon size={11} /> {label}
+    <button type="button" onClick={onClick} className={`v2-pfs-act${danger ? ' is-danger' : ''}`}>
+      <Icon size={16} aria-hidden="true" /> {label}
     </button>
   );
 }

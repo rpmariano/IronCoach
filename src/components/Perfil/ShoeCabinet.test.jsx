@@ -201,15 +201,16 @@ describe('ShoeCabinet', () => {
     expect(deleteShoe).not.toHaveBeenCalled();
   });
 
-  it('pede confirmação antes de remover, explicando que as corridas ficam', async () => {
+  it('pede confirmação antes de apagar, explicando que as corridas ficam', async () => {
     renderCabinet();
-    fireEvent.click(screen.getByRole('button', { name: /Remover/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
 
     const dialog = await screen.findByText(/As corridas que fizeste com elas mantêm-se/);
     expect(dialog).toBeInTheDocument();
     expect(deleteShoe).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    // O botão diz o que apaga (v2, lote 2).
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar o par' }));
     await waitFor(() => expect(deleteShoe).toHaveBeenCalledWith('shoe-1'));
   });
 });
