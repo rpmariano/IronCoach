@@ -1,0 +1,255 @@
+/* O Troféu no Design v2 (lote 3, 2026-12-07): o cartão em Provas, o bloco na lista, o bloco no hub,
+   o ecrã do Troféu e a inscrição, a folha da jornada, o «És tu?», a classificação, os diálogos e os
+   avisos no Perfil. Só tokens (v2.css), raio 8, secções planas (um painel, filetes entre linhas,
+   nunca um cartão dentro de outro), sem gradiente, vidro, brilho nem sombra, sem maiúsculas.
+   O acento é o da prova: --race, com --race-ink por cima. Segue o estilo de CupNextLine
+   (v2-inicio-pecas.css, .v2-inp-cup-*). Os ecrãs inteiros usam .v2-pfs-screen (v2-perfil-seccoes.css). */
+
+/* ── Peças pequenas (CupBits) ──────────────────────────────────────────────────────────────── */
+.v2-cup-status { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.v2-cup-status-i { flex-shrink: 0; font-weight: 700; }
+.v2-cup-status-t { min-width: 0; }
+.v2-cup-status-l { font-weight: 600; }
+.v2-cup-status-d { color: var(--v2-ink2); }
+.v2-cup-prev { display: inline-flex; align-items: center; gap: 4px; font-family: var(--v2-font-num); font-variant-numeric: tabular-nums; }
+.v2-cup-prev svg { flex-shrink: 0; }
+/* O «J3»: texto no tom da prova, em Barlow; sem pílula. */
+.v2-cup-chip { display: inline-flex; align-items: center; flex-shrink: 0; font: 700 16px/1 var(--v2-font-num); color: var(--race); }
+
+/* ── Texto ─────────────────────────────────────────────────────────────────────────────────── */
+.v2-cup-p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-cup-p.is-ink { color: var(--v2-ink); }
+.v2-cup-p b { color: var(--v2-ink); font-weight: 600; }
+.v2-cup-note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-cup-strong { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--v2-ink); }
+.v2-cup-warn { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--warn); }
+.v2-cup-ok { font-size: 14px; font-weight: 600; color: var(--ok); }
+.v2-cup-label { margin: 8px 2px 0; font: 600 13.5px var(--v2-font); color: var(--v2-ink2); }
+.v2-cup-label:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-k { font-size: 13.5px; font-weight: 600; color: var(--race); }
+
+/* ── A secção: um painel plano ────────────────────────────────────────────────────────────── */
+.v2-cup-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-cup-sec.is-list { padding-top: 2px; padding-bottom: 2px; }
+.v2-cup-stack { display: flex; flex-direction: column; gap: 8px; }
+.v2-cup-stack.is-tight { gap: 4px; }
+.v2-cup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.v2-cup-row.is-between { justify-content: space-between; flex-wrap: nowrap; }
+/* Os grupos de uma folha ou de um bloco: o filete separa-os, sem caixas. */
+.v2-cup-grp + .v2-cup-grp { padding-top: 12px; border-top: 1px solid var(--v2-rule); }
+
+/* ── Os botões ─────────────────────────────────────────────────────────────────────────────── */
+.v2-cup-btn {
+  box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--race); border-radius: var(--v2-radius);
+  background: var(--race); color: var(--race-ink);
+  font: 700 14.5px/1.25 var(--v2-font); text-align: center; text-decoration: none;
+}
+.v2-cup-btn.is-wide { width: 100%; }
+.v2-cup-btn.is-grow { flex: 1; min-width: 0; }
+.v2-cup-btn.is-quiet { background: transparent; color: var(--v2-ink); border-color: var(--v2-rule); font-weight: 600; }
+.v2-cup-btn.is-quiet:hover { background: var(--surface-glass-hover); }
+.v2-cup-btn.is-danger { background: var(--danger); color: var(--danger-ink); border-color: var(--danger); }
+.v2-cup-btn.is-danger-quiet { background: transparent; color: var(--danger); border-color: var(--tint-danger-bd); font-weight: 600; }
+.v2-cup-btn.is-danger-quiet:hover { background: var(--tint-danger-bg); }
+.v2-cup-btn:disabled { opacity: .6; cursor: default; }
+.v2-cup-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Uma ação em texto (Gerir inscrição, Ver o calendário, os links oficiais). */
+.v2-cup-act {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 2px;
+  font: 600 14px var(--v2-font); color: var(--v2-ink2); white-space: nowrap;
+}
+.v2-cup-act:hover { color: var(--v2-ink); }
+.v2-cup-act.is-race { color: var(--race); }
+.v2-cup-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+
+/* ── As escolhas (Vou / Não vou, o papel, o clube) ─────────────────────────────────────────── */
+.v2-cup-seg { display: flex; gap: 6px; }
+.v2-cup-seg.is-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v2-cup-opt {
+  box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+  border: 1px solid var(--border-control); border-radius: var(--v2-radius);
+  font: 600 14px var(--v2-font); color: var(--v2-ink2);
+}
+.v2-cup-seg.is-grid .v2-cup-opt { justify-content: flex-start; }
+.v2-cup-opt.is-on { background: var(--tint-race-bg); border-color: var(--race); color: var(--v2-ink); }
+.v2-cup-opt input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; accent-color: var(--race); }
+.v2-cup-opt-i { font-weight: 700; }
+.v2-cup-opt:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* Uma escolha de uma lista (a inscrição, o Gerir inscrição): linhas com filete, sem caixas. */
+.v2-cup-choices { display: flex; flex-direction: column; }
+.v2-cup-choice {
+  display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 0; cursor: pointer;
+  border-top: 1px solid var(--v2-rule);
+}
+.v2-cup-choices > .v2-cup-choice:first-child { border-top: 0; }
+.v2-cup-choice input { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--race); }
+.v2-cup-choice-t { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--v2-ink); }
+.v2-cup-choice-d { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-cup-choice:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* Uma caixa de confirmação ou de «Ainda não sei». */
+.v2-cup-check { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--v2-ink); }
+.v2-cup-check input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--race); }
+
+/* O campo de texto. */
+.v2-cup-input {
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--border-control); border-radius: var(--v2-radius);
+  background: var(--input-bg); color: var(--v2-ink); font: 500 15px var(--v2-font);
+}
+.v2-cup-input::placeholder { color: var(--text-placeholder); }
+.v2-cup-input:disabled { opacity: .6; }
+.v2-cup-input:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 1px; }
+.v2-cup-field-l { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+
+/* Um aviso (CupAviso): o painel com um filete de cor à esquerda, sem caixa tingida. */
+.v2-cup-aviso { background: var(--v2-panel); border-radius: var(--v2-radius); border-left: 3px solid var(--warn); padding: 12px 14px 12px 13px; }
+.v2-cup-aviso.is-ok { border-left-color: var(--ok); }
+.v2-cup-aviso.is-danger { border-left-color: var(--danger); }
+.v2-cup-aviso-t { margin: 0; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
+.v2-cup-aviso-p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* ── O cartão em Provas (CupDoorCard) ──────────────────────────────────────────────────────── */
+.v2-cup-door { margin-top: 12px; }
+.v2-cup-door-head { display: flex; align-items: flex-start; gap: 10px; }
+.v2-cup-door-head svg { flex-shrink: 0; color: var(--race); margin-top: 2px; }
+.v2-cup-door-t { margin: 0; font: 700 20px/1.15 var(--v2-font-num); color: var(--v2-ink); }
+.v2-cup-door-acts { display: flex; gap: 8px; margin-top: 12px; }
+button.v2-cup-door {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; margin-top: 12px; min-height: 44px;
+  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px; color: var(--v2-ink); font-family: var(--v2-font);
+}
+button.v2-cup-door:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
+.v2-cup-door-line { display: flex; align-items: center; gap: 10px; }
+.v2-cup-door-line > svg { flex-shrink: 0; }
+.v2-cup-door-line > .v2-cup-go { color: var(--v2-ink2); }
+.v2-cup-door-main { flex: 1; min-width: 0; }
+.v2-cup-door-next { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-door-next.is-none { color: var(--v2-ink2); font-weight: 500; white-space: normal; }
+.v2-cup-door-dec { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; }
+
+/* ── O bloco na lista de Provas (CupListBlock) ─────────────────────────────────────────────── */
+.v2-cup-lb { border-top: 1px solid var(--v2-rule); font-family: var(--v2-font); }
+.v2-rl-list > .v2-cup-lb:first-child { border-top: 0; }
+.v2-cup-lb-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 10px;
+}
+.v2-cup-lb-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-lb-head { min-height: 44px; }
+.v2-cup-lb-head > svg:first-child { flex-shrink: 0; color: var(--race); }
+.v2-cup-lb-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--race); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-lb-prog { flex-shrink: 0; font: 700 15px var(--v2-font-num); color: var(--v2-ink2); }
+.v2-cup-go { flex-shrink: 0; color: var(--v2-ink2); }
+.v2-cup-lb-row { min-height: 56px; padding: 6px 0; }
+.v2-cup-lb-txt { flex: 1; min-width: 0; }
+.v2-cup-lb-t { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.3; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-lb-m { display: block; margin-top: 2px; font-size: 13.5px; color: var(--v2-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-lb-m.is-warn { color: var(--warn); }
+.v2-cup-lb-st { flex-shrink: 0; font-size: 13.5px; }
+.v2-cup-lb-none { margin: 0; display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--v2-ink2); }
+.v2-cup-lb-more { min-height: 44px; gap: 4px; font-size: 14px; font-weight: 600; color: var(--v2-ink2); }
+.v2-cup-lb-more:hover { color: var(--v2-ink); }
+.v2-cup-lb-acts { display: flex; gap: 8px; padding: 0 0 10px 54px; }
+.v2-cup-lb-reg { border-top: 1px solid var(--v2-rule); }
+
+/* O azulejo da data (DateTile): o dia em Barlow, o mês em frase por baixo. */
+.v2-cup-tile {
+  box-sizing: border-box; flex-shrink: 0; width: 44px; height: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: var(--v2-radius); background: var(--v2-panel); border: 1px solid var(--v2-rule); color: var(--v2-ink);
+}
+.v2-cup-tile.is-muted { background: transparent; color: var(--v2-ink2); }
+.v2-cup-tile-d { font: 700 18px/1 var(--v2-font-num); font-variant-numeric: tabular-nums; }
+.v2-cup-tile-m { font: 600 12px/1 var(--v2-font); color: var(--v2-ink2); }
+.v2-cup-tile-chip { font: 700 16px/1 var(--v2-font-num); color: var(--race); }
+
+/* ── O bloco no hub da prova (CupRaceBlock) ────────────────────────────────────────────────── */
+.v2-cup-rb { margin: 12px 0; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 4px 16px 14px; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-cup-rb-crumb {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 8px; color: var(--race);
+}
+.v2-cup-rb-crumb:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-rb-crumb > svg:first-child { flex-shrink: 0; }
+.v2-cup-rb-crumb-t { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-rb-status { margin: 2px 0 0; font-size: 14px; }
+.v2-cup-rb > .v2-cup-grp { margin-top: 12px; }
+
+/* ── «És tu?» (CupMatchPrompt): o filete âmbar à esquerda, sem caixa tingida ──────────────── */
+.v2-cup-ask { border-left: 3px solid var(--race); padding: 2px 0 2px 12px; font-family: var(--v2-font); }
+/* Solto no ecrã do Troféu (`panel`): o painel, com o mesmo filete. */
+.v2-cup-ask.is-panel { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px 14px 13px; }
+.v2-cup-ask-t { margin: 0; font: 700 17px/1.2 var(--v2-font); color: var(--v2-ink); }
+.v2-cup-ask-l { margin: 4px 0 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--v2-ink); }
+.v2-cup-ask .v2-cup-note { margin-top: 4px; }
+.v2-cup-ask .v2-cup-row { margin-top: 10px; }
+
+/* ── O ecrã do Troféu e a inscrição ────────────────────────────────────────────────────────── */
+.v2-cup-top-txt { flex: 1; min-width: 0; }
+.v2-cup-top-txt .v2-pfs-title { display: block; }
+.v2-cup-top-txt .v2-pfs-title:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-step { display: block; font-size: 13px; font-weight: 600; color: var(--race); }
+.v2-cup-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.v2-cup-foot {
+  flex-shrink: 0; display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--v2-rule); background: var(--v2-bg);
+}
+.v2-cup-head-club { margin: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-cup-head-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.v2-cup-count-l { font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-cup-count-n { display: block; margin-top: 4px; font: 700 30px/1 var(--v2-font-num); color: var(--v2-ink); }
+.v2-cup-labelrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 0; }
+.v2-cup-labelrow .v2-cup-label { margin: 0; }
+
+/* As linhas do calendário e da lista por decidir: dentro de um painel, com filete entre elas. */
+.v2-cup-cal { border-top: 1px solid var(--v2-rule); }
+.v2-cup-sec.is-list > .v2-cup-cal:first-child { border-top: 0; }
+.v2-cup-cal-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 0;
+}
+.v2-cup-cal-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-cup-cal-i {
+  flex-shrink: 0; width: 28px; height: 28px; margin-top: 1px; box-sizing: border-box;
+  display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 50%;
+  font-size: 13px; font-weight: 700;
+}
+.v2-cup-cal-txt { flex: 1; min-width: 0; }
+.v2-cup-cal-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.v2-cup-cal-date { flex-shrink: 0; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-cup-cal-name { min-width: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-cal-name.is-off { color: var(--v2-ink2); }
+.v2-cup-cal-st { display: block; margin-top: 4px; font-size: 13.5px; }
+.v2-cup-cal-x { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--warn); }
+.v2-cup-cal-x.is-race { color: var(--race); }
+.v2-cup-cal-acts { display: flex; gap: 8px; padding: 0 0 12px 38px; }
+.v2-cup-cal .v2-cup-go { margin-top: 6px; }
+/* A lista por decidir: o nome, a data e as três opções. */
+.v2-cup-dec { padding: 12px 0; }
+.v2-cup-dec-t { display: block; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cup-dec-t.is-off { color: var(--v2-ink2); }
+.v2-cup-dec-m { display: block; margin-top: 2px; font-size: 13.5px; color: var(--v2-ink2); }
+.v2-cup-dec .v2-cup-seg { margin-top: 10px; }
+.v2-cup-dec .v2-cup-warn { margin-top: 6px; }
+
+/* ── Os avisos do Troféu no Perfil (CupNoticePrefs) ────────────────────────────────────────── */
+.v2-cup-np { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--v2-rule); font-family: var(--v2-font); }
+.v2-cup-np-h { margin: 0; display: flex; align-items: center; gap: 6px; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
+.v2-cup-np-h svg { flex-shrink: 0; color: var(--race); }
+.v2-cup-np-list { margin-top: 8px; }
+.v2-cup-np-t { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--v2-ink); }
+.v2-cup-np-d { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-cup-np input { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--race); }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-cup-btn, .v2-cup-opt { transition: none; }
+}

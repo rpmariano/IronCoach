@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../../store';
-import Button from '../shared/Button';
 import { Dialog } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { CupPrevisao, provaDoAtleta } from './CupBits';
@@ -8,6 +7,7 @@ import { CupLink } from './CupClassificacao';
 import { intentLabel, roleReasonLabel } from '../../utils/cupCalendar';
 import { cupRoundPrediction } from '../../utils/cupWeek';
 import { entryDeadlineNotice } from '@formulas/cup.ts';
+import '../../styles/v2-trofeu.css';
 
 /* O papel numa jornada e o prazo de inscrição (specs/trofeu.md §4.4, Fase 3)
    — o mesmo bloco na folha da jornada (ecrã do Troféu) e no hub da prova.
@@ -37,7 +37,10 @@ import { entryDeadlineNotice } from '@formulas/cup.ts';
      "o meu clube", data confirmada, nos próximos 7 dias.
 
    Os textos dizem "a jornada 3", nunca "a {nome}": o nome de uma prova não
-   diz o género ("a Légua", "o Corta-mato"). */
+   diz o género ("a Légua", "o Corta-mato").
+
+   Em v2 desde o lote 3 (2026-12-07): .v2-cup-* (v2-trofeu.css), plano (vive
+   dentro da folha e do bloco do hub, que já são o painel), os botões do v2. */
 
 const INTENTS = [
   { value: 'atacar', label: 'Atacar' },
@@ -153,65 +156,65 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
   const numeroPrevisto = previsao ? <>{' · '}<CupPrevisao label={previsao.label} /></> : null;
 
   return (
-    <div className="flex flex-col gap-2" data-testid="cup-plano">
+    <div className="v2-cup-stack" data-testid="cup-plano">
       {escolhido ? (
         <>
-          <p className="m-0 text-[13px]" data-testid="cup-plano-papel" style={{ color: 'var(--text-1)' }}>
-            O teu papel: <span className="font-extrabold">{intentLabel(escolhido)}</span>{numeroPrevisto}
+          <p className="v2-cup-p is-ink" data-testid="cup-plano-papel">
+            O teu papel: <b>{intentLabel(escolhido)}</b>{numeroPrevisto}
           </p>
           {proposto && proposto !== escolhido && (
-            <p className="m-0 text-[12px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+            <p className="v2-cup-note">
               Pelas contas era {intentLabel(proposto)}{razao ? ` (${razao})` : ''}. A escolha é tua.
             </p>
           )}
         </>
       ) : proposto ? (
         <>
-          <p className="m-0 text-[13px]" data-testid="cup-plano-papel" style={{ color: 'var(--text-1)' }}>
-            Pelas contas: <span className="font-extrabold">{intentLabel(proposto)}</span>{numeroPrevisto}
+          <p className="v2-cup-p is-ink" data-testid="cup-plano-papel">
+            Pelas contas: <b>{intentLabel(proposto)}</b>{numeroPrevisto}
           </p>
           {razao && (
-            <p className="m-0 text-[12px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>{razao}</p>
+            <p className="v2-cup-note">{razao}</p>
           )}
         </>
       ) : (
-        <p className="m-0 text-[12.5px]" data-testid="cup-plano-papel" style={{ color: 'var(--text-3)' }}>
+        <p className="v2-cup-p" data-testid="cup-plano-papel">
           Ainda sem papel proposto para esta {String(view.roundLabel || 'Jornada').toLowerCase()}.
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="v2-cup-row">
         {!escolhido && proposto && (
-          <Button
-            variant="module"
-            moduleColor="var(--race)"
-            size="sm"
+          <button
+            type="button"
+            className="v2-cup-btn"
             style={BOTAO}
             data-testid="cup-aceitar-papel"
-            isLoading={busy === 'papel' && !mudar}
+            disabled={busy === 'papel' && !mudar}
+            aria-busy={(busy === 'papel' && !mudar) || undefined}
             // "Saltar" é também "Não vou": aceitá-lo passa pela mesma
             // confirmação do "Mudar o papel" (revisão da Fase 3, aviso [a]).
             onClick={() => (proposto === 'saltar' ? pedirSaltar() : gravarPapel(proposto))}
           >
             Aceitar: {intentLabel(proposto)}
-          </Button>
+          </button>
         )}
-        <Button
+        <button
           ref={mudarRef}
-          variant="light"
-          size="sm"
+          type="button"
+          className="v2-cup-btn is-quiet"
           style={BOTAO}
           data-testid="cup-mudar-papel"
           aria-expanded={mudar}
           onClick={() => { setMudar((m) => !m); setEscolha(null); }}
         >
           {escolhido || proposto ? 'Mudar o papel' : 'Escolher o papel'}
-        </Button>
+        </button>
       </div>
 
       {mudar && (
-        <div className="flex flex-col gap-2">
-          <div ref={grupoRef} role="radiogroup" aria-label={`Papel na ${which}`} className="grid grid-cols-2 gap-1.5" data-testid="cup-papeis">
+        <div className="v2-cup-stack">
+          <div ref={grupoRef} role="radiogroup" aria-label={`Papel na ${which}`} className="v2-cup-seg is-grid" data-testid="cup-papeis">
             {INTENTS.map((opt) => {
               const id = `cup-papel-${round.id}-${opt.value}`;
               const checked = (escolha ?? efetivo) === opt.value;
@@ -220,12 +223,8 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
                   key={opt.value}
                   htmlFor={id}
                   data-testid={`cup-papel-${opt.value}`}
-                  className="flex items-center gap-1.5 cursor-pointer"
-                  style={{
-                    minHeight: 44, borderRadius: 12, padding: '0 10px',
-                    background: checked ? 'var(--tint-race-bg)' : 'rgba(255,255,255,.04)',
-                    border: `1px solid ${checked ? 'var(--tint-race-bd)' : 'var(--border-glass)'}`,
-                  }}
+                  className={`v2-cup-opt${checked ? ' is-on' : ''}`}
+                  style={{ minHeight: 44 }}
                 >
                   <input
                     id={id}
@@ -233,9 +232,8 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
                     name={`cup-papel-${round.id}`}
                     checked={checked}
                     onChange={() => setEscolha(opt.value)}
-                    style={{ width: 16, height: 16, accentColor: 'var(--race)', flexShrink: 0 }}
                   />
-                  <span className="text-[12px] font-extrabold" style={{ color: checked ? 'var(--text-1)' : 'var(--text-3)' }}>
+                  <span>
                     {opt.label}{opt.value === proposto ? ' (proposto)' : ''}
                   </span>
                 </label>
@@ -244,60 +242,63 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
           </div>
           {/* Só com uma escolha diferente da que está gravada. */}
           {escolha != null && escolha !== escolhido && (
-            <Button
-              variant="module"
-              moduleColor="var(--race)"
-              size="sm"
-              className="self-start"
-              style={BOTAO}
-              data-testid="cup-papel-guardar"
-              isLoading={busy === 'papel'}
-              onClick={guardarEscolha}
-            >
-              Guardar: {intentLabel(escolha)}
-            </Button>
+            <div className="v2-cup-row">
+              <button
+                type="button"
+                className="v2-cup-btn"
+                style={BOTAO}
+                data-testid="cup-papel-guardar"
+                disabled={busy === 'papel'}
+                aria-busy={busy === 'papel' || undefined}
+                onClick={guardarEscolha}
+              >
+                Guardar: {intentLabel(escolha)}
+              </button>
+            </div>
           )}
         </div>
       )}
 
       {notice && (
-        <div className="flex flex-col gap-1.5" data-testid="cup-prazo" style={{ marginTop: 4 }}>
-          <p className="m-0 text-[12.5px] font-bold" style={{ color: 'var(--warn)' }}>
+        <div className="v2-cup-stack is-tight" data-testid="cup-prazo" style={{ marginTop: 4 }}>
+          <p className="v2-cup-warn">
             A inscrição fecha {notice.whenLabel}.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="v2-cup-row">
             {view.edition?.entry_url && (
               <CupLink href={view.edition.entry_url} label="Inscrever-me" srLabel={`Inscrever-me na ${which}`} testId="cup-inscrever-link" />
             )}
-            <Button
-              variant="light"
-              size="sm"
+            <button
+              type="button"
+              className="v2-cup-btn is-quiet"
               style={BOTAO}
               data-testid="cup-ja-inscrevi"
-              isLoading={busy === 'inscricao'}
+              disabled={busy === 'inscricao'}
+              aria-busy={busy === 'inscricao' || undefined}
               onClick={() => marcarInscricao(true)}
             >
               Já me inscrevi
-            </Button>
+            </button>
           </div>
         </div>
       )}
       {!notice && jaInscrito && (
-        <div className="flex flex-wrap items-center gap-2" data-testid="cup-inscrito" style={{ marginTop: 4 }}>
-          <span className="text-[12.5px] font-bold" style={{ color: 'var(--ok)' }}>
+        <div className="v2-cup-row" data-testid="cup-inscrito" style={{ marginTop: 4 }}>
+          <span className="v2-cup-ok">
             <span aria-hidden="true">✓ </span>Já te inscreveste.
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
+            className="v2-cup-act"
             style={BOTAO}
             data-testid="cup-desfazer-inscricao"
             aria-label={`Desfazer: ainda não me inscrevi na ${which}`}
-            isLoading={busy === 'inscricao'}
+            disabled={busy === 'inscricao'}
+            aria-busy={busy === 'inscricao' || undefined}
             onClick={() => marcarInscricao(false)}
           >
             Desfazer
-          </Button>
+          </button>
         </div>
       )}
 
@@ -309,12 +310,12 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
           testId="cup-saltar-dialog"
           actions={(
             <>
-              <Button variant="danger" className="flex-1" isLoading={busy === 'saltar'} onClick={saltar} data-testid="cup-saltar-confirmar">Saltar</Button>
-              <Button variant="ghost" className="flex-1" disabled={busy === 'saltar'} onClick={() => setConfirmarSaltar(false)} data-testid="cup-saltar-cancelar">Cancelar</Button>
+              <button type="button" className="v2-cup-btn is-danger is-grow" disabled={busy === 'saltar'} aria-busy={busy === 'saltar' || undefined} onClick={saltar} data-testid="cup-saltar-confirmar">Saltar</button>
+              <button type="button" className="v2-cup-btn is-quiet is-grow" disabled={busy === 'saltar'} onClick={() => setConfirmarSaltar(false)} data-testid="cup-saltar-cancelar">Cancelar</button>
             </>
           )}
         >
-          <p className="m-0 text-[13px]" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>
+          <p className="v2-cup-p">
             {provaDoAtleta(round)
               ? `Fica «Não vou». A prova já era tua antes da ${String(view.roundLabel || 'Jornada').toLowerCase()}: não sai do calendário, volta a ser uma prova normal. Podes voltar a dizer «Vou» enquanto não passar.`
               : 'Sai do calendário e fica «Não vou». Podes voltar a dizer «Vou» enquanto não passar.'}

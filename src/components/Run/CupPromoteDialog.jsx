@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useAppStore } from '../../store';
-import Button from '../shared/Button';
 import { Dialog } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { promotionPreview } from '../../utils/cupCalendar';
 import { useCupForRace } from '../../utils/useCup';
 import { jornadaDe } from './CupRoundPlanControls';
+import '../../styles/v2-trofeu.css';
 
 /* Promover uma jornada a principal (specs/trofeu.md §4.3, Fase 3) — "ação no
    ecrã do Troféu com o custo dito antes". 2026-09-27.
@@ -53,23 +53,23 @@ export default function CupPromoteDialog({ view, round, onClose, onConfirm = nul
       testId="cup-promover-dialog"
       actions={(
         <>
-          <Button variant="module" moduleColor="var(--race)" className="flex-1" isLoading={busy} disabled={!preview} onClick={promover} data-testid="cup-promover-confirmar">
+          <button type="button" className="v2-cup-btn is-grow" disabled={busy || !preview} aria-busy={busy || undefined} onClick={promover} data-testid="cup-promover-confirmar">
             Promover
-          </Button>
-          <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose} data-testid="cup-promover-cancelar">
+          </button>
+          <button type="button" className="v2-cup-btn is-quiet is-grow" disabled={busy} onClick={onClose} data-testid="cup-promover-cancelar">
             Cancelar
-          </Button>
+          </button>
         </>
       )}
     >
       {preview ? (
         preview.lines.map((line) => (
-          <p key={line} className="m-0 text-[13px]" data-testid="cup-promover-linha" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>
+          <p key={line} className="v2-cup-p is-ink" data-testid="cup-promover-linha">
             {line}
           </p>
         ))
       ) : (
-        <p className="m-0 text-[13px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+        <p className="v2-cup-p">
           Esta {String(view?.roundLabel || 'Jornada').toLowerCase()} ainda não tem prova no teu calendário.
         </p>
       )}

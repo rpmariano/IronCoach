@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ChevronRight, Trophy } from 'lucide-react';
 import { useAppStore } from '../../store';
-import Button from '../shared/Button';
 import { Dialog } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { useCupForRace } from '../../utils/useCup';
@@ -9,6 +8,7 @@ import { CupNaoFuiDialog, CupStatus, provaDoAtleta } from './CupBits';
 import CupRoundPlanControls, { jornadaDe } from './CupRoundPlanControls';
 import { CupLink, pontosLabel, resultadoOficialPartes, temClube } from './CupClassificacao';
 import CupMatchPrompt, { MATCH_ISSUE_TEXT } from './CupMatchPrompt';
+import '../../styles/v2-trofeu.css';
 
 /* O bloco Troféu no hub da prova (specs/trofeu.md §4.4–§4.5, Fase 3).
    2026-09-27.
@@ -45,16 +45,11 @@ import CupMatchPrompt, { MATCH_ISSUE_TEXT } from './CupMatchPrompt';
    (CupMatchPrompt) — esteja ou não a prova registada; com uma falha da
    correspondência, a frase única e [Rever o dorsal] (o ecrã do Troféu com o
    "Gerir inscrição" aberto, pelo mesmo caminho da migalha). Os pontos
-   calculados pela app dizem-se "provisórios". */
+   calculados pela app dizem-se "provisórios".
 
-const BLOCO = {
-  borderRadius: 20,
-  background: 'var(--surface-glass)',
-  border: '1px solid rgba(251,191,36,.24)',
-  padding: 14,
-  marginTop: 12,
-  marginBottom: 12,
-};
+   Em v2 desde o lote 3 (2026-12-07): um painel plano (.v2-cup-rb,
+   v2-trofeu.css), os grupos separados por filetes, a migalha em frase no
+   âmbar da prova, os botões do v2. */
 
 export default function CupRaceBlock({ race }) {
   const cup = useCupForRace(race);
@@ -124,56 +119,57 @@ export default function CupRaceBlock({ race }) {
   const falha = !round.proposal && round.matchIssue ? MATCH_ISSUE_TEXT[round.matchIssue] || null : null;
 
   return (
-    <div data-testid="cup-race-block" style={BLOCO}>
+    <section data-testid="cup-race-block" className="v2-cup-rb">
       <button
         ref={migalhaRef}
         type="button"
         data-testid="cup-race-migalha"
         onClick={() => abrirTrofeu()}
         aria-label={`Abrir o ${view.shortName}: ${which}${total ? ` de ${total}` : ''}`}
-        className="w-full flex items-center gap-2 text-left"
-        style={{ minHeight: 44, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--race)' }}
+        className="v2-cup-rb-crumb"
+        style={{ minHeight: 44 }}
       >
-        <Trophy size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
-        <span className="min-w-0 flex-1 truncate text-[12px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)' }}>
+        <Trophy size={16} aria-hidden="true" />
+        <span className="v2-cup-rb-crumb-t">
           {view.shortName} · {round.chip}{total ? ` de ${total}` : ''}
         </span>
-        <ChevronRight size={16} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--text-4)' }} />
+        <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
       </button>
 
-      <p className="m-0 text-[12.5px] mt-1"><CupStatus status={status} /></p>
+      <p className="v2-cup-rb-status"><CupStatus status={status} /></p>
 
       {!round.done && !passada && !cancelada && (
-        <div className="flex flex-col gap-2 mt-2.5">
+        <div className="v2-cup-grp v2-cup-stack">
           <CupRoundPlanControls
             view={view}
             round={round}
             canLeave={podeSair}
             onLeave={fecharHub}
           />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            style={{ minHeight: 44 }}
-            data-testid="cup-race-nao-vou"
-            onClick={() => { if (podeSair()) setConfirmarNaoVou(true); }}
-          >
-            Não vou
-          </Button>
+          <div className="v2-cup-row">
+            <button
+              type="button"
+              className="v2-cup-btn is-quiet"
+              style={{ minHeight: 44 }}
+              data-testid="cup-race-nao-vou"
+              onClick={() => { if (podeSair()) setConfirmarNaoVou(true); }}
+            >
+              Não vou
+            </button>
+          </div>
         </div>
       )}
 
       {!round.done && passada && (status?.actions || []).includes('nao_fui') && (
-        <div className="mt-2.5">
-          <Button variant="light" size="sm" style={{ minHeight: 44 }} data-testid="cup-race-nao-fui" onClick={() => { if (podeSair()) setConfirmarNaoFui(true); }}>
+        <div className="v2-cup-grp v2-cup-row">
+          <button type="button" className="v2-cup-btn is-quiet" style={{ minHeight: 44 }} data-testid="cup-race-nao-fui" onClick={() => { if (podeSair()) setConfirmarNaoFui(true); }}>
             Não fui
-          </Button>
+          </button>
         </div>
       )}
 
       {round.proposal && (
-        <div className="mt-2.5">
+        <div className="v2-cup-grp">
           <CupMatchPrompt
             round={round}
             idPrefix={`cup-match-hub-${round.id}`}
@@ -184,45 +180,52 @@ export default function CupRaceBlock({ race }) {
       )}
 
       {falha && (
-        <div className="flex flex-col gap-1.5 mt-2.5" data-testid="cup-race-correspondencia">
-          <p className="m-0 text-[12.5px] font-bold" style={{ color: 'var(--warn)', lineHeight: 'var(--leading-normal)' }}>{falha}</p>
-          <Button
-            variant="light"
-            size="sm"
-            className="self-start"
-            style={{ minHeight: 44 }}
-            data-testid="cup-race-rever-dorsal"
-            onClick={() => abrirTrofeu({ mode: 'gerir' })}
-          >
-            Rever o dorsal
-          </Button>
+        <div className="v2-cup-grp v2-cup-stack" data-testid="cup-race-correspondencia">
+          <p className="v2-cup-warn">{falha}</p>
+          <div className="v2-cup-row">
+            <button
+              type="button"
+              className="v2-cup-btn is-quiet"
+              style={{ minHeight: 44 }}
+              data-testid="cup-race-rever-dorsal"
+              onClick={() => abrirTrofeu({ mode: 'gerir' })}
+            >
+              Rever o dorsal
+            </button>
+          </div>
         </div>
       )}
 
       {round.done && (
-        <div className="flex flex-col gap-1 mt-2" data-testid="cup-race-resultado">
+        <div className="v2-cup-grp v2-cup-stack is-tight" data-testid="cup-race-resultado">
           {/* Com a linha por confirmar, a pergunta (acima) está no lugar dela. */}
           {round.proposal ? null : oficiais.length > 0 ? (
             <>
-              <p className="m-0 text-[13px] font-bold" style={{ color: 'var(--text-1)' }}>{oficiais.join(' · ')}</p>
-              {round.results_url
-                ? <CupLink href={round.results_url} label={`Classificação da ${round.chip}`} testId="cup-race-link-classificacao" />
-                : <CupLink href={view.edition?.standings_url} label="Classificação geral" testId="cup-race-link-classificacao" />}
+              <p className="v2-cup-strong">{oficiais.join(' · ')}</p>
+              <div className="v2-cup-links">
+                {round.results_url
+                  ? <CupLink href={round.results_url} label={`Classificação da ${round.chip}`} testId="cup-race-link-classificacao" />
+                  : <CupLink href={view.edition?.standings_url} label="Classificação geral" testId="cup-race-link-classificacao" />}
+              </div>
             </>
           ) : (
             <>
-              <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)' }}>Ainda sem classificação oficial.</p>
+              <p className="v2-cup-p">Ainda sem classificação oficial.</p>
               {lugarProprio && (
-                <p className="m-0 text-[12.5px]" data-testid="cup-race-lugar-proprio" style={{ color: 'var(--text-2)' }}>
-                  Lugar no escalão (registado por ti): {lugarProprio}.º
+                <p className="v2-cup-p is-ink" data-testid="cup-race-lugar-proprio">
+                  Lugar no escalão (registado por ti): <span className="v2-num">{lugarProprio}.º</span>
                 </p>
               )}
             </>
           )}
           {linhaClube && (
-            <p className="m-0 text-[12.5px] mt-1" data-testid="cup-race-coletiva" style={{ color: 'var(--text-2)' }}>{linhaClube}</p>
+            <p className="v2-cup-p is-ink" data-testid="cup-race-coletiva">{linhaClube}</p>
           )}
-          {clube && <CupLink href={round.team_results_url} label={`Coletiva da ${round.chip}`} testId="cup-race-link-coletiva" />}
+          {clube && (
+            <div className="v2-cup-links">
+              <CupLink href={round.team_results_url} label={`Coletiva da ${round.chip}`} testId="cup-race-link-coletiva" />
+            </div>
+          )}
         </div>
       )}
 
@@ -234,12 +237,12 @@ export default function CupRaceBlock({ race }) {
           testId="cup-race-nao-vou-dialog"
           actions={(
             <>
-              <Button variant="danger" className="flex-1" onClick={naoVou} data-testid="cup-race-nao-vou-confirmar">Não vou</Button>
-              <Button variant="ghost" className="flex-1" onClick={() => setConfirmarNaoVou(false)}>Cancelar</Button>
+              <button type="button" className="v2-cup-btn is-danger is-grow" onClick={naoVou} data-testid="cup-race-nao-vou-confirmar">Não vou</button>
+              <button type="button" className="v2-cup-btn is-quiet is-grow" onClick={() => setConfirmarNaoVou(false)}>Cancelar</button>
             </>
           )}
         >
-          <p className="m-0 text-[13px]" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>
+          <p className="v2-cup-p">
             {provaDoAtleta(round)
               ? `A ${rotulo} fica «Não vou». A prova já era tua antes da ${rotulo}: não sai do calendário, volta a ser uma prova normal.`
               : `A prova sai do calendário e a ${rotulo} fica «Não vou».`}
@@ -255,6 +258,6 @@ export default function CupRaceBlock({ race }) {
           onClose={() => setConfirmarNaoFui(false)}
         />
       )}
-    </div>
+    </section>
   );
 }

@@ -3,14 +3,12 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
-import GlassCard from '../shared/GlassCard';
-import SectionLabel from '../shared/SectionLabel';
-import Warning from '../shared/Warning';
-import Button from '../shared/Button';
-import { Input } from '../shared/Input';
 import { useEscapeClose } from '../shared/Sheet';
 import { todayISO } from '../../lib/utils';
 import { classifyEnrollment, enrollmentChoiceError } from '@formulas/cup.ts';
+import { CupAviso } from './CupBits';
+import '../../styles/v2-perfil-seccoes.css';
+import '../../styles/v2-trofeu.css';
 
 /* Inscrição no Troféu (specs/trofeu.md §4.2, Fase 1). Ecrã inteiro, fora do
    rascunho do Perfil — a inscrição não é um dado do perfil, é uma decisão
@@ -24,9 +22,12 @@ import { classifyEnrollment, enrollmentChoiceError } from '@formulas/cup.ts';
    ("Inscrever-me" ou, sem calendário ainda, "Avisa-me quando sair") chama
    `enrollCup` — a única exceção é o género/nascimento em falta, que tem de
    ficar no Perfil ANTES da RPC (o servidor recusa a inscrição sem eles,
-   22023) e por isso se grava aí mesmo, no passo em que se pede. */
+   22023) e por isso se grava aí mesmo, no passo em que se pede.
 
-const CARD = { background: 'var(--surface-glass)', border: '1px solid var(--border-glass)', borderRadius: 18 };
+   Em v2 desde o lote 3 (2026-12-07): o ecrã inteiro do v2 (.v2-pfs-screen,
+   v2-perfil-seccoes.css), as escolhas em linhas com filete dentro de um
+   painel (.v2-cup-*, v2-trofeu.css), os rótulos em frase, os campos, os
+   avisos (CupAviso) e os botões do v2. */
 
 export const SEASON_GOALS = [
   { value: 'participar', label: 'Só participar', desc: 'Correr as jornadas, sem objetivo de prémio nem de pontos.' },
@@ -62,25 +63,21 @@ const CHOICE_ERROR_TEXT = {
   clube_de_outra_edicao: 'Esse clube não pertence a esta edição.',
 };
 
+/* Uma escolha: uma linha com filete dentro do painel (nunca um cartão por
+   opção), o rádio nativo e o texto. */
 function Opcao({ id, name, checked, onChange, titulo, descricao, testId }) {
   return (
-    <label
-      htmlFor={id}
-      data-testid={testId}
-      className="flex items-start gap-3 w-full cursor-pointer"
-      style={{ ...CARD, padding: 14, minHeight: 44 }}
-    >
+    <label htmlFor={id} data-testid={testId} className="v2-cup-choice">
       <input
         id={id}
         type="radio"
         name={name}
         checked={checked}
         onChange={onChange}
-        style={{ width: 22, height: 22, marginTop: 2, accentColor: 'var(--race)', flexShrink: 0 }}
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-extrabold" style={{ color: 'var(--text-1)' }}>{titulo}</span>
-        {descricao && <span className="block text-[11.5px] mt-1" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>{descricao}</span>}
+        <span className="v2-cup-choice-t">{titulo}</span>
+        {descricao && <span className="v2-cup-choice-d">{descricao}</span>}
       </span>
     </label>
   );
@@ -197,48 +194,45 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
       // z-55: acima da nav (40) e do FAB (50), ABAIXO das persianas e popups
       // (Sheet/Dialog, z-60/70, também em portal no body) que este ecrã abre —
       // a z-80 abriam por baixo dele (revisão pré-deploy da Fase 1, 2026-09-26).
-      className="fixed inset-0 z-[55] flex flex-col fade-in"
-      style={{ background: 'var(--bg-app)' }}
+      className="v2-pfs-screen fade-in"
+      style={{ zIndex: 55 }}
     >
-      <div className="flex items-center gap-2.5 shrink-0" style={{ minHeight: 52, padding: '8px 14px', borderBottom: '1px solid var(--border-glass)' }}>
+      <header className="v2-pfs-top">
         <button
           type="button"
           onClick={voltar}
           aria-label="Voltar"
           data-testid="cup-enrollment-voltar"
-          className="shrink-0 flex items-center justify-center rounded-full"
-          style={{ width: 44, height: 44, background: 'none', border: 'none', color: 'var(--text-3)' }}
+          className="v2-pfs-back"
         >
-          <ChevronLeft size={22} />
+          <ChevronLeft size={22} aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--race)' }}>
-            Passo {stepIndex + 1} de {steps.length}
-          </div>
-          <div className="text-[14.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>Inscrição em {nome}</div>
+        <div className="v2-cup-top-txt">
+          <span className="v2-cup-step">Passo {stepIndex + 1} de {steps.length}</span>
+          <span className="v2-pfs-title">Inscrição em {nome}</span>
         </div>
-      </div>
+      </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2 [&>*]:shrink-0" style={{ padding: '12px 18px calc(96px + env(safe-area-inset-bottom, 0px))' }}>
+      <div className="v2-pfs-body v2-cup-body">
         {step === 'edicao' && (
-          <GlassCard tone="race" radius={24} padding={16} data-testid="cup-enrollment-edicao">
-            <h2 className="m-0 text-[16px] font-black" style={{ color: 'var(--text-1)' }}>{nome}</h2>
-            <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+          <section className="v2-cup-sec v2-cup-stack" data-testid="cup-enrollment-edicao">
+            <h2 className="v2-cup-door-t">{nome}</h2>
+            <p className="v2-cup-p">
               Inscreves-te uma vez por época. O que a inscrição dá depende do clube que escolheres a seguir: clubes e
               atletas individuais elegíveis contam para o prémio; o resto entra só para participar.
             </p>
             {semCalendario && (
-              <p className="m-0 text-[11.5px] mt-2" style={{ color: 'var(--text-4)' }}>
+              <p className="v2-cup-note">
                 O calendário ainda não saiu. Podes inscrever-te já e avisamos-te quando sair.
               </p>
             )}
-          </GlassCard>
+          </section>
         )}
 
         {step === 'federado' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>És federado?</SectionLabel>
-            <div className="flex flex-col gap-2 mt-1">
+            <h2 className="v2-cup-label">És federado?</h2>
+            <div className="v2-cup-sec is-list v2-cup-choices">
               <Opcao id="cup-federado-sim" name="federado" testId="cup-federado-sim" titulo="Sim" checked={draft.federado === true} onChange={() => set('federado', true)} />
               <Opcao id="cup-federado-nao" name="federado" testId="cup-federado-nao" titulo="Não" checked={draft.federado === false} onChange={() => set('federado', false)} />
             </div>
@@ -247,8 +241,8 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
 
         {step === 'clube' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>O teu clube</SectionLabel>
-            <div className="flex flex-col gap-2 mt-1">
+            <h2 className="v2-cup-label">O teu clube</h2>
+            <div className="v2-cup-sec is-list v2-cup-choices">
               {teams
                 .filter((t) => !(draft.federado === true && t.kind === 'individual'))
                 .map((t) => (
@@ -277,29 +271,30 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
               />
             </div>
             {draft.outroClube && (
-              <Input
+              <input
+                type="text"
+                className="v2-cup-input"
                 data-testid="cup-clube-outro-nome"
                 aria-label="Nome do teu clube"
                 placeholder="Nome do teu clube"
-                className="mt-2"
                 maxLength={120}
                 value={draft.teamOther}
                 onChange={(e) => set('teamOther', e.target.value)}
               />
             )}
             {choiceError && (
-              <Warning tone="warn" title="Falta escolher" className="mt-2">{CHOICE_ERROR_TEXT[choiceError]}</Warning>
+              <CupAviso tone="warn" title="Falta escolher">{CHOICE_ERROR_TEXT[choiceError]}</CupAviso>
             )}
             {!choiceError && kindInfo && (
-              <Warning tone={kindInfo.tone} title="O que isto dá" className="mt-2" data-testid="cup-clube-kind">{kindInfo.text}</Warning>
+              <CupAviso tone={kindInfo.tone} title="O que isto dá" testId="cup-clube-kind">{kindInfo.text}</CupAviso>
             )}
           </>
         )}
 
         {step === 'objetivo' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>O teu objetivo na época</SectionLabel>
-            <div className="flex flex-col gap-2 mt-1">
+            <h2 className="v2-cup-label">O teu objetivo na época</h2>
+            <div className="v2-cup-sec is-list v2-cup-choices">
               {SEASON_GOALS.map((g) => (
                 <Opcao
                   key={g.value}
@@ -318,60 +313,63 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
 
         {step === 'dorsal' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>O teu dorsal</SectionLabel>
-            <p id="cup-dorsal-ajuda" data-testid="cup-dorsal-ajuda" className="text-[11.5px] mt-1 mb-2" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
-              Opcional, dá para dizer mais tarde. {CUP_DORSAL_AJUDA}
-            </p>
-            <Input
-              data-testid="cup-dorsal-input"
-              aria-describedby="cup-dorsal-ajuda"
-              aria-label="Número de dorsal"
-              placeholder="Número do dorsal"
-              inputMode="numeric"
-              maxLength={20}
-              disabled={draft.bibDesconhecido}
-              value={draft.bib}
-              onChange={(e) => set('bib', e.target.value)}
-            />
-            <label htmlFor="cup-dorsal-desconhecido" data-testid="cup-dorsal-desconhecido" className="flex items-center gap-2.5 mt-2" style={{ ...CARD, padding: 12, minHeight: 44 }}>
+            <h2 className="v2-cup-label">O teu dorsal</h2>
+            <section className="v2-cup-sec v2-cup-stack">
+              <p id="cup-dorsal-ajuda" data-testid="cup-dorsal-ajuda" className="v2-cup-p">
+                Opcional, dá para dizer mais tarde. {CUP_DORSAL_AJUDA}
+              </p>
               <input
-                id="cup-dorsal-desconhecido"
-                type="checkbox"
-                checked={draft.bibDesconhecido}
-                onChange={(e) => setDraft((d) => ({ ...d, bibDesconhecido: e.target.checked, bib: e.target.checked ? '' : d.bib }))}
-                style={{ width: 20, height: 20, accentColor: 'var(--race)' }}
+                type="text"
+                className="v2-cup-input"
+                data-testid="cup-dorsal-input"
+                aria-describedby="cup-dorsal-ajuda"
+                aria-label="Número de dorsal"
+                placeholder="Número do dorsal"
+                inputMode="numeric"
+                maxLength={20}
+                disabled={draft.bibDesconhecido}
+                value={draft.bib}
+                onChange={(e) => set('bib', e.target.value)}
               />
-              <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-2)' }}>Ainda não sei</span>
-            </label>
+              <label htmlFor="cup-dorsal-desconhecido" data-testid="cup-dorsal-desconhecido" className="v2-cup-check" style={{ minHeight: 44 }}>
+                <input
+                  id="cup-dorsal-desconhecido"
+                  type="checkbox"
+                  checked={draft.bibDesconhecido}
+                  onChange={(e) => setDraft((d) => ({ ...d, bibDesconhecido: e.target.checked, bib: e.target.checked ? '' : d.bib }))}
+                />
+                <span>Ainda não sei</span>
+              </label>
+            </section>
           </>
         )}
 
         {step === 'perfil' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>Género e nascimento</SectionLabel>
-            <p className="text-[11.5px] mt-1 mb-2" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
+            <h2 className="v2-cup-label">Género e nascimento</h2>
+            <p className="v2-cup-p" style={{ margin: '0 2px' }}>
               Sem isto não é possível inscrever-te: é o que dá o teu escalão em cada jornada. Nunca se assume o
               género (fica gravado no Perfil, não só aqui).
             </p>
             {precisaGenero && (
-              <div className="flex flex-col gap-2">
+              <div className="v2-cup-sec is-list v2-cup-choices">
                 <Opcao id="cup-genero-f" name="genero" testId="cup-genero-f" titulo="Feminino" checked={draft.gender === 'F'} onChange={() => set('gender', 'F')} />
                 <Opcao id="cup-genero-m" name="genero" testId="cup-genero-m" titulo="Masculino" checked={draft.gender === 'M'} onChange={() => set('gender', 'M')} />
               </div>
             )}
             {precisaNascimento && (
-              <div className="mt-2">
-                <label htmlFor="cup-nascimento" className="text-[11px] font-bold block mb-1" style={{ color: 'var(--text-3)' }}>Data de nascimento</label>
-                <Input id="cup-nascimento" data-testid="cup-nascimento" type="date" max={todayISO()} value={draft.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
-              </div>
+              <section className="v2-cup-sec">
+                <label htmlFor="cup-nascimento" className="v2-cup-field-l">Data de nascimento</label>
+                <input id="cup-nascimento" className="v2-cup-input" data-testid="cup-nascimento" type="date" max={todayISO()} value={draft.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
+              </section>
             )}
           </>
         )}
 
         {step === 'quem_inscreve' && (
           <>
-            <SectionLabel style={{ margin: '2px 2px 0' }}>Quem te inscreve em cada prova?</SectionLabel>
-            <div className="flex flex-col gap-2 mt-1">
+            <h2 className="v2-cup-label">Quem te inscreve em cada prova?</h2>
+            <div className="v2-cup-sec is-list v2-cup-choices">
               <Opcao id="cup-entrada-eu" name="entrada" testId="cup-entrada-eu" titulo="Eu próprio" checked={draft.entryBy === 'atleta'} onChange={() => set('entryBy', 'atleta')} />
               <Opcao id="cup-entrada-clube" name="entrada" testId="cup-entrada-clube" titulo="O meu clube" checked={draft.entryBy === 'clube'} onChange={() => set('entryBy', 'clube')} />
               <Opcao id="cup-entrada-nao-sei" name="entrada" testId="cup-entrada-nao-sei" titulo="Não sei" checked={draft.entryBy === 'nao_sei'} onChange={() => set('entryBy', 'nao_sei')} />
@@ -381,54 +379,53 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
 
         {step === 'privacidade' && (
           <>
-            <GlassCard tone="race" radius={24} padding={16}>
-              <h2 className="m-0 text-[15px] font-black" style={{ color: 'var(--text-1)' }}>Quase pronto</h2>
-              <p className="m-0 text-[12.5px] mt-1.5" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+            <section className="v2-cup-sec v2-cup-stack">
+              <h2 className="v2-cup-door-t">Quase pronto</h2>
+              <p className="v2-cup-p">
                 Confirma que está tudo certo e {semCalendario ? 'pede para te avisarmos quando o calendário sair' : 'inscreve-te'}.
               </p>
-            </GlassCard>
+            </section>
             {/* §4.2.8: dizer também o que o administrador consegue INFERIR.
                 race_events tem "admin read all" e cada "Vou" confirmado passa
                 a ser uma prova — por aí vê-se quem corre o Troféu e em que
                 jornadas (revisão da Fase 1, 2026-09-26: o texto anterior
                 dizia que nada mudava, e não era verdade). */}
-            <Warning tone="warn" title="O que a app guarda e quem vê" data-testid="cup-privacidade">
+            <CupAviso tone="warn" title="O que a app guarda e quem vê" testId="cup-privacidade">
               Nenhum ecrã novo mostra a tua inscrição (clube, dorsal, decisões) a outros atletas nem ao
               organizador. Mas cada jornada em que dizes «Vou» passa a ser uma prova no teu calendário, e o
               administrador da app, que já vê as provas de todos, consegue por aí saber que corres o Troféu e em
               que jornadas vais. Se escreveres um clube que não está na lista, vê esse nome, sem saber quem o
               escreveu. O teu perfil, os registos da app e os teus consentimentos de privacidade já eram visíveis
               para ele antes. Isso não muda. {CUP_CLASSIFICACAO_PRIVACIDADE}
-            </Warning>
+            </CupAviso>
           </>
         )}
 
-        {erro && <Warning tone="danger" title="Não foi possível continuar">{erro}</Warning>}
+        {erro && <CupAviso tone="danger" title="Não foi possível continuar">{erro}</CupAviso>}
       </div>
 
-      <div className="shrink-0 flex gap-2" style={{ padding: '10px 18px calc(14px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-app)' }}>
+      <div className="v2-cup-foot">
         {isLast ? (
-          <Button
-            variant="module"
-            moduleColor="var(--race)"
-            className="w-full"
+          <button
+            type="button"
+            className="v2-cup-btn is-wide"
             data-testid="cup-enrollment-submeter"
-            isLoading={aSubmeter}
+            disabled={aSubmeter}
+            aria-busy={aSubmeter || undefined}
             onClick={submeter}
           >
             {semCalendario ? 'Avisa-me quando sair' : 'Inscrever-me'}
-          </Button>
+          </button>
         ) : (
-          <Button
-            variant="module"
-            moduleColor="var(--race)"
-            className="w-full"
+          <button
+            type="button"
+            className="v2-cup-btn is-wide"
             data-testid="cup-enrollment-continuar"
             disabled={!canContinue}
             onClick={avancar}
           >
             Continuar
-          </Button>
+          </button>
         )}
       </div>
     </div>

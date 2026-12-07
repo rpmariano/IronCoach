@@ -4,22 +4,19 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
-import GlassCard from '../shared/GlassCard';
-import SectionLabel from '../shared/SectionLabel';
-import Warning from '../shared/Warning';
-import Button from '../shared/Button';
-import { Input } from '../shared/Input';
 import { Sheet, Dialog, useEscapeClose } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { CUP_CLASSIFICACAO_PRIVACIDADE, CUP_DORSAL_AJUDA, SEASON_GOALS } from './CupEnrollmentScreen';
 import { distanciaLabel, editionTitle } from './CupDoorCard';
-import { CupNaoFuiDialog, CupStatus, JornadaChip } from './CupBits';
+import { CupAviso, CupNaoFuiDialog, CupStatus, JornadaChip } from './CupBits';
 import CupClassificacao, { CUP_CLASSIFICACAO_TITULO_ID, CupLink, clubeLabel } from './CupClassificacao';
 import CupJornadaSheet from './CupJornadaSheet';
 import CupMatchPrompt, { CupStandingPrompt, MATCH_ISSUE_TEXT } from './CupMatchPrompt';
 import { roundDateText } from '../../utils/cupCalendar';
 import { useCupDateChangeSeen } from '../../utils/useCupDateChangeSeen';
 import { enrollmentChoiceError } from '@formulas/cup.ts';
+import '../../styles/v2-perfil-seccoes.css';
+import '../../styles/v2-trofeu.css';
 
 /* O ecrã do Troféu (specs/trofeu.md §4.3). Fase 1 (2026-09-26): cabeçalho,
    a lista de jornadas pré-marcada onde só "Confirmar" grava, o contador dos
@@ -55,9 +52,13 @@ import { enrollmentChoiceError } from '@formulas/cup.ts';
    (aria-describedby), porque o aria-label da linha a tapava. A linha dele
    na classificação GERAL achada pela chave alternativa (o nome do meio)
    também se pergunta aqui ("És tu? 12.º M40 na geral · 43 pontos",
-   CupStandingPrompt). */
+   CupStandingPrompt).
 
-const CARD = { background: 'var(--surface-glass)', border: '1px solid var(--border-glass)', borderRadius: 18 };
+   Em v2 desde o lote 3 (2026-12-07): o ecrã inteiro do v2 (.v2-pfs-screen,
+   v2-perfil-seccoes.css), as secções em painéis planos e as jornadas em
+   linhas com filete dentro de um só painel (.v2-cup-*, v2-trofeu.css), os
+   rótulos em frase, os números em Barlow, os botões do v2. «Sair do Troféu»
+   diz o que faz também no diálogo. */
 
 const diaLabel = (iso) => {
   try { return format(parseISO(iso), 'dd MMM', { locale: pt }).replace('.', ''); } catch { return ''; }
@@ -95,27 +96,23 @@ function JornadaRow({ round, decision, onChange, roundLabel }) {
   const groupName = `jornada-${round.id}`;
 
   return (
-    <div style={{ ...CARD, padding: '12px 14px' }} data-testid={`cup-jornada-${round.id}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-extrabold truncate" style={{ color: cancelada ? 'var(--text-4)' : 'var(--text-1)' }}>
-            {roundLabel} {round.round_no ?? ''} · {round.name || 'Jornada'}
-          </span>
-          <span className="block text-[11px] mt-[2px]" style={{ color: 'var(--text-4)' }}>
-            {cancelada ? 'Cancelada' : semData ? 'Data a anunciar' : `${diaLabel(round.date)}${passada ? ' (já passou)' : round.date_status === 'provavel' ? ' (provável)' : ''}`}
-            {distancia ? ` · ${distancia}` : ''}
-          </span>
-        </span>
-      </div>
+    <div className="v2-cup-cal v2-cup-dec" data-testid={`cup-jornada-${round.id}`}>
+      <span className={`v2-cup-dec-t${cancelada ? ' is-off' : ''}`}>
+        {roundLabel} {round.round_no ?? ''} · {round.name || 'Jornada'}
+      </span>
+      <span className="v2-cup-dec-m">
+        {cancelada ? 'Cancelada' : semData ? 'Data a anunciar' : `${diaLabel(round.date)}${passada ? ' (já passou)' : round.date_status === 'provavel' ? ' (provável)' : ''}`}
+        {distancia ? ` · ${distancia}` : ''}
+      </span>
 
       {round.suggestion?.reason === 'principal' && (
-        <p className="m-0 mt-1.5 text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
-          ⚠ dia da tua {round.suggestion.principal?.name || 'prova principal'} (principal)
+        <p className="v2-cup-warn">
+          <span aria-hidden="true">⚠ </span>Dia da tua {round.suggestion.principal?.name || 'prova principal'} (principal)
         </p>
       )}
 
       {!cancelada && !semData && !passada && (
-        <div role="radiogroup" aria-label={`Decisão para ${round.name || 'a jornada'} de ${diaLabel(round.date)}`} className="flex gap-1.5 mt-2.5">
+        <div role="radiogroup" aria-label={`Decisão para ${round.name || 'a jornada'} de ${diaLabel(round.date)}`} className="v2-cup-seg">
           {DECISOES.map((d) => {
             const id = `${groupName}-${d.value}`;
             const checked = decision === d.value;
@@ -124,12 +121,8 @@ function JornadaRow({ round, decision, onChange, roundLabel }) {
                 key={d.value}
                 htmlFor={id}
                 data-testid={`cup-jornada-${round.id}-${d.value}`}
-                className="flex-1 flex items-center justify-center gap-1 cursor-pointer"
-                style={{
-                  minHeight: 44, borderRadius: 12, padding: '0 6px',
-                  background: checked ? 'var(--tint-race-bg)' : 'rgba(255,255,255,.04)',
-                  border: `1px solid ${checked ? 'var(--tint-race-bd)' : 'var(--border-glass)'}`,
-                }}
+                className={`v2-cup-opt${checked ? ' is-on' : ''}`}
+                style={{ minHeight: 44 }}
               >
                 <input
                   id={id}
@@ -137,10 +130,9 @@ function JornadaRow({ round, decision, onChange, roundLabel }) {
                   name={groupName}
                   checked={checked}
                   onChange={() => onChange(round.id, d.value)}
-                  style={{ width: 16, height: 16, accentColor: d.color, flexShrink: 0 }}
                 />
-                <span aria-hidden="true" style={{ color: d.color, fontWeight: 900 }}>{d.icon}</span>
-                <span className="text-[11.5px] font-extrabold" style={{ color: checked ? 'var(--text-1)' : 'var(--text-3)' }}>{d.label}</span>
+                <span aria-hidden="true" className="v2-cup-opt-i" style={{ color: d.color }}>{d.icon}</span>
+                <span>{d.label}</span>
               </label>
             );
           })}
@@ -170,77 +162,72 @@ function CalendarioRow({ round, today, roundLabel, onOpen, onRegistar, onNaoFui,
   const correspondenciaId = correspondencia ? `cup-cal-${round.id}-correspondencia` : null;
   const describedBy = [mudancaId, correspondenciaId].filter(Boolean).join(' ') || undefined;
   return (
-    <div style={{ ...CARD }} data-testid={`cup-cal-${round.id}`} data-status={s.key}>
+    <div className="v2-cup-cal" data-testid={`cup-cal-${round.id}`} data-status={s.key}>
       <button
         type="button"
         onClick={() => onOpen(round.id)}
         aria-label={s.ariaLabel}
         aria-describedby={describedBy}
         data-testid={`cup-cal-${round.id}-abrir`}
-        className="w-full text-left flex items-start gap-2.5"
-        style={{ minHeight: 56, padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
+        className="v2-cup-cal-btn"
+        style={{ minHeight: 56 }}
       >
-        <span
-          aria-hidden="true"
-          className="shrink-0 flex items-center justify-center rounded-full"
-          style={{ width: 28, height: 28, border: `1.5px solid ${s.color}`, color: s.color, fontWeight: 900, fontSize: 13, marginTop: 1 }}
-        >
+        <span aria-hidden="true" className="v2-cup-cal-i" style={{ color: s.color }}>
           {s.icon}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 min-w-0">
+        <span className="v2-cup-cal-txt">
+          <span className="v2-cup-cal-top">
             <JornadaChip chip={round.chip} roundNo={round.round_no} />
-            <span className="shrink-0 text-[12px] font-bold" style={{ color: 'var(--text-3)' }}>{roundDateText(round, today)}</span>
-            <span className="min-w-0 truncate text-[12.5px] font-extrabold" style={{ color: s.key === 'cancelada' ? 'var(--text-4)' : 'var(--text-1)' }}>
+            <span className="v2-cup-cal-date">{roundDateText(round, today)}</span>
+            <span className={`v2-cup-cal-name${s.key === 'cancelada' ? ' is-off' : ''}`}>
               {round.name || ''}
             </span>
           </span>
-          <span className="block text-[11.5px] mt-1">
+          <span className="v2-cup-cal-st">
             <CupStatus status={s} />
           </span>
           {round.dateChange && (
-            <span id={mudancaId} className="block text-[11px] font-bold mt-0.5" style={{ color: 'var(--warn)' }}>{round.dateChange.label}</span>
+            <span id={mudancaId} className="v2-cup-cal-x">{round.dateChange.label}</span>
           )}
           {correspondencia && (
             <span
               id={correspondenciaId}
               data-testid={`cup-cal-${round.id}-correspondencia`}
-              className="block text-[11px] font-bold mt-0.5"
-              style={{ color: round.proposal ? 'var(--race)' : 'var(--warn)' }}
+              className={`v2-cup-cal-x${round.proposal ? ' is-race' : ''}`}
             >
               {correspondencia}
             </span>
           )}
         </span>
-        <ChevronRight size={16} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0, marginTop: 6 }} />
+        <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
       </button>
       {acoes.length > 0 && (
-        <div className="flex gap-2" style={{ padding: '0 12px 12px 50px' }}>
+        <div className="v2-cup-cal-acts">
           {acoes.includes('registar') && (
-            <Button
-              variant="module"
-              moduleColor="var(--race)"
-              size="sm"
+            <button
+              type="button"
+              className="v2-cup-btn"
               style={{ minHeight: 44 }}
               data-testid={`cup-cal-${round.id}-registar`}
               aria-label={`Registar a ${qual}`}
-              isLoading={registando}
+              disabled={registando}
+              aria-busy={registando || undefined}
               onClick={() => onRegistar(round)}
             >
               Registar
-            </Button>
+            </button>
           )}
           {acoes.includes('nao_fui') && (
-            <Button
-              variant="light"
-              size="sm"
+            <button
+              type="button"
+              className="v2-cup-btn is-quiet"
               style={{ minHeight: 44 }}
               data-testid={`cup-cal-${round.id}-nao-fui`}
               aria-label={`Não fui à ${qual}`}
               onClick={() => onNaoFui(round)}
             >
               Não fui
-            </Button>
+            </button>
           )}
         </div>
       )}
@@ -252,21 +239,20 @@ function CalendarioRow({ round, today, roundLabel, onOpen, onRegistar, onNaoFui,
    esse aviso (§4.2). */
 function SemCalendario({ enrollment, onToggle }) {
   return (
-    <GlassCard radius={20} padding={14} data-testid="cup-trofeu-sem-calendario">
-      <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+    <section className="v2-cup-sec v2-cup-stack" data-testid="cup-trofeu-sem-calendario">
+      <p className="v2-cup-p">
         Ainda não saiu o calendário desta edição.
       </p>
-      <label htmlFor="cup-notify-calendar" className="flex items-center gap-2.5 mt-3" style={{ ...CARD, padding: 12, minHeight: 44 }}>
+      <label htmlFor="cup-notify-calendar" className="v2-cup-check" style={{ minHeight: 44 }}>
         <input
           id="cup-notify-calendar"
           type="checkbox"
           checked={!!enrollment.notify_calendar}
           onChange={(e) => onToggle(e.target.checked)}
-          style={{ width: 20, height: 20, accentColor: 'var(--race)' }}
         />
-        <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-2)' }}>Avisa-me quando sair</span>
+        <span>Avisa-me quando sair</span>
       </label>
-    </GlassCard>
+    </section>
   );
 }
 
@@ -312,53 +298,66 @@ function GerirInscricaoSheet({ view, onClose, onLeft }) {
   };
 
   return (
-    <Sheet eyebrow="Troféu" eyebrowTone="race" title={<span className="text-[14.5px] font-extrabold" style={{ color: 'var(--text-1)' }}>Gerir inscrição</span>} onClose={onClose} testId="cup-gerir-sheet" maxHeight="88dvh">
-      <div className="flex flex-col gap-2 pt-2 pb-1">
-        <SectionLabel style={{ margin: '0 2px' }}>Clube</SectionLabel>
-        <div className="flex flex-col gap-2">
-          {teams.filter((t) => !(enrollment.is_federated && t.kind === 'individual')).map((t) => (
-            <label key={t.id} htmlFor={`gerir-clube-${t.id}`} className="flex items-center gap-2.5" style={{ ...CARD, padding: 12, minHeight: 44 }}>
-              <input id={`gerir-clube-${t.id}`} type="radio" name="gerir-clube" checked={!outroClube && teamId === t.id}
-                onChange={() => { setTeamId(t.id); setOutroClube(false); }} style={{ width: 20, height: 20, accentColor: 'var(--race)' }} />
-              <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-1)' }}>{t.short_name || t.name}</span>
+    <Sheet eyebrow="Troféu" eyebrowTone="race" title="Gerir inscrição" onClose={onClose} testId="cup-gerir-sheet" maxHeight="88dvh">
+      <div className="v2-cup-stack" style={{ gap: 12, padding: '8px 0 4px' }}>
+        <div className="v2-cup-grp">
+          <h3 className="v2-cup-label" style={{ margin: 0 }}>Clube</h3>
+          <div className="v2-cup-choices">
+            {teams.filter((t) => !(enrollment.is_federated && t.kind === 'individual')).map((t) => (
+              <label key={t.id} htmlFor={`gerir-clube-${t.id}`} className="v2-cup-choice">
+                <input id={`gerir-clube-${t.id}`} type="radio" name="gerir-clube" checked={!outroClube && teamId === t.id}
+                  onChange={() => { setTeamId(t.id); setOutroClube(false); }} />
+                <span className="v2-cup-choice-t">{t.short_name || t.name}</span>
+              </label>
+            ))}
+            {/* Também para federados — só o Individual lhes fica escondido
+                (§4.2.2; o trigger cup_enrollments_validate aceita federado com
+                um clube fora da lista). Revisão da Fase 1, 2026-09-26. */}
+            <label htmlFor="gerir-clube-outro" data-testid="cup-gerir-clube-outro" className="v2-cup-choice">
+              <input id="gerir-clube-outro" type="radio" name="gerir-clube" checked={outroClube}
+                onChange={() => setOutroClube(true)} />
+              <span className="v2-cup-choice-t">Não está na lista</span>
             </label>
-          ))}
-          {/* Também para federados — só o Individual lhes fica escondido
-              (§4.2.2; o trigger cup_enrollments_validate aceita federado com
-              um clube fora da lista). Revisão da Fase 1, 2026-09-26. */}
-          <label htmlFor="gerir-clube-outro" data-testid="cup-gerir-clube-outro" className="flex items-center gap-2.5" style={{ ...CARD, padding: 12, minHeight: 44 }}>
-            <input id="gerir-clube-outro" type="radio" name="gerir-clube" checked={outroClube}
-              onChange={() => setOutroClube(true)} style={{ width: 20, height: 20, accentColor: 'var(--race)' }} />
-            <span className="text-[12.5px] font-bold" style={{ color: 'var(--text-1)' }}>Não está na lista</span>
-          </label>
+          </div>
+          {outroClube && <input type="text" className="v2-cup-input" aria-label="Nome do clube" placeholder="Nome do teu clube" maxLength={120} value={teamOther} onChange={(e) => setTeamOther(e.target.value)} />}
         </div>
-        {outroClube && <Input aria-label="Nome do clube" placeholder="Nome do teu clube" maxLength={120} value={teamOther} onChange={(e) => setTeamOther(e.target.value)} />}
 
-        <SectionLabel style={{ margin: '10px 2px 0' }}>Dorsal</SectionLabel>
-        <p id="cup-gerir-dorsal-ajuda" data-testid="cup-gerir-dorsal-ajuda" className="m-0 text-[11.5px]" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
-          {CUP_DORSAL_AJUDA} {CUP_CLASSIFICACAO_PRIVACIDADE}
-        </p>
-        <Input data-testid="cup-gerir-dorsal" aria-label="Dorsal" aria-describedby="cup-gerir-dorsal-ajuda" placeholder="Número do dorsal" inputMode="numeric" maxLength={20} value={bib} onChange={(e) => setBib(e.target.value)} />
+        <div className="v2-cup-grp v2-cup-stack">
+          <h3 className="v2-cup-label" style={{ margin: 0 }}>Dorsal</h3>
+          <p id="cup-gerir-dorsal-ajuda" data-testid="cup-gerir-dorsal-ajuda" className="v2-cup-note">
+            {CUP_DORSAL_AJUDA} {CUP_CLASSIFICACAO_PRIVACIDADE}
+          </p>
+          <input type="text" className="v2-cup-input" data-testid="cup-gerir-dorsal" aria-label="Dorsal" aria-describedby="cup-gerir-dorsal-ajuda" placeholder="Número do dorsal" inputMode="numeric" maxLength={20} value={bib} onChange={(e) => setBib(e.target.value)} />
+        </div>
 
-        {erro && <Warning tone="danger" title="Não foi possível">{erro}</Warning>}
+        {erro && <CupAviso tone="danger" title="Não foi possível">{erro}</CupAviso>}
 
-        <Button variant="module" moduleColor="var(--race)" className="w-full mt-2" data-testid="cup-gerir-guardar" isLoading={aGravar} disabled={!!choiceError} onClick={gravar}>
-          Guardar
-        </Button>
-
-        <Button variant="danger-outline" className="w-full mt-3" data-testid="cup-gerir-sair" onClick={() => setConfirmarSaida(true)}>
-          Sair do Troféu
-        </Button>
+        <div className="v2-cup-grp v2-cup-stack">
+          <button
+            type="button"
+            className="v2-cup-btn is-wide"
+            data-testid="cup-gerir-guardar"
+            disabled={aGravar || !!choiceError}
+            aria-busy={aGravar || undefined}
+            onClick={gravar}
+          >
+            Guardar
+          </button>
+          <button type="button" className="v2-cup-btn is-danger-quiet is-wide" data-testid="cup-gerir-sair" onClick={() => setConfirmarSaida(true)}>
+            Sair do Troféu
+          </button>
+        </div>
       </div>
 
       {confirmarSaida && (
         <Dialog title="Sair do Troféu?" tone="danger" onClose={() => setConfirmarSaida(false)} testId="cup-gerir-sair-dialog" actions={(
           <>
-            <Button variant="danger" className="flex-1" isLoading={aSair} onClick={sair}>Sair</Button>
-            <Button variant="ghost" className="flex-1" onClick={() => setConfirmarSaida(false)}>Cancelar</Button>
+            {/* O que apaga diz o que apaga (lote 3, 2026-12-07). */}
+            <button type="button" className="v2-cup-btn is-danger is-grow" data-testid="cup-gerir-sair-confirmar" disabled={aSair} aria-busy={aSair || undefined} onClick={sair}>Sair do Troféu</button>
+            <button type="button" className="v2-cup-btn is-quiet is-grow" onClick={() => setConfirmarSaida(false)}>Cancelar</button>
           </>
         )}>
-          <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+          <p className="v2-cup-p">
             As jornadas futuras por correr saem do calendário. As que já correste ficam como provas normais, não se
             perdem. Podes voltar a inscrever-te nesta época enquanto as inscrições estiverem abertas.
           </p>
@@ -568,27 +567,26 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
       // z-55: acima da nav (40) e do FAB (50), ABAIXO das persianas e popups
       // (Sheet/Dialog, z-60/70, também em portal no body) que este ecrã abre —
       // a z-80 abriam por baixo dele (revisão pré-deploy da Fase 1, 2026-09-26).
-      className="fixed inset-0 z-[55] flex flex-col fade-in"
-      style={{ background: 'var(--bg-app)' }}
+      className="v2-pfs-screen fade-in"
+      style={{ zIndex: 55 }}
     >
-      <div className="flex items-center gap-2.5 shrink-0" style={{ minHeight: 52, padding: '8px 14px', borderBottom: '1px solid var(--border-glass)' }}>
-        <button type="button" onClick={onClose} aria-label="Voltar a Provas" className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 44, height: 44, background: 'none', border: 'none', color: 'var(--text-3)' }}>
-          <ChevronLeft size={22} />
+      <header className="v2-pfs-top">
+        <button type="button" onClick={onClose} aria-label="Voltar a Provas" className="v2-pfs-back">
+          <ChevronLeft size={22} aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--race)' }}>Troféu</div>
-          <h1 ref={tituloRef} tabIndex={-1} data-testid="cup-trofeu-titulo" className="m-0 text-[14.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>{titulo}</h1>
+        <div className="v2-cup-top-txt">
+          <h1 ref={tituloRef} tabIndex={-1} data-testid="cup-trofeu-titulo" className="v2-pfs-title">{titulo}</h1>
         </div>
-      </div>
+      </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2 [&>*]:shrink-0" style={{ padding: '12px 18px calc(96px + env(safe-area-inset-bottom, 0px))' }}>
-        <GlassCard tone="race" radius={24} padding={16} data-testid="cup-trofeu-cabecalho">
-          <p className="m-0 text-[12.5px] font-extrabold" style={{ color: 'var(--text-1)' }}>{clubeLabel(enrollment, teams)}</p>
-          <p className="m-0 text-[11.5px] mt-1" data-testid="cup-trofeu-escalao" style={{ color: 'var(--text-3)' }}>
+      <div className="v2-pfs-body v2-cup-body">
+        <section className="v2-cup-sec" data-testid="cup-trofeu-cabecalho">
+          <p className="v2-cup-head-club">{clubeLabel(enrollment, teams)}</p>
+          <p className="v2-cup-p" data-testid="cup-trofeu-escalao" style={{ marginTop: 4 }}>
             Escalão {category?.code || 'por confirmar'}{percurso ? ` · ${percurso}` : ''}
           </p>
-          <p className="m-0 text-[11.5px] mt-0.5" style={{ color: 'var(--text-4)' }}>Objetivo: {objetivo}</p>
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+          <p className="v2-cup-p">Objetivo: {objetivo}</p>
+          <div className="v2-cup-head-acts">
             {edition?.regulation_url
               ? <CupLink href={edition.regulation_url} label="Regulamento" testId="cup-trofeu-regulamento" />
               : <span />}
@@ -597,13 +595,13 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
               type="button"
               data-testid="cup-abrir-gerir"
               onClick={() => setGerirAberto(true)}
-              className="inline-flex items-center text-[12px] font-extrabold"
-              style={{ minHeight: 44, padding: '0 4px', background: 'none', border: 'none', color: 'var(--text-2)', cursor: 'pointer' }}
+              className="v2-cup-act"
+              style={{ minHeight: 44 }}
             >
               Gerir inscrição
             </button>
           </div>
-        </GlassCard>
+        </section>
 
         {pendentesResultado.length > 0 && (
           <CupMatchPrompt
@@ -611,6 +609,7 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
             round={pendentesResultado[0]}
             more={pendentesResultado.length - 1}
             idPrefix="cup-match-topo"
+            panel
             onConfirmed={() => focarDepois('classificacao')}
             onRejected={() => focarDepois('gerir')}
           />
@@ -623,52 +622,53 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
             standing={view.results.standingProposal}
             enrollmentId={view.enrollment?.id}
             idPrefix="cup-match-geral-topo"
+            panel
             onConfirmed={() => focarDepois('classificacao')}
             onRejected={() => focarDepois('classificacao')}
           />
         )}
 
         {showCounter && attendance && (
-          <GlassCard radius={20} padding={14} data-testid="cup-trofeu-contador">
-            <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-4)' }}>
+          <section className="v2-cup-sec" data-testid="cup-trofeu-contador">
+            <span className="v2-cup-count-l">
               {attendance.rule === 'pct_minima' ? `${edition.counting_value}%` : 'Presenças'}
               {attendance.rounding === 'a_confirmar' ? ' (a confirmar)' : ''}
-            </div>
-            <div className="text-[22px] font-black mt-1" style={{ color: 'var(--text-1)' }}>
-              {attendance.required} de {attendance.total}
-            </div>
-            <p className="m-0 text-[12px] mt-1" style={{ color: 'var(--text-3)' }}>
-              feitas {attendance.done} · ainda podes faltar a {attendance.canMiss}
+            </span>
+            <span className="v2-cup-count-n">
+              <span className="v2-num">{attendance.required}</span> de <span className="v2-num">{attendance.total}</span>
+            </span>
+            <p className="v2-cup-p" style={{ marginTop: 6 }}>
+              Feitas {attendance.done} · ainda podes faltar a {attendance.canMiss}
             </p>
             {attendance.reachable === false && (
-              <p className="m-0 text-[12px] font-bold mt-1" data-testid="cup-trofeu-inalcancavel" style={{ color: 'var(--warn)' }}>
+              <p className="v2-cup-warn" data-testid="cup-trofeu-inalcancavel" style={{ marginTop: 4 }}>
                 Já não dá para chegar ao mínimo.
               </p>
             )}
-          </GlassCard>
+          </section>
         )}
 
         {modoAtual === 'decidir' ? (
           <>
-            <div className="flex items-center justify-between gap-2" style={{ margin: '4px 2px 0' }}>
-              <SectionLabel style={{ margin: 0 }}>As tuas jornadas</SectionLabel>
+            <div className="v2-cup-labelrow">
+              <h2 className="v2-cup-label">As tuas jornadas</h2>
               <button
                 type="button"
                 data-testid="cup-ver-calendario"
                 onClick={() => setModo('calendario')}
-                className="inline-flex items-center gap-0.5 text-[12px] font-extrabold"
-                style={{ minHeight: 44, padding: '0 4px', background: 'none', border: 'none', color: 'var(--race)', cursor: 'pointer' }}
+                className="v2-cup-act is-race"
+                style={{ minHeight: 44 }}
               >
-                Ver o calendário <ChevronRight size={14} aria-hidden="true" />
+                Ver o calendário <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
 
             {!catalogReady ? (
-              <p className="text-[12px] m-0 pt-1" style={{ color: 'var(--text-4)' }} role="status">A ler o calendário…</p>
+              <p className="v2-cup-p" style={{ margin: '0 2px' }} role="status">A ler o calendário…</p>
             ) : rounds.length === 0 ? (
               <SemCalendario enrollment={enrollment} onToggle={avisarCalendario} />
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="v2-cup-sec is-list">
                 {rounds.map((r) => (
                   <JornadaRow key={r.id} round={r} decision={efetiva(r)} onChange={mudarDecisao} roundLabel={roundLabel} />
                 ))}
@@ -678,26 +678,26 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
         ) : (
           <>
             {porDecidir > 0 && (
-              <GlassCard radius={20} padding={14} data-testid="cup-trofeu-por-decidir">
-                <div className="flex items-center justify-between gap-2.5">
-                  <p className="m-0 text-[12.5px] font-bold" style={{ color: 'var(--text-2)' }}>
+              <section className="v2-cup-sec" data-testid="cup-trofeu-por-decidir">
+                <div className="v2-cup-row is-between">
+                  <p className="v2-cup-p is-ink">
                     Tens {porDecidir} {porDecidir === 1 ? rotulo : `${rotulo}s`} por decidir.
                   </p>
-                  <Button variant="module" moduleColor="var(--race)" size="sm" style={{ minHeight: 44 }} data-testid="cup-decidir-agora" onClick={() => setModo('decidir')}>
+                  <button type="button" className="v2-cup-btn" style={{ minHeight: 44, flexShrink: 0 }} data-testid="cup-decidir-agora" onClick={() => setModo('decidir')}>
                     Decidir agora
-                  </Button>
+                  </button>
                 </div>
-              </GlassCard>
+              </section>
             )}
 
-            <SectionLabel style={{ margin: '4px 2px 0' }}>Calendário</SectionLabel>
+            <h2 className="v2-cup-label">Calendário</h2>
 
             {!catalogReady ? (
-              <p className="text-[12px] m-0 pt-1" style={{ color: 'var(--text-4)' }} role="status">A ler o calendário…</p>
+              <p className="v2-cup-p" style={{ margin: '0 2px' }} role="status">A ler o calendário…</p>
             ) : rounds.length === 0 ? (
               <SemCalendario enrollment={enrollment} onToggle={avisarCalendario} />
             ) : (
-              <div className="flex flex-col gap-2" data-testid="cup-calendario">
+              <div className="v2-cup-sec is-list" data-testid="cup-calendario">
                 {rounds.map((r) => (
                   <CalendarioRow
                     key={r.id}
@@ -719,13 +719,20 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
       </div>
 
       {modoAtual === 'decidir' && pendentes.length > 0 && (
-        <div className="shrink-0 flex items-center gap-2" style={{ padding: '10px 18px calc(14px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-app)' }}>
-          <Button variant="module" moduleColor="var(--race)" className="flex-1" data-testid="cup-confirmar" isLoading={aConfirmar} onClick={confirmar}>
+        <div className="v2-cup-foot">
+          <button
+            type="button"
+            className="v2-cup-btn is-grow"
+            data-testid="cup-confirmar"
+            disabled={aConfirmar}
+            aria-busy={aConfirmar || undefined}
+            onClick={confirmar}
+          >
             Confirmar: {contarVou} vou, {contarNaoVou} não vou
-          </Button>
-          <Button variant="ghost" data-testid="cup-decidir-depois" onClick={() => setModo('calendario')}>
+          </button>
+          <button type="button" className="v2-cup-btn is-quiet" data-testid="cup-decidir-depois" onClick={() => setModo('calendario')}>
             Decidir depois
-          </Button>
+          </button>
         </div>
       )}
 

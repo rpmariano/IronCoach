@@ -6,6 +6,7 @@ import { raceDistanceLabel, findRaceRun } from '../../utils/run';
 import { CupStatus } from './CupBits';
 import { DateTile } from './DateTile';
 import { useCupDateChangeSeen } from '../../utils/useCupDateChangeSeen';
+import '../../styles/v2-trofeu.css';
 
 /* O Troféu na lista de Provas (specs/trofeu.md §4.3, "bloco fixo por
    edição" — Fase 3, 2026-09-27). Só se monta com inscrição (ou com a pista
@@ -23,8 +24,11 @@ import { useCupDateChangeSeen } from '../../utils/useCupDateChangeSeen';
    nunca só cor); a linha da próxima jornada lê-se pela frase da régua
    (`status.ariaLabel`) e o resto (distância, hora, mudança de data) fica
    como descrição; linhas de 56 px, botões de 44 px, e nunca um botão dentro
-   de outro. O âmbar é só do rótulo da edição — as datas ficam em vidro
-   neutro, como no resto da lista. */
+   de outro. O âmbar é só do rótulo da edição.
+
+   Em v2 desde o lote 3 (2026-12-07): .v2-cup-lb-* (v2-trofeu.css), linhas
+   planas com o filete da lista (.v2-rl-list), sem caixa à volta; o
+   "Registar" no âmbar da prova, como o das outras provas por registar. */
 
 /** "7,4 km às 9h30" — o percurso da jornada (o do escalão dele), com a
  *  distância da prova como recurso. null sem nenhum dos dois. */
@@ -57,24 +61,19 @@ export function roundWhenLabel(round, today) {
 }
 
 // A data que se pode mostrar num azulejo: sem data, ou adiada (a data que
-// lá está já não vale), o azulejo mostra o chip e um traço.
+// lá está já não vale), o azulejo mostra só o chip.
 function tileDate(round) {
   if (round?.date_status === 'adiada') return null;
   return typeof round?.date === 'string' && round.date.length >= 10 ? round.date : null;
 }
 
-/** O azulejo da data de uma jornada: o de sempre, ou "J3 / —" sem data. */
+/** O azulejo da data de uma jornada: o de sempre, ou só "J3" sem data. */
 export function CupDateTile({ round }) {
   const date = tileDate(round);
   if (date) return <DateTile date={date} />;
   return (
-    <span
-      aria-hidden="true"
-      className="flex flex-col items-center justify-center shrink-0"
-      style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(255,255,255,.06)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-2)' }}
-    >
-      <span className="text-[13px] font-black leading-none">{round?.chip || ''}</span>
-      <span className="text-[11px] font-extrabold leading-none mt-[3px]">—</span>
+    <span aria-hidden="true" className="v2-cup-tile">
+      <span className="v2-cup-tile-chip">{round?.chip || ''}</span>
     </span>
   );
 }
@@ -123,23 +122,23 @@ function ProximaRow({ round, view, onOpenRace, onOpenTrofeu }) {
       aria-label={round.status?.ariaLabel}
       aria-describedby={round.dateChange ? `${metaId} ${changeId}` : metaId}
       onClick={open}
-      className="flex items-center gap-3 w-full text-left"
-      style={{ minHeight: 56, borderRadius: 16, padding: '6px 8px 6px 6px', background: 'none', border: 'none', cursor: 'pointer' }}
+      className="v2-cup-lb-btn v2-cup-lb-row"
+      style={{ minHeight: 56 }}
     >
       <CupDateTile round={round} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
+      <span className="v2-cup-lb-txt">
+        <span className="v2-cup-lb-t">
           <JornadaTitulo chip={round.chip} roundLabel={view.roundLabel} roundNo={round.round_no} name={round.name} />
         </span>
-        <span id={metaId} className="block text-[11.5px] mt-[2px] truncate" style={{ color: 'var(--text-4)' }}>{meta}</span>
+        <span id={metaId} className="v2-cup-lb-m">{meta}</span>
         {round.dateChange && (
-          <span id={changeId} className="block text-[11.5px] mt-[2px] truncate" data-testid="cup-list-mudou" style={{ color: 'var(--warn)' }}>
+          <span id={changeId} className="v2-cup-lb-m is-warn" data-testid="cup-list-mudou">
             {round.dateChange.label}
           </span>
         )}
       </span>
-      <CupStatus status={base} showDetail={false} className="text-[11.5px] shrink-0" />
-      <ChevronRight size={15} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0 }} />
+      <CupStatus status={base} showDetail={false} className="v2-cup-lb-st" />
+      <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
     </button>
   );
 }
@@ -168,11 +167,7 @@ export function CupListBlock({ listing, onOpenRace, onOpenTrofeu }) {
   const progress = ready ? view.progress : null;
 
   return (
-    <div
-      data-testid="cup-list-block"
-      className="mt-1.5"
-      style={{ borderRadius: 16, border: '1px solid var(--border-glass)', background: 'var(--surface-glass)', padding: '2px 2px 4px' }}
-    >
+    <div data-testid="cup-list-block" className="v2-cup-lb">
       <button
         type="button"
         data-testid="cup-list-cabecalho"
@@ -180,19 +175,15 @@ export function CupListBlock({ listing, onOpenRace, onOpenTrofeu }) {
           ? `${label}: ${progress.done} de ${progress.total} ${plural(l)} feitas. Abrir as ${plural(l)}.`
           : `${label}. Abrir as ${plural(l)}.`}
         onClick={() => onOpenTrofeu({ mode: null })}
-        className="flex items-center gap-2 w-full text-left"
-        style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', cursor: 'pointer' }}
+        className="v2-cup-lb-btn v2-cup-lb-head"
+        style={{ minHeight: 44 }}
       >
-        <Trophy size={14} aria-hidden="true" style={{ color: 'var(--race)', flexShrink: 0 }} />
-        <span className="flex-1 min-w-0 truncate text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--race)' }}>
-          {label}
-        </span>
+        <Trophy size={16} aria-hidden="true" />
+        <span className="v2-cup-lb-name">{label}</span>
         {progress && (
-          <span className="text-[11.5px] font-extrabold shrink-0" style={{ color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
-            {`${progress.done} de ${progress.total}`}
-          </span>
+          <span className="v2-cup-lb-prog">{`${progress.done} de ${progress.total}`}</span>
         )}
-        <ChevronRight size={15} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0 }} />
+        <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
       </button>
 
       {next ? (
@@ -200,12 +191,7 @@ export function CupListBlock({ listing, onOpenRace, onOpenTrofeu }) {
       ) : todasNasLinhas ? null : (
         // Um estado ("A ler o calendário…", "Não consegui ler…", "Sem mais
         // jornadas…"): role="status" (revisão da Fase 3, aviso [e]).
-        <p
-          role="status"
-          data-testid="cup-list-sem-proxima"
-          className="m-0 flex items-center text-[12.5px] font-bold"
-          style={{ minHeight: 44, padding: '0 10px', color: 'var(--text-3)' }}
-        >
+        <p role="status" data-testid="cup-list-sem-proxima" className="v2-cup-lb-none">
           {semProximaTexto(view, listing.loading)}
         </p>
       )}
@@ -218,11 +204,11 @@ export function CupListBlock({ listing, onOpenRace, onOpenTrofeu }) {
             ? `Ver a outra ${l} no calendário (${shortName})`
             : `Ver as outras ${more} ${plural(l)} no calendário (${shortName})`}
           onClick={() => onOpenTrofeu({ mode: 'calendario' })}
-          className="flex items-center gap-1 w-full text-left text-[12px] font-extrabold"
-          style={{ minHeight: 44, padding: '0 10px', background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer' }}
+          className="v2-cup-lb-btn v2-cup-lb-more"
+          style={{ minHeight: 44 }}
         >
           {`+${more} no calendário`}
-          <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--text-4)' }} />
+          <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
         </button>
       )}
     </div>
@@ -253,37 +239,37 @@ export function CupPorRegistarRows({ entries, view, runs, onOpenRace, onRegister
         // "Não fui" só sem corrida ligada: com ela, ele foi (§4.5).
         const semCorrida = !findRaceRun(runs, race);
         return (
-          <div key={race.id} data-testid={`cup-list-registar-${race.id}`}>
+          <div key={race.id} className="v2-cup-lb-reg" data-testid={`cup-list-registar-${race.id}`}>
             <button
               type="button"
               data-testid={`cup-list-registar-${race.id}-abrir`}
               // A frase da régua ("… Por registar."), como no calendário.
               aria-label={round?.status?.ariaLabel || undefined}
               onClick={() => onOpenRace(race.id)}
-              className="flex items-center gap-3 w-full text-left"
-              style={{ minHeight: 56, borderRadius: 16, padding: '6px 8px 6px 6px', background: 'none', border: 'none', cursor: 'pointer' }}
+              className="v2-cup-lb-btn v2-cup-lb-row"
+              style={{ minHeight: 56 }}
             >
               <DateTile date={race.date} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
+              <span className="v2-cup-lb-txt">
+                <span className="v2-cup-lb-t">
                   {jornada
                     ? <JornadaTitulo chip={jornada.chip} roundLabel={jornada.roundLabel} roundNo={jornada.roundNo} name={nome} />
                     : nome}
                 </span>
-                <span className="block text-[11.5px] mt-[2px] truncate" style={{ color: 'var(--text-4)' }}>
+                <span className="v2-cup-lb-m">
                   {[raceDistanceLabel(race.distance_km), 'já passou'].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <ChevronRight size={15} aria-hidden="true" style={{ color: 'var(--text-4)', flexShrink: 0 }} />
+              <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
             </button>
-            <div className="flex gap-2" style={{ padding: '0 8px 6px 62px' }}>
+            <div className="v2-cup-lb-acts">
               <button
                 type="button"
                 data-testid={`cup-list-registar-${race.id}-registar`}
                 aria-label={`Registar: ${falado}`}
                 onClick={() => onRegister(race.id)}
-                className="flex-1 inline-flex items-center justify-center rounded-[11px] text-[12.5px] font-extrabold"
-                style={{ minHeight: 44, background: 'var(--tint-warn-bg)', border: '1px solid var(--tint-warn-bd)', color: 'var(--warn)' }}
+                className="v2-cup-btn is-grow"
+                style={{ minHeight: 44 }}
               >
                 Registar
               </button>
@@ -293,8 +279,8 @@ export function CupPorRegistarRows({ entries, view, runs, onOpenRace, onRegister
                   data-testid={`cup-list-registar-${race.id}-nao-fui`}
                   aria-label={`Não fui: ${falado}`}
                   onClick={() => onNaoFui(round)}
-                  className="flex-1 inline-flex items-center justify-center rounded-[11px] text-[12.5px] font-extrabold"
-                  style={{ minHeight: 44, background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-2)' }}
+                  className="v2-cup-btn is-quiet is-grow"
+                  style={{ minHeight: 44 }}
                 >
                   Não fui
                 </button>
@@ -309,11 +295,11 @@ export function CupPorRegistarRows({ entries, view, runs, onOpenRace, onRegister
           data-testid="cup-list-registar-mais"
           aria-label={`Ver as outras ${rest} por registar no calendário${view?.shortName ? ` (${view.shortName})` : ''}`}
           onClick={() => onOpenTrofeu({ mode: 'calendario' })}
-          className="flex items-center gap-1 w-full text-left text-[12px] font-extrabold"
-          style={{ minHeight: 44, padding: '0 10px', background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer' }}
+          className="v2-cup-lb-btn v2-cup-lb-more v2-cup-lb-reg"
+          style={{ minHeight: 44 }}
         >
           {`+${rest} por registar`}
-          <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--text-4)' }} />
+          <ChevronRight size={16} aria-hidden="true" className="v2-cup-go" />
         </button>
       )}
     </>
