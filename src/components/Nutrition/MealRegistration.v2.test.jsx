@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 /* v2 (como o ginásio, #120): o registo de refeição começa pelas fotos do prato, com «Preencher à mão»
    por baixo. A leitura das fotos (mesmo falhada), o rascunho e a edição vão direto ao formulário,
@@ -134,6 +134,8 @@ describe('Refeição v2 — só tokens', () => {
 });
 
 describe('Refeição v2 — respostas na primeira fase', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('uma foto que não abre (HEIC, por exemplo) mostra um erro, em vez de ficar calada', async () => {
     mocks.compress.mockRejectedValueOnce(new Error('heic'));
     render(<MealRegistration onClose={() => {}} />);
@@ -144,8 +146,11 @@ describe('Refeição v2 — respostas na primeira fase', () => {
   });
 
   it('«Comi outra coisa» na sugestão do plano abre o formulário, sem nada por gravar', () => {
-    const d = new Date();
-    const DAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // O tipo de refeição por omissão vem da hora (12:00–15:00 é o almoço) e o banner só mostra
+    // a sugestão desse tipo: o relógio fica nas 13:00 locais, seja qual for o fuso.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 20, 13, 0));
+    const DAY = '2026-10-20';
     useAppStore.setState({
       coachPlans: [{ id: 'p1', status: 'aceite' }],
       coachPlanItems: [{ id: 'd1', plan_id: 'p1', planned_date: DAY, kind: 'descanso', status: 'pendente', created_at: '2026-10-18T10:00:00Z',
