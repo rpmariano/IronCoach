@@ -220,7 +220,9 @@ describe('CupTrofeuScreen', () => {
     montar(makeView(), onClose);
     fireEvent.click(screen.getByTestId('cup-abrir-gerir'));
     fireEvent.click(screen.getByTestId('cup-gerir-sair'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+    // O botão do diálogo diz o que faz (lote 3): «Sair do Troféu».
+    expect(screen.getByTestId('cup-gerir-sair-confirmar')).toHaveTextContent('Sair do Troféu');
+    fireEvent.click(screen.getByTestId('cup-gerir-sair-confirmar'));
     await waitFor(() => expect(leaveCup).toHaveBeenCalledWith('enr-1'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

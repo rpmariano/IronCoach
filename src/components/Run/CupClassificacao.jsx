@@ -1,8 +1,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
-import GlassCard from '../shared/GlassCard';
-import SectionLabel from '../shared/SectionLabel';
 import { formatDuration } from '../../utils/run';
+import '../../styles/v2-trofeu.css';
 
 /* A classificação no ecrã do Troféu (specs/trofeu.md §4.3, Fase 3).
    2026-09-27.
@@ -20,7 +19,10 @@ import { formatDuration } from '../../utils/run';
    os oficiais da geral substituem-nos. Com a linha dele na geral oficial, o
    "A tua:" é o lugar e o total dela, com a data em que foi lida. A coletiva
    por jornada é uma conta da app sobre a geral oficial (o site não a dá) e
-   diz-o. */
+   diz-o.
+
+   Em v2 desde o lote 3 (2026-12-07): .v2-cup-* (v2-trofeu.css), um painel
+   plano, só tokens. */
 
 /** O clube dele, como a inscrição o diz (o da lista, ou o que escreveu). */
 export function clubeLabel(enrollment, teams) {
@@ -108,10 +110,10 @@ export function CupLink({ href, label, srLabel, testId, className = '' }) {
       rel="noopener noreferrer"
       data-testid={testId}
       aria-label={`${srLabel || label} (abre o site oficial)`}
-      className={`inline-flex items-center gap-1 text-[12px] font-extrabold ${className}`}
-      style={{ minHeight: 44, padding: '0 4px', color: 'var(--race)', textDecoration: 'none' }}
+      className={`v2-cup-act is-race ${className}`.trim()}
+      style={{ minHeight: 44 }}
     >
-      {label} <ExternalLink size={12} aria-hidden="true" />
+      {label} <ExternalLink size={14} aria-hidden="true" />
     </a>
   );
 }
@@ -195,31 +197,28 @@ export default function CupClassificacao({ view }) {
     <>
       {/* O título recebe o foco depois de um "Sim, sou eu" (CupMatchPrompt):
           a pergunta desaparece e o resultado confirmado está aqui. */}
-      <h2 id={CUP_CLASSIFICACAO_TITULO_ID} tabIndex={-1} className="m-0 shrink-0" style={{ margin: '10px 2px 0', fontSize: 'inherit' }}>
-        {/* span (e não div) dentro do h2: HTML válido. */}
-        <SectionLabel as="span" style={{ margin: 0, display: 'block' }}>Classificação</SectionLabel>
-      </h2>
-      <GlassCard radius={20} padding={14} data-testid="cup-trofeu-classificacao">
-        <p className="m-0 text-[12.5px]" data-testid="cup-classificacao-tua" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>
-          <span className="font-extrabold" style={{ color: 'var(--text-1)' }}>A tua:</span> {c.tua}
+      <h2 id={CUP_CLASSIFICACAO_TITULO_ID} tabIndex={-1} className="v2-cup-label">Classificação</h2>
+      <section className="v2-cup-sec v2-cup-stack" data-testid="cup-trofeu-classificacao">
+        <p className="v2-cup-p is-ink" data-testid="cup-classificacao-tua">
+          <b>A tua:</b> {c.tua}
         </p>
         {c.geral && (
-          <p className="m-0 text-[11px] mt-0.5" data-testid="cup-classificacao-geral" style={{ color: 'var(--text-4)' }}>{c.geral}</p>
+          <p className="v2-cup-note" data-testid="cup-classificacao-geral">{c.geral}</p>
         )}
         {c.coletiva && (
-          <p className="m-0 text-[12.5px] mt-1.5" data-testid="cup-classificacao-coletiva" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>
-            <span className="font-extrabold" style={{ color: 'var(--text-1)' }}>Coletiva:</span> {c.coletiva}
+          <p className="v2-cup-p is-ink" data-testid="cup-classificacao-coletiva">
+            <b>Coletiva:</b> {c.coletiva}
           </p>
         )}
         {c.links.length > 0 && (
-          <div className="flex flex-wrap gap-x-3 mt-1.5">
+          <div className="v2-cup-links">
             {c.links.map((l) => <CupLink key={l.key} href={l.href} label={l.label} testId={`cup-classificacao-link-${l.key}`} />)}
           </div>
         )}
-        <p className="m-0 text-[11px] mt-1.5" style={{ color: 'var(--text-4)', lineHeight: 'var(--leading-normal)' }}>
+        <p className="v2-cup-note">
           Só mostramos a tua linha e o total do teu clube, nunca nomes nem lugares de outros atletas.
         </p>
-      </GlassCard>
+      </section>
     </>
   );
 }

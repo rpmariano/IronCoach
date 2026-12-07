@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Trash2, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lucide-react';
-import { useDesignV2 } from '../../../utils/designV2';
+import { X, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lucide-react';
 import '../../../styles/v2-exed.css';
+import '../../../styles/v2-armario.css';
 import AddButton from '../AddButton';
-import Chip from '../Chip';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
-import { Field, FieldInput, FieldTextarea, FieldBlock, keepVisible } from './Field';
+import { Field, FieldInput, FieldTextarea, keepVisible } from './Field';
 import { isMeasurableGoal } from '@formulas/goalCheck.ts';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
@@ -90,14 +89,12 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
 /* − [valor] + : o valor continua a escrever-se; os botões (44 px) mexem-lhe a partir do que lá está
    ou da sugestão (nudgeSet). */
 function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
-  const v2 = useDesignV2();
-  const btn = `tap-44 shrink-0 rounded-xl border flex items-center justify-center active:scale-95 transition${v2 ? ' v2-exed-step' : ''}`;
-  const btnStyle = v2 ? undefined : { background: 'color-mix(in srgb, var(--mod-ginasio-to) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 45%, transparent)', color: 'var(--text-1)' };
+  const btn = 'tap-44 shrink-0 rounded-xl border flex items-center justify-center active:scale-95 transition v2-exed-step';
   return (
     <div className="min-w-0">
       <span className="text-[11px] text-[var(--text-3)] mb-1 block px-0.5">{text}</span>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => onNudge(-step)} aria-label={minusLabel} className={btn} style={btnStyle}><Minus size={16} aria-hidden="true" /></button>
+        <button type="button" onClick={() => onNudge(-step)} aria-label={minusLabel} className={btn}><Minus size={16} aria-hidden="true" /></button>
         <FieldInput
           type="number"
           inputMode={inputMode}
@@ -109,41 +106,13 @@ function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType
           placeholder={placeholder}
           className="min-w-0 flex-1 px-1! text-center"
         />
-        <button type="button" onClick={() => onNudge(step)} aria-label={plusLabel} className={btn} style={btnStyle}><Plus size={16} aria-hidden="true" /></button>
+        <button type="button" onClick={() => onNudge(step)} aria-label={plusLabel} className={btn}><Plus size={16} aria-hidden="true" /></button>
       </div>
     </div>
   );
 }
 
-/* #118: «Reps» ou «Segundos» — os isométricos vêm em segundos pelo nome; o atleta pode trocar. */
-function RepUnitToggle({ ex, onExercise, name }) {
-  const unit = repUnitOf(ex);
-  const opt = (value, text) => (
-    <button
-      type="button"
-      onClick={() => onExercise({ ...ex, repUnit: value })}
-      aria-pressed={unit === value}
-      className="tap-44 px-3 rounded-lg text-[12px] font-bold transition"
-      style={unit === value
-        ? { background: 'var(--mod-ginasio-to)', color: 'var(--gym-ink)' }
-        : { background: 'transparent', color: 'var(--text-3)' }}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div className="flex items-center justify-between gap-2" data-testid="rep-unit-toggle">
-      <span className="text-[11px] text-[var(--text-3)]">Contar em</span>
-      <div role="group" aria-label={`Unidade das séries, ${name}`} className="flex rounded-xl border p-0.5" style={{ borderColor: 'var(--border-glass)' }}>
-        {opt('reps', 'Reps')}
-        {opt('s', 'Segundos')}
-      </div>
-    </div>
-  );
-}
-
-function StrengthSets({ ex, last, onExercise, v2 = false }) {
-  const SetBlock = v2 ? V2Block : FieldBlock;
+function StrengthSets({ ex, last, onExercise }) {
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
@@ -161,7 +130,6 @@ function StrengthSets({ ex, last, onExercise, v2 = false }) {
   const toggle = (key) => { onExercise(toggleSetDone(ex, key, last)); setFocusSet(key); };
   return (
     <div className="space-y-2">
-      {!v2 && <RepUnitToggle ex={ex} onExercise={onExercise} name={name} />}
       {ex.sets.map((s, idx) => {
         const sug = setSuggestion(ex, idx, last);
         const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
@@ -191,7 +159,7 @@ function StrengthSets({ ex, last, onExercise, v2 = false }) {
           );
         }
         return (
-          <SetBlock key={s.key} className={`p-2.5!${v2 ? ' v2-exed-set' : ''}`}>
+          <V2Block key={s.key} className="p-2.5! v2-exed-set">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[12px] font-bold text-[var(--text-2)]">Série {idx + 1}</span>
               <div className="flex items-center">
@@ -252,7 +220,7 @@ function StrengthSets({ ex, last, onExercise, v2 = false }) {
                 plusLabel={`Mais 2,5 kg da série ${idx + 1}, ${name}`}
               />
             </div>
-          </SetBlock>
+          </V2Block>
         );
       })}
       <AddButton onClick={() => onExercise({ ...ex, sets: [...ex.sets, newSet()] })} type="button" variant="gym">
@@ -367,7 +335,6 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   }, [exercises.length]);
   const [focusKey, setFocusKey] = useState(null);
   const nameRefs = useRef(new Map());
-  const v2 = useDesignV2();
   // #126 (v2): o menu ⋯ do exercício aberto; #124: os «Detalhes» abertos à mão (por exercício).
   const [menuKey, setMenuKey] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(() => new Set());
@@ -419,7 +386,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   };
 
   return (
-    <div className={v2 ? 'mb-4 v2-exed' : 'mb-4'}>
+    <div className="mb-4 v2-exed">
       <span className="block text-[11px] text-[var(--text-3)] mb-1.5">Exercícios e séries</span>
       {/* Bug #71 (2026-10-19): as duas ações com destaque — antes eram texto
           pequeno no canto. "Armário" não dizia nada aqui: Biblioteca. */}
@@ -428,12 +395,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
           onClick={() => { setPickerOpen(o => !o); if (!pickerOpen && onOpenLocker) onOpenLocker(); }}
           type="button"
           aria-expanded={pickerOpen}
-          className="min-h-[48px] rounded-xl border text-[13px] font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
-          style={{
-            background: pickerOpen ? 'color-mix(in srgb, var(--mod-ginasio-to) 22%, transparent)' : 'color-mix(in srgb, var(--mod-ginasio-to) 12%, transparent)',
-            borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 55%, transparent)',
-            color: 'var(--text-1)',
-          }}
+          className="v2-arm-lib"
         >
           <BookOpen size={16} aria-hidden="true" /> Da biblioteca
         </button>
@@ -441,8 +403,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
           onClick={addNew}
           ref={addBtnRef}
           type="button"
-          className="min-h-[48px] rounded-xl text-[13px] font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
-          style={{ background: 'var(--mod-ginasio-to)', color: 'var(--gym-ink, #0b2129)' }}
+          className="v2-arm-add"
         >
           <Plus size={16} aria-hidden="true" /> Adicionar exercício
         </button>
@@ -450,9 +411,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
 
       {anyUnconfirmed && (
         <p className="text-[11px] text-[var(--text-2)] mb-2">
-          {v2
-            ? 'Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou «Marcar todas», no ⋯ do exercício). As que ficarem por confirmar não contam.'
-            : 'Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou "Marcar todas"). As que ficarem por confirmar não contam.'}
+          Os números do plano são sugestão: toca ✓ em cada série que fizeres (ou «Marcar todas», no ⋯ do exercício). As que ficarem por confirmar não contam.
         </p>
       )}
 
@@ -477,12 +436,11 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const resumo = exerciseSummary(ex);
             const feitas = ex.sets.filter((s) => s.done).length;
             const concluido = ex.sets.length > 0 && feitas === ex.sets.length;
-            const ExBlock = v2 ? V2Block : FieldBlock;
-            const menuOpen = v2 && isOpen && menuKey === ex.key;
+            const menuOpen = isOpen && menuKey === ex.key;
             const menuId = `ex-menu-${ex.key}`;
             const machine = ex.machineSettings ?? last?.machine_settings ?? '';
             const detailsFilled = !!(String(machine).trim() || (ex.goal || '').trim());
-            const showDetails = !v2 || detailsFilled || detailsOpen.has(ex.key);
+            const showDetails = detailsFilled || detailsOpen.has(ex.key);
             const menuItem = (text, onClick, danger = false) => (
               <button type="button" onClick={() => { setMenuKey(null); onClick(); setFocusMoreKey(ex.key); }}
                 className={`v2-exed-menu-item${danger ? ' v2-exed-menu-danger' : ''}`}>
@@ -529,10 +487,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                           type="button"
                           aria-pressed={ex.goalMet === value}
                           onClick={() => replace(ex.key, { ...ex, goalMet: ex.goalMet === value ? null : value })}
-                          className={`min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99]${v2 ? ' v2-exed-choice' : ''}`}
-                          style={ex.goalMet === value
-                            ? { borderColor: 'var(--mod-ginasio-to)', color: 'var(--mod-ginasio-to)', background: 'color-mix(in srgb, var(--mod-ginasio-to) 14%, transparent)' }
-                            : { borderColor: 'var(--border-glass)', color: 'var(--text-3)' }}
+                          className="min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99] v2-exed-choice"
                         >
                           {ex.goalMet === value && <Check size={13} className="inline mr-1 -mt-0.5" aria-hidden="true" />}{text}
                         </button>
@@ -542,17 +497,13 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
               </>
             );
             return (
-              <ExBlock
+              <V2Block
                 key={ex.key}
-                className={`p-0! overflow-hidden transition-colors${v2 ? ' v2-exed-ex' : ''}`}
+                className="p-0! overflow-hidden transition-colors v2-exed-ex"
                 data-testid="exercicio-bloco"
                 data-open={isOpen ? 'true' : 'false'}
                 data-concluido={concluido ? 'true' : 'false'}
-                /* #108: o aberto vê-se — contorno de 2 px e fundo na cor do módulo; o concluído, a verde.
-                   No v2 é o v2-exed.css (#124). */
-                style={v2 ? undefined : isOpen
-                  ? { borderColor: 'var(--mod-ginasio-to)', boxShadow: 'inset 0 0 0 1px var(--mod-ginasio-to)', background: 'color-mix(in srgb, var(--mod-ginasio-to) 9%, var(--surface-glass))' }
-                  : concluido ? { borderColor: 'var(--tint-ok-bd)' } : undefined}
+                /* #108: o aberto vê-se (contorno de 2 px); o concluído, a verde: v2-exed.css (#124). */
               >
                 {/* A linha colapsada: o nome em destaque e o resumo; tocar abre/fecha. */}
                 <div className="flex items-center">
@@ -581,12 +532,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     </span>
                     <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--text-4)] transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
                   </button>
-                  {!v2 && (
-                    <button onClick={() => remove(ex.key)} type="button" aria-label={`Remover exercício ${label(ex)}`} className={quietBtn}>
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                  {v2 && isOpen && (
+                  {isOpen && (
                     <button
                       type="button"
                       ref={(el) => { if (el) menuBtnRefs.current.set(ex.key, el); else menuBtnRefs.current.delete(ex.key); }}
@@ -630,54 +576,23 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                       />
                     )}
                   </Field>
-                  {v2 && lastText && type === 'forca' && (
+                  {lastText && type === 'forca' && (
                     <p className="text-[12px] text-[var(--text-3)] break-words">da última vez: {lastText}</p>
                   )}
-                  {!v2 && (<>
-                  <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label={`Tipo de exercício, ${label(ex)}`}>
-                    {[['forca', 'Força'], ['cardio', 'Cardio']].map(([k, text]) => (
-                      <Chip
-                        key={k}
-                        active={type === k}
-                        aria-pressed={type === k}
-                        variant="gym"
-                        type="button"
-                        onClick={() => type !== k && replace(ex.key, { ...ex, type: k, sets: [newSet()] })}
-                      >
-                        {text}
-                      </Chip>
-                    ))}
-                    {hasUnconfirmedPlanSets(ex) && (
-                      <button
-                        type="button"
-                        onClick={() => replace(ex.key, markAllDone(ex, last))}
-                        className="tap-h-44 px-2.5 rounded-full text-[11px] font-bold border"
-                        style={{ borderColor: 'color-mix(in srgb, var(--mod-ginasio-to) 55%, transparent)', color: 'var(--mod-ginasio-to)' }}
-                        aria-label={`Marcar todas as séries de ${label(ex)} como feitas`}
-                      >
-                        Marcar todas
-                      </button>
-                    )}
-                    {lastText && type === 'forca' && (
-                      <span className="text-[11px] text-[var(--text-3)] ml-auto break-words">da última vez: {lastText}</span>
-                    )}
-                  </div>
-                  {detailFields}
-                  </>)}
                   {type === 'cardio'
                     ? <CardioRow ex={ex} onExercise={(next) => replace(ex.key, next)} />
-                    : <StrengthSets ex={ex} last={last} v2={v2} onExercise={(next) => replace(ex.key, next)} />}
+                    : <StrengthSets ex={ex} last={last} onExercise={(next) => replace(ex.key, next)} />}
                   {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
-                  {v2 && (showDetails ? (
+                  {showDetails ? (
                     <div className="v2-exed-details space-y-2.5">{detailFields}</div>
                   ) : (
                     <button type="button" className="v2-exed-details-btn" aria-expanded={false}
                       onClick={() => setDetailsOpen((prev) => new Set(prev).add(ex.key))}>
                       Detalhes <span className="v2-exed-details-hint">afinação da máquina, objetivo</span>
                     </button>
-                  ))}
+                  )}
                 </div>
-              </ExBlock>
+              </V2Block>
             );
           })}
         </div>

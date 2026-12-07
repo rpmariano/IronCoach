@@ -451,6 +451,15 @@ html.design-v2[data-ui-theme="claro"] {
   --nutrition-ink: #ffffff;
   --body: #be185d;
   --body-ink: #ffffff;
+  /* As cores das macros (--neon-*, tokens/colors.css) só tinham o valor do escuro: no Claro o
+     neon sobre branco ficava a 1,5-2:1. Versões escuras, a mesma matiz, todas AA sobre o painel
+     #fff / o fundo #e6e8eb: kcal 6,4 / 5,2; proteína 6,4 / 5,2; hidratos 6,3 / 5,2;
+     gordura 6,1 / 5,0; água 6,2 / 5,0. */
+  --neon-kcal: #b8155a;
+  --neon-proteina: #6d3fd1;
+  --neon-hidratos: #3f6b00;
+  --neon-gordura: #0a6b80;
+  --neon-agua: #1a5bcc;
   /* Sombras discretas no claro (o v2 escuro não as tem): só as folhas e os diálogos, para se
      destacarem do fundo claro. */
   --shadow-sheet: 0 -6px 24px rgba(18, 20, 23, .14);

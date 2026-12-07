@@ -22,10 +22,14 @@ import { noticeTone } from '../BI/noticeTones';
    Fechar é só o X do cabeçalho de quem os mostra — nunca um botão "Fechar"
    no rodapé. */
 
-export const CAROL_TALK_CLASS = 'w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-[11px] text-[12.5px] font-extrabold';
-export const CAROL_TALK_STYLE = { background: 'var(--grad-coach-legible)', color: 'var(--coach-ink)' };
-export const CAROL_SECONDARY_CLASS = 'flex-1 min-h-[44px] rounded-[11px] text-[12.5px] font-bold';
-export const CAROL_SECONDARY_STYLE = { background: 'transparent', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' };
+/* Em v2 (lote 3, 2026-12-07): raio 8 (--v2-radius), a letra da v2 em peso 600, a cor cheia dela
+   (--grad-coach-legible, que na v2 é a cor lisa --coach, sem gradiente, com a tinta --coach-ink por
+   cima: escura nos temas escuros, branca no Claro) e o contorno
+   neutro do filete (--v2-rule). Só tokens. */
+export const CAROL_TALK_CLASS = 'w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-[var(--v2-radius)] text-[14px] font-semibold';
+export const CAROL_TALK_STYLE = { background: 'var(--grad-coach-legible)', color: 'var(--coach-ink)', fontFamily: 'var(--v2-font)' };
+export const CAROL_SECONDARY_CLASS = 'flex-1 min-h-[44px] rounded-[var(--v2-radius)] text-[14px] font-semibold';
+export const CAROL_SECONDARY_STYLE = { background: 'transparent', border: '1px solid var(--v2-rule)', color: 'var(--v2-ink2)', fontFamily: 'var(--v2-font)' };
 
 export const SNOOZE_ARIA = 'Agora não, volta amanhã, se ainda se aplicar';
 export const DISMISS_ARIA = 'Dispensar este aviso';
@@ -70,8 +74,8 @@ export default function CarolActions({ talk, understood, snooze, dismiss, severi
               data-testid={understood.testId}
               onClick={understood.onClick}
               aria-label={understood.ariaLabel}
-              className="flex-1 min-h-[44px] rounded-[11px] text-[12.5px] font-extrabold"
-              style={{ background: t.btnBg, color: t.btnColor }}
+              className={CAROL_SECONDARY_CLASS}
+              style={{ background: t.btnBg, color: t.btnColor, fontFamily: 'var(--v2-font)' }}
             >
               {understood.label || 'Percebi'}
             </button>

@@ -1,0 +1,125 @@
+/* As folhas das provas no Design v2 (lote 3, 2026-12-07): as Memórias, o Mural e o diálogo de eliminar
+   (prova ou registo). Os dois ecrãs inteiros montam-se no PfsScreenV2 (o voltar e o nome); aqui fica o
+   que é deles. Só tokens (v2.css), raio 8, secções planas, sem gradiente, vidro, brilho nem sombra, sem
+   maiúsculas forçadas. As ações da prova são da prova: âmbar (--race / --race-ink). */
+
+/* O nome do ecrã: «Memórias» ou «Mural» na cor da prova, antes do nome da prova. */
+.v2-pvf-kick { color: var(--race); margin-right: 6px; }
+
+.v2-pvf-lead { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--v2-ink2); }
+.v2-pvf-h { margin: 16px 0 8px; font: 600 13.5px/1.3 var(--v2-font); color: var(--v2-ink2); }
+.v2-pvf-h.is-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.v2-pvf-note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-pvf-warn { margin: 8px 0 0; text-align: center; font-size: 13.5px; line-height: 1.45; color: var(--warn); }
+
+/* Os botões: o da prova (cheio, âmbar) e o discreto (um filete). */
+.v2-pvf-btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 16px; border-radius: var(--v2-radius);
+  font: 700 15.5px/1.25 var(--v2-font); text-align: center;
+  background: var(--race); color: var(--race-ink);
+}
+.v2-pvf-btn.is-wide { width: 100%; }
+.v2-pvf-btn.is-quiet { background: transparent; color: var(--v2-ink); border: 1px solid var(--v2-rule); }
+.v2-pvf-btn.is-quiet:hover { background: var(--surface-glass-hover); }
+.v2-pvf-btn:disabled { opacity: .5; cursor: default; }
+.v2-pvf-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-pvf-row { display: flex; gap: 8px; margin-top: 16px; }
+.v2-pvf-row > .v2-pvf-btn:first-child { flex: 1; }
+.v2-pvf-row > .v2-pvf-btn.is-quiet { min-width: 48px; padding: 0 14px; }
+
+/* ── As Memórias ─────────────────────────────────────────────────────────────────────────────── */
+.v2-pvf-mem { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px; color: var(--v2-ink); }
+.v2-pvf-skel { height: 180px; border-radius: var(--v2-radius); background: var(--v2-panel); }
+.v2-pvf-save { margin-top: 6px; }
+
+/* Os campos das memórias (RaceMemoriesFields) e a leitura do diploma (DiplomaReadingCard) já são
+   v2 por dentro (v2-memorias.css): aqui não se lhes mexe. */
+
+/* ── O Mural ─────────────────────────────────────────────────────────────────────────────────── */
+/* A pré-visualização fica à vista ao fazer scroll: o fundo é o do ecrã. */
+.v2-pvf-stage { position: sticky; top: 0; z-index: 10; padding: 12px 0; background: var(--v2-bg); }
+.v2-pvf-frame { position: relative; margin: 0 auto; overflow: hidden; border-radius: var(--v2-radius); background: var(--surface-well); border: 1px solid var(--v2-rule); }
+.v2-pvf-frame > img { display: block; width: 100%; height: 100%; }
+.v2-pvf-slot { position: absolute; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.v2-pvf-slot.is-round { border-radius: 50%; }
+.v2-pvf-slot[aria-pressed="true"] { border: 2px solid var(--race); outline: 2px solid var(--v2-bg); outline-offset: 0; }
+
+/* As escolhas (passos, formato, modelo, espaço, cor, cantos): um filete; a escolhida, a tinta da prova. */
+.v2-pvf-chips { display: flex; gap: 8px; }
+.v2-pvf-chips.is-scroll { overflow-x: auto; }
+.v2-pvf-chips.is-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.v2-pvf-chip {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; min-height: 44px; padding: 4px 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14px/1.25 var(--v2-font); color: var(--v2-ink);
+}
+.v2-pvf-chip.is-col { flex-direction: column; gap: 0; }
+.v2-pvf-chip.is-start { justify-content: flex-start; text-align: left; padding: 8px; gap: 10px; }
+.v2-pvf-chip.is-fit { flex: 0 0 auto; padding: 0 14px; }
+.v2-pvf-chip:hover { background: var(--surface-glass-hover); }
+.v2-pvf-chip[aria-pressed="true"], .v2-pvf-chip[aria-checked="true"] { background: var(--tint-race-bg); border-color: var(--race); color: var(--v2-ink); }
+.v2-pvf-chip[aria-pressed="true"] .v2-pvf-chip-t { color: var(--race); }
+.v2-pvf-chip:disabled { opacity: .55; cursor: default; }
+.v2-pvf-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-pvf-chip-t { display: block; font-weight: 700; }
+.v2-pvf-chip-d { display: block; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--v2-ink2); }
+
+/* A miniatura de um modelo. */
+.v2-pvf-mini { position: relative; flex-shrink: 0; width: 34px; border-radius: 4px; overflow: hidden; background: var(--surface-chip); }
+.v2-pvf-mini > span { position: absolute; background: var(--v2-ink2); opacity: .7; }
+.v2-pvf-chip[aria-pressed="true"] .v2-pvf-mini > span { background: var(--race); }
+
+/* As memórias para um espaço: a imagem e o nome por baixo, no painel (lê-se em qualquer foto). */
+.v2-pvf-cands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.v2-pvf-cand {
+  all: unset; box-sizing: border-box; cursor: pointer; position: relative; overflow: hidden; aspect-ratio: 1 / 1;
+  border: 2px solid var(--v2-rule); border-radius: var(--v2-radius); background: var(--surface-well);
+}
+.v2-pvf-cand[aria-pressed="true"] { border-color: var(--race); }
+.v2-pvf-cand:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-pvf-cand > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.v2-pvf-cand > img.is-used { opacity: .55; }
+.v2-pvf-cand > span {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; text-align: center;
+  font: 600 12px/1.3 var(--v2-font); background: var(--v2-panel); color: var(--v2-ink);
+}
+
+/* O enquadramento: arrastar a foto, deslizar para ampliar. */
+.v2-pvf-crop { position: relative; overflow: hidden; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); background: var(--surface-well); cursor: grab; touch-action: none; }
+.v2-pvf-crop.is-round { border-radius: 50%; }
+.v2-pvf-crop.is-wait { cursor: default; }
+.v2-pvf-link { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font: 600 14px var(--v2-font); color: var(--v2-ink2); }
+.v2-pvf-link:hover { color: var(--v2-ink); }
+.v2-pvf-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-pvf-zoom { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-pvf-zoom input { flex: 1; min-height: 44px; accent-color: var(--race); }
+
+/* Os grafismos: um interruptor por linha. */
+.v2-pvf-switches { display: grid; gap: 6px; }
+.v2-pvf-switch { justify-content: space-between; text-align: left; min-height: 48px; padding: 6px 12px; }
+.v2-pvf-switch[aria-checked="true"] .v2-pvf-chip-t { color: var(--race); }
+.v2-pvf-track { position: relative; flex-shrink: 0; width: 36px; height: 20px; border-radius: 10px; background: var(--border-control); }
+.v2-pvf-track > i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--v2-panel); transition: left var(--dur-fast, 150ms); }
+.v2-pvf-switch[aria-checked="true"] .v2-pvf-track { background: var(--race); }
+.v2-pvf-switch[aria-checked="true"] .v2-pvf-track > i { left: 18px; background: var(--race-ink); }
+/* A amostra de cor de cada tema do mural: as cores são as do próprio mural (dados), não da app. */
+.v2-pvf-swatch { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; border: 3px solid; box-sizing: border-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-pvf-track > i { transition: none; }
+}
+
+/* ── Eliminar no registo: as duas opções, linhas com filete ──────────────────────────────────── */
+.v2-pvf-opts { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.v2-pvf-opts > legend { padding: 0; margin-bottom: 8px; font: 600 13.5px var(--v2-font); color: var(--v2-ink2); }
+.v2-pvf-opt {
+  display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px; cursor: pointer;
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+}
+.v2-pvf-opt.is-on { border-color: var(--danger); }
+.v2-pvf-opt input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--danger); }
+.v2-pvf-opt b { display: block; font-size: 15px; font-weight: 600; color: var(--v2-ink); }
+.v2-pvf-opt span > span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }

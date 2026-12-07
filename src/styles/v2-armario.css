@@ -1,0 +1,105 @@
+/* O Armário de exercícios no v2 (lote 3, 2026-12-07): a lista (Perfil › Armário › Treino), a
+   ficha de um exercício e a biblioteca dentro do editor de exercícios do registo. Só tokens
+   (v2.css), raio 8, secções planas (as linhas separadas por filetes), sem gradiente, vidro,
+   brilho nem sombra, sem maiúsculas forçadas. A secção usa o painel do Perfil (.v2-pfs-sec) e a
+   ficha os botões das folhas (.v2-fol-btn); a biblioteca segue a escada de v2-exed.css. */
+
+/* ── A procura e o «+» ─────────────────────────────────────────────────────────────────────── */
+.v2-arm-searchrow { display: flex; gap: 8px; margin-top: 12px; }
+.v2-arm-search {
+  flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--input-bg); border: 1px solid var(--border-control, var(--v2-ctl-bd)); border-radius: var(--v2-radius);
+  color: var(--v2-ink2);
+}
+.v2-arm-search:focus-within { border-color: var(--v2-focus); }
+.v2-arm-search input {
+  flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent;
+  color: var(--v2-ink); font: 400 16px var(--v2-font);
+}
+.v2-arm-search input::placeholder { color: var(--text-placeholder); }
+
+.v2-arm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.v2-arm-empty { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* ── A lista: linhas planas com filete ─────────────────────────────────────────────────────── */
+.v2-arm-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.v2-arm-list > li { border-top: 1px solid var(--v2-rule); }
+.v2-arm-list > li:first-child { border-top: 0; }
+.v2-arm-row {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 56px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 0; text-align: left;
+}
+.v2-arm-row:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+.v2-arm-row > svg { flex-shrink: 0; color: var(--v2-ink2); }
+.v2-arm-row-m { flex: 1; min-width: 0; }
+.v2-arm-row-t { display: block; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-arm-row-s { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink2); }
+.v2-arm-row-a { display: block; margin-top: 2px; font-size: 13px; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── A ficha de um exercício (no PremiumModal do v2, que já é o painel) ────────────────────── */
+.v2-arm-form { display: grid; gap: 14px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-arm-field { display: block; }
+.v2-arm-lbl { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
+/* O poço dos formulários (.data-form) dá o fundo e o contorno por tokens. */
+.v2-arm-form .v2-arm-in { font-weight: 600; }
+.v2-arm-note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-arm-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--danger); }
+/* Confirmar «Tirar do Armário»: um filete, o aviso e as duas saídas, sem caixa. */
+.v2-arm-confirm { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--v2-rule); }
+.v2-arm-confirm p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
+.v2-arm-confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* «Da biblioteca» no editor de exercícios: a tinta do ginásio, raio 8; aberta, o contorno cheio. */
+.v2-arm-lib {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  background: var(--tint-gym-bg); border: 1px solid var(--tint-gym-bd); border-radius: var(--v2-radius);
+  font: 700 14px/1.2 var(--v2-font); color: var(--v2-ink);
+}
+.v2-arm-lib:hover { background: var(--surface-glass-hover); }
+.v2-arm-lib[aria-expanded="true"] { border: 2px solid var(--gym); }
+.v2-arm-lib:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* «Adicionar exercício», ao lado: o botão cheio do ginásio. */
+.v2-arm-add {
+  all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  background: var(--gym); color: var(--gym-ink); border-radius: var(--v2-radius);
+  font: 700 14px/1.2 var(--v2-font);
+}
+.v2-arm-add:hover { background: color-mix(in srgb, var(--gym) 88%, var(--v2-ink)); }
+.v2-arm-add:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* ── A biblioteca no editor de exercícios (v2-exed.css: painel → degrau --v2-raise → campo) ── */
+.v2-arm-pick {
+  margin-bottom: 12px; padding: 12px;
+  background: var(--v2-raise); border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  color: var(--v2-ink); font-family: var(--v2-font);
+}
+.v2-arm-pick-top { display: flex; align-items: center; gap: 4px; }
+.v2-arm-pick .v2-arm-pick-in {
+  flex: 1; min-width: 0;
+  background: var(--v2-raise) !important; border-color: var(--v2-ctl-bd) !important;
+}
+.v2-arm-pick .v2-arm-pick-in:focus { border-color: var(--v2-focus) !important; }
+.v2-arm-x {
+  all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: var(--v2-radius); color: var(--v2-ink2);
+}
+.v2-arm-x:hover { color: var(--v2-ink); background: var(--v2-step); }
+.v2-arm-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-arm-pick .v2-arm-chips { margin-top: 8px; }
+.v2-arm-pick-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 16rem; overflow-y: auto; }
+.v2-arm-pick-list > li { border-top: 1px solid var(--v2-rule); }
+.v2-arm-pick-list > li:first-child { border-top: 0; }
+.v2-arm-pick-b {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+  border-radius: 6px; text-align: left;
+}
+.v2-arm-pick-b:hover { background: var(--v2-step); }
+.v2-arm-pick-b:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+.v2-arm-pick-n { min-width: 0; font-size: 15px; font-weight: 600; color: var(--v2-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-arm-pick-l { flex-shrink: 0; font-size: 13px; color: var(--v2-ink2); }
+.v2-arm-pick-empty { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }

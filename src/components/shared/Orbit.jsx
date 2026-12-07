@@ -11,7 +11,10 @@ import React, { useEffect, useState } from 'react';
    partem de zero com --stagger-rings (80 ms) de desfasamento, de fora para
    dentro, em --dur-rings (1100 ms). Quem decide é quem monta o componente — no Início
    é o useRevealAnimation do StatusCard: quando a órbita aparece no ecrã, e
-   outra vez ao voltar ao Início. */
+   outra vez ao voltar ao Início.
+
+   Em v2 (lote 3, 2026-12-07): os anéis vazios e a pista são tokens (--v2-rule, o filete, que se vê nos
+   três temas: tracejado nos vazios e cheio por baixo do anel) e o anel cheio já não brilha. */
 const RADII = [60, 45, 30];
 
 export function Orbit({ rings = [], size = 116, empty = false, animate = false }) {
@@ -32,12 +35,12 @@ export function Orbit({ rings = [], size = 116, empty = false, animate = false }
         const ring = rings[i];
         const c = 2 * Math.PI * r;
         if (empty || !ring) {
-          return <circle key={i} cx="66" cy="66" r={r} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="9" strokeDasharray="3 7" />;
+          return <circle key={i} cx="66" cy="66" r={r} fill="none" stroke="var(--v2-rule)" strokeWidth="9" strokeDasharray="3 7" />;
         }
         const pct = ring.target > 0 ? Math.max(0, Math.min(1, ring.value / ring.target)) : 0;
         return (
           <g key={i}>
-            <circle cx="66" cy="66" r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="9" />
+            <circle cx="66" cy="66" r={r} fill="none" stroke="var(--v2-rule)" strokeWidth="9" />
             <circle
               cx="66" cy="66" r={r} fill="none" stroke={ring.color} strokeWidth="9" strokeLinecap="round"
               strokeDasharray={c} strokeDashoffset={drawn ? c * (1 - pct) : c}
@@ -46,7 +49,7 @@ export function Orbit({ rings = [], size = 116, empty = false, animate = false }
               // os anéis dos badges (shared/BadgeRing.jsx) passaram a precisar
               // do MESMO valor — dois 80 em ficheiros diferentes acabariam
               // por deixar de ser o mesmo número.
-              style={{ filter: `drop-shadow(0 0 6px ${ring.color}88)`, transition: animate ? `stroke-dashoffset var(--dur-rings) var(--ease-out) calc(var(--stagger-rings) * ${i})` : 'none' }}
+              style={{ transition: animate ? `stroke-dashoffset var(--dur-rings) var(--ease-out) calc(var(--stagger-rings) * ${i})` : 'none' }}
             />
           </g>
         );

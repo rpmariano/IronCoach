@@ -1,0 +1,56 @@
+/* As peças partilhadas dos registos no Design v2 (src/components/shared/registration: Field,
+   ChipPicker, PlanPrefillBanner, RegistrationShell, RegistrationSection). Só seletores .v2-regsh-.
+   Só tokens (v2.css). Raio 8, sem sombra, gradiente nem vidro; sem maiúsculas forçadas.
+   Os poços dos campos (fundo e contorno) vêm de .reg-form em globals.css, com os tokens do v2. */
+
+/* As etiquetas e as ajudas dos campos: em frase, na tinta secundária. */
+.v2-regsh-lbl { display: block; margin: 0 0 6px; padding: 0 2px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
+.v2-regsh-hint { margin: 6px 0 0; padding: 0 2px; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
+
+/* O cabeçalho do registo: o ícone na cor do módulo, sem lavagem; o fechar, um quadrado de 44 px. */
+.v2-regsh-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; }
+.v2-regsh-close {
+  display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0;
+  background: transparent; color: var(--v2-ink2);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); cursor: pointer;
+}
+.v2-regsh-close:hover { background: var(--surface-glass-hover); color: var(--v2-ink); }
+.v2-regsh-close:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* O número do passo: um círculo com o filete; preenchido, o visto em --ok. */
+.v2-regsh-step {
+  display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0;
+  border: 1.5px solid var(--v2-rule); border-radius: 50%;
+  color: var(--v2-ink2); font: 700 14px/1 var(--v2-font-num);
+}
+.v2-regsh-step.is-done { background: var(--ok); border-color: var(--ok); color: var(--ok-ink); }
+
+/* «+N mais» e «Mostrar menos» dos chips: raio 8, o filete tracejado. */
+.v2-regsh-more {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  background: transparent; color: var(--v2-ink2);
+  border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 13.5px var(--v2-font); cursor: pointer;
+}
+.v2-regsh-more:hover { color: var(--v2-ink); }
+.v2-regsh-more:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* «Do plano»: sem caixa (está dentro de um passo); a barra da cor do módulo à esquerda, como a
+   linha da Carol (.v2-say). */
+.v2-regsh-plan { display: grid; grid-template-columns: 3px minmax(0, 1fr); gap: 12px; }
+.v2-regsh-plan > i { background: var(--v2-regsh-acc, var(--v2-ink2)); border-radius: 2px; }
+.v2-regsh-plan-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--v2-regsh-acc, var(--v2-ink)); }
+.v2-regsh-plan-t { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
+.v2-regsh-plan-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.v2-regsh-plan-list > li { display: flex; align-items: center; gap: 8px; }
+.v2-regsh-plan-it { flex: 1; min-width: 0; font-size: 14px; color: var(--v2-ink); overflow-wrap: anywhere; }
+.v2-regsh-plan-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.v2-regsh-plan-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; flex-shrink: 0;
+  background: transparent; color: var(--v2-ink);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14px var(--v2-font); cursor: pointer;
+}
+.v2-regsh-plan-btn:hover { background: var(--surface-glass-hover); }
+.v2-regsh-plan-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+.v2-regsh-plan-btn.is-wide { width: 100%; margin-top: 8px; color: var(--v2-ink2); }

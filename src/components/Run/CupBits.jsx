@@ -1,12 +1,15 @@
 import React from 'react';
 import { Calculator } from 'lucide-react';
-import Button from '../shared/Button';
 import { Dialog } from '../shared/Sheet';
 import { dataLonga } from '../../utils/cupCalendar';
+import '../../styles/v2-trofeu.css';
 
 /* As peças pequenas do calendário do Troféu (specs/trofeu.md §4.3–§4.5,
    Fase 3), as mesmas em todos os ecrãs: o estado de uma jornada, a previsão
    calculada, o chip "J3" e a confirmação do "Não fui". 2026-09-27.
+
+   Em v2 desde o lote 3 (2026-12-07): classes .v2-cup-* (v2-trofeu.css), só
+   tokens, o chip em texto (sem pílula nem maiúsculas), os botões do v2.
 
    Acessibilidade (§4.3): o estado vai SEMPRE em texto, com o ícone ao lado
    (escondido do leitor de ecrã — o texto já o diz), nunca só pela cor; o
@@ -16,11 +19,11 @@ import { dataLonga } from '../../utils/cupCalendar';
 export function CupStatus({ status, showDetail = true, className = '', style }) {
   if (!status) return null;
   return (
-    <span className={`inline-flex items-baseline gap-1 min-w-0 ${className}`} style={style} data-testid="cup-status" data-status={status.key}>
-      <span aria-hidden="true" className="shrink-0" style={{ color: status.color, fontWeight: 900 }}>{status.icon}</span>
-      <span className="min-w-0">
-        <span className="font-extrabold" style={{ color: status.color }}>{status.label}</span>
-        {showDetail && status.detail ? <span style={{ color: 'var(--text-3)' }}> · {status.detail}</span> : null}
+    <span className={`v2-cup-status ${className}`.trim()} style={style} data-testid="cup-status" data-status={status.key}>
+      <span aria-hidden="true" className="v2-cup-status-i" style={{ color: status.color }}>{status.icon}</span>
+      <span className="v2-cup-status-t">
+        <span className="v2-cup-status-l" style={{ color: status.color }}>{status.label}</span>
+        {showDetail && status.detail ? <span className="v2-cup-status-d"> · {status.detail}</span> : null}
       </span>
     </span>
   );
@@ -31,29 +34,37 @@ export function CupPrevisao({ label, className = '' }) {
   if (!label) return null;
   return (
     <span
-      className={`inline-flex items-center gap-1 ${className}`}
+      className={`v2-cup-prev ${className}`.trim()}
       title="Previsão calculada pelo teu treino, não fica gravada"
       data-testid="cup-previsao"
-      style={{ fontVariantNumeric: 'tabular-nums' }}
     >
-      <Calculator size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+      <Calculator size={13} aria-hidden="true" />
       <span><span className="sr-only">previsão calculada: </span>{label}</span>
     </span>
   );
 }
 
-/** O chip "J3" (a pílula da lista de provas, no tom da prova). */
+/** O chip "J3" (no tom da prova). */
 export function JornadaChip({ chip, roundNo, roundLabel = 'Jornada' }) {
   if (!chip) return null;
   return (
-    <span
-      className="inline-flex items-center text-[11px] font-extrabold uppercase shrink-0"
-      data-testid="cup-jornada-chip"
-      style={{ height: 24, padding: '0 8px', borderRadius: 99, letterSpacing: '.04em', background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', color: 'var(--race)' }}
-    >
+    <span className="v2-cup-chip" data-testid="cup-jornada-chip">
       <span aria-hidden="true">{chip}</span>
       <span className="sr-only">{`${roundLabel} ${roundNo ?? ''}`.trim()}</span>
     </span>
+  );
+}
+
+/** Um aviso (o clube escolhido, a privacidade, um erro): o título e o texto,
+ *  com o filete na cor do tom. Um erro interrompe (role="alert"); o resto é
+ *  estado (role="status"), como o Warning de sempre. */
+export function CupAviso({ tone = 'warn', title, children, testId, className = '' }) {
+  const t = tone === 'ok' || tone === 'danger' ? tone : 'warn';
+  return (
+    <div role={t === 'danger' ? 'alert' : 'status'} data-testid={testId} className={`v2-cup-aviso${t === 'warn' ? '' : ` is-${t}`} ${className}`.trim()}>
+      {title && <p className="v2-cup-aviso-t">{title}</p>}
+      <p className="v2-cup-aviso-p">{children}</p>
+    </div>
   );
 }
 
@@ -85,21 +96,21 @@ export function CupNaoFuiDialog({ round, roundLabel = 'Jornada', busy = false, o
       testId="cup-nao-fui-dialog"
       actions={(
         <>
-          <Button variant="danger" className="flex-1" isLoading={busy} onClick={onConfirm} data-testid="cup-nao-fui-confirmar">
+          <button type="button" className="v2-cup-btn is-danger is-grow" disabled={busy} aria-busy={busy || undefined} onClick={onConfirm} data-testid="cup-nao-fui-confirmar">
             Não fui
-          </Button>
-          <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose} data-testid="cup-nao-fui-cancelar">
+          </button>
+          <button type="button" className="v2-cup-btn is-quiet is-grow" disabled={busy} onClick={onClose} data-testid="cup-nao-fui-cancelar">
             Cancelar
-          </Button>
+          </button>
         </>
       )}
     >
       {(round.name || quando) && (
-        <p className="m-0 text-[13px] font-extrabold" style={{ color: 'var(--text-1)' }}>
+        <p className="v2-cup-strong">
           {[round.name, quando].filter(Boolean).join(' · ')}
         </p>
       )}
-      <p className="m-0 text-[13px]" data-testid="cup-nao-fui-texto" style={{ color: 'var(--text-2)' }}>
+      <p className="v2-cup-p" data-testid="cup-nao-fui-texto">
         {provaDoAtleta(round)
           ? `A ${rotulo} fica como «Não fui». A prova já era tua antes da ${rotulo}: não se apaga, volta a ser uma prova normal (podes apagá-la no hub dela). Se afinal correste, usa «Registar».`
           : `A prova sai das tuas provas e a ${rotulo} fica como «Não fui». Se afinal correste, usa «Registar».`}

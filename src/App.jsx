@@ -1451,22 +1451,27 @@ export default function App() {
           {!isCreatingOrEditing && (
             <>
               {activeTab === 'home' && <Home />}
-              {activeTab === 'calendario' && (v2 ? (
+              {activeTab === 'calendario' && (
                 <>
                   <ScreenTitleV2 title="Calendário" onBack={backToMainTab} testId="screen-title-calendario" />
                   <Calendar />
                 </>
-              ) : <Calendar />)}
+              )}
               {activeTab === 'provas' && <RacesScreen />}
               {DASHBOARD_TABS.includes(activeTab) && <DashboardScreen activeModule={activeTab} />}
               {activeTab === 'coach' && <Coach />}
-              {activeTab === 'perfil' && (v2 ? (
+              {activeTab === 'perfil' && (
                 <>
                   <ScreenTitleV2 title="Perfil" onBack={backToMainTab} testId="screen-title-perfil" />
                   <Perfil />
                 </>
-              ) : <Perfil />)}
-              {activeTab === 'admin' && <Admin />}
+              )}
+              {activeTab === 'admin' && (
+                <>
+                  <ScreenTitleV2 title="Administração" onBack={backToMainTab} testId="screen-title-admin" />
+                  <Admin />
+                </>
+              )}
             </>
           )}
 

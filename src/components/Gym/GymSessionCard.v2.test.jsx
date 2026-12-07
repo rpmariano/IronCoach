@@ -145,11 +145,10 @@ describe('GymSessionCard no Design v2', () => {
     expect(await screen.findByRole('link', { name: 'Abrir print 1 do treino' })).toBeInTheDocument();
   });
 
-  it('com o v2 desligado, mostra o cartão de sempre', () => {
+  it('o cartão de sempre saiu: mesmo com a chave do v2 desligada, é o bloco plano', () => {
     act(() => setDesignV2(false));
     render(<GymSessionCard session={session} />);
-    expect(screen.queryByTestId('gym-card-v2')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ver detalhes do treino' })).toBeInTheDocument();
-    expect(screen.getByText(`${(1560).toLocaleString('pt-PT')} kg`)).toBeInTheDocument();
+    expect(screen.getByTestId('gym-card-v2')).toBeInTheDocument();
+    expect(screen.getByTestId('gym-v2-num-ex')).toBeInTheDocument();
   });
 });

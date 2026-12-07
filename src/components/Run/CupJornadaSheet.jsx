@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
-import Button from '../shared/Button';
 import { Sheet } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { CupStatus } from './CupBits';
@@ -11,6 +10,7 @@ import CupMatchPrompt, { MATCH_ISSUE_TEXT } from './CupMatchPrompt';
 import { CupLink, resultadoOficialPartes, temClube } from './CupClassificacao';
 import { dataLonga, horaLabel, kmLabel } from '../../utils/cupCalendar';
 import { racePriorityOf } from '@formulas/mainRace.ts';
+import '../../styles/v2-trofeu.css';
 
 /* A folha de UMA jornada no ecrã do Troféu (specs/trofeu.md §4.3–§4.5, Fase
    3). 2026-09-27.
@@ -26,7 +26,11 @@ import { racePriorityOf } from '@formulas/mainRace.ts';
    (CupMatchPrompt) logo a seguir ao estado; com uma falha da
    correspondência, a frase única. "Sim" deixa a folha aberta (o foco vai
    para a linha de dados); "Não sou eu" pede ao ecrã que a feche e leve o
-   foco ao "Gerir inscrição" (`onMatchRejected`). */
+   foco ao "Gerir inscrição" (`onMatchRejected`).
+
+   Em v2 desde o lote 3 (2026-12-07): dentro da Sheet v2, os grupos separados
+   por filetes (.v2-cup-grp, v2-trofeu.css), sem caixas, «Vais?» em frase,
+   as escolhas e os botões do v2. */
 
 const DECISOES = [
   { value: 'vou', label: 'Vou', icon: '✓', color: 'var(--ok)' },
@@ -114,44 +118,46 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
       testId="cup-jornada-sheet"
       maxHeight="88dvh"
     >
-      <div className="flex flex-col gap-3 pt-2 pb-1">
-        <div className="flex flex-col gap-1">
-          <p id={`cup-jornada-${round.id}-dados`} tabIndex={-1} className="m-0 text-[12.5px]" data-testid="cup-jornada-dados" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>
+      <div className="v2-cup-stack" style={{ gap: 12, padding: '8px 0 4px' }}>
+        <div className="v2-cup-grp v2-cup-stack is-tight">
+          <p id={`cup-jornada-${round.id}-dados`} tabIndex={-1} className="v2-cup-p" data-testid="cup-jornada-dados">
             {linhaDeDados(round, today)}
           </p>
           {round.dateChange && (
-            <p className="m-0 text-[12px] font-bold" data-testid="cup-jornada-mudou" style={{ color: 'var(--warn)' }}>
+            <p className="v2-cup-warn" data-testid="cup-jornada-mudou">
               {capitalizar(round.dateChange.label)}.
             </p>
           )}
-          <p className="m-0 text-[13px]"><CupStatus status={status} /></p>
+          <p className="v2-cup-p is-ink"><CupStatus status={status} /></p>
           {colisao && !passada && !round.done && (
-            <p className="m-0 text-[12px] font-bold" style={{ color: 'var(--warn)' }}>
+            <p className="v2-cup-warn">
               <span aria-hidden="true">⚠ </span>
               {principalNome ? `É o dia da tua ${principalNome} (principal)` : 'É o dia de uma prova principal tua'}. As principais mandam.
             </p>
           )}
           {!round.proposal && round.matchIssue && MATCH_ISSUE_TEXT[round.matchIssue] && (
-            <p className="m-0 text-[12px] font-bold" data-testid="cup-jornada-correspondencia" style={{ color: 'var(--warn)' }}>
+            <p className="v2-cup-warn" data-testid="cup-jornada-correspondencia">
               {MATCH_ISSUE_TEXT[round.matchIssue]}
             </p>
           )}
         </div>
 
         {round.proposal && (
-          <CupMatchPrompt
-            round={round}
-            idPrefix={`cup-match-folha-${round.id}`}
-            onConfirmed={() => setTimeout(() => document.getElementById(`cup-jornada-${round.id}-dados`)?.focus(), 0)}
-            onRejected={() => onMatchRejected?.()}
-          />
+          <div className="v2-cup-grp">
+            <CupMatchPrompt
+              round={round}
+              idPrefix={`cup-match-folha-${round.id}`}
+              onConfirmed={() => setTimeout(() => document.getElementById(`cup-jornada-${round.id}-dados`)?.focus(), 0)}
+              onRejected={() => onMatchRejected?.()}
+            />
+          </div>
         )}
 
         {aplicavel && (
           <>
-            <div className="flex flex-col gap-1.5">
-              <p className="m-0 text-[12px] font-extrabold uppercase" style={{ color: 'var(--text-4)', letterSpacing: 'var(--tracking-label)' }}>Vais?</p>
-              <div role="radiogroup" aria-label={`Decisão para a ${which}`} className="flex gap-1.5">
+            <div className="v2-cup-grp v2-cup-stack">
+              <p className="v2-cup-label" style={{ margin: 0 }}>Vais?</p>
+              <div role="radiogroup" aria-label={`Decisão para a ${which}`} className="v2-cup-seg">
                 {DECISOES.map((d) => {
                   const id = `cup-folha-${round.id}-${d.value}`;
                   const checked = escolha === d.value;
@@ -160,12 +166,8 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
                       key={d.value}
                       htmlFor={id}
                       data-testid={`cup-folha-${d.value}`}
-                      className="flex-1 flex items-center justify-center gap-1 cursor-pointer"
-                      style={{
-                        minHeight: 44, borderRadius: 12, padding: '0 6px',
-                        background: checked ? 'var(--tint-race-bg)' : 'rgba(255,255,255,.04)',
-                        border: `1px solid ${checked ? 'var(--tint-race-bd)' : 'var(--border-glass)'}`,
-                      }}
+                      className={`v2-cup-opt${checked ? ' is-on' : ''}`}
+                      style={{ minHeight: 44 }}
                     >
                       <input
                         id={id}
@@ -173,44 +175,60 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
                         name={`cup-folha-${round.id}`}
                         checked={checked}
                         onChange={() => setEscolha(d.value)}
-                        style={{ width: 16, height: 16, accentColor: d.color, flexShrink: 0 }}
                       />
-                      <span aria-hidden="true" style={{ color: d.color, fontWeight: 900 }}>{d.icon}</span>
-                      <span className="text-[11.5px] font-extrabold" style={{ color: checked ? 'var(--text-1)' : 'var(--text-3)' }}>{d.label}</span>
+                      <span aria-hidden="true" className="v2-cup-opt-i" style={{ color: d.color }}>{d.icon}</span>
+                      <span>{d.label}</span>
                     </label>
                   );
                 })}
               </div>
               {escolha != null && escolha !== gravada && (
-                <Button variant="module" moduleColor="var(--race)" className="w-full" data-testid="cup-folha-guardar" isLoading={aGravar} onClick={guardar}>
+                <button
+                  type="button"
+                  className="v2-cup-btn is-wide"
+                  data-testid="cup-folha-guardar"
+                  disabled={aGravar}
+                  aria-busy={aGravar || undefined}
+                  onClick={guardar}
+                >
                   Guardar
-                </Button>
+                </button>
               )}
             </div>
 
             {gravada === 'vou' && round.date_status === 'confirmada' && (
-              <CupRoundPlanControls view={view} round={round} />
+              <div className="v2-cup-grp">
+                <CupRoundPlanControls view={view} round={round} />
+              </div>
             )}
             {gravada === 'vou' && round.date_status === 'provavel' && (
-              <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)' }}>Vou: fica à espera da data confirmada.</p>
+              <p className="v2-cup-grp v2-cup-p">Vou: fica à espera da data confirmada.</p>
             )}
 
             {race?.id && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="light" size="sm" style={BOTAO} data-testid="cup-abrir-prova" onClick={() => onOpenRace?.(race.id)}>
-                  Abrir a prova <ChevronRight size={14} aria-hidden="true" />
-                </Button>
+              <div className="v2-cup-grp v2-cup-row">
+                <button type="button" className="v2-cup-btn is-quiet" style={BOTAO} data-testid="cup-abrir-prova" onClick={() => onOpenRace?.(race.id)}>
+                  Abrir a prova <ChevronRight size={16} aria-hidden="true" />
+                </button>
                 {prioridade === 'a' ? (
                   <>
-                    <span className="text-[12px] font-extrabold" data-testid="cup-principal" style={{ color: 'var(--race)' }}>Principal</span>
-                    <Button variant="ghost" size="sm" style={BOTAO} data-testid="cup-despromover" isLoading={aDespromover} onClick={voltarASecundaria}>
+                    <span className="v2-cup-k" data-testid="cup-principal">Principal</span>
+                    <button
+                      type="button"
+                      className="v2-cup-act"
+                      style={BOTAO}
+                      data-testid="cup-despromover"
+                      disabled={aDespromover}
+                      aria-busy={aDespromover || undefined}
+                      onClick={voltarASecundaria}
+                    >
                       Voltar a secundária
-                    </Button>
+                    </button>
                   </>
                 ) : (
-                  <Button variant="ghost" size="sm" style={BOTAO} data-testid="cup-promover" onClick={() => setPromover(true)}>
+                  <button type="button" className="v2-cup-act is-race" style={BOTAO} data-testid="cup-promover" onClick={() => setPromover(true)}>
                     Promover a principal
-                  </Button>
+                  </button>
                 )}
               </div>
             )}
@@ -218,41 +236,50 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
         )}
 
         {round.done && (
-          <div className="flex flex-col gap-1.5" data-testid="cup-jornada-resultado">
+          <div className="v2-cup-grp v2-cup-stack is-tight" data-testid="cup-jornada-resultado">
             {/* Com a linha por confirmar, a pergunta (acima) está no lugar dela. */}
             {round.proposal ? null : oficiais.length > 0 ? (
-              <p className="m-0 text-[13px] font-bold" style={{ color: 'var(--text-1)' }}>{oficiais.join(' · ')}</p>
+              <p className="v2-cup-strong">{oficiais.join(' · ')}</p>
             ) : (
               <>
-                <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-3)' }}>Ainda sem classificação oficial.</p>
+                <p className="v2-cup-p">Ainda sem classificação oficial.</p>
                 {lugarProprio && (
-                  <p className="m-0 text-[12.5px]" style={{ color: 'var(--text-2)' }}>Lugar no escalão (registado por ti): {lugarProprio}.º</p>
+                  <p className="v2-cup-p is-ink">Lugar no escalão (registado por ti): <span className="v2-num">{lugarProprio}.º</span></p>
                 )}
               </>
             )}
-            <div className="flex flex-wrap items-center gap-x-3">
+            <div className="v2-cup-links">
               <CupLink href={round.results_url} label={`Resultados da ${round.chip}`} testId="cup-jornada-link-resultados" />
               {clube && <CupLink href={round.team_results_url} label={`Coletiva da ${round.chip}`} testId="cup-jornada-link-coletiva" />}
             </div>
             {race?.id && (
-              <Button variant="light" size="sm" style={BOTAO} className="self-start" data-testid="cup-ver-prova" onClick={() => onOpenRace?.(race.id)}>
-                Ver a prova <ChevronRight size={14} aria-hidden="true" />
-              </Button>
+              <div className="v2-cup-row">
+                <button type="button" className="v2-cup-btn is-quiet" style={BOTAO} data-testid="cup-ver-prova" onClick={() => onOpenRace?.(race.id)}>
+                  Ver a prova <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
             )}
           </div>
         )}
 
         {acoes.length > 0 && (
-          <div className="flex gap-2">
+          <div className="v2-cup-grp v2-cup-row" style={{ flexWrap: 'nowrap' }}>
             {acoes.includes('registar') && (
-              <Button variant="module" moduleColor="var(--race)" className="flex-1" data-testid="cup-folha-registar" isLoading={registando} onClick={() => onRegistar?.(round)}>
+              <button
+                type="button"
+                className="v2-cup-btn is-grow"
+                data-testid="cup-folha-registar"
+                disabled={registando}
+                aria-busy={registando || undefined}
+                onClick={() => onRegistar?.(round)}
+              >
                 Registar
-              </Button>
+              </button>
             )}
             {acoes.includes('nao_fui') && (
-              <Button variant="light" className="flex-1" data-testid="cup-folha-nao-fui" onClick={() => onNaoFui?.(round)}>
+              <button type="button" className="v2-cup-btn is-quiet is-grow" data-testid="cup-folha-nao-fui" onClick={() => onNaoFui?.(round)}>
                 Não fui
-              </Button>
+              </button>
             )}
           </div>
         )}

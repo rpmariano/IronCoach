@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, screen } from '@testing-library/react';
 import React from 'react';
-import { cubicBezier, easeBack, useCountUp, useCountUpDisplay, useCountUpText } from './useCountUp';
-import { fmtNumber } from './dashboardVerdicts';
+import { cubicBezier, easeBack, useCountUp, useCountUpDisplay } from './useCountUp';
 import { DUR_COUNT } from './introAnimations';
 
 /* "Números que contam" — animação 2 de `IronCoach - Animacoes.dc.html`:
@@ -124,17 +123,6 @@ describe('a contar (temporizadores falsos + rAF)', () => {
     expect(screen.getByTestId('valor').textContent).toMatch(/^\d,\d$/);
     avancar(DUR_COUNT);
     expect(screen.getByTestId('valor').textContent).toBe('1,6');
-  });
-
-  it('useCountUpText formata sempre com fmtNumber quando não há display', () => {
-    render(valor({ alvo: 12345, animate: false }));
-    expect(screen.getByTestId('valor').textContent).toBe('12345');
-
-    function Texto() {
-      return React.createElement('span', { 'data-testid': 't' }, useCountUpText(12345, { animate: false }));
-    }
-    render(React.createElement(Texto));
-    expect(screen.getByTestId('t').textContent).toBe(fmtNumber(12345, 0));
   });
 
   it('desmontar a meio cancela o rAF — sem frames órfãos', () => {

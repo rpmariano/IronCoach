@@ -47,7 +47,8 @@ export default function RunCardV2({
         {dateLine && <span className="v2-card-run-time">{dateLine}</span>}
       </div>
       <h4 className="v2-card-run-title">{title}</h4>
-      {race?.name && <p className="v2-card-run-race" data-testid="run-card-v2-race">{race.name}</p>}
+      {/* Uma corrida chamada como a prova não repete o nome por baixo (#117: «a prova aparece duas vezes»). */}
+      {race?.name && race.name !== title && <p className="v2-card-run-race" data-testid="run-card-v2-race">{race.name}</p>}
 
       {(km || pace || durStr) && (
         <div className="v2-card-run-nums">

@@ -31,4 +31,25 @@ describe('BugNotificationsHandler', () => {
     expect(responder.parentElement).toBe(cancelar.parentElement);
     expect(responder.nextElementSibling).toBe(cancelar);
   });
+
+  it('v2 (lote 3): o aviso no vermelho do tema, sem sombra nem branco fixo; a resposta em escolhas com estado', async () => {
+    render(<BugNotificationsHandler />);
+    const aviso = await screen.findByRole('button', { name: /1 notificação por ler/ });
+    expect(aviso).toHaveClass('v2-rep-mail');
+    expect(aviso.className).not.toMatch(/shadow|text-white/);
+    expect(aviso.getAttribute('style')).toBeNull();
+    fireEvent.click(aviso);
+    expect(await screen.findByText('Corrigimos o gráfico.')).toHaveClass('v2-rep-msg');
+    expect(screen.getByText('Gráfico vazio')).toBeInTheDocument();
+    expect(screen.getByText('Bug-054')).toBeInTheDocument();
+    const funciona = screen.getByRole('button', { name: 'Funciona' });
+    const naoFunciona = screen.getByRole('button', { name: 'Não funciona' });
+    expect(funciona).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Responder' })).toBeDisabled();
+    fireEvent.click(naoFunciona);
+    expect(naoFunciona).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('O que continua a falhar? (obrigatório)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Responder' })).toBeEnabled();
+    expect(naoFunciona.closest('.v2-rep').innerHTML).not.toMatch(/rgba\(|uppercase|tracking-|bg-\[var/);
+  });
 });

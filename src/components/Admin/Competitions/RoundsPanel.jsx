@@ -2,14 +2,10 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, MapPin, Mountain, Clock, ChevronRight } from 'lucide-react';
 import { listRounds, listCourses, listRaceSeries } from '../../../utils/cupAdmin';
 import RoundForm from './RoundForm';
+import '../../../styles/v2-admin.css';
 
 const DATE_STATUS_LABEL = { provavel: 'Provável', confirmada: 'Confirmada', adiada: 'Adiada', cancelada: 'Cancelada' };
-const DATE_STATUS_STYLE = {
-  provavel: 'bg-[var(--surface-strong)] text-[var(--text-3)] border-[var(--border-glass)]',
-  confirmada: 'bg-[var(--tint-ok-bg)] text-[var(--ok-soft)] border-[var(--tint-ok-bd)]',
-  adiada: 'bg-[var(--tint-warn-bg)] text-[var(--warn)] border-[var(--tint-warn-bd)]',
-  cancelada: 'bg-[var(--tint-danger-bg)] text-[var(--danger)] border-[var(--tint-danger-bd)]',
-};
+const DATE_STATUS_TONE = { provavel: '', confirmada: 'is-ok', adiada: 'is-warn', cancelada: 'is-danger' };
 
 /* As jornadas de uma edição (specs/trofeu.md §6.2), 2026-09-26. Lista +
    modal de criar/editar (RoundForm, que trata do "Confirmar jornada" e dos
@@ -64,67 +60,60 @@ export default function RoundsPanel({ edition, competition, readOnly, adapter = 
   // 2.º "Guardar" regravava os valores antigos (revisão pré-deploy da Fase 1,
   // 2026-09-26).
   if (rounds === null) {
-    if (error) return <p className="text-xs text-[var(--danger)] text-center py-8">{error}</p>;
-    return <p className="text-xs text-[var(--text-3)] text-center py-8">A carregar jornadas...</p>;
+    if (error) return <p className="v2-adm-err v2-adm-center" role="alert">{error}</p>;
+    return <p className="v2-adm-loading" role="status"><span className="v2-adm-spin" aria-hidden="true" /> A carregar as jornadas…</p>;
   }
 
   const nextRoundNo = rounds.length ? Math.max(...rounds.map((r) => r.round_no || 0)) + 1 : 1;
 
   return (
-    <div className="space-y-2.5 fade-in" aria-busy={loading || undefined}>
-      {error && <p role="alert" className="text-xs text-[var(--danger)] text-center">{error}</p>}
+    <div className="v2-adm-stack" aria-busy={loading || undefined}>
+      {error && <p role="alert" className="v2-adm-err v2-adm-center">{error}</p>}
       {!readOnly && (
-        <button
-          onClick={() => setEditingRound('new')}
-          className="tap-h-44 w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--text-2)] border border-dashed border-[var(--border-glass-strong)] rounded-xl py-2.5"
-        >
-          <Plus size={14} /> Nova jornada
+        <button type="button" onClick={() => setEditingRound('new')} className="v2-adm-btn is-add">
+          <Plus size={16} aria-hidden="true" /> Nova jornada
         </button>
       )}
 
-      {rounds.length === 0 && (
-        <div className="card rounded-2xl p-8 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs">
-          Sem jornadas ainda. O calendário nunca vai por migração (§9.1 da spec).
-        </div>
+      {rounds.length === 0 ? (
+        <p className="v2-adm-empty">Sem jornadas ainda. O calendário nunca vai por migração (§9.1 da spec).</p>
+      ) : (
+        <ul className="v2-adm-list" aria-label="Jornadas">
+          {rounds.map((r) => {
+            const courses = coursesByRound[r.id] || [];
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => setEditingRound(r)} className="v2-adm-rowbtn">
+                  <span className="v2-adm-grow">
+                    <span className="v2-adm-t">J{r.round_no} · {r.name}</span>
+                    <span className="v2-adm-m">
+                      {r.date ? new Date(r.date).toLocaleDateString('pt-PT') : 'Sem data'}
+                    </span>
+                    {(r.location || r.terrain || r.entry_deadline_at) && (
+                      <span className="v2-adm-meta">
+                        {r.location && <span><MapPin size={12} aria-hidden="true" /> {r.location}</span>}
+                        {r.terrain && <span><Mountain size={12} aria-hidden="true" /> {r.terrain}</span>}
+                        {r.entry_deadline_at && (
+                          <span><Clock size={12} aria-hidden="true" /> Prazo {new Date(r.entry_deadline_at).toLocaleString('pt-PT')}</span>
+                        )}
+                      </span>
+                    )}
+                    {courses.length > 0 && (
+                      <span className="v2-adm-m">
+                        {courses.map((c) => `${c.code} ${c.distance_m ? `${(c.distance_m / 1000).toFixed(1).replace(/\.0$/, '')} km` : '?'}`).join(' · ')}
+                      </span>
+                    )}
+                  </span>
+                  <span className={`v2-adm-tag ${DATE_STATUS_TONE[r.date_status] ?? ''}`}>
+                    {DATE_STATUS_LABEL[r.date_status] || r.date_status}
+                  </span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
-
-      {rounds.map((r) => {
-        const courses = coursesByRound[r.id] || [];
-        return (
-          <button
-            key={r.id}
-            onClick={() => setEditingRound(r)}
-            className="w-full text-left card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)] space-y-1.5 hover:border-[var(--border-glass-strong)] transition"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text-1)]">J{r.round_no} · {r.name}</p>
-                <p className="text-[11px] text-[var(--text-3)]">
-                  {r.date ? new Date(r.date).toLocaleDateString('pt-PT') : 'Sem data'}
-                </p>
-              </div>
-              <div className="shrink-0 flex items-center gap-2">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${DATE_STATUS_STYLE[r.date_status] || DATE_STATUS_STYLE.provavel}`}>
-                  {DATE_STATUS_LABEL[r.date_status] || r.date_status}
-                </span>
-                <ChevronRight size={14} className="text-[var(--text-3)]" />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-3)]">
-              {r.location && <span className="flex items-center gap-1"><MapPin size={11} /> {r.location}</span>}
-              {r.terrain && <span className="flex items-center gap-1"><Mountain size={11} /> {r.terrain}</span>}
-              {r.entry_deadline_at && (
-                <span className="flex items-center gap-1"><Clock size={11} /> Prazo {new Date(r.entry_deadline_at).toLocaleString('pt-PT')}</span>
-              )}
-            </div>
-            {courses.length > 0 && (
-              <p className="text-[11px] text-[var(--text-3)]">
-                {courses.map((c) => `${c.code} ${c.distance_m ? `${(c.distance_m / 1000).toFixed(1).replace(/\.0$/, '')} km` : '?'}`).join(' · ')}
-              </p>
-            )}
-          </button>
-        );
-      })}
 
       {editingRound && (
         <RoundForm

@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
-import { Camera, ImagePlus, PencilLine, Check, Loader2 } from 'lucide-react';
+import { Camera, ImagePlus, PencilLine, Check, Loader2, ChevronRight } from 'lucide-react';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { compressImage } from '../../lib/image';
 import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import '../../styles/v2-folhas.css';
+import '../../styles/v2-despensa.css';
 
 /* Adicionar ou ajustar um alimento da despensa (bug #48, fase C; mockup
    "Despensa e perguntas da Carol", ecrãs 8 e 9). Tudo o que entra é
    confirmado pela Carol — pela descrição, ou a ler o rótulo de uma foto — e
    depois pode ser ajustado à mão: um valor mudado passa a ser o que ela usa
    («assim quando registamos refeição, estes alimentos já não precisam de ser
-   analisados, a Carol já os conhece»). */
+   analisados, a Carol já os conhece»).
+   Design v2 (lote 3, 2026-12-07): no painel do PremiumModal, sem caixa à volta dos campos
+   confirmados; os botões das folhas (.v2-fol-btn), o resto em v2-despensa.css. */
 
 const toForm = (f) => ({
   name: f?.name ?? '',
@@ -32,7 +36,7 @@ function MicrosNote({ food, fresh }) {
   const missing = missingMicroWords(food, { fresh });
   const one = missing.length === 1;
   return (
-    <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }} data-testid="pantry-micros">
+    <p className="v2-dsp-note" data-testid="pantry-micros">
       {missing.length === 0
         ? 'Micronutrientes: os 7 conhecidos.'
         : `${one ? 'Micronutriente' : 'Micronutrientes'} por confirmar: ${listWords(missing)}. A Carol ${one ? 'completa-o' : 'completa-os'} quando registares este alimento numa refeição.`}
@@ -142,13 +146,12 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   };
 
   const field = (key, label, props = {}) => (
-    <label className="block">
-      <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>{label}</span>
+    <label className="v2-dsp-field">
+      <span className="v2-dsp-lbl">{label}</span>
       <FieldInput
         value={form[key]}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-        className="font-extrabold"
-        style={{ border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' }}
+        className="v2-dsp-in"
         {...props}
       />
     </label>
@@ -156,55 +159,51 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
 
   return (
     <PremiumModal isOpen onClose={onClose} title={editing ? food.name : (variantMode ? `Nova variante · ${parent.name}` : 'Adicionar à despensa')} subtitle={editing ? undefined : (variantMode ? 'Os valores partem dos do genérico; ajusta-os.' : 'A Carol confirma os valores; tu podes ajustar.')} theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
-      <div className="px-5 py-4 space-y-4" data-testid="pantry-food-sheet">
+      <div className="v2-dsp-form" data-testid="pantry-food-sheet">
         {!editing && !form && (
           <>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="v2-dsp-way">
               {[['descrever', 'Descrever', PencilLine], ['foto', 'Foto ao rótulo', Camera], ['galeria', 'Da galeria', ImagePlus]].map(([key, label, Icon]) => {
                 const on = way === key;
-                const style = on
-                  ? { border: '1px solid var(--nutrition)', background: 'var(--tint-nutrition-bg)', color: 'var(--text-1)' }
-                  : { border: '1px solid var(--border-glass)', background: 'rgba(255,255,255,.04)', color: 'var(--text-2)' };
-                const inner = <><Icon size={22} /><span>{label}</span></>;
-                const cls = 'min-h-[80px] rounded-2xl flex flex-col items-center justify-center gap-2 text-[12.5px] font-extrabold cursor-pointer';
+                const inner = <><Icon size={22} aria-hidden="true" /><span>{label}</span></>;
+                const cls = `v2-dsp-way-b${on ? ' is-on' : ''}`;
                 return key === 'descrever' ? (
-                  <button key={key} type="button" aria-pressed={on} onClick={() => setWay(key)} className={cls} style={style}>{inner}</button>
+                  <button key={key} type="button" aria-pressed={on} onClick={() => setWay(key)} className={cls}>{inner}</button>
                 ) : (
-                  <label key={key} className={cls} style={style}>
-                    <input type="file" accept="image/*" className="hidden" multiple={key === 'galeria'} {...(key === 'foto' ? { capture: 'environment' } : {})} onChange={(e) => { setWay(key); onPhotos(e); }} disabled={busy} />
+                  <label key={key} className={cls}>
+                    {/* sr-only e não escondido: o campo do ficheiro chega-se pelo teclado. */}
+                    <input type="file" accept="image/*" className="sr-only" multiple={key === 'galeria'} {...(key === 'foto' ? { capture: 'environment' } : {})} onChange={(e) => { setWay(key); onPhotos(e); }} disabled={busy} />
                     {inner}
                   </label>
                 );
               })}
             </div>
-            <label className="block">
-              <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>O que é, e a porção que costumas comer</span>
+            <label className="v2-dsp-field">
+              <span className="v2-dsp-lbl">O que é, e a porção que costumas comer</span>
               <FieldTextarea
                 rows={2}
                 maxLength={300}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Ex.: pão de mistura do Lidl, uma fatia de 40 g"
-                className="resize-none"
-                style={{ border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' }}
+                className="v2-dsp-in"
               />
             </label>
             <button
               type="button"
               onClick={() => ask({ description: description.trim() })}
               disabled={busy || !description.trim()}
-              className="w-full min-h-[48px] rounded-xl text-[14px] font-black inline-flex items-center justify-center gap-2 disabled:opacity-50"
-              style={{ background: 'var(--coach)', color: '#062a33' }}
+              className="v2-fol-btn is-coach"
             >
-              {busy ? <><Loader2 size={16} className="animate-spin" /> A Carol está a ler…</> : 'Confirmar com a Carol'}
+              {busy ? <><Loader2 size={16} className="animate-spin" aria-hidden="true" /> A Carol está a ler…</> : 'Confirmar com a Carol'}
             </button>
           </>
         )}
 
         {form && (
-          <div className="p-3.5 rounded-2xl space-y-3" style={{ background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--coach)' }}>
-              <Check size={14} />
+          <>
+            <p className="v2-dsp-ok">
+              <Check size={16} aria-hidden="true" />
               {variantMode
                 ? `Variante de ${parent.name}`
                 : editing
@@ -214,66 +213,77 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
             {variantMode
               ? field('variant_label', 'Variante', { maxLength: 40, placeholder: 'sem pele' })
               : field('name', 'Nome', { maxLength: 120 })}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="v2-dsp-pair">
               {field('portion_grams', 'Porção habitual (g)', { inputMode: 'decimal' })}
               {field('portion_label', 'Chama-se (opcional)', { placeholder: '1 fatia', maxLength: 40 })}
             </div>
             <div>
-              <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Por 100 g</span>
-              <div className="grid grid-cols-4 gap-1.5">
+              <span className="v2-dsp-lbl">Por 100 g</span>
+              <div className="v2-dsp-macros">
                 {EDITABLE_NUTRIENTS.map(({ key, label }) => (
-                  <label key={key} className="block text-center">
+                  <label key={key}>
                     <FieldInput
                       aria-label={`${label} por 100 g`}
                       inputMode="decimal"
                       value={form[key]}
                       onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                      className="text-center font-extrabold px-1.5!"
-                      style={{ border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' }}
+                      className="v2-dsp-in is-num"
                     />
-                    <span className="block text-[10.5px] mt-1" style={{ color: 'var(--text-4)' }}>{label}</span>
+                    <span>{label}</span>
                   </label>
                 ))}
               </div>
             </div>
             <MicrosNote food={editing ? food : (variantMode ? parent : confirmed)} fresh={!editing && !variantMode} />
             {!variantMode && editing && (
-              <div data-testid="pantry-variants" className="space-y-1.5">
-                <span className="block text-[11px]" style={{ color: 'var(--text-3)' }}>Variantes</span>
-                {variants.map((v) => (
-                  <button key={v.id} type="button" onClick={() => onOpenVariant?.(v)} className="w-full min-h-[44px] rounded-[10px] px-3 text-left text-[13px] font-extrabold" style={{ border: '1px solid var(--border-glass)', background: 'rgba(255,255,255,.04)', color: 'var(--text-1)' }}>
-                    {v.variant_label}<span className="font-normal" style={{ color: 'var(--text-4)' }}> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
-                  </button>
-                ))}
+              <div data-testid="pantry-variants" className="v2-dsp-sep">
+                <div>
+                  <span className="v2-dsp-lbl">Variantes</span>
+                  {variants.length > 0 && (
+                    <ul className="v2-dsp-list">
+                      {variants.map((v) => (
+                        <li key={v.id}>
+                          <button type="button" onClick={() => onOpenVariant?.(v)} className="v2-dsp-row">
+                            <span className="v2-dsp-row-m">
+                              <span className="v2-dsp-row-t">{v.variant_label}</span>
+                              <span className="v2-dsp-row-s">{Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
+                            </span>
+                            <ChevronRight size={16} aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 {onVariant && (
-                  <button type="button" onClick={() => onVariant(food)} className="w-full min-h-[44px] rounded-[10px] text-[13px] font-extrabold" style={{ border: '1px dashed var(--tint-nutrition-bd)', color: 'var(--nutrition)' }}>
+                  <button type="button" onClick={() => onVariant(food)} className="v2-dsp-more">
                     + Acrescentar variante
                   </button>
                 )}
               </div>
             )}
             {editing && variants.length > 0 && (
-              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              <p className="v2-dsp-note">
                 Tirar este alimento da despensa tira também as {variants.length} variantes.
               </p>
             )}
             {editing && (
-              <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              <p className="v2-dsp-note">
                 Um valor que mudes passa a ser o que a Carol usa. As refeições já gravadas não mudam.
               </p>
             )}
-          </div>
+          </>
         )}
 
-        {error && <p role="alert" className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</p>}
+        {error && <p role="alert" className="v2-dsp-err">{error}</p>}
 
         {form && (
-          <div className="space-y-2">
-            <button type="button" onClick={save} disabled={busy || !String(variantMode ? form.variant_label : form.name).trim()} className="w-full min-h-[48px] rounded-xl text-[14px] font-black disabled:opacity-50" style={{ background: 'var(--nutrition)', color: 'var(--nutrition-ink)' }}>
+          <div className="v2-fol-actions">
+            <button type="button" onClick={save} disabled={busy || !String(variantMode ? form.variant_label : form.name).trim()} className="v2-fol-btn">
               {busy ? 'A guardar…' : (editing ? 'Guardar alterações' : 'Guardar')}
             </button>
             {editing && (
-              <button type="button" onClick={remove} disabled={busy} className="w-full min-h-[46px] rounded-xl text-[13.5px] font-extrabold" style={{ border: '1px solid var(--tint-danger-bd)', color: 'var(--danger)' }}>
+              <button type="button" onClick={remove} disabled={busy} className="v2-fol-btn is-danger-quiet">
                 {variantMode ? 'Apagar variante' : 'Tirar da despensa'}
               </button>
             )}

@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import CarolDeletionLine from '../shared/CarolDeletionLine';
+import React, { useMemo, useState } from 'react';
 import { isFeatureOn } from '../../utils/features';
-import { ChevronRight, ChevronDown, ChevronUp, RefreshCw, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { computeRaceEve } from '@formulas/raceEve.ts';
 import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 import { pacingRouteInput } from '../../utils/coursePacing';
@@ -11,7 +10,6 @@ import { getRacePrediction } from '../../utils/biEngine';
 import { formatPace, parseDurationToSeconds } from '../../utils/run';
 import { isRacePlanItem } from '../../utils/homeModels';
 import { lisbonParts } from '../../utils/carolWelcome';
-import { isQuotaNoticeActive } from '../../utils/quotaNotice';
 import { eventoDaVida } from '../../utils/carolVida';
 import { todaysCheckin } from '../../utils/checkin';
 import { computeAcceptedWindow } from './WeeklyPlanCard';
@@ -19,9 +17,6 @@ import {
   limparAvisoDoServidor, tipoDoDia, linhaDoTreinoDeHoje, linhaDoDia, linhaDeAmanha,
   linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera,
 } from './carolCardLines';
-import GlassCard from '../shared/GlassCard';
-import CoachAvatar from '../Coach/CoachAvatar';
-import { inferMoodFromText } from '@formulas/carolMood.ts';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { pickRaceOfDay } from '@formulas/mainRace.ts';
 import { useCupForHome } from '../../utils/useCup';
@@ -30,14 +25,11 @@ import { CupPrevisao } from '../Run/CupBits';
 import { useToast } from '../shared/ToastProvider';
 import { runsOnly, runMatchesPlanItem } from '@formulas/runKinds.ts';
 
-/* O cartão da Carol no topo do Início (mock "Início": ciano, "Ler mais").
-   Duas partes: o cabeçalho com o nome dela, que abre o chat, e uma linha do
-   resumo diário (coach-daily-summary), fechada a duas linhas, que "Ler
-   mais" abre com o resto das mensagens. Os avisos "precisa de falar
-   contigo" vivem no botão flutuante do Início desde 2026-09-13.
-   Substitui o antigo CoachDailySummaryCard (carrossel de 4 mensagens),
-   cuja composição do "aviso de hoje" (plano de hoje + água) se mantém em
-   useCoachDailyMessages. Ver specs/plano-de-treino.md §11.
+/* As mensagens da Carol no Início (useCoachDailyMessages) e as peças que as desenham
+   (MessageText, MessageAction, MessageActions), usadas pelo Início v2 (HomeV2.jsx). O cartão
+   ciano de sempre (o export por omissão, com "Ler mais", o esqueleto e o relógio próprio) saiu
+   no lote 3 (2026-12-07): o HomeV2 desenha as mensagens à sua maneira. A composição do "aviso
+   de hoje" (plano de hoje + água) vive em useCoachDailyMessages. Ver specs/plano-de-treino.md §11.
 
    Pedido 2026-09-26 — a Carol nunca pode parecer um autómato: o que o
    cartão diz por conta própria (o plano de hoje, a água, a prova, a véspera,
@@ -46,29 +38,6 @@ import { runsOnly, runMatchesPlanItem } from '@formulas/runKinds.ts';
    de hoje. */
 
 const clean = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
-
-/* O relógio do cartão (pedido 2026-09-26). As frases dependem da hora de
-   Lisboa — a água só a partir das 11h, a prova antes e depois da partida, a
-   véspera antes e depois da hora de deitar — e do dia. Uma PWA fica dias em
-   segundo plano: sem isto, o cartão reaberto no sábado às 03:53 continuava
-   a ser o de sexta. Acerta ao minuto e sempre que a app volta a ficar à
-   vista. */
-function useAgora() {
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    const acertar = () => setAgora(new Date());
-    const aoVoltar = () => { if (document.visibilityState !== 'hidden') acertar(); };
-    const id = setInterval(acertar, 60 * 1000);
-    document.addEventListener('visibilitychange', aoVoltar);
-    window.addEventListener('focus', acertar);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', aoVoltar);
-      window.removeEventListener('focus', acertar);
-    };
-  }, []);
-  return agora;
-}
 
 /** A prova por correr marcada para esta data, ou null. Uma prova já
  *  concluída não tem véspera nem manhã — o que ela tem é balanço, e disso
@@ -398,116 +367,4 @@ export function useCoachDailyMessages(agora = new Date()) {
     if (concept) list.push({ key: 'daily_concept', label: summary.daily_concept.title || 'Conceito do dia', color: 'var(--coach)', text: concept });
     return list;
   }, [summary, activePlanItems, doneKindsToday, waterLogs, profile, today, raceEvents, raceToday, raceTomorrow, eveToday, eveTomorrow, firstKmPaceLabel, runs, dailyCheckins, coachPlans, instante, vidaHoje, vidaAmanha, cup, cupEntry, cupWeek]);
-}
-
-/* O cabeçalho é sempre a Carol. Os avisos "precisa de falar contigo" saíram
-   daqui para o botão flutuante (pedido 2026-09-13): em cima do resumo do
-   dia, os dois liam-se como uma coisa só.
-   Um bloco só (redesenho "Início e o âmbar", 2026-09-15): saíram o
-   subtítulo "a tua treinadora", o ícone Sparkles e o fio que separava o
-   cabeçalho do resumo — eram três coisas a dizer "isto é a Carol" quando
-   uma bastava. */
-const MOOD_KEYS = new Set(['recap', 'warnings', 'hoje', 'tomorrow_prep']);
-
-export default function CarolCard({ onOpenCoach, onOpenRace }) {
-  const { dailySummary, dailySummaryLoading, dailySummaryNotice, loadDailySummary } = useAppStore();
-  const agora = useAgora();
-  const hoje = lisbonParts(agora).date;
-  const messages = useCoachDailyMessages(agora);
-  const [expanded, setExpanded] = useState(false);
-
-  // Ao montar e sempre que o dia de Lisboa muda com o cartão aberto (a PWA
-  // que volta do segundo plano noutro dia): o resumo de ontem não serve.
-  useEffect(() => {
-    loadDailySummary();
-  }, [hoje]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const first = messages[0] || null;
-  const canExpand = messages.length > 1 || (first && first.text.length > 120);
-  // A carregar o resumo de hoje, mesmo com o de outro dia ainda no store.
-  const loading = dailySummaryLoading && dailySummary?.date !== hoje;
-
-  return (
-    <GlassCard tone="coach" radius={20} padding="13px 15px" data-testid="carol-card">
-      {/* O GlassCard embrulha os filhos num div próprio: o flex tem de viver
-          aqui dentro, senão o avatar fica por cima do texto. */}
-      <div className="flex items-start gap-[11px]">
-      {/* A cara do resumo de hoje: a pensar enquanto carrega, depois a que o
-          texto pede — um aviso de dor deixa-a preocupada, um recorde
-          orgulhosa. O conceito do dia e a estratégia nutricional ficam de
-          fora: uma lição sobre sobretreino não é um aviso ao atleta. Com
-          56 px para a emoção se ler; sem o desenho a traço, que a cada
-          regresso ao Início seria ruído. */}
-      <CoachAvatar size={56} draw={false} mood={loading ? 'thinking' : inferMoodFromText(messages.filter((m) => MOOD_KEYS.has(m.key)).map((m) => m.text).join(' '))} className="mt-[1px]" />
-      <div className="flex-1 min-w-0">
-        {/* Alvo ≥44px sem empurrar o resumo para baixo: a margem negativa
-            devolve à linha a sua altura visual (padrão de DayPlanCard). */}
-        <button type="button" onClick={onOpenCoach} className="flex items-center justify-between gap-2 w-full text-left min-h-[44px] -my-2">
-          <span className="text-[12px] font-extrabold" style={{ color: 'var(--coach-soft)' }}>Carol</span>
-          <ChevronRight size={15} style={{ color: 'var(--coach)' }} className="shrink-0" />
-        </button>
-
-        {loading ? (
-          <div data-testid="carol-skeleton" className="flex flex-col gap-2 py-0.5 mt-1" aria-label="A carregar o resumo">
-            <span className="block h-3 rounded-full w-full" style={{ background: 'rgba(255,255,255,.08)' }} />
-            <span className="block h-3 rounded-full w-2/3" style={{ background: 'rgba(255,255,255,.08)' }} />
-          </div>
-        ) : !first ? (
-          // Sem resumo, o dia diz-se na mesma (linhaDoDia): "Sem nada a
-          // assinalar por agora. Regista uma refeição ou um treino…" pedia um
-          // treino num dia de descanso e uma refeição às 03:53 (pedido
-          // 2026-09-26). Aqui só se chega sem mensagem nenhuma, o que não
-          // devia acontecer.
-          null
-        ) : !expanded ? (
-          <>
-            <p className="text-[13px] leading-[1.5] font-medium mt-[3px]" style={{ color: 'var(--text-1)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-              <MessageText m={first} />
-            </p>
-            {first.actions?.length
-              ? <MessageActions actions={first.actions} onOpenRace={onOpenRace} />
-              : first.action && <MessageAction action={first.action} onOpenRace={onOpenRace} />}
-          </>
-        ) : (
-          <div className="flex flex-col mt-[3px]">
-            {/* Um fio entre secções: é o que as separa em blocos sem voltar
-                ao carrossel — a cor do rótulo sozinha não chegava. */}
-            {messages.map((m, i) => (
-              <div key={m.key} style={i ? { borderTop: '1px solid rgba(34,211,238,.12)', marginTop: 10, paddingTop: 10 } : undefined}>
-                <div className="text-[11px] font-extrabold uppercase" style={{ color: m.color, letterSpacing: 'var(--tracking-label)' }}>{m.label}</div>
-                <p className="text-[12.5px] leading-[1.5] font-medium mt-0.5" style={{ color: 'var(--text-2)' }}><MessageText m={m} /></p>
-                {m.actions?.length
-                  ? <MessageActions actions={m.actions} onOpenRace={onOpenRace} />
-                  : m.action && <MessageAction action={m.action} onOpenRace={onOpenRace} />}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* O pedido para apagar a conta (409 do resumo): a data e o cancelar. */}
-        <CarolDeletionLine className="mt-1.5" testId="carol-card-deletion-line" />
-        {/* A quota (429 ou o resumo guardado com quota_message): a frase dela, junto ao resumo. */}
-        {isQuotaNoticeActive(dailySummaryNotice, agora.getTime(), hoje) && !loading && (
-          <p role="status" data-testid="carol-quota-notice" className="text-[12px] leading-[1.45] font-medium mt-1.5" style={{ color: 'var(--text-3)' }}>
-            {dailySummaryNotice.text}
-          </p>
-        )}
-
-        {(canExpand || expanded) && !loading && (
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex items-center gap-0.5 min-h-[44px] mt-[3px] text-[11.5px] font-bold" style={{ color: 'var(--coach)' }}>
-            {expanded ? 'Ler menos' : 'Ler mais'} {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-        )}
-
-        {expanded && (
-          <div className="flex items-center justify-between gap-2 mt-1">
-            <button type="button" onClick={() => loadDailySummary({ force: true })} disabled={dailySummaryLoading} aria-label="Atualizar resumo" className="inline-flex items-center gap-1.5 min-h-[44px] text-[11.5px] font-bold" style={{ color: 'var(--text-4)' }}>
-              <RefreshCw size={13} className={dailySummaryLoading ? 'animate-spin' : ''} /> Atualizar
-            </button>
-          </div>
-        )}
-      </div>
-      </div>
-    </GlassCard>
-  );
 }

@@ -1,21 +1,6 @@
 import { useRef, useCallback } from 'react';
 import { carouselPageWidth } from './settledTab';
 
-/**
- * 15ms é o intervalo ideal para um feedback tátil de transição suave em carrosséis,
- * simulando o clique físico de uma roda dentada (tick) à medida que o utilizador desliza.
- */
-export const triggerCarouselTick = () => {
-  if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
-    try {
-      // 30ms para garantir que motores de vibração Android mais lentos registam o feedback
-      navigator.vibrate(30);
-    } catch {
-      // Evita quebras em navegadores que bloqueiem a API
-    }
-  }
-};
-
 export const triggerHaptic = (pattern = 15) => {
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
     try {
@@ -25,6 +10,11 @@ export const triggerHaptic = (pattern = 15) => {
     }
   }
 };
+
+/* O tique do carrossel, à medida que o cartão ativo muda: 30 ms para os motores de vibração
+   Android mais lentos registarem o feedback. Era o triggerCarouselTick exportado (saiu no lote 3,
+   2026-12-07: ninguém fora daqui o usava). */
+const carouselTick = () => triggerHaptic(30);
 
 /**
  * Custom React hook for adding haptic feedback to carousels.
@@ -52,7 +42,7 @@ export function useCarouselHaptics(scrollRef, itemCount, currentIndex, setCurren
     if (newIndex >= 0 && newIndex < itemCount && newIndex !== activeIndexRef.current) {
       activeIndexRef.current = newIndex;
       setCurrentIndex(newIndex);
-      triggerCarouselTick();
+      carouselTick();
       return true;
     }
     return false;
@@ -89,7 +79,7 @@ export function useCarouselHaptics(scrollRef, itemCount, currentIndex, setCurren
     if (targetIdx !== activeIndexRef.current) {
       changeCard(targetIdx);
     } else {
-      triggerCarouselTick();
+      carouselTick();
     }
     if (scrollRef.current) {
       const el = scrollRef.current;

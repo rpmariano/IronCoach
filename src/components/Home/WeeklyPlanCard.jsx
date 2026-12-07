@@ -1,13 +1,11 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState } from 'react';
 import {
-  ChevronDown, ChevronUp, ChevronLeft, Check, X as XIcon, Dumbbell as DumbbellIcon,
+  ChevronDown, ChevronUp, Check, X as XIcon, Dumbbell as DumbbellIcon,
   Utensils, Coffee, Salad, Sunrise, Apple, Cherry, UtensilsCrossed, StickyNote, Clock, Flag, PersonStanding
 } from 'lucide-react';
 import { useAppStore } from '../../store';
 import RunIcon from '../shared/RunIcon';
 import CoachText from '../shared/CoachText';
-import CarouselDots from '../shared/CarouselDots';
-import { useCarouselHaptics } from '../../utils/haptics';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { isRacePlanItem, raceNameForDate, planItemTitle } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
@@ -617,77 +615,11 @@ export function buildPlanDays(items, from = todayISO(), horizon = PLAN_HORIZON_D
   return days;
 }
 
-/* Proposta ainda por aceitar, em carrossel. Nenhum ecrã a usa hoje: a
-   proposta do chat abre em PlanProposalBottomSheet (Coach/), que monta os
-   PlanDayCard e o aviso das refeições diretamente — uma mudança feita só
-   aqui não chega ao atleta (revisão de 2026-09-26). */
-export function PlanProposalCard({ plan, items, onRespond }) {
-  const its = useMemo(() => items.filter(i => i.plan_id === plan.id), [items, plan.id]);
-  const days = useMemo(
-    () => buildPlanDays(its, plan.period_start, diffDaysISO(plan.period_start, plan.period_end) + 1).filter(d => d.items.length > 0),
-    [its, plan.period_start, plan.period_end],
-  );
-  const hasMeal = useMemo(() => days.some((d) => diaTemSugestao(d.items)), [days]);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const scrollRef = useRef(null);
-  const { handleScroll, handleTouchMove, scrollTo } = useCarouselHaptics(
-    scrollRef,
-    days.length,
-    currentIndex,
-    setCurrentIndex
-  );
-
-  return (
-    <div className="flex flex-col gap-3">
-
-      
-      <div className="wpc-card">
-        <div className="wpc-glow-coach"></div>
-        <div className="wpc-content">
-          <h2 className="wpc-proposal-title">A Carol propôs um plano</h2>
-          {plan.summary && <p className="wpc-proposal-summary">{plan.summary}</p>}
-
-          <div 
-            className="wpc-carousel"
-            ref={scrollRef}
-            onScroll={handleScroll}
-            onTouchMove={handleTouchMove}
-            style={{ scrollBehavior: 'smooth' }}
-          >
-            {days.map(day => (
-              <PlanDayCard key={day.dateISO} dateISO={day.dateISO} dayNumber={day.dayNumber} items={day.items} isToday={false} isOverdue={false} readOnly />
-            ))}
-          </div>
-
-          {hasMeal && <DisclaimerNutricional />}
-
-          <div className="wpc-actions" style={{ marginTop: '16px' }}>
-            <button onClick={() => onRespond(plan.id, true)} className="wpc-btn wpc-btn-primary">
-              <Check size={15} /> Aceitar
-            </button>
-            <button onClick={() => onRespond(plan.id, false)} className="wpc-btn wpc-btn-secondary">
-              <XIcon size={15} /> Recusar
-            </button>
-          </div>
-          
-          <div style={{ height: '32px' }} className="shrink-0" />
-        </div>
-        
-        {days.length > 1 && (
-          <div className="absolute bottom-4 left-0 right-0 flex justify-center pointer-events-none">
-            <div className="flex items-center gap-1.5 pointer-events-auto bg-[var(--surface-strong)] border border-[var(--border-faint)] shadow-sm px-2 py-1.5 rounded-full backdrop-blur-md">
-              <CarouselDots count={days.length} currentIndex={currentIndex} onSelect={scrollTo} ariaLabelPrefix="Ver dia" />
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /* O cartão "Plano de N dias" do Início (o export por omissão deste ficheiro)
    saiu a 2026-10-05: já ninguém o importava — o Início usa o DayPlanCard e o
    ecrã do plano o PlanoScreen — e era o último sítio com um "Adaptar Plano"
-   fora da convenção dos botões da Carol. Ficam as peças que os outros usam
-   (PlanDayCard, PlanProposalCard, buildPlanDays, computeAcceptedWindow…). */
+   fora da convenção dos botões da Carol. O PlanProposalCard (a proposta em
+   carrossel, com os CarouselDots) saiu a 2026-12-07 (lote 3): nenhum ecrã o
+   montava, a proposta abre na PlanProposalBottomSheet. Ficam as peças que os
+   outros usam (PlanDayCard, a folha da proposta; buildPlanDays,
+   computeAcceptedWindow…). */

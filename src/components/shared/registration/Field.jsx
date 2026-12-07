@@ -1,17 +1,22 @@
 import React, { forwardRef, useCallback, useId, useLayoutEffect, useRef } from 'react';
+import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
    outros registos o usarem em vez de cada um repetir as classes:
-   · Field: a etiqueta (11 px, por cima) + o controlo, ligados por id;
-   · FieldInput / FieldTextarea: a caixa — superfície suave, contorno, cantos de 12 px, anel de foco;
+   · Field: a etiqueta (por cima, .v2-regsh-lbl) + o controlo, ligados por id;
+   · FieldInput / FieldTextarea: a caixa — o poço do v2, contorno, raio 8, o anel de foco do v2;
      alvo de 44 px; o texto quebra (textarea) em vez de gerar scroll lateral; ao focar, o campo
      fica visível por cima do teclado do telemóvel (keepVisible);
-   · FieldBlock: o bloco separado — cartão com contorno, para agrupar campos de um mesmo item. */
+   · FieldBlock: o bloco separado — só o filete, para agrupar campos de um mesmo item. */
 
 // 16 px em literal (não `text-base`: nos tokens da app text-base = 13.5 px): abaixo de 16 px o Safari do
 // iOS faz zoom ao focar o campo.
-export const FIELD_CLS = 'w-full min-h-[var(--tap)] bg-[var(--surface-soft)] border border-[var(--border-glass)] rounded-xl px-3 py-2.5 text-[16px] text-[var(--text-1)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--focus-ring)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]/40 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition';
-export const BLOCK_CLS = 'rounded-xl border border-[var(--border-glass)] bg-[var(--surface-glass)] p-3';
+// v2 (lote 3): o poço do v2 (--input-bg, --border-control), raio 8, sem sombra; o foco é o anel do v2.
+// Dentro de um registo (.reg-form, globals.css) o fundo e o contorno vêm dos tokens do poço, que o
+// v2.css também define por tema.
+export const FIELD_CLS = 'w-full min-h-[var(--tap)] bg-[var(--input-bg)] border border-[var(--border-control)] rounded-[var(--v2-radius)] px-3 py-2.5 text-[16px] text-[var(--v2-ink)] placeholder-[var(--text-placeholder)] outline-none focus:border-[var(--v2-focus)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors';
+// Sem fundo: o bloco vive dentro de um passo (o painel), e um painel dentro de outro não se usa no v2.
+export const BLOCK_CLS = 'rounded-[var(--v2-radius)] border border-[var(--v2-rule)] p-3';
 
 /** Põe o campo à vista quando ganha o foco: o teclado do telemóvel demora ~300 ms a abrir e tapa o
  *  que está por baixo. Rola para o centro quando abre, e outra vez se o ecrã visível encolher. */
@@ -81,9 +86,9 @@ export function Field({ label, hint = null, className = '', children }) {
   const id = useId();
   return (
     <div className={`min-w-0 ${className}`.trim()}>
-      <label htmlFor={id} className="text-[11px] text-[var(--text-3)] mb-1.5 block px-0.5">{label}</label>
+      <label htmlFor={id} className="v2-regsh-lbl">{label}</label>
       {children(id)}
-      {hint && <p className="text-[11px] text-[var(--text-2)] mt-1.5 px-0.5 break-words">{hint}</p>}
+      {hint && <p className="v2-regsh-hint">{hint}</p>}
     </div>
   );
 }

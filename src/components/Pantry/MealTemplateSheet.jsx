@@ -6,13 +6,18 @@ import { useToast } from '../shared/ToastProvider';
 import { deleteMealTemplate, foodKey, isKnownFood, pantrySuggestions, portionText, saveMealTemplate, templateItems, templateTotals, toNumber } from '../../utils/pantry';
 import { MEAL_TYPE_OPTIONS } from '../../utils/nutrition';
 import { FieldInput } from '../shared/registration/Field';
+import Chip from '../shared/Chip';
+import '../../styles/v2-folhas.css';
+import '../../styles/v2-despensa.css';
 
 /* Criar ou ajustar uma refeição predefinida (bug #63, fase D, 2026-10-17;
    specs/carol-quantidades-habitos-refeicoes.md §5.2): um nome, o tipo de
    refeição sugerido e os alimentos da despensa com as gramas. No registo,
    tocar nela preenche a lista de alimentos. */
 /* `initial` (fase 2 do #63, 2026-10-18): uma refeição NOVA já preenchida —
-   "Guardar como refeição" no cartão de uma refeição registada. */
+   "Guardar como refeição" no cartão de uma refeição registada.
+   Design v2 (lote 3, 2026-12-07): os alimentos em linhas com filete, os tipos em Chip, os
+   botões das folhas; o resto em v2-despensa.css. */
 export default function MealTemplateSheet({ template = null, initial = null, onClose }) {
   const start = template ?? initial;
   const { profile, pantryFoods, pantryLoaded, loadPantry } = useAppStore();
@@ -57,57 +62,51 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
     }
   };
 
-  // O poço dos campos (.data-form): inline ganha ao CSS, por isso aqui os mesmos tokens.
-  const field = { border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' };
+  const num = (n) => String(n).replace('.', ',');
 
   return (
     <PremiumModal isOpen onClose={onClose} title={template ? template.name : 'Nova refeição'} subtitle="Os alimentos, com as gramas" theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
-      <div className="px-5 py-4 space-y-3" data-testid="meal-template-sheet">
-        <label className="block" htmlFor="template-name">
-          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Nome (ex.: Pequeno-almoço de treino)</span>
+      <div className="v2-dsp-form" data-testid="meal-template-sheet">
+        <label className="v2-dsp-field" htmlFor="template-name">
+          <span className="v2-dsp-lbl">Nome (ex.: Pequeno-almoço de treino)</span>
           <FieldInput id="template-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)}
             // Nova a partir de uma refeição: o nome vem sugerido e selecionado, pronto a trocar.
-            autoFocus={!!initial && !template} onFocus={(e) => { if (initial && !template && !selectedOnce.current) { selectedOnce.current = true; e.target.select(); } }} className="font-bold" style={field} />
+            autoFocus={!!initial && !template} onFocus={(e) => { if (initial && !template && !selectedOnce.current) { selectedOnce.current = true; e.target.select(); } }} className="v2-dsp-in" />
         </label>
 
         <div>
-          <span id="template-type" className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Costuma ser ao (opcional)</span>
+          <span id="template-type" className="v2-dsp-lbl">Costuma ser ao (opcional)</span>
           <div role="group" aria-labelledby="template-type" className="flex flex-wrap gap-1.5">
             {MEAL_TYPE_OPTIONS.map((t) => {
               const on = mealType === t.key;
               return (
-                <button key={t.key} type="button" aria-pressed={on} onClick={() => setMealType(on ? '' : t.key)}
-                  className="min-h-[44px] px-3 rounded-full text-[12.5px] font-bold"
-                  style={on
-                    ? { background: 'var(--tint-nutrition-bg)', border: '1px solid var(--nutrition)', color: 'var(--text-1)' }
-                    : { background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.16)', color: 'var(--text-2)' }}>
+                <Chip key={t.key} type="button" variant="nutrition" active={on} aria-pressed={on} onClick={() => setMealType(on ? '' : t.key)} className="text-[13.5px] px-3">
                   {t.label}
-                </button>
+                </Chip>
               );
             })}
           </div>
         </div>
 
         {items.length > 0 && (
-          <ul className="space-y-1.5" aria-label="Alimentos da refeição">
+          <ul className="v2-dsp-list" aria-label="Alimentos da refeição">
             {items.map((it) => (
-              <li key={it.key} className="flex items-center gap-2 p-2 pl-3 rounded-xl" style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.09)' }}>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>{it.name}</span>
+              <li key={it.key} className="v2-dsp-item">
+                <span className="v2-dsp-row-m">
+                  <span className="v2-dsp-row-t">{it.name}</span>
                   {/* Vindo de "Guardar como refeição", pode não estar na despensa:
                       ao usar a refeição, a Carol estima-o (sem os valores dela). */}
                   {pantryLoaded && !isKnownFood(it.name, pantryFoods) && (
-                    <span className="block text-[11px]" style={{ color: 'var(--text-4)' }}>fora da despensa · a Carol estima</span>
+                    <span className="v2-dsp-row-s">fora da despensa · a Carol estima</span>
                   )}
                 </span>
-                <label className="flex items-center gap-1 shrink-0">
+                <label className="v2-dsp-grams">
                   <FieldInput type="number" min="1" step="1" inputMode="numeric" value={it.grams} aria-label={`Gramas de ${it.name}`}
                     onChange={(e) => setItems((prev) => prev.map((x) => (x.key === it.key ? { ...x, grams: e.target.value } : x)))}
-                    className="w-[72px]! px-2! text-right" style={field} />
-                  <span className="text-[12px]" style={{ color: 'var(--text-4)' }}>g</span>
+                    className="v2-dsp-in" />
+                  <span>g</span>
                 </label>
-                <button type="button" aria-label={`Tirar ${it.name}`} onClick={() => setItems((prev) => prev.filter((x) => x.key !== it.key))}
-                  className="tap-44 flex items-center justify-center shrink-0" style={{ color: 'var(--text-4)' }}>
+                <button type="button" aria-label={`Tirar ${it.name}`} onClick={() => setItems((prev) => prev.filter((x) => x.key !== it.key))} className="v2-dsp-icon">
                   <X size={16} />
                 </button>
               </li>
@@ -115,50 +114,51 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
           </ul>
         )}
         {items.length > 0 && totals.known > 0 && (
-          <p className="text-[12px]" style={{ color: 'var(--text-3)' }} data-testid="meal-template-totals">
-            {totals.kcal} kcal · <abbr title="proteína" aria-label="proteína">P</abbr> {String(totals.protein).replace('.', ',')} g · <abbr title="hidratos" aria-label="hidratos">H</abbr> {String(totals.carbs).replace('.', ',')} g · <abbr title="gordura" aria-label="gordura">G</abbr> {String(totals.fat).replace('.', ',')} g
+          <p className="v2-dsp-totals" data-testid="meal-template-totals">
+            <b>{totals.kcal}</b> kcal · <abbr title="proteína" aria-label="proteína">P</abbr> <b>{num(totals.protein)}</b> g · <abbr title="hidratos" aria-label="hidratos">H</abbr> <b>{num(totals.carbs)}</b> g · <abbr title="gordura" aria-label="gordura">G</abbr> <b>{num(totals.fat)}</b> g
             {totals.known < totals.total ? ` (${totals.known} de ${totals.total} alimentos com gramas)` : ''}
           </p>
         )}
 
-        <label className="block" htmlFor="template-food">
-          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Juntar alimento da despensa</span>
-          <FieldInput id="template-food" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar na despensa"  style={field} />
+        <label className="v2-dsp-field" htmlFor="template-food">
+          <span className="v2-dsp-lbl">Juntar alimento da despensa</span>
+          <FieldInput id="template-food" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar na despensa" className="v2-dsp-in" />
         </label>
         {suggestions.length > 0 && (
-          <div role="listbox" aria-label="Da tua despensa" className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border-glass-strong)', background: 'var(--surface-strong)' }}>
-            {suggestions.map((f, i) => (
-              <button key={f.id ?? f.name_key} type="button" role="option" aria-selected={false} onClick={() => addFood(f)}
-                className="w-full min-h-[48px] px-3 py-1.5 text-left" style={i ? { borderTop: '1px solid var(--border-glass)' } : undefined}>
-                <span className="block text-[13.5px] font-extrabold" style={{ color: 'var(--text-1)' }}>{f.name}</span>
-                {portionText(f) && <span className="block text-[11.5px]" style={{ color: 'var(--text-4)' }}>{portionText(f)}</span>}
+          <div role="listbox" aria-label="Da tua despensa" className="v2-dsp-sugg">
+            {suggestions.map((f) => (
+              <button key={f.id ?? f.name_key} type="button" role="option" aria-selected={false} onClick={() => addFood(f)} className="v2-dsp-row">
+                <span className="v2-dsp-row-m">
+                  <span className="v2-dsp-row-t">{f.name}</span>
+                  {portionText(f) && <span className="v2-dsp-row-s">{portionText(f)}</span>}
+                </span>
               </button>
             ))}
           </div>
         )}
         {query.trim() && suggestions.length === 0 && (
-          <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>Nada com esse nome na despensa. Junta-o primeiro em Alimentos.</p>
+          <p className="v2-dsp-note">Nada com esse nome na despensa. Junta-o primeiro em Alimentos.</p>
         )}
 
-        {error && <p role="alert" className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</p>}
-        <button
-          type="button"
-          disabled={busy || !name.trim() || items.length === 0}
-          onClick={() => run(() => saveMealTemplate({
-            userId: profile?.id, existing: template,
-            values: { name, default_meal_type: mealType || null, items: items.map(({ food_id, name: n, grams }) => ({ food_id, name: n, grams })) },
-          }), 'Refeição guardada')}
-          className="w-full min-h-[48px] rounded-xl text-[14px] font-black disabled:opacity-50"
-          style={{ background: 'var(--nutrition)', color: 'var(--nutrition-ink)' }}
-        >
-          Guardar
-        </button>
-        {template && (
-          <button type="button" disabled={busy} onClick={() => run(() => deleteMealTemplate(template.id), 'Refeição apagada')}
-            className="w-full min-h-[46px] rounded-xl text-[13.5px] font-extrabold" style={{ border: '1px solid var(--tint-danger-bd)', color: 'var(--danger)' }}>
-            Apagar refeição
+        {error && <p role="alert" className="v2-dsp-err">{error}</p>}
+        <div className="v2-fol-actions">
+          <button
+            type="button"
+            disabled={busy || !name.trim() || items.length === 0}
+            onClick={() => run(() => saveMealTemplate({
+              userId: profile?.id, existing: template,
+              values: { name, default_meal_type: mealType || null, items: items.map(({ food_id, name: n, grams }) => ({ food_id, name: n, grams })) },
+            }), 'Refeição guardada')}
+            className="v2-fol-btn"
+          >
+            Guardar
           </button>
-        )}
+          {template && (
+            <button type="button" disabled={busy} onClick={() => run(() => deleteMealTemplate(template.id), 'Refeição apagada')} className="v2-fol-btn is-danger-quiet">
+              Apagar refeição
+            </button>
+          )}
+        </div>
       </div>
     </PremiumModal>
   );

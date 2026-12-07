@@ -7,9 +7,11 @@
    NÃO É CÓDIGO DA APP e NÃO se atualiza para acompanhar o Troféu: é a régua
    da invariância (specs/trofeu.md §10, "sem inscrição, a lista é a de
    hoje") de Home/CarolCard.test.jsx. Mudar o cartão por outra razão obriga
-   a mudar esta cópia no mesmo commit — é de propósito. */
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
+   a mudar esta cópia no mesmo commit — é de propósito.
+
+   Desde o lote 3 (2026-12-07) só fica o hook: o desenho do cartão saiu da app (o export por
+   omissão de CarolCard.jsx), e a régua compara as mensagens, desenhadas pela mesma sonda. */
+import { useMemo } from 'react';
 import { computeRaceEve } from '@formulas/raceEve.ts';
 import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 import { useAppStore } from '../store';
@@ -25,54 +27,14 @@ import {
   limparAvisoDoServidor, tipoDoDia, linhaDoTreinoDeHoje, linhaDoDia, linhaDeAmanha,
   linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera,
 } from '../components/Home/carolCardLines';
-import GlassCard from '../components/shared/GlassCard';
-import CoachAvatar from '../components/Coach/CoachAvatar';
-import { inferMoodFromText } from '@formulas/carolMood.ts';
 import { pickRaceOfDay } from '@formulas/mainRace.ts';
 
 const clean = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
-
-function useAgora() {
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    const acertar = () => setAgora(new Date());
-    const aoVoltar = () => { if (document.visibilityState !== 'hidden') acertar(); };
-    const id = setInterval(acertar, 60 * 1000);
-    document.addEventListener('visibilitychange', aoVoltar);
-    window.addEventListener('focus', acertar);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', aoVoltar);
-      window.removeEventListener('focus', acertar);
-    };
-  }, []);
-  return agora;
-}
 
 function findScheduledRace(raceEvents, dateISO) {
   return pickRaceOfDay(
     (raceEvents || []).filter((r) => r && r.status !== 'concluida' && typeof r.date === 'string'),
     dateISO,
-  );
-}
-
-function MessageAction({ action, onOpenRace }) {
-  if (!action?.raceId) return null;
-  const open = action.registar
-    ? (id) => useAppStore.getState().openRaceRun(id)
-    : onOpenRace || ((id) => useAppStore.getState().setEditingRaceId(id));
-  return (
-    <div className="mt-2">
-      <button
-        type="button"
-        data-testid="carol-card-action"
-        onClick={() => open(action.raceId)}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-[11px] text-[12.5px] font-extrabold"
-        style={{ minHeight: 44, padding: '0 14px', background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', color: 'var(--race)' }}
-      >
-        {action.label}
-      </button>
-    </div>
   );
 }
 
@@ -196,76 +158,4 @@ export function useCoachDailyMessagesAntesDaFase3(agora = new Date()) {
     if (concept) list.push({ key: 'daily_concept', label: summary.daily_concept.title || 'Conceito do dia', color: 'var(--coach)', text: concept });
     return list;
   }, [summary, activePlanItems, doneKindsToday, waterLogs, profile, today, raceEvents, raceToday, raceTomorrow, eveToday, eveTomorrow, firstKmPaceLabel, runs, dailyCheckins, coachPlans, instante, vidaHoje, vidaAmanha]);
-}
-
-const MOOD_KEYS = new Set(['recap', 'warnings', 'hoje', 'tomorrow_prep']);
-
-export default function CarolCardAntesDaFase3({ onOpenCoach, onOpenRace }) {
-  const { dailySummary, dailySummaryLoading, loadDailySummary } = useAppStore();
-  const agora = useAgora();
-  const hoje = lisbonParts(agora).date;
-  const messages = useCoachDailyMessagesAntesDaFase3(agora);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    loadDailySummary();
-  }, [hoje]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const first = messages[0] || null;
-  const canExpand = messages.length > 1 || (first && first.text.length > 120);
-  const loading = dailySummaryLoading && dailySummary?.date !== hoje;
-
-  return (
-    <GlassCard tone="coach" radius={20} padding="13px 15px" data-testid="carol-card">
-      <div className="flex items-start gap-[11px]">
-      <CoachAvatar size={56} draw={false} mood={loading ? 'thinking' : inferMoodFromText(messages.filter((m) => MOOD_KEYS.has(m.key)).map((m) => m.text).join(' '))} className="mt-[1px]" />
-      <div className="flex-1 min-w-0">
-        <button type="button" onClick={onOpenCoach} className="flex items-center justify-between gap-2 w-full text-left min-h-[44px] -my-2">
-          <span className="text-[12px] font-extrabold" style={{ color: 'var(--coach-soft)' }}>Carol</span>
-          <ChevronRight size={15} style={{ color: 'var(--coach)' }} className="shrink-0" />
-        </button>
-
-        {loading ? (
-          <div data-testid="carol-skeleton" className="flex flex-col gap-2 py-0.5 mt-1" aria-label="A carregar o resumo">
-            <span className="block h-3 rounded-full w-full" style={{ background: 'rgba(255,255,255,.08)' }} />
-            <span className="block h-3 rounded-full w-2/3" style={{ background: 'rgba(255,255,255,.08)' }} />
-          </div>
-        ) : !first ? (
-          null
-        ) : !expanded ? (
-          <>
-            <p className="text-[13px] leading-[1.5] font-medium mt-[3px]" style={{ color: 'var(--text-1)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-              {first.text}
-            </p>
-            {first.action && <MessageAction action={first.action} onOpenRace={onOpenRace} />}
-          </>
-        ) : (
-          <div className="flex flex-col mt-[3px]">
-            {messages.map((m, i) => (
-              <div key={m.key} style={i ? { borderTop: '1px solid rgba(34,211,238,.12)', marginTop: 10, paddingTop: 10 } : undefined}>
-                <div className="text-[11px] font-extrabold uppercase" style={{ color: m.color, letterSpacing: 'var(--tracking-label)' }}>{m.label}</div>
-                <p className="text-[12.5px] leading-[1.5] font-medium mt-0.5" style={{ color: 'var(--text-2)' }}>{m.text}</p>
-                {m.action && <MessageAction action={m.action} onOpenRace={onOpenRace} />}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {(canExpand || expanded) && !loading && (
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex items-center gap-0.5 min-h-[44px] mt-[3px] text-[11.5px] font-bold" style={{ color: 'var(--coach)' }}>
-            {expanded ? 'Ler menos' : 'Ler mais'} {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-        )}
-
-        {expanded && (
-          <div className="flex items-center justify-between gap-2 mt-1">
-            <button type="button" onClick={() => loadDailySummary({ force: true })} disabled={dailySummaryLoading} aria-label="Atualizar resumo" className="inline-flex items-center gap-1.5 min-h-[44px] text-[11.5px] font-bold" style={{ color: 'var(--text-4)' }}>
-              <RefreshCw size={13} className={dailySummaryLoading ? 'animate-spin' : ''} /> Atualizar
-            </button>
-          </div>
-        )}
-      </div>
-      </div>
-    </GlassCard>
-  );
 }

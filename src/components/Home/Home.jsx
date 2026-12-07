@@ -6,7 +6,6 @@ import { buildNutritionGauges, hasAnyRecord } from '../../utils/homeModels';
 import { todayISO } from '../../lib/utils';
 import { goalFromNotes, knownFacts, isFirstDay, firstRunLine } from '../../utils/firstDay';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
-import SectionLabel from '../shared/SectionLabel';
 import MealSheet from './MealSheet';
 import StatusCard from './StatusCard';
 import FirstDayCard from './FirstDayCard';
@@ -18,6 +17,7 @@ import useBadgeMoment from '../../utils/useBadgeMoment';
 import { eventoDaVida } from '../../utils/carolVida';
 import { lisbonParts } from '../../utils/carolWelcome';
 import { retryOnce } from '../../lib/retryOnce';
+import '../../styles/v2-inicio-pecas.css';
 // O Início é o v2 (o único UI desde 2026-12-06; o ramo v1 saiu no lote 2, 2026-12-07).
 // Com o retryOnce: um chunk velho depois de um deploy não pode partir o Início.
 const HomeV2 = lazy(retryOnce(() => import('./HomeV2')));
@@ -155,7 +155,8 @@ export default function Home() {
 
   if (firstDay) {
     return (
-      <div className="flex flex-col gap-3 fade-in pb-2">
+      // Em v2 (lote 3, 2026-12-07): só tokens (styles/v2-inicio-pecas.css, .v2-inp-first-*).
+      <div className="v2-screen v2-inp-first-day fade-in" data-testid="home-first-day">
         <FirstDayCard
           firstName={firstNameOf(profile?.display_name)}
           goal={firstDayGoal}
@@ -174,16 +175,16 @@ export default function Home() {
           onRegisterMeal={registerMeal}
         />
         <GettingStartedCard onAction={handleGettingStarted} />
-        <SectionLabel style={{ marginTop: 4 }}>Entretanto, começa a registar</SectionLabel>
+        <h2 className="v2-label v2-inp-first-label">Entretanto, começa a registar</h2>
         <StatusCard empty onRegisterMeal={registerMeal} />
         {/* Quando o pedido dela já é a corrida, a linha repetia o botão. */}
         {firstDayGoal !== 'ritmo' && firstDayGoal !== 'regresso' && !vidaHoje && (
-        <button type="button" onClick={registerRun} className="flex items-center gap-2.5 w-full text-left rounded-[18px]" style={{ padding: '14px 16px', minHeight: 44, background: 'rgba(255,255,255,.04)', border: '1px solid var(--border-glass)' }}>
-          <Footprints size={16} style={{ color: 'var(--run)' }} className="shrink-0" />
+        <button type="button" onClick={registerRun} className="v2-inp-first-run" data-testid="first-day-run">
+          <Footprints size={16} aria-hidden="true" className="v2-inp-first-run-ico" />
           {/* Sem "eu ajusto o plano" (no primeiro dia não há plano) e sem
               "hoje" de madrugada — utils/firstDay.js, firstRunLine (2026-09-26). */}
-          <span className="flex-1 text-[12.5px]" style={{ color: 'var(--text-3)' }}>{firstRunLine()}</span>
-          <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+          <span className="v2-inp-first-run-txt">{firstRunLine()}</span>
+          <ChevronRight size={16} aria-hidden="true" className="v2-inp-first-run-go" />
         </button>
         )}
         {/* O mesmo botão da Carol dos outros ecrãs: no primeiro dia quase

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Chip from '../Chip';
+import '../../../styles/v2-registo-partilhado.css';
 
 const VISIBLE_BY_DEFAULT = 6;
 
@@ -14,7 +15,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
   const hiddenCount = options.length - visible.length;
   return (
     <div className="mb-4">
-      <p id={`${id}-label`} className="text-[11px] text-[var(--text-3)] mb-1.5">{label}</p>
+      <p id={`${id}-label`} className="v2-regsh-lbl">{label}</p>
       <div
         role="group"
         aria-labelledby={`${id}-label`}
@@ -30,7 +31,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
           <button
             onClick={() => setExpanded(true)}
             type="button"
-            className="tap-h-44 rounded-full px-3.5 py-1.5 text-[11px] font-medium border border-dashed border-[var(--border-glass-strong)] text-[var(--text-3)]"
+            className="v2-regsh-more"
           >
             +{hiddenCount} mais
           </button>
@@ -39,7 +40,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
           <button
             onClick={() => setExpanded(false)}
             type="button"
-            className="tap-h-44 rounded-full px-3.5 py-1.5 text-[11px] font-medium border border-dashed border-[var(--border-glass-strong)] text-[var(--text-3)]"
+            className="v2-regsh-more"
           >
             Mostrar menos
           </button>
@@ -50,7 +51,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
           </Chip>
         ))}
       </div>
-      {hint && <p id={`${id}-hint`} className="text-[11px] text-[var(--text-muted)] -mt-1">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="v2-regsh-hint -mt-1">{hint}</p>}
     </div>
   );
 }

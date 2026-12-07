@@ -138,7 +138,10 @@ describe('P1.1 · os estilos v2 das ilhas', () => {
   });
   it('«O que falta para começar» e o check-in no painel do v2, sem borda, raio 8', () => {
     const c = css('v2-components.css');
-    expect(c).toMatch(/\[data-testid="getting-started"\] > div:nth-child\(2\) \{ background: var\(--v2-panel\) !important; border: 0 !important; border-radius: var\(--v2-radius\)/);
+    // «O que falta para começar» já é v2 por dentro: o painel é a classe dele, sem a regra por
+    // posição que o vestia no .v2-embed.
+    expect(c).not.toContain('[data-testid="getting-started"]');
+    expect(css('v2-inicio-pecas.css')).toMatch(/\.v2-inp-gs-panel \{ background: var\(--v2-panel\); border-radius: var\(--v2-radius\)/);
     expect(c).toMatch(/\[data-testid="checkin-card"\] \{ background: var\(--v2-panel\) !important; border: 0 !important; border-radius: var\(--v2-radius\)/);
   });
 });

@@ -14,7 +14,7 @@ describe('UnknownAppPhoto — bucket privado, URL assinado', () => {
     createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://x/signed?token=1' }, error: null });
     render(<UnknownAppPhoto path="u1/a.png" variant="modal" />);
     expect(screen.getByRole('status')).toBeTruthy();
-    const img = await screen.findByAltText('Screenshot submetido pelo atleta');
+    const img = await screen.findByAltText('Print enviado pelo atleta');
     expect(img.getAttribute('src')).toBe('https://x/signed?token=1');
     expect(from).toHaveBeenCalledWith('unknown-app-photos');
     expect(createSignedUrl).toHaveBeenCalledWith('u1/a.png', SIGNED_URL_TTL_S);
@@ -29,17 +29,17 @@ describe('UnknownAppPhoto — bucket privado, URL assinado', () => {
 
   it('sem caminho não pede nada', () => {
     render(<UnknownAppPhoto path={null} variant="modal" />);
-    expect(screen.getByText('Imagem não disponível no storage.')).toBeTruthy();
+    expect(screen.getByText('Imagem não disponível no armazenamento.')).toBeTruthy();
     expect(createSignedUrl).not.toHaveBeenCalled();
   });
 
   it('a miniatura e o modal do mesmo print pedem o URL uma só vez', async () => {
     createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://x/s2' }, error: null });
     const { unmount } = render(<UnknownAppPhoto path="u1/c.png" />);
-    await screen.findByAltText('Screenshot da app');
+    await screen.findByAltText('Print da app');
     unmount();
     render(<UnknownAppPhoto path="u1/c.png" variant="modal" />);
-    await waitFor(() => expect(screen.getByAltText('Screenshot submetido pelo atleta').getAttribute('src')).toBe('https://x/s2'));
+    await waitFor(() => expect(screen.getByAltText('Print enviado pelo atleta').getAttribute('src')).toBe('https://x/s2'));
     expect(createSignedUrl).toHaveBeenCalledTimes(1);
   });
 });

@@ -221,7 +221,7 @@ describe('CompetitionsTab — lista', () => {
   it('mostra aviso de indisponibilidade quando a M1 não está aplicada', async () => {
     mocks.listCompetitions = vi.fn(async () => ({ ok: false, error: { code: 'PGRST205', message: 'missing' }, unavailable: true }));
     render(<CompetitionsTab />);
-    expect(await screen.findByText(/ainda não disponível/)).toBeInTheDocument();
+    expect(await screen.findByText(/ainda não estão disponíveis/)).toBeInTheDocument();
   });
 });
 
@@ -378,8 +378,8 @@ describe('CompetitionsTab — jornadas', () => {
     rounds.push({ id: 'round-corrida', edition_id: 'ed34', round_no: 1, name: 'Padroeira', date: '2026-12-06', date_status: 'confirmada' });
     await openEdition('ed34');
     fireEvent.click(await screen.findByText(/Padroeira/));
-    fireEvent.click(await screen.findByText('Apagar'));
-    fireEvent.click(await screen.findByText('Apagar mesmo assim'));
+    fireEvent.click(await screen.findByText('Apagar jornada'));
+    fireEvent.click(await screen.findByText('Apagar a jornada mesmo assim'));
     expect(await screen.findByText(/marca-a como cancelada em vez de a apagar/)).toBeInTheDocument();
   });
 
@@ -389,11 +389,11 @@ describe('CompetitionsTab — jornadas', () => {
     rounds.push({ id: 'r1', edition_id: 'ed34', round_no: 1, name: 'Padroeira', date: '2026-12-06', date_status: 'confirmada' });
     await openEdition('ed34');
     fireEvent.click(await screen.findByText(/Padroeira/));
-    fireEvent.click(await screen.findByText('Apagar'));
+    fireEvent.click(await screen.findByText('Apagar jornada'));
     await waitFor(() => expect(mocks.previewRoundChange).toHaveBeenCalledWith('r1', { date_status: 'cancelada' }));
     expect(await screen.findByTestId('round-delete-preview')).toBeInTheDocument();
     expect(mocks.deleteRound).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Apagar mesmo assim'));
+    fireEvent.click(screen.getByText('Apagar a jornada mesmo assim'));
     await waitFor(() => expect(mocks.deleteRound).toHaveBeenCalledWith('r1'));
   });
 
@@ -401,7 +401,7 @@ describe('CompetitionsTab — jornadas', () => {
     rounds.push({ id: 'r1', edition_id: 'ed34', round_no: 1, name: 'Padroeira', date: '2026-12-06', date_status: 'confirmada' });
     await openEdition('ed34');
     fireEvent.click(await screen.findByText(/Padroeira/));
-    fireEvent.click(await screen.findByText('Apagar'));
+    fireEvent.click(await screen.findByText('Apagar jornada'));
     fireEvent.click(await screen.findByText('Marcar como cancelada'));
     fireEvent.click(await screen.findByText('Confirmar e gravar'));
     await waitFor(() => expect(mocks.confirmRoundChange).toHaveBeenCalledWith('r1', { date_status: 'cancelada' }));

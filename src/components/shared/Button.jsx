@@ -78,7 +78,8 @@ export function Button({
   style,
   ...props
 }) {
-  // O Design v2: o botão destrutivo em vermelho liso (branco sobre #dc2626: 4,8:1, AA; o botão contra o painel: 3,4:1).
+  // O Design v2: o botão destrutivo em vermelho liso (.v2-btn-danger em v2.css: a tinta --danger-ink
+  // sobre --danger, os dois do tema, AA nos três).
   const v2 = useDesignV2();
   // Base classes (layout, transitions, and touch feedback)
   const baseClasses = 'inline-flex items-center justify-center font-bold transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../../store';
-import Button from '../shared/Button';
 import { Dialog } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { lugarOficial, pontosLabel, tempoOficial } from './CupClassificacao';
+import '../../styles/v2-trofeu.css';
 
 /* "És tu?" — a 1.ª correspondência de cada edição com a classificação
    oficial (specs/trofeu.md §7, Fase 4). 2026-09-27.
@@ -39,7 +39,13 @@ import { lugarOficial, pontosLabel, tempoOficial } from './CupClassificacao';
    lugar no escalão e o total, nunca um nome — com a mesma acessibilidade:
    "Sim, sou eu" → confirm_cup_standing; "Não sou eu" pede confirmação e
    reject_cup_standing (apaga-a e essa ligação nunca mais se propõe). Até ao
-   "sim", os pontos das jornadas ficam provisórios. */
+   "sim", os pontos das jornadas ficam provisórios.
+
+   Em v2 desde o lote 3 (2026-12-07): sem caixa tingida, o filete âmbar à
+   esquerda (.v2-cup-ask, v2-trofeu.css), porque vive também dentro de painéis
+   (o bloco do hub, a folha); os botões do v2. O botão do diálogo diz o que
+   apaga: «Apagar a linha». `panel` (o ecrã do Troféu, onde está solto) dá-lhe
+   o painel. */
 
 const BOTAO = { minHeight: 44 };
 
@@ -78,7 +84,7 @@ export function perguntaGeralDe(standing) {
 /* O cartão da pergunta (o das jornadas e o da geral): o título, a linha
    (a descrição dos dois botões), a explicação, "Sim, sou eu" e "Não sou
    eu" com confirmação. `testId` é a base dos data-testid. */
-function PerguntaEsTu({ q, status, testId, idPrefix, explicacao, more = 0, dialogo, onSim, onNao }) {
+function PerguntaEsTu({ q, status, testId, idPrefix, explicacao, more = 0, dialogo, onSim, onNao, panel = false }) {
   const [busy, setBusy] = useState(null); // 'sim' | 'nao' | null
   const [perguntarNao, setPerguntarNao] = useState(false);
   const tituloId = `${idPrefix}-titulo`;
@@ -103,37 +109,35 @@ function PerguntaEsTu({ q, status, testId, idPrefix, explicacao, more = 0, dialo
       aria-busy={busy ? true : undefined}
       data-testid={testId}
       data-status={status}
-      style={{ borderRadius: 20, background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', padding: 14 }}
+      className={`v2-cup-ask${panel ? ' is-panel' : ''}`}
     >
-      <h2 id={tituloId} className="m-0 text-[14px] font-black" style={{ color: 'var(--text-1)' }}>{q.titulo}</h2>
-      <p id={linhaId} className="m-0 text-[13px] font-bold mt-1" data-testid={`${testId}-linha`} style={{ color: 'var(--text-1)', lineHeight: 'var(--leading-normal)' }}>
+      <h2 id={tituloId} className="v2-cup-ask-t">{q.titulo}</h2>
+      <p id={linhaId} className="v2-cup-ask-l" data-testid={`${testId}-linha`}>
         {q.linha}
       </p>
       {explicacao && (
-        <p className="m-0 text-[12px] mt-1" style={{ color: 'var(--text-3)', lineHeight: 'var(--leading-normal)' }}>{explicacao}</p>
+        <p className="v2-cup-note">{explicacao}</p>
       )}
       {more > 0 && (
-        <p className="m-0 text-[12px] mt-1" data-testid={`${testId}-mais`} style={{ color: 'var(--text-3)' }}>
+        <p className="v2-cup-note" data-testid={`${testId}-mais`}>
           {more === 1 ? 'E mais 1 por confirmar.' : `E mais ${more} por confirmar.`}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 mt-2.5">
-        <Button
-          variant="module"
-          moduleColor="var(--race)"
-          size="sm"
+      <div className="v2-cup-row">
+        <button
+          type="button"
+          className="v2-cup-btn"
           style={BOTAO}
           data-testid={`${testId}-sim`}
           aria-describedby={linhaId}
-          isLoading={busy === 'sim'}
           disabled={!!busy}
           onClick={sim}
         >
           Sim, sou eu
-        </Button>
-        <Button
-          variant="light"
-          size="sm"
+        </button>
+        <button
+          type="button"
+          className="v2-cup-btn is-quiet"
           style={BOTAO}
           data-testid={`${testId}-nao`}
           aria-describedby={linhaId}
@@ -141,7 +145,7 @@ function PerguntaEsTu({ q, status, testId, idPrefix, explicacao, more = 0, dialo
           onClick={() => setPerguntarNao(true)}
         >
           Não sou eu
-        </Button>
+        </button>
       </div>
 
       {perguntarNao && (
@@ -152,19 +156,20 @@ function PerguntaEsTu({ q, status, testId, idPrefix, explicacao, more = 0, dialo
           testId={`${testId}-nao-dialog`}
           actions={(
             <>
-              <Button variant="danger" className="flex-1" isLoading={busy === 'nao'} onClick={nao} data-testid={`${testId}-nao-confirmar`}>Não sou eu</Button>
-              <Button variant="ghost" className="flex-1" disabled={busy === 'nao'} onClick={() => setPerguntarNao(false)}>Cancelar</Button>
+              {/* O que apaga diz o que apaga: a linha (lote 3, 2026-12-07). */}
+              <button type="button" className="v2-cup-btn is-danger is-grow" disabled={busy === 'nao'} aria-busy={busy === 'nao' || undefined} onClick={nao} data-testid={`${testId}-nao-confirmar`}>Apagar a linha</button>
+              <button type="button" className="v2-cup-btn is-quiet is-grow" disabled={busy === 'nao'} onClick={() => setPerguntarNao(false)}>Cancelar</button>
             </>
           )}
         >
-          <p className="m-0 text-[13px]" style={{ color: 'var(--text-2)', lineHeight: 'var(--leading-normal)' }}>{dialogo}</p>
+          <p className="v2-cup-p">{dialogo}</p>
         </Dialog>
       )}
     </section>
   );
 }
 
-export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match', onConfirmed, onRejected }) {
+export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match', onConfirmed, onRejected, panel = false }) {
   const confirmCupResult = useAppStore((s) => s.confirmCupResult);
   const rejectCupResult = useAppStore((s) => s.rejectCupResult);
   const { showToast } = useToast();
@@ -188,6 +193,7 @@ export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match'
 
   return (
     <PerguntaEsTu
+      panel={panel}
       q={q}
       status={round.proposal.match_status}
       testId="cup-match"
@@ -202,7 +208,7 @@ export default function CupMatchPrompt({ round, more = 0, idPrefix = 'cup-match'
 }
 
 /** "És tu?" da classificação GERAL (a chave alternativa, por confirmar). */
-export function CupStandingPrompt({ standing, enrollmentId, idPrefix = 'cup-match-geral', onConfirmed, onRejected }) {
+export function CupStandingPrompt({ standing, enrollmentId, idPrefix = 'cup-match-geral', onConfirmed, onRejected, panel = false }) {
   const confirmCupStanding = useAppStore((s) => s.confirmCupStanding);
   const rejectCupStanding = useAppStore((s) => s.rejectCupStanding);
   const { showToast } = useToast();
@@ -226,6 +232,7 @@ export function CupStandingPrompt({ standing, enrollmentId, idPrefix = 'cup-matc
 
   return (
     <PerguntaEsTu
+      panel={panel}
       q={q}
       status="proposta"
       testId="cup-match-geral"

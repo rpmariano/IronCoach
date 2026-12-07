@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Share2, Download, ChevronLeft, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight } from 'lucide-react';
+import { Share2, Download, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight } from 'lucide-react';
 import { useEscapeClose } from '../shared/Sheet';
+import PfsScreenV2 from '../Perfil/PfsScreenV2';
+import '../../styles/v2-provas-folhas.css';
 import Warning, { WarningAction } from '../shared/Warning';
 import { supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store';
@@ -52,15 +53,6 @@ const VAZIO = Object.freeze([]);
 const CORNER_ICONS = { tl: ArrowUpLeft, tr: ArrowUpRight, bl: ArrowDownLeft, br: ArrowDownRight };
 const GRAPHIC_LABEL = Object.fromEntries(STUDIO_GRAPHICS.map((g) => [g.key, g.label]));
 
-const chip = (active) => ({
-  minHeight: 44,
-  borderRadius: 12,
-  background: active ? 'var(--tint-race-bg)' : 'rgba(255,255,255,.05)',
-  border: `1px solid ${active ? 'var(--tint-race-bd)' : 'var(--border-glass-strong)'}`,
-  color: active ? 'var(--race)' : 'var(--text-3)',
-});
-const sectionLabel = 'text-[11px] font-extrabold uppercase mt-4 mb-2';
-const sectionStyle = { letterSpacing: 'var(--tracking-label)', color: 'var(--text-3)' };
 
 export default function RaceMuralSheet({ race, run, seconds, classification = '', achievements = VAZIO, badges = VAZIO, memoryUrls, onSaved, onClose }) {
   const photosKey = (memoryUrls?.photos || []).join('|');
@@ -291,45 +283,22 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
     update((c) => setSlotFocus(c, activeSlot, assignedInActive.fx + dx * nudge, assignedInActive.fy + dy * nudge));
   };
 
-  // Portal para document.body, tal como o Sheet (Sheet.jsx) — um antepassado
-  // com backdrop-filter/transform (os cartões .module-card-contrast, onde
-  // vive o hub da prova) tornava `position: fixed` relativo a ELE, não ao
-  // ecrã; sem o portal o mural abria deslocado, escondido pelo resto da
-  // página.
-  const content = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Mural: ${race?.name || 'a prova'}`}
-      data-testid="race-mural-sheet"
-      className="fixed inset-0 z-[80] flex flex-col fade-in"
-      style={{ background: 'var(--bg-app)' }}
+  // Ecrã inteiro v2 (PfsScreenV2: portal em document.body, o voltar e o nome da prova). O Escape é
+  // deste ecrã, pela pilha partilhada (useEscapeClose, acima).
+  const nome = race?.name || 'A prova';
+  return (
+    <PfsScreenV2
+      title={<><span className="v2-pvf-kick">Mural</span>{nome}</>}
+      ariaLabel={`Mural: ${race?.name || 'a prova'}`}
+      backLabel="Fechar"
+      onBack={handleClose}
+      testId="race-mural-sheet"
     >
-      {/* Cabeçalho de ecrã, igual ao hub da prova e aos outros ecrãs de topo
-          desta app (seta para trás + rótulo + título) — antes era o
-          cabeçalho da persiana (Sheet), fora da área com scroll. */}
-      <div className="flex items-center gap-2.5 shrink-0" style={{ minHeight: 52, padding: '8px 14px', borderBottom: '1px solid var(--border-glass)' }}>
-        <button
-          type="button"
-          onClick={handleClose}
-          aria-label="Fechar"
-          className="shrink-0 flex items-center justify-center rounded-full"
-          style={{ width: 44, height: 44, background: 'none', border: 'none', color: 'var(--text-3)' }}
-        >
-          <ChevronLeft size={22} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--race)' }}>Mural</div>
-          <div className="text-[14.5px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>{race?.name || 'A prova'}</div>
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar" style={{ padding: '0 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
       {/* Pré-visualização, sempre à vista; os espaços tocam-se nela. */}
-      <div className="sticky top-0 z-10 pt-3 pb-3" style={{ background: 'var(--bg-app)' }}>
-        <div className="relative mx-auto" style={{ width: `min(100%, calc(40dvh * ${ratio}))`, aspectRatio: `${W} / ${H}`, borderRadius: 14, overflow: 'hidden', background: 'rgba(255,255,255,.04)', border: '1px solid var(--border-glass)' }}>
+      <div className="v2-pvf-stage">
+        <div className="v2-pvf-frame" style={{ width: `min(100%, calc(40dvh * ${ratio}))`, aspectRatio: `${W} / ${H}` }}>
           {preview
-            ? <img src={preview} alt={`Mural da ${race?.name || 'prova'}`} data-testid="race-mural-preview" style={{ width: '100%', height: '100%', display: 'block' }} />
+            ? <img src={preview} alt={`Mural da ${race?.name || 'prova'}`} data-testid="race-mural-preview" />
             : <div className="w-full h-full animate-pulse" role="status" aria-label="A compor o mural" />}
           {layout.slots.map((slot, i) => {
             const active = step === 'fotos' && slot.id === activeSlot;
@@ -341,25 +310,20 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
                 aria-label={slotLabel(slot.id, i)}
                 aria-pressed={active}
                 onClick={() => openSlot(slot.id)}
-                className="absolute"
-                style={{
-                  left: `${(slot.x / W) * 100}%`, top: `${(slot.y / H) * 100}%`, width: `${(slot.w / W) * 100}%`, height: `${(slot.h / H) * 100}%`,
-                  borderRadius: slot.shape === 'circle' ? '50%' : 6, background: 'transparent', padding: 0,
-                  border: active ? '2px solid var(--race)' : '1px solid transparent',
-                  boxShadow: active ? '0 0 0 3px rgba(251,191,36,.25)' : 'none',
-                }}
+                className={`v2-pvf-slot${slot.shape === 'circle' ? ' is-round' : ''}`}
+                style={{ left: `${(slot.x / W) * 100}%`, top: `${(slot.y / H) * 100}%`, width: `${(slot.w / W) * 100}%`, height: `${(slot.h / H) * 100}%` }}
               />
             );
           })}
         </div>
         {dropped.length > 0 && (
-          <p data-testid="race-mural-dropped" className="text-[11.5px] leading-[1.45] mt-2 text-center" style={{ color: 'var(--warn)' }}>
+          <p data-testid="race-mural-dropped" className="v2-pvf-warn">
             {`Não coube neste formato: ${dropped.map((k) => GRAPHIC_LABEL[k]).join(', ')}. Experimenta o Story ou desliga outro grafismo.`}
           </p>
         )}
-        <div className="flex gap-2 mt-3" role="group" aria-label="Passos do mural">
+        <div className="v2-pvf-chips" style={{ marginTop: 12 }} role="group" aria-label="Passos do mural">
           {STEPS.map((s) => (
-            <button key={s.key} type="button" aria-pressed={step === s.key} data-testid={`race-mural-step-${s.key}`} onClick={() => setStep(s.key)} className="flex-1 text-[12.5px] font-extrabold" style={chip(step === s.key)}>
+            <button key={s.key} type="button" aria-pressed={step === s.key} data-testid={`race-mural-step-${s.key}`} onClick={() => setStep(s.key)} className="v2-pvf-chip">
               {s.label}
             </button>
           ))}
@@ -368,32 +332,32 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
 
       {step === 'modelo' && (
         <div data-testid="race-mural-panel-modelo">
-          <p className={sectionLabel} style={sectionStyle}>Formato</p>
-          <div className="flex gap-2" role="group" aria-label="Formato do mural">
+          <p className="v2-pvf-h">Formato</p>
+          <div className="v2-pvf-chips" role="group" aria-label="Formato do mural">
             {Object.entries(STUDIO_FORMATS).map(([key, f]) => (
-              <button key={key} type="button" aria-pressed={composition.format === key} data-testid={`race-mural-format-${key}`} onClick={() => update((c) => ({ ...c, format: key }))} className="flex-1 flex flex-col items-center justify-center" style={chip(composition.format === key)}>
-                <span className="text-[12.5px] font-extrabold">{f.label}</span>
-                <span className="text-[11px]" style={{ color: 'var(--text-4)' }}>{f.hint}</span>
+              <button key={key} type="button" aria-pressed={composition.format === key} data-testid={`race-mural-format-${key}`} onClick={() => update((c) => ({ ...c, format: key }))} className="v2-pvf-chip is-col">
+                <span className="v2-pvf-chip-t">{f.label}</span>
+                <span className="v2-pvf-chip-d">{f.hint}</span>
               </button>
             ))}
           </div>
 
-          <p className={sectionLabel} style={sectionStyle}>Modelo</p>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Modelo do mural">
+          <p className="v2-pvf-h">Modelo</p>
+          <div className="v2-pvf-chips is-grid" role="group" aria-label="Modelo do mural">
             {STUDIO_TEMPLATES.map((t) => {
               const active = composition.template === t.key;
               const mini = studioLayout(t.key, composition.format, composition.brandCorner);
               return (
-                <button key={t.key} type="button" aria-pressed={active} data-testid={`race-mural-template-${t.key}`} onClick={() => update((c) => switchTemplate(c, t.key, candidates))} className="flex items-center gap-2.5 text-left p-2" style={chip(active)}>
-                  <span aria-hidden="true" className="relative shrink-0" style={{ width: 34, aspectRatio: `${mini.width} / ${mini.height}`, borderRadius: 4, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
+                <button key={t.key} type="button" aria-pressed={active} data-testid={`race-mural-template-${t.key}`} onClick={() => update((c) => switchTemplate(c, t.key, candidates))} className="v2-pvf-chip is-start">
+                  <span aria-hidden="true" className="v2-pvf-mini" style={{ aspectRatio: `${mini.width} / ${mini.height}` }}>
                     {mini.slots.map((s) => (
-                      <span key={s.id} className="absolute" style={{ left: `${(s.x / mini.width) * 100}%`, top: `${(s.y / mini.height) * 100}%`, width: `${(s.w / mini.width) * 100}%`, height: `${(s.h / mini.height) * 100}%`, borderRadius: s.shape === 'circle' ? '50%' : 2, background: active ? 'var(--race)' : 'var(--text-4)', opacity: 0.7 }} />
+                      <span key={s.id} style={{ left: `${(s.x / mini.width) * 100}%`, top: `${(s.y / mini.height) * 100}%`, width: `${(s.w / mini.width) * 100}%`, height: `${(s.h / mini.height) * 100}%`, borderRadius: s.shape === 'circle' ? '50%' : 2 }} />
                     ))}
-                    <span className="absolute" style={{ left: '14%', right: '30%', height: 3, borderRadius: 2, top: `${((mini.text.anchor === 'bottom' ? mini.text.bottom - 40 : mini.text.top + 10) / mini.height) * 100}%`, background: active ? 'var(--race)' : 'var(--text-3)' }} />
+                    <span style={{ left: '14%', right: '30%', height: 3, borderRadius: 2, opacity: 1, top: `${((mini.text.anchor === 'bottom' ? mini.text.bottom - 40 : mini.text.top + 10) / mini.height) * 100}%` }} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[12.5px] font-extrabold">{t.label}</span>
-                    <span className="block text-[11px] leading-[1.3]" style={{ color: 'var(--text-4)' }}>{t.hint}</span>
+                    <span className="v2-pvf-chip-t">{t.label}</span>
+                    <span className="v2-pvf-chip-d">{t.hint}</span>
                   </span>
                 </button>
               );
@@ -405,32 +369,30 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
       {step === 'fotos' && (
         <div data-testid="race-mural-panel-fotos">
           {slotIds.length === 0 ? (
-            <p className="text-[12.5px] leading-[1.5] mt-4" style={{ color: 'var(--text-3)' }}>O modelo Só números não leva fotografias. Escolhe outro modelo para as usares.</p>
+            <p className="v2-pvf-note" style={{ marginTop: 16 }}>O modelo Só números não leva fotografias. Escolhe outro modelo para as usares.</p>
           ) : (
             <>
-              <p className={sectionLabel} style={sectionStyle}>Espaço</p>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Espaços do modelo">
+              <p className="v2-pvf-h">Espaço</p>
+              <div className="v2-pvf-chips is-scroll no-scrollbar" role="group" aria-label="Espaços do modelo">
                 {slotIds.map((slotId, i) => (
-                  <button key={slotId} type="button" aria-pressed={slotId === activeSlot} onClick={() => setSelectedSlot(slotId)} className="shrink-0 px-3 text-[12px] font-extrabold" style={chip(slotId === activeSlot)}>
+                  <button key={slotId} type="button" aria-pressed={slotId === activeSlot} onClick={() => setSelectedSlot(slotId)} className="v2-pvf-chip is-fit">
                     {`Espaço ${i + 1}`}
                   </button>
                 ))}
               </div>
 
-              <p className={sectionLabel} style={sectionStyle}>Memória para este espaço</p>
+              <p className="v2-pvf-h">Memória para este espaço</p>
               {candidates.length === 0 ? (
-                <p className="text-[12.5px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>Junta fotografias, a medalha ou o diploma nas Memórias da prova para as usares aqui.</p>
+                <p className="v2-pvf-note">Junta fotografias, a medalha ou o diploma nas Memórias da prova para as usares aqui.</p>
               ) : (
-                <div className="grid grid-cols-4 gap-2" role="group" aria-label="Memórias da prova">
+                <div className="v2-pvf-cands" role="group" aria-label="Memórias da prova">
                   {candidates.map((c) => {
                     const inActive = assignedInActive?.id === c.id;
                     const usedIn = slotIds.findIndex((sid) => composition.slots?.[sid]?.id === c.id);
                     return (
-                      <button key={c.id} type="button" data-testid={`race-mural-candidate-${c.id}`} aria-pressed={inActive} aria-label={`${c.label}${usedIn >= 0 ? `, no espaço ${usedIn + 1}` : ''}`} onClick={() => update((comp) => assignSlot(comp, activeSlot, c.id))} className="relative overflow-hidden" style={{ aspectRatio: '1 / 1', borderRadius: 12, padding: 0, border: `2px solid ${inActive ? 'var(--race)' : 'var(--border-glass-strong)'}`, background: 'rgba(255,255,255,.04)' }}>
-                        <img src={c.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: usedIn >= 0 && !inActive ? 0.55 : 1 }} />
-                        <span className="absolute left-0 right-0 bottom-0 text-[11px] font-extrabold text-center" style={{ padding: '2px 0', background: 'rgba(8,12,22,.72)', color: '#fff' }}>
-                          {usedIn >= 0 ? `${c.label} · ${usedIn + 1}` : c.label}
-                        </span>
+                      <button key={c.id} type="button" data-testid={`race-mural-candidate-${c.id}`} aria-pressed={inActive} aria-label={`${c.label}${usedIn >= 0 ? `, no espaço ${usedIn + 1}` : ''}`} onClick={() => update((comp) => assignSlot(comp, activeSlot, c.id))} className="v2-pvf-cand">
+                        <img src={c.url} alt="" className={usedIn >= 0 && !inActive ? 'is-used' : undefined} />
+                        <span>{usedIn >= 0 ? `${c.label} · ${usedIn + 1}` : c.label}</span>
                       </button>
                     );
                   })}
@@ -439,11 +401,11 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
 
               {focusCandidate && (
                 <>
-                  <div className="flex items-center justify-between mt-4 mb-2">
-                    <p className="text-[11px] font-extrabold uppercase" style={sectionStyle}>Enquadramento</p>
-                    <button type="button" onClick={() => update((c) => clearSlot(c, activeSlot))} className="text-[12px] font-bold" style={{ minHeight: 44, color: 'var(--text-3)' }}>Tirar deste espaço</button>
+                  <div className="v2-pvf-h is-row">
+                    <span>Enquadramento</span>
+                    <button type="button" onClick={() => update((c) => clearSlot(c, activeSlot))} className="v2-pvf-link">Tirar deste espaço</button>
                   </div>
-                  <p className="text-[11.5px] leading-[1.45] mb-2" style={{ color: 'var(--text-4)' }}>Arrasta a foto para a mover; desliza para ampliar.</p>
+                  <p className="v2-pvf-note" style={{ marginBottom: 8 }}>Arrasta a foto para a mover; desliza para ampliar.</p>
                   <div className="flex justify-center">
                     {crop ? (
                       <div
@@ -457,8 +419,8 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
                         onPointerUp={endDrag}
                         onPointerCancel={endDrag}
                         onKeyDown={onCropKey}
-                        className="relative overflow-hidden"
-                        style={{ width: cropW, height: cropH, borderRadius: activeSlotObj?.shape === 'circle' ? '50%' : 12, border: '1px solid var(--border-glass-strong)', background: 'rgba(255,255,255,.04)', cursor: 'grab', touchAction: 'none' }}
+                        className={`v2-pvf-crop${activeSlotObj?.shape === 'circle' ? ' is-round' : ''}`}
+                        style={{ width: cropW, height: cropH }}
                       >
                         <img
                           src={focusCandidate.url}
@@ -468,12 +430,12 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
                         />
                       </div>
                     ) : (
-                      <div className="animate-pulse" role="status" aria-label="A carregar a foto" style={{ width: cropW, height: cropH, borderRadius: activeSlotObj?.shape === 'circle' ? '50%' : 12, background: 'rgba(255,255,255,.06)' }} />
+                      <div className={`v2-pvf-crop is-wait animate-pulse${activeSlotObj?.shape === 'circle' ? ' is-round' : ''}`} role="status" aria-label="A carregar a foto" style={{ width: cropW, height: cropH }} />
                     )}
                   </div>
                   {crop && (
-                    <div className="flex items-center gap-2.5 mt-3">
-                      <span className="text-[11px] font-bold shrink-0" style={{ color: 'var(--text-4)' }}>Ampliar</span>
+                    <label className="v2-pvf-zoom">
+                      <span className="shrink-0">Ampliar</span>
                       <input
                         type="range"
                         data-testid="race-mural-zoom"
@@ -483,10 +445,8 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
                         step={0.05}
                         value={assignedInActive.zoom ?? MIN_STUDIO_ZOOM}
                         onChange={(e) => update((c) => setSlotZoom(c, activeSlot, Number(e.target.value)))}
-                        className="flex-1"
-                        style={{ accentColor: 'var(--race)' }}
                       />
-                    </div>
+                    </label>
                   )}
                 </>
               )}
@@ -497,42 +457,41 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
 
       {step === 'grafismos' && (
         <div data-testid="race-mural-panel-grafismos">
-          <p className={sectionLabel} style={sectionStyle}>Grafismos</p>
-          <div className="flex flex-col gap-1.5">
+          <p className="v2-pvf-h">Grafismos</p>
+          <div className="v2-pvf-switches">
             {STUDIO_GRAPHICS.map((g) => {
               const reason = graphicUnavailableReason(g.key, { data, candidates, template: composition.template });
               const on = !reason && !!composition.graphics?.[g.key];
               return (
-                <button key={g.key} type="button" role="switch" aria-checked={on} disabled={!!reason} data-testid={`race-mural-graphic-${g.key}`} onClick={() => update((c) => toggleGraphic(c, g.key))} className="flex items-center justify-between gap-3 text-left px-3 disabled:opacity-55" style={{ ...chip(on), minHeight: 48 }}>
+                <button key={g.key} type="button" role="switch" aria-checked={on} disabled={!!reason} data-testid={`race-mural-graphic-${g.key}`} onClick={() => update((c) => toggleGraphic(c, g.key))} className="v2-pvf-chip v2-pvf-switch">
                   <span className="min-w-0">
-                    <span className="block text-[12.5px] font-extrabold" style={{ color: on ? 'var(--race)' : 'var(--text-2)' }}>{g.label}</span>
-                    {reason && <span className="block text-[11px]" style={{ color: 'var(--text-4)' }}>{reason}</span>}
+                    <span className="v2-pvf-chip-t">{g.label}</span>
+                    {reason && <span className="v2-pvf-chip-d">{reason}</span>}
                   </span>
-                  <span aria-hidden="true" className="shrink-0 relative" style={{ width: 36, height: 20, borderRadius: 99, background: on ? 'var(--race)' : 'rgba(255,255,255,.14)' }}>
-                    <span className="absolute" style={{ top: 2, left: on ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: on ? 'var(--race-ink)' : 'var(--text-3)', transition: 'left var(--dur-fast, 150ms)' }} />
-                  </span>
+                  <span aria-hidden="true" className="v2-pvf-track"><i /></span>
                 </button>
               );
             })}
           </div>
 
-          <p className={sectionLabel} style={sectionStyle}>Cor</p>
-          <div className="flex gap-2" role="group" aria-label="Tema de cor">
+          <p className="v2-pvf-h">Cor</p>
+          <div className="v2-pvf-chips" role="group" aria-label="Tema de cor">
             {Object.entries(STUDIO_THEMES).map(([key, t]) => (
-              <button key={key} type="button" aria-pressed={composition.theme === key} data-testid={`race-mural-theme-${key}`} onClick={() => update((c) => ({ ...c, theme: key }))} className="flex-1 inline-flex items-center justify-center gap-2 text-[12.5px] font-extrabold" style={chip(composition.theme === key)}>
-                <span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: t.accent, boxShadow: `0 0 0 3px ${t.bg}` }} />
+              <button key={key} type="button" aria-pressed={composition.theme === key} data-testid={`race-mural-theme-${key}`} onClick={() => update((c) => ({ ...c, theme: key }))} className="v2-pvf-chip">
+                {/* As cores do tema do mural (o que sai na imagem), não as da app. */}
+                <span aria-hidden="true" className="v2-pvf-swatch" style={{ background: t.accent, borderColor: t.bg }} />
                 {t.label}
               </button>
             ))}
           </div>
 
-          <p className={sectionLabel} style={sectionStyle}>Canto da marca</p>
-          <div className="flex gap-2" role="group" aria-label="Canto da marca IronCoach">
+          <p className="v2-pvf-h">Canto da marca</p>
+          <div className="v2-pvf-chips" role="group" aria-label="Canto da marca IronCoach">
             {Object.entries(BRAND_CORNERS).map(([key, label]) => {
               const Icon = CORNER_ICONS[key];
               return (
-                <button key={key} type="button" aria-pressed={composition.brandCorner === key} aria-label={label} data-testid={`race-mural-corner-${key}`} onClick={() => update((c) => ({ ...c, brandCorner: key }))} className="flex-1 inline-flex items-center justify-center" style={chip(composition.brandCorner === key)}>
-                  <Icon size={16} />
+                <button key={key} type="button" aria-pressed={composition.brandCorner === key} aria-label={label} data-testid={`race-mural-corner-${key}`} onClick={() => update((c) => ({ ...c, brandCorner: key }))} className="v2-pvf-chip">
+                  <Icon size={16} aria-hidden="true" />
                 </button>
               );
             })}
@@ -546,13 +505,13 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
               sempre em cima do texto, que ocupa a banda de baixo da tela). */}
           {!graphicUnavailableReason('medalhao', { data, candidates, template: composition.template }) && (
             <>
-              <p className={sectionLabel} style={sectionStyle}>Canto da medalha</p>
-              <div className="flex gap-2" role="group" aria-label="Canto da medalha">
+              <p className="v2-pvf-h">Canto da medalha</p>
+              <div className="v2-pvf-chips" role="group" aria-label="Canto da medalha">
                 {Object.entries(MEDAL_CORNERS).map(([key, label]) => {
                   const Icon = CORNER_ICONS[key];
                   return (
-                    <button key={key} type="button" aria-pressed={composition.medalCorner === key} aria-label={label} data-testid={`race-mural-medal-corner-${key}`} onClick={() => update((c) => ({ ...c, medalCorner: key }))} className="flex-1 inline-flex items-center justify-center" style={chip(composition.medalCorner === key)}>
-                      <Icon size={16} />
+                    <button key={key} type="button" aria-pressed={composition.medalCorner === key} aria-label={label} data-testid={`race-mural-medal-corner-${key}`} onClick={() => update((c) => ({ ...c, medalCorner: key }))} className="v2-pvf-chip">
+                      <Icon size={16} aria-hidden="true" />
                     </button>
                   );
                 })}
@@ -563,21 +522,19 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
       )}
 
       {shareError && (
-        <Warning title="Partilha" className="mt-3" actions={<WarningAction onClick={() => download()}>Guardar a imagem</WarningAction>}>{shareError}</Warning>
+        <Warning title="Partilha" actions={<WarningAction onClick={() => download()}>Guardar a imagem</WarningAction>}>{shareError}</Warning>
       )}
 
-      <div className="flex gap-2 mt-5">
-        <button type="button" data-testid="race-mural-share" onClick={share} disabled={!assets.ready} className="flex-1 inline-flex items-center justify-center gap-2 rounded-[14px] text-[13.5px] font-extrabold disabled:opacity-45" style={{ minHeight: 'var(--tap)', background: 'var(--grad-race)', color: 'var(--race-ink)', border: 'none' }}>
-          <Share2 size={16} /> {canShare ? 'Partilhar' : 'Guardar'}
+      <div className="v2-pvf-row">
+        <button type="button" data-testid="race-mural-share" onClick={share} disabled={!assets.ready} className="v2-pvf-btn">
+          <Share2 size={16} aria-hidden="true" /> {canShare ? 'Partilhar' : 'Guardar'}
         </button>
         {canShare && (
-          <button type="button" data-testid="race-mural-download" onClick={() => download()} disabled={!assets.ready} aria-label="Guardar a imagem" className="inline-flex items-center justify-center rounded-[14px] disabled:opacity-45" style={{ minHeight: 'var(--tap)', minWidth: 'var(--tap)', padding: '0 16px', background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-2)' }}>
-            <Download size={16} />
+          <button type="button" data-testid="race-mural-download" onClick={() => download()} disabled={!assets.ready} aria-label="Guardar a imagem" className="v2-pvf-btn is-quiet">
+            <Download size={16} aria-hidden="true" />
           </button>
         )}
       </div>
-      </div>
-    </div>
+    </PfsScreenV2>
   );
-  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

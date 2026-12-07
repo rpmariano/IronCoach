@@ -1,9 +1,10 @@
 import React, { useId, useState } from 'react';
-import { useDesignV2 } from '../../utils/designV2';
 import { Trophy } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { useCupForHome } from '../../utils/useCup';
 import { useToast } from '../shared/ToastProvider';
+import '../../styles/v2-perfil.css';
+import '../../styles/v2-trofeu.css';
 
 /* Os avisos do Troféu no Perfil › Carol (specs/trofeu.md §8, Fase 5).
    2026-09-27.
@@ -25,33 +26,30 @@ import { useToast } from '../shared/ToastProvider';
    Não são tipos de `carol_push_types` (a BD recusa cup_* nesse array, §8): a
    preferência de cada aviso é o interruptor dele. O interruptor geral das
    Notificações da Carol, a janela e o máximo por dia valem por cima — é o que
-   diz a nota quando estão desligadas. */
+   diz a nota quando estão desligadas.
+
+   Em v2 desde o lote 3 (2026-12-07): só o ramo v2 (o v1 saiu, com o
+   useDesignV2), os interruptores do Perfil v2 (.v2-perfil-switch) e o resto em
+   .v2-cup-np-* (v2-trofeu.css), só tokens. */
 
 const TEXTO = 'A Carol avisa-te por notificação do que muda nas tuas jornadas. Valem as Notificações da Carol, acima, com a mesma janela e o mesmo máximo por dia, e nunca mais de 3 avisos por jornada, contando a manhã e o balanço da prova. Com um aviso de jornada ligado (mudanças de data, prazo ou classificação), a véspera de uma jornada fica no chat e no cartão do dia, sem notificação; as jornadas a saltar não têm notificações e as de trote só têm a do prazo de inscrição. Cada aviso grava-se ao tocar.';
 
 export const CUP_NOTICE_SAVE_ERROR = 'Não consegui gravar o aviso. Tenta outra vez.';
 
-const NOTA = 'text-[11px] leading-relaxed rounded-xl px-3 py-2 mt-2';
-
 function Interruptor({ field, label, hint, checked, disabled, busy, onToggle }) {
-  const v2 = useDesignV2();
   const base = useId();
   const labelId = `${base}-nome`;
   const hintId = `${base}-dica`;
   return (
     <label
       htmlFor={`${base}-input`}
-      className={v2 ? 'v2-perfil-switch' : 'flex items-start gap-3'}
+      className="v2-perfil-switch"
       data-testid={`perfil-cup-aviso-${field}`}
-      style={v2 ? { cursor: disabled ? 'default' : 'pointer', opacity: disabled && !busy ? 0.6 : 1 } : {
-        minHeight: 44, padding: '10px 12px', borderRadius: 14,
-        background: 'var(--surface-soft)', border: '1px solid var(--border-glass)',
-        cursor: disabled ? 'default' : 'pointer', opacity: disabled && !busy ? 0.6 : 1,
-      }}
+      style={{ minHeight: 44, cursor: disabled ? 'default' : 'pointer', opacity: disabled && !busy ? 0.6 : 1 }}
     >
       <span className="flex-1 min-w-0">
-        <span id={labelId} className="block text-[12.5px] font-bold" style={{ color: 'var(--text-1)' }}>{label}</span>
-        <span id={hintId} className="block text-[11px] mt-0.5" style={{ color: 'var(--text-3)' }}>{hint}</span>
+        <span id={labelId} className="v2-cup-np-t">{label}</span>
+        <span id={hintId} className="v2-cup-np-d">{hint}</span>
       </span>
       <input
         id={`${base}-input`}
@@ -63,14 +61,12 @@ function Interruptor({ field, label, hint, checked, disabled, busy, onToggle }) 
         aria-describedby={hintId}
         aria-busy={busy || undefined}
         onChange={(e) => { if (!disabled) onToggle(field, e.target.checked); }}
-        style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: 'var(--race)' }}
       />
     </label>
   );
 }
 
 export default function CupNoticePrefs({ pushEnabled = false }) {
-  const v2 = useDesignV2();
   const view = useCupForHome();
   const updateEnrollment = useAppStore((s) => s.updateEnrollment);
   const { showToast } = useToast();
@@ -139,26 +135,26 @@ export default function CupNoticePrefs({ pushEnabled = false }) {
 
   return (
     <div
-      className="mt-5 pt-4 border-t border-[var(--border-glass)] dark:border-[var(--border-glass)]"
+      className="v2-cup-np"
       data-testid="perfil-cup-avisos"
       role="group"
       aria-labelledby={titleId}
     >
-      <p id={titleId} className="text-xs font-semibold flex items-center gap-1.5">
-        <Trophy size={14} aria-hidden="true" style={{ color: 'var(--race)' }} /> Avisos · {view.shortName || 'Troféu'}
+      <p id={titleId} className="v2-cup-np-h">
+        <Trophy size={16} aria-hidden="true" /> Avisos · {view.shortName || 'Troféu'}
       </p>
-      <p className="text-[11px] text-[var(--text-3)] mt-1 leading-relaxed">{TEXTO}</p>
+      <p className="v2-perfil-note">{TEXTO}</p>
       {!pushEnabled && (
-        <p role="note" data-testid="perfil-cup-avisos-sem-push" className={v2 ? 'text-[11px] leading-relaxed mt-2' : NOTA} style={v2 ? { color: 'var(--text-2)' } : { background: 'var(--surface-soft)', color: 'var(--text-2)' }}>
+        <p role="note" data-testid="perfil-cup-avisos-sem-push" className="v2-perfil-note" style={{ color: 'var(--v2-ink)' }}>
           As Notificações da Carol estão desligadas: estes avisos só chegam com elas ligadas.
         </p>
       )}
       {edition.notifications_enabled === false && (
-        <p role="note" data-testid="perfil-cup-avisos-edicao-desligada" className={v2 ? 'text-[11px] leading-relaxed mt-2' : NOTA} style={v2 ? { color: 'var(--text-2)' } : { background: 'var(--surface-soft)', color: 'var(--text-2)' }}>
+        <p role="note" data-testid="perfil-cup-avisos-edicao-desligada" className="v2-perfil-note" style={{ color: 'var(--v2-ink)' }}>
           A app ainda não está a enviar os avisos desta edição. O que escolheres fica guardado.
         </p>
       )}
-      <div className={v2 ? 'mt-3' : 'mt-3 space-y-2'}>
+      <div className="v2-cup-np-list">
         {itens.map(({ field, label, hint, locked }) => (
           <Interruptor
             key={field}

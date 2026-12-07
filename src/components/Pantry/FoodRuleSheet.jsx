@@ -4,11 +4,15 @@ import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { deleteFoodRule, isQuantityRule, QUANTITY_SUFFIX, ruleLabel, saveFoodRule } from '../../utils/pantry';
 import { FieldInput } from '../shared/registration/Field';
+import Chip from '../shared/Chip';
+import '../../styles/v2-folhas.css';
+import '../../styles/v2-despensa.css';
 
 /* Corrigir — ou dizer à Carol — como se cozinha uma coisa (bug #52, fase C;
    mockup "Despensa e perguntas da Carol", ecrã 7). Uma regra escrita aqui
    fica confirmada logo, e só o atleta a muda: nem as observações nem as
-   respostas lhe mexem (analyze-meal/pantry.ts, nextRuleRow). */
+   respostas lhe mexem (analyze-meal/pantry.ts, nextRuleRow).
+   Design v2 (lote 3, 2026-12-07): os campos e os botões das folhas, por tokens. */
 export default function FoodRuleSheet({ rule = null, onClose }) {
   const { profile, loadPantry } = useAppStore();
   const { showToast } = useToast();
@@ -39,14 +43,13 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
   };
 
   const input = (id, label, val, set, props = {}) => (
-    <label className="block" htmlFor={id}>
-      <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>{label}</span>
+    <label className="v2-dsp-field" htmlFor={id}>
+      <span className="v2-dsp-lbl">{label}</span>
       <FieldInput
         id={id}
         value={val}
         onChange={(e) => set(e.target.value)}
-        className="font-bold disabled:opacity-60"
-        style={{ border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' }}
+        className="v2-dsp-in"
         {...props}
       />
     </label>
@@ -54,48 +57,40 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
 
   return (
     <PremiumModal isOpen onClose={onClose} title={rule ? `${ruleLabel(rule)}${isQuantityRule(rule) ? ' · quantidade' : ''}` : (isQty ? 'Quanto costumas pôr' : 'Como cozinhas')} subtitle={rule ? 'O que a Carol usa sem perguntar' : 'A Carol passa a usar isto sem perguntar'} theme="coach" variant="bottom-sheet" maxWidth="max-w-md">
-      <div className="px-5 py-4 space-y-3" data-testid="food-rule-sheet">
+      <div className="v2-dsp-form" data-testid="food-rule-sheet">
         {!rule && (
-          <div role="group" aria-label="Que tipo de hábito" className="grid grid-cols-2 gap-2">
+          <div role="group" aria-label="Que tipo de hábito" className="v2-dsp-pair">
             {[['preparacao', 'Como cozinho'], ['quantidade', 'Quanto ponho']].map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className="min-h-[44px] rounded-xl text-[13px] font-extrabold"
-                style={kind === k
-                  ? { background: 'rgba(34,211,238,.16)', border: '1px solid rgba(34,211,238,.6)', color: 'var(--coach)' }
-                  : { background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.16)', color: 'var(--text-2)' }}
-              >
+              <Chip key={k} type="button" variant="coach" active={kind === k} aria-pressed={kind === k} onClick={() => setKind(k)} className="w-full text-[14px]">
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
         )}
         {!rule && input('rule-topic', isQty ? 'De quê, e em quê (ex.: azeite na salada, manteiga no pão)' : 'O quê, e em quê (ex.: tempero da salada, ovos fritos)', topic, setTopic, { maxLength: isQty ? 27 : 40 })}
         {input('rule-value', rule?.status === 'varia' ? 'Varia: se afinal é sempre igual, diz como' : isQty ? 'Quanto (ex.: camada fina, um lado (~5 g))' : 'Como (ex.: azeite, azeite e vinagre, sem açúcar)', value, setValue, { maxLength: 60, autoFocus: true })}
-        {error && <p role="alert" className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</p>}
-        <button
-          type="button"
-          disabled={busy || !(isQty && !rule ? qtyFood : topic.trim()) || !value.trim()}
-          onClick={() => run(() => saveFoodRule({ userId: profile?.id, topic: savedTopic, value, existing: rule }), 'Guardado. A Carol já não pergunta')}
-          className="w-full min-h-[48px] rounded-xl text-[14px] font-black disabled:opacity-50"
-          style={{ background: 'var(--coach)', color: '#062a33' }}
-        >
-          Guardar
-        </button>
-        {rule && (
+        {error && <p role="alert" className="v2-dsp-err">{error}</p>}
+        <div className="v2-fol-actions">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => run(() => deleteFoodRule(rule.id), 'Esquecido. A Carol volta a perguntar')}
-            className="w-full min-h-[46px] rounded-xl text-[13.5px] font-extrabold"
-            style={{ border: '1px solid var(--tint-danger-bd)', color: 'var(--danger)' }}
+            disabled={busy || !(isQty && !rule ? qtyFood : topic.trim()) || !value.trim()}
+            onClick={() => run(() => saveFoodRule({ userId: profile?.id, topic: savedTopic, value, existing: rule }), 'Guardado. A Carol já não pergunta')}
+            className="v2-fol-btn is-coach"
           >
-            Esquecer: volta a perguntar
+            Guardar
           </button>
-        )}
+          {rule && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => deleteFoodRule(rule.id), 'Esquecido. A Carol volta a perguntar')}
+              className="v2-fol-btn is-danger-quiet"
+            >
+              Esquecer este hábito
+            </button>
+          )}
+        </div>
+        {rule && <p className="v2-dsp-note">Esquecido, a Carol volta a perguntar.</p>}
       </div>
     </PremiumModal>
   );

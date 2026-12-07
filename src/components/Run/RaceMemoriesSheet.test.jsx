@@ -122,6 +122,21 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
 });
 
 describe('RaceMemoriesSheet', () => {
+  it('v2 (lote 3): o ecrã inteiro do v2, os campos num painel, o guardar da prova, e «Fechar» fecha', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);
+    const guardar = await screen.findByTestId('race-memories-save');
+    const ecra = screen.getByTestId('race-memories-sheet');
+    expect(ecra).toHaveClass('v2-pfs-screen');
+    expect(ecra).toHaveTextContent('Memórias');
+    expect(ecra).toHaveTextContent(RACE.name);
+    expect(guardar).toHaveClass('v2-pvf-btn');
+    expect(guardar.getAttribute('style')).toBeNull();
+    expect(ecra.querySelector('.v2-pvf-mem')).toContainElement(screen.getByText('Adicionar a medalha'));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('abre vazia, aceita a medalha e grava só as memórias — o status da prova não se toca', async () => {
     const onClose = vi.fn();
     render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);

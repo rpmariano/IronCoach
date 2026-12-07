@@ -58,6 +58,19 @@ describe('RaceMuralSheet — o estúdio', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('v2 (lote 3): o ecrã inteiro do v2, as escolhas por classes, sem cores fixas nem maiúsculas', async () => {
+    open();
+    await screen.findByTestId('race-mural-preview');
+    const ecra = screen.getByTestId('race-mural-sheet');
+    expect(ecra).toHaveClass('v2-pfs-screen');
+    expect(screen.getByTestId('race-mural-step-modelo')).toHaveClass('v2-pvf-chip');
+    expect(screen.getByTestId('race-mural-step-modelo')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('race-mural-share')).toHaveClass('v2-pvf-btn');
+    expect(ecra.innerHTML).not.toMatch(/rgba\(|uppercase|gradient|tracking-label|#fff/);
+    fireEvent.click(screen.getByTestId('race-mural-step-grafismos'));
+    expect(ecra.innerHTML).not.toMatch(/rgba\(|uppercase|tracking-label/);
+  });
+
   it('abre com a Capa e a primeira foto; a pré-visualização mostra os espaços; sem legenda da Carol', async () => {
     open();
     await screen.findByTestId('race-mural-preview');

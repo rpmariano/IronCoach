@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { triggerCarouselTick, triggerHaptic, useCarouselHaptics } from './haptics';
+import { triggerHaptic, useCarouselHaptics } from './haptics';
 
 describe('haptics utility', () => {
   const originalVibrate = window.navigator.vibrate;
@@ -17,14 +17,6 @@ describe('haptics utility', () => {
     }
   });
 
-  it('triggerCarouselTick calls navigator.vibrate with 15ms tick pattern', () => {
-    const vibrateMock = vi.fn().mockReturnValue(true);
-    window.navigator.vibrate = vibrateMock;
-
-    triggerCarouselTick();
-    expect(vibrateMock).toHaveBeenCalledWith(30);
-  });
-
   it('triggerHaptic calls navigator.vibrate with pattern', () => {
     const vibrateMock = vi.fn().mockReturnValue(true);
     window.navigator.vibrate = vibrateMock;
@@ -35,7 +27,7 @@ describe('haptics utility', () => {
 
   it('handles missing navigator.vibrate gracefully without throwing', () => {
     delete window.navigator.vibrate;
-    expect(() => triggerCarouselTick()).not.toThrow();
+    expect(() => triggerHaptic()).not.toThrow();
   });
 });
 

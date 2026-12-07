@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import '../../../styles/v2-partilhadas.css';
+import '../../../styles/v2-registo-partilhado.css';
 
 /* Um passo do registo (solução B do canvas "Registo — contraste e
    hierarquia", 2026-10-20): cada grupo de campos é o seu próprio cartão, com
@@ -17,14 +18,11 @@ export default function RegistrationSection({ step, title, done = false, optiona
     <section className={`reg-section ${optional ? 'reg-section--quiet' : ''} flex flex-col gap-3.5 ${className}`.trim()} {...rest}>
       <div className="flex items-center gap-2.5">
         {step != null && (done ? (
-          <span className="w-[26px] h-[26px] shrink-0 rounded-full bg-[var(--ok)] text-[var(--ok-ink)] flex items-center justify-center" role="img" aria-label={`Passo ${step}, preenchido`}>
+          <span className="v2-regsh-step is-done" role="img" aria-label={`Passo ${step}, preenchido`}>
             <Check size={14} strokeWidth={3} aria-hidden="true" />
           </span>
         ) : (
-          <span
-            className="w-[26px] h-[26px] shrink-0 rounded-full border-[1.5px] border-[var(--border-well)] text-[var(--text-3)] flex items-center justify-center text-[13px] font-bold"
-            aria-hidden="true"
-          >
+          <span className="v2-regsh-step v2-num" aria-hidden="true">
             {step}
           </span>
         ))}

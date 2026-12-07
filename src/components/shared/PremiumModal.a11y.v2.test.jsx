@@ -8,7 +8,7 @@ import PremiumModal from './PremiumModal';
 import { Sheet, closeTopOverlay } from './Sheet';
 
 /* Acessibilidade de base no v2 (2.ª crítica, 2026-11-28): o PremiumModal fecha com Escape, leva o
-   foco para dentro ao abrir, prende-o lá e devolve-o a quem o abriu. Na v1, como sempre. */
+   foco para dentro ao abrir, prende-o lá e devolve-o a quem o abriu. A v1 saiu (lote 3): é assim com a chave desligada também. */
 
 afterEach(() => act(() => setDesignV2(false)));
 
@@ -65,16 +65,16 @@ describe('PremiumModal — o foco no v2', () => {
     await waitFor(() => expect(document.activeElement).toBe(abrir));
   });
 
-  it('v1: como sempre (o Escape não fecha, nem o diálogo recebe o foco)', async () => {
+  it('o ramo v1 saiu: mesmo com a chave do v2 desligada, o foco entra e o Escape fecha', async () => {
+    act(() => setDesignV2(false));
     const onClose = vi.fn();
     render(<Abridor onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog).not.toHaveAttribute('tabindex');
-    expect(document.activeElement).not.toBe(dialog);
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(dialog);
     fireEvent.keyDown(document, { key: 'Escape' });
-    await new Promise((r) => setTimeout(r, 600));
-    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 1500 });
   });
 });
 
@@ -129,9 +129,12 @@ describe('PremiumModal — o Escape pela pilha partilhada (Sheet.jsx)', () => {
     await waitFor(() => expect(fechar).toHaveBeenCalled(), { timeout: 1500 });
   });
 
-  it('v1: o PremiumModal não entra na pilha', () => {
-    render(<PremiumModal isOpen onClose={vi.fn()} title="v1" variant="dialog"><button type="button">Dentro</button></PremiumModal>);
-    expect(closeTopOverlay()).toBe(false);
+  it('o ramo v1 saiu: com a chave do v2 desligada, o PremiumModal entra na pilha na mesma', async () => {
+    act(() => setDesignV2(false));
+    const fechar = vi.fn();
+    render(<PremiumModal isOpen onClose={fechar} title="Sem chave" variant="dialog"><button type="button">Dentro</button></PremiumModal>);
+    expect(closeTopOverlay()).toBe(true);
+    await waitFor(() => expect(fechar).toHaveBeenCalled(), { timeout: 1500 });
   });
 
   it('o foco programático na caixa não leva o contorno global', () => {

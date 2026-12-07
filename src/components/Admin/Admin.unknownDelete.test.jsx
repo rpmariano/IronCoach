@@ -42,15 +42,15 @@ describe('Admin — apagar uma imagem desconhecida', () => {
   const abrir = async () => {
     useAppStore.mockReturnValue({ profile: { id: 'admin-1', is_admin: true } });
     render(<Admin />);
-    fireEvent.click(await screen.findByText('Imagens Desconhecidas'));
-    fireEvent.click(await screen.findByText(/Consultar Imagem/));
+    fireEvent.click(await screen.findByText('Imagens desconhecidas'));
+    fireEvent.click(await screen.findByText(/Ver a imagem e os detalhes/));
     fireEvent.click(await screen.findByTestId('unknown-log-delete'));
   };
 
   it('apaga a imagem do storage e depois a linha', async () => {
     await abrir();
     await waitFor(() => expect(calls).toEqual([['remove', ['u1/abc.jpg']], ['delete', 'unknown_app_image_logs', 'l1']]));
-    await waitFor(() => expect(screen.queryByText(/Consultar Imagem/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Ver a imagem e os detalhes/)).toBeNull());
   });
 
   it('se a imagem não sai, a linha fica', async () => {

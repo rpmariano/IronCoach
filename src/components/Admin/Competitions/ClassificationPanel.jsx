@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Link2, FlaskConical, AlertTriangle, Check, Bell } from 'lucide-react';
+import { RefreshCw, Link2, FlaskConical, AlertTriangle, Bell } from 'lucide-react';
 import PremiumModal from '../../shared/PremiumModal';
-import Button from '../../shared/Button';
 import {
   listRounds, listTeams, listSyncState, listRoundPublication, listAliases, linkAlias,
   listSyncAlerts, markRoundPublished, updateEditionLinks, setEditionSyncMode, setEditionNotifications,
   runCupSync, runCupEnsaio, ensaioLinks, editionTodayISO,
 } from '../../../utils/cupAdmin';
 import { CUP_ADAPTER_URLS, cupResultsUrlError } from '@formulas/cupResults.ts';
+import '../../../styles/v2-folhas.css';
+import '../../../styles/v2-admin.css';
 
 /* O sub-separador "Classificação" da edição (specs/trofeu.md §6.4 e §7,
    Fase 4). 2026-09-27.
@@ -37,10 +38,13 @@ import { CUP_ADAPTER_URLS, cupResultsUrlError } from '@formulas/cupResults.ts';
    da geral), e o ensaio devolve só agregados. Numa edição encerrada, tudo
    fica só de consulta. */
 
-const inputCls = 'w-full bg-[var(--bg-app)] border border-[var(--border-glass-strong)] rounded-xl py-2 px-3 text-xs text-[var(--text-2)] outline-none disabled:opacity-60';
-const cardCls = 'card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)] space-y-2.5';
-const titleCls = 'text-xs font-bold text-[var(--text-1)] m-0';
-const noteCls = 'text-[11px] text-[var(--text-3)] m-0';
+const inputCls = 'v2-adm-input';
+const cardCls = 'v2-adm-sec';
+const titleCls = 'v2-adm-h';
+const noteCls = 'v2-adm-small';
+// Sem valor para mostrar: texto, nunca um travessão (regra do v2).
+const SEM = 'sem valor';
+const SPIN = <span className="v2-adm-spin is-current" aria-hidden="true" />;
 
 const SYNC_MODE_OPTIONS = [
   { value: 'desligado', label: 'Desligada', hint: 'O job não lê nada desta edição.' },
@@ -151,7 +155,7 @@ function ResumoVolta({ data }) {
   }
   const jornadas = Array.isArray(data.jornadas) ? data.jornadas : [];
   return (
-    <div className="space-y-1" role="status" data-testid="cup-sync-resumo">
+    <div className="v2-adm-stack is-tight" role="status" data-testid="cup-sync-resumo">
       {jornadas.map((j, i) => (
         <p key={j.round_id || j.url || i} className={noteCls}>
           {[j.jornada || (j.round_no != null ? `J${j.round_no}` : null) || `Página ${i + 1}`,
@@ -179,56 +183,55 @@ function RelatorioEnsaio({ data }) {
   if (!data) return null;
   const jornadas = Array.isArray(data.jornadas) ? data.jornadas : [];
   const cruz = Array.isArray(data.cruzamento) ? data.cruzamento : [];
-  const pct = (a, b) => (numero(b) ? `${Math.round((numero(a) / numero(b)) * 100)}%` : '—');
-  const sim = (v) => (v === true ? 'sim' : v === false ? 'não' : '—');
-  const th = 'text-left font-semibold text-[var(--text-3)] pr-2 py-1';
-  const td = 'pr-2 py-1 align-top text-[var(--text-2)]';
+  const pct = (a, b) => (numero(b) ? `${Math.round((numero(a) / numero(b)) * 100)}%` : SEM);
+  const sim = (v) => (v === true ? 'sim' : v === false ? 'não' : SEM);
+  const n = 'v2-num';
   return (
-    <div className="space-y-3 overflow-x-auto" data-testid="cup-ensaio-relatorio">
+    <div className="v2-adm-scroll" data-testid="cup-ensaio-relatorio">
       {/* Só o aviso de que chegou é anunciado; as tabelas lêem-se ao navegar. */}
       <p role="status" className="sr-only">Relatório do ensaio pronto.</p>
-      <table className="w-full text-[11px]">
-        <caption className="text-left text-[11px] font-bold text-[var(--text-1)] pb-1">Por página</caption>
-        <thead><tr><th className={th}>Prova</th><th className={th}>Estado</th><th className={th}>Data</th><th className={th}>k</th><th className={th}>Tabelas</th><th className={th}>Linhas</th><th className={th}>Falhas</th></tr></thead>
+      <table className="v2-adm-table">
+        <caption>Por página</caption>
+        <thead><tr><th>Prova</th><th>Estado</th><th>Data</th><th>k</th><th>Tabelas</th><th>Linhas</th><th>Falhas</th></tr></thead>
         <tbody>
           {jornadas.map((j, i) => (
             <tr key={j.url || i}>
-              <td className={td}>{String(j.url || '').replace(/^https?:\/\/(www\.)?/, '') || `Página ${i + 1}`}</td>
-              <td className={td}>{codeLabel(j.estado || '—')}</td>
-              <td className={td}>{diaDe(j.data) || '—'}</td>
-              <td className={td}>{j.k ?? '—'}</td>
-              <td className={td}>{Array.isArray(j.tabelas) ? j.tabelas.length : (j.tabelas ?? '—')}</td>
-              <td className={td}>{j.linhas ?? '—'}</td>
-              <td className={td}>{[...(j.falhas || []), ...(j.avisos || [])].map(codeLabel).join(', ') || '—'}</td>
+              <td>{String(j.url || '').replace(/^https?:\/\/(www\.)?/, '') || `Página ${i + 1}`}</td>
+              <td>{j.estado ? codeLabel(j.estado) : SEM}</td>
+              <td className={n}>{diaDe(j.data) || SEM}</td>
+              <td className={n}>{j.k ?? SEM}</td>
+              <td className={n}>{Array.isArray(j.tabelas) ? j.tabelas.length : (j.tabelas ?? SEM)}</td>
+              <td className={n}>{j.linhas ?? SEM}</td>
+              <td>{[...(j.falhas || []), ...(j.avisos || [])].map(codeLabel).join(', ') || SEM}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {data.geral && (
-        <table className="w-full text-[11px]">
-          <caption className="text-left text-[11px] font-bold text-[var(--text-1)] pb-1">Geral</caption>
+        <table className="v2-adm-table">
+          <caption>Geral</caption>
           <tbody>
-            <tr><th className={th}>Estado</th><td className={td}>{codeLabel(data.geral.estado || '—')}{(data.geral.falhas || []).length ? ` (${data.geral.falhas.map(codeLabel).join(', ')})` : ''}</td></tr>
-            <tr><th className={th}>Tabelas · linhas</th><td className={td}>{data.geral.tabelas ?? '—'} · {data.geral.linhas ?? '—'}</td></tr>
-            <tr><th className={th}>Colunas P</th><td className={td}>{data.geral.colunas_p ?? '—'}</td></tr>
-            <tr><th className={th}>Total = soma</th><td className={td}>{data.geral.total_igual_soma ?? '—'} de {data.geral.linhas ?? '—'}</td></tr>
-            <tr><th className={th}>Ranking certo</th><td className={td}>{data.geral.ranking_ok ?? '—'} de {data.geral.tabelas ?? '—'} tabelas</td></tr>
-            <tr><th className={th}>Equipas por ligar</th><td className={td}>{data.geral.equipas_por_ligar ?? '—'}</td></tr>
+            <tr><th scope="row">Estado</th><td>{data.geral.estado ? codeLabel(data.geral.estado) : SEM}{(data.geral.falhas || []).length ? ` (${data.geral.falhas.map(codeLabel).join(', ')})` : ''}</td></tr>
+            <tr><th scope="row">Tabelas · linhas</th><td className={n}>{data.geral.tabelas ?? SEM} · {data.geral.linhas ?? SEM}</td></tr>
+            <tr><th scope="row">Colunas P</th><td className={n}>{data.geral.colunas_p ?? SEM}</td></tr>
+            <tr><th scope="row">Total = soma</th><td className={n}>{data.geral.total_igual_soma ?? SEM} de {data.geral.linhas ?? SEM}</td></tr>
+            <tr><th scope="row">Ranking certo</th><td className={n}>{data.geral.ranking_ok ?? SEM} de {data.geral.tabelas ?? SEM} tabelas</td></tr>
+            <tr><th scope="row">Equipas por ligar</th><td className={n}>{data.geral.equipas_por_ligar ?? SEM}</td></tr>
           </tbody>
         </table>
       )}
       {cruz.length > 0 && (
-        <table className="w-full text-[11px]">
-          <caption className="text-left text-[11px] font-bold text-[var(--text-1)] pb-1">Cruzamento (pontos da geral × página da prova)</caption>
-          <thead><tr><th className={th}>k</th><th className={th}>Escalões que batem (só com pontos / todos)</th><th className={th}>Base</th><th className={th}>Os de fora ocupam lugar</th><th className={th}>Chave da geral</th><th className={th}>Coletiva (elegíveis)</th></tr></thead>
+        <table className="v2-adm-table">
+          <caption>Cruzamento (pontos da geral × página da prova)</caption>
+          <thead><tr><th>k</th><th>Escalões que batem (só com pontos / todos)</th><th>Base</th><th>Os de fora ocupam lugar</th><th>Chave da geral</th><th>Coletiva (elegíveis)</th></tr></thead>
           <tbody>
             {cruz.map((c, i) => (
               <tr key={c.k ?? i}>
-                <td className={td}>{c.k ?? '—'}</td>
-                <td className={td}>{c.escaloes_que_batem_so_com_pontos ?? '—'} / {c.escaloes_que_batem_todos ?? '—'}{c.escaloes != null ? ` de ${c.escaloes}` : ''}</td>
-                <td className={td}>{c.base_provavel || '—'}</td>
-                <td className={td}>{sim(c.fora_ocupam_lugar)}</td>
-                <td className={td} data-testid="cup-ensaio-chave-geral">
+                <td className={n}>{c.k ?? SEM}</td>
+                <td className={n}>{c.escaloes_que_batem_so_com_pontos ?? SEM} / {c.escaloes_que_batem_todos ?? SEM}{c.escaloes != null ? ` de ${c.escaloes}` : ''}</td>
+                <td>{c.base_provavel || SEM}</td>
+                <td>{sim(c.fora_ocupam_lugar)}</td>
+                <td data-testid="cup-ensaio-chave-geral">
                   {pct(c.chave_da_geral?.com_par_unico_na_pagina, c.chave_da_geral?.linhas_com_pontos)}
                   {c.chave_da_geral?.ligam_exata != null && (
                     <>
@@ -237,7 +240,7 @@ function RelatorioEnsaio({ data }) {
                     </>
                   )}
                 </td>
-                <td className={td}>{c.coletiva?.equipas_elegiveis ?? '—'}</td>
+                <td className={n}>{c.coletiva?.equipas_elegiveis ?? SEM}</td>
               </tr>
             ))}
           </tbody>
@@ -421,9 +424,9 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
   };
 
   if (loading && !rounds.length && !loadError) {
-    return <p className="text-xs text-[var(--text-3)] text-center py-8" role="status">A carregar a classificação...</p>;
+    return <p className="v2-adm-loading" role="status"><span className="v2-adm-spin" aria-hidden="true" /> A carregar a classificação…</p>;
   }
-  if (loadError) return <p role="alert" className="text-xs text-[var(--danger)] text-center py-8">{loadError}</p>;
+  if (loadError) return <p role="alert" className="v2-adm-err v2-adm-center">{loadError}</p>;
 
   const today = editionTodayISO(edition.time_zone);
   const stateOf = (roundId) => stateRows.find((r) => r.target === `jornada:${roundId}` || r.round_id === roundId) || null;
@@ -437,12 +440,12 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
   const clubes = teams;
 
   return (
-    <div className="space-y-3 fade-in" data-testid="cup-classification-panel" aria-busy={loading || undefined}>
+    <div className="v2-adm-stack" data-testid="cup-classification-panel" aria-busy={loading || undefined}>
       {/* 1. O link da geral */}
       <section className={cardCls} aria-labelledby="cup-class-link-titulo">
         <h3 id="cup-class-link-titulo" className={titleCls}>Link da classificação geral</h3>
         <p className={noteCls}>É a página que o job lê para a geral (sem dorsal): cola o link da época, tal como está no site.</p>
-        <div className="flex gap-2">
+        <div className="v2-adm-inline">
           <input
             aria-label="Link da classificação geral"
             data-testid="cup-standings-url"
@@ -456,29 +459,29 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             aria-describedby={urlError ? 'cup-standings-url-erro' : undefined}
           />
           {!readOnly && (
-            <Button variant="module" moduleColor="var(--grad-race)" size="sm" onClick={saveUrl} disabled={savingUrl} data-testid="cup-standings-url-guardar">
+            <button type="button" className="v2-adm-btn is-primary" onClick={saveUrl} disabled={savingUrl} data-testid="cup-standings-url-guardar">
               {savingUrl ? 'A guardar…' : 'Guardar'}
-            </Button>
+            </button>
           )}
         </div>
-        {urlError && <p id="cup-standings-url-erro" role="alert" className="text-[11px] text-[var(--danger)] m-0">{urlError}</p>}
-        {urlSaved && <p role="status" className="text-[11px] text-[var(--ok-soft)] m-0">Link guardado.</p>}
+        {urlError && <p id="cup-standings-url-erro" role="alert" className="v2-adm-err">{urlError}</p>}
+        {urlSaved && <p role="status" className="v2-adm-okmsg">Link guardado.</p>}
       </section>
 
       {/* 2. O modo */}
       <section className={cardCls} aria-labelledby="cup-class-modo-titulo">
         <h3 id="cup-class-modo-titulo" className={titleCls}>Leitura automática</h3>
         {m2Missing && (
-          <p className="text-[11px] text-[var(--warn)] m-0 flex items-center gap-1" id="cup-sync-m2" data-testid="cup-sync-m2">
-            <AlertTriangle size={12} aria-hidden="true" /> Precisa da migração M2 (por aplicar).
+          <p className="v2-adm-warnmsg" id="cup-sync-m2" data-testid="cup-sync-m2">
+            <AlertTriangle size={14} aria-hidden="true" />Precisa da migração M2 (por aplicar).
           </p>
         )}
         {semAdaptador && !m2Missing && (
           <p className={noteCls}>Esta edição não tem um adaptador de resultados: a leitura automática não faz nada.</p>
         )}
-        <div role="radiogroup" aria-label="Modo da leitura automática" aria-describedby={m2Missing ? 'cup-sync-m2' : undefined} className="space-y-1.5">
+        <div role="radiogroup" aria-label="Modo da leitura automática" aria-describedby={m2Missing ? 'cup-sync-m2' : undefined} className="v2-adm-choices">
           {SYNC_MODE_OPTIONS.map((o) => (
-            <label key={o.value} htmlFor={`cup-sync-${o.value}`} className="flex items-start gap-2 min-h-[44px] cursor-pointer">
+            <label key={o.value} htmlFor={`cup-sync-${o.value}`} className="v2-adm-choice">
               <input
                 id={`cup-sync-${o.value}`}
                 data-testid={`cup-sync-${o.value}`}
@@ -488,30 +491,33 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
                 checked={mode === o.value}
                 onChange={() => setMode(o.value)}
                 disabled={readOnly || m2Missing}
-                style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--race)' }}
               />
               <span>
-                <span className="block text-xs font-semibold text-[var(--text-1)]">{o.label}{o.value === savedMode ? ' (atual)' : ''}</span>
-                <span className="block text-[11px] text-[var(--text-3)]">{o.hint}</span>
+                <span className="v2-adm-t">{o.label}{o.value === savedMode ? ' (atual)' : ''}</span>
+                <span className="v2-adm-m">{o.hint}</span>
               </span>
             </label>
           ))}
         </div>
         {!readOnly && !m2Missing && mode !== savedMode && (
-          <Button variant="module" moduleColor="var(--grad-race)" size="sm" onClick={guardarModo} disabled={savingMode} data-testid="cup-sync-guardar">
-            {savingMode ? 'A gravar…' : `Guardar: ${SYNC_MODE_OPTIONS.find((o) => o.value === mode)?.label}`}
-          </Button>
+          <div>
+            <button type="button" className="v2-adm-btn is-primary" onClick={guardarModo} disabled={savingMode} data-testid="cup-sync-guardar">
+              {savingMode ? 'A gravar…' : `Guardar: ${SYNC_MODE_OPTIONS.find((o) => o.value === mode)?.label}`}
+            </button>
+          </div>
         )}
-        {modeError && <p role="alert" className="text-[11px] text-[var(--danger)] m-0">{modeError}</p>}
+        {modeError && <p role="alert" className="v2-adm-err">{modeError}</p>}
 
         {/* 3. Ler agora */}
         {podeLer && (
-          <div className="pt-1 space-y-1.5">
-            <Button variant="light" size="sm" onClick={lerAgora} disabled={running} data-testid="cup-sync-ler-agora"
-              icon={running ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <RefreshCw size={14} />}>
-              {running ? 'A ler…' : 'Ler agora'}
-            </Button>
-            {runError && <p role="alert" className="text-[11px] text-[var(--danger)] m-0">{runError}</p>}
+          <div className="v2-adm-stack is-tight v2-adm-sep">
+            <div>
+              <button type="button" className="v2-adm-btn" onClick={lerAgora} disabled={running} data-testid="cup-sync-ler-agora">
+                {running ? SPIN : <RefreshCw size={16} aria-hidden="true" />}
+                {running ? 'A ler…' : 'Ler agora'}
+              </button>
+            </div>
+            {runError && <p role="alert" className="v2-adm-err">{runError}</p>}
             <ResumoVolta data={runResult} />
           </div>
         )}
@@ -527,7 +533,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
           notificações. Precisa da M3
           aplicada e do tick novo em produção.
         </p>
-        <label htmlFor={`cup-avisos-${edition.id}`} className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+        <label htmlFor={`cup-avisos-${edition.id}`} className="v2-adm-choice">
           <input
             id={`cup-avisos-${edition.id}`}
             data-testid="cup-avisos-toggle"
@@ -538,32 +544,33 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             disabled={readOnly || savingAvisos}
             aria-describedby="cup-avisos-nota"
             aria-busy={savingAvisos || undefined}
-            style={{ width: 18, height: 18, accentColor: 'var(--race)' }}
           />
-          <span className="text-xs font-semibold text-[var(--text-1)]">
+          <span className="v2-adm-t">
             Enviar os avisos desta edição{savingAvisos ? ' (a gravar…)' : ''}
           </span>
         </label>
-        {avisosError && <p role="alert" className="text-[11px] text-[var(--danger)] m-0">{avisosError}</p>}
+        {avisosError && <p role="alert" className="v2-adm-err">{avisosError}</p>}
       </section>
 
       {/* 4. Estado por jornada */}
       <section className={cardCls} aria-labelledby="cup-class-estado-titulo">
         <h3 id="cup-class-estado-titulo" className={titleCls}>Estado por jornada</h3>
         {rounds.length === 0 && <p className={noteCls}>Sem jornadas ainda.</p>}
-        <ul className="space-y-1.5 m-0 p-0 list-none">
+        <ul className="v2-adm-rows">
           {rounds.map((r) => {
             const pub = publication[r.id] || null;
             const day = typeof r.date === 'string' ? r.date.slice(0, 10) : null;
             const passou = !!day && day < today && r.date_status !== 'cancelada';
             return (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2" data-testid={`cup-class-jornada-${r.id}`}>
-                <span className="text-[11px] text-[var(--text-2)] min-w-0">{roundStateLine(r, stateOf(r.id), pub)}</span>
+              <li key={r.id} data-testid={`cup-class-jornada-${r.id}`}>
+                <span className="v2-adm-p is-ink">{roundStateLine(r, stateOf(r.id), pub)}</span>
                 {!readOnly && passou && !pub?.results_ready_at && (
-                  <Button variant="light" size="sm" onClick={() => publicar(r.id)} disabled={publishing === r.id} data-testid={`cup-class-publicada-${r.id}`}
-                    aria-label={`Classificação publicada: jornada ${r.round_no ?? ''}`}>
-                    {publishing === r.id ? 'A marcar…' : 'Classificação publicada'}
-                  </Button>
+                  <div>
+                    <button type="button" className="v2-adm-btn" onClick={() => publicar(r.id)} disabled={publishing === r.id} data-testid={`cup-class-publicada-${r.id}`}
+                      aria-label={`Marcar a classificação como publicada: jornada ${r.round_no ?? ''}`}>
+                      {publishing === r.id ? 'A marcar…' : 'Marcar a classificação como publicada'}
+                    </button>
+                  </div>
                 )}
               </li>
             );
@@ -576,7 +583,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
               (geralState.last_codes || []).length ? geralState.last_codes.map(codeLabel).join(', ') : null].filter(Boolean).join(' · ')}
           </p>
         )}
-        {publishError && <p role="alert" className="text-[11px] text-[var(--danger)] m-0">{publishError}</p>}
+        {publishError && <p role="alert" className="v2-adm-err">{publishError}</p>}
         {/* 6. Dorsais repetidos */}
         {repetidos != null && (
           <p className={noteCls} data-testid="cup-class-repetidos">Dorsais repetidos entre inscrições (não ligados): {repetidos}</p>
@@ -589,11 +596,11 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
         {porLigar.length === 0 ? (
           <p className={noteCls}>Nenhum por ligar.</p>
         ) : (
-          <ul className="space-y-2 m-0 p-0 list-none">
+          <ul className="v2-adm-rows">
             {porLigar.map((a) => (
-              <li key={a.id} className="space-y-1" data-testid={`cup-alias-${a.id}`}>
-                <p className="text-[11px] font-semibold text-[var(--text-1)] m-0">{a.alias_norm}</p>
-                <div className="flex gap-2">
+              <li key={a.id} data-testid={`cup-alias-${a.id}`}>
+                <p className="v2-adm-t">{a.alias_norm}</p>
+                <div className="v2-adm-inline">
                   <select
                     aria-label={`Clube para "${a.alias_norm}"`}
                     className={inputCls}
@@ -605,17 +612,17 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
                     {clubes.map((t) => <option key={t.id} value={t.id}>{t.short_name ? `${t.short_name} · ${t.name}` : t.name}</option>)}
                   </select>
                   {!readOnly && (
-                    <Button variant="light" size="sm" onClick={() => ligar(a)} disabled={!aliasChoice[a.id] || linking === a.id} data-testid={`cup-alias-ligar-${a.id}`}
-                      icon={<Link2 size={14} />}>
+                    <button type="button" className="v2-adm-btn" onClick={() => ligar(a)} disabled={!aliasChoice[a.id] || linking === a.id} data-testid={`cup-alias-ligar-${a.id}`}>
+                      <Link2 size={16} aria-hidden="true" />
                       {linking === a.id ? 'A ligar…' : 'Ligar'}
-                    </Button>
+                    </button>
                   )}
                 </div>
               </li>
             ))}
           </ul>
         )}
-        {linkError && <p role="alert" className="text-[11px] text-[var(--danger)] m-0">{linkError}</p>}
+        {linkError && <p role="alert" className="v2-adm-err">{linkError}</p>}
       </section>
 
       {/* 7. Alertas */}
@@ -624,14 +631,13 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
         {alerts.length === 0 ? (
           <p className={noteCls}>Sem alertas.</p>
         ) : (
-          <ul className="space-y-1 m-0 p-0 list-none">
+          <ul className="v2-adm-rows">
             {alerts.map((a) => {
               const r = a.meta?.round_id ? rounds.find((x) => x.id === a.meta.round_id) : null;
               const codes = Array.isArray(a.meta?.codigos) ? a.meta.codigos.map(codeLabel).join(', ') : null;
               return (
-                <li key={a.id} className="text-[11px] text-[var(--text-2)]" data-testid="cup-class-alerta">
-                  {a.level === 'error' ? <AlertTriangle size={11} className="inline mr-1 text-[var(--warn)]" aria-hidden="true" /> : <Check size={11} className="inline mr-1" aria-hidden="true" />}
-                  {[diaHora(a.created_at), codeLabel(a.message), r ? `J${r.round_no}` : (a.meta?.alvo || null), codes].filter(Boolean).join(' · ')}
+                <li key={a.id} data-testid="cup-class-alerta">
+                  <span className={`v2-adm-tag ${a.level === 'error' ? 'is-warn' : 'is-ok'}`}>{[diaHora(a.created_at), codeLabel(a.message), r ? `J${r.round_no}` : (a.meta?.alvo || null), codes].filter(Boolean).join(' · ')}</span>
                 </li>
               );
             })}
@@ -648,18 +654,18 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             totais oficiais, a base dos pontos e se os atletas de fora ocupam lugar. Não grava nada que os atletas vejam
             (só um registo agregado, para ti) e por isso corre mesmo sem a migração M2.
           </p>
-          <label htmlFor="cup-ensaio-jornadas" className="text-[11px] font-semibold text-[var(--text-3)] block">Links das provas (um por linha)</label>
+          <label htmlFor="cup-ensaio-jornadas" className="v2-adm-label">Links das provas (um por linha)</label>
           <textarea
             id="cup-ensaio-jornadas"
             data-testid="cup-ensaio-jornadas"
-            className={`${inputCls} min-h-[96px]`}
+            className={inputCls}
             value={ensaioJornadas}
             onChange={(e) => { setEnsaioJornadas(e.target.value); setEnsaioError(null); }}
             placeholder={exemploJornada ? `Ex.: ${exemploJornada}` : 'https://…'}
             aria-invalid={ensaioError ? true : undefined}
             aria-describedby={ensaioError ? 'cup-ensaio-erro' : undefined}
           />
-          <label htmlFor="cup-ensaio-geral" className="text-[11px] font-semibold text-[var(--text-3)] block">Link da geral</label>
+          <label htmlFor="cup-ensaio-geral" className="v2-adm-label">Link da geral</label>
           <input
             id="cup-ensaio-geral"
             data-testid="cup-ensaio-geral"
@@ -668,11 +674,13 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             onChange={(e) => { setEnsaioGeral(e.target.value); setEnsaioError(null); }}
             placeholder={exemploGeral ? `Ex.: ${exemploGeral}` : 'https://…'}
           />
-          {ensaioError && <p id="cup-ensaio-erro" role="alert" className="text-[11px] text-[var(--danger)] m-0">{ensaioError}</p>}
-          <Button variant="light" size="sm" onClick={correrEnsaio} disabled={ensaioRunning} data-testid="cup-ensaio-correr"
-            icon={ensaioRunning ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <FlaskConical size={14} />}>
-            {ensaioRunning ? 'A ler as páginas…' : 'Correr o ensaio'}
-          </Button>
+          {ensaioError && <p id="cup-ensaio-erro" role="alert" className="v2-adm-err">{ensaioError}</p>}
+          <div>
+            <button type="button" className="v2-adm-btn is-primary" onClick={correrEnsaio} disabled={ensaioRunning} data-testid="cup-ensaio-correr">
+              {ensaioRunning ? SPIN : <FlaskConical size={16} aria-hidden="true" />}
+              {ensaioRunning ? 'A ler as páginas…' : 'Correr o ensaio'}
+            </button>
+          </div>
           <RelatorioEnsaio data={ensaioResult} />
         </section>
       )}
@@ -688,15 +696,15 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
           variant="dialog"
           maxWidth="max-w-sm"
         >
-          <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]" data-testid="cup-avisos-ligar-dialog">
-            <p className="text-xs leading-relaxed">
+          <div className="v2-fol" data-testid="cup-avisos-ligar-dialog">
+            <p className="v2-fol-p">
               Os inscritos com avisos ligados começam a recebê-los a partir da próxima hora. Só depois de a M3 estar aplicada.
             </p>
-            <div className="flex gap-2 pt-1">
-              <Button variant="light" className="flex-1" onClick={() => setConfirmAvisos(false)} disabled={savingAvisos}>Cancelar</Button>
-              <Button variant="module" moduleColor="var(--grad-race)" className="flex-1" onClick={() => gravarAvisos(true)} disabled={savingAvisos} data-testid="cup-avisos-ligar-confirmar">
-                {savingAvisos ? 'A gravar…' : 'Ligar'}
-              </Button>
+            <div className="v2-adm-actions is-fill">
+              <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmAvisos(false)} disabled={savingAvisos}>Cancelar</button>
+              <button type="button" className="v2-fol-btn" onClick={() => gravarAvisos(true)} disabled={savingAvisos} data-testid="cup-avisos-ligar-confirmar">
+                {savingAvisos ? 'A gravar…' : 'Ligar os avisos'}
+              </button>
             </div>
           </div>
         </PremiumModal>
@@ -713,20 +721,20 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
           variant="dialog"
           maxWidth="max-w-sm"
         >
-          <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]" data-testid="cup-sync-publicar-dialog">
-            <p className="text-xs leading-relaxed">
+          <div className="v2-fol" data-testid="cup-sync-publicar-dialog">
+            <p className="v2-fol-p">
               Publicar grava a linha de cada inscrito com dorsal e mostra-lha. Só com a autorização da DPAF e depois
               de o ensaio da 33.ª bater certo.
             </p>
-            <p className="text-xs leading-relaxed" data-testid="cup-sync-publicar-releitura">
+            <p className="v2-fol-p" data-testid="cup-sync-publicar-releitura">
               As jornadas já lidas em Observar voltam a ser lidas nas próximas voltas: se a página não mudou, publicam-se
               logo; se mudou, quando estiver pronta (igual em duas leituras com 6 h).
             </p>
-            <div className="flex gap-2 pt-1">
-              <Button variant="light" className="flex-1" onClick={() => setConfirmPublicar(false)} disabled={savingMode}>Cancelar</Button>
-              <Button variant="module" moduleColor="var(--grad-race)" className="flex-1" onClick={gravarModo} disabled={savingMode} data-testid="cup-sync-publicar-confirmar">
-                {savingMode ? 'A gravar…' : 'Publicar'}
-              </Button>
+            <div className="v2-adm-actions is-fill">
+              <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmPublicar(false)} disabled={savingMode}>Cancelar</button>
+              <button type="button" className="v2-fol-btn" onClick={gravarModo} disabled={savingMode} data-testid="cup-sync-publicar-confirmar">
+                {savingMode ? 'A gravar…' : 'Passar a Publicar'}
+              </button>
             </div>
           </div>
         </PremiumModal>

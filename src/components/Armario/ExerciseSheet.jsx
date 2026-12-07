@@ -4,11 +4,16 @@ import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { MAX_MACHINE_SETTINGS, MUSCLE_GROUPS, deleteExercise, exerciseSubline, saveExercise } from '../../utils/exerciseLocker';
 import { FieldInput } from '../shared/registration/Field';
+import Chip from '../shared/Chip';
+import '../../styles/v2-folhas.css';
+import '../../styles/v2-armario.css';
 
 /* Um exercício do Armário (decisões 10 e 14 de specs/plano-registo-plano-coach.md):
    ajustar o nome, o grupo muscular e a afinação da máquina ("banco furo 3,
    pino 6"), ou juntar um à mão. Os números da última vez e o recorde vêm
-   dos registos — não se editam aqui. */
+   dos registos — não se editam aqui.
+   Design v2 (lote 3, 2026-12-07): o tipo e o grupo em Chip, os botões das folhas, a confirmação
+   de tirar sem caixa (um filete); o resto em v2-armario.css. */
 export default function ExerciseSheet({ exercise = null, onClose }) {
   const { profile, session, loadExerciseLocker } = useAppStore();
   const { showToast } = useToast();
@@ -19,9 +24,6 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  // O poço dos campos (.data-form): inline ganha ao CSS, por isso aqui os mesmos tokens.
-  const field = { border: '1px solid var(--border-well)', background: 'var(--surface-well)', color: 'var(--text-1)' };
 
   const run = async (fn, done) => {
     setBusy(true);
@@ -51,70 +53,57 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
 
   return (
     <PremiumModal isOpen onClose={onClose} title={exercise ? exercise.name : 'Novo exercício'} subtitle={sub || 'O que fazes, e como afinas a máquina'} theme="gym" variant="bottom-sheet" maxWidth="max-w-md">
-      <div className="px-5 py-4 space-y-3" data-testid="exercise-sheet">
-        <label className="block" htmlFor="exercise-name">
-          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Nome</span>
-          <FieldInput id="exercise-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
-            className="font-bold" style={field} />
+      <div className="v2-arm-form" data-testid="exercise-sheet">
+        <label className="v2-arm-field" htmlFor="exercise-name">
+          <span className="v2-arm-lbl">Nome</span>
+          <FieldInput id="exercise-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="v2-arm-in" />
         </label>
 
         <div>
-          <span id="exercise-type" className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Tipo</span>
+          <span id="exercise-type" className="v2-arm-lbl">Tipo</span>
           <div role="group" aria-labelledby="exercise-type" className="flex gap-1.5">
             {[['forca', 'Força'], ['cardio', 'Cardio']].map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={blockType === k} onClick={() => setBlockType(k)}
-                className="min-h-[44px] px-4 rounded-full text-[12.5px] font-bold"
-                style={blockType === k
-                  ? { background: 'color-mix(in srgb, var(--mod-ginasio-to) 18%, transparent)', border: '1px solid var(--mod-ginasio-to)', color: 'var(--text-1)' }
-                  : { background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.16)', color: 'var(--text-2)' }}>
+              <Chip key={k} type="button" variant="gym" active={blockType === k} aria-pressed={blockType === k} onClick={() => setBlockType(k)} className="text-[13.5px]">
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
 
         <div>
-          <span id="exercise-group" className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Grupo muscular</span>
+          <span id="exercise-group" className="v2-arm-lbl">Grupo muscular</span>
           <div role="group" aria-labelledby="exercise-group" className="flex flex-wrap gap-1.5">
             {MUSCLE_GROUPS.map((g) => (
-              <button key={g} type="button" aria-pressed={category === g} onClick={() => setCategory(g)}
-                className="min-h-[44px] px-3 rounded-full text-[12px] font-bold"
-                style={category === g
-                  ? { background: 'color-mix(in srgb, var(--mod-ginasio-to) 18%, transparent)', border: '1px solid var(--mod-ginasio-to)', color: 'var(--text-1)' }
-                  : { background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.16)', color: 'var(--text-2)' }}>
+              <Chip key={g} type="button" variant="gym" active={category === g} aria-pressed={category === g} onClick={() => setCategory(g)} className="text-[13.5px] px-3">
                 {g}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
 
-        <label className="block" htmlFor="exercise-settings">
-          <span className="block text-[11px] mb-1.5" style={{ color: 'var(--text-3)' }}>Afinação da máquina (opcional), ex.: banco furo 3, pino 6</span>
-          <FieldInput id="exercise-settings" value={settings} maxLength={MAX_MACHINE_SETTINGS} onChange={(e) => setSettings(e.target.value)}
-             style={field} />
+        <label className="v2-arm-field" htmlFor="exercise-settings">
+          <span className="v2-arm-lbl">Afinação da máquina (opcional), ex.: banco furo 3, pino 6</span>
+          <FieldInput id="exercise-settings" value={settings} maxLength={MAX_MACHINE_SETTINGS} onChange={(e) => setSettings(e.target.value)} className="v2-arm-in" />
         </label>
-        <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>Aparece da próxima vez que registares este exercício.</p>
+        <p className="v2-arm-note">Aparece da próxima vez que registares este exercício.</p>
 
-        {error && <p role="alert" className="text-[12.5px] font-medium" style={{ color: 'var(--danger)' }}>{error}</p>}
+        {error && <p role="alert" className="v2-arm-err">{error}</p>}
 
-        <div className="flex flex-col gap-2 pt-1">
-          <button type="button" onClick={save} disabled={busy}
-            className="min-h-[48px] rounded-xl text-[14px] font-extrabold disabled:opacity-60"
-            style={{ background: 'var(--mod-ginasio-to)', color: 'var(--bg-app)' }}>
+        <div className="v2-fol-actions">
+          <button type="button" onClick={save} disabled={busy} className="v2-fol-btn">
             {exercise ? 'Guardar' : 'Juntar ao Armário'}
           </button>
           {exercise && !confirmDelete && (
-            <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy}
-              className="min-h-[44px] rounded-xl text-[13px] font-semibold" style={{ color: 'var(--danger)' }}>
+            <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy} className="v2-fol-btn is-danger-quiet">
               Tirar do Armário
             </button>
           )}
           {exercise && confirmDelete && (
-            <div role="alertdialog" aria-label="Tirar o exercício do Armário" className="rounded-xl p-3 space-y-2" style={{ border: '1px solid var(--danger)' }}>
-              <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>Os treinos já registados ficam como estão; só sai da lista e da última carga.</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={remove} disabled={busy} className="flex-1 min-h-[44px] rounded-xl text-[13px] font-bold" style={{ background: 'var(--danger)', color: 'var(--danger-ink)' }}>Tirar</button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className="flex-1 min-h-[44px] rounded-xl text-[13px] font-semibold" style={{ border: '1px solid var(--border-glass-strong)', color: 'var(--text-2)' }}>Manter</button>
+            <div role="alertdialog" aria-label="Tirar o exercício do Armário" className="v2-arm-confirm">
+              <p>Os treinos já registados ficam como estão; só sai da lista e da última carga.</p>
+              <div className="v2-arm-confirm-acts">
+                <button type="button" onClick={remove} disabled={busy} className="v2-fol-btn is-danger">Tirar o exercício</button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="v2-fol-btn is-quiet">Manter</button>
               </div>
             </div>
           )}

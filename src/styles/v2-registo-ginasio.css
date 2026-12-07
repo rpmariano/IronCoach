@@ -1,0 +1,46 @@
+/* O registo de ginásio no Design v2 (GymRegistration). Só seletores .v2-rgym-: o resto do registo
+   (o print à cabeça, os passos em painel plano) vem de v2-registo.css (.v2-reg-*), e as peças de
+   v2-components.css (.v2-btn, .v2-act, .v2-link, .v2-num) e v2-partilhadas.css (.v2-sh-*).
+   Só tokens (v2.css). Raio 8, sem sombra, gradiente nem vidro; sem maiúsculas forçadas. */
+
+/* As etiquetas dos campos: em frase, na tinta secundária. */
+.v2-rgym-lbl { display: block; margin: 0 0 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
+.v2-rgym-lbl.is-sub { font-weight: 400; }
+.v2-rgym-hint { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-rgym-hint b { color: var(--v2-ink); font-weight: 600; }
+
+/* Dois campos lado a lado (a data e a hora, as métricas do relógio). */
+.v2-rgym-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+/* Força ou aula: duas escolhas lado a lado; a escolhida na tinta do ginásio. */
+.v2-rgym-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.v2-rgym-kind > button,
+.v2-rgym-effort > button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 44px; min-height: 44px; padding: 0 12px;
+  background: var(--surface-chip); color: var(--v2-ink2);
+  border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
+  font: 600 14.5px var(--v2-font); cursor: pointer;
+}
+.v2-rgym-kind > button:hover,
+.v2-rgym-effort > button:hover { background: var(--surface-glass-hover); color: var(--v2-ink); }
+.v2-rgym-kind > button[aria-pressed="true"] { background: var(--tint-gym-bg); border-color: var(--tint-gym-bd); color: var(--gym); }
+.v2-rgym-kind > button:focus-visible,
+.v2-rgym-effort > button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* O esforço: duas linhas de 5 (como no registo de corrida), os números em Barlow Condensed. */
+.v2-rgym-effort { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 8px; }
+.v2-rgym-effort > button { padding: 0; font: 700 18px/1 var(--v2-font-num); }
+.v2-rgym-effort > button[aria-pressed="true"] { background: var(--gym); border-color: var(--gym); color: var(--gym-ink); }
+
+/* As persianas «exercícios por terminar» e «séries do plano por confirmar». */
+.v2-rgym-sheet-t { margin: 4px 0 4px; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--v2-ink); }
+.v2-rgym-sheet-d { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
+.v2-rgym-acts { display: flex; flex-direction: column; gap: 8px; }
+.v2-rgym-acts .v2-btn, .v2-rgym-acts .v2-btn.is-quiet { margin-top: 0; }
+.v2-btn.v2-rgym-go { background: var(--gym); color: var(--gym-ink); }
+.v2-act.v2-rgym-back { align-self: center; padding: 0 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-rgym-kind > button, .v2-rgym-effort > button { transition: background-color .15s ease, color .15s ease; }
+}

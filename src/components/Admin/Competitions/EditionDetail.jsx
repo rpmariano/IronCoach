@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { Flag, Users, Lock, Megaphone, ExternalLink, EyeOff, ListOrdered } from 'lucide-react';
+import { Lock, Megaphone, ExternalLink, EyeOff } from 'lucide-react';
 import PremiumModal from '../../shared/PremiumModal';
-import Button from '../../shared/Button';
 import { setEditionStatus, closeEdition, closeEditionBlocker, editionTodayISO } from '../../../utils/cupAdmin';
 import { StatusBadge } from './index';
 import RoundsPanel from './RoundsPanel';
 import TeamsPanel from './TeamsPanel';
 import ClassificationPanel from './ClassificationPanel';
+import '../../../styles/v2-folhas.css';
+import '../../../styles/v2-admin.css';
 
 const SUB_TABS = [
-  { key: 'jornadas', label: 'Jornadas', icon: Flag },
-  { key: 'clubes', label: 'Clubes', icon: Users },
-  { key: 'classificacao', label: 'Classificação', icon: ListOrdered },
+  { key: 'jornadas', label: 'Jornadas' },
+  { key: 'clubes', label: 'Clubes' },
+  { key: 'classificacao', label: 'Classificação' },
 ];
+
+const SPIN = <span className="v2-adm-spin is-current" aria-hidden="true" />;
 
 /* Cabeçalho da edição (competição, edição, época, estado) + as ações de
    estado (§6.1: "Publicar edição", "Voltar a 'por anunciar'" e "Fechar
@@ -85,85 +88,88 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
     : `as ${roundLabel.toLowerCase()}s ainda não foram lidas`;
 
   return (
-    <div className="space-y-4">
-      <div className="card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)] space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-sm font-bold truncate">{competition?.name}</p>
-            <p className="text-[11px] text-[var(--text-3)]">{edition.edition_no}.ª edição · {edition.season_label}</p>
+    <div className="v2-adm-stack">
+      <section className="v2-adm-sec" aria-labelledby="cup-edition-h">
+        <div className="v2-adm-row">
+          <div className="v2-adm-grow">
+            <h2 id="cup-edition-h" className="v2-adm-h is-big">{competition?.name}</h2>
+            <p className="v2-adm-m">{edition.edition_no}.ª edição · {edition.season_label}</p>
           </div>
           <StatusBadge status={edition.status} />
         </div>
 
         {(edition.regulation_url || edition.standings_url || edition.entry_url) && (
-          <div className="flex flex-wrap gap-3 text-[11px]">
+          <div className="v2-adm-links">
             {edition.regulation_url && (
-              <a href={edition.regulation_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--run)]">
-                <ExternalLink size={11} /> Regulamento
+              <a href={edition.regulation_url} target="_blank" rel="noopener noreferrer" className="v2-adm-link is-ink">
+                <ExternalLink size={14} aria-hidden="true" /> Regulamento
               </a>
             )}
             {edition.standings_url && (
-              <a href={edition.standings_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--run)]">
-                <ExternalLink size={11} /> Classificação
+              <a href={edition.standings_url} target="_blank" rel="noopener noreferrer" className="v2-adm-link is-ink">
+                <ExternalLink size={14} aria-hidden="true" /> Classificação
               </a>
             )}
             {edition.entry_url && (
-              <a href={edition.entry_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--run)]">
-                <ExternalLink size={11} /> Inscrições
+              <a href={edition.entry_url} target="_blank" rel="noopener noreferrer" className="v2-adm-link is-ink">
+                <ExternalLink size={14} aria-hidden="true" /> Inscrições
               </a>
             )}
           </div>
         )}
 
         {edition.status === 'por_anunciar' && (
-          <div className="space-y-1.5">
-            <Button variant="module" moduleColor="var(--grad-race)" size="sm" onClick={handlePublish} disabled={publishing}
-              icon={publishing ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Megaphone size={14} />}>
-              {publishing ? 'A publicar…' : 'Publicar edição'}
-            </Button>
-            {publishError && <p className="text-[11px] text-[var(--danger)]">{publishError}</p>}
+          <div className="v2-adm-stack is-tight">
+            <div>
+              <button type="button" className="v2-adm-btn is-primary" onClick={handlePublish} disabled={publishing}>
+                {publishing ? SPIN : <Megaphone size={16} aria-hidden="true" />}
+                {publishing ? 'A publicar…' : 'Publicar edição'}
+              </button>
+            </div>
+            {publishError && <p className="v2-adm-err" role="alert">{publishError}</p>}
           </div>
         )}
 
         {edition.status === 'aberta' && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="light" size="sm" onClick={() => { setUnpublishError(null); setConfirmUnpublish(true); }} icon={<EyeOff size={14} />}>
+          <div className="v2-adm-actions">
+            <button type="button" className="v2-adm-btn" onClick={() => { setUnpublishError(null); setConfirmUnpublish(true); }}>
+              <EyeOff size={16} aria-hidden="true" />
               Voltar a "por anunciar"
-            </Button>
-            <Button
-              variant="danger-outline"
-              size="sm"
+            </button>
+            <button
+              type="button"
+              className="v2-adm-btn is-danger"
               onClick={() => { setCloseError(null); setConfirmClose(true); }}
-              icon={<Lock size={14} />}
               disabled={!!closeBlocker}
               aria-describedby={closeBlocker ? 'edition-close-blocker' : undefined}
               data-testid="edition-close"
             >
+              <Lock size={16} aria-hidden="true" />
               Fechar edição
-            </Button>
+            </button>
           </div>
         )}
         {edition.status === 'aberta' && closeBlocker && (
-          <p id="edition-close-blocker" data-testid="edition-close-blocker" className="text-[11px] text-[var(--text-3)]">
+          <p id="edition-close-blocker" data-testid="edition-close-blocker" className="v2-adm-small">
             Ainda não dá para fechar: {closeBlocker}.
           </p>
         )}
 
         {isClosed && edition.closed_at && (
-          <p className="text-[11px] text-[var(--text-3)]">Encerrada a {new Date(edition.closed_at).toLocaleDateString('pt-PT')}.</p>
+          <p className="v2-adm-small">Encerrada a {new Date(edition.closed_at).toLocaleDateString('pt-PT')}.</p>
         )}
-      </div>
+      </section>
 
-      <div className="flex gap-2">
+      <div className="v2-seg" role="group" aria-label="Partes da edição">
         {SUB_TABS.map((t) => (
           <button
             key={t.key}
+            type="button"
             onClick={() => setSubTab(t.key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 min-h-[44px] border border-[var(--border-glass-strong)] rounded-xl py-2 text-xs font-semibold transition ${
-              subTab === t.key ? 'bg-[var(--surface-strong)] text-[var(--text-1)]' : 'text-[var(--text-3)]'
-            }`}
+            className={subTab === t.key ? 'is-on' : undefined}
+            aria-current={subTab === t.key ? 'page' : undefined}
           >
-            <t.icon size={14} /> {t.label}
+            {t.label}
           </button>
         ))}
       </div>
@@ -194,22 +200,22 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
           variant="dialog"
           maxWidth="max-w-sm"
         >
-          <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]">
-            <p className="text-xs leading-relaxed">
+          <div className="v2-fol">
+            <p className="v2-fol-p">
               O convite deixa de aparecer a quem ainda não se inscreveu e as inscrições novas
               ficam fechadas. Quem já está inscrito continua a ver o Troféu, as jornadas e a
               Carol: nada se apaga. Quem sair entretanto só se volta a inscrever quando
               publicares de novo.
             </p>
-            {unpublishError && <p className="text-[11px] text-[var(--danger)]">{unpublishError}</p>}
-            <div className="flex gap-2 pt-1">
-              <Button variant="light" className="flex-1" onClick={() => setConfirmUnpublish(false)} disabled={unpublishing}>
+            {unpublishError && <p className="v2-adm-err" role="alert">{unpublishError}</p>}
+            <div className="v2-adm-actions is-fill">
+              <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmUnpublish(false)} disabled={unpublishing}>
                 Cancelar
-              </Button>
-              <Button variant="module" moduleColor="var(--grad-race)" className="flex-1" onClick={handleUnpublish} disabled={unpublishing}
-                icon={unpublishing ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <EyeOff size={16} />}>
+              </button>
+              <button type="button" className="v2-fol-btn" onClick={handleUnpublish} disabled={unpublishing}>
+                {unpublishing ? SPIN : <EyeOff size={16} aria-hidden="true" />}
                 {unpublishing ? 'A esconder…' : 'Voltar a "por anunciar"'}
-              </Button>
+              </button>
             </div>
           </div>
         </PremiumModal>
@@ -226,25 +232,25 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
           variant="dialog"
           maxWidth="max-w-sm"
         >
-          <div className="p-6 space-y-4 bg-[var(--bg-sheet)] text-[var(--text-2)]">
-            <p className="text-xs leading-relaxed">
+          <div className="v2-fol">
+            <p className="v2-fol-p">
               Isto marca a edição como <strong>encerrada</strong>, passa as inscrições ativas a
               concluídas, grava o resumo da época de cada uma e apaga os dorsais e os dados de
               correspondência com a classificação oficial. Não há volta atrás.
             </p>
-            <p className="text-xs leading-relaxed">
+            <p className="v2-fol-p">
               A classificação geral fica como estiver agora: fecha depois de a da última jornada estar estável (vê
               em Classificação).
             </p>
-            {closeError && <p className="text-[11px] text-[var(--danger)]">{closeError}</p>}
-            <div className="flex gap-2 pt-1">
-              <Button variant="light" className="flex-1" onClick={() => setConfirmClose(false)} disabled={closing}>
+            {closeError && <p className="v2-adm-err" role="alert">{closeError}</p>}
+            <div className="v2-adm-actions is-fill">
+              <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmClose(false)} disabled={closing}>
                 Cancelar
-              </Button>
-              <Button variant="danger" className="flex-1" onClick={handleClose} disabled={closing}
-                icon={closing ? <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Lock size={16} />}>
+              </button>
+              <button type="button" className="v2-fol-btn is-danger" onClick={handleClose} disabled={closing}>
+                {closing ? SPIN : <Lock size={16} aria-hidden="true" />}
                 {closing ? 'A fechar…' : 'Fechar edição'}
-              </Button>
+              </button>
             </div>
           </div>
         </PremiumModal>
