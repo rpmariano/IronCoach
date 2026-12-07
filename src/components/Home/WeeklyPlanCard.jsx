@@ -85,6 +85,28 @@ export function diffDaysISO(aISO, bISO) {
    dias" com 29 dias vazios pelo meio. Dois planos que se tocam continuam a
    contar como um só; um que está a um mês de distância é outro plano.
    Sem planos aceites relevantes, null. */
+/* O fim real de um plano: o último dia com um item que não é a prova. Um plano
+   pode ir até à prova (period_end) e ter os treinos a acabar semanas antes: o do
+   Rui (2026-12-07) tinha treinos até 6 de dezembro e a prova a 7 de fevereiro, e
+   o Início ficava com «plano» sem nada para fazer e sem o pedido da semana
+   seguinte. Sem itens fora da prova, vale o period_end.
+   A janela (computeAcceptedWindow) continua a ir até à prova: os dias por
+   escrever aparecem «Por planear», com o convite, na semana e no Plano. */
+export function planTrainingEnd(plan, items = []) {
+  let end = null;
+  for (const i of items || []) {
+    if (!i || i.plan_id !== plan.id || isRacePlanItem(i)) continue;
+    const d = String(i.planned_date || '').slice(0, 10);
+    if (d && (!end || d > end)) end = d;
+  }
+  return end || String(plan.period_end || '').slice(0, 10);
+}
+
+/** Há um plano aceite com treino (ou refeições) de hoje em diante? A prova sozinha não conta. */
+export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
+  return (plans || []).some((p) => p?.status === 'aceite' && planTrainingEnd(p, items) >= today);
+}
+
 export function computeAcceptedWindow(plans = [], items = [], today = todayISO()) {
   const accepted = (plans || []).filter(p => p.status === 'aceite');
   if (accepted.length === 0) return null;
