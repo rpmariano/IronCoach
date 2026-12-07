@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
 import { FEATURES } from '../../store/featureFlagsSlice';
+import '../../styles/v2-admin.css';
 
 /* Admin · Funcionalidades («v1 lite», aprovado pelo Rui, 2026-11-22). Um interruptor por chave de
    app_feature_flags, com o nome e o que esconde. A mudança grava logo (setFeatureFlag: upsert, a
@@ -41,26 +42,26 @@ export default function FeaturesTab({ users = [] }) {
   };
 
   return (
-    <div className="space-y-3 fade-in" data-testid="admin-features">
-      <p className="text-[12px] leading-relaxed text-[var(--text-3)]">
+    <div className="v2-adm-stack" data-testid="admin-features">
+      <p className="v2-adm-p">
         Ligar ou desligar partes da app para todos os atletas. O código não se apaga: o que está desligado
         só se esconde. Os atletas veem a mudança quando abrem a app ou voltam a ela.
         {source !== 'server' && ' (A mostrar a cópia guardada. A leitura do servidor ainda não chegou.)'}
       </p>
-      {error && <p role="alert" className="text-[12px]" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <ul className="space-y-2">
+      {error && <p role="alert" className="v2-adm-err">{error}</p>}
+      <ul className="v2-adm-list" aria-label="Funcionalidades">
         {FEATURES.map((f) => {
           const on = !!flags[f.key];
           const row = (rows || []).find((r) => r.key === f.key);
           const when = row?.updated_at ? whenText(row.updated_at) : null;
           const who = nameOf(row?.updated_by);
           return (
-            <li key={f.key} className="rounded-xl p-3 border border-[var(--border-glass)]" style={{ background: 'var(--surface-glass)' }} data-testid={`feature-${f.key}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-[var(--text-1)]">{f.label}</p>
-                  <p className="text-[12px] mt-0.5 leading-relaxed text-[var(--text-3)]">{f.description}</p>
-                  <p className="text-[11px] mt-1 text-[var(--text-4)]" data-testid={`feature-${f.key}-meta`}>
+            <li key={f.key} data-testid={`feature-${f.key}`}>
+              <div className="v2-adm-row">
+                <div className="v2-adm-grow">
+                  <p className="v2-adm-t">{f.label}</p>
+                  <p className="v2-adm-m">{f.description}</p>
+                  <p className="v2-adm-m" data-testid={`feature-${f.key}-meta`}>
                     {when ? `Mudado a ${when}${who ? ` por ${who}` : ''}.` : `Por omissão: ${f.default ? 'ligado' : 'desligado'}.`}
                   </p>
                 </div>
@@ -72,9 +73,9 @@ export default function FeaturesTab({ users = [] }) {
                   disabled={!!busyKey}
                   onClick={() => toggle(f.key)}
                   data-testid={`feature-${f.key}-switch`}
-                  className={`tap-area-44 w-11 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-60 ${on ? 'bg-[var(--ok)]' : 'bg-[var(--surface-strong)]'}`}
+                  className="v2-adm-switch"
                 >
-                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform ${on ? 'translate-x-5' : 'translate-x-0'}`} style={{ backgroundColor: 'var(--text-1)' }} />
+                  <i aria-hidden="true" />
                 </button>
               </div>
             </li>

@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { ChevronRight, ChevronLeft, Trophy, RefreshCcw } from 'lucide-react';
 import { listCompetitions } from '../../../utils/cupAdmin';
 import EditionDetail from './EditionDetail';
+import '../../../styles/v2-components.css';
+import '../../../styles/v2-admin.css';
 
 /* Separador "Competições" do Admin (specs/trofeu.md §6, Fase 1b), só
    is_admin — Admin.jsx já garante isto (bug_reviewer nunca chega aqui).
@@ -14,15 +16,11 @@ import EditionDetail from './EditionDetail';
    paralelo). */
 
 const STATUS_LABEL = { por_anunciar: 'Por anunciar', aberta: 'Aberta', encerrada: 'Encerrada' };
-const STATUS_STYLE = {
-  por_anunciar: 'bg-[var(--surface-strong)] text-[var(--text-3)] border-[var(--border-glass)]',
-  aberta: 'bg-[var(--tint-ok-bg)] text-[var(--ok-soft)] border-[var(--tint-ok-bd)]',
-  encerrada: 'bg-[var(--tint-danger-bg)] text-[var(--danger)] border-[var(--tint-danger-bd)]',
-};
+const STATUS_TONE = { por_anunciar: '', aberta: 'is-ok', encerrada: 'is-danger' };
 
 export function StatusBadge({ status }) {
   return (
-    <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded border ${STATUS_STYLE[status] || STATUS_STYLE.por_anunciar}`}>
+    <span className={`v2-adm-tag ${STATUS_TONE[status] ?? ''}`}>
       {STATUS_LABEL[status] || status}
     </span>
   );
@@ -65,40 +63,37 @@ export default function CompetitionsTab() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-[var(--text-3)] text-xs gap-2">
-        <div className="w-6 h-6 border-2 border-[var(--border-glass)] border-t-slate-400 rounded-full animate-spin" />
-        A carregar competições...
-      </div>
+      <p className="v2-adm-loading" role="status">
+        <span className="v2-adm-spin" aria-hidden="true" /> A carregar as competições…
+      </p>
     );
   }
 
   if (unavailable) {
     return (
-      <div className="card rounded-2xl p-6 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs space-y-2">
-        <Trophy size={24} className="mx-auto opacity-50" />
-        <p>Competições por jornadas ainda não disponível: a migração da M1 não está aplicada nesta base de dados.</p>
-      </div>
+      <p className="v2-adm-empty">
+        As competições por jornadas ainda não estão disponíveis: a migração da M1 não está aplicada nesta base de dados.
+      </p>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-[var(--tint-danger-bd)] bg-[var(--tint-danger-bg)] p-4 text-center space-y-3">
-        <p className="text-xs text-[var(--danger)]">{error}</p>
-        <button onClick={load} className="tap-h-44 text-[11px] text-[var(--danger)] underline">Tentar novamente</button>
-      </div>
+      <section className="v2-adm-sec v2-adm-center" role="alert">
+        <p className="v2-adm-err">{error}</p>
+        <div><button type="button" onClick={load} className="v2-adm-btn">Tentar novamente</button></div>
+      </section>
     );
   }
 
   if (selected) {
     return (
-      <div className="space-y-3 fade-in">
-        <button
-          onClick={() => setSelected(null)}
-          className="tap-h-44 flex items-center gap-1 text-xs font-semibold text-[var(--text-3)] hover:text-[var(--text-2)]"
-        >
-          <ChevronLeft size={16} /> Competições
-        </button>
+      <div className="v2-adm-stack">
+        <div>
+          <button type="button" onClick={() => setSelected(null)} className="v2-adm-link">
+            <ChevronLeft size={18} aria-hidden="true" /> Voltar às competições
+          </button>
+        </div>
         <EditionDetail
           edition={selected.edition}
           competition={selected.competition}
@@ -109,49 +104,42 @@ export default function CompetitionsTab() {
   }
 
   return (
-    <div className="space-y-4 fade-in">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] uppercase font-bold text-[var(--text-3)]">Competições</p>
-        <button onClick={load} className="tap-h-44 flex items-center gap-1 text-[11px] text-[var(--text-3)] hover:text-[var(--text-2)]">
-          <RefreshCcw size={12} /> Atualizar
+    <div className="v2-adm-stack">
+      <div className="v2-adm-head">
+        <h2 className="v2-adm-label-out">Competições</h2>
+        <button type="button" onClick={load} className="v2-adm-link">
+          <RefreshCcw size={14} aria-hidden="true" /> Atualizar
         </button>
       </div>
 
       {competitions.length === 0 && (
-        <div className="card rounded-2xl p-8 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs">
-          Nenhuma competição no catálogo.
-        </div>
+        <p className="v2-adm-empty">Nenhuma competição no catálogo.</p>
       )}
 
       {competitions.map((c) => (
-        <div key={c.id} className="space-y-2">
-          <p className="text-sm font-bold flex items-center gap-1.5">
-            <Trophy size={14} className="text-[var(--race)]" /> {c.name}
-          </p>
-          <div className="space-y-2">
-            {(c.editions || []).map((e) => (
-              <button
-                key={e.id}
-                onClick={() => setSelected({ edition: e, competition: c })}
-                className="w-full card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)] flex items-center justify-between gap-2 text-left hover:border-[var(--border-glass-strong)] transition"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[var(--text-1)]">
-                    {c.short_name} · {e.edition_no}.ª edição
-                  </p>
-                  <p className="text-[11px] text-[var(--text-3)]">{e.season_label}</p>
-                </div>
-                <div className="shrink-0 flex items-center gap-2">
-                  <StatusBadge status={e.status} />
-                  <ChevronRight size={16} className="text-[var(--text-3)]" />
-                </div>
-              </button>
-            ))}
-            {(c.editions || []).length === 0 && (
-              <p className="text-[11px] text-[var(--text-3)] px-1">Sem edições ainda.</p>
-            )}
-          </div>
-        </div>
+        <section key={c.id} className="v2-adm-sec" aria-labelledby={`cup-comp-${c.id}`}>
+          <h3 id={`cup-comp-${c.id}`} className="v2-adm-h">
+            <Trophy size={16} aria-hidden="true" /> {c.name}
+          </h3>
+          {(c.editions || []).length === 0 ? (
+            <p className="v2-adm-small">Sem edições ainda.</p>
+          ) : (
+            <ul className="v2-adm-rows">
+              {(c.editions || []).map((e) => (
+                <li key={e.id}>
+                  <button type="button" onClick={() => setSelected({ edition: e, competition: c })} className="v2-adm-rowbtn">
+                    <span className="v2-adm-grow">
+                      <span className="v2-adm-t">{c.short_name} · {e.edition_no}.ª edição</span>
+                      <span className="v2-adm-m">{e.season_label}</span>
+                    </span>
+                    <StatusBadge status={e.status} />
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       ))}
     </div>
   );

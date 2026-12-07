@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import '../../styles/v2-admin.css';
 
 /* Auditoria de segurança (2026-11-13): o bucket unknown-app-photos passou a privado — as fotos
    são prints de apps de saúde dos atletas. O Admin mostra-as por um URL assinado de 1 h, pedido
@@ -46,29 +47,28 @@ export default function UnknownAppPhoto({ path, variant = 'thumb' }) {
 
   if (status === 'loading') {
     return thumb ? (
-      <div role="status" aria-label="A carregar a imagem" className="w-16 h-16 rounded-xl border border-[var(--border-glass-strong)] shrink-0 bg-[var(--bg-app)] flex items-center justify-center">
-        <div className="w-4 h-4 border-2 border-[var(--border-glass)] border-t-slate-400 rounded-full animate-spin" />
+      <div role="status" aria-label="A carregar a imagem" className="v2-adm-thumb">
+        <span className="v2-adm-spin" aria-hidden="true" />
       </div>
     ) : (
-      <p role="status" className="text-xs text-[var(--text-3)] py-8 flex items-center gap-2">
-        <span className="w-4 h-4 border-2 border-[var(--border-glass)] border-t-slate-400 rounded-full animate-spin inline-block" /> A carregar a imagem…
+      <p role="status" className="v2-adm-photo-msg">
+        <span className="v2-adm-spin" aria-hidden="true" /> A carregar a imagem…
       </p>
     );
   }
   if (status !== 'ready' || broken) {
-    const msg = status === 'missing' ? 'Imagem não disponível no storage.' : 'Não foi possível carregar a imagem.';
+    const msg = status === 'missing' ? 'Imagem não disponível no armazenamento.' : 'Não foi possível carregar a imagem.';
     return thumb ? (
-      <div title={msg} aria-label={msg} className="w-16 h-16 rounded-xl border border-[var(--border-glass-strong)] shrink-0 bg-[var(--bg-app)] flex items-center justify-center text-[11px] text-[var(--text-3)] text-center leading-tight px-1">
+      <div title={msg} aria-label={msg} className="v2-adm-thumb">
         Sem imagem
       </div>
     ) : (
-      <p className="text-xs text-[var(--text-3)] py-8">{msg}</p>
+      <p className="v2-adm-photo-msg">{msg}</p>
     );
   }
   return thumb ? (
-    <img src={url} alt="Screenshot da app" onError={() => setBroken(true)}
-      className="w-16 h-16 object-cover rounded-xl border border-[var(--border-glass-strong)] shrink-0 bg-[var(--bg-app)]" />
+    <img src={url} alt="Print da app" onError={() => setBroken(true)} className="v2-adm-thumb" />
   ) : (
-    <img src={url} alt="Screenshot submetido pelo atleta" onError={() => setBroken(true)} className="max-h-68 object-contain rounded-xl" />
+    <img src={url} alt="Print enviado pelo atleta" onError={() => setBroken(true)} />
   );
 }

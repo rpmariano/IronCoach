@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import CarolIcon from '../Coach/CarolIcon';
+import '../../styles/v2-components.css';
+import '../../styles/v2-admin.css';
 import {
   aggregateCosts, COST_EVENT_MODULE, DEFAULT_USD_TO_EUR, localDay, moduleOf, pricingFor, pricingStats, suggestedPrice,
 } from '../../utils/aiCosts';
@@ -115,19 +116,19 @@ const eur = (usd, rate, digits = 2) => `${(usd * rate).toLocaleString('pt-PT', {
 const usdFmt = (usd) => `$${usd.toFixed(4)}`;
 const int = (n) => Math.round(n).toLocaleString('pt-PT');
 
-const selectCls = 'w-full bg-[var(--bg-sheet)] border border-[var(--border-glass-strong)] rounded-xl py-2.5 px-3 text-xs text-[var(--text-2)] outline-none min-h-[44px]';
-const cardCls = 'card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)]';
+// Sem valor para mostrar: texto, nunca um travessão (regra do v2).
+const SEM = 'sem valor';
 
 function NumberField({ label, value, onChange, step = 1, suffix }) {
   return (
-    <label className="block">
-      <span className="text-[11px] text-[var(--text-3)]">{label}</span>
-      <div className="flex items-center gap-1 mt-0.5">
+    <label className="v2-adm-field">
+      <span className="v2-adm-label">{label}</span>
+      <span className="v2-adm-suffix">
         <input type="number" inputMode="decimal" step={step} value={value}
           onChange={e => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-          className={`${selectCls} min-h-[40px] py-2`} />
-        {suffix && <span className="text-[11px] text-[var(--text-3)]">{suffix}</span>}
-      </div>
+          className="v2-adm-input" />
+        {suffix && <span>{suffix}</span>}
+      </span>
     </label>
   );
 }
@@ -252,13 +253,8 @@ export default function CostsTab({ users = [] }) {
   } else {
     cacheSignal = { level: 'ainda_nao', label: 'Tráfego ainda baixo para compensar', detail: `Só ${sustainedHours} hora(s) com ${COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas em ${activeHourCounts.length} hora(s) com atividade. O custo de armazenamento ainda não se pagaria com regularidade.` };
   }
-  const CACHE_SIGNAL_STYLES = {
-    insuficiente: { badge: 'bg-[var(--surface-strong)] text-[var(--text-3)] border-[var(--border-glass)]', text: 'text-[var(--text-3)]' },
-    ja_poupa: { badge: 'bg-[var(--tint-run-bg)] text-[var(--run)] border-[var(--tint-run-bd)]', text: 'text-[var(--run)]' },
-    vale_a_pena: { badge: 'bg-[var(--tint-warn-bg)] text-[var(--warn)] border-[var(--tint-warn-bd)]', text: 'text-[var(--warn)]' },
-    ainda_nao: { badge: 'bg-[var(--surface-strong)] text-[var(--text-3)] border-[var(--border-glass)]', text: 'text-[var(--text-3)]' },
-  };
-  const cacheStyle = CACHE_SIGNAL_STYLES[cacheSignal.level];
+  const CACHE_SIGNAL_TONE = { insuficiente: '', ja_poupa: 'is-run', vale_a_pena: 'is-warn', ainda_nao: '' };
+  const cacheTone = CACHE_SIGNAL_TONE[cacheSignal.level];
 
   const { total } = agg;
   const maxDayCost = Math.max(0, ...agg.perDay.map(d => d.cost));
@@ -267,234 +263,255 @@ export default function CostsTab({ users = [] }) {
   const daysLeft = balance && balance.perDayUsd > 0 ? Math.max(0, remainingEur / (balance.perDayUsd * rate)) : null;
 
   return (
-    <div className="space-y-3 fade-in">
+    <div className="v2-adm-stack" data-testid="admin-costs">
       {/* ── Filtros ─────────────────────────────────────────────────── */}
-      <div className="flex gap-1.5">
+      <div className="v2-seg v2-adm-seg" role="group" aria-label="Período">
         {PRESETS.map(p => (
-          <button key={p.key} onClick={() => setPreset(p.key)}
-            className={`flex-1 min-h-[44px] border border-[var(--border-glass-strong)] rounded-xl py-2 text-[11px] font-semibold transition ${preset === p.key ? 'bg-[var(--coach)] text-[var(--coach-ink)]' : 'text-[var(--text-3)]'}`}>
+          <button key={p.key} type="button" onClick={() => setPreset(p.key)}
+            className={preset === p.key ? 'is-on' : undefined} aria-pressed={preset === p.key}>
             {p.label}
           </button>
         ))}
       </div>
       {preset === 'custom' && (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="text-[11px] text-[var(--text-3)]">De</span>
-            <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} className={selectCls} />
+        <div className="v2-adm-grid2">
+          <label className="v2-adm-field">
+            <span className="v2-adm-label">De</span>
+            <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} className="v2-adm-input" />
           </label>
-          <label className="block">
-            <span className="text-[11px] text-[var(--text-3)]">Até</span>
-            <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} className={selectCls} />
+          <label className="v2-adm-field">
+            <span className="v2-adm-label">Até</span>
+            <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} className="v2-adm-input" />
           </label>
         </div>
       )}
-      <select value={userId} onChange={e => setUserId(e.target.value)} className={selectCls} aria-label="Utilizador">
+      <select value={userId} onChange={e => setUserId(e.target.value)} className="v2-adm-input" aria-label="Utilizador">
         <option value="">Todos os utilizadores</option>
         {users.map(u => <option key={u.id} value={u.id}>{u.display_name || u.email}</option>)}
       </select>
-      <div className="grid grid-cols-2 gap-2">
-        <select value={moduleKey} onChange={e => { setModuleKey(e.target.value); setEventKey(''); }} className={selectCls} aria-label="Módulo">
+      <div className="v2-adm-grid2">
+        <select value={moduleKey} onChange={e => { setModuleKey(e.target.value); setEventKey(''); }} className="v2-adm-input" aria-label="Módulo">
           <option value="">Todos os módulos</option>
           {moduleOptions.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <select value={eventKey} onChange={e => setEventKey(e.target.value)} className={selectCls} aria-label="Função">
+        <select value={eventKey} onChange={e => setEventKey(e.target.value)} className="v2-adm-input" aria-label="Função">
           <option value="">Todas as funções</option>
           {eventOptions.map(e => <option key={e} value={e}>{e}</option>)}
         </select>
       </div>
-      <p className="text-[11px] text-[var(--text-3)] text-center">{period.start} → {period.end} · {agg.periodDays} dia(s)</p>
+      <p className="v2-adm-small v2-adm-center">
+        <span className="v2-num">{period.start}</span> a <span className="v2-num">{period.end}</span> · <span className="v2-num">{agg.periodDays}</span> dia(s)
+      </p>
 
       {loading ? (
-        <div className="flex items-center justify-center py-10 text-[var(--text-3)] text-xs gap-2">
-          <div className="w-4 h-4 border-2 border-[var(--border-glass)] border-t-slate-400 rounded-full animate-spin" /> A carregar...
-        </div>
+        <p className="v2-adm-loading" role="status"><span className="v2-adm-spin" aria-hidden="true" /> A carregar…</p>
       ) : loadError ? (
-        <p className="text-xs text-[var(--danger)] text-center py-6">{loadError}</p>
+        <p className="v2-adm-err v2-adm-center" role="alert">{loadError}</p>
       ) : (
         <>
           {/* ── Total ─────────────────────────────────────────────────── */}
-          <div className={`${cardCls} text-center`}>
-            <p className="text-[11px] text-[var(--text-3)] uppercase tracking-wide mb-1">Custo estimado (Gemini)</p>
-            <p className="text-3xl font-extrabold">{eur(total.cost, rate)}</p>
-            <p className="text-[11px] text-[var(--text-3)] mt-0.5">{usdFmt(total.cost)} · {total.calls} registo(s) · {total.geminiCalls} chamada(s) ao Gemini · {total.calls ? eur(total.cost / total.calls, rate, 4) : '—'}/registo</p>
-            <div className="grid grid-cols-4 gap-1 mt-3 text-center">
-              {[['Input', total.input - total.cached], ['Cache', total.cached], ['Output', total.output], ['Raciocínio', total.thoughts]].map(([l, v]) => (
-                <div key={l}><p className="text-xs font-bold">{int(v)}</p><p className="text-[10px] text-[var(--text-3)]">{l}</p></div>
+          <section className="v2-adm-sec" aria-labelledby="costs-total-h">
+            <h2 id="costs-total-h" className="v2-adm-h">Custo estimado (Gemini)</h2>
+            <p className="v2-adm-big v2-num">{eur(total.cost, rate)}</p>
+            <p className="v2-adm-small">
+              <span className="v2-num">{usdFmt(total.cost)}</span> · {total.calls} registo(s) · {total.geminiCalls} chamada(s) ao Gemini · <span className="v2-num">{total.calls ? eur(total.cost / total.calls, rate, 4) : SEM}</span>/registo
+            </p>
+            <div className="v2-adm-figs is-4">
+              {[['Entrada', total.input - total.cached], ['Cache', total.cached], ['Saída', total.output], ['Raciocínio', total.thoughts]].map(([l, v]) => (
+                <div key={l} className="v2-adm-fig"><b className="v2-num">{int(v)}</b><span>{l}</span></div>
               ))}
             </div>
             {total.legacyCalls > 0 && (
-              <p className="text-[11px] text-[var(--warn)] mt-3 leading-relaxed">
+              <p className="v2-adm-warnmsg">
                 {total.legacyCalls} de {total.calls} registo(s) são anteriores à correção da contagem (27-09-2026): não incluem o raciocínio do modelo
                 nem o comentário da Carol nos registos. O custo real desse período foi maior do que o mostrado.
               </p>
             )}
-            {truncated && <p className="text-[11px] text-[var(--warn)] mt-2">Mais de {int(MAX_ROWS)} registos. Escolhe um período mais curto.</p>}
-          </div>
+            {truncated && <p className="v2-adm-warnmsg">Mais de {int(MAX_ROWS)} registos. Escolhe um período mais curto.</p>}
+          </section>
 
           {/* ── Saldo do carregamento ─────────────────────────────────── */}
-          <div className={`${cardCls} space-y-2.5`}>
-            <p className="text-xs font-semibold">Saldo do carregamento (AI Studio)</p>
-            <div className="grid grid-cols-2 gap-2">
+          <section className="v2-adm-sec" aria-labelledby="costs-saldo-h">
+            <h2 id="costs-saldo-h" className="v2-adm-h">Saldo do carregamento (AI Studio)</h2>
+            <div className="v2-adm-grid2">
               <NumberField label="Valor carregado" value={settings.topUpEur} step={1} suffix="€" onChange={v => updateSetting('topUpEur', v)} />
-              <label className="block">
-                <span className="text-[11px] text-[var(--text-3)]">Carregado em</span>
-                <input type="datetime-local" value={settings.topUpAt} onChange={e => updateSetting('topUpAt', e.target.value)} className={`${selectCls} min-h-[40px] py-2 mt-0.5`} />
+              <label className="v2-adm-field">
+                <span className="v2-adm-label">Carregado em</span>
+                <input type="datetime-local" value={settings.topUpAt} onChange={e => updateSetting('topUpAt', e.target.value)} className="v2-adm-input" />
               </label>
             </div>
             {!settings.topUpAt ? (
-              <p className="text-[11px] text-[var(--text-3)]">Indica quando carregaste para acompanhar o gasto estimado desde então.</p>
+              <p className="v2-adm-small">Indica quando carregaste para acompanhar o gasto estimado desde então.</p>
             ) : balance ? (
               <>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div><p className="text-sm font-bold">{eur(balance.spentUsd, rate)}</p><p className="text-[11px] text-[var(--text-3)]">gasto estimado</p></div>
-                  <div><p className={`text-sm font-bold ${remainingEur < topUpEur * 0.2 ? 'text-[var(--warn)]' : ''}`}>{eur(remainingEur, 1)}</p><p className="text-[11px] text-[var(--text-3)]">restante</p></div>
-                  <div><p className="text-sm font-bold">{remainingEur <= 0 ? 'esgotado' : daysLeft == null ? '—' : daysLeft > 999 ? '999+' : Math.floor(daysLeft)}</p><p className="text-[11px] text-[var(--text-3)]">dias ao ritmo atual</p></div>
+                <div className="v2-adm-figs">
+                  <div className="v2-adm-fig"><b className="v2-num">{eur(balance.spentUsd, rate)}</b><span>gasto estimado</span></div>
+                  <div className="v2-adm-fig"><b className={`v2-num ${remainingEur < topUpEur * 0.2 ? 'is-warn' : ''}`}>{eur(remainingEur, 1)}</b><span>restante</span></div>
+                  <div className="v2-adm-fig"><b className="v2-num">{remainingEur <= 0 ? 'esgotado' : daysLeft == null ? SEM : daysLeft > 999 ? '999+' : Math.floor(daysLeft)}</b><span>dias ao ritmo atual</span></div>
                 </div>
-                <p className="text-[11px] text-[var(--text-3)] leading-relaxed">
-                  {balance.calls} registo(s) · {eur(balance.perDayUsd, rate)}/dia. Compara o restante com o saldo real no AI Studio: se divergir muito,
+                <p className="v2-adm-small">
+                  {balance.calls} registo(s) · <span className="v2-num">{eur(balance.perDayUsd, rate)}</span>/dia. Compara o restante com o saldo real no AI Studio: se divergir muito,
                   os preços ou o câmbio abaixo estão desatualizados.
-                  {' '}<button onClick={() => setBalanceTick(t => t + 1)} className="underline font-semibold">Atualizar</button>
                 </p>
-                {balance.truncated && <p className="text-[11px] text-[var(--warn)]">Mais de {int(MAX_ROWS)} registos desde o carregamento. O gasto está subestimado.</p>}
+                <div><button type="button" onClick={() => setBalanceTick(t => t + 1)} className="v2-adm-btn">Atualizar o saldo</button></div>
+                {balance.truncated && <p className="v2-adm-warnmsg">Mais de {int(MAX_ROWS)} registos desde o carregamento. O gasto está subestimado.</p>}
               </>
             ) : (
-              <p className="text-[11px] text-[var(--text-3)]">A calcular…</p>
+              <p className="v2-adm-small">A calcular…</p>
             )}
-          </div>
+          </section>
 
           {/* ── Por utilizador ────────────────────────────────────────── */}
-          <div className={`${cardCls} space-y-2`}>
-            <p className="text-xs font-semibold">Por utilizador</p>
+          <section className="v2-adm-sec" aria-labelledby="costs-users-h">
+            <h2 id="costs-users-h" className="v2-adm-h">Por utilizador</h2>
             {agg.perUser.length === 0 ? (
-              <p className="text-xs text-[var(--text-3)] text-center py-4">Sem chamadas com dados de tokens neste período.</p>
-            ) : agg.perUser.map(u => (
-              <button key={u.userId} disabled={u.userId === '—'} onClick={() => setUserId(userId === u.userId ? '' : u.userId)}
-                className="w-full text-left rounded-xl p-3 border border-[var(--border-glass)] hover:bg-[var(--surface-strong)] transition">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold truncate">{u.name}</p>
-                  <p className="text-xs font-bold text-[var(--coach)] whitespace-nowrap">{eur(u.cost, rate)}</p>
-                </div>
-                <p className="text-[11px] text-[var(--text-3)] mt-0.5">
-                  {u.calls} registo(s) · {u.activeDays} dia(s) ativo(s) · {total.cost ? Math.round((u.cost / total.cost) * 100) : 0}% do total
-                </p>
-                <p className="text-[11px] text-[var(--text-3)]">
-                  {eur(u.costPerActiveDay, rate)}/dia ativo · projeção <span className="font-semibold text-[var(--text-2)]">{eur(u.monthlyCost, rate)}/mês</span>
-                </p>
-              </button>
-            ))}
-          </div>
+              <p className="v2-adm-small">Sem chamadas com dados de tokens neste período.</p>
+            ) : (
+              <ul className="v2-adm-rows">
+                {agg.perUser.map(u => (
+                  <li key={u.userId}>
+                    <button type="button" disabled={u.userId === '—'} onClick={() => setUserId(userId === u.userId ? '' : u.userId)}
+                      aria-pressed={userId === u.userId} className="v2-adm-rowbtn">
+                      <span className="v2-adm-grow">
+                        <span className="v2-adm-row">
+                          <span className="v2-adm-t v2-adm-trunc">{u.name}</span>
+                          <b className="v2-num">{eur(u.cost, rate)}</b>
+                        </span>
+                        <span className="v2-adm-m">
+                          {u.calls} registo(s) · {u.activeDays} dia(s) ativo(s) · {total.cost ? Math.round((u.cost / total.cost) * 100) : 0}% do total
+                        </span>
+                        <span className="v2-adm-m">
+                          {eur(u.costPerActiveDay, rate)}/dia ativo · projeção <b>{eur(u.monthlyCost, rate)}/mês</b>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-          {/* ── Por módulo e por função ───────────────────────────────── */}
-          <div className={`${cardCls} space-y-2`}>
-            <p className="text-xs font-semibold">Por módulo</p>
-            {agg.perModule.map(m => (
-              <div key={m.key}>
-                <div className="flex items-center justify-between text-xs">
-                  <span>{m.key}</span>
-                  <span className="font-bold">{eur(m.cost, rate)}</span>
-                </div>
-                <div className="h-1.5 rounded bg-[var(--surface-strong)] mt-1 overflow-hidden">
-                  <div className="h-full bg-[var(--coach)]" style={{ width: `${total.cost ? (m.cost / total.cost) * 100 : 0}%` }} />
-                </div>
-              </div>
-            ))}
-            <p className="text-xs font-semibold pt-2">Por modelo</p>
-            {agg.perModel.map(m => {
-              const p = pricingFor(m.key === 'desconhecido' ? null : m.key);  // preço de hoje
-              return (
-                <div key={m.key} className="text-[11px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate">{m.key}</span>
-                    <span className="text-[var(--text-3)] whitespace-nowrap">{m.calls}× · <span className="font-semibold text-[var(--text-2)]">{eur(m.cost, rate)}</span></span>
+          {/* ── Por módulo, por modelo e por função ───────────────────── */}
+          <section className="v2-adm-sec" aria-labelledby="costs-mod-h">
+            <h2 id="costs-mod-h" className="v2-adm-h">Por módulo</h2>
+            <ul className="v2-adm-rows">
+              {agg.perModule.map(m => (
+                <li key={m.key}>
+                  <div className="v2-adm-row">
+                    <span className="v2-adm-p is-ink">{m.key}</span>
+                    <b className="v2-num">{eur(m.cost, rate)}</b>
                   </div>
-                  <p className={p.confirmed ? 'text-[var(--text-3)]' : 'text-[var(--warn)]'}>
-                    ${p.input.toFixed(2)} input · ${p.output.toFixed(2)} output e raciocínio / milhão{p.confirmed ? '' : ' (preço estimado, não confirmado)'}
-                  </p>
-                </div>
-              );
-            })}
-            <p className="text-xs font-semibold pt-2">Por função</p>
-            {agg.perEvent.map(e => (
-              <div key={e.key} className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate">{e.key}</span>
-                <span className="text-[var(--text-3)] whitespace-nowrap">{e.calls}× · {eur(e.calls ? e.cost / e.calls : 0, rate, 4)}/registo · <span className="font-semibold text-[var(--text-2)]">{eur(e.cost, rate)}</span></span>
-              </div>
-            ))}
-          </div>
+                  <div className="v2-adm-bar" aria-hidden="true">
+                    <i style={{ width: `${total.cost ? (m.cost / total.cost) * 100 : 0}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <h2 className="v2-adm-h v2-adm-sep">Por modelo</h2>
+            <ul className="v2-adm-rows">
+              {agg.perModel.map(m => {
+                const p = pricingFor(m.key === 'desconhecido' ? null : m.key);  // preço de hoje
+                return (
+                  <li key={m.key}>
+                    <div className="v2-adm-row">
+                      <span className="v2-adm-p is-ink v2-adm-trunc">{m.key}</span>
+                      <span className="v2-adm-small"><span className="v2-num">{m.calls}×</span> · <b className="v2-num">{eur(m.cost, rate)}</b></span>
+                    </div>
+                    <p className={p.confirmed ? 'v2-adm-small' : 'v2-adm-warnmsg'}>
+                      ${p.input.toFixed(2)} entrada · ${p.output.toFixed(2)} saída e raciocínio / milhão{p.confirmed ? '' : ' (preço estimado, não confirmado)'}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <h2 className="v2-adm-h v2-adm-sep">Por função</h2>
+            <ul className="v2-adm-rows">
+              {agg.perEvent.map(e => (
+                <li key={e.key}>
+                  <div className="v2-adm-row">
+                    <span className="v2-adm-p is-ink v2-adm-trunc">{e.key}</span>
+                    <b className="v2-num">{eur(e.cost, rate)}</b>
+                  </div>
+                  <p className="v2-adm-small"><span className="v2-num">{e.calls}×</span> · <span className="v2-num">{eur(e.calls ? e.cost / e.calls : 0, rate, 4)}</span>/registo</p>
+                </li>
+              ))}
+            </ul>
+          </section>
 
           {/* ── Evolução diária ───────────────────────────────────────── */}
           {agg.perDay.length > 0 && (
-            <div className={`${cardCls} space-y-1`}>
-              <p className="text-xs font-semibold mb-1">Por dia</p>
-              {agg.perDay.slice(-31).map(d => (
-                <div key={d.day} className="flex items-center gap-2 text-[11px]">
-                  <span className="w-12 text-[var(--text-3)]">{d.day.slice(8, 10)}/{d.day.slice(5, 7)}</span>
-                  <div className="flex-1 h-2 rounded bg-[var(--surface-strong)] overflow-hidden">
-                    <div className="h-full bg-[var(--coach)]" style={{ width: `${maxDayCost ? (d.cost / maxDayCost) * 100 : 0}%` }} />
-                  </div>
-                  <span className="w-16 text-right">{eur(d.cost, rate)}</span>
-                </div>
-              ))}
-            </div>
+            <section className="v2-adm-sec" aria-labelledby="costs-day-h">
+              <h2 id="costs-day-h" className="v2-adm-h">Por dia</h2>
+              <ul className="v2-adm-rows">
+                {agg.perDay.slice(-31).map(d => (
+                  <li key={d.day} className="v2-adm-day">
+                    <span className="v2-num">{d.day.slice(8, 10)}/{d.day.slice(5, 7)}</span>
+                    <div className="v2-adm-bar" aria-hidden="true">
+                      <i style={{ width: `${maxDayCost ? (d.cost / maxDayCost) * 100 : 0}%` }} />
+                    </div>
+                    <span className="v2-num">{eur(d.cost, rate)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {/* ── Quanto cobrar ─────────────────────────────────────────── */}
-          <div className={`${cardCls} space-y-2.5`}>
-            <p className="text-xs font-semibold">Quanto cobrar por utilizador (só IA)</p>
-            <div className="grid grid-cols-4 gap-2 text-center">
+          <section className="v2-adm-sec" aria-labelledby="costs-price-h">
+            <h2 id="costs-price-h" className="v2-adm-h">Quanto cobrar por utilizador (só IA)</h2>
+            <div className="v2-adm-figs is-4">
               {[['Média', stats.mean], ['Mediana', stats.median], ['P90', stats.p90], ['Máximo', stats.max]].map(([l, v]) => (
-                <div key={l}><p className="text-sm font-bold">{eur(v, rate)}</p><p className="text-[10px] text-[var(--text-3)]">{l}/mês</p></div>
+                <div key={l} className="v2-adm-fig"><b className="v2-num">{eur(v, rate)}</b><span>{l}/mês</span></div>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="v2-adm-grid2">
               <NumberField label="Margem sobre a IA" value={settings.margin} suffix="%" onChange={v => updateSetting('margin', v)} />
               <NumberField label="Comissão loja/pagamentos" value={settings.commission} suffix="%" onChange={v => updateSetting('commission', v)} />
               <NumberField label="IVA" value={settings.vat} suffix="%" onChange={v => updateSetting('vat', v)} />
               <NumberField label="Câmbio USD→EUR" value={settings.usdToEur} step={0.01} onChange={v => updateSetting('usdToEur', v)} />
             </div>
-            <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-xl p-2 border border-[var(--border-glass)]">
-                <p className="text-base font-extrabold">{priceMean ? eur(priceMean.gross, 1) : '—'}</p>
-                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA, cobre a média</p>
+            <div className="v2-adm-figs is-2">
+              <div className="v2-adm-fig">
+                <b className="v2-num">{priceMean ? eur(priceMean.gross, 1) : SEM}</b>
+                <span>/mês com IVA, cobre a média</span>
               </div>
-              <div className="rounded-xl p-2 border border-[var(--border-glass)]">
-                <p className="text-base font-extrabold">{priceP90 ? eur(priceP90.gross, 1) : '—'}</p>
-                <p className="text-[11px] text-[var(--text-3)]">/mês c/ IVA, cobre 90% dos utilizadores</p>
+              <div className="v2-adm-fig">
+                <b className="v2-num">{priceP90 ? eur(priceP90.gross, 1) : SEM}</b>
+                <span>/mês com IVA, cobre 90% dos utilizadores</span>
               </div>
             </div>
-            <p className="text-[11px] text-[var(--text-3)] leading-relaxed">
+            <p className="v2-adm-small">
               Custo mensal projetado de cada utilizador = custo no período ÷ dias em que a conta existia × 30,4. Todos os módulos, o período e o
               utilizador escolhidos acima. Preço = custo ÷ ((1 − comissão) × (1 − margem)) × (1 + IVA). Só cobre a IA: Supabase, alojamento
               e suporte ficam de fora.
             </p>
             {stats.users < MIN_USERS_FOR_PRICING && (
-              <p className="text-[11px] text-[var(--warn)] leading-relaxed">
+              <p className="v2-adm-warnmsg">
                 Amostra de {stats.users} utilizador(es): a média ainda não representa um cliente típico. Usa-a como ordem de grandeza.
               </p>
             )}
-          </div>
+          </section>
 
           {/* Sinalética de decisão: caching explícito do prompt do Coach.
-              Só o coach-chat entra nesta análise — é o único caminho onde o
+              Só o coach-chat entra nesta análise: é o único caminho onde o
               prefixo do prompt é grande e idêntico entre TODOS os atletas. */}
-          <div className={`${cardCls} space-y-2.5`}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold flex items-center gap-1.5">
-                <CarolIcon size={14} className="text-[var(--mod-coach-to)]" /> Cache da Carol
-              </p>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded border whitespace-nowrap ${cacheStyle.badge}`}>{cacheSignal.label}</span>
+          <section className="v2-adm-sec" aria-labelledby="costs-cache-h">
+            <div className="v2-adm-row">
+              <h2 id="costs-cache-h" className="v2-adm-h">Cache da Carol</h2>
+              <span className={`v2-adm-tag ${cacheTone}`}>{cacheSignal.label}</span>
             </div>
-            <p className={`text-[11px] leading-relaxed ${cacheStyle.text}`}>{cacheSignal.detail}</p>
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              <div className="text-center"><p className="text-sm font-bold">{coachRows.length}</p><p className="text-[11px] text-[var(--text-3)]">chamadas</p></div>
-              <div className="text-center"><p className="text-sm font-bold">{cacheHitPct}%</p><p className="text-[11px] text-[var(--text-3)]">já em cache</p></div>
-              <div className="text-center"><p className="text-sm font-bold">{sustainedHours}<span className="text-[var(--text-3)]">/{activeHourCounts.length}</span></p><p className="text-[11px] text-[var(--text-3)]">horas ≥{COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}/h</p></div>
+            <p className="v2-adm-p">{cacheSignal.detail}</p>
+            <div className="v2-adm-figs">
+              <div className="v2-adm-fig"><b className="v2-num">{coachRows.length}</b><span>chamadas</span></div>
+              <div className="v2-adm-fig"><b className="v2-num">{cacheHitPct}%</b><span>já em cache</span></div>
+              <div className="v2-adm-fig"><b className="v2-num">{sustainedHours}/{activeHourCounts.length}</b><span>horas com {COACH_CACHE_BREAKEVEN_CALLS_PER_HOUR}+ chamadas</span></div>
             </div>
-          </div>
+          </section>
 
-          <p className="text-[11px] text-[var(--text-3)] text-center px-2">
-            Custo calculado com o preço do modelo real de cada chamada (ver "Por modelo"). Raciocínio cobrado como output; cache a ~10% do input.
+          <p className="v2-adm-small v2-adm-center">
+            Custo calculado com o preço do modelo real de cada chamada (ver «Por modelo»). Raciocínio cobrado como saída; cache a ~10% da entrada.
             A linha Flash 3.7/3.8 duplica a 01-01-2027 (já previsto, por data de cada chamada). Os preços estão em utils/aiCosts.js.
           </p>
         </>

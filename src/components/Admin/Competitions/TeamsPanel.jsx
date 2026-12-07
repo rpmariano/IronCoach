@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Users, Check, X, HelpCircle, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { listTeams, createTeam, updateTeam, deleteTeam } from '../../../utils/cupAdmin';
+import '../../../styles/v2-admin.css';
 
 /* Clubes de uma edição (specs/trofeu.md §6.3: nome, nome curto, kind,
    eligible_final), 2026-09-26. O clube fica na inscrição, não no perfil
@@ -10,9 +11,9 @@ import { listTeams, createTeam, updateTeam, deleteTeam } from '../../../utils/cu
 const KIND_LABEL = { clube: 'Clube', individual: 'Individual' };
 
 function EligibleBadge({ value }) {
-  if (value === true) return <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--ok-soft)]"><Check size={12} /> Elegível</span>;
-  if (value === false) return <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--danger)]"><X size={12} /> Não elegível</span>;
-  return <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--warn)]"><HelpCircle size={12} /> Por confirmar</span>;
+  if (value === true) return <span className="v2-adm-tag is-ok">Elegível</span>;
+  if (value === false) return <span className="v2-adm-tag is-danger">Não elegível</span>;
+  return <span className="v2-adm-tag is-warn">Por confirmar</span>;
 }
 
 function emptyForm() {
@@ -92,17 +93,14 @@ export default function TeamsPanel({ edition, readOnly }) {
     load();
   };
 
-  if (loading) return <p className="text-xs text-[var(--text-3)] text-center py-8">A carregar clubes...</p>;
-  if (error) return <p className="text-xs text-[var(--danger)] text-center py-8">{error}</p>;
+  if (loading) return <p className="v2-adm-loading" role="status"><span className="v2-adm-spin" aria-hidden="true" /> A carregar os clubes…</p>;
+  if (error) return <p className="v2-adm-err v2-adm-center" role="alert">{error}</p>;
 
   return (
-    <div className="space-y-2.5 fade-in">
+    <div className="v2-adm-stack">
       {!readOnly && editingId !== 'new' && (
-        <button
-          onClick={startNew}
-          className="tap-h-44 w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--text-2)] border border-dashed border-[var(--border-glass-strong)] rounded-xl py-2.5"
-        >
-          <Plus size={14} /> Novo clube
+        <button type="button" onClick={startNew} className="v2-adm-btn is-add">
+          <Plus size={16} aria-hidden="true" /> Novo clube
         </button>
       )}
 
@@ -111,72 +109,79 @@ export default function TeamsPanel({ edition, readOnly }) {
       )}
 
       {teams.length === 0 && editingId !== 'new' && (
-        <div className="card rounded-2xl p-8 text-center bg-[var(--surface-soft)] border border-[var(--border-glass)] text-[var(--text-3)] text-xs">
-          Sem clubes no catálogo desta edição.
-        </div>
+        <p className="v2-adm-empty">Sem clubes no catálogo desta edição.</p>
       )}
 
-      {teams.map((t) => (
-        editingId === t.id ? (
-          <TeamFormCard key={t.id} form={form} setForm={setForm} onSave={handleSave} onCancel={cancelEdit} saving={saving} error={saveError} title="Editar clube" />
-        ) : (
-          <div key={t.id} className="card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass)] flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-[var(--text-1)] flex items-center gap-1.5">
-                <Users size={12} className="text-[var(--text-3)] shrink-0" /> {t.name}
-                {t.short_name && <span className="text-[var(--text-3)] font-normal">({t.short_name})</span>}
-              </p>
-              <p className="text-[11px] text-[var(--text-3)]">{KIND_LABEL[t.kind] || t.kind}</p>
-              {deleteError[t.id] && <p className="text-[11px] text-[var(--danger)] mt-1">{deleteError[t.id]}</p>}
-            </div>
-            <div className="shrink-0 flex items-center gap-2">
-              <EligibleBadge value={t.eligible_final} />
-              {!readOnly && (
+      {teams.length > 0 && (
+        <ul className="v2-adm-list" aria-label="Clubes">
+          {teams.map((t) => (
+            <li key={t.id}>
+              {editingId === t.id ? (
+                <TeamFormCard form={form} setForm={setForm} onSave={handleSave} onCancel={cancelEdit} saving={saving} error={saveError} title="Editar clube" flat />
+              ) : (
                 <>
-                  <button onClick={() => startEdit(t)} className="tap-h-44 text-[11px] font-semibold text-[var(--text-2)] bg-[var(--surface-strong)] px-2.5 rounded-lg">
-                    Editar
-                  </button>
-                  <button onClick={() => handleDelete(t)} disabled={deletingId === t.id} className="tap-h-44 shrink-0 text-[var(--danger)] px-1" aria-label={`Apagar ${t.name}`}>
-                    <Trash2 size={14} />
-                  </button>
+                  <div className="v2-adm-row">
+                    <div className="v2-adm-grow">
+                      <p className="v2-adm-t">
+                        {t.name}
+                        {t.short_name && <small> ({t.short_name})</small>}
+                      </p>
+                      <p className="v2-adm-m">{KIND_LABEL[t.kind] || t.kind}</p>
+                    </div>
+                    <EligibleBadge value={t.eligible_final} />
+                  </div>
+                  {deleteError[t.id] && <p className="v2-adm-err" role="alert">{deleteError[t.id]}</p>}
+                  {!readOnly && (
+                    <div className="v2-adm-actions is-end">
+                      <button type="button" onClick={() => startEdit(t)} className="v2-adm-btn">
+                        <Pencil size={16} aria-hidden="true" /> Editar
+                      </button>
+                      <button type="button" onClick={() => handleDelete(t)} disabled={deletingId === t.id} className="v2-adm-btn is-danger" aria-label={`Apagar ${t.name}`}>
+                        <Trash2 size={16} aria-hidden="true" /> Apagar
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
-            </div>
-          </div>
-        )
-      ))}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-function TeamFormCard({ form, setForm, onSave, onCancel, saving, error, title }) {
+function TeamFormCard({ form, setForm, onSave, onCancel, saving, error, title, flat = false }) {
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const inputCls = 'w-full bg-[var(--bg-app)] border border-[var(--border-glass-strong)] rounded-xl py-2 px-3 text-xs text-[var(--text-2)] outline-none';
-  return (
-    <div className="card rounded-2xl p-4 bg-[var(--surface-glass)] border border-[var(--border-glass-strong)] space-y-2.5">
-      <p className="text-[11px] font-bold uppercase text-[var(--text-3)]">{title}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <input aria-label="Nome do clube" className={inputCls} value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="Nome" />
-        <input aria-label="Nome curto do clube" className={inputCls} value={form.short_name} onChange={(e) => setField('short_name', e.target.value)} placeholder="Nome curto" />
+  const body = (
+    <>
+      <h3 className="v2-adm-h">{title}</h3>
+      <div className="v2-adm-grid2">
+        <input aria-label="Nome do clube" className="v2-adm-input" value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="Nome" />
+        <input aria-label="Nome curto do clube" className="v2-adm-input" value={form.short_name} onChange={(e) => setField('short_name', e.target.value)} placeholder="Nome curto" />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <select aria-label="Tipo de clube" className={inputCls} value={form.kind} onChange={(e) => setField('kind', e.target.value)}>
+      <div className="v2-adm-grid2">
+        <select aria-label="Tipo de clube" className="v2-adm-input" value={form.kind} onChange={(e) => setField('kind', e.target.value)}>
           <option value="clube">Clube</option>
           <option value="individual">Individual</option>
         </select>
-        <select aria-label="Elegibilidade para a final" className={inputCls} value={form.eligible_final} onChange={(e) => setField('eligible_final', e.target.value)}>
+        <select aria-label="Elegibilidade para a final" className="v2-adm-input" value={form.eligible_final} onChange={(e) => setField('eligible_final', e.target.value)}>
           <option value="">Por confirmar</option>
           <option value="true">Elegível</option>
           <option value="false">Não elegível</option>
         </select>
       </div>
-      {error && <p className="text-[11px] text-[var(--danger)]">{error}</p>}
-      <div className="flex gap-2">
-        <button onClick={onCancel} className="tap-h-44 flex-1 text-xs font-semibold text-[var(--text-3)] bg-[var(--surface-strong)] rounded-xl">Cancelar</button>
-        <button onClick={onSave} disabled={saving} className="tap-h-44 flex-1 text-xs font-semibold text-[var(--race-ink)] bg-[var(--race)] rounded-xl">
+      {error && <p className="v2-adm-err" role="alert">{error}</p>}
+      <div className="v2-adm-actions is-fill">
+        <button type="button" onClick={onCancel} className="v2-adm-btn">Cancelar</button>
+        <button type="button" onClick={onSave} disabled={saving} className="v2-adm-btn is-primary">
           {saving ? 'A guardar…' : 'Guardar'}
         </button>
       </div>
-    </div>
+    </>
   );
+  // Dentro da lista é uma linha da lista (sem caixa à volta); fora dela, a sua própria secção.
+  return flat
+    ? <div className="v2-adm-stack is-tight">{body}</div>
+    : <section className="v2-adm-sec">{body}</section>;
 }
