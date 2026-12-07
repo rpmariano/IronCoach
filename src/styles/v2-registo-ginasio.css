@@ -12,14 +12,6 @@
 /* Dois campos lado a lado (a data e a hora, as métricas do relógio). */
 .v2-rgym-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-/* Os campos de texto: o poço do v2 (--input-bg, --border-control), raio 8, sem sombra. */
-.v2-rgym .v2-rgym-field {
-  background: var(--input-bg); border: 1px solid var(--border-control);
-  border-radius: var(--v2-radius); box-shadow: none; color: var(--v2-ink);
-}
-.v2-rgym .v2-rgym-field::placeholder { color: var(--text-placeholder); }
-.v2-rgym .v2-rgym-field:focus { border-color: var(--v2-focus); }
-
 /* Força ou aula: duas escolhas lado a lado; a escolhida na tinta do ginásio. */
 .v2-rgym-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .v2-rgym-kind > button,

@@ -4,13 +4,15 @@ import { X } from 'lucide-react';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
+import { v2Accent } from './v2Accent';
+import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
    §1, decisão 12 — feita com o Corpo, o registo mais pequeno, antes da
    Corrida). O que é igual em todos fica aqui; o que é de cada módulo
    (campos, leitura de prints, gravação) fica em quem a usa:
 
-   · o cartão em vidro com a lavagem na cor do módulo (`accent`);
+   · a cor do módulo (`accent`; no v2, o token do tema, ver v2Accent.js);
    · o cabeçalho — ícone, título, fechar (com o aviso se houver alterações);
    · `status`: a espera e a falha da análise, acima do formulário;
    · `busy`: o formulário bloqueado enquanto a Carol trabalha;
@@ -32,10 +34,12 @@ export default function RegistrationShell({
   // que falta para gravar — com ele, o aviso de saída não oferece «Gravar e sair».
   stickyHeader = false, leaveMissing = null,
 }) {
+  // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
+  const acc = v2Accent(accent);
   return (
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
     // `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css).
-    <div className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': accent, paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -43,11 +47,9 @@ export default function RegistrationShell({
         <div className={`flex items-center justify-between gap-2 mb-3 px-1${stickyHeader ? ' reg-head-sticky' : ''}`} data-testid={stickyHeader ? 'reg-head-sticky' : undefined}>
           <div className="flex items-center gap-2.5 min-w-0">
             {Icon && (
-              <span
-                className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center"
-                style={{ background: `color-mix(in srgb, ${accent} 16%, transparent)` }}
-              >
-                <Icon className="w-5 h-5" style={{ color: accent }} aria-hidden="true" />
+              // v2: o ícone na cor do módulo, sem a lavagem por trás.
+              <span className="v2-regsh-icon">
+                <Icon className="w-5 h-5" style={{ color: acc }} aria-hidden="true" />
               </span>
             )}
             {/* No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
@@ -56,14 +58,12 @@ export default function RegistrationShell({
           <button
             onClick={exit.requestClose}
             type="button"
-            // O círculo desenha-se com 36px; a área tocável à volta tem 44 (--tap).
-            className="tap-44 shrink-0"
+            // v2: um quadrado de 44 px com o filete, raio 8 (como o fechar das persianas).
+            className="v2-regsh-close"
             title="Fechar"
             aria-label="Fechar"
           >
-            <span className="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--surface-card)] border border-[var(--border-card)] text-[var(--text-2)] hover:bg-[var(--surface-chip)] transition-colors">
-              <X size={16} />
-            </span>
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 

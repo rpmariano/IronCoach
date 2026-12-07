@@ -59,7 +59,7 @@ describe('Refeição v2 — começa pelas fotos', () => {
     render(<MealRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('meal-reg-manual'));
     expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
-    expect(document.querySelector('.reg-section span[aria-hidden="true"].rounded-full')).toBeNull();
+    expect(document.querySelector('.reg-section .v2-regsh-step')).toBeNull();
   });
 
   it('com uma foto por ler, continua no passo das fotos, com «Ler e preencher»', async () => {

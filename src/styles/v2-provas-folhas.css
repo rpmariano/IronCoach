@@ -34,25 +34,8 @@
 .v2-pvf-skel { height: 180px; border-radius: var(--v2-radius); background: var(--v2-panel); }
 .v2-pvf-save { margin-top: 6px; }
 
-/* Os campos das memórias (RaceMemoriesFields) e a leitura do diploma (DiplomaReadingCard) são
-   partilhados com o registo da corrida: aqui só se vestem no v2, sem lhes mexer na marcação.
-   Os estilos em linha deles obrigam ao !important. */
-.v2-pvf-mem [style*="text-transform: uppercase"] { font-size: 13.5px !important; font-weight: 600 !important; color: var(--v2-ink2) !important; }
-.v2-pvf-mem label[style*="dashed"] {
-  border-radius: var(--v2-radius) !important; min-height: 48px !important;
-  font: 700 14.5px var(--v2-font) !important;
-}
-.v2-pvf-mem p.text-\[11px\], .v2-pvf-mem span.text-\[11px\] { font-size: 13px; color: var(--v2-ink2) !important; }
-.v2-pvf-mem img { border-radius: var(--v2-radius) !important; border-color: var(--v2-rule) !important; }
-.v2-pvf-mem [data-testid="diploma-reading"] {
-  border-radius: var(--v2-radius) !important; background: transparent !important;
-  border: 0 !important; border-left: 3px solid var(--v2-carol) !important; padding: 2px 0 2px 12px !important;
-}
-.v2-pvf-mem [data-testid="diploma-reading"] > div:first-child { font-size: 13.5px !important; font-weight: 600 !important; color: var(--v2-carol) !important; }
-.v2-pvf-mem [data-testid="diploma-reading"] span[style*="background"] { background: var(--v2-rule) !important; }
-.v2-pvf-mem [data-testid="diploma-reading"] p { font-size: 14px !important; color: var(--v2-ink2) !important; }
-.v2-pvf-mem [data-testid="diploma-reading"] p:first-of-type { color: var(--v2-ink) !important; }
-.v2-pvf-mem [data-testid="diploma-reading-error"] { color: var(--danger) !important; }
+/* Os campos das memórias (RaceMemoriesFields) e a leitura do diploma (DiplomaReadingCard) já são
+   v2 por dentro (v2-memorias.css): aqui não se lhes mexe. */
 
 /* ── O Mural ─────────────────────────────────────────────────────────────────────────────────── */
 /* A pré-visualização fica à vista ao fazer scroll: o fundo é o do ecrã. */

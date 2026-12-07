@@ -1025,7 +1025,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             <FieldInput id="gr-data-do-treino"
               type="date"
               aria-label="Data do treino"
-              className="v2-rgym-field"
               value={date}
               max={todayISO()}
               onChange={e => handleDateChange(e.target.value)}
@@ -1036,7 +1035,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             <FieldInput id="gr-hora-do-treino"
               type="time"
               aria-label="Hora do treino"
-              className="v2-rgym-field"
               value={startTime}
               onChange={e => { setStartTime(e.target.value); setIsFormDirty(true); }}
             />
@@ -1052,7 +1050,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <FieldInput id="gr-nome-da-sessao-opcional-ex"
             type="text"
             maxLength={80}
-            className="v2-rgym-field"
             value={name}
             onChange={e => { setName(e.target.value); setIsFormDirty(true); }}
             placeholder="Nome do treino"
@@ -1098,7 +1095,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
               <FieldInput id="gr-duracao-ex-43m"
                 type="text"
                 inputMode="text"
-                className="v2-rgym-field v2-num"
+                className="v2-num"
                 value={durationStr}
                 onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 45m"
@@ -1110,7 +1107,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 type="number"
                 min="0"
                 step="1"
-                className="v2-rgym-field v2-num"
+                className="v2-num"
                 value={calories}
                 onChange={e => { setCalories(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 350"
@@ -1122,7 +1119,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 type="number"
                 min="0"
                 step="1"
-                className="v2-rgym-field v2-num"
+                className="v2-num"
                 value={avgHr}
                 onChange={e => { setAvgHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 135"
@@ -1134,7 +1131,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 type="number"
                 min="0"
                 step="1"
-                className="v2-rgym-field v2-num"
+                className="v2-num"
                 value={maxHr}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 168"
@@ -1176,7 +1173,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             value={notes}
             onChange={e => { setNotes(e.target.value); setIsFormDirty(true); }}
             placeholder="Contexto do treino..."
-            className="resize-none v2-rgym-field"
+            className="resize-none"
           />
           {/* #99: sem o botão «Preencher o formulário com isto»: as observações seguem com o
               registo e a Carol lê-as ao analisar. */}

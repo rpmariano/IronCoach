@@ -1,0 +1,50 @@
+/* Os campos das memórias da prova (RaceMemoriesFields) e a leitura do diploma (DiplomaReadingCard)
+   no Design v2. Partilhados pelo registo da prova e pela persiana «Memórias» do hub. Só seletores
+   .v2-mem-. Só tokens (v2.css). Raio 8, sem sombra, gradiente nem vidro; sem maiúsculas forçadas. */
+
+.v2-mem-field { margin-bottom: 16px; }
+.v2-mem-lbl { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
+.v2-mem-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-mem-count { font-size: 13px; color: var(--v2-ink2); }
+.v2-mem-note { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+
+/* «Adicionar o diploma / a medalha / fotografias»: a área tracejada da prova. */
+.v2-mem-slot {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 8px;
+  background: var(--tint-race-bg); color: var(--race);
+  border: 1px dashed var(--tint-race-bd); border-radius: var(--v2-radius);
+  font: 700 14.5px var(--v2-font); cursor: pointer;
+}
+.v2-mem-slot:focus-within { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* O ficheiro escolhido: a miniatura, o nome e o «remover». */
+.v2-mem-file { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.v2-mem-thumb { width: 56px; height: 56px; flex-shrink: 0; object-fit: cover; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); }
+.v2-mem-pdf { display: grid; place-items: center; width: 56px; height: 56px; flex-shrink: 0; background: var(--tint-race-bg); color: var(--race); border: 1px solid var(--tint-race-bd); border-radius: var(--v2-radius); }
+.v2-mem-name { flex: 1; min-width: 0; font-size: 14px; color: var(--v2-ink2); }
+.v2-mem-name.is-cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-mem-trash { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; background: none; border: 0; color: var(--v2-ink2); cursor: pointer; }
+.v2-mem-trash:hover { color: var(--danger); }
+.v2-mem-trash:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; border-radius: var(--v2-radius); }
+
+/* As fotografias: a grelha de 3, o «remover» num alvo de 44 px. */
+.v2-mem-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.v2-mem-ph { position: relative; aspect-ratio: 1 / 1; }
+.v2-mem-ph img { display: block; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius); }
+.v2-mem-x {
+  position: absolute; top: -6px; right: -6px; width: 44px; height: 44px;
+  display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--v2-ink);
+}
+.v2-mem-x > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--v2-bg); border: 1px solid var(--v2-rule); }
+.v2-mem-x:hover > span { color: var(--danger); }
+.v2-mem-x:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -4px; border-radius: 50%; }
+
+/* A leitura do diploma: a linha da Carol (a barra à esquerda), sem caixa. */
+.v2-mem-read { margin-top: 12px; padding: 2px 0 2px 12px; border-left: 3px solid var(--v2-carol); }
+.v2-mem-read-t { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--v2-carol); }
+.v2-mem-read-sk { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.v2-mem-read-sk > span { display: block; height: 12px; border-radius: var(--v2-radius); background: var(--v2-rule); }
+.v2-mem-read-sk > span:last-child { width: 66%; }
+.v2-mem-read-p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--v2-ink); }
+.v2-mem-read-s { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
+.v2-mem-read-err { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--danger); }
