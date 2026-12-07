@@ -8,7 +8,7 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 import { useAppStore } from '../store';
-import { planGapCandidate, planGapInputFromStore, offerPlanGapOnOpen } from './planGap';
+import { planGapCandidate, planGapInputFromStore, offerPlanGapOnOpen, isPlanGapInFlight } from './planGap';
 import { wasProactiveSent } from './coachProactive';
 
 /* O caso do Rui (2026-12-07): o plano aceite de 30/11 vai até à Meia de Cascais (7/2), mas os
@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 7, 10, 0));
   window.localStorage.clear();
   invoke.mockReset();
-  useAppStore.setState({ ...RUI, profile: { id: 'rui' }, coachMessages: [], coachSuggestions: [] });
+  useAppStore.setState({ ...RUI, profile: { id: 'rui' }, coachMessages: [], coachSuggestions: [], coachLoading: false, activeTab: 'home' });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -79,21 +79,51 @@ describe('offerPlanGapOnOpen', () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
-  it('dois pedidos ao mesmo tempo saem uma vez só', async () => {
+  it('dois pedidos ao mesmo tempo saem uma vez só; enquanto corre, a chave está «a caminho»', async () => {
     let resolve;
     invoke.mockReturnValue(new Promise((r) => { resolve = r; }));
     const a = offerPlanGapOnOpen({ today: HOJE });
     const b = offerPlanGapOnOpen({ today: HOJE });
+    expect(isPlanGapInFlight(KEY)).toBe(true);
     resolve({ data: { model_message: { id: 'm1', content: 'Olá' }, suggestions: [] }, error: null });
     await Promise.all([a, b]);
     expect(invoke).toHaveBeenCalledTimes(1);
+    expect(isPlanGapInFlight(KEY)).toBe(false);
   });
 
-  it('plan_resume_gone (a chave já não vale) marca a chave e não escreve nada no chat', async () => {
+  it('com o chat aberto, ou a meio de um turno, não pede (fica para o efeito do Coach)', async () => {
+    useAppStore.setState({ activeTab: 'coach' });
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
+    useAppStore.setState({ activeTab: 'home', coachLoading: true });
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('uma resposta repetida (replayed) que já está no chat não entra outra vez', async () => {
+    useAppStore.setState({ coachMessages: [{ id: 'm1', role: 'assistant', content: 'Mando a próxima semana?' }] });
+    invoke.mockResolvedValue({ data: { replayed: true, model_message: { id: 'm1', content: 'Mando a próxima semana?' }, suggestions: ['Manda a próxima semana', 'Agora não'] }, error: null });
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('sent');
+    expect(useAppStore.getState().coachMessages).toHaveLength(1);
+  });
+
+  it('already_sent marca a chave', async () => {
+    invoke.mockResolvedValue({ data: { skipped: true, reason: 'already_sent' }, error: null });
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('skipped');
+    expect(wasProactiveSent('rui', { trigger: 'plan_resume', key: KEY })).toBe(true);
+  });
+
+  it('um erro a ler os dados ou a chamar não rebenta: devolve null ou retry', async () => {
+    invoke.mockRejectedValue(new Error('boom'));
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('retry');
+    useAppStore.setState({ coachPlans: [{ get status() { throw new Error('mau'); } }] });
+    expect(await offerPlanGapOnOpen({ today: HOJE })).toBeNull();
+  });
+
+  it('plan_resume_gone (já não vale agora) não escreve nada nem marca a chave: pode voltar a ser oferecida', async () => {
     invoke.mockResolvedValue({ data: { skipped: true, reason: 'plan_resume_gone', model_message: null, suggestions: [] }, error: null });
     expect(await offerPlanGapOnOpen({ today: HOJE })).toBe('skipped');
     expect(useAppStore.getState().coachMessages).toEqual([]);
-    expect(wasProactiveSent('rui', { trigger: 'plan_resume', key: KEY })).toBe(true);
+    expect(wasProactiveSent('rui', { trigger: 'plan_resume', key: KEY })).toBe(false);
   });
 
   it('quiet_hours ou a rede em falha: tenta outra vez na próxima abertura', async () => {

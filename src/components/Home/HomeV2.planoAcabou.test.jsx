@@ -9,6 +9,13 @@ import { computeAcceptedWindow, hasCurrentAcceptedPlan, planTrainingEnd, planRac
 import { noPlanCopy } from './DayPlanCard';
 import { markProactiveSent } from '../../utils/coachProactive';
 
+// A chave «a caminho» pela abertura da app (utils/planGap.js), controlada pelo teste.
+const aCaminho = vi.hoisted(() => new Set());
+vi.mock('../../utils/planGap', async (importOriginal) => ({
+  ...(await importOriginal()),
+  isPlanGapInFlight: (key) => aCaminho.has(key),
+}));
+
 /* O plano do Rui (2026-12-07): aceite até à prova (7 de fevereiro), mas os treinos acabavam a
    6 de dezembro. O Início ficava com «plano» sem nada para fazer e sem o pedido da semana
    seguinte. Relógio congelado: hoje é segunda, 7 de dezembro de 2026. */
@@ -134,6 +141,23 @@ describe('Início v2 — o plano acabou antes da prova', () => {
     expect(setProactiveKeyRequested).toHaveBeenCalledWith('plan_resume:gap:r1:2026-12-06');
     expect(setCoachIntent).not.toHaveBeenCalled();
     expect(setActiveTab).toHaveBeenCalledWith('coach');
+  });
+
+  it('com a abertura ainda a pedir a mesma oferta, o botão só abre a Carol (não a pede outra vez)', async () => {
+    act(() => setDesignV2(true));
+    const setProactiveKeyRequested = vi.fn();
+    aCaminho.add('plan_resume:gap:r1:2026-12-06');
+    try {
+      useAppStore.setState({ ...PLANO_ATE_A_PROVA, raceEvents: [MEIA], setProactiveKeyRequested });
+      render(<ToastProvider><Home /></ToastProvider>);
+      await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+      fireEvent.click(screen.getByTestId('home-v2-no-plan-cta'));
+      expect(setProactiveKeyRequested).not.toHaveBeenCalled();
+      expect(setCoachIntent).not.toHaveBeenCalled();
+      expect(setActiveTab).toHaveBeenCalledWith('coach');
+    } finally {
+      aCaminho.clear();
+    }
   });
 
   it('mostra «O plano acabou antes da prova»; com a oferta já dita e respondida, o botão abre a Carol com adapt_plan', async () => {
