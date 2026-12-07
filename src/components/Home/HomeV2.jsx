@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import '../../styles/v2-components.css';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
-import { buildPlanDays, computeAcceptedWindow } from './WeeklyPlanCard';
+import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO, raceForDate } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
@@ -273,11 +273,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* Sem plano aceite, o «Hoje» diz o que o cartão de sempre diz (noPlanCopy, DayPlanCard): a prova
      de hoje, as propostas no chat, o plano que acabou, ou «Sem plano acordado» com o pedido à
      Carol; e o aviso das propostas só aparece quando esse texto não as diz já (hideBanner). */
-  const temPlano = !!computeAcceptedWindow(coachPlans, coachPlanItems, today);
+  // Só conta como plano o que ainda tem treino de hoje em diante: um plano que vai até à prova
+  // com os treinos acabados é «o plano acabou», com o pedido da semana seguinte (2026-12-07).
+  const temPlano = hasCurrentAcceptedPlan(coachPlans, coachPlanItems, today);
   const semPlano = temPlano ? null : noPlanCopy({
     pendingCount: propostas,
     hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
     raceToday: raceForDate(raceEvents, today),
+    nextRace: race && raceDateISO && raceDateISO > today ? { name: race.name, days: diasEntre(today, raceDateISO) } : null,
   });
   const mostrarPropostas = propostas > 0 && (temPlano || !semPlano?.hideBanner);
   const semPlanoAcao = () => {

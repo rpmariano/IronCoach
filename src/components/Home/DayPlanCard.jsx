@@ -82,7 +82,9 @@ export function planWeekLabel(planWindow, today = todayISO()) {
    fica por cima). */
 const EXTENSO = { 2: 'duas', 3: 'três', 4: 'quatro', 5: 'cinco' };
 
-export function noPlanCopy({ pendingCount = 0, hadPlan = false, raceToday = null } = {}) {
+/* `nextRace` ({ name, days }): o plano acabou mas a prova ainda vem aí (o plano
+   do Rui, 2026-12-07). Diz-se a prova, e o pedido é a semana seguinte. */
+export function noPlanCopy({ pendingCount = 0, hadPlan = false, raceToday = null, nextRace = null } = {}) {
   if (raceToday) {
     return {
       title: raceToday.name || 'Dia de prova',
@@ -108,6 +110,14 @@ export function noPlanCopy({ pendingCount = 0, hadPlan = false, raceToday = null
       body: `Deixei-te ${EXTENSO[pendingCount] || pendingCount} propostas. Vê-as e diz-me o que serve.`,
       cta: 'Ver as propostas',
       hideBanner: true,
+    };
+  }
+  if (hadPlan && nextRace?.name && nextRace.days > 0) {
+    return {
+      title: 'O plano acabou antes da prova',
+      body: `${nextRace.days === 1 ? 'Falta 1 dia' : `Faltam ${nextRace.days} dias`} para a prova: ${nextRace.name}. Combinamos a semana seguinte?`,
+      cta: 'Combinar a semana seguinte',
+      hideBanner: false,
     };
   }
   if (hadPlan) {
