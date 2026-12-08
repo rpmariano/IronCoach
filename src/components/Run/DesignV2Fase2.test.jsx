@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /* Design v2, fase 2 (2026-11-25): a lista de provas, o seletor plano do hub e o depois da prova. */
 
@@ -80,6 +82,24 @@ describe('Lista de provas v2', () => {
 });
 
 describe('Lista de provas v2 — revisão', () => {
+  it('lote 6: o chevron tem coluna própria, com ou sem etiqueta (as por registar não a têm)', () => {
+    const passada = new Date(); passada.setDate(passada.getDate() - 3);
+    useAppStore.setState({ raceEvents: [
+      { id: 'a', name: 'Corrida do Tejo', date: inDays(12), distance_km: 10, status: 'agendada' },
+      { id: 'b', name: 'Meia de Lisboa', date: passada.toISOString().slice(0, 10), distance_km: 21.1, status: 'agendada' },
+    ], runs: [] });
+    render(<RacesV2 />);
+    const comEtiqueta = within(screen.getByTestId('races-v2-proximas')).getAllByRole('button')[0];
+    const semEtiqueta = within(screen.getByTestId('races-v2-por-registar')).getAllByRole('button')[0];
+    expect(comEtiqueta.querySelector('.v2-rl-tag')).not.toBeNull();
+    expect(semEtiqueta.querySelector('.v2-rl-tag')).toBeNull();
+    for (const b of [comEtiqueta, semEtiqueta]) expect(b.lastElementChild).toHaveClass('lucide-chevron-right');
+    const css = readFileSync(resolve(__dirname, '../../styles/v2-components.css'), 'utf8');
+    expect(css).toMatch(/\.v2-rl-main \{[^}]*grid-template-columns: 48px 1fr auto 18px/);
+    expect(css).toMatch(/\.v2-rl-main > \.v2-rl-tag \{ grid-column: 3; \}/);
+    expect(css).toMatch(/\.v2-rl-main > svg\.lucide-chevron-right \{ grid-column: 4; align-self: center; \}/);
+  });
+
   it('a data entra no nome acessível do botão de cada linha', () => {
     const d = new Date(); d.setDate(d.getDate() + 12);
     useAppStore.setState({ raceEvents: [{ id: 'a', name: 'Corrida do Tejo', date: d.toISOString().slice(0, 10), distance_km: 10, status: 'agendada' }], runs: [] });
