@@ -46,6 +46,12 @@
 .v2-arr-link:disabled { opacity: .6; cursor: default; }
 .v2-arr-link:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
+/* O modo demo no ecrã de entrada, só em dev (Auth.jsx, DemoEntry): separado por um filete. */
+.v2-arr-dev { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--v2-rule); }
+.v2-arr-dev-note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
+.v2-arr-dev-variants { display: flex; flex-wrap: wrap; justify-content: center; }
+.v2-arr-dev-variants .v2-arr-link { display: inline-flex; align-items: center; }
+
 /* ── Sem rede no arranque (OfflineBootScreen) ────────────────────────────── */
 .v2-arr-off {
   min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
