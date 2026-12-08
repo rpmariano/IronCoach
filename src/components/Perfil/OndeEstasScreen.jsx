@@ -382,11 +382,11 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
                   type="button"
                   data-testid={`onde-estas-alargar-${passo.step}`}
                   onClick={() => setSegmento(passo.segment)}
-                  className="v2-pfs-row is-inline"
+                  className="v2-row is-line"
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block">{passo.label}</span>
-                    <span className="v2-pfs-row-s">{passo.detail}</span>
+                  <span className="v2-row-m">
+                    <span className="v2-row-t">{passo.label}</span>
+                    <span className="v2-row-s">{passo.detail}</span>
                   </span>
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
@@ -465,9 +465,9 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
             type="button"
             data-testid="onde-estas-ver-tabelas"
             onClick={() => onOpenTabelas(segmento, janela?.window_start, janela?.window_end)}
-            className="v2-pfs-row"
+            className="v2-row is-solo"
           >
-            As tabelas com nomes
+            <span className="v2-row-m v2-row-t">As tabelas com nomes</span>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
         </>

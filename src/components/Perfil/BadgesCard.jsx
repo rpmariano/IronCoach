@@ -139,7 +139,26 @@ export default function BadgesCard() {
      de rodapé sem caixa: só o filete por cima, porque já estão dentro do painel. */
   const Card = v2 ? 'div' : GlassCard;
   const cardProps = v2 ? { className: 'v2-perfil-sec' } : { radius: 22, padding: 14 };
-  const linha = v2 ? { className: 'v2-perfil-line' } : { className: 'w-full flex items-center gap-2.5 text-left', style: LINHA };
+  const linha = v2 ? { className: 'v2-row is-line' } : { className: 'w-full flex items-center gap-2.5 text-left', style: LINHA };
+  /* O texto de uma linha. No v2 (lote 5, r32 §3) é o da .v2-row: o nome em 600 15 e o resto em
+     13 (nunca abaixo de 12), e o chevron de 18 na tinta 2. Na v1, a frase corrida de sempre. */
+  const texto = (nome, resto) => (v2 ? (
+    <>
+      <span className="v2-row-m">
+        <span className="v2-row-t">{nome}</span>
+        <span className="v2-row-s">{resto}</span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </>
+  ) : (
+    <>
+      <span className="flex-1 text-[12px] leading-[1.45]" style={{ color: 'var(--text-3)' }}>
+        <span className="font-extrabold" style={{ color: 'var(--text-2)' }}>{nome}</span>
+        {`${sep}${resto}`}
+      </span>
+      <ChevronRight size={15} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+    </>
+  ));
   const sep = v2 ? ': ' : ': ';
 
   return (
@@ -188,11 +207,7 @@ export default function BadgesCard() {
             onClick={() => setAbertoKey(maisPerto.key)}
             {...linha}
           >
-            <span className="flex-1 text-[12px] leading-[1.45]" style={{ color: 'var(--text-3)' }}>
-              <span className="font-extrabold" style={{ color: 'var(--text-2)' }}>{maisPerto.name}</span>
-              {`${sep}${maisPerto.linha}`}
-            </span>
-            <ChevronRight size={15} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            {texto(maisPerto.name, maisPerto.linha)}
           </button>
         )}
 
@@ -203,11 +218,7 @@ export default function BadgesCard() {
             onClick={() => setPorGanharAberto(true)}
             {...linha}
           >
-            <span className="flex-1 text-[12px] leading-[1.45]" style={{ color: 'var(--text-3)' }}>
-              <span className="font-extrabold" style={{ color: 'var(--text-2)' }}>O que há para ganhar</span>
-              {`${sep}${porGanhar.length} por ganhar`}
-            </span>
-            <ChevronRight size={15} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            {texto('O que há para ganhar', `${porGanhar.length} por ganhar`)}
           </button>
         )}
 
@@ -218,11 +229,7 @@ export default function BadgesCard() {
             onClick={() => setOndeEstasAberto(true)}
             {...linha}
           >
-            <span className="flex-1 text-[12px] leading-[1.45]" style={{ color: 'var(--text-3)' }}>
-              <span className="font-extrabold" style={{ color: 'var(--text-2)' }}>Onde estás</span>
-              {`${sep}o teu percentil no escalão`}
-            </span>
-            <ChevronRight size={15} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            {texto('Onde estás', 'o teu percentil no escalão')}
           </button>
         )}
       </Card>

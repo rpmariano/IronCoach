@@ -103,6 +103,37 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(css('v2-evo-corpo.css')).toMatch(/--v2-btn-bg: var\(--body\); background: var\(--v2-btn-bg\)/);
   });
 
+  it('a linha única .v2-row (lote 5): 56 px, 600 15, gap 12, estados e foco; o texto 15/13; os nomes antigos já não definem a caixa', () => {
+    const row = corpoDe(COMP, '.v2-row');
+    expect(row).toMatch(/min-height: 56px/);
+    expect(row).toMatch(/gap: 12px; padding: 10px 0/);
+    expect(row).toMatch(/font: 600 15px\/1\.3 var\(--v2-font\)/);
+    expect(corpoDe(COMP, '.v2-row-t')).toMatch(/font-size: 15px; font-weight: 600/);
+    expect(corpoDe(COMP, '.v2-row-s')).toMatch(/font-size: 13px/);
+    expect(corpoDe(COMP, '.v2-row > svg.lucide-chevron-right')).toMatch(/width: 18px; height: 18px; color: var\(--v2-ink2\)/);
+    const estados = regras(COMP).find(([sels]) => sels.includes('.v2-row:not(:disabled):is(:hover, :active)'));
+    expect(estados[0]).toContain('.v2-rl-main:is(:hover, :active)');
+    expect(estados[1]).toMatch(/background: var\(--surface-glass-hover\)/);
+    expect(corpoDe(COMP, '.v2-row:focus-visible')).toMatch(/outline: 2px solid var\(--v2-focus\)/);
+    // As caixas antigas saíram dos ficheiros de cada ecrã.
+    const caixa = (src, cls) => regras(src).some(([sels, c]) => sels.includes(cls) && /min-height|padding|display: flex/.test(c));
+    expect(caixa(css('v2-perfil.css'), '.v2-perfil-row')).toBe(false);
+    expect(caixa(css('v2-perfil.css'), '.v2-perfil-line')).toBe(false);
+    expect(caixa(css('v2-perfil-seccoes.css'), '.v2-pfs-row')).toBe(false);
+    expect(caixa(css('v2-admin.css'), '.v2-adm-rowbtn')).toBe(false);
+    expect(caixa(css('v2-armario.css'), '.v2-arm-row')).toBe(false);
+    expect(caixa(css('v2-despensa.css'), '.v2-dsp-row')).toBe(false);
+    // O menu do «+»: 56 px e 600 15.
+    expect(corpoDe(css('v2.css'), '.v2-fab-row')).toMatch(/min-height: 56px;.*font: 600 15px var\(--v2-font\)/);
+  });
+
+  it('o interruptor: a caixa com role="switch" é desenhada como interruptor (o carril de 44 × 26), ligada no --ok (lote 5)', () => {
+    const sw = ':is(.v2-pfs-switch, .v2-cup-np) input[role="switch"]';
+    expect(corpoDe(COMP, sw)).toMatch(/appearance: none;[\s\S]*width: 44px; height: 26px/);
+    expect(corpoDe(COMP, `${sw}:checked`)).toMatch(/background: var\(--ok\)/);
+    expect(corpoDe(COMP, `${sw}:checked::after`)).toMatch(/translateX\(18px\)/);
+  });
+
   it('o seletor plano: uma só regra para o escolhido (.v2-seg button.is-on); o Armário e a Despensa já não têm a sua (lote 4)', () => {
     const v2 = css('v2.css');
     expect(corpoDe(v2, '.v2-seg button.is-on')).toMatch(/background: var\(--v2-rule\); color: var\(--v2-ink\)/);

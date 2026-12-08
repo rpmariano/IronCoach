@@ -145,24 +145,36 @@ describe('Perfil — Design v2', () => {
     expect(guardar).toHaveAttribute('aria-describedby', 'perfil-save-hint');
   });
 
-  it('as entradas da Vitrina e da Carol são linhas planas; o tutorial sem caixa à volta do ícone', () => {
+  it('as entradas da Vitrina e da Carol são a .v2-row solta: sem avatar, sem estilos inline, subtítulo do .v2-row-s (lote 5)', () => {
     ligarV2();
     render(<Perfil />);
-    expect(screen.getByTestId('perfil-privacidade-tabelas')).toHaveClass('v2-perfil-row');
-    expect(screen.getByTestId('perfil-privacidade-tabelas')).not.toHaveAttribute('style');
-    const arranque = screen.getByRole('button', { name: /Rever o arranque com a Carol/ });
-    expect(arranque).toHaveClass('v2-perfil-row');
-    const tutorial = screen.getByRole('button', { name: /Ver tutorial da app/ });
-    expect(tutorial).toHaveClass('v2-perfil-row');
-    expect(tutorial.querySelector('div')).toBeNull();
+    const linhas = [
+      screen.getByTestId('perfil-privacidade-tabelas'),
+      screen.getByRole('button', { name: /Rever o arranque com a Carol/ }),
+      screen.getByRole('button', { name: /Ver tutorial da app/ }),
+    ];
+    for (const l of linhas) {
+      expect(l).toHaveClass('v2-row', 'is-solo');
+      expect(l).not.toHaveAttribute('style');
+      // Nada de avatares nem quadrados com tinta; o texto sem os 13,5/800 inline.
+      expect(l.querySelector('img, div')).toBeNull();
+      expect(l.querySelector('[style*="font-size"], [style*="font-weight"]')).toBeNull();
+      expect(l.querySelector('.v2-row-t')).not.toBeNull();
+      expect(l.querySelector('.v2-row-s')).not.toBeNull();
+      expect(l.querySelector('svg.lucide-chevron-right')).not.toBeNull();
+    }
   });
 
   it('as linhas dos badges e as notas da memória não são caixas dentro do painel', () => {
     ligarV2();
     render(<Perfil />);
     const card = screen.getByTestId('badges-card');
-    expect(within(card).getByTestId('badges-progresso')).toHaveClass('v2-perfil-line');
-    expect(within(card).getByTestId('badges-por-ganhar')).toHaveClass('v2-perfil-line');
+    for (const id of ['badges-progresso', 'badges-por-ganhar']) {
+      const l = within(card).getByTestId(id);
+      expect(l).toHaveClass('v2-row', 'is-line');
+      expect(l.querySelector('.v2-row-t')).not.toBeNull();
+      expect(l.querySelector('[class*="text-[12px]"]')).toBeNull();
+    }
     expect(within(card).getByText('1 de 2')).toHaveClass('v2-perfil-count');
 
     const nota = screen.getByText('Tenho epicondilite.').closest('.v2-perfil-item');

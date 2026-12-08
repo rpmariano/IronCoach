@@ -1123,7 +1123,7 @@ export default function Perfil() {
             type="button"
             data-testid="perfil-privacidade-tabelas"
             onClick={() => setTabelasOpen(true)}
-            className={v2 ? 'v2-perfil-row' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
+            className={v2 ? 'v2-row is-solo' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
             style={v2 ? undefined : {
               minHeight: 'var(--tap)',
               padding: 15,
@@ -1132,6 +1132,23 @@ export default function Perfil() {
               border: '1px solid var(--border-glass)',
             }}
           >
+            {v2 ? (
+              // Lote 5 (r32 §3): a .v2-row, o ícone na tinta 2 e o texto da linha (600 15 / 13).
+              <>
+                <ShieldCheck size={20} aria-hidden="true" />
+                <span className="v2-row-m">
+                  <span className="v2-row-t">Comparar-me com o meu escalão</span>
+                  <span className="v2-row-s">
+                    {profile?.leaderboard_consent_at
+                      ? 'Na média e nas tabelas com o nome abreviado'
+                      : profile?.stats_pool_consent_at
+                        ? 'Na média do escalão, sem nome nenhum'
+                        : 'Fora da média: duas decisões, ambas tuas'}
+                  </span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </>
+            ) : (<>
             <ShieldCheck size={18} className="shrink-0" style={{ color: profile?.stats_pool_consent_at ? 'var(--ok)' : 'var(--text-4)' }} />
             <span className="flex-1 min-w-0">
               <span className="block" style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>
@@ -1146,6 +1163,7 @@ export default function Perfil() {
               </span>
             </span>
             <ChevronRight size={18} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            </>)}
           </button>
       </div>
       )}
@@ -1177,7 +1195,7 @@ export default function Perfil() {
           <button
             type="button"
             onClick={() => setOnboardingOpen(true)}
-            className={v2 ? 'v2-perfil-row' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
+            className={v2 ? 'v2-row is-solo' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
             style={v2 ? undefined : {
               minHeight: 'var(--tap)',
               padding: 15,
@@ -1186,13 +1204,18 @@ export default function Perfil() {
               border: '1px solid var(--tint-coach-bd)',
             }}
           >
-            <CoachAvatar size={36} radius={v2 ? 8 : 11} />
             {v2 ? (
-              <span className="flex-1 min-w-0">
-                <span className="v2-perfil-row-t">Rever o arranque com a Carol</span>
-                <span className="v2-perfil-row-s">Os seis passos outra vez, com as respostas que já deste</span>
-              </span>
-            ) : (
+              // Lote 5: sem o avatar; o ícone dela na cor dela, porque a Carol é o assunto.
+              <>
+                <CarolIcon size={20} aria-hidden="true" style={{ color: 'var(--v2-carol)' }} />
+                <span className="v2-row-m">
+                  <span className="v2-row-t">Rever o arranque com a Carol</span>
+                  <span className="v2-row-s">Os seis passos outra vez, com as respostas que já deste</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </>
+            ) : (<>
+            <CoachAvatar size={36} radius={11} />
             <span className="flex-1 min-w-0">
               <span className="block" style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--coach-soft)' }}>
                 Rever o arranque com a Carol
@@ -1201,8 +1224,8 @@ export default function Perfil() {
                 Os seis passos outra vez, com as respostas que já deste
               </span>
             </span>
-            )}
             <ChevronRight size={18} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            </>)}
           </button>
 
           {/* Tutorial da App — A Carol mostra-te a casa (specs/onboarding-tutorial.md) */}
@@ -1210,7 +1233,7 @@ export default function Perfil() {
           <button
             type="button"
             onClick={() => setTutorialOpen(true)}
-            className={v2 ? 'v2-perfil-row' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
+            className={v2 ? 'v2-row is-solo' : 'w-full flex items-center gap-3 text-left transition active:scale-[.99]'}
             style={v2 ? undefined : {
               minHeight: 'var(--tap)',
               padding: 15,
@@ -1220,8 +1243,15 @@ export default function Perfil() {
             }}
           >
             {v2 ? (
-              <Sparkles size={18} className="shrink-0" style={{ color: 'var(--coach)' }} aria-hidden="true" />
-            ) : (
+              <>
+                <Sparkles size={20} aria-hidden="true" style={{ color: 'var(--v2-carol)' }} />
+                <span className="v2-row-m">
+                  <span className="v2-row-t">Ver tutorial da app</span>
+                  <span className="v2-row-s">Conhece os ecrãs, o registo por prints e como falar com a Carol</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </>
+            ) : (<>
             <div
               className="flex items-center justify-center shrink-0"
               style={{
@@ -1234,7 +1264,6 @@ export default function Perfil() {
             >
               <Sparkles size={18} />
             </div>
-            )}
             <span className="flex-1 min-w-0">
               <span className="block" style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>
                 Ver tutorial da app
@@ -1244,6 +1273,7 @@ export default function Perfil() {
               </span>
             </span>
             <ChevronRight size={18} className="shrink-0" style={{ color: 'var(--text-4)' }} />
+            </>)}
           </button>
           )}
 

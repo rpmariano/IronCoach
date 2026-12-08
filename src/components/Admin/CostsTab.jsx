@@ -371,7 +371,7 @@ export default function CostsTab({ users = [] }) {
                 {agg.perUser.map(u => (
                   <li key={u.userId}>
                     <button type="button" disabled={u.userId === '—'} onClick={() => setUserId(userId === u.userId ? '' : u.userId)}
-                      aria-pressed={userId === u.userId} className="v2-adm-rowbtn">
+                      aria-pressed={userId === u.userId} className="v2-row v2-adm-rowbtn">
                       <span className="v2-adm-grow">
                         <span className="v2-adm-row">
                           <span className="v2-adm-t v2-adm-trunc">{u.name}</span>

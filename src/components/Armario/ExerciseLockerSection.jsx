@@ -65,7 +65,7 @@ export default function ExerciseLockerSection() {
         <ul className="v2-arm-list" aria-label="Exercícios do Armário">
           {visible.map((r) => (
             <li key={r.id}>
-              <button type="button" onClick={() => setSheet({ exercise: r })} className="v2-arm-row">
+              <button type="button" onClick={() => setSheet({ exercise: r })} className="v2-row v2-arm-row">
                 <span className="v2-arm-row-m">
                   <span className="v2-arm-row-t">{r.name}</span>
                   <span className="v2-arm-row-s">{[r.category, exerciseSubline(r)].filter(Boolean).join(' · ')}</span>
