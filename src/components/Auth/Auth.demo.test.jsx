@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({
@@ -23,9 +23,10 @@ describe('demoLinks', () => {
     expect(DEMO_VARIANTS.map((v) => v.key)).toEqual(['provas', 'carga', 'onboarding']);
   });
 
-  it('sair: tira os parâmetros da demo e deixa os outros', () => {
+  it('sair: só o caminho, sem query nenhuma (nem tutorial=1 nem tab= passam para a sessão real)', () => {
     expect(exitDemoHref(loc('?demo=true'))).toBe('/');
-    expect(exitDemoHref(loc('?demo=true&onboarding=1&tab=perfil', '/IronHealth/'))).toBe('/IronHealth/?tab=perfil');
+    expect(exitDemoHref(loc('?demo=true&tutorial=1&tab=perfil'))).toBe('/');
+    expect(exitDemoHref(loc('?demo=true&onboarding=1&tab=perfil&carol=x', '/IronHealth/'))).toBe('/IronHealth/');
     expect(isDemoSession({ user: { id: 'demo-user' } })).toBe(true);
     expect(isDemoSession({ user: { id: 'u1' } })).toBe(false);
     expect(isDemoSession(null)).toBe(false);
@@ -35,18 +36,17 @@ describe('demoLinks', () => {
 describe('Auth: a entrada em modo demo', () => {
   it('em dev: por baixo do login, «Entrar em modo demo» e as três variantes', () => {
     vi.stubEnv('DEV', true);
-    const assign = vi.fn();
     const antes = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...antes, pathname: '/', search: '?tab=coach', assign } });
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...antes, pathname: '/', search: '?tab=coach' } });
     try {
       render(<Auth />);
       const bloco = screen.getByTestId('auth-demo');
       // Depois do login (o formulário e o Google vêm antes).
       expect(screen.getByRole('button', { name: 'Entrar' }).compareDocumentPosition(bloco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      const entrar = screen.getByRole('button', { name: 'Entrar em modo demo' });
+      // Uma ligação com o aspeto do botão secundário, como as variantes são ligações.
+      const entrar = screen.getByRole('link', { name: 'Entrar em modo demo' });
       expect(entrar).toHaveClass('v2-btn', 'is-quiet');
-      fireEvent.click(entrar);
-      expect(assign).toHaveBeenCalledWith('/?demo=true');
+      expect(entrar).toHaveAttribute('href', '/?demo=true');
       expect(screen.getByRole('link', { name: 'Com provas corridas' })).toHaveAttribute('href', '/?demo=true&provas=1');
       expect(screen.getByRole('link', { name: 'Carga a pedir cautela' })).toHaveAttribute('href', '/?demo=true&carga=1');
       expect(screen.getByRole('link', { name: 'Primeiro acesso' })).toHaveAttribute('href', '/?demo=true&onboarding=1');
@@ -60,7 +60,7 @@ describe('Auth: a entrada em modo demo', () => {
     render(<Auth />);
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
     expect(screen.queryByTestId('auth-demo')).toBeNull();
-    expect(screen.queryByRole('button', { name: /modo demo/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /modo demo/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Primeiro acesso' })).toBeNull();
   });
 });

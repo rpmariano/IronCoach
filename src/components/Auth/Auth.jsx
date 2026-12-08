@@ -168,9 +168,8 @@ function DemoEntry() {
   return (
     <section className="v2-arr-dev" aria-label="Modo demo" data-testid="auth-demo">
       <p className="v2-arr-dev-note">Só em desenvolvimento: a app com dados fictícios, sem conta.</p>
-      <button type="button" className="v2-btn is-quiet" data-testid="auth-demo-enter" onClick={() => window.location.assign(demoHref())}>
-        Entrar em modo demo
-      </button>
+      {/* Uma ligação, como as variantes: é navegação (abre noutro separador, copia-se o endereço). */}
+      <a className="v2-btn is-quiet" href={demoHref()} data-testid="auth-demo-enter">Entrar em modo demo</a>
       <div className="v2-arr-dev-variants">
         {DEMO_VARIANTS.map((v) => (
           <a key={v.key} className="v2-arr-link is-ghost" href={demoHref(v.key)} data-testid={`auth-demo-${v.key}`}>{v.label}</a>
