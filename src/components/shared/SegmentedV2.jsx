@@ -1,4 +1,5 @@
 import React from 'react';
+import { haptic } from '../../utils/haptics';
 
 /* O seletor plano do Design v2 (direção C, .seg): dois a quatro segmentos num painel, o ativo com o
    fundo do filete. Sem pílula animada, sem vidro, sem a cor do módulo. A mesma interface do SubNav
@@ -14,7 +15,7 @@ export default function SegmentedV2({ items, activeIndex, onChange, label, testI
             type="button"
             className={active ? 'is-on' : undefined}
             aria-current={active ? 'page' : undefined}
-            onClick={() => onChange?.(i, item)}
+            onClick={() => { if (!active) haptic('select'); onChange?.(i, item); }}
           >
             {item.label}
           </button>

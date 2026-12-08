@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './Button';
+import { haptic } from '../../utils/haptics';
 
 /**
  * Componente Chip
@@ -18,6 +19,7 @@ export function Chip({
   // Sai do ...props para não chegar ao <button>; no v2 os dois valores dão o mesmo raio.
   // eslint-disable-next-line no-unused-vars
   rounded = 'full',
+  onClick,
   ...props
 }) {
   // v2 (lote 2, 2026-12-07): só tokens, raio 8 (os dois `rounded` dão o raio do v2), sem sombra.
@@ -45,6 +47,7 @@ export function Chip({
   return (
     <button
       className={cn(baseClasses, roundedClass, active ? activeVariants[variant] : inactiveClass, className)}
+      onClick={onClick ? (e) => { haptic('select'); onClick(e); } : undefined}
       {...props}
     >
       {children}

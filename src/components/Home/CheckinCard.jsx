@@ -10,6 +10,7 @@ import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay, lisbonParts, raceToday, acordouParaAProva } from '../../utils/carolWelcome';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { useDesignV2 } from '../../utils/designV2';
+import { haptic } from '../../utils/haptics';
 
 /* O check-in diário (specs/carol-omnisciencia-omnipresenca.md, Fase 2). Vive
    em "Como estou", por cima da órbita: é a parte do "como estou" que só o
@@ -177,6 +178,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     const { ok, opened } = await saveDailyCheckin(values);
     setBusy(false);
     if (!ok) { showToast('Não consegui guardar o check-in. Tenta outra vez.', 'error'); return; }
+    haptic('success');
     // A confirmação é a resposta dela no cartão; o aviso só fica para quando
     // o check-in abre mesmo uma conversa — com outra já pendente, não abre.
     // A ação leva ao chat com a origem (2026-10-05): o toast só avisava, e a

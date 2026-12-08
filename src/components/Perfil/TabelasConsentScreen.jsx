@@ -5,6 +5,7 @@ import { useEscapeClose } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
 import { shortDisplayName, TABELAS_POLICY_VERSION } from '../../utils/percentile';
 import PfsScreenV2 from './PfsScreenV2';
+import { haptic } from '../../utils/haptics';
 
 /* "Entrar nas tabelas" — o consentimento da comparação por percentil
    (gamificação, Fase 5).
@@ -62,7 +63,7 @@ function Interruptor({ id, titulo, descricao, checked, onChange, disabled, motiv
         type="checkbox"
         checked={checked}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => { haptic('select'); onChange(e.target.checked); }}
       />
       <span className="min-w-0 flex-1">
         <span className="v2-pfs-switch-t">{titulo}</span>

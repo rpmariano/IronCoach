@@ -15,6 +15,7 @@ import { useElasticPillIndicator } from '../../utils/useElasticPillIndicator';
 import { useTabEnter } from '../../utils/useTabEnter';
 import { installSoftKeyboardWatcher } from '../../utils/softKeyboard';
 import { useDesignV2 } from '../../utils/designV2';
+import { haptic } from '../../utils/haptics';
 
 /* Os separadores do Dashboard: qualquer um deles acende a coluna "Dashboard"
    da barra inferior. */
@@ -209,6 +210,7 @@ export default function Layout({ children }) {
      preso nele (relato 2026-09-19). Os registos não entram aqui: têm
      rascunho e saem pelo próprio botão ou pelo voltar do telemóvel. */
   const goTab = (tab) => {
+    if (tab !== activeTab) haptic('select');
     if (openCreationMode === 'plano') {
       setOpenCreationMode(null);
       if (tab === activeTab) return true;
@@ -505,6 +507,7 @@ export default function Layout({ children }) {
           ref={fabBtnRef}
           onClick={(e) => {
             e.stopPropagation();
+            if (!fabOpen) haptic('tap');
             setFabOpen(v => !v);
           }}
           className={`${fabOpen ? 'fab-open ' : ''}absolute left-1/2 -translate-x-1/2 w-14 h-14 rounded-full flex items-center justify-center border-[4px] z-50 cursor-pointer`}

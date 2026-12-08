@@ -6,6 +6,7 @@ import CoachAvatar from '../Coach/CoachAvatar';
 import { useAppStore } from '../../store';
 import { AchievementIcon } from './AchievementCard';
 import '../../styles/v2-momentos.css';
+import { haptic } from '../../utils/haptics';
 
 /**
  * "Registo confirmado" — animação 6 de `design/IronCoach - Animacoes.dc.html`:
@@ -88,6 +89,7 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
      contar como "aberto" para a reposição depois de o Android matar a app
      (utils/navigationRestore.js) — senão reabria um registo já gravado. */
   useEffect(() => {
+    haptic('success');
     useAppStore.getState().setRecordSaved?.(true);
     return () => { useAppStore.getState().setRecordSaved?.(false); };
   }, []);

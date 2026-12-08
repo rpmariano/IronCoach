@@ -31,6 +31,7 @@ import { todaysCheckin } from '../../utils/checkin';
 import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay } from '../../utils/carolWelcome';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
+import { haptic } from '../../utils/haptics';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -258,7 +259,7 @@ function WeekDays({ days, today, raceEvents, selected, onSelect, doneByDay, labe
               aria-pressed={live ? escolhido : undefined}
               aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${KIND_LABEL[kind]}${feito ? ', feito' : ''}`}
               tabIndex={live ? undefined : -1}
-              onClick={live ? () => { if (canSelect()) onSelect(d.dateISO); } : undefined}
+              onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
               <span className="v2-week-k" aria-hidden="true">
@@ -291,6 +292,7 @@ function WeekStrip({ weeks, today, raceEvents, selected, onSelect, doneByDay, ti
   // dir +1: a semana seguinte; -1: a anterior. px: onde o dedo deixou a faixa.
   const go = (dir, px = 0) => {
     slideFrom.current = reducedMotion() ? null : { pos: dir > 0 ? 0 : -2, px };
+    haptic('select');
     if (dir > 0) onNext(); else onPrev();
   };
   const monday = weeks[1]?.[0]?.dateISO;

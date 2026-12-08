@@ -2,6 +2,8 @@ import React, { useId, useState } from 'react';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { UI_THEMES, applyUiTheme, useUiTheme } from '../../utils/uiTheme';
+import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../utils/haptics';
+import '../../styles/v2-perfil-seccoes.css';
 
 /* Perfil › Pessoal › Aspeto (decisão do Rui, 2026-12-06): os três temas da v2, cada um com uma
    amostra e o nome. Grava ao tocar, fora do rascunho do Perfil (como os avisos do Troféu): aplica
@@ -28,6 +30,8 @@ export default function AspetoSection({ className = 'v2-perfil-sec' }) {
   const userId = useAppStore((s) => s.session?.user?.id);
   const [erro, setErro] = useState(null);
   const titleId = useId();
+  const vibraId = useId();
+  const vibra = useHapticsEnabled();
 
   const escolher = async (id) => {
     if (id === theme && !erro) return;
@@ -80,6 +84,21 @@ export default function AspetoSection({ className = 'v2-perfil-sec' }) {
         })}
       </div>
       {erro && <p className="v2-perfil-note" role="status" data-testid="perfil-aspeto-erro">{erro}</p>}
+      {/* «Vibração» (r32, lote 1, 2026-12-08): fica neste dispositivo (localStorage), como o tema.
+          Sem escolha, ligada salvo movimento reduzido no sistema. Ao ligar, vibra uma vez de amostra. */}
+      <label htmlFor={vibraId} className="v2-pfs-switch v2-aspeto-vibra" data-testid="perfil-vibracao">
+        <input
+          id={vibraId}
+          type="checkbox"
+          role="switch"
+          checked={vibra}
+          onChange={(e) => { setHapticsEnabled(e.target.checked); if (e.target.checked) haptic('select'); }}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="v2-pfs-switch-t">Vibração</span>
+          <span className="v2-pfs-switch-d">O telemóvel vibra ao mudar de separador, ao guardar e antes de apagar. No iPhone não vibra.</span>
+        </span>
+      </label>
     </div>
   );
 }
