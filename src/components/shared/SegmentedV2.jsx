@@ -8,11 +8,15 @@ import { haptic } from '../../utils/haptics';
    Com `tabs` ({ idPrefix, panelId }) é um conjunto de separadores (padrão WAI-ARIA): tablist, cada
    segmento um tab com aria-selected, só o ativo no Tab, e as setas, Home e End a mudar de separador
    (o Armário e a Despensa, lote 4 do r32). O escolhido é sempre a classe .is-on: uma só regra no
-   v2.css (.v2-seg button.is-on) para todos os sítios. */
+   v2.css (.v2-seg button.is-on) para todos os sítios.
+
+   O pai pode recusar a mudança (o Perfil com alterações por gravar abre o aviso): o onChange
+   devolve false. Aí o foco não salta para um separador que não ficou escolhido, fica no que
+   continua selecionado (lote 7, nota do revisor). */
 export default function SegmentedV2({ items, activeIndex, onChange, label, testId = 'subnav', tabs = null, className = '' }) {
   const escolher = (i) => {
     if (i !== activeIndex) haptic('select');
-    onChange?.(i, items[i]);
+    return onChange?.(i, items[i]) !== false;
   };
   const tabId = (item, i) => `${tabs.idPrefix}-${item.key ?? i}`;
   const onKeyDown = tabs ? (e) => {
@@ -22,8 +26,8 @@ export default function SegmentedV2({ items, activeIndex, onChange, label, testI
         : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (next < 0) return;
     e.preventDefault();
-    escolher(next);
-    document.getElementById(tabId(items[next], next))?.focus();
+    const foco = escolher(next) ? next : activeIndex;
+    document.getElementById(tabId(items[foco], foco))?.focus();
   } : undefined;
 
   return (

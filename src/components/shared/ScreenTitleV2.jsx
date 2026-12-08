@@ -38,12 +38,20 @@ function useStuck(ref, on) {
       setStuck(scrolled > 0 && el.getBoundingClientRect().top - base <= top + 0.5);
     };
     check();
+    // Um só cálculo por fotograma: o scroll dispara muitas vezes entre dois desenhos, e o
+    // getComputedStyle/getBoundingClientRect força o layout (lote 7, nota do revisor).
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; check(); });
+    };
     // Em captura: apanha o scroll de qualquer contentor, e o da janela.
-    document.addEventListener('scroll', check, { capture: true, passive: true });
-    window.addEventListener('resize', check);
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
     return () => {
-      document.removeEventListener('scroll', check, { capture: true });
-      window.removeEventListener('resize', check);
+      document.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
     };
   }, [ref, on]);
   return stuck;

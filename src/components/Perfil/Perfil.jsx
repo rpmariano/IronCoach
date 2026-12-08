@@ -505,11 +505,13 @@ export default function Perfil() {
   // Tocar num separador passa pelo mesmo aviso que sair do Perfil quando há
   // alterações por gravar; scrollTo desliza o carrossel até lá (que por sua
   // vez chama handleTabIndexChange, acima) em vez de mudar o tab só por si.
+  // Devolve false quando a mudança fica à espera do aviso: o SegmentedV2 deixa o foco no
+  // separador que continua escolhido.
   const requestTabChange = (nextTab) => {
     if (nextTab === tab) return;
     if (isDirty) {
       setLeavePrompt({ kind: 'tab', target: nextTab });
-      return;
+      return false;
     }
     scrollTo(tabKeys.indexOf(nextTab));
   };

@@ -43,9 +43,19 @@ describe('o conjunto fechado (lote 7)', () => {
     expect(c).toMatch(/\.v2-btn\.is-sq \{ display: inline-grid; place-items: center; width: 44px; padding: 0; \}/);
     expect(c).toMatch(/\.v2-btn\.is-quiet\[aria-pressed="true"\] \{ background: var\(--v2-rule\); border-color: var\(--v2-ink2\); color: var\(--v2-ink\); font-weight: 700; \}/);
     expect(c).toMatch(/\.v2-act\.is-icon\.is-over \{ position: absolute; top: -6px; right: -6px; \}/);
-    // O all: unset da .v2-act ganha aos utilitários: o espaço do ícone tem de vir da própria regra.
+    // O espaço do ícone vem da própria regra da .v2-act.
     expect(c).toMatch(/\.v2-act, \.v2-say \.v2-act \{[^}]*gap: 6px;/);
     expect(css('v2.css')).toMatch(/--on-scrim: #ffffff;/);
+  });
+
+  it('a caixa da .v2-act vive na camada components: o w-full e o whitespace-normal de quem chama valem (nota do revisor)', () => {
+    const c = css('v2-components.css');
+    expect(c).not.toMatch(/\.v2-act[^{]*\{[^}]*all: unset/);
+    expect(c).toMatch(/@layer components \{\s*\.v2-act \{ min-height: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; \}\s*\}/);
+    // O cancelar da prova (Button ghost com w-full) e as ações longas da Carol.
+    expect(readFileSync(resolve(SRC, 'components/Run/RaceHubView.jsx'), 'utf8')).toMatch(/variant="ghost"[^>]*className="[^"]*w-full/);
+    const rb = readFileSync(resolve(SRC, 'components/Run/RaceBalanceCard.jsx'), 'utf8');
+    expect(rb.match(/className="v2-act[^"]*whitespace-normal"/g)).toHaveLength(2);
   });
 
   it('o wpc-btn e as fichas da refeição saíram: são .v2-btn', () => {

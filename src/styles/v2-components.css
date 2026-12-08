@@ -375,12 +375,21 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-rec.v2-rec { padding: 12px 14px 0; }
 /* As ações: «Ver tudo», «Ler mais», «Editar», «Eliminar» — a mesma classe, a mesma cor, o mesmo
    hover e foco, o mesmo alvo de 44 px. (.v2-say .v2-act ganha ao .v2-say button { all: unset }.) */
+/* A aparência fica fora de camadas (ganha sempre); a caixa (display, altura, padding, largura,
+   quebra) vai para a camada components, como a da .v2-btn (lote 7, revisão pré-deploy): o
+   className de quem chama (w-full no <Button variant="ghost">, whitespace-normal) volta a valer.
+   Já não há all: unset; o reset do botão nativo vem da base do Tailwind e daqui. */
 .v2-act, .v2-say .v2-act {
-  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center;
-  padding: 0 2px; border-radius: 4px; font: 600 14px var(--v2-font); color: var(--v2-ink2); white-space: nowrap;
-  /* O all: unset (fora de camadas) ganha aos utilitários do Tailwind: o espaço do ícone vem daqui. */
-  gap: 6px;
+  -webkit-appearance: none; appearance: none; background: none; border: 0; box-sizing: border-box; cursor: pointer;
+  align-items: center; border-radius: 4px; font: 600 14px var(--v2-font); color: var(--v2-ink2);
+  text-align: left; text-decoration: none; gap: 6px;
 }
+@layer components {
+  .v2-act { min-height: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; }
+}
+/* Dentro da fala da Carol, o .v2-say button { all: unset } (fora de camadas) apagaria a caixa da
+   camada: aqui a caixa repete-se fora dela. */
+.v2-say .v2-act { min-height: 44px; display: inline-flex; padding: 0 2px; white-space: nowrap; }
 .v2-act:hover, .v2-say .v2-act:hover { color: var(--v2-ink); }
 .v2-act.is-acc, .v2-say .v2-act.is-acc { color: var(--v2-acc); }
 .v2-act.is-acc:hover { color: var(--coach-soft); }
