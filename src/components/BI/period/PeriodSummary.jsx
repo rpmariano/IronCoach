@@ -389,11 +389,18 @@ export default function PeriodSummary({
               )}
             </p>
           )}
-          {noteList.map((n, i) => (
-            <p key={i} style={footP('var(--text-4)')}>
-              {n}
-            </p>
-          ))}
+          {/* As notas de método (como se conta) num detalhe fechado (5.ª crítica, P2: estavam
+              sempre abertas e alongavam cada painel). */}
+          {noteList.length > 0 && (
+            <details className="v2-metodo" data-testid="summary-notes">
+              <summary>Como se conta</summary>
+              {noteList.map((n, i) => (
+                <p key={i} style={footP('var(--text-4)')}>
+                  {n}
+                </p>
+              ))}
+            </details>
+          )}
         </div>
       )}
     </section>

@@ -737,13 +737,13 @@ describe('revisão da Corrida (2026-10-04) — janelas, rótulos e contradiçõe
     });
     const recordes = screen.getByTestId('recordes-de-sempre');
     expect(recordes).toHaveTextContent('De sempre, hoje incluído');
-    expect(recordes.parentElement).toHaveTextContent('4 out 2026');
+    expect(recordes.closest('section')).toHaveTextContent('4 out 2026');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('os recordes já o incluem');
   });
 
   it('a data dos recordes escreve o mês em minúsculas, como o resto do ecrã', () => {
     monta({ runs: [corrida({ date: '2026-09-12', distance_km: 5, duration_seconds: 1500 })], kind: 'ano' });
-    expect(screen.getByTestId('recordes-de-sempre').parentElement).toHaveTextContent('12 set 2026');
+    expect(screen.getByTestId('recordes-de-sempre').closest('section')).toHaveTextContent('12 set 2026');
   });
 });
 

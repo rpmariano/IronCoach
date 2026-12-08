@@ -413,9 +413,13 @@ export default function RunDashboard() {
 
   const independent = (
     <>
-      <p data-testid="fora-do-periodo" className="v2-evo-run-apart">
-        {advanced ? 'A carga das últimas 12 semanas, a forma atual e os recordes de sempre' : 'A forma atual e os recordes de sempre'} não seguem o período escolhido. Só a comparação da forma e a marca «neste período» dos recordes o usam.
-      </p>
+      {/* Método, num detalhe fechado (5.ª crítica, P2). */}
+      <details className="v2-metodo v2-evo-run-apart">
+        <summary>O que não segue o período</summary>
+        <p data-testid="fora-do-periodo" className="v2-evo-run-note">
+          {advanced ? 'A carga das últimas 12 semanas, a forma atual e os recordes de sempre' : 'A forma atual e os recordes de sempre'} não seguem o período escolhido. Só a comparação da forma e a marca «neste período» dos recordes o usam.
+        </p>
+      </details>
       {advanced && <ACWRChart weeklyData={view.weeklyAcwr} acwr={view.acwr} />}
 
       {view.vdotTrend.length > 0 && (
@@ -430,14 +434,18 @@ export default function RunDashboard() {
       {/* Recordes: de sempre, dentro e fora do período (R9 + 2026-10-04) */}
       <section className="v2-evo-run-sec" aria-label="Melhor ritmo de sempre">
         <h2 className="v2-evo-run-t">Melhor ritmo de sempre</h2>
-        <p data-testid="recordes-de-sempre" className="v2-evo-run-note">
-          De sempre, hoje incluído: entre todas as tuas corridas, não só as deste período.
-        </p>
         <ul className="v2-evo-run-list">
           {view.records.map(renderBucket)}
         </ul>
-        {/* R9: o intervalo real de cada escalão (bestPace.ts, DISTANCE_RANGES). */}
-        <p data-testid="recordes-intervalos" className="v2-evo-run-note">{BEST_PACE_LEGEND}</p>
+        {/* Como se conta, num detalhe fechado (5.ª crítica, P2). R9: o intervalo real de cada
+            escalão (bestPace.ts, DISTANCE_RANGES). */}
+        <details className="v2-metodo">
+          <summary>Como se conta</summary>
+          <p data-testid="recordes-de-sempre" className="v2-evo-run-note">
+            De sempre, hoje incluído: entre todas as tuas corridas, não só as deste período.
+          </p>
+          <p data-testid="recordes-intervalos" className="v2-evo-run-note">{BEST_PACE_LEGEND}</p>
+        </details>
       </section>
     </>
   );

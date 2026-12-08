@@ -12,7 +12,7 @@ import '../../store/evolution/views/body';
 import { useCalendarPeriod } from '../../utils/useCalendarPeriod';
 import { TabReadyContext } from '../../utils/settledTab';
 import { CORRIDA, GINASIO, NUTRICAO, CORPO } from '../BI/TimeFilterBar';
-import { fmtNumber } from '../../utils/verdicts/shared';
+import { fmtNumber, spellFem } from '../../utils/verdicts/shared';
 import { formatPace } from '../../utils/run';
 import { BODY_METRIC_BY_KEY, fmtMetric, fmtDayShort } from '../../utils/body';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
@@ -82,6 +82,26 @@ export function plainVerdict(text) {
   return PLAIN.reduce((t, [re, to]) => t.replace(re, to), String(text));
 }
 
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** «2 corridas» ou «duas corridas»: a contagem do herói, dita com algarismos ou por extenso. */
+export function countPattern(n, noun) {
+  const k = Number(n);
+  if (!Number.isFinite(k) || k <= 0) return null;
+  return new RegExp(`(^|[^\\d])(${k}|${escapeRe(spellFem(k))})\\s+${escapeRe(noun)}s?\\b`, 'i');
+}
+
+/** A frase da Carol sem as frases que repetem o número do herói (o mesmo número, à letra, como
+ *  número inteiro: «24,5» não apanha «124,5» nem «24,55») ou a contagem dele (`hero.also`, padrões).
+ *  Sem nada que fique, ''. */
+export function withoutHeroNumber(text, hero) {
+  const n = hero?.n != null ? String(hero.n).trim() : '';
+  if (!text || !n) return text || '';
+  const res = [new RegExp(`(^|[^\\d.,])${escapeRe(n)}(?![\\d]|[.,]\\d)`), ...(hero.also || []).filter(Boolean)];
+  const frases = String(text).split(/(?<=[.!?])\s+/);
+  return frases.filter((f) => !res.some((re) => re.test(f))).join(' ').trim();
+}
+
 /** O número herói de cada área, a partir da vista pré-calculada (a mesma dos dashboards). */
 function heroOf(area, view, title) {
   if (!view) return null;
@@ -94,6 +114,7 @@ function heroOf(area, view, title) {
       u: 'km',
       l: `em ${cur.count || 0} ${plural(cur.count, 'corrida', 'corridas')}, ${title}`,
       right: pace,
+      also: [countPattern(cur.count, 'corrida')],
     };
   }
   if (area === 'ginasio') {
@@ -217,7 +238,8 @@ function Area({ area }) {
     || (area === 'corpo' && !v.hasAny)
     || (area === 'ginasio' && !v.hasSessions)
     || (area === 'corrida' && !v.hasRuns));
-  const say = semNada ? null : plainVerdict(v?.verdict?.text);
+  // Sem repetir o número do herói (5.ª crítica, P2): a frase que o diz sai, fica o resto.
+  const say = semNada ? null : withoutHeroNumber(plainVerdict(v?.verdict?.text), heroVazio ? null : hero);
 
   return (
     <div className="v2-evo-area" role="tabpanel" id={`evo-v2-panel-${area}`} aria-labelledby={`evo-v2-tab-${area}`} data-testid={`evo-v2-area-${area}`}>
