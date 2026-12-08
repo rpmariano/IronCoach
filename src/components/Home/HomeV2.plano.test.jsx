@@ -1,8 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -48,7 +46,7 @@ describe('Início v2: a linha «O plano»', () => {
     expect(linha.tagName).toBe('BUTTON');
     expect(linha).toHaveClass('v2-row', 'is-solo');
     expect(linha).toHaveTextContent('O plano');
-    expect(linha.querySelector('.v2-row-s')).toHaveTextContent('Os próximos dias, dia a dia');
+    expect(linha.querySelector('.v2-row-s')).toHaveTextContent('Os próximos treinos, um a um');
     expect(linha.querySelectorAll('svg')).toHaveLength(2);
     // Logo a seguir ao bloco de hoje, antes da faixa da semana.
     expect(screen.getByTestId('home-v2-today').compareDocumentPosition(linha) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -63,9 +61,5 @@ describe('Início v2: a linha «O plano»', () => {
     act(() => useAppStore.setState({ coachPlans: [{ id: 'p2', status: 'proposto', period_start: today, period_end: inDays(7) }], coachPlanItems: [] }));
     expect(screen.queryByTestId('home-v2-plano')).toBeNull();
   });
-
-  it('o modo «plano» é o que a App usa para desenhar o PlanoScreen', () => {
-    const app = readFileSync(resolve(__dirname, '../../App.jsx'), 'utf8');
-    expect(app).toMatch(/openCreationMode === 'plano' && <PlanoScreen /);
-  });
+  // Que a linha abre mesmo o ecrã, com a App inteira: App.planoEntrada.test.jsx.
 });

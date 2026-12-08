@@ -775,7 +775,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">
             <span className="v2-row-t">O plano</span>
-            <span className="v2-row-s">Os próximos dias, dia a dia</span>
+            <span className="v2-row-s">Os próximos treinos, um a um</span>
           </span>
           <ChevronRight aria-hidden="true" />
         </button>
