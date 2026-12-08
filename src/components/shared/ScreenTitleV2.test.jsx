@@ -81,6 +81,25 @@ describe('ScreenTitleV2: uma só moldura de ecrã', () => {
     expect(head).not.toHaveClass('is-stuck');
   });
 
+  it('um PfsScreenV2 curto por cima de um ecrã já rolado: sem filete (conta o scroll do corpo dele, não o da janela)', () => {
+    const antes = window.scrollY;
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 600 });
+    try {
+      render(<PfsScreenV2 title="Curto" onBack={() => {}} testId="pfs-curto"><p>pouco</p></PfsScreenV2>);
+      const body = screen.getByTestId('pfs-curto').querySelector('.v2-pfs-body');
+      const head = body.querySelector('.v2-screen-title');
+      body.style.overflowY = 'auto';
+      // Nada para rolar no corpo: a altura do conteúdo cabe.
+      Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 400 });
+      Object.defineProperty(body, 'clientHeight', { configurable: true, value: 600 });
+      fireEvent.scroll(window);
+      fireEvent.scroll(body);
+      expect(head).not.toHaveClass('is-stuck');
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: antes });
+    }
+  });
+
   it('sem voltar, a linha não fica presa (os ecrãs da barra rolam como antes)', () => {
     render(<ScreenTitleV2 title="Evolução" testId="t" />);
     expect(screen.getByTestId('t')).not.toHaveClass('has-back');

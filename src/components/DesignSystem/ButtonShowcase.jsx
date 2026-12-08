@@ -1,5 +1,36 @@
 import React, { useState } from 'react';
+import { ChevronRight, Pencil, Plus } from 'lucide-react';
 import Button from '../shared/Button';
+
+/* Os grupos do conjunto fechado, pela ordem da documentação no topo do v2-components.css. */
+const BTN_GROUPS = [
+  { title: 'A ação principal (.v2-btn)', note: '48 px no fim de um ecrã; is-sm (44 px) dentro de cartões e folhas.', items: [
+    ['v2-btn', 'Guardar'],
+    ['v2-btn is-race', 'Registar a prova'],
+    ['v2-btn is-coach', 'Falar com a Carol'],
+    ['v2-btn is-quiet', 'Cancelar'],
+    ['v2-btn is-danger', 'Apagar de vez'],
+    ['v2-btn is-danger-quiet is-sm', 'Remover'],
+    ['v2-btn is-add is-ic', 'Acrescentar'],
+    ['v2-btn is-quiet is-sm is-auto', 'Lado a lado'],
+    ['v2-btn is-quiet is-sm is-auto', 'Escolhida', 'aria-pressed'],
+    ['v2-btn is-quiet is-sm is-sq', 'Editar'],
+  ] },
+  { title: 'A ação de texto (.v2-act)', note: 'Sem caixa, tinta 2; is-acc, is-race e is-danger dão a cor.', items: [
+    ['v2-act', 'Ver mais'],
+    ['v2-act is-acc', 'Abrir'],
+    ['v2-act is-race', 'Editar a prova'],
+    ['v2-act is-danger', 'Apagar'],
+    ['v2-act is-icon', 'Editar (só o ícone)'],
+  ] },
+  { title: 'A linha (.v2-row)', note: 'Para abrir um ecrã ou uma folha: título, linha de baixo e o chevron.', items: [
+    ['v2-row is-solo', 'Linha sozinha'],
+    ['v2-row is-line', 'Linha numa secção'],
+  ] },
+  { title: 'A ligação (.v2-link)', note: 'Uma saída discreta, sublinhada, no fim de um bloco.', items: [
+    ['v2-link', 'Escrever à mão'],
+  ] },
+];
 
 export default function ButtonShowcase() {
   const [activeCategory, setActiveCategory] = useState('typography');
@@ -98,38 +129,42 @@ export default function ButtonShowcase() {
         )}
 
         {activeCategory === 'buttons' && (
+          /* Lote 7 (r32 §1): o catálogo mostra o conjunto fechado que a app usa (.v2-btn, .v2-act,
+             .v2-row, .v2-link, v2-components.css), em vez dos botões antigos que já saíram. */
           <div className="space-y-6">
-            <h2 className="text-xl font-bold text-white border-b border-[var(--border-glass)] pb-2">Botões e CTAs</h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] p-5 rounded-2xl">
-                <span className="text-[11px] text-[var(--text-3)] font-mono mb-2 block">w-full bg-[var(--mod-corrida-to)] text-white font-bold py-3 rounded-2xl (RunRegistration.jsx)</span>
-                <button className="w-full bg-[var(--mod-corrida-to)] text-white font-bold py-3 rounded-2xl active:scale-95 transition-transform">Botão Primário Módulo</button>
-              </div>
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] p-5 rounded-2xl">
-                <span className="text-[11px] text-[var(--text-3)] font-mono mb-2 block">flex-1 bg-[var(--surface-faint)] border border-[var(--border-glass)] text-[var(--text-2)] font-semibold py-2.5 rounded-xl (Modals)</span>
-                <button className="w-full bg-[var(--surface-faint)] border border-[var(--border-glass)] text-[var(--text-2)] font-semibold py-2.5 rounded-xl active:scale-95 transition-transform">Botão Cancelar (Legado Light)</button>
-              </div>
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] p-5 rounded-2xl">
-                <span className="text-[11px] text-[var(--text-3)] font-mono mb-2 block">w-full text-[13px] py-2.5 rounded-xl font-bold bg-[var(--bg-sheet)] text-white (Modals Dark)</span>
-                <button className="w-full text-[13px] py-2.5 rounded-xl font-bold bg-[var(--bg-sheet)] text-white active:scale-95 transition-transform">Ação Secundária Dark</button>
-              </div>
-              <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] p-5 rounded-2xl">
-                <span className="text-[11px] text-[var(--text-3)] font-mono mb-2 block">text-[11px] text-[var(--text-3)] hover:text-[var(--danger)] (Legacy Delete)</span>
-                <button className="text-[11px] text-[var(--text-3)] hover:text-[var(--danger)] flex items-center gap-1 transition">Eliminar Métrica</button>
-              </div>
-            </div>
-
-            <div className="bg-[var(--surface-glass)] border border-[var(--border-glass)] p-5 rounded-2xl mt-6">
-              <h3 className="font-bold text-[var(--accent)] mb-2">Sugestão de Padronização:</h3>
-              <p className="text-sm text-[var(--text-3)] mb-4">Migrar 100% dos botões acima para usarem o componente universal <code>&lt;Button&gt;</code> que garante o <code>tap-44</code> (área tátil de 44px obrigatória) e padroniza as animações de press.</p>
-              
-              <div className="space-y-3">
-                <Button variant="primary" className="w-full">Padrão Primário (Button variant="primary")</Button>
-                <Button variant="secondary" className="w-full">Padrão Secundário (Button variant="secondary")</Button>
-                <Button variant="ghost" className="w-full">Ação Ghost / Menor (Button variant="ghost")</Button>
-                <Button variant="danger" className="w-full">Ação Destrutiva (Button variant="danger")</Button>
-              </div>
-            </div>
+            <h2 className="v2-sec-h is-big">Botões: o conjunto fechado</h2>
+            <p className="v2-sub">Só estas classes. Raio 8, só tokens, sem gradientes nem sombras, alvo de 44 px no mínimo.</p>
+            {BTN_GROUPS.map((g) => (
+              <section key={g.title} className="v2-hero" style={{ display: 'block' }} aria-label={g.title}>
+                <h3 className="v2-sec-h">{g.title}</h3>
+                <p className="v2-sec-sub" style={{ marginTop: 4 }}>{g.note}</p>
+                {g.items.map(([cls, label, extra]) => (
+                  <div key={cls + label} style={{ marginTop: 12 }}>
+                    <code className="v2-num" style={{ display: 'block', fontSize: 12, color: 'var(--v2-ink2)' }}>{cls}{extra ? ` ${extra}` : ''}</code>
+                    {cls.startsWith('v2-row') ? (
+                      <button type="button" className={cls}>
+                        <span className="v2-row-m"><span className="v2-row-t">{label}</span><span className="v2-row-s">A linha inteira é o alvo</span></span>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </button>
+                    ) : cls.includes('is-icon') || cls.includes('is-sq') ? (
+                      <button type="button" className={cls} aria-label={label}><Pencil size={18} aria-hidden="true" /></button>
+                    ) : (
+                      <button type="button" className={cls} aria-pressed={extra === 'aria-pressed' ? true : undefined}>
+                        {cls.includes('is-ic') && <Plus size={18} aria-hidden="true" />}{label}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </section>
+            ))}
+            <section className="v2-hero" style={{ display: 'block' }} aria-label="O componente Button">
+              <h3 className="v2-sec-h">O &lt;Button&gt; partilhado</h3>
+              <p className="v2-sec-sub" style={{ marginTop: 4 }}>Desenha a mesma .v2-btn (lote 3).</p>
+              <Button variant="primary" className="w-full">Button variant=&quot;primary&quot;</Button>
+              <Button variant="secondary" className="w-full">Button variant=&quot;secondary&quot;</Button>
+              <Button variant="ghost" className="w-full">Button variant=&quot;ghost&quot;</Button>
+              <Button variant="danger" className="w-full">Button variant=&quot;danger&quot;</Button>
+            </section>
           </div>
         )}
       </div>

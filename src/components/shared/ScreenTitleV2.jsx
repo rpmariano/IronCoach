@@ -14,11 +14,13 @@ import { ChevronLeft } from 'lucide-react';
    Com voltar (lote 7), a linha fica presa no topo do que rola (v2.css, .has-back): o voltar está
    sempre ao alcance. O filete só aparece quando o conteúdo já passa por baixo (.is-stuck). */
 
-/* O contentor que rola (o corpo do PfsScreenV2), ou null quando é a janela (os ecrãs da barra). */
+/* O contentor que rola (o corpo do PfsScreenV2), ou null quando é a janela (os ecrãs da barra).
+   Conta o overflow, não a altura: um PfsScreenV2 curto (sem nada para rolar) continua a ser o
+   contentor dele, e não a janela do ecrã de baixo, que pode estar rolada (nota do hook, lote 7). */
 function scrollParent(el) {
   for (let p = el?.parentElement; p && p !== document.body; p = p.parentElement) {
     const oy = getComputedStyle(p).overflowY;
-    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    if (oy === 'auto' || oy === 'scroll') return p;
   }
   return null;
 }

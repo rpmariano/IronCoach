@@ -42,7 +42,9 @@ export default function FeaturesTab({ users = [] }) {
     setBusyKey(null);
     if (!res?.ok) {
       const nome = FEATURES.find((f) => f.key === key)?.label;
-      const motivo = res?.message ? reportServerError(res, 'admin_feature_flag', '') : '';
+      const motivo = res?.message
+        ? reportServerError({ ...res, source: 'upsert app_feature_flags' }, 'admin_feature_flag', '', { key, enabled: !flags[key] })
+        : '';
       setError(`Não consegui gravar «${nome}». ${motivo}`.trim());
     }
   };

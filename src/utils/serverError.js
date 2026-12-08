@@ -39,12 +39,31 @@ export function serverErrorText(err, fallback = GENERIC_TEXT) {
   return fallback;
 }
 
-/** O texto para o ecrã, e o original em app_logs (nível 'error') quando foi escondido. */
-export function reportServerError(err, where, fallback = GENERIC_TEXT) {
+/* A função, a tabela ou a restrição de que a mensagem fala («permission denied for function
+   admin_list_users», «… on table "cup_teams" violates foreign key constraint "x_fkey"»). */
+const TARGET = /\b(function|relation|table|constraint|column)\s+"?([\w.]+)"?/gi;
+export function serverErrorTarget(err) {
+  const m = [...rawMessage(err).matchAll(TARGET)].map((x) => `${x[1].toLowerCase()} ${x[2]}`);
+  return m.length ? m.join('; ') : null;
+}
+
+/** O texto para o ecrã, e o original em app_logs (nível 'error') quando foi escondido.
+    O meta leva o que é preciso para depurar sem o ecrã: o código, a mensagem original, a
+    função/tabela de que fala, de onde veio a chamada (`err.source`, quando quem lança o marca) e
+    o contexto de quem chama (a chave, o id, o que estava a fazer). */
+export function reportServerError(err, where, fallback = GENERIC_TEXT, context = {}) {
   const text = serverErrorText(err, fallback);
   if (err && isRawServerMessage(err)) {
-    logAppEvent('error', 'server_error_hidden', rawMessage(err).slice(0, 500) || null, {
-      where, code: err?.code ?? null, details: err?.details ?? null, hint: err?.hint ?? null,
+    const message = rawMessage(err).slice(0, 500) || null;
+    logAppEvent('error', 'server_error_hidden', message, {
+      where,
+      code: err?.code ?? null,
+      message,
+      details: err?.details ?? null,
+      hint: err?.hint ?? null,
+      target: serverErrorTarget(err),
+      source: err?.source ?? null,
+      ...context,
     });
   }
   return text;
