@@ -18,4 +18,12 @@
   font-size: 14px; color: var(--color-warn);
 }
 
-.v2-details-remove { display: inline-flex; align-items: center; gap: 6px; }
+/* «Eliminar prova» (pedido do Rui, 2026-12-08): um botão secundário de perigo, largura toda, no
+   fim do ecrã. Contorno e tinta --danger, sem fundo: o perigo cheio fica para a confirmação. */
+.v2-details-remove-row { margin-top: 20px; }
+/* No hub da prova concluída: no fim do ecrã, com o mesmo recuo do conteúdo. */
+.v2-hub-remove-row { padding: 4px 0 24px; }
+.v2-details-remove.v2-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; margin-top: 0; }
+.v2-btn.is-danger-quiet { background: transparent; color: var(--danger); border: 1px solid var(--tint-danger-bd); font-size: 15px; }
+.v2-btn.is-danger-quiet:hover { background: var(--tint-danger-bg); }
+.v2-btn.is-danger-quiet:disabled { opacity: .5; cursor: default; }

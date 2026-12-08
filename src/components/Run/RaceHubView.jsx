@@ -721,6 +721,7 @@ export default function RaceHubView({
                   numbersLine={raceOutcome ? describeRaceOutcome(raceOutcome, race) : carolAnalysis.overviewText}
                   onLeave={() => leaveTo(null)}
                   onSaved={onMemoriesSaved}
+                  v2
                 />
               </HubCollapsible>
               {/* Os tempos todos: o objetivo, o que o treino previa e o melhor anterior, cada um com a

@@ -5,6 +5,8 @@ import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
 import RunAgenda from './RunAgenda';
 import { todayISO, addDaysISO } from '../../lib/utils';
+import { setDesignV2 } from '../../utils/designV2';
+import { act } from '@testing-library/react';
 
 /* Bug de 2026-11-15: a atleta queria refazer o tempo da prova concluída e o «Eliminar» do hub apagou
    a prova inteira. Regra do Rui: o botão que apaga a prova diz sempre «Eliminar prova», e a
@@ -73,5 +75,20 @@ describe('RunAgenda — «Eliminar prova» numa prova concluída', () => {
     expect(useAppStore.getState().runs[0].race_id).toBeNull();
     expect(useAppStore.getState().editingRaceId).toBeNull();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('v2: no fim do hub, «Eliminar prova» é um botão secundário de perigo, largura toda, e abre o diálogo de sempre', async () => {
+    act(() => setDesignV2(true));
+    try {
+      render(<ToastProvider><RunAgenda onClose={vi.fn()} /></ToastProvider>);
+      const botao = screen.getByTestId('race-remove-button');
+      expect(botao).toHaveClass('v2-btn', 'is-danger-quiet');
+      expect(botao.parentElement).toHaveClass('v2-details-remove-row', 'v2-hub-remove-row');
+      fireEvent.click(botao);
+      expect(await screen.findByTestId('race-remove-race')).toHaveTextContent('«Corrida do Tejo» sai do calendário');
+      expect(mocks.ops).toEqual([]);
+    } finally {
+      act(() => setDesignV2(false));
+    }
   });
 });

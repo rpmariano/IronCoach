@@ -222,12 +222,34 @@ describe('Depois da prova: o tempo feito contra o objetivo', () => {
     render(<RaceDoneV2 {...props(72, 2892)} />);
     expect(screen.getByTestId('race-final-time')).toHaveTextContent('48:12');
     expect(screen.getByTestId('race-done-v2-vs-target')).toHaveTextContent(/^objetivo 47:00, \+1:12$/);
+    expect(screen.getByTestId('race-done-v2-vs-target')).toHaveClass('is-worse');
+  });
+
+  it('a cor da prova (Proposta A): o tempo, a posição e o escalão a âmbar, o ritmo na cor da corrida, e «Marcar a próxima prova» é o botão âmbar', async () => {
+    const { RaceDoneV2 } = await import('./RaceHubV2');
+    render(<RaceDoneV2 {...props(72, 2892)} details={{ position: 412, participants: 1873, age_group_position: 38, age_group: 'M40' }} onNext={() => {}} onTalk={() => {}} />);
+    expect(screen.getByTestId('race-final-time')).toHaveClass('v2-res-n', 'is-done');
+    const nums = screen.getByTestId('race-done-v2-hero').querySelectorAll('.v2-row3 b');
+    expect(nums[0]).toHaveClass('is-race');
+    expect(nums[1]).toHaveClass('is-race');
+    expect(nums[2]).toHaveClass('is-run');
+    expect(screen.getByTestId('race-done-next')).toHaveClass('v2-btn', 'is-race');
+    expect(screen.getByTestId('race-done-talk')).toHaveClass('is-quiet');
+  });
+
+  it('sem posição nem escalão, o traço fica neutro', async () => {
+    const { RaceDoneV2 } = await import('./RaceHubV2');
+    render(<RaceDoneV2 {...props(72, 2892)} />);
+    const nums = screen.getByTestId('race-done-v2-hero').querySelectorAll('.v2-row3 b');
+    expect(nums[0]).not.toHaveClass('is-race');
+    expect(nums[1]).not.toHaveClass('is-race');
   });
 
   it('mais rápido: com o sinal de menos', async () => {
     const { RaceDoneV2 } = await import('./RaceHubV2');
     render(<RaceDoneV2 {...props(-30, 2790)} />);
     expect(screen.getByTestId('race-done-v2-vs-target')).toHaveTextContent(/^objetivo 47:00, −0:30$/);
+    expect(screen.getByTestId('race-done-v2-vs-target')).toHaveClass('is-better');
   });
 
   it('sem objetivo, não há a linha', async () => {
