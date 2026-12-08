@@ -130,7 +130,7 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
             </div>
           )}
           {!loading && paragraphs.length === 0 && run && (
-            <button type="button" data-testid="race-balance-ask" onClick={ask} className="v2-act is-acc">
+            <button type="button" data-testid="race-balance-ask" onClick={ask} className="v2-act is-acc whitespace-normal">
               {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}
             </button>
           )}
@@ -186,7 +186,7 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
           type="button"
           data-testid="race-balance-ask"
           onClick={ask}
-          className="v2-act"
+          className="v2-act whitespace-normal"
           style={{ marginTop: 12 }}
         >
           <RefreshCw size={14} /> {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}

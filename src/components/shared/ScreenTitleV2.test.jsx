@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ScreenTitleV2 from './ScreenTitleV2';
@@ -8,6 +8,10 @@ import PfsScreenV2 from '../Perfil/PfsScreenV2';
 
 /* A moldura de ecrã única do v2 (r32 §2, lote 6, 2026-12-08). */
 describe('ScreenTitleV2: uma só moldura de ecrã', () => {
+  // O filete calcula-se num requestAnimationFrame; aqui corre logo, para as verificações síncronas.
+  beforeEach(() => { vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0; }); });
+  afterEach(() => vi.restoreAllMocks());
+
   it('o título é o h1 de 30 px (.v2-title); sem voltar quando não há para onde', () => {
     render(<ScreenTitleV2 title="Evolução" testId="t" />);
     const h1 = screen.getByRole('heading', { level: 1, name: 'Evolução' });
@@ -97,6 +101,31 @@ describe('ScreenTitleV2: uma só moldura de ecrã', () => {
       expect(head).not.toHaveClass('is-stuck');
     } finally {
       Object.defineProperty(window, 'scrollY', { configurable: true, value: antes });
+    }
+  });
+
+  it('o cálculo do filete corre no máximo uma vez por fotograma, e o fotograma pendente cancela-se ao sair', () => {
+    const fila = [];
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { fila.push(cb); return fila.length; });
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    try {
+      const { unmount } = render(<PfsScreenV2 title="Raf" onBack={() => {}} testId="pfs-raf"><p>corpo</p></PfsScreenV2>);
+      const body = screen.getByTestId('pfs-raf').querySelector('.v2-pfs-body');
+      const head = body.querySelector('.v2-screen-title');
+      body.style.overflowY = 'auto';
+      const antes = raf.mock.calls.length;
+      body.scrollTop = 300;
+      for (let i = 0; i < 5; i += 1) fireEvent.scroll(body);
+      expect(raf.mock.calls.length - antes).toBe(1);
+      expect(head).not.toHaveClass('is-stuck');
+      act(() => fila.splice(0).forEach((cb) => cb(0)));
+      expect(head).toHaveClass('is-stuck');
+      fireEvent.scroll(body);
+      unmount();
+      expect(caf).toHaveBeenCalled();
+    } finally {
+      raf.mockRestore();
+      caf.mockRestore();
     }
   });
 
