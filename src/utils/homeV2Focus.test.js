@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment } from './homeV2Focus';
+import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withoutOpenRaceAction } from './homeV2Focus';
 
 /* O foco do Início v2 (crítica de design de 2026-11-25): uma só prova manda no ecrã, e a Carol fala
    do momento dela. */
@@ -135,5 +135,23 @@ describe('carolMessagesForMoment — a dor do check-in (a frase do próprio cart
     ], 'vespera');
     expect(out.map((m) => m.key)).toEqual(['safety', 'tomorrow_prep']);
     expect(out[0].text).toBe(dor);
+  });
+});
+
+/* Um só «Abrir a prova» na véspera (5.ª crítica, P1), e só essa ação sai (revisão de fc12098a). */
+describe('withoutOpenRaceAction', () => {
+  const abrir = { label: 'Abrir a prova', raceId: 'r1' };
+  it('tira o «Abrir a prova» desta prova, em action e numa lista', () => {
+    expect(withoutOpenRaceAction({ key: 'race_voice', action: abrir }, 'r1').action).toBeUndefined();
+    const lista = [abrir, { kind: 'link', href: 'https://x', label: 'Site oficial' }];
+    expect(withoutOpenRaceAction({ key: 'x', actions: lista }, 'r1').actions).toEqual([lista[1]]);
+  });
+  it('deixa o «Ver a jornada» do Troféu, o «Registar a prova» e o abrir de outra prova', () => {
+    const jornada = { raceId: 'r1', label: 'Ver a jornada' };
+    expect(withoutOpenRaceAction({ key: 'cup_week', action: jornada }, 'r1').action).toBe(jornada);
+    const registar = { label: 'Registar a prova', raceId: 'r1', registar: true };
+    expect(withoutOpenRaceAction({ key: 'k', action: registar }, 'r1').action).toBe(registar);
+    expect(withoutOpenRaceAction({ key: 'k', action: { ...abrir, raceId: 'r2' } }, 'r1').action.raceId).toBe('r2');
+    expect(withoutOpenRaceAction(null, 'r1')).toBeNull();
   });
 });
