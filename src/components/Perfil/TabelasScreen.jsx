@@ -52,7 +52,7 @@ export default function TabelasScreen({ segment, windowStart, windowEnd, onClose
   return (
     <PfsScreenV2 title="As tabelas com nomes" onBack={onClose} testId="tabelas-screen">
       <section className="v2-pfs-sec">
-        <h3 className="v2-pfs-h is-big">Os 10 que mais cumpriram o plano</h3>
+        <h3 className="v2-sec-h is-big">Os 10 que mais cumpriram o plano</h3>
         <p className="v2-pfs-p">
           {segment ? `No ${segmentPhrase(segment).replace(/^o /, '')}` : 'No teu escalão'}
           {windowStart ? `, de ${formatarJanela(windowStart, windowEnd)}` : ''}. Só aparece quem aceitou aparecer, com o nome abreviado.
@@ -85,7 +85,7 @@ export default function TabelasScreen({ segment, windowStart, windowEnd, onClose
       </section>
 
       <section className="v2-pfs-sec" aria-labelledby="tabelas-como-t">
-        <h3 id="tabelas-como-t" className="v2-pfs-h">Como se lê</h3>
+        <h3 id="tabelas-como-t" className="v2-sec-h">Como se lê</h3>
         <p className="v2-pfs-p">
           A percentagem é a parte do plano que cada um cumpriu nesta quinzena, não quanto treinou. A tabela é
           fechada no fim de cada quinzena e não se refaz; quem deixa de aceitar sai dela na hora. A próxima sai{' '}

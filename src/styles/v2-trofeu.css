@@ -29,7 +29,7 @@
 .v2-cup-k { font-size: 13.5px; font-weight: 600; color: var(--race); }
 
 /* ── A secção: um painel plano ────────────────────────────────────────────────────────────── */
-.v2-cup-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px; color: var(--v2-ink); font-family: var(--v2-font); }
+.v2-cup-sec { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); font-family: var(--v2-font); }
 .v2-cup-sec.is-list { padding-top: 2px; padding-bottom: 2px; }
 .v2-cup-stack { display: flex; flex-direction: column; gap: 8px; }
 .v2-cup-stack.is-tight { gap: 4px; }
@@ -110,7 +110,7 @@
 .v2-cup-door-acts { display: flex; gap: 8px; margin-top: 12px; }
 button.v2-cup-door {
   all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; margin-top: 12px; min-height: 44px;
-  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px; color: var(--v2-ink); font-family: var(--v2-font);
+  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); font-family: var(--v2-font);
 }
 button.v2-cup-door:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
 .v2-cup-door-line { display: flex; align-items: center; gap: 10px; }
@@ -172,16 +172,13 @@ button.v2-cup-door:focus-visible { outline: 2px solid var(--v2-focus); outline-o
 /* ── «És tu?» (CupMatchPrompt): o filete âmbar à esquerda, sem caixa tingida ──────────────── */
 .v2-cup-ask { border-left: 3px solid var(--race); padding: 2px 0 2px 12px; font-family: var(--v2-font); }
 /* Solto no ecrã do Troféu (`panel`): o painel, com o mesmo filete. */
-.v2-cup-ask.is-panel { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 14px 16px 14px 13px; }
+.v2-cup-ask.is-panel { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px 12px 11px; }
 .v2-cup-ask-t { margin: 0; font: 700 17px/1.2 var(--v2-font); color: var(--v2-ink); }
 .v2-cup-ask-l { margin: 4px 0 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--v2-ink); }
 .v2-cup-ask .v2-cup-note { margin-top: 4px; }
 .v2-cup-ask .v2-cup-row { margin-top: 10px; }
 
 /* ── O ecrã do Troféu e a inscrição ────────────────────────────────────────────────────────── */
-.v2-cup-top-txt { flex: 1; min-width: 0; }
-.v2-cup-top-txt .v2-pfs-title { display: block; }
-.v2-cup-top-txt .v2-pfs-title:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 .v2-cup-step { display: block; font-size: 13px; font-weight: 600; color: var(--race); }
 .v2-cup-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .v2-cup-foot {

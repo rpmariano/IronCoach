@@ -133,7 +133,7 @@ export default function CoachMemoryCard() {
     <div className={v2 ? 'v2-perfil-sec' : 'module-card-contrast'}>
       <div className="flex items-center gap-2 mb-3">
         {!v2 && <Brain size={16} className="text-[var(--mod-coach-to)]" />}
-        <h3 className={v2 ? 'v2-perfil-h' : 'text-sm font-semibold'} style={v2 ? { marginBottom: 0 } : undefined}>Memória da Carol</h3>
+        <h3 className={v2 ? 'v2-sec-h' : 'text-sm font-semibold'} style={v2 ? { marginBottom: 0 } : undefined}>Memória da Carol</h3>
         <button
           type="button"
           onClick={() => setShowCategoryHelp(true)}

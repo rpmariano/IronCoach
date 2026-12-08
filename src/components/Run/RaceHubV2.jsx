@@ -159,7 +159,7 @@ function PlanTools({ plan, race, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) 
 export default function RaceHubV2({
   race, moment, dateLine, meta, countdown, phaseLine, forecast, plan, daysToRace,
   overviewText, canRegister, onRegister, onGoToEdit, onFetchWebInfo = null, fetchingWebInfo = false,
-  extras, carolSection, macro, course, site, modal,
+  extras, carolSection, macro, course, site, modal, framed = false,
 }) {
   const target = forecast?.target || null;
   const predicted = forecast?.predicted || null;
@@ -227,8 +227,9 @@ export default function RaceHubV2({
   return (
     <div className="v2-screen" data-testid="race-hub-prerace" data-moment={moment} data-design="v2">
       <div className="v2-enter" data-testid="race-hub-v2-main">
-        <header data-testid="race-hub-header" style={{ padding: '2px 4px 10px' }}>
-          <h1 className="v2-title">{race?.name || 'Nova Prova'}</h1>
+        {/* Na moldura do ecrã (lote 6) o nome já é o título dela: aqui fica só a data e o resto. */}
+        <header data-testid="race-hub-header" style={{ padding: framed ? '0 0 10px' : '2px 4px 10px' }}>
+          {!framed && <h1 className="v2-title">{race?.name || 'Nova Prova'}</h1>}
           <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>, {meta}</p>
         </header>
 
@@ -334,7 +335,7 @@ export function doneSentence(breakdown) {
 
 export function RaceDoneV2({
   race, finalSeconds, runDistanceKm = null, breakdown, details, carolText, onEditRun, onRegister, onNext, onTalk,
-  markCompleted, extras, sections, sheets,
+  markCompleted, extras, sections, sheets, framed = false,
 }) {
   const [aberto, setAberto] = useState(false);
   /* «Oficial» só quando o tempo é o da organização (details.official_time_seconds); sem ele é a
@@ -367,8 +368,8 @@ export function RaceDoneV2({
   return (
     <div className="v2-screen" data-testid="race-hub-completed" data-design="v2">
       <div className="v2-enter" data-testid="race-done-v2-main">
-        <header style={{ padding: '2px 4px 10px' }}>
-          <h1 className="v2-title">{race?.name || 'Prova'}</h1>
+        <header style={{ padding: framed ? '0 0 10px' : '2px 4px 10px' }}>
+          {!framed && <h1 className="v2-title">{race?.name || 'Prova'}</h1>}
           {/* Um estado de cada vez (P2 da 2.ª crítica): «Concluída» só com o tempo, ou marcada à mão;
               por registar, o estado é o número grande, em baixo. */}
           {(finalSeconds > 0 || race?.status === 'concluida') && <p className="v2-sub" data-testid="race-done-v2-state">Concluída</p>}

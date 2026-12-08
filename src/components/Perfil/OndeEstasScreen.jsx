@@ -128,7 +128,7 @@ function ComoSeLe({ valor, mediana, topo }) {
   ];
   return (
     <section className="v2-pfs-sec" data-testid="onde-estas-como-se-le" aria-labelledby="onde-estas-como-t">
-      <h3 id="onde-estas-como-t" className="v2-pfs-h">Como se lê</h3>
+      <h3 id="onde-estas-como-t" className="v2-sec-h">Como se lê</h3>
       <p className="v2-pfs-small">
         O índice é a parte do plano que cumpriste nestes {WINDOW_DAYS} dias. Estas são as três referências do teu segmento.
       </p>
@@ -327,7 +327,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
            precisamente a decisão que este ecrã existe para respeitar. */
         <section className="v2-pfs-sec" data-testid="onde-estas-sem-consentimento">
           <Lock size={20} aria-hidden="true" style={{ color: 'var(--v2-ink2)' }} />
-          <h3 className="v2-pfs-h is-big" style={{ marginTop: 8 }}>Ainda não entraste na média</h3>
+          <h3 className="v2-sec-h is-big" style={{ marginTop: 8 }}>Ainda não entraste na média</h3>
           <p className="v2-pfs-p">
             Para veres onde estás, o teu índice tem de contar para a média do teu escalão, e isso é uma decisão tua.
             Não passa a haver nome nenhum: entras num denominador, não numa lista.
@@ -336,7 +336,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
         </section>
       ) : !segmentoProprio ? (
         <section className="v2-pfs-aviso" role="status">
-          <h3 className="v2-pfs-h"><AlertTriangle size={16} aria-hidden="true" />Falta saber o teu segmento</h3>
+          <h3 className="v2-sec-h"><AlertTriangle size={16} aria-hidden="true" />Falta saber o teu segmento</h3>
           <p className="v2-pfs-p is-ink">
             Para te comparar é preciso a data de nascimento e o género (no Perfil) e uma prova marcada ou corrida
             nos últimos 90 dias: é a prova que diz se preparas estrada ou trail.
@@ -346,7 +346,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
         <p className="v2-pfs-small" role="status">A ler as distribuições…</p>
       ) : erro ? (
         <section className="v2-pfs-aviso is-danger" role="alert">
-          <h3 className="v2-pfs-h">Não foi possível ler as distribuições</h3>
+          <h3 className="v2-sec-h">Não foi possível ler as distribuições</h3>
           <p className="v2-pfs-p is-ink">Tenta outra vez daqui a pouco.</p>
         </section>
       ) : janelas.length === 0 ? (
@@ -354,7 +354,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
            teu segmento é pequeno" e oferecer outros grupos era mandar o
            atleta de beco em beco: nenhum tem dados. */
         <section className="v2-pfs-sec" data-testid="onde-estas-sem-publicacoes">
-          <h3 className="v2-pfs-h is-big">Ainda não há distribuições publicadas</h3>
+          <h3 className="v2-sec-h is-big">Ainda não há distribuições publicadas</h3>
           <p className="v2-pfs-p">
             Só se publica um segmento com 20 atletas ou mais (abaixo disso, uma média já falava de pessoas em
             concreto), e ainda nenhum lá chegou. O teu é {segmentPhrase(segmentoProprio)}: quando ele, ou um dos
@@ -366,7 +366,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
         /* SEGMENTO PEQUENO — dito, nunca escondido. Não se cola o atleta a
            outro grupo por conta própria para ter um número para mostrar. */
         <section className="v2-pfs-sec" data-testid="onde-estas-segmento-pequeno">
-          <h3 className="v2-pfs-h is-big">
+          <h3 className="v2-sec-h is-big">
             {ehProprio ? 'O teu segmento ainda é pequeno' : 'Este segmento ainda é pequeno'}
           </h3>
           <p className="v2-pfs-p">
@@ -413,11 +413,11 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
             </section>
           )}
           <section className="v2-pfs-sec" data-testid="onde-estas-percentil" aria-labelledby="onde-estas-percentil-t">
-            <h3 id="onde-estas-percentil-t" className="v2-pfs-h">O teu percentil</h3>
+            <h3 id="onde-estas-percentil-t" className="v2-sec-h">O teu percentil</h3>
             {percentil != null ? (
               <div className="v2-pfs-big v2-num" data-testid="onde-estas-numero">{percentil}</div>
             ) : (
-              <div className="v2-pfs-h is-big" style={{ marginTop: 6, color: 'var(--v2-ink2)' }} data-testid="onde-estas-numero">Sem índice</div>
+              <div className="v2-sec-h is-big" style={{ marginTop: 6, color: 'var(--v2-ink2)' }} data-testid="onde-estas-numero">Sem índice</div>
             )}
             {isTruncated(percentil) && (
               <p className="v2-pfs-small" style={{ marginTop: 2 }}>
@@ -452,7 +452,7 @@ export default function OndeEstasScreen({ onClose, onOpenTabelas }) {
           <ComoSeLe valor={meuIndice} mediana={segmentMedian(snapshot.boundaries)} topo={segmentTopDecile(snapshot.boundaries)} />
 
           <section className="v2-pfs-sec" aria-labelledby="onde-estas-priv-t">
-            <h3 id="onde-estas-priv-t" className="v2-pfs-h">Privacidade</h3>
+            <h3 id="onde-estas-priv-t" className="v2-sec-h">Privacidade</h3>
             <p className="v2-pfs-p">Aqui não há nomes nem lugares. Entras na média do teu escalão e mais nada.</p>
           </section>
 

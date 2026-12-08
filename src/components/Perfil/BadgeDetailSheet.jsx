@@ -168,7 +168,7 @@ export default function BadgeDetailSheet({ badge, onClose, onNavigate }) {
 
       {/* A regra, numa frase. */}
       <section className="v2-pfs-sec" data-testid="badge-detalhe-regra" aria-labelledby="badge-detalhe-regra-t">
-        <h3 id="badge-detalhe-regra-t" className="v2-pfs-h">A regra</h3>
+        <h3 id="badge-detalhe-regra-t" className="v2-sec-h">A regra</h3>
         <p className="v2-pfs-p is-ink">{badge.rule}</p>
         {/* De que dado é que a regra vive — em palavras, não no nome da
             coluna. É o que explica, antes de haver queixa nenhuma, porque
@@ -193,7 +193,7 @@ export default function BadgeDetailSheet({ badge, onClose, onNavigate }) {
       {/* Os degraus, nos badges com níveis. */}
       {badge.niveis && (
         <section className="v2-pfs-sec" data-testid="badge-detalhe-niveis" aria-labelledby="badge-detalhe-niveis-t">
-          <h3 id="badge-detalhe-niveis-t" className="v2-pfs-h">Os níveis</h3>
+          <h3 id="badge-detalhe-niveis-t" className="v2-sec-h">Os níveis</h3>
           <div className="v2-pfs-levels">
             {badge.niveis.map((n) => (
               <div key={n.key} className={`v2-pfs-level${n.ganho ? ' is-won' : ''}`} data-testid={`badge-nivel-${n.key}`} data-ganho={n.ganho ? '1' : '0'}>
@@ -210,7 +210,7 @@ export default function BadgeDetailSheet({ badge, onClose, onNavigate }) {
       {/* O dado em falta — a razão por que um badge pode parecer parado. */}
       {badge.indeterminadas && (
         <section className="v2-pfs-aviso" data-testid="badge-detalhe-indeterminadas">
-          <h3 className="v2-pfs-h"><Info size={16} aria-hidden="true" />Sem dados para decidir</h3>
+          <h3 className="v2-sec-h"><Info size={16} aria-hidden="true" />Sem dados para decidir</h3>
           <p className="v2-pfs-p is-ink">{badge.indeterminadas.frase}</p>
           {badge.indeterminadas.comoResolver && (
             <p className="v2-pfs-small">{badge.indeterminadas.comoResolver}</p>
@@ -225,7 +225,7 @@ export default function BadgeDetailSheet({ badge, onClose, onNavigate }) {
         if (!lista.length) return null;
         return (
           <section key={status} className="v2-pfs-sec" aria-labelledby={`badge-grupo-${status}`}>
-            <h3 id={`badge-grupo-${status}`} className="v2-pfs-h">{label}</h3>
+            <h3 id={`badge-grupo-${status}`} className="v2-sec-h">{label}</h3>
             <div style={{ marginTop: 4 }}>
               {lista.map((s, i) => <Linha key={`${s.kind}-${s.id ?? i}`} sessao={s} onOpen={abrir} />)}
             </div>

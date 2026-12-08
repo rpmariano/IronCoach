@@ -13,6 +13,7 @@ import Warning from '../shared/Warning';
 import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -1153,7 +1154,11 @@ export default function RunAgenda({ onClose }) {
           className={isHubScreen ? 'flex flex-col gap-3' : (v2 ? 'space-y-4 fade-in v2-details-screen' : 'space-y-4 fade-in module-card-contrast')}
           style={isHubScreen || v2 ? undefined : PROVA_CARD_BG}
         >
-          {isHubScreen ? (
+          {isHubScreen && v2 ? (
+            // A moldura comum (lote 6, r32 §2): o voltar e o nome da prova como h1, por cima dos
+            // separadores do hub; o RaceHubV2 deixa de repetir o nome (framed).
+            <ScreenTitleV2 title={draft.name || 'Prova'} onBack={attemptCloseForm} testId="race-hub-title" />
+          ) : isHubScreen ? (
             <div className="flex items-center gap-2.5" style={{ minHeight: 44 }}>
               <button
                 type="button"
@@ -1164,13 +1169,9 @@ export default function RunAgenda({ onClose }) {
               >
                 <ChevronLeft size={20} />
               </button>
-              {v2 ? (
-                <h2 className="v2-hub-h min-w-0 truncate">A prova</h2>
-              ) : (
               <h2 className="min-w-0 truncate text-[16px] font-black" style={{ color: 'var(--text-1)', letterSpacing: '-.02em' }}>
                 Hub da prova
               </h2>
-              )}
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2">
@@ -1207,6 +1208,7 @@ export default function RunAgenda({ onClose }) {
             <div ref={(el) => { pageRefs.current[0] = el; }} className="tab-swipe-page space-y-4">
               <RaceHubView
                 race={draft}
+                framed={isHubScreen && v2}
                 runs={runs}
                 profile={profile}
                 meals={meals}

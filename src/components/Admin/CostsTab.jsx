@@ -311,7 +311,7 @@ export default function CostsTab({ users = [] }) {
         <>
           {/* ── Total ─────────────────────────────────────────────────── */}
           <section className="v2-adm-sec" aria-labelledby="costs-total-h">
-            <h2 id="costs-total-h" className="v2-adm-h">Custo estimado (Gemini)</h2>
+            <h2 id="costs-total-h" className="v2-sec-h">Custo estimado (Gemini)</h2>
             <p className="v2-adm-big v2-num">{eur(total.cost, rate)}</p>
             <p className="v2-adm-small">
               <span className="v2-num">{usdFmt(total.cost)}</span> · {total.calls} registo(s) · {total.geminiCalls} chamada(s) ao Gemini · <span className="v2-num">{total.calls ? eur(total.cost / total.calls, rate, 4) : SEM}</span>/registo
@@ -332,7 +332,7 @@ export default function CostsTab({ users = [] }) {
 
           {/* ── Saldo do carregamento ─────────────────────────────────── */}
           <section className="v2-adm-sec" aria-labelledby="costs-saldo-h">
-            <h2 id="costs-saldo-h" className="v2-adm-h">Saldo do carregamento (AI Studio)</h2>
+            <h2 id="costs-saldo-h" className="v2-sec-h">Saldo do carregamento (AI Studio)</h2>
             <div className="v2-adm-grid2">
               <NumberField label="Valor carregado" value={settings.topUpEur} step={1} suffix="€" onChange={v => updateSetting('topUpEur', v)} />
               <label className="v2-adm-field">
@@ -363,7 +363,7 @@ export default function CostsTab({ users = [] }) {
 
           {/* ── Por utilizador ────────────────────────────────────────── */}
           <section className="v2-adm-sec" aria-labelledby="costs-users-h">
-            <h2 id="costs-users-h" className="v2-adm-h">Por utilizador</h2>
+            <h2 id="costs-users-h" className="v2-sec-h">Por utilizador</h2>
             {agg.perUser.length === 0 ? (
               <p className="v2-adm-small">Sem chamadas com dados de tokens neste período.</p>
             ) : (
@@ -393,7 +393,7 @@ export default function CostsTab({ users = [] }) {
 
           {/* ── Por módulo, por modelo e por função ───────────────────── */}
           <section className="v2-adm-sec" aria-labelledby="costs-mod-h">
-            <h2 id="costs-mod-h" className="v2-adm-h">Por módulo</h2>
+            <h2 id="costs-mod-h" className="v2-sec-h">Por módulo</h2>
             <ul className="v2-adm-rows">
               {agg.perModule.map(m => (
                 <li key={m.key}>
@@ -408,7 +408,7 @@ export default function CostsTab({ users = [] }) {
               ))}
             </ul>
 
-            <h2 className="v2-adm-h v2-adm-sep">Por modelo</h2>
+            <h2 className="v2-sec-h v2-adm-sep">Por modelo</h2>
             <ul className="v2-adm-rows">
               {agg.perModel.map(m => {
                 const p = pricingFor(m.key === 'desconhecido' ? null : m.key);  // preço de hoje
@@ -426,7 +426,7 @@ export default function CostsTab({ users = [] }) {
               })}
             </ul>
 
-            <h2 className="v2-adm-h v2-adm-sep">Por função</h2>
+            <h2 className="v2-sec-h v2-adm-sep">Por função</h2>
             <ul className="v2-adm-rows">
               {agg.perEvent.map(e => (
                 <li key={e.key}>
@@ -443,7 +443,7 @@ export default function CostsTab({ users = [] }) {
           {/* ── Evolução diária ───────────────────────────────────────── */}
           {agg.perDay.length > 0 && (
             <section className="v2-adm-sec" aria-labelledby="costs-day-h">
-              <h2 id="costs-day-h" className="v2-adm-h">Por dia</h2>
+              <h2 id="costs-day-h" className="v2-sec-h">Por dia</h2>
               <ul className="v2-adm-rows">
                 {agg.perDay.slice(-31).map(d => (
                   <li key={d.day} className="v2-adm-day">
@@ -460,7 +460,7 @@ export default function CostsTab({ users = [] }) {
 
           {/* ── Quanto cobrar ─────────────────────────────────────────── */}
           <section className="v2-adm-sec" aria-labelledby="costs-price-h">
-            <h2 id="costs-price-h" className="v2-adm-h">Quanto cobrar por utilizador (só IA)</h2>
+            <h2 id="costs-price-h" className="v2-sec-h">Quanto cobrar por utilizador (só IA)</h2>
             <div className="v2-adm-figs is-4">
               {[['Média', stats.mean], ['Mediana', stats.median], ['P90', stats.p90], ['Máximo', stats.max]].map(([l, v]) => (
                 <div key={l} className="v2-adm-fig"><b className="v2-num">{eur(v, rate)}</b><span>{l}/mês</span></div>
@@ -499,7 +499,7 @@ export default function CostsTab({ users = [] }) {
               prefixo do prompt é grande e idêntico entre TODOS os atletas. */}
           <section className="v2-adm-sec" aria-labelledby="costs-cache-h">
             <div className="v2-adm-row">
-              <h2 id="costs-cache-h" className="v2-adm-h">Cache da Carol</h2>
+              <h2 id="costs-cache-h" className="v2-sec-h">Cache da Carol</h2>
               <span className={`v2-adm-tag ${cacheTone}`}>{cacheSignal.label}</span>
             </div>
             <p className="v2-adm-p">{cacheSignal.detail}</p>

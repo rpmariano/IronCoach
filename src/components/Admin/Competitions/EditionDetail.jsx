@@ -92,7 +92,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
       <section className="v2-adm-sec" aria-labelledby="cup-edition-h">
         <div className="v2-adm-row">
           <div className="v2-adm-grow">
-            <h2 id="cup-edition-h" className="v2-adm-h is-big">{competition?.name}</h2>
+            <h2 id="cup-edition-h" className="v2-sec-h is-big">{competition?.name}</h2>
             <p className="v2-adm-m">{edition.edition_no}.ª edição · {edition.season_label}</p>
           </div>
           <StatusBadge status={edition.status} />

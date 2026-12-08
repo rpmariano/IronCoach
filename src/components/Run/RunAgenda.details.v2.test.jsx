@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -72,6 +72,17 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     const line = screen.getByTestId('race-details-carol-line');
     expect(line.querySelector('.v2-who')).toHaveTextContent('Carol.');
     expect(line.querySelector('i[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('lote 6 (r32 §2): o hub abre na moldura comum: o voltar e o nome da prova num só h1, sem o «A prova» por cima', () => {
+    act(() => { setDesignV2(true); });
+    renderAgenda();
+    const moldura = screen.getByTestId('race-hub-title');
+    expect(moldura).toHaveClass('v2-screen-title', 'has-back');
+    expect(within(moldura).getByRole('button', { name: 'Voltar' })).toHaveClass('v2-screen-back');
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+    expect(within(moldura).getByRole('heading', { level: 1 })).toHaveClass('v2-title');
+    expect(screen.queryByRole('heading', { name: 'A prova' })).toBeNull();
   });
 
   it('v2: «Eliminar prova» é um botão secundário de perigo, largura toda, e abre o mesmo diálogo', () => {

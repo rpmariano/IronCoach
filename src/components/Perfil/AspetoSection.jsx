@@ -61,7 +61,7 @@ export default function AspetoSection({ className = 'v2-perfil-sec' }) {
 
   return (
     <div className={className} data-testid="perfil-aspeto">
-      <h3 id={titleId} className="v2-perfil-h">Aspeto</h3>
+      <h3 id={titleId} className="v2-sec-h">Aspeto</h3>
       <div role="radiogroup" aria-labelledby={titleId} className="v2-aspeto" onKeyDown={onKeyDown}>
         {UI_THEMES.map((t) => {
           const on = t.id === theme;

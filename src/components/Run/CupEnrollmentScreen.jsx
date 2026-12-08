@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft } from 'lucide-react';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useEscapeClose } from '../shared/Sheet';
@@ -197,23 +197,11 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
       className="v2-pfs-screen fade-in"
       style={{ zIndex: 55 }}
     >
-      <header className="v2-pfs-top">
-        <button
-          type="button"
-          onClick={voltar}
-          aria-label="Voltar"
-          data-testid="cup-enrollment-voltar"
-          className="v2-pfs-back"
-        >
-          <ChevronLeft size={22} aria-hidden="true" />
-        </button>
-        <div className="v2-cup-top-txt">
-          <span className="v2-cup-step">Passo {stepIndex + 1} de {steps.length}</span>
-          <span className="v2-pfs-title">Inscrição em {nome}</span>
-        </div>
-      </header>
-
       <div className="v2-pfs-body v2-cup-body">
+        {/* A moldura comum (lote 6): o passo por cima do título, que é h2 (o ecrã abre por cima das Provas). */}
+        <ScreenTitleV2 title={`Inscrição em ${nome}`} onBack={voltar} backTestId="cup-enrollment-voltar" level={2}>
+          <span className="v2-cup-step">Passo {stepIndex + 1} de {steps.length}</span>
+        </ScreenTitleV2>
         {step === 'edicao' && (
           <section className="v2-cup-sec v2-cup-stack" data-testid="cup-enrollment-edicao">
             <h2 className="v2-cup-door-t">{nome}</h2>

@@ -34,6 +34,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { hasAnyRecord } from '../../utils/homeModels';
 import { isOnboardingDoneLocally } from '../../utils/onboarding';
 import { useDesignV2 } from '../../utils/designV2';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useRaceDayVoice, raceDaySuggestions, mergeSuggestions } from '../../utils/raceDayVoice';
 import { V2Message, V2Typing, V2Chip, V2ComposerRow } from './CoachV2Parts';
 import { haptic } from '../../utils/haptics';
@@ -1710,7 +1711,12 @@ export default function Coach() {
 
   return (
     <div className="flex flex-col h-full fade-in">
-      {/* Header section */}
+      {/* Header section. No v2 (lote 6, r32 §2): a moldura comum, sem o avatar nem a legenda de 11 px. */}
+      {v2 ? (
+        <div className="shrink-0">
+          <ScreenTitleV2 title="Carol" subtitle="A tua treinadora" testId="coach-title" />
+        </div>
+      ) : (
       <div className="flex items-center justify-between mb-3 shrink-0">
         <div className="flex items-center gap-2.5">
           {/* Ponto 9, animação 7: o halo só respira quando há assunto por
@@ -1722,6 +1728,7 @@ export default function Coach() {
           </div>
         </div>
       </div>
+      )}
 
 
 

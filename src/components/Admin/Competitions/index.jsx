@@ -118,7 +118,7 @@ export default function CompetitionsTab() {
 
       {competitions.map((c) => (
         <section key={c.id} className="v2-adm-sec" aria-labelledby={`cup-comp-${c.id}`}>
-          <h3 id={`cup-comp-${c.id}`} className="v2-adm-h">
+          <h3 id={`cup-comp-${c.id}`} className="v2-sec-h">
             <Trophy size={16} aria-hidden="true" /> {c.name}
           </h3>
           {(c.editions || []).length === 0 ? (
