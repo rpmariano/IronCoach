@@ -303,6 +303,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 
 /* ── Início v2, ronda do Rui (25/11): «Hoje», «Esta semana», a nutrição de hoje ── */
 .v2-panel { display: block; width: 100%; background: var(--v2-panel); border: 0; border-radius: var(--v2-radius); padding: 12px 14px; color: var(--v2-ink); text-align: left; font: inherit; }
+/* A linha «O plano» por baixo do bloco de hoje (2026-12-08): 8 de distância, como entre painéis. */
+.v2-home-plano { margin-top: 8px; }
 .v2-today-list { display: grid; gap: 8px; }
 .v2-today-btn { cursor: pointer; min-height: 44px; }
 .v2-today-btn:focus-visible, .v2-meals:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-components.css';
 import '../../styles/v2-inicio-semana.css';
 import DayRecordList from '../shared/DayRecordList';
@@ -766,6 +766,19 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </div>
       ) : (
         <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceForDate(raceEvents, today), runs, new Date(agoraMin * 60000))} />
+      )}
+      {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
+          do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
+          Só com plano aceite em curso; sem plano, o cartão de cima já diz o que fazer. */}
+      {temPlano && (
+        <button type="button" className="v2-row is-solo v2-home-plano" data-testid="home-v2-plano" onClick={() => useAppStore.getState().setOpenCreationMode('plano')}>
+          <CalendarDays aria-hidden="true" />
+          <span className="v2-row-m">
+            <span className="v2-row-t">O plano</span>
+            <span className="v2-row-s">Os próximos dias, dia a dia</span>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
       )}
       </>
       )}

@@ -103,7 +103,8 @@ export const createFeatureFlagsSlice = (set, get) => ({
       .select('key, enabled, updated_at, updated_by')
       .maybeSingle();
     if (error || !data) {
-      return { ok: false, message: error?.message || 'Não consegui gravar.', code: error?.code ?? null, details: error?.details ?? null, hint: error?.hint ?? null };
+      // Sem mensagem do servidor, nenhuma: a frase de recurso é do FeaturesTab (não se repete).
+      return { ok: false, message: error?.message || null, code: error?.code ?? null, details: error?.details ?? null, hint: error?.hint ?? null };
     }
     const rows = [...(get().featureFlagRows || []).filter((r) => r.key !== key), data];
     writeFeatureCache(rows);

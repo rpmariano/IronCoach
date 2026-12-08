@@ -55,7 +55,7 @@ describe('serverError', () => {
 
   it('as funcionalidades: o store devolve o código do erro e o FeaturesTab passa a chave e o valor', () => {
     const slice = readFileSync(resolve(__dirname, '../store/featureFlagsSlice.js'), 'utf8');
-    expect(slice).toMatch(/return \{ ok: false, message: error\?\.message \|\| 'Não consegui gravar\.', code: error\?\.code \?\? null, details: error\?\.details \?\? null, hint: error\?\.hint \?\? null \}/);
+    expect(slice).toMatch(/return \{ ok: false, message: error\?\.message \|\| null, code: error\?\.code \?\? null, details: error\?\.details \?\? null, hint: error\?\.hint \?\? null \}/);
     const tab = readFileSync(resolve(__dirname, '../components/Admin/FeaturesTab.jsx'), 'utf8');
     expect(tab).toMatch(/reportServerError\(\{ \.\.\.res, source: 'upsert app_feature_flags' \}, 'admin_feature_flag', '', \{ key, enabled: !flags\[key\] \}\)/);
     const admin = readFileSync(resolve(__dirname, '../components/Admin/Admin.jsx'), 'utf8');
