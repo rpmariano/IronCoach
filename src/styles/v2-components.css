@@ -51,6 +51,7 @@
      is-sm            44 px, 600
      is-auto          a largura do texto (pares lado a lado)
      is-add           acrescentar: filete tracejado, tinta ink2
+     is-ic            com ícone: o ícone ao lado do texto (o <Button>, o balão da Carol)
    As classes antigas das folhas, do Troféu e do Admin são apelidos da .v2-btn até o JSX passar a
    ela (lote seguinte), com o mapa «de → para» do r32:
      .v2-fol-btn  = .v2-btn (largura toda, ícone ao lado; os modificadores são os mesmos)
@@ -65,22 +66,32 @@
   background: var(--v2-acc); color: var(--v2-acc-ink);
   font: 700 16.5px var(--v2-font); text-align: center; text-decoration: none;
 }
-.v2-btn { margin-top: 12px; display: block; width: 100%; padding: 13px 14px; }
-/* Os apelidos: a mesma caixa, com o ícone ao lado do texto. */
-.v2-fol-btn, .v2-cup-btn, .v2-adm-btn {
-  margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px 16px; line-height: 1.25;
+/* A caixa (margem, display, largura, padding) fica numa camada (r32, lote 3): o <Button> e os botões
+   da Carol passam a usar a .v2-btn e quem os chama ajusta a caixa com utilitários do Tailwind
+   (w-full, flex-1, mt-3), que estão na camada utilities e só ganham a uma regra de uma camada
+   anterior. A aparência (cor, letra, raio, altura) continua fora de camadas: ganha sempre. */
+@layer components {
+  .v2-btn { margin-top: 12px; display: block; width: 100%; padding: 13px 14px; }
+  /* Com um ícone (o balão da Carol, o ícone do <Button>): o ícone ao lado do texto. */
+  .v2-btn.is-ic { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  /* Os apelidos: a mesma caixa, com o ícone ao lado do texto. */
+  .v2-fol-btn, .v2-cup-btn, .v2-adm-btn {
+    margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 16px; line-height: 1.25;
+  }
+  .v2-fol-btn { width: 100%; }
+  /* Tamanho e largura. O is-sm vive dentro de cartões e listas: sem a margem do fim de ecrã. */
+  .v2-btn.is-sm { margin-top: 0; padding: 10px 14px; }
+  .v2-cup-btn, .v2-adm-btn { padding: 8px 14px; }
+  .v2-btn.is-auto { display: inline-block; width: auto; padding-inline: 20px; }
+  .v2-btn.is-auto.is-ic { display: inline-flex; }
+  .v2-cup-btn.is-wide, .v2-adm-btn.is-wide, .v2-btn.is-add, .v2-adm-btn.is-add { width: 100%; }
+  .v2-cup-btn.is-grow { flex: 1; min-width: 0; }
 }
-.v2-fol-btn { width: 100%; }
 .v2-btn svg, .v2-fol-btn svg, .v2-cup-btn svg, .v2-adm-btn svg { flex-shrink: 0; }
 
-/* Tamanho e largura. */
+/* Tamanho. */
 .v2-btn.is-sm, .v2-cup-btn, .v2-adm-btn { min-height: 44px; font-size: 15px; font-weight: 600; }
-.v2-btn.is-sm { padding: 10px 14px; }
-.v2-cup-btn, .v2-adm-btn { padding: 8px 14px; }
-.v2-btn.is-auto { display: inline-block; width: auto; padding-inline: 20px; }
-.v2-cup-btn.is-wide, .v2-adm-btn.is-wide, .v2-btn.is-add, .v2-adm-btn.is-add { width: 100%; }
-.v2-cup-btn.is-grow { flex: 1; min-width: 0; }
 
 /* Os papéis. */
 .v2-btn.is-race, .v2-cup-btn { background: var(--race); color: var(--race-ink); }

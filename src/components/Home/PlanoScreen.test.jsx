@@ -446,15 +446,15 @@ describe('PlanoScreen', () => {
     expect(setCoachIntent).not.toHaveBeenCalled();
   });
 
-  it('"Adaptar o plano com a Carol" e "Pedir um plano" são o botão da Carol: gradiente e balão', () => {
+  it('"Adaptar o plano com a Carol" e "Pedir um plano" são o botão da Carol: a cor dela e o balão', () => {
     const { unmount } = setup({ coachPlans: [], coachPlanItems: [] });
     const pedir = screen.getByTestId('plano-pedir-plano');
-    expect(pedir.getAttribute('style')).toContain('--grad-coach-legible');
+    expect(pedir).toHaveClass('v2-btn', 'is-coach', 'is-sm');
     expect(pedir.querySelector('svg.lucide-message-circle')).not.toBeNull();
     unmount();
     setup();
     const adaptar = screen.getByTestId('plano-adaptar');
-    expect(adaptar.getAttribute('style')).toContain('--grad-coach-legible');
+    expect(adaptar).toHaveClass('v2-btn', 'is-coach', 'is-sm');
     expect(adaptar.querySelector('svg.lucide-message-circle')).not.toBeNull();
   });
 

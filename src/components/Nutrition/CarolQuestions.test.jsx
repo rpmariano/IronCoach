@@ -65,13 +65,13 @@ describe('CarolQuestions', () => {
   /* Convenção única dos botões da Carol (2026-10-05): "Responder" é o
      primário dela (gradiente, tinta --coach-ink); "Agora não" fecha sem
      responder e as perguntas ficam. */
-  it('"Responder" no gradiente da Carol; "Agora não" só fecha, sem mandar nada', () => {
+  it('"Responder" na cor da Carol; "Agora não" só fecha, sem mandar nada', () => {
     const onLater = vi.fn();
     render(<CarolQuestions meal={MEAL} onLater={onLater} />);
     const responder = screen.getByTestId('carol-questions-submit');
-    expect(responder.getAttribute('style')).toContain('--grad-coach-legible');
-    expect(responder.getAttribute('style')).toContain('--coach-ink');
+    expect(responder).toHaveClass('v2-btn', 'is-coach', 'is-sm');
     const agoraNao = screen.getByTestId('carol-questions-later');
+    expect(agoraNao).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
     expect(agoraNao).toHaveTextContent('Agora não');
     fireEvent.click(agoraNao);
     expect(onLater).toHaveBeenCalledTimes(1);

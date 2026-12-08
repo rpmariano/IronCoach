@@ -73,7 +73,8 @@ describe('As cores dos módulos não enchem botões', () => {
     act(() => setDesignV2(true));
     render(<Button variant="module" moduleColor="var(--mod-corrida-to)" icon={<svg data-testid="ic" />}>Mais prints</Button>);
     const b = screen.getByRole('button', { name: 'Mais prints' });
-    expect(b).toHaveClass('v2-btn-module');
+    // r32, lote 3: o secundário do conjunto fechado (.v2-btn.is-quiet), a cor do módulo só no ícone.
+    expect(b).toHaveClass('v2-btn', 'is-quiet');
     expect(b.style.background).toBe('');
     expect(screen.getByTestId('ic').parentElement.style.color).toBe('var(--mod-corrida-to)');
   });
@@ -82,8 +83,9 @@ describe('As cores dos módulos não enchem botões', () => {
     act(() => setDesignV2(true));
     render(<Button variant="module" moduleColor="var(--race)">Registar a prova</Button>);
     const b = screen.getByRole('button', { name: 'Registar a prova' });
-    expect(b).not.toHaveClass('v2-btn-module');
-    expect(b.style.background).toBe('var(--race)');
+    // A prova cheia pela classe (.v2-btn.is-race), sem estilo inline.
+    expect(b).toHaveClass('v2-btn', 'is-race');
+    expect(b.style.background).toBe('');
   });
 
   it('v1: o botão de sempre, cheio com a cor do módulo', () => {

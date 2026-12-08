@@ -42,8 +42,9 @@ describe('RaceBalanceCard', () => {
     expect(card.querySelector('img')).toBeNull();
     const sim = screen.getByRole('button', { name: 'Sim, para a próxima quero melhor' });
     const nao = screen.getByRole('button', { name: 'Agora não' });
-    expect(sim.style.background).toBe('var(--grad-coach-legible)');
-    expect(nao.style.border).toBe('1px solid var(--v2-rule)');
+    expect(sim).toHaveClass('v2-btn', 'is-coach', 'is-sm');
+    expect(nao).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
+    expect(sim.getAttribute('style')).toBeNull();
     expect(screen.getByTestId('race-hub-balance')).toHaveClass('v2-res-note');
     expect(carol).not.toContainElement(screen.getByTestId('race-hub-balance'));
     fireEvent.click(nao);

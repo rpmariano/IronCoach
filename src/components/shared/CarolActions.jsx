@@ -26,10 +26,13 @@ import { noticeTone } from '../BI/noticeTones';
    (--grad-coach-legible, que na v2 é a cor lisa --coach, sem gradiente, com a tinta --coach-ink por
    cima: escura nos temas escuros, branca no Claro) e o contorno
    neutro do filete (--v2-rule). Só tokens. */
-export const CAROL_TALK_CLASS = 'w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-[var(--v2-radius)] text-[14px] font-semibold';
-export const CAROL_TALK_STYLE = { background: 'var(--grad-coach-legible)', color: 'var(--coach-ink)', fontFamily: 'var(--v2-font)' };
-export const CAROL_SECONDARY_CLASS = 'flex-1 min-h-[44px] rounded-[var(--v2-radius)] text-[14px] font-semibold';
-export const CAROL_SECONDARY_STYLE = { background: 'transparent', border: '1px solid var(--v2-rule)', color: 'var(--v2-ink2)', fontFamily: 'var(--v2-font)' };
+/* r32, lote 3 (2026-12-08): as classes do conjunto fechado, sem estilo inline. O primário é a
+   .v2-btn.is-coach.is-sm (o ciano dela cheio, a tinta --coach-ink); os secundários a
+   .v2-btn.is-quiet.is-sm. Os *_STYLE ficam vazios para quem ainda os espalha num style. */
+export const CAROL_TALK_CLASS = 'v2-btn is-coach is-sm is-ic w-full';
+export const CAROL_TALK_STYLE = Object.freeze({});
+export const CAROL_SECONDARY_CLASS = 'v2-btn is-quiet is-sm flex-1';
+export const CAROL_SECONDARY_STYLE = Object.freeze({});
 
 export const SNOOZE_ARIA = 'Agora não, volta amanhã, se ainda se aplicar';
 export const DISMISS_ARIA = 'Dispensar este aviso';
@@ -42,8 +45,8 @@ export function CarolTalkButton({ children = 'Falar com a Carol', onClick, testI
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
-      className={`${CAROL_TALK_CLASS} disabled:opacity-50 ${className}`.trim()}
-      style={{ ...CAROL_TALK_STYLE, ...style }}
+      className={`${CAROL_TALK_CLASS} ${className}`.trim()}
+      style={style}
       {...rest}
     >
       <MessageCircle size={15} aria-hidden="true" />{children}
@@ -75,7 +78,7 @@ export default function CarolActions({ talk, understood, snooze, dismiss, severi
               onClick={understood.onClick}
               aria-label={understood.ariaLabel}
               className={CAROL_SECONDARY_CLASS}
-              style={{ background: t.btnBg, color: t.btnColor, fontFamily: 'var(--v2-font)' }}
+              style={{ background: t.btnBg, color: t.btnColor, borderColor: 'transparent' }}
             >
               {understood.label || 'Percebi'}
             </button>

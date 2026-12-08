@@ -117,13 +117,14 @@ describe('Perfil — Design v2', () => {
     expect(tag).toHaveTextContent('Carol');
   });
 
-  it('o «Guardar alterações» é neutro (a tinta, com o texto escuro), não âmbar', () => {
+  it('o «Guardar alterações» é neutro (o primário .v2-btn, a tinta), não âmbar, e largura toda', () => {
     ligarV2();
     render(<Perfil />);
     const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
-    expect(guardar.getAttribute('style')).toContain('var(--v2-ink)');
-    expect(guardar.getAttribute('style')).toContain('var(--coach-ink)');
-    expect(guardar.getAttribute('style')).not.toContain('mod-prova');
+    // r32, lote 3: o Button devolve a classe do papel; sem estilo inline nem gradiente.
+    expect(guardar).toHaveClass('v2-btn', 'w-full');
+    expect(guardar).not.toHaveClass('is-race');
+    expect(guardar.getAttribute('style') || '').not.toMatch(/mod-prova|background/);
   });
 
   it('o «Guardar alterações» desativado: na v1 como era; no v2 o motivo só para o leitor de ecrã', () => {

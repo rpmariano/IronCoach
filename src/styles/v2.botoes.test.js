@@ -75,4 +75,14 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(a).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(a);
   });
+  it('a caixa (margem, display, largura, padding) fica na camada components, abaixo dos utilitários (lote 3)', () => {
+    const i = COMP.indexOf('@layer components {');
+    expect(i).toBeGreaterThan(-1);
+    const camada = COMP.slice(i, COMP.indexOf('.v2-btn svg', i));
+    expect(camada).toMatch(/\.v2-btn \{ margin-top: 12px; display: block; width: 100%;/);
+    expect(camada).toMatch(/\.v2-btn\.is-ic \{ display: flex; align-items: center; justify-content: center; gap: 8px; \}/);
+    expect(camada).toMatch(/\.v2-btn\.is-sm \{ margin-top: 0;/);
+    // A aparência fica fora da camada: ganha sempre aos utilitários (text-xs, bg-…).
+    expect(camada).not.toMatch(/background|color:|font/);
+  });
 });
