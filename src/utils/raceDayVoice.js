@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { computeRaceEve } from '@formulas/raceEve.ts';
 import { buildRacePacingPlan } from '@formulas/racePacing.ts';
-import { pickRaceOfDay } from '@formulas/mainRace.ts';
 import { runsOnly } from '@formulas/runKinds.ts';
 import { useAppStore } from '../store';
 import { addDaysISO } from '../lib/utils';
 import { getRacePrediction } from './biEngine';
 import { formatPace, parseDurationToSeconds, findRaceRun } from './run';
+import { findScheduledRace, raceDayPhase, withoutRaceDoneToday } from './raceDayPhase';
 import { pacingRouteInput } from './coursePacing';
 import { lisbonParts } from './carolWelcome';
 import { useDesignV2 } from './designV2';
@@ -26,24 +26,11 @@ import { linhaDaProvaDeHoje, linhaDaVespera, kmFalado } from '../components/Home
    · 'vespera': a prova é amanhã.
    Só o v2 usa isto; a v1 continua com as frases de sempre. */
 
-/** A margem depois da meta prevista: o abastecimento, a medalha, o caminho até ao telemóvel. */
-export const RACE_MARGIN_MIN = 30;
-/** Sem hora de partida marcada, conta-se como uma partida às 9:00. */
-const PARTIDA_SEM_HORA = 9 * 60;
+/* A régua do tempo (as fases, o «já acabou») vive em raceDayPhase.js, sem React, para o biEngine e o
+   cartão da prontidão a lerem também. */
+export { RACE_MARGIN_MIN, findScheduledRace, raceDayPhase, raceDoneToday } from './raceDayPhase';
 
 const day = (e) => String(e?.date || '').slice(0, 10);
-const minutosDe = (hhmm) => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm ?? ''));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-};
-
-/** A prova por correr marcada para esta data (a principal, se houver duas), ou null. */
-export function findScheduledRace(raceEvents, dateISO) {
-  return pickRaceOfDay(
-    (raceEvents || []).filter((r) => r && r.status !== 'concluida' && typeof r.date === 'string'),
-    dateISO,
-  );
-}
 
 /** A véspera/manhã calculadas para uma prova, pela régua partilhada (@formulas/raceEve.ts). */
 export function buildEve(race, profile) {
@@ -73,26 +60,6 @@ export function firstKmPaceLabelOf(race, profile, runs) {
     ...pacingRouteInput(race),
   });
   return plan ? formatPace(plan.firstKmPaceSecPerKm) : null;
-}
-
-/** A duração prevista da prova, em minutos. */
-function duracaoPrevista(race) {
-  if (Number(race?.target_time_seconds) > 0) return race.target_time_seconds / 60;
-  const alvo = parseDurationToSeconds(race?.target_time);
-  if (alvo > 0) return alvo / 60;
-  if (Number(race?.distance_km) > 0) return Number(race.distance_km) * 7;
-  return 180;
-}
-
-/** A fase da prova de hoje: 'antes', 'aCorrer', 'porRegistar' ou 'registada'. */
-export function raceDayPhase(race, { agora = new Date(), registered = false } = {}) {
-  if (registered || race?.status === 'concluida') return 'registada';
-  const { hour, minute } = lisbonParts(agora);
-  const agoraMin = hour * 60 + minute;
-  const inicio = minutosDe(race?.start_time) ?? PARTIDA_SEM_HORA;
-  if (agoraMin < inicio) return 'antes';
-  if (agoraMin < inicio + duracaoPrevista(race) + RACE_MARGIN_MIN) return 'aCorrer';
-  return 'porRegistar';
 }
 
 export const VOICE_TEXT = {
@@ -133,15 +100,6 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   return { phase, text: hour >= 23 ? VOICE_TEXT.porRegistarNoite : VOICE_TEXT.porRegistar, action: registar };
 }
 
-/** A prova de hoje já acabou (por registar ou registada)? (4.ª crítica, P2: a semana da prova.) */
-export function raceDoneToday(race, runs, agora = new Date()) {
-  if (!race) return false;
-  const { date: hoje } = lisbonParts(agora);
-  if (day(race) !== hoje) return false;
-  const phase = raceDayPhase(race, { agora, registered: !!findRaceRun(runs, race) });
-  return phase === 'porRegistar' || phase === 'registada';
-}
-
 /** O relógio ao minuto, para a fase mudar sem recarregar. Só corre quando `enabled` (revisão de
  *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). */
 function useMinuteClock(enabled) {
@@ -167,11 +125,10 @@ export function useRaceDayVoice(race = undefined) {
   const amanhaAgora = addDaysISO(hojeAgora, 1);
   /* Sem prova pedida: a de hoje; mas, acabada a de hoje e com outra amanhã, a véspera da de amanhã
      (4.ª crítica, P2). */
-  const deHoje = !v2 || race !== undefined ? null : findScheduledRace(raceEvents, hojeAgora);
-  const deAmanha = !v2 || race !== undefined ? null : findScheduledRace(raceEvents, amanhaAgora);
-  const candidata = !v2 ? null
-    : race !== undefined ? race
-      : (deHoje && !(deAmanha && raceDoneToday(deHoje, runs))) ? deHoje : (deAmanha || deHoje);
+  const lista = !v2 || race !== undefined ? null : withoutRaceDoneToday(raceEvents, runs);
+  const deHoje = lista ? findScheduledRace(lista, hojeAgora) : null;
+  const deAmanha = lista ? findScheduledRace(lista, amanhaAgora) : null;
+  const candidata = !v2 ? null : race !== undefined ? race : (deHoje || deAmanha);
   const ativa = !!candidata && (day(candidata) === hojeAgora || day(candidata) === amanhaAgora);
   const agora = useMinuteClock(ativa);
   const hoje = lisbonParts(agora).date;
@@ -187,9 +144,11 @@ export function useRaceDayVoice(race = undefined) {
 }
 
 /** As leituras sem a do dia da prova quando há a fala única (4.ª crítica, P2: a fala do dia vive no
- *  Início e no hub; nas Leituras e no Geral era a mesma frase outra vez). */
+ *  Início e no hub; nas Leituras e no Geral era a mesma frase outra vez). Também na véspera: uma
+ *  leitura do dia da prova na véspera só pode ser a da prova de hoje já acabada, com outra amanhã, e
+ *  dizia «Parte com calma» depois da meta (5.ª crítica, P1). */
 export function withoutRaceDayInsight(insights, voice) {
-  if (!voice || voice.phase === 'vespera' || !Array.isArray(insights)) return insights;
+  if (!voice || !Array.isArray(insights)) return insights;
   return insights.filter((i) => !String(i?.id || '').startsWith('race_day_'));
 }
 

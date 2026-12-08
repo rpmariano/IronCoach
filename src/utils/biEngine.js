@@ -12,6 +12,7 @@ import { getRacePrediction as sharedGetRacePrediction, computeEffectivePrepStart
 import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 import { formatDistanceKm } from './paceMath';
 import { parseDurationToSeconds } from './run';
+import { withoutRaceDoneToday } from './raceDayPhase';
 import { todayISO } from '../lib/utils';
 // mealNutrients removido daqui — as duas únicas chamadas migraram para
 // @formulas/macroAdherence.ts e @formulas/energyAvailabilityWindow.ts (Fase E).
@@ -670,7 +671,9 @@ export function detectCoachInsights(dataIn, profile) {
     // 5. Marcos de Preparação e Volume para Provas Futuras
     if (data.raceEvents?.length > 0) {
       const now = new Date();
-      const futureRaces = data.raceEvents
+      // Acabada a prova de hoje, com outra amanhã, a leitura passa à véspera dela: sem isto ficava o
+      // «Parte com calma» da de hoje depois da meta (5.ª crítica, P1).
+      const futureRaces = withoutRaceDoneToday(data.raceEvents, data.runs, now)
         .filter(r => r.status === 'agendada' && (isAfter(parseISO(r.date), now) || format(parseISO(r.date), 'yyyy-MM-dd') === format(now, 'yyyy-MM-dd')))
         .sort((a, b) => a.date.localeCompare(b.date));
 
