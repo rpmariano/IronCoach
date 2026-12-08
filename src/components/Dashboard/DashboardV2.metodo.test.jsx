@@ -31,6 +31,36 @@ describe('withoutHeroNumber', () => {
     expect(withoutHeroNumber(t, { n: '24,5' })).toBe(t);
   });
 
+  /* Revisão de fc12098a: frases reais da demo e os dois casos do veredito. */
+  it('o número num parêntese (demo ?carga=1): sai o parêntese, o veredito e a razão ficam', () => {
+    const t = 'Estás a subir mais depressa do que o corpo assenta. Nos últimos 7 dias correste 1,31× a tua média semanal das últimas 4 semanas (23,1 vs 17,6 km), e o limite seguro é 1,3×.';
+    expect(withoutHeroNumber(t, { n: '23,1', also: [countPattern(3, 'corrida')] })).toBe(
+      'Estás a subir mais depressa do que o corpo assenta. Nos últimos 7 dias correste 1,31× a tua média semanal das últimas 4 semanas, e o limite seguro é 1,3×.',
+    );
+  });
+
+  it('o número num troço com o veredito: sai só o troço («acima do teu ritmo habitual» fica)', () => {
+    const hero = { n: '24,5', also: [countPattern(3, 'corrida')] };
+    expect(withoutHeroNumber('3 corridas e 24,5 km, acima do teu ritmo habitual.', hero)).toBe('Acima do teu ritmo habitual.');
+    expect(withoutHeroNumber('Em novembro o peso subiu 0,3 kg por semana, até 74,2 kg.', { n: '74,2' }))
+      .toBe('Em novembro o peso subiu 0,3 kg por semana.');
+  });
+
+  it('a frase que é só a repetição (com o âmbito) sai inteira', () => {
+    expect(withoutHeroNumber('O peso sobe 0,3 kg por semana, a caminho do objetivo de 72,0 kg. Estás em 74,2 kg.', { n: '74,2' }))
+      .toBe('O peso sobe 0,3 kg por semana, a caminho do objetivo de 72,0 kg.');
+  });
+
+  it('Ginásio: um inteiro curto só se apanha como contagem («três treinos»), não solto', () => {
+    const hero = { n: '3', also: [countPattern(3, 'treino', { fem: false })] };
+    const t = 'Vais ao ginásio o suficiente: 2 sessões de força por semana em 3 das últimas 4 semanas fechadas.';
+    expect(withoutHeroNumber(t, hero)).toBe(t);
+    expect(withoutHeroNumber('Fizeste três treinos. O alvo são duas sessões de força.', hero)).toBe('O alvo são duas sessões de força.');
+    expect(withoutHeroNumber('Esta semana, 3 treinos.', hero)).toBe('');
+    const dois = { n: '2', also: [countPattern(2, 'treino', { fem: false })] };
+    expect(withoutHeroNumber('Dois treinos esta semana. Bom ritmo.', dois)).toBe('Bom ritmo.');
+  });
+
   it('sem herói (ou herói vazio), a frase fica como está', () => {
     expect(withoutHeroNumber('Sem corridas esta semana.', null)).toBe('Sem corridas esta semana.');
     expect(withoutHeroNumber('', { n: '3' })).toBe('');

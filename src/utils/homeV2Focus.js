@@ -97,6 +97,19 @@ export function withRaceVoice(list = [], voice = null) {
   return [...safety, msg, ...rest];
 }
 
+/** A mensagem da Carol sem a ação de abrir a prova `raceId` (5.ª crítica, P1: na véspera o herói já
+ *  a abre, e eram dois «Abrir a prova»). Só essa ação: o «Ver a jornada» do Troféu e o «Registar a
+ *  prova» também levam raceId e ficam (revisão de fc12098a). Tanto em `action` como em `actions`. */
+export function withoutOpenRaceAction(m, raceId) {
+  if (!m) return m;
+  const abre = (a) => !!a && !a.kind && !a.registar && a.raceId === raceId && a.label === 'Abrir a prova';
+  return {
+    ...m,
+    action: abre(m.action) ? undefined : m.action,
+    actions: Array.isArray(m.actions) ? m.actions.filter((a) => !abre(a)) : m.actions,
+  };
+}
+
 function addDays(iso, n) {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

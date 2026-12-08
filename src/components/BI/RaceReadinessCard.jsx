@@ -12,6 +12,7 @@ import { calculateRaceTrainingPlan } from '../../utils/racePlanEngine';
 import { buildTrailModel } from '../../utils/homeModels';
 import { focusRace } from '@formulas/mainRace.ts';
 import { withoutRaceDoneToday } from '../../utils/raceDayPhase';
+import { useMinuteClock } from '../../utils/raceDayVoice';
 import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
 import { readinessHint } from '../../utils/readinessHints';
 import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
@@ -91,6 +92,11 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
   // meia-noite e a 01:00, e a prova de ontem aparecia com "Faltam -1 dias"
   // (revisão de 2026-09-26).
   const today = todayISO();
+  // O relógio ao minuto, só com uma prova marcada para hoje (revisão de fc12098a): sem ele o memo não
+  // voltava a correr quando a prova acabava com o ecrã aberto, e ficava «É hoje» com a Carol já na
+  // véspera da seguinte.
+  const provaHoje = (raceEvents || []).some((r) => String(r?.date || '').slice(0, 10) === today);
+  const agora = useMinuteClock(provaHoje);
   const nextRace = useMemo(() => {
     if (!raceEvents?.length) return null;
     // 2026-09-26 (Fase 0 do Troféu): igual ao ramo "Reta Final" de
@@ -101,8 +107,8 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
     // só régua para o cliente e o servidor, em vez de a reimplementar aqui).
     // Acabada a prova de hoje, com outra amanhã, o cartão passa à véspera dela, como a fala da
     // Carol: dizia «É hoje» depois da meta (5.ª crítica, P1).
-    return focusRace(withoutRaceDoneToday(raceEvents, runs), today);
-  }, [raceEvents, runs, today]);
+    return focusRace(withoutRaceDoneToday(raceEvents, runs, agora), today);
+  }, [raceEvents, runs, today, agora]);
 
   const dailyCheckins = useAppStore((s) => s.dailyCheckins);
   // Há treino previsto hoje (pedido 2026-09-26)? Para o pilar "Como

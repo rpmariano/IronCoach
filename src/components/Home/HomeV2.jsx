@@ -16,7 +16,7 @@ import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
 import { findRaceRun } from '../../utils/run';
-import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withRaceVoice } from '../../utils/homeV2Focus';
+import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction } from '../../utils/homeV2Focus';
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { useCupListing } from '../../utils/useCup';
 import CheckinCard from './CheckinCard';
@@ -634,7 +634,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      principal ou da ligação do herói. Quando o herói já abre esta prova, a Carol não repete a ação,
      como já acontece no dia da prova. */
   const heroAbreAProva = !!race && !raceToRegister && (heroLink || action.label === 'Abrir a prova');
-  const repeteAbrir = (m) => heroAbreAProva && !!m?.action && !m.action.registar && m.action.raceId === race.id;
+  const semAbrirRepetido = (m) => (heroAbreAProva ? withoutOpenRaceAction(m, race.id) : m);
   // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a prova» depois.
   const raceDayAction = diaDaProva && raceVoice?.action ? {
     label: raceVoice.action.label,
@@ -705,14 +705,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             <p id="home-v2-carol-text" style={carolAberta ? undefined : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               <span className="v2-who">Carol.</span> <MessageText m={{ ...doMomento[0], text: carol }} />
             </p>
-            {!(diaDaProva && raceDayAction) && !repeteAbrir(doMomento[0]) && <CarolMessageActions m={doMomento[0]} onOpenRace={onOpenRace} />}
+            {!(diaDaProva && raceDayAction) && <CarolMessageActions m={semAbrirRepetido(doMomento[0])} onOpenRace={onOpenRace} />}
             {carolAberta && doMomento.slice(1).map((m) => (
               <div key={m.key} data-testid="home-v2-carol-more">
                 <p className="v2-say-more">
                   <span className="v2-say-label" style={m.color === 'var(--warn)' ? { color: 'var(--warn)' } : undefined}>{m.label}.</span>{' '}
                   <MessageText m={{ ...m, text: String(m.text).replace(/\s+—\s+/g, ': ') }} />
                 </p>
-                {!repeteAbrir(m) && <CarolMessageActions m={m} onOpenRace={onOpenRace} />}
+                <CarolMessageActions m={semAbrirRepetido(m)} onOpenRace={onOpenRace} />
               </div>
             ))}
             {quota && <p role="status" className="v2-say-more" data-testid="carol-quota-notice">{quota}</p>}
