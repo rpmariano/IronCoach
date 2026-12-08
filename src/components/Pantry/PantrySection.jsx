@@ -109,7 +109,7 @@ export default function PantrySection() {
             <ul className="v2-dsp-list" aria-label="Alimentos da despensa">
               {foods.map((f) => (
                 <li key={f.id}>
-                  <button type="button" onClick={() => setFoodSheet({ food: f })} className="v2-dsp-row">
+                  <button type="button" onClick={() => setFoodSheet({ food: f })} className="v2-row v2-dsp-row">
                     <span className="v2-dsp-row-m">
                       <span className="v2-dsp-row-t">{f.name}</span>
                       <span className="v2-dsp-row-s">{foodSubline(f)}</span>
@@ -120,7 +120,7 @@ export default function PantrySection() {
                     <ul className="v2-dsp-vars" aria-label={`Variantes de ${f.name}`} data-testid="pantry-variant-list">
                       {variantsOf(pantryFoods, f).map((v) => (
                         <li key={v.id}>
-                          <button type="button" onClick={() => setFoodSheet({ food: v, parent: f })} className="v2-dsp-row">
+                          <button type="button" onClick={() => setFoodSheet({ food: v, parent: f })} className="v2-row v2-dsp-row">
                             <span className="v2-dsp-row-m">
                               <span className="v2-dsp-row-t">{v.variant_label}</span>
                               <span className="v2-dsp-row-s">{foodSubline(v)}</span>
@@ -161,7 +161,7 @@ export default function PantrySection() {
                 const n = templateItems(t).length;
                 return (
                   <li key={t.id}>
-                    <button type="button" onClick={() => setTemplateSheet({ template: t })} className="v2-dsp-row">
+                    <button type="button" onClick={() => setTemplateSheet({ template: t })} className="v2-row v2-dsp-row">
                       <span className="v2-dsp-row-m">
                         <span className="v2-dsp-row-t">{t.name}</span>
                         <span className="v2-dsp-row-s">

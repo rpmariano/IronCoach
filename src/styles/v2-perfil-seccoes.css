@@ -66,22 +66,12 @@
 .v2-pfs-btn.is-danger:hover { background: var(--tint-danger-bg); }
 .v2-pfs-btn:disabled { opacity: .6; cursor: default; }
 .v2-pfs-btn:focus-visible,
-.v2-pfs-row:focus-visible,
 .v2-pfs-opt:focus-visible,
 .v2-pfs-pick-b:focus-visible,
 .v2-pfs-act:focus-visible,
 .v2-pfs-add:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
-/* Uma linha que leva a outro sítio: o texto e a seta, sem caixa. */
-.v2-pfs-row {
-  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 16px; text-align: left; cursor: pointer;
-  background: var(--v2-panel); color: var(--v2-ink); border: 0; border-radius: var(--v2-radius);
-  font: 600 15px var(--v2-font);
-}
-.v2-pfs-row.is-inline { padding: 10px 0; background: transparent; border-top: 1px solid var(--v2-rule); border-radius: 0; margin-top: 10px; }
-.v2-pfs-row-s { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--v2-ink2); }
-.v2-pfs-row svg { flex-shrink: 0; color: var(--v2-ink2); }
+/* As linhas que levam a outro sítio são a .v2-row (lote 5): solta (.is-solo) ou com o filete (.is-line). */
 
 /* Uma opção de uma persiana (escalão, modalidade, janela): filete por cima, a escolhida com ✓. */
 .v2-pfs-opt {

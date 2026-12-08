@@ -127,7 +127,7 @@ export default function CompetitionsTab() {
             <ul className="v2-adm-rows">
               {(c.editions || []).map((e) => (
                 <li key={e.id}>
-                  <button type="button" onClick={() => setSelected({ edition: e, competition: c })} className="v2-adm-rowbtn">
+                  <button type="button" onClick={() => setSelected({ edition: e, competition: c })} className="v2-row v2-adm-rowbtn">
                     <span className="v2-adm-grow">
                       <span className="v2-adm-t">{c.short_name} · {e.edition_no}.ª edição</span>
                       <span className="v2-adm-m">{e.season_label}</span>

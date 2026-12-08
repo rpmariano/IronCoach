@@ -127,7 +127,7 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
         {suggestions.length > 0 && (
           <div role="listbox" aria-label="Da tua despensa" className="v2-dsp-sugg">
             {suggestions.map((f) => (
-              <button key={f.id ?? f.name_key} type="button" role="option" aria-selected={false} onClick={() => addFood(f)} className="v2-dsp-row">
+              <button key={f.id ?? f.name_key} type="button" role="option" aria-selected={false} onClick={() => addFood(f)} className="v2-row v2-dsp-row">
                 <span className="v2-dsp-row-m">
                   <span className="v2-dsp-row-t">{f.name}</span>
                   {portionText(f) && <span className="v2-dsp-row-s">{portionText(f)}</span>}

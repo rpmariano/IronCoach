@@ -243,7 +243,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
                     <ul className="v2-dsp-list">
                       {variants.map((v) => (
                         <li key={v.id}>
-                          <button type="button" onClick={() => onOpenVariant?.(v)} className="v2-dsp-row">
+                          <button type="button" onClick={() => onOpenVariant?.(v)} className="v2-row v2-dsp-row">
                             <span className="v2-dsp-row-m">
                               <span className="v2-dsp-row-t">{v.variant_label}</span>
                               <span className="v2-dsp-row-s">{Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>

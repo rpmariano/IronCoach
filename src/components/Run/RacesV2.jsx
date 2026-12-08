@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import '../../styles/v2-components.css';
+import { ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { groupRaces, countdownLabel } from '../../utils/raceList';
@@ -54,6 +55,8 @@ function Row({ race, meta, right, rightLabel, next = false, action = null, onOpe
           {meta && <span className="v2-rl-meta">{meta}</span>}
         </span>
         {right && <span className="v2-rl-tag v2-num">{right}</span>}
+        {/* Lote 5 (r32 §3): a linha abre a prova, por isso leva o chevron da .v2-row. */}
+        <ChevronRight size={18} aria-hidden="true" />
       </button>
       {action}
     </div>

@@ -83,7 +83,7 @@ export default function RoundsPanel({ edition, competition, readOnly, adapter = 
             const courses = coursesByRound[r.id] || [];
             return (
               <li key={r.id}>
-                <button type="button" onClick={() => setEditingRound(r)} className="v2-adm-rowbtn">
+                <button type="button" onClick={() => setEditingRound(r)} className="v2-row v2-adm-rowbtn">
                   <span className="v2-adm-grow">
                     <span className="v2-adm-t">J{r.round_no} · {r.name}</span>
                     <span className="v2-adm-m">

@@ -132,19 +132,12 @@
 .v2-adm-side { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 
 /* Uma linha que abre outra coisa (uma edição, uma jornada, um utilizador nos custos). */
-.v2-adm-rowbtn {
-  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 56px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0;
-  color: var(--v2-ink); font-family: var(--v2-font);
-}
+.v2-row.v2-adm-rowbtn { font-weight: 400; }
 .v2-adm-rowbtn > .v2-adm-grow { flex: 1; min-width: 0; }
-.v2-adm-rowbtn > svg { flex-shrink: 0; color: var(--v2-ink2); }
 .v2-adm-rowbtn .v2-adm-t, .v2-adm-rowbtn .v2-adm-m { display: block; }
 .v2-adm-rowbtn .v2-adm-row { display: flex; }
 .v2-adm-rowbtn b { font-weight: 700; color: var(--v2-ink); }
-.v2-adm-rowbtn:disabled { cursor: default; }
 .v2-adm-rowbtn[aria-pressed="true"] .v2-adm-t { text-decoration: underline; text-underline-offset: 3px; }
-.v2-adm-rowbtn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 .v2-adm-list > li:has(> .v2-adm-rowbtn), .v2-adm-rows > li:has(> .v2-adm-rowbtn) { padding-top: 0; padding-bottom: 0; }
 
 /* As etiquetas de estado: a cor no ponto, o texto na tinta (AA nos três temas). */
