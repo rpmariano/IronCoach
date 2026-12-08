@@ -27,6 +27,7 @@ import useCarouselActiveHeight from '../../utils/useCarouselActiveHeight';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
 import { useCarouselHaptics } from '../../utils/haptics';
 import SubNav from '../shared/SubNav';
+import SegmentedV2 from '../shared/SegmentedV2';
 import { useTabEnter } from '../../utils/useTabEnter';
 import { todayISO } from '../../lib/utils';
 import { formatTargetDate, goalHorizonSummary } from '../../utils/goalHorizon';
@@ -37,6 +38,7 @@ import { CarolTalkButton } from '../shared/CarolActions';
 import { FieldInput, FieldSelect } from '../shared/registration/Field';
 import { useDesignV2 } from '../../utils/designV2';
 import '../../styles/v2-perfil.css';
+import '../../styles/v2-perfil-seccoes.css';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
 
@@ -143,11 +145,33 @@ const ALL_CAROL_PUSH_TYPES = CAROL_PUSH_TYPES.map((t) => t.key);
 // Design v2: só o filete na cor da Carol, sem o halo.
 const coachFieldStyleV2 = { border: '1px solid var(--coach)' };
 
+/* Design v2 (lote 4 do r32): os interruptores do Perfil são o .v2-pfs-switch (o mesmo do Aspeto e
+   das Tabelas), em vez da pílula do Tailwind: uma caixa nativa com role="switch", o título e a
+   explicação no próprio rótulo (o nome acessível é o título, o estado é o checked). */
+function PerfilSwitchV2({ id, title, desc, checked, onChange, disabled = false, busy = false, testId }) {
+  return (
+    <label htmlFor={id} className={`v2-pfs-switch${disabled ? ' is-off' : ''}`} data-testid={testId}>
+      <input id={id} type="checkbox" role="switch" checked={checked} disabled={disabled} aria-busy={busy || undefined}
+        onChange={onChange} />
+      <span className="min-w-0 flex-1">
+        <span className="v2-pfs-switch-t">{title}</span>
+        <span className="v2-pfs-switch-d">{desc}</span>
+      </span>
+    </label>
+  );
+}
+
 export default function Perfil() {
   const v2 = useDesignV2();
   // Design v2: secções planas, um painel e nunca um cartão dentro de outro.
   const CARD = v2 ? 'v2-perfil-sec' : 'module-card-contrast';
   const coachStyle = v2 ? coachFieldStyleV2 : coachFieldStyle;
+  /* Os campos dos formulários (lote 4 do r32): no v2, o .v2-pfs-field dá o rótulo (14 px, 600, a
+     tinta) e a ajuda (.v2-pfs-field-h, 13 px); na v1 ficam os 11 px de sempre. */
+  const FIELD = v2 ? 'v2-pfs-field' : undefined;
+  const LBL = v2 ? undefined : 'text-[11px] text-[var(--text-3)] block mb-1';
+  const LBL_ROW = v2 ? 'is-row' : 'text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1';
+  const HINT = v2 ? 'v2-pfs-field-h' : 'text-[11px] text-[var(--text-3)] mt-1';
   // Interruptores (v1 lite): o tutorial e a água podem estar desligados.
   const tutorialOn = useFeature('tutorial');
   const waterOn = useFeature('water');
@@ -646,12 +670,23 @@ export default function Perfil() {
     <div data-screen="perfil" className="data-form space-y-4 fade-in" style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
-      <SubNav
-        items={tabs}
-        activeIndex={tabIndex}
-        onChange={(i, item) => requestTabChange(item.key)}
-        className="mb-4"
-      />
+      {v2 ? (
+        // Design v2 (lote 4 do r32): o seletor plano, o mesmo do Armário e da Despensa.
+        <SegmentedV2
+          items={tabs}
+          activeIndex={tabIndex}
+          onChange={(i, item) => requestTabChange(item.key)}
+          label="Secções do Perfil"
+          className="mb-4"
+        />
+      ) : (
+        <SubNav
+          items={tabs}
+          activeIndex={tabIndex}
+          onChange={(i, item) => requestTabChange(item.key)}
+          className="mb-4"
+        />
+      )}
 
       {leaveModal}
 
@@ -674,8 +709,8 @@ export default function Perfil() {
             </div>
             )}
             <div className="space-y-3">
-              <div>
-                <label htmlFor="perfil-nome" className="text-[11px] text-[var(--text-3)] block mb-1">Nome</label>
+              <div className={FIELD}>
+                <label htmlFor="perfil-nome" className={LBL}>Nome</label>
                 <FieldInput
                   id="perfil-nome"
                   type="text"
@@ -683,8 +718,8 @@ export default function Perfil() {
                   onChange={e => updateDraft('display_name', e.target.value)}
                 />
               </div>
-              <div>
-                <label htmlFor="perfil-genero" className="text-[11px] text-[var(--text-3)] block mb-1">Género</label>
+              <div className={FIELD}>
+                <label htmlFor="perfil-genero" className={LBL}>Género</label>
                 <FieldSelect
                   id="perfil-genero"
                   value={draft.gender || ''}
@@ -695,8 +730,8 @@ export default function Perfil() {
                   <option value="M">Masculino</option>
                 </FieldSelect>
               </div>
-              <div>
-                <label htmlFor="perfil-nascimento" className="text-[11px] text-[var(--text-3)] block mb-1">
+              <div className={FIELD}>
+                <label htmlFor="perfil-nascimento" className={LBL}>
                   Data de nascimento
                   {ageFromBirthDate(draft.birth_date) != null && (
                     <span className="text-[var(--text-3)]"> · {ageFromBirthDate(draft.birth_date)} anos</span>
@@ -709,20 +744,20 @@ export default function Perfil() {
                   value={draft.birth_date || ''}
                   onChange={e => updateDraft('birth_date', e.target.value || null)}
                 />
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
+                <p className={HINT}>
                   {v2
                     ? 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações da Carol. Guardamos a data, não a idade.'
                     : 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações do coach. Guardamos a data, não a idade.'}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="perfil-altura" className="text-[11px] text-[var(--text-3)] block mb-1">Altura (cm)</label>
+                <div className={FIELD}>
+                  <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
                   <FieldInput id="perfil-altura" type="number" value={draft.height_cm || ''} onChange={e => updateDraft('height_cm', parseFloat(e.target.value) || null)}
                      />
                 </div>
-                <div>
-                  <label htmlFor="perfil-peso" className="text-[11px] text-[var(--text-3)] block mb-1">Peso atual (kg)</label>
+                <div className={FIELD}>
+                  <label htmlFor="perfil-peso" className={LBL}>Peso atual (kg)</label>
                   <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg || ''} onChange={e => updateDraft('weight_kg', parseFloat(e.target.value) || null)}
                      />
                 </div>
@@ -764,8 +799,8 @@ export default function Perfil() {
                 </span>
                 <ChevronRight size={14} className="text-[var(--text-3)] shrink-0" />
               </button>
-              <div>
-                <label htmlFor="perfil-fc-repouso" className="text-[11px] text-[var(--text-3)] block mb-1">FC em repouso (bpm)</label>
+              <div className={FIELD}>
+                <label htmlFor="perfil-fc-repouso" className={LBL}>FC em repouso (bpm)</label>
                 <FieldInput
                   id="perfil-fc-repouso"
                   type="number"
@@ -776,7 +811,7 @@ export default function Perfil() {
                   value={draft.resting_hr_bpm ?? ''}
                   onChange={e => updateDraft('resting_hr_bpm', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                 />
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
+                <p className={HINT}>
                   Mede ao acordar, antes de te levantares. Torna as zonas de
                   frequência cardíaca mais precisas e permite à Carol detetar
                   fadiga acumulada. Uma subida sustentada face ao teu normal é
@@ -786,10 +821,10 @@ export default function Perfil() {
               {/* Onde treinas (ação 5.6): com a cidade, a Carol vê a previsão
                   para os treinos de hoje e amanhã. Procura-se, escolhe-se da
                   lista e fica com o Guardar. */}
-              <div data-testid="perfil-onde-treinas">
+              <div data-testid="perfil-onde-treinas" className={FIELD}>
                 {draft.training_city && !placeEditing ? (
                   <>
-                    <p className="text-[11px] text-[var(--text-3)] mb-1">Onde treinas</p>
+                    <p className={v2 ? 'v2-pfs-field-l' : 'text-[11px] text-[var(--text-3)] mb-1'}>Onde treinas</p>
                     <div className={v2 ? 'v2-perfil-place' : 'flex items-center gap-1 bg-[var(--surface-soft)] border border-[var(--border-glass)] rounded-xl pl-3 pr-1'}>
                       <MapPin size={14} className="text-[var(--gym)] shrink-0" aria-hidden="true" />
                       <span className="text-sm flex-1 min-w-0 truncate ml-1" data-testid="perfil-onde-treinas-cidade">{draft.training_city}</span>
@@ -814,7 +849,7 @@ export default function Perfil() {
                   </>
                 ) : (
                   <>
-                    <label htmlFor="perfil-onde-treinas" className="text-[11px] text-[var(--text-3)] block mb-1">Onde treinas</label>
+                    <label htmlFor="perfil-onde-treinas" className={LBL}>Onde treinas</label>
                     <form
                       role="search"
                       onSubmit={(e) => { e.preventDefault(); searchPlace(); }}
@@ -882,7 +917,7 @@ export default function Perfil() {
                     </div>
                   )}
                 </div>
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
+                <p className={HINT}>
                   A Carol vê a previsão para aqui, à hora a que costumas treinar, e
                   só te fala do tempo quando muda alguma coisa no treino. Guardamos
                   a cidade, nunca a tua localização.
@@ -948,8 +983,8 @@ export default function Perfil() {
                 const flagKey = BODY_GOAL_COACH_FLAGS[m.key];
                 const isCoach = flagKey && draft[flagKey];
                 return (
-                  <div key={m.key}>
-                    <label htmlFor={`perfil-goal-${m.key}`} className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+                  <div key={m.key} className={FIELD}>
+                    <label htmlFor={`perfil-goal-${m.key}`} className={LBL_ROW}>
                       {m.label}{m.unit ? ` (${m.unit})` : ''}
                       {isCoach && <CoachBadge v2={v2} />}
                     </label>
@@ -967,8 +1002,8 @@ export default function Perfil() {
             {/* Até quando (bug #46): uma data para os quatro objetivos, e o
                 ritmo por semana que ela implica — a mesma conta que a Carol
                 faz quando os propõe. Avisa, não bloqueia: o atleta decide. */}
-            <div className="mt-3">
-              <label htmlFor="perfil-goals-target-date" className="text-[11px] text-[var(--text-3)] block mb-1">
+            <div className={v2 ? 'mt-3 v2-pfs-field' : 'mt-3'}>
+              <label htmlFor="perfil-goals-target-date" className={LBL}>
                 Até quando (data-alvo)
               </label>
               <FieldInput id="perfil-goals-target-date" type="date" min={todayISO()} value={draft.goals_target_date ?? ''}
@@ -999,8 +1034,8 @@ export default function Perfil() {
             </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="perfil-calorias" className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+              <div className={FIELD}>
+                <label htmlFor="perfil-calorias" className={LBL_ROW}>
                   Calorias (kcal/dia)
                   {draft.calorie_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
@@ -1008,8 +1043,8 @@ export default function Perfil() {
                   onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', parseInt(e.target.value) || null)}
                   style={draft.calorie_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
-              <div>
-                <label htmlFor="perfil-proteina" className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+              <div className={FIELD}>
+                <label htmlFor="perfil-proteina" className={LBL_ROW}>
                   Proteína (g/dia)
                   {draft.protein_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
@@ -1017,8 +1052,8 @@ export default function Perfil() {
                   onChange={e => updateCoachableGoal('protein_goal', 'protein_goal_set_by_coach', parseInt(e.target.value) || null)}
                   style={draft.protein_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
-              <div>
-                <label htmlFor="perfil-hidratos" className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+              <div className={FIELD}>
+                <label htmlFor="perfil-hidratos" className={LBL_ROW}>
                   Hidratos (g/dia)
                   {draft.carbs_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
@@ -1026,8 +1061,8 @@ export default function Perfil() {
                   onChange={e => updateCoachableGoal('carbs_goal', 'carbs_goal_set_by_coach', parseInt(e.target.value) || null)}
                   style={draft.carbs_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
-              <div>
-                <label htmlFor="perfil-gordura" className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+              <div className={FIELD}>
+                <label htmlFor="perfil-gordura" className={LBL_ROW}>
                   Gordura (g/dia)
                   {draft.fat_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
@@ -1036,8 +1071,8 @@ export default function Perfil() {
                   style={draft.fat_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               {waterOn && (
-              <div className="col-span-2">
-                <label htmlFor="perfil-agua" className="text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1">
+              <div className={v2 ? 'col-span-2 v2-pfs-field' : 'col-span-2'}>
+                <label htmlFor="perfil-agua" className={LBL_ROW}>
                   Meta água (ml/dia)
                   {draft.water_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
@@ -1224,30 +1259,35 @@ export default function Perfil() {
             </div>
             )}
             {waterOn && (<>
-            <div className="flex items-center justify-between">
-              <div className="pr-4">
-                <p className="text-xs font-semibold flex items-center gap-1.5"><Bell size={14} className="text-[var(--run)]" /> Lembretes de água</p>
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
-                  Notificações entre as {formatHour(reminderStartHour)} e as {formatHour(reminderEndHour)} enquanto não atingires a meta de água (definida em Metas).
-                </p>
+            {v2 ? (
+              <PerfilSwitchV2 id="perfil-lembretes-agua" title="Lembretes de água" checked={!!draft.water_reminder_enabled} onChange={toggleWaterReminder} disabled={subscribingPush} busy={subscribingPush}
+                desc={`Notificações entre as ${formatHour(reminderStartHour)} e as ${formatHour(reminderEndHour)} enquanto não atingires a meta de água (definida em Metas).`} />
+            ) : (
+              <div className="flex items-center justify-between">
+                <div className="pr-4">
+                  <p className="text-xs font-semibold flex items-center gap-1.5"><Bell size={14} className="text-[var(--run)]" /> Lembretes de água</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1">
+                    Notificações entre as {formatHour(reminderStartHour)} e as {formatHour(reminderEndHour)} enquanto não atingires a meta de água (definida em Metas).
+                  </p>
+                </div>
+                <button onClick={toggleWaterReminder} type="button" disabled={subscribingPush}
+                  aria-label={draft.water_reminder_enabled ? 'Desativar lembretes de água' : 'Ativar lembretes de água'}
+                  aria-pressed={!!draft.water_reminder_enabled}
+                  aria-busy={subscribingPush}
+                  className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 disabled:opacity-60 ${
+                    draft.water_reminder_enabled ? (v2 ? 'bg-[var(--coach)]' : 'bg-[var(--mod-prova)]') : 'bg-[var(--surface-strong)]'
+                  }`}>
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
+                    draft.water_reminder_enabled ? 'translate-x-5' : 'translate-x-0'
+                  }`} style={{ backgroundColor: draft.water_reminder_enabled ? (v2 ? 'var(--coach-ink)' : 'var(--race-ink)') : 'var(--text-1)' }}></span>
+                </button>
               </div>
-              <button onClick={toggleWaterReminder} type="button" disabled={subscribingPush}
-                aria-label={draft.water_reminder_enabled ? 'Desativar lembretes de água' : 'Ativar lembretes de água'}
-                aria-pressed={!!draft.water_reminder_enabled}
-                aria-busy={subscribingPush}
-                className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 disabled:opacity-60 ${
-                  draft.water_reminder_enabled ? (v2 ? 'bg-[var(--coach)]' : 'bg-[var(--mod-prova)]') : 'bg-[var(--surface-strong)]'
-                }`}>
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
-                  draft.water_reminder_enabled ? 'translate-x-5' : 'translate-x-0'
-                }`} style={{ backgroundColor: draft.water_reminder_enabled ? (v2 ? 'var(--coach-ink)' : 'var(--race-ink)') : 'var(--text-1)' }}></span>
-              </button>
-            </div>
+            )}
 
             {draft.water_reminder_enabled && (
               <div className="mt-3 space-y-3 fade-in">
-                <div>
-                  <label htmlFor="perfil-lembrete-intervalo" className="text-[11px] text-[var(--text-3)] block mb-1">Frequência (minutos)</label>
+                <div className={FIELD}>
+                  <label htmlFor="perfil-lembrete-intervalo" className={LBL}>Frequência (minutos)</label>
                   <FieldSelect id="perfil-lembrete-intervalo" value={draft.water_reminder_interval_minutes || 120} onChange={e => updateDraft('water_reminder_interval_minutes', parseInt(e.target.value))}
                     >
                     {WATER_REMINDER_INTERVALS.map(m => (
@@ -1256,15 +1296,15 @@ export default function Perfil() {
                   </FieldSelect>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="perfil-lembrete-inicio" className="text-[11px] text-[var(--text-3)] block mb-1">Início</label>
+                  <div className={FIELD}>
+                    <label htmlFor="perfil-lembrete-inicio" className={LBL}>Início</label>
                     <FieldSelect id="perfil-lembrete-inicio" value={reminderStartHour} onChange={e => updateDraft('water_reminder_start_hour', parseInt(e.target.value))}
                       >
                       {HOURS.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}
                     </FieldSelect>
                   </div>
-                  <div>
-                    <label htmlFor="perfil-lembrete-fim" className="text-[11px] text-[var(--text-3)] block mb-1">Fim</label>
+                  <div className={FIELD}>
+                    <label htmlFor="perfil-lembrete-fim" className={LBL}>Fim</label>
                     <FieldSelect id="perfil-lembrete-fim" value={reminderEndHour} onChange={e => updateDraft('water_reminder_end_hour', parseInt(e.target.value))}
                       >
                       {HOURS.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}
@@ -1282,54 +1322,59 @@ export default function Perfil() {
             )}
 
             </>)}
-            <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-glass)] dark:border-[var(--border-glass)]" data-testid="perfil-carol-push">
-              <div className="pr-4">
-                <p className="text-xs font-semibold flex items-center gap-1.5"><Bell size={14} className="text-[var(--coach)]" /> Notificações da Carol</p>
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
-                  A Carol chama por ti quando é preciso: a prova, o balanço, dias sem registos. Tocar abre a conversa.
-                </p>
+            {v2 ? (
+              <PerfilSwitchV2 id="perfil-carol-push-sw" testId="perfil-carol-push" title="Notificações da Carol" checked={!!draft.carol_push_enabled} onChange={toggleCarolPush} disabled={subscribingPush} busy={subscribingPush}
+                desc="A Carol chama por ti quando é preciso: a prova, o balanço, dias sem registos. Tocar abre a conversa." />
+            ) : (
+              <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-glass)] dark:border-[var(--border-glass)]" data-testid="perfil-carol-push">
+                <div className="pr-4">
+                  <p className="text-xs font-semibold flex items-center gap-1.5"><Bell size={14} className="text-[var(--coach)]" /> Notificações da Carol</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1">
+                    A Carol chama por ti quando é preciso: a prova, o balanço, dias sem registos. Tocar abre a conversa.
+                  </p>
+                </div>
+                <button onClick={toggleCarolPush} type="button" disabled={subscribingPush}
+                  aria-label={draft.carol_push_enabled ? 'Desativar notificações da Carol' : 'Ativar notificações da Carol'}
+                  aria-pressed={!!draft.carol_push_enabled}
+                  aria-busy={subscribingPush}
+                  className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 disabled:opacity-60 ${
+                    draft.carol_push_enabled ? '' : 'bg-[var(--surface-strong)]'
+                  }`}
+                  style={draft.carol_push_enabled ? { background: 'var(--mod-coach-to)' } : undefined}>
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
+                    draft.carol_push_enabled ? 'translate-x-5' : 'translate-x-0'
+                  }`} style={{ backgroundColor: draft.carol_push_enabled ? 'var(--coach-ink)' : 'var(--text-1)' }}></span>
+                </button>
               </div>
-              <button onClick={toggleCarolPush} type="button" disabled={subscribingPush}
-                aria-label={draft.carol_push_enabled ? 'Desativar notificações da Carol' : 'Ativar notificações da Carol'}
-                aria-pressed={!!draft.carol_push_enabled}
-                aria-busy={subscribingPush}
-                className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 disabled:opacity-60 ${
-                  draft.carol_push_enabled ? '' : 'bg-[var(--surface-strong)]'
-                }`}
-                style={draft.carol_push_enabled ? { background: 'var(--mod-coach-to)' } : undefined}>
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
-                  draft.carol_push_enabled ? 'translate-x-5' : 'translate-x-0'
-                }`} style={{ backgroundColor: draft.carol_push_enabled ? 'var(--coach-ink)' : 'var(--text-1)' }}></span>
-              </button>
-            </div>
+            )}
 
             {draft.carol_push_enabled && (
               <div className="mt-3 space-y-3 fade-in" data-testid="perfil-carol-push-prefs">
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="perfil-carol-inicio" className="text-[11px] text-[var(--text-3)] block mb-1">A partir das</label>
+                  <div className={FIELD}>
+                    <label htmlFor="perfil-carol-inicio" className={LBL}>A partir das</label>
                     <FieldSelect id="perfil-carol-inicio" value={carolStartHour} onChange={e => updateDraft('carol_push_start_hour', parseInt(e.target.value))}
                       >
                       {HOURS.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}
                     </FieldSelect>
                   </div>
-                  <div>
-                    <label htmlFor="perfil-carol-fim" className="text-[11px] text-[var(--text-3)] block mb-1">Até às</label>
+                  <div className={FIELD}>
+                    <label htmlFor="perfil-carol-fim" className={LBL}>Até às</label>
                     <FieldSelect id="perfil-carol-fim" value={carolEndHour} onChange={e => updateDraft('carol_push_end_hour', parseInt(e.target.value))}
                       >
                       {HOURS.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}
                     </FieldSelect>
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="perfil-carol-maximo" className="text-[11px] text-[var(--text-3)] block mb-1">No máximo, por dia</label>
+                <div className={FIELD}>
+                  <label htmlFor="perfil-carol-maximo" className={LBL}>No máximo, por dia</label>
                   <FieldSelect id="perfil-carol-maximo" value={carolMaxPerDay} onChange={e => updateDraft('carol_push_max_per_day', parseInt(e.target.value))}
                     >
                     {[1, 2, 3].map(n => <option key={n} value={n}>{n === 1 ? '1 notificação' : `${n} notificações`}</option>)}
                   </FieldSelect>
                 </div>
-                <fieldset>
-                  <legend className="text-[11px] text-[var(--text-3)] mb-1">Quando é que a Carol te pode chamar</legend>
+                <fieldset className={FIELD}>
+                  <legend className={v2 ? undefined : 'text-[11px] text-[var(--text-3)] mb-1'}>Quando é que a Carol te pode chamar</legend>
                   <div className="grid grid-cols-2 gap-2">
                     {CAROL_PUSH_TYPES.map(({ key, label }) => {
                       const on = carolTypes.includes(key);
@@ -1365,25 +1410,30 @@ export default function Perfil() {
             {/* As boas-vindas (ação P.11): sempre visível, porque não é uma
                 notificação — não depende do push nem da permissão do browser.
                 É rascunho como o resto, e o App lê-o com `=== false`. */}
-            <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-glass)] dark:border-[var(--border-glass)]" data-testid="perfil-carol-welcome">
-              <div className="pr-4">
-                <p className="text-xs font-semibold flex items-center gap-1.5"><MessageSquare size={14} className="text-[var(--coach)]" /> Boas-vindas ao abrir a app</p>
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
-                  A Carol recebe-te antes do Início, uma vez em cada parte do dia, e no dia e na véspera de uma prova.
-                </p>
+            {v2 ? (
+              <PerfilSwitchV2 id="perfil-carol-welcome-sw" testId="perfil-carol-welcome" title="Boas-vindas ao abrir a app" checked={welcomeOn} onChange={() => updateDraft('carol_welcome_enabled', !welcomeOn)}
+                desc="A Carol recebe-te antes do Início, uma vez em cada parte do dia, e no dia e na véspera de uma prova." />
+            ) : (
+              <div className="flex items-center justify-between mt-5 pt-4 border-t border-[var(--border-glass)] dark:border-[var(--border-glass)]" data-testid="perfil-carol-welcome">
+                <div className="pr-4">
+                  <p className="text-xs font-semibold flex items-center gap-1.5"><MessageSquare size={14} className="text-[var(--coach)]" /> Boas-vindas ao abrir a app</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1">
+                    A Carol recebe-te antes do Início, uma vez em cada parte do dia, e no dia e na véspera de uma prova.
+                  </p>
+                </div>
+                <button onClick={() => updateDraft('carol_welcome_enabled', !welcomeOn)} type="button"
+                  aria-label={welcomeOn ? 'Desativar boas-vindas ao abrir a app' : 'Ativar boas-vindas ao abrir a app'}
+                  aria-pressed={welcomeOn}
+                  className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 ${
+                    welcomeOn ? '' : 'bg-[var(--surface-strong)]'
+                  }`}
+                  style={welcomeOn ? { background: 'var(--mod-coach-to)' } : undefined}>
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
+                    welcomeOn ? 'translate-x-5' : 'translate-x-0'
+                  }`} style={{ backgroundColor: welcomeOn ? 'var(--coach-ink)' : 'var(--text-1)' }}></span>
+                </button>
               </div>
-              <button onClick={() => updateDraft('carol_welcome_enabled', !welcomeOn)} type="button"
-                aria-label={welcomeOn ? 'Desativar boas-vindas ao abrir a app' : 'Ativar boas-vindas ao abrir a app'}
-                aria-pressed={welcomeOn}
-                className={`tap-area-44 w-11 h-6 rounded-full relative transition-colors duration-200 shrink-0 ${
-                  welcomeOn ? '' : 'bg-[var(--surface-strong)]'
-                }`}
-                style={welcomeOn ? { background: 'var(--mod-coach-to)' } : undefined}>
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform duration-200 ${
-                  welcomeOn ? 'translate-x-5' : 'translate-x-0'
-                }`} style={{ backgroundColor: welcomeOn ? 'var(--coach-ink)' : 'var(--text-1)' }}></span>
-              </button>
-            </div>
+            )}
           </div>
 
           <CoachMemoryCard />

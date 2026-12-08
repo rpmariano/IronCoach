@@ -64,6 +64,25 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     expect(screen.getByRole('button', { name: 'Adicionar sapatilhas' })).toBeInTheDocument();
   });
 
+  it('lote 4 do r32: os separadores são o seletor plano (.v2-seg), o escolhido com .is-on; as setas mudam', () => {
+    render(<Armario />);
+    const seg = screen.getByRole('tablist', { name: 'Secções do Armário' });
+    expect(seg).toHaveClass('v2-seg');
+    const treino = screen.getByRole('tab', { name: 'Treino' });
+    expect(treino).toHaveClass('is-on');
+    expect(treino).toHaveAttribute('tabindex', '0');
+    expect(treino).toHaveAttribute('aria-controls', 'armario-painel');
+    expect(screen.getByRole('tab', { name: 'Alimentação' })).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(treino, { key: 'ArrowRight' });
+    const alim = screen.getByRole('tab', { name: 'Alimentação' });
+    expect(alim).toHaveClass('is-on');
+    expect(alim).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(alim);
+    expect(document.getElementById('armario-painel')).toHaveAttribute('aria-labelledby', 'armario-tab-alimentacao');
+    fireEvent.keyDown(alim, { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Equipamento' })).toHaveClass('is-on');
+  });
+
   it('v2 (lote 3): Treino num painel plano; a ficha sem cores fixas', () => {
     render(<Armario />);
     const sec = screen.getByTestId('exercise-locker-section');

@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import PantryFoodSheet from './PantryFoodSheet';
 import FoodRuleSheet from './FoodRuleSheet';
 import MealTemplateSheet from './MealTemplateSheet';
+import SegmentedV2 from '../shared/SegmentedV2';
 import { foodSubline, foodKey, isDishlessRule, isQuantityRule, ruleInfo, ruleLabel, templateItems, templateTotals, topLevelFoods, variantsOf, visibleRules } from '../../utils/pantry';
 import { mealTypeLabel } from '../../utils/nutrition';
 import '../../styles/v2-perfil-seccoes.css';
@@ -48,6 +49,13 @@ export default function PantrySection() {
         || variantsOf(pantryFoods, f).some((v) => String(v.name_key || '').includes(q)))
       .sort((a, b) => (b.times_seen || 0) - (a.times_seen || 0));
   }, [pantryFoods, query]);
+  const despensaTabs = [
+    { key: 'alimentos', label: `Alimentos · ${topLevelFoods(pantryFoods).length}` },
+    { key: 'cozinhar', label: `Como cozinhas · ${rules.length}` },
+    { key: 'refeicoes', label: `Refeições · ${mealTemplates.length}` },
+  ];
+  // Com os separadores, o painel diz qual deles o nomeia; sem eles (a despensa básica) é só a lista.
+  const painel = advanced ? { id: 'despensa-painel', 'aria-labelledby': `despensa-tab-${tab}` } : {};
 
   return (
     <section className="v2-pfs-sec" data-testid="pantry-section" aria-labelledby="despensa-t">
@@ -57,24 +65,19 @@ export default function PantrySection() {
       </p>
 
       {advanced && (
-      <div role="tablist" aria-label="Despensa" className="v2-dsp-tabs">
-        {[['alimentos', `Alimentos · ${topLevelFoods(pantryFoods).length}`], ['cozinhar', `Como cozinhas · ${rules.length}`], ['refeicoes', `Refeições · ${mealTemplates.length}`]].map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className="v2-dsp-tab"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedV2
+        items={despensaTabs}
+        activeIndex={despensaTabs.findIndex((t) => t.key === tab)}
+        onChange={(i, t) => setTab(t.key)}
+        label="Despensa"
+        testId="despensa-tabs"
+        className="v2-dsp-tabs"
+        tabs={{ idPrefix: 'despensa-tab', panelId: 'despensa-painel' }}
+      />
       )}
 
       {tab === 'alimentos' ? (
-        <div role="tabpanel" className="v2-dsp-panel">
+        <div role="tabpanel" className="v2-dsp-panel" {...painel}>
           <div className="v2-dsp-searchrow">
             <label className="v2-dsp-search">
               <Search size={16} aria-hidden="true" />
@@ -142,7 +145,7 @@ export default function PantrySection() {
           </p>
         </div>
       ) : tab === 'refeicoes' ? (
-        <div role="tabpanel" className="v2-dsp-panel">
+        <div role="tabpanel" className="v2-dsp-panel" {...painel}>
           {/* Bug #63 (fase D, 2026-10-17): refeições feitas de alimentos da
               despensa, com as gramas — no registo, um toque preenche a lista. */}
           <div className="v2-dsp-say">
@@ -177,7 +180,7 @@ export default function PantrySection() {
           </button>
         </div>
       ) : (
-        <div role="tabpanel" className="v2-dsp-panel">
+        <div role="tabpanel" className="v2-dsp-panel" {...painel}>
           <div className="v2-dsp-say">
             <i aria-hidden="true" />
             <p>Isto é o que já não te pergunto: como cozinhas e quanto costumas pôr. Guardo à segunda resposta igual, ou quando o escreves nas observações. Se estiver errado, corrige aqui.</p>

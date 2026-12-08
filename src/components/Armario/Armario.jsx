@@ -3,6 +3,7 @@ import { useFeature } from '../../utils/features';
 import ExerciseLockerSection from './ExerciseLockerSection';
 import PantrySection from '../Pantry/PantrySection';
 import ShoeCabinet from '../Perfil/ShoeCabinet';
+import SegmentedV2 from '../shared/SegmentedV2';
 import '../../styles/v2-perfil-seccoes.css';
 
 /* O Armário do Perfil, com submenus por secção (decisão 14 de
@@ -36,37 +37,19 @@ export default function Armario({ initial = null }) {
     try { localStorage.setItem(STORAGE_KEY, key); } catch { /* o separador lembra-se só enquanto está aberto */ }
   };
   const { Panel } = sections.find((s) => s.key === active);
-  // Setas, Home e End movem entre as secções (padrão WAI-ARIA dos separadores).
-  const onTabKey = (e) => {
-    const i = sections.findIndex((s) => s.key === active);
-    const next = e.key === 'ArrowRight' ? (i + 1) % sections.length
-      : e.key === 'ArrowLeft' ? (i - 1 + sections.length) % sections.length
-        : e.key === 'Home' ? 0 : e.key === 'End' ? sections.length - 1 : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    choose(sections[next].key);
-    document.getElementById(`armario-tab-${sections[next].key}`)?.focus();
-  };
 
   return (
     <div className="space-y-3" data-testid="armario">
-      <div role="tablist" aria-label="Secções do Armário" className={`v2-pfs-tabs ${sections.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} onKeyDown={onTabKey}>
-        {sections.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            role="tab"
-            id={`armario-tab-${s.key}`}
-            aria-selected={active === s.key}
-            tabIndex={active === s.key ? 0 : -1}
-            aria-controls="armario-painel"
-            onClick={() => choose(s.key)}
-            className="v2-pfs-tab"
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      {/* O seletor plano do v2 (lote 4 do r32): o mesmo do Perfil e da Despensa, em separadores
+          (setas, Home e End movem entre as secções). */}
+      <SegmentedV2
+        items={sections}
+        activeIndex={sections.findIndex((s) => s.key === active)}
+        onChange={(i, s) => choose(s.key)}
+        label="Secções do Armário"
+        testId="armario-tabs"
+        tabs={{ idPrefix: 'armario-tab', panelId: 'armario-painel' }}
+      />
       <div role="tabpanel" id="armario-painel" aria-labelledby={`armario-tab-${active}`} className="space-y-4">
         <Panel />
       </div>

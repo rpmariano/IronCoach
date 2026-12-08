@@ -278,13 +278,10 @@ button.v2-pfs-sess:focus-visible { outline: 2px solid var(--v2-focus); outline-o
 .v2-pfs-tile-n.is-empty { color: var(--v2-ink2); }
 .v2-pfs-tile-l { display: block; width: 100%; font-size: 12px; font-weight: 600; line-height: 1.1; color: var(--v2-ink2); }
 
-/* ── Os separadores do Armário (Treino, Alimentação, Equipamento) ──────────────────────────── */
-.v2-pfs-tabs { display: grid; gap: 4px; padding: 4px; background: var(--v2-panel); border-radius: var(--v2-radius); }
-.v2-pfs-tab {
-  min-height: 44px; padding: 0 4px; cursor: pointer; line-height: 1.2;
-  background: transparent; color: var(--v2-ink2); border: 0; border-radius: 6px;
-  font: 600 14px var(--v2-font);
-}
-.v2-pfs-tab[aria-selected="true"] { background: var(--v2-rule); color: var(--v2-ink); }
-.v2-pfs-tab:hover { color: var(--v2-ink); }
-.v2-pfs-tab:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+/* Os separadores do Armário são o seletor plano (.v2-seg, SegmentedV2), como os do Perfil e da Despensa
+   (lote 4 do r32): o escolhido tem uma só regra, em v2.css. */
+
+/* ── Os campos dos formulários do Perfil: o rótulo, o «Carol» ao lado, a ajuda (lote 4 do r32) ── */
+.v2-pfs-field > label.is-row { display: flex; align-items: center; gap: 6px; }
+.v2-pfs-field-l { margin: 0; font-size: 14px; font-weight: 600; color: var(--v2-ink); }
+.v2-pfs-field > legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--v2-ink); }
