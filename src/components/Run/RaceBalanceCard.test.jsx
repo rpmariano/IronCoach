@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useAppStore } from '../../store';
 import RaceBalanceCard from './RaceBalanceCard';
 import { raceBalanceFingerprintFor } from '../../utils/raceBalance';
@@ -43,9 +45,39 @@ describe('RaceBalanceCard', () => {
     expect(sim.style.background).toBe('var(--grad-coach-legible)');
     expect(nao.style.border).toBe('1px solid var(--v2-rule)');
     expect(screen.getByTestId('race-hub-balance')).toHaveClass('v2-res-note');
+    expect(carol).not.toContainElement(screen.getByTestId('race-hub-balance'));
     fireEvent.click(nao);
     expect(useAppStore.getState().coachIntent).toEqual({ kind: 'say', text: 'Agora não' });
     expect(useAppStore.getState().activeTab).toBe('coach');
+  });
+
+  it('v2: a linha dos números fica com o estilo de nota (12,5 px, ink2): nenhuma regra do texto da Carol a apanha (aviso do hook, 2026-12-08)', async () => {
+    mocks.invoke.mockResolvedValue({ data: { model_message: { id: 'm1', content: BALANCO }, suggestions: [] }, error: null });
+    render(<RaceBalanceCard v2 race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28 (5:05/km)." />);
+    await screen.findByTestId('race-balance-carol');
+    const nota = screen.getByTestId('race-hub-balance');
+    const texto = screen.getByTestId('race-balance-carol').querySelector('p');
+    const src = readFileSync(resolve(__dirname, '../../styles/v2-components.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // As regras que mexem no tamanho ou na cor de um elemento, por seletor que o apanha.
+    const regrasDe = (el) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , corpo]) => /(^|;)\s*(font-size|color)\s*:/.test(corpo))
+      .filter(([, sel]) => sel.split(',').some((s) => { try { return el.matches(s.trim()); } catch { return false; } }))
+      .map(([, sel, corpo]) => `${sel.trim()} {${corpo}}`);
+    const daNota = regrasDe(nota);
+    expect(daNota.length).toBeGreaterThan(0);
+    for (const r of daNota) {
+      expect(r).not.toMatch(/font-size:\s*15px/);
+      expect(r).not.toMatch(/color:\s*var\(--v2-ink\)/);
+    }
+    expect(daNota.join('\n')).toMatch(/\.v2-res-note \{[^}]*font-size: 12\.5px[^}]*color: var\(--v2-ink2\)/);
+    // O texto da Carol continua a 15 px na tinta.
+    expect(regrasDe(texto).join('\n')).toMatch(/font-size: 15px[^}]*color: var\(--v2-ink\)/);
+  });
+
+  it('v2: «a escrever» com a classe do texto da Carol', () => {
+    mocks.invoke.mockReturnValue(new Promise(() => {}));
+    render(<RaceBalanceCard v2 race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28." />);
+    expect(screen.getByTestId('race-balance-loading')).toHaveClass('v2-balance-loading');
   });
 
   it('pede o balanço ao montar e mostra-o em parágrafos, com a linha de números por baixo', async () => {
