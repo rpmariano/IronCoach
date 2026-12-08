@@ -29,7 +29,7 @@ import {
    · "+ Do Armário": a pesquisa no catálogo pessoal (decisão 7).
    O estado vive em quem o usa: `exercises` + `onChange(next)`. */
 
-const quietBtn = 'tap-44 text-[var(--text-3)] hover:text-[var(--danger)] shrink-0';
+const quietBtn = 'v2-act is-icon shrink-0';
 
 /** O passo do peso: 2,5 kg (a menor anilha comum). As reps andam de 1 em 1. */
 export const WEIGHT_STEP = 2.5;
@@ -72,7 +72,7 @@ export function exerciseSummary(ex) {
    mudasse com o estado era lido duas vezes, ao contrário. */
 function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
   return (
-    <button ref={buttonRef} type="button" onClick={onToggle} aria-pressed={!!done} aria-label={ariaLabel} className="tap-44 shrink-0">
+    <button ref={buttonRef} type="button" onClick={onToggle} aria-pressed={!!done} aria-label={ariaLabel} className="v2-act is-icon shrink-0">
       <span
         data-v2-tick={done ? 'feita' : 'por-fazer'}
         className="w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors"
@@ -89,7 +89,8 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
 /* − [valor] + : o valor continua a escrever-se; os botões (44 px) mexem-lhe a partir do que lá está
    ou da sugestão (nudgeSet). */
 function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
-  const btn = 'tap-44 shrink-0 rounded-xl border flex items-center justify-center active:scale-95 transition v2-exed-step';
+  // O conjunto fechado (lote 7): o quadrado de 44 com o filete; o fundo do passo vem do v2-exed.css.
+  const btn = 'v2-btn is-quiet is-sm is-sq shrink-0 v2-exed-step';
   return (
     <div className="min-w-0">
       <span className="text-[11px] text-[var(--text-3)] mb-1 block px-0.5">{text}</span>
@@ -175,7 +176,7 @@ function StrengthSets({ ex, last, onExercise }) {
                   aria-label={`Remover série ${idx + 1} de ${name}`}
                   className={quietBtn}
                 >
-                  <X size={13} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -291,7 +292,7 @@ function CardioRow({ ex, onExercise }) {
               key={f}
               type="button"
               onClick={() => onExercise({ ...ex, fields: [...fields, f] })}
-              className="tap-h-44 px-2.5 rounded-full text-[11px] font-medium border border-dashed border-[var(--border-glass-strong)] text-[var(--text-3)]"
+              className="v2-act"
             >
               + {f === 'distance' ? (unit === 'm' ? 'metros' : 'km') : 'voltas'}
             </button>
@@ -513,10 +514,11 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     aria-controls={panelId}
                     aria-label={`${isOpen ? 'Fechar' : 'Abrir'} ${label(ex)}`}
                     onClick={() => toggleOpen(ex.key)}
-                    className="flex-1 min-w-0 min-h-[52px] flex items-center gap-2 pl-3 pr-1 py-1.5 text-left"
+                    className="v2-row flex-1 min-w-0"
+                    style={{ paddingLeft: 12, paddingRight: 4 }}
                   >
-                    <span className="flex-1 min-w-0">
-                      <span className="flex items-center gap-1.5 text-[15px] font-extrabold text-[var(--text-1)] break-words">
+                    <span className="v2-row-m">
+                      <span className="v2-row-t flex items-center gap-1.5 break-words">
                         {concluido && (
                           <span className="w-5 h-5 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--ok)', color: 'var(--ok-ink)' }} role="img" aria-label="Concluído">
                             <Check size={12} strokeWidth={3} aria-hidden="true" />
@@ -525,7 +527,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                         {(ex.name || '').trim() || 'Novo exercício'}
                       </span>
                       {(resumo || feitas > 0) && (
-                        <span data-testid="exercicio-resumo" className="block text-[12px] text-[var(--text-3)] break-words">
+                        <span data-testid="exercicio-resumo" className="v2-row-s break-words">
                           {resumo}{feitas > 0 ? `${resumo ? ' · ' : ''}${feitas}/${ex.sets.length} feitas` : ''}
                         </span>
                       )}

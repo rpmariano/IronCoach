@@ -2735,13 +2735,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       onClick={exit.requestClose}
       // O circulo continua a desenhar-se com 32px; o que cresce para
       // 44 (--tap) e a area tocavel a volta dele - ponto 2 do handoff.
-      className="tap-44 shrink-0"
+      type="button"
+      className="v2-act is-icon shrink-0"
       title="Fechar"
       aria-label="Fechar"
     >
-      <span className="w-8 h-8 flex items-center justify-center rounded-full bg-[var(--surface-glass)] text-[var(--text-3)] hover:bg-[var(--surface-strong)] transition-colors">
-        <X size={16} />
-      </span>
+      <X size={20} aria-hidden="true" />
     </button>
   );
 
@@ -2769,13 +2768,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     </>
   );
 
-  /* A cor do estado ativo segue o ecrã: ciano do módulo Corrida
-     num treino, âmbar da prova no modo prova. Strings literais (e não
-     interpoladas) para o Tailwind as conseguir gerar. */
-  const rpeActiveClass = isRaceMode
-    ? 'bg-[var(--race)]/15 border-[var(--race)]/40 text-[var(--race)]'
-    : 'bg-[var(--mod-corrida-to)]/15 border-[var(--mod-corrida-to)]/40 text-[var(--mod-corrida-to)]';
-
   /* `spaced`: no modo prova os campos empilham-se num só cartão e a margem
      separa-os; no treino cada passo é um RegistrationSection, que já põe o
      espaço entre os filhos (gap) — aí a margem só o duplicava. */
@@ -2791,7 +2783,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             type="button"
             aria-pressed={runEffortRpe === i + 1}
             onClick={() => { setRunEffortRpe(runEffortRpe === i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
-            className={`rounded-lg flex items-center justify-center text-[14px] font-bold transition-colors border ${runEffortRpe === i + 1 ? rpeActiveClass : 'bg-[var(--surface-glass)] border-[var(--border-glass)] text-[var(--text-3)]'}`}
+            className="v2-btn is-quiet is-sm v2-num"
           >
             {i + 1}
           </button>
@@ -2809,7 +2801,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             onClick={() => { setRunEffortRpe(runEffortRpe === i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
             // min-h-[44px] em vez de aspect-square: ver a mesma nota em
             // GymRegistration - dez celulas de 44px de largura nao cabem.
-            className={`flex-1 min-h-[44px] rounded-lg flex items-center justify-center text-[13px] font-bold transition-colors border shadow-sm ${runEffortRpe === i + 1 ? rpeActiveClass : 'bg-[var(--surface-glass)] border-[var(--border-glass)] text-[var(--text-3)]'}`}
+            aria-pressed={runEffortRpe === i + 1}
+            className="v2-btn is-quiet is-sm v2-num flex-1 px-0"
           >
             {i + 1}
           </button>
@@ -2907,8 +2900,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           <button
             type="button"
             onClick={() => apply(problem.suggestion.text)}
-            className="min-h-[44px] px-2 font-extrabold underline underline-offset-2"
-            style={{ color: 'var(--race)' }}
+            className="v2-act is-race"
           >
             Usar {problem.suggestion.text}
           </button>
@@ -3776,8 +3768,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                     <div key={p.path || `novo-${i}`} className="relative aspect-square">
                       <img src={p.url || p.dataUrl} className="w-full h-full object-cover rounded-xl border border-[var(--border-glass)]" alt={`Print ${i+1}`} />
                       {serverPhotosLoaded && (
-                        <button type="button" onClick={() => removePhoto(i)} style={{ color: '#fff' }} aria-label={`Remover print ${i + 1}`} className="tap-area-44 absolute top-1 right-1 bg-[var(--bg-scrim)] rounded-full p-1 hover:bg-[var(--danger)] transition">
-                          <X className="w-3.5 h-3.5" />
+                        <button type="button" onClick={() => removePhoto(i)} aria-label={`Remover print ${i + 1}`} className="v2-act is-icon is-over">
+                          <X size={18} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -4007,9 +3999,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                       onClick={() => { setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true); }} 
                       type="button" 
                       aria-label={`Remover zona ${idx + 1}`}
-                      className="tap-44 text-[var(--text-3)] hover:text-[var(--danger)]"
+                      className="v2-act is-icon"
                     >
-                      <X className="w-3.5 h-3.5"/>
+                      <X size={18} aria-hidden="true" />
                     </button>
                   </div>
                 ))
@@ -4066,7 +4058,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
-                  className="tap-44 text-[var(--text-3)] hover:text-[var(--danger)] shrink-0"><X className="w-3.5 h-3.5"/></button>
+                  className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>
               </div>
             ))}
           </div>
@@ -4183,10 +4175,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <button
           type="button"
           onClick={() => setShowMissingMetricsSheet(true)}
-          className="hide-when-keyboard fixed right-5 z-[90] min-h-[44px] text-[var(--coach-ink)] font-bold text-xs rounded-xl px-4 py-2.5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex items-center gap-2 transition active:scale-95 coach-nudge hover:opacity-90"
-          style={{ background: 'var(--grad-coach-legible)', bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
+          className="v2-btn is-coach is-sm is-auto is-ic hide-when-keyboard fixed right-5 z-[90] coach-nudge"
+          style={{ bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
         >
-          <Sparkles className="w-4 h-4" />
+          <Sparkles size={16} aria-hidden="true" />
           <span>Métricas em falta ({missingKeysList.length})</span>
         </button>
       )}

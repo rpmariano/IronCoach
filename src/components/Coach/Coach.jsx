@@ -2008,9 +2008,9 @@ export default function Coach() {
                   aria-label={`Tirar a foto ${i + 1}`}
                   disabled={photoBusy}
                   onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}
-                  className="absolute -top-2 -right-2 w-11 h-11 flex items-center justify-center"
+                  className="v2-act is-icon is-over"
                 >
-                  <span className="bg-white/90 text-slate-800 border border-[var(--border-glass)] rounded-full p-1 shadow-sm flex"><X size={12} /></span>
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             ))}

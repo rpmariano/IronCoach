@@ -98,14 +98,13 @@ function HubCollapsible({ id, title, summary = null, defaultOpen = false, nested
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="w-full flex items-center justify-between gap-3 text-left"
-        style={{ minHeight: 'var(--tap)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+        className="v2-row"
       >
-        <span className="min-w-0">
-          <span className="block text-[14px] font-extrabold text-[var(--text-1)]">{title}</span>
-          {summary && <span className="block text-[12px] text-[var(--text-3)] truncate">{summary}</span>}
+        <span className="v2-row-m">
+          <span className="v2-row-t">{title}</span>
+          {summary && <span className="v2-row-s truncate">{summary}</span>}
         </span>
-        {open ? <ChevronUp size={18} className="shrink-0 text-[var(--text-3)]" /> : <ChevronDown size={18} className="shrink-0 text-[var(--text-3)]" />}
+        {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
       </button>
       <div id={panelId} hidden={!open} className="rh-collapsible-body">
         {typeof children === 'function' ? children(open) : children}
@@ -531,10 +530,9 @@ export default function RaceHubView({
               type="button"
               data-testid="race-memories-edit"
               onClick={openMemories}
-              className="inline-flex items-center gap-1 text-[12px] font-extrabold"
-              style={{ minHeight: 'var(--tap)', padding: '0 6px', color: 'var(--race)', background: 'none', border: 'none', cursor: 'pointer' }}
+              className="v2-act is-race"
             >
-              <Award size={13} /> Editar
+              <Award size={16} aria-hidden="true" /> Editar
             </button>
           </div>
           <div data-testid="race-memories-gallery" style={{ borderRadius: 22, background: 'var(--surface-glass)', border: '1px solid var(--border-glass)', padding: 14, marginTop: 8 }}>
@@ -592,10 +590,9 @@ export default function RaceHubView({
           type="button"
           data-testid="race-memories-invite"
           onClick={openMemories}
-          className="w-full inline-flex items-center justify-center gap-2"
-          style={{ minHeight: 'var(--tap)', marginTop: 12, borderRadius: 14, background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+          className="v2-btn is-quiet is-sm is-ic mt-3"
         >
-          <Award size={15} /> {memoriesOn ? 'Guardar as memórias da prova' : 'Juntar o diploma da prova'}
+          <Award size={16} aria-hidden="true" /> {memoriesOn ? 'Guardar as memórias da prova' : 'Juntar o diploma da prova'}
         </button>
       ) : null}
 
@@ -604,10 +601,9 @@ export default function RaceHubView({
           type="button"
           data-testid="race-mural-open"
           onClick={() => setMuralOpen(true)}
-          className="w-full inline-flex items-center justify-center gap-2"
-          style={{ minHeight: 'var(--tap)', marginTop: 10, borderRadius: 14, background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', color: 'var(--race)', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
+          className="v2-btn is-quiet is-sm is-ic mt-2.5"
         >
-          <Star size={15} /> Montar o mural para partilhar
+          <Star size={16} aria-hidden="true" /> Montar o mural para partilhar
         </button>
       )}
 
@@ -818,10 +814,9 @@ export default function RaceHubView({
                     type="button"
                     data-testid="race-hub-edit-run"
                     onClick={openRunEdit}
-                    className="inline-flex items-center justify-center gap-1.5 mt-4"
-                    style={{ minHeight: 'var(--tap)', padding: '0 14px', borderRadius: 12, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.14)', color: 'var(--text-2)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+                    className="v2-act" style={{ marginTop: 12 }}
                   >
-                    <Pencil size={13} /> Editar o registo
+                    <Pencil size={16} aria-hidden="true" /> Editar o registo
                   </button>
                 )}
               </>
@@ -843,8 +838,7 @@ export default function RaceHubView({
                 <button
                   type="button"
                   onClick={openRaceRegistration}
-                  className="w-full inline-flex items-center justify-center gap-2 mt-4"
-                  style={{ minHeight: 'var(--tap)', borderRadius: 14, background: 'var(--grad-race)', color: 'var(--race-ink)', fontSize: 13.5, fontWeight: 800, border: 'none', cursor: 'pointer' }}
+                  className="v2-btn is-race mt-4"
                 >
                   Registar a prova
                 </button>
@@ -886,10 +880,9 @@ export default function RaceHubView({
         <button
           type="button"
           onClick={() => leaveTo('race')}
-          className="w-full inline-flex items-center justify-center gap-2"
-          style={{ minHeight: 48, marginTop: 16, borderRadius: 14, border: 'none', background: 'var(--grad-race)', color: 'var(--race-ink)', fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}
+          className="v2-btn is-race is-ic mt-4"
         >
-          <Plus size={16} /> Marcar a próxima prova
+          <Plus size={18} aria-hidden="true" /> Marcar a próxima prova
         </button>
         {/* Leva a prova ao chat (2026-10-05; antes só mudava de separador e
             a conversa abria sem saber de onde ele vinha). Não é o
@@ -908,10 +901,9 @@ export default function RaceHubView({
             if (store.setActiveTab('coach') === false) { store.setCoachIntent(null); return; }
             leaveTo(null);
           }}
-          className="w-full inline-flex items-center justify-center gap-2"
-          style={{ minHeight: 'var(--tap)', marginTop: 9, borderRadius: 14, border: '1px solid rgba(255,255,255,.14)', background: 'rgba(255,255,255,.05)', color: 'var(--text-3)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          className="v2-btn is-quiet is-sm is-ic mt-2.5"
         >
-          <MessageCircle size={15} aria-hidden="true" /> Falar com a Carol
+          <MessageCircle size={16} aria-hidden="true" /> Falar com a Carol
         </button>
       </div>
     );
@@ -974,10 +966,9 @@ export default function RaceHubView({
       type="button"
       data-testid="race-hub-register"
       onClick={openRaceRegistration}
-      className="w-full inline-flex items-center justify-center gap-2"
-      style={{ minHeight: 'var(--tap)', margin: '4px 0 12px', borderRadius: 14, border: 'none', background: 'var(--grad-race)', color: 'var(--race-ink)', fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}
+      className="v2-btn is-race is-ic mt-1 mb-3"
     >
-      <Trophy size={16} /> Registar a prova
+      <Trophy size={18} aria-hidden="true" /> Registar a prova
     </button>
   );
 
@@ -1091,8 +1082,7 @@ export default function RaceHubView({
           onClick={() => togglePhase(phase.id)}
           aria-expanded={isExpanded}
           aria-controls={panelId}
-          className="w-full flex items-center justify-between gap-2 text-left"
-          style={{ minHeight: 'var(--tap)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+          className="v2-row"
         >
           <span className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="rh-phase-num-badge shrink-0">{isDone ? <CheckCircle2 size={13} /> : phase.number}</span>

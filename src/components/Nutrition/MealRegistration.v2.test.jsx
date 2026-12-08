@@ -115,7 +115,7 @@ describe('Refeição v2 — tipo de refeição em fichas', () => {
     const group = screen.getByRole('group', { name: 'Tipo de refeição' });
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual(['Pequeno-almoço', 'Lanche da manhã', 'Almoço', 'Lanche', 'Jantar', 'Ceia']);
-    chips.forEach((c) => expect(c).toHaveClass('mealreg-chip'));
+    chips.forEach((c) => expect(c).toHaveClass('v2-btn', 'is-quiet', 'is-sm')); // lote 7: o conjunto fechado
     fireEvent.click(within(group).getByRole('button', { name: 'Jantar' }));
     expect(within(group).getByRole('button', { name: 'Jantar' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group).getAllByRole('button', { pressed: true })).toHaveLength(1);

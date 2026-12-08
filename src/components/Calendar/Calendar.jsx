@@ -146,7 +146,6 @@ export default function Calendar() {
   };
   const filterActive = isCalendarFilterActive(filter);
   const activeFilterLabel = calendarFilterLabel(filter);
-  const activeFilterTone = CALENDAR_RECORD_TYPES.find((t) => t.key === filter.type)?.tone;
 
   const [editingRunId, setEditingRunId] = useState(null);
   const [editingGymId, setEditingGymId] = useState(null);
@@ -346,12 +345,12 @@ export default function Calendar() {
       {!v2 && (
       <div className="rounded-[28px] p-5 bg-[var(--surface-dim)] backdrop-blur-[20px] border border-[var(--border-glass)] shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
         <div className="flex items-center justify-between mb-5">
-          <button type="button" aria-label="Mês anterior" onClick={() => setCurrentDate(subMonths(currentDate, 1))} className="tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] transition">
-            <ChevronLeft size={16} />
+          <button type="button" aria-label="Mês anterior" onClick={() => setCurrentDate(subMonths(currentDate, 1))} className="v2-act is-icon">
+            <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <span className="text-[15px] font-bold capitalize text-[var(--text-1)] tracking-tight">{format(currentDate, 'MMMM yyyy', { locale: pt })}</span>
-          <button type="button" aria-label="Mês seguinte" onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="tap-44 flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text-1)] transition">
-            <ChevronRight size={16} />
+          <button type="button" aria-label="Mês seguinte" onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="v2-act is-icon">
+            <ChevronRight size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -480,15 +479,10 @@ export default function Calendar() {
               onClick={clearFilter}
               data-testid="calendar-filter-clear"
               aria-label={`Tirar o filtro: ${activeFilterLabel}`}
-              className="inline-flex items-center min-h-[44px] -my-2 shrink-0"
+              className="v2-act" style={{ margin: '-8px 0' }}
             >
-              <span
-                className="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-2 rounded-full border text-[11px] font-bold"
-                style={{ background: `var(--tint-${activeFilterTone}-bg)`, borderColor: `var(--tint-${activeFilterTone}-bd)`, color: `var(--${activeFilterTone})` }}
-              >
-                {activeFilterLabel}
-                <X size={12} aria-hidden="true" />
-              </span>
+              {activeFilterLabel}
+              <X size={16} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -521,9 +515,9 @@ export default function Calendar() {
               type="button"
               onClick={() => goToRacePage(racePageInfo.page - 1)}
               disabled={racePageInfo.page === 0}
-              className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-[12px] text-[12px] font-bold border border-[var(--border-glass)] text-[var(--text-2)] disabled:opacity-40"
+              className="v2-act"
             >
-              <ChevronLeft size={14} aria-hidden="true" /> Anteriores
+              <ChevronLeft size={16} aria-hidden="true" /> Anteriores
             </button>
             <span className="text-[11.5px] font-bold text-[var(--text-3)]" aria-live="polite">
               Página {racePageInfo.page + 1} de {racePageInfo.pages}
@@ -532,9 +526,9 @@ export default function Calendar() {
               type="button"
               onClick={() => goToRacePage(racePageInfo.page + 1)}
               disabled={racePageInfo.page === racePageInfo.pages - 1}
-              className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-[12px] text-[12px] font-bold border border-[var(--border-glass)] text-[var(--text-2)] disabled:opacity-40"
+              className="v2-act"
             >
-              Seguintes <ChevronRight size={14} aria-hidden="true" />
+              Seguintes <ChevronRight size={16} aria-hidden="true" />
             </button>
           </nav>
         )}

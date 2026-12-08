@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { listTeams, createTeam, updateTeam, deleteTeam } from '../../../utils/cupAdmin';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 /* Clubes de uma edição (specs/trofeu.md §6.3: nome, nome curto, kind,
    eligible_final), 2026-09-26. O clube fica na inscrição, não no perfil
@@ -41,7 +42,7 @@ export default function TeamsPanel({ edition, readOnly }) {
     setLoading(true);
     setError(null);
     const res = await listTeams(edition.id);
-    if (!res.ok) { setError(res.error?.message || 'Falha ao carregar clubes.'); setLoading(false); return; }
+    if (!res.ok) { setError(reportServerError(res.error, 'admin_cup_teamspanel', 'Falha ao carregar clubes.')); setLoading(false); return; }
     setTeams(res.data);
     setLoading(false);
   }, [edition.id]);
@@ -79,7 +80,7 @@ export default function TeamsPanel({ edition, readOnly }) {
     };
     const res = editingId === 'new' ? await createTeam(edition.id, patch) : await updateTeam(editingId, patch);
     setSaving(false);
-    if (!res.ok) { setSaveError(res.error?.message || 'Falha ao guardar clube.'); return; }
+    if (!res.ok) { setSaveError(reportServerError(res.error, 'admin_cup_teamspanel', 'Falha ao guardar clube.')); return; }
     setEditingId(null);
     load();
   };
@@ -89,7 +90,7 @@ export default function TeamsPanel({ edition, readOnly }) {
     setDeleteError((e) => ({ ...e, [team.id]: null }));
     const res = await deleteTeam(team.id);
     setDeletingId(null);
-    if (!res.ok) { setDeleteError((e) => ({ ...e, [team.id]: res.error?.message || 'Falha ao apagar.' })); return; }
+    if (!res.ok) { setDeleteError((e) => ({ ...e, [team.id]: reportServerError(res.error, 'admin_cup_teamspanel', res.error?.code === '23503' ? 'Não dá para apagar este clube: tem inscrições ou resultados ligados.' : 'Falha ao apagar.') })); return; }
     load();
   };
 

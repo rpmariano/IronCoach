@@ -142,7 +142,10 @@ describe('P1.1 · os estilos v2 das ilhas', () => {
     // posição que o vestia no .v2-embed.
     expect(c).not.toContain('[data-testid="getting-started"]');
     expect(css('v2-inicio-pecas.css')).toMatch(/\.v2-inp-gs-panel \{ background: var\(--v2-panel\); border-radius: var\(--v2-radius\)/);
-    expect(c).toMatch(/\[data-testid="checkin-card"\] \{ background: var\(--v2-panel\) !important; border: 0 !important; border-radius: var\(--v2-radius\)/);
+    // O check-in é uma .v2-row.is-solo desde o lote 7 (o painel e o raio 8 vêm da classe): sai a
+    // regra por posição com !important.
+    expect(c).not.toContain('[data-testid="checkin-card"]');
+    expect(c).toMatch(/\.v2-row\.is-solo \{[^}]*background: var\(--v2-panel\); border-radius: var\(--v2-radius\)/);
   });
 });
 

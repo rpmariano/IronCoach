@@ -11,6 +11,7 @@ import { isVideoAttachment } from '../../utils/reportImages';
 import '../../styles/v2-components.css';
 import '../../styles/v2-folhas.css';
 import '../../styles/v2-admin.css';
+import { reportServerError } from '../../utils/serverError';
 
 /* O Admin no v2 (lote 3, 2026-12-07): as peças em v2-admin.css (.v2-adm-*), os diálogos com as
    de v2-folhas.css (.v2-fol-*). Os separadores, os relatórios de erros, as imagens desconhecidas,
@@ -233,7 +234,7 @@ export default function Admin() {
       });
       if (error) {
         console.error('Supabase error details:', error);
-        throw new Error(error.message || 'Erro ao inserir notificação');
+        throw error;
       }
 
       alert('Notificação enviada com sucesso!');
@@ -241,7 +242,7 @@ export default function Admin() {
       closeBugDetail();
     } catch (err) {
       console.error('[BugNotification] Erro ao enviar:', err);
-      alert(`Falha ao enviar notificação: ${err.message || 'Erro desconhecido'}`);
+      alert(reportServerError(err, 'admin_bug_notification', 'Não consegui enviar a notificação. Tenta outra vez.'));
     } finally {
       setBugNotificationSending(false);
     }
@@ -354,7 +355,9 @@ export default function Admin() {
       });
     } catch (err) {
       console.error('Error loading admin data:', err);
-      setError(err.message || 'Erro ao carregar dados de administração.');
+      // Lote 7: nunca o erro cru do servidor («permission denied for function …»); o detalhe vai
+      // para app_logs (nível 'error').
+      setError(reportServerError(err, 'admin_load', 'Não consegui carregar a administração. Tenta outra vez.'));
     } finally {
       setLoading(false);
     }

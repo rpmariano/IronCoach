@@ -9,6 +9,7 @@ import {
 import { CUP_ADAPTER_URLS, cupResultsUrlError } from '@formulas/cupResults.ts';
 import '../../../styles/v2-folhas.css';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 /* O sub-separador "Classificação" da edição (specs/trofeu.md §6.4 e §7,
    Fase 4). 2026-09-27.
@@ -308,7 +309,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const [roundsRes, teamsRes, stateRes, aliasesRes, alertsRes] = await Promise.all([
       listRounds(edition.id), listTeams(edition.id), listSyncState(edition.id), listAliases(edition.id), listSyncAlerts(),
     ]);
-    if (!roundsRes.ok) { setLoadError(roundsRes.error?.message || 'Falha ao carregar as jornadas.'); setLoading(false); return; }
+    if (!roundsRes.ok) { setLoadError(reportServerError(roundsRes.error, 'admin_cup_classificationpanel', 'Falha ao carregar as jornadas.')); setLoading(false); return; }
     const rs = roundsRes.data || [];
     setRounds(rs);
     setTeams(teamsRes.ok ? teamsRes.data : []);
@@ -338,7 +339,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     setSavingUrl(true);
     const res = await updateEditionLinks(edition.id, { standings_url: standingsUrl }, { adapter });
     setSavingUrl(false);
-    if (!res.ok) { setUrlError(res.error?.message || 'Falha ao guardar o link.'); return; }
+    if (!res.ok) { setUrlError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao guardar o link.')); return; }
     setUrlSaved(true);
     onEditionChanged?.({ ...edition, ...res.data });
   };
@@ -350,7 +351,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const res = await setEditionSyncMode(edition.id, mode);
     setSavingMode(false);
     setConfirmPublicar(false);
-    if (!res.ok) { setModeError(res.error?.message || 'Falha ao gravar o modo.'); return; }
+    if (!res.ok) { setModeError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao gravar o modo.')); return; }
     onEditionChanged?.({ ...edition, ...res.data });
   };
   const guardarModo = () => {
@@ -366,7 +367,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const res = await setEditionNotifications(edition.id, on);
     setSavingAvisos(false);
     setConfirmAvisos(false);
-    if (!res.ok) { setAvisosError(res.error?.message || 'Falha ao gravar os avisos.'); return; }
+    if (!res.ok) { setAvisosError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao gravar os avisos.')); return; }
     onEditionChanged?.({ ...edition, ...res.data });
   };
   const mudarAvisos = (on) => {
@@ -382,7 +383,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     setRunResult(null);
     const res = await runCupSync(edition.id);
     setRunning(false);
-    if (!res.ok) { setRunError(res.error?.message || 'A leitura falhou.'); return; }
+    if (!res.ok) { setRunError(reportServerError(res.error, 'admin_cup_classificationpanel', 'A leitura falhou.')); return; }
     setRunResult(res.data || {});
     load();
   };
@@ -393,7 +394,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     setPublishError(null);
     const res = await markRoundPublished(roundId);
     setPublishing(null);
-    if (!res.ok) { setPublishError(res.error?.message || 'Falha ao marcar a classificação.'); return; }
+    if (!res.ok) { setPublishError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao marcar a classificação.')); return; }
     setPublication((p) => ({ ...p, [roundId]: res.data }));
   };
 
@@ -405,7 +406,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     setLinkError(null);
     const res = await linkAlias(alias.id, teamId);
     setLinking(null);
-    if (!res.ok) { setLinkError(res.error?.message || 'Falha ao ligar o clube.'); return; }
+    if (!res.ok) { setLinkError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao ligar o clube.')); return; }
     setAliases((as) => as.map((a) => (a.id === alias.id ? { ...a, ...res.data } : a)));
   };
 
@@ -419,7 +420,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const table = Array.isArray(edition.points_table) && edition.points_table.length ? edition.points_table : null;
     const res = await runCupEnsaio({ jornadas: v.jornadas, geral: v.geral, pointsTable: table, adapter: adapter || 'trofeu_cascais' });
     setEnsaioRunning(false);
-    if (!res.ok) { setEnsaioError(res.error?.message || 'O ensaio falhou.'); return; }
+    if (!res.ok) { setEnsaioError(reportServerError(res.error, 'admin_cup_classificationpanel', 'O ensaio falhou.')); return; }
     setEnsaioResult(res.data || {});
   };
 

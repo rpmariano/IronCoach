@@ -8,6 +8,7 @@ import TeamsPanel from './TeamsPanel';
 import ClassificationPanel from './ClassificationPanel';
 import '../../../styles/v2-folhas.css';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 const SUB_TABS = [
   { key: 'jornadas', label: 'Jornadas' },
@@ -51,7 +52,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
     setPublishError(null);
     const res = await setEditionStatus(edition.id, 'aberta');
     setPublishing(false);
-    if (!res.ok) { setPublishError(res.error?.message || 'Falha ao publicar a edição.'); return; }
+    if (!res.ok) { setPublishError(reportServerError(res.error, 'admin_cup_editiondetail', 'Falha ao publicar a edição.')); return; }
     onEditionChanged?.(res.data);
   };
 
@@ -64,7 +65,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
     setUnpublishError(null);
     const res = await setEditionStatus(edition.id, 'por_anunciar');
     setUnpublishing(false);
-    if (!res.ok) { setUnpublishError(res.error?.message || 'Falha ao voltar a "por anunciar".'); return; }
+    if (!res.ok) { setUnpublishError(reportServerError(res.error, 'admin_cup_editiondetail', 'Falha ao voltar a "por anunciar".')); return; }
     setConfirmUnpublish(false);
     onEditionChanged?.(res.data);
   };
@@ -74,7 +75,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
     setCloseError(null);
     const res = await closeEdition(edition.id);
     setClosing(false);
-    if (!res.ok) { setCloseError(res.error?.message || 'Falha ao fechar a edição.'); return; }
+    if (!res.ok) { setCloseError(reportServerError(res.error, 'admin_cup_editiondetail', 'Falha ao fechar a edição.')); return; }
     setConfirmClose(false);
     onEditionChanged?.({ ...edition, status: 'encerrada', closed_at: res.data?.closed_at || new Date().toISOString() });
   };

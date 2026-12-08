@@ -943,16 +943,16 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               {photos.map((p, i) => (
                 <div key={i} className="mealreg-thumb">
                   <img src={p.dataUrl} alt={`Foto da refeição ${i + 1}`} />
-                  <button type="button" onClick={() => removePhoto(i)} aria-label={`Remover foto ${i + 1}`} className="mealreg-thumb-x">
-                    <span><X size={14} aria-hidden="true" /></span>
+                  <button type="button" onClick={() => removePhoto(i)} aria-label={`Remover foto ${i + 1}`} className="v2-act is-icon is-over">
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
               ))}
             </div>
             <div className="mealreg-photos-meta">
               <span><span className="v2-num">{photos.length}/{MAX_PHOTOS}</span> fotos</span>
-              <button type="button" onClick={clearPhotos} className="mealreg-clear">
-                <Trash2 size={14} aria-hidden="true" /> Remover todas as fotos
+              <button type="button" onClick={clearPhotos} className="v2-act">
+                <Trash2 size={16} aria-hidden="true" /> Remover todas as fotos
               </button>
             </div>
             {photos.length < MAX_PHOTOS && photoInputs}
@@ -1016,7 +1016,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     >
         {photosSection}
         {shotStage && (
-          <button type="button" data-testid="meal-reg-manual" onClick={() => setManualOpen(true)} className="mealreg-manual">
+          <button type="button" data-testid="meal-reg-manual" onClick={() => setManualOpen(true)} className="v2-link">
             Preencher à mão
           </button>
         )}
@@ -1056,7 +1056,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 key={t.key}
                 type="button"
                 aria-pressed={isActive}
-                className="mealreg-chip"
+                className="v2-btn is-quiet is-sm is-auto"
                 onClick={() => {
                   setMealType(t.key);
                   // A hora sugerida segue o tipo enquanto o atleta não a tocar.
@@ -1091,7 +1091,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     type="button"
                     onClick={() => applyTemplate(t)}
                     aria-label={`Juntar a refeição ${t.name} (${templateItems(t).length} ${templateItems(t).length === 1 ? 'alimento' : 'alimentos'})`}
-                    className="mealreg-chip is-add"
+                    className="v2-btn is-quiet is-sm is-auto"
                   >
                     + {t.name}
                   </button>
@@ -1108,7 +1108,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     key={f.id ?? f.name_key}
                     type="button"
                     onClick={() => addHabitual(f)}
-                    className="mealreg-chip is-add"
+                    className="v2-btn is-quiet is-sm is-auto"
                   >
                     + {f.name}{habitualLabel(f) ? ` · ${habitualLabel(f)}` : ''}
                   </button>
@@ -1156,9 +1156,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleAddItem}
                 disabled={!itemName.trim()}
-                className="mealreg-plus"
+                className="v2-btn is-sm is-sq"
               >
-                <Plus size={20} />
+                <Plus size={20} aria-hidden="true" />
               </button>
             </div>
             {variantPick && (
@@ -1166,11 +1166,11 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 <p className="mealreg-variant-t">{variantPick.food.name}: qual era?</p>
                 <div className="mealreg-chips">
                   {variantPick.variants.map((v) => (
-                    <button key={v.id ?? v.name_key} type="button" onClick={() => chooseVariant(v)} className="mealreg-chip">
+                    <button key={v.id ?? v.name_key} type="button" onClick={() => chooseVariant(v)} className="v2-btn is-quiet is-sm is-auto">
                       {v.variant_label}<span className="mealreg-chip-sub"> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="mealreg-chip is-quiet">Cancelar</button>
+                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="v2-act">Cancelar</button>
                 </div>
               </div>
             )}
@@ -1185,11 +1185,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     aria-selected={false}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => { addPantryFood(f); itemNameRef.current?.focus(); }}
-                    className="mealreg-sugg-it"
+                    className="v2-row mealreg-sugg-it"
                   >
-                    <span className="mealreg-sugg-n">{f.name}</span>
-                    <span className="mealreg-sugg-m">
-                      {[portionLabel(f), portionKcal(f)].filter(Boolean).join(' · ')}
+                    <span className="v2-row-m">
+                      <span className="v2-row-t">{f.name}</span>
+                      <span className="v2-row-s">
+                        {[portionLabel(f), portionKcal(f)].filter(Boolean).join(' · ')}
+                      </span>
                     </span>
                   </button>
                 ))}
@@ -1230,10 +1232,10 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                   <button
                     type="button"
                     onClick={() => removeReadItem(item.key)}
-                    className="tap-44 text-[var(--text-3)] hover:text-[var(--danger)] shrink-0"
+                    className="v2-act is-icon shrink-0"
                     aria-label={`Tirar ${item.name}`}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -1309,11 +1311,12 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     </label>
                   )}
                   <button
+                    type="button"
                     onClick={() => { handleRemoveManualItem(item.key); setIsFormDirty(true); }}
-                    className="tap-44 text-[var(--text-3)] hover:text-[var(--danger)] shrink-0"
+                    className="v2-act is-icon shrink-0"
                     aria-label={`Remover ${item.name}`}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
               ))}

@@ -82,22 +82,22 @@ export default function CheckinCard() {
               </p>
               <p className="text-[11.5px] leading-[1.45] mt-1" style={{ color: reply?.tone === 'warn' ? 'var(--warn)' : 'var(--text-4)' }}>{summarizeCheckin(checkin)}</p>
             </div>
-            <button type="button" onClick={() => setOpen(true)} aria-label="Editar o check-in de hoje" className="tap-area-44 inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-[11px]" style={{ color: 'var(--text-3)' }}>
-              <Pencil size={15} />
+            <button type="button" onClick={() => setOpen(true)} aria-label="Editar o check-in de hoje" className="v2-act is-icon shrink-0">
+              <Pencil size={18} aria-hidden="true" />
             </button>
           </div>
         </GlassCard>
       ) : semPergunta ? null : (
-        <button type="button" onClick={() => setOpen(true)} data-testid="checkin-card" className="flex items-center gap-3 w-full text-left rounded-[18px]" style={{ padding: '13px 16px', minHeight: 44, background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}>
-          <HeartPulse size={17} style={{ color: 'var(--coach)' }} className="shrink-0" aria-hidden="true" />
-          <span className="flex-1 min-w-0">
-            <span className="block text-[13px] font-extrabold" style={{ color: 'var(--text-1)' }}>{madrugada ? 'Quando acordares, diz-me como dormiste.' : 'Como acordaste hoje?'}</span>
+        <button type="button" onClick={() => setOpen(true)} data-testid="checkin-card" className="v2-row is-solo">
+          <HeartPulse style={{ color: 'var(--coach)' }} aria-hidden="true" />
+          <span className="v2-row-m">
+            <span className="v2-row-t">{madrugada ? 'Quando acordares, diz-me como dormiste.' : 'Como acordaste hoje?'}</span>
             {/* "E eu ajusto o dia" prometia o que o check-in não faz: o treino
                 do plano não muda com ele, muda o que ela diz do dia (revisão
                 de 2026-09-26). */}
-            <span className="block text-[12px] leading-[1.45] mt-0.5" style={{ color: 'var(--text-3)' }}>Sono, energia, stress e dores. Dez segundos, e digo-te como fica o dia.</span>
+            <span className="v2-row-s">Sono, energia, stress e dores. Dez segundos, e digo-te como fica o dia.</span>
           </span>
-          <ChevronRight size={16} style={{ color: 'var(--text-4)' }} className="shrink-0" aria-hidden="true" />
+          <ChevronRight aria-hidden="true" />
         </button>
       )}
       {open && <CheckinSheet initial={checkin} onClose={() => setOpen(false)} onSaved={() => setJustSaved(true)} />}
@@ -129,10 +129,7 @@ function ScaleRow({ field, label, value, onChange }) {
               aria-pressed={on}
               aria-label={`${label} ${n} de 5: ${scaleLabel(field, n)}`}
               onClick={() => onChange(n)}
-              className="min-h-[44px] rounded-[11px] text-[14px] font-extrabold"
-              style={on
-                ? { background: 'var(--tint-coach-bg)', border: '1px solid var(--coach)', color: 'var(--coach)' }
-                : { background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass)', color: 'var(--text-3)' }}
+              className="v2-btn is-quiet is-sm v2-num"
             >
               {n}
             </button>
@@ -265,9 +262,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 {[{ v: true, t: 'Sim' }, { v: false, t: 'Não' }].map(({ v, t }) => {
                   const on = values.period_today === v;
                   return (
-                    <button key={t} type="button" aria-pressed={on} onClick={() => set('period_today')(on ? null : v)} className="min-h-[44px] rounded-[11px] text-[13px] font-extrabold" style={on
-                      ? { background: 'var(--tint-coach-bg)', border: '1px solid var(--coach)', color: 'var(--coach)' }
-                      : { background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass)', color: 'var(--text-3)' }}>
+                    <button key={t} type="button" aria-pressed={on} onClick={() => set('period_today')(on ? null : v)} className="v2-btn is-quiet is-sm">
                       {t}
                     </button>
                   );
@@ -279,16 +274,16 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                     Deixo de perguntar pelo ciclo e apago todos os dias que marcaste. Não dá para desfazer.
                   </p>
                   <div className="grid grid-cols-2 gap-1.5 mt-2">
-                    <button type="button" onClick={() => toggleConsent(false)} className="min-h-[44px] rounded-[11px] text-[12.5px] font-extrabold" style={{ background: 'rgba(248,113,113,.12)', border: '1px solid rgba(248,113,113,.4)', color: 'var(--danger)' }}>
+                    <button type="button" onClick={() => toggleConsent(false)} className="v2-btn is-danger-quiet is-sm">
                       Apagar e desligar
                     </button>
-                    <button type="button" onClick={() => setConfirmRevoke(false)} className="min-h-[44px] rounded-[11px] text-[12.5px] font-bold" style={{ background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' }}>
+                    <button type="button" onClick={() => setConfirmRevoke(false)} className="v2-btn is-quiet is-sm">
                       Manter
                     </button>
                   </div>
                 </div>
               ) : (
-                <button type="button" onClick={() => setConfirmRevoke(true)} className="min-h-[44px] mt-1 text-[11.5px] font-semibold underline" style={{ color: 'var(--text-4)' }}>
+                <button type="button" onClick={() => setConfirmRevoke(true)} className="v2-link">
                   Deixar de registar o ciclo
                 </button>
               )}
@@ -299,20 +294,20 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 Registar os dias de menstruação ajuda-me a apanhar um sinal de que estás a comer pouco para o que treinas (défice energético, RED-S). Fica guardado na tua conta e só serve para eu te acompanhar: entra nas minhas análises, que são feitas por um modelo de IA. Podes desligar aqui a qualquer momento, e apago os dias que tiveres marcado.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mt-2.5">
-                <button type="button" onClick={() => toggleConsent(true)} className="min-h-[44px] rounded-[11px] text-[12.5px] font-extrabold" style={{ background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)', color: 'var(--coach)' }}>
+                <button type="button" onClick={() => toggleConsent(true)} className="v2-btn is-coach is-sm">
                   Aceito registar
                 </button>
                 {/* "Mais tarde" (era "Agora não", 2026-10-05): só fecha a
                     explicação, não grava nada — o convite continua no cartão.
                     Na convenção dos botões da Carol, "Agora não" é "até
                     amanhã", e aqui não há prazo nenhum. */}
-                <button type="button" onClick={() => setConsentOpen(false)} className="min-h-[44px] rounded-[11px] text-[12.5px] font-bold" style={{ background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' }}>
+                <button type="button" onClick={() => setConsentOpen(false)} className="v2-btn is-quiet is-sm">
                   Mais tarde
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConsentOpen(true)} className="min-h-[44px] text-[12px] font-bold" style={{ color: 'var(--text-3)' }}>
+            <button type="button" onClick={() => setConsentOpen(true)} className="v2-act">
               Registar também o ciclo menstrual (opcional)
             </button>
           )}
@@ -323,8 +318,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
         type="button"
         disabled={!ready || busy}
         onClick={save}
-        className="w-full min-h-[46px] mt-5 rounded-[11px] text-[13.5px] font-extrabold disabled:opacity-45"
-        style={{ background: 'var(--grad-coach-legible)', color: 'var(--coach-ink)' }}
+        className="v2-btn is-coach mt-5"
       >
         {busy ? 'A guardar…' : ready ? 'Guardar' : 'Falta escolher o sono, a energia e o stress'}
       </button>
@@ -337,16 +331,16 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 Apago os {dailyCheckins.length} check-ins que tens guardados, com o ciclo incluído. Não dá para desfazer.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mt-2">
-                <button type="button" onClick={deleteAll} className="min-h-[44px] rounded-[11px] text-[12.5px] font-extrabold" style={{ background: 'rgba(248,113,113,.12)', border: '1px solid rgba(248,113,113,.4)', color: 'var(--danger)' }}>
+                <button type="button" onClick={deleteAll} className="v2-btn is-danger-quiet is-sm">
                   Apagar tudo
                 </button>
-                <button type="button" onClick={() => setConfirmDeleteAll(false)} className="min-h-[44px] rounded-[11px] text-[12.5px] font-bold" style={{ background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' }}>
+                <button type="button" onClick={() => setConfirmDeleteAll(false)} className="v2-btn is-quiet is-sm">
                   Manter
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmDeleteAll(true)} className="min-h-[44px] text-[11.5px] font-semibold underline" style={{ color: 'var(--text-4)' }}>
+            <button type="button" onClick={() => setConfirmDeleteAll(true)} className="v2-link">
               Apagar todos os meus check-ins
             </button>
           )}
