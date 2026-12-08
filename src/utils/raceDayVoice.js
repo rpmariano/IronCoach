@@ -102,7 +102,7 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
 
 /** O relógio ao minuto, para a fase mudar sem recarregar. Só corre quando `enabled` (revisão de
  *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). */
-function useMinuteClock(enabled) {
+export function useMinuteClock(enabled) {
   const [minuto, setMinuto] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
     if (!enabled) return undefined;

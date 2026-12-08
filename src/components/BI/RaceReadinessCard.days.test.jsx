@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import RaceReadinessCard from './RaceReadinessCard';
@@ -57,6 +57,19 @@ describe('RaceReadinessCard — dias até à prova', () => {
     unmount();
     abrir('2026-09-27T07:00:00+01:00', [hoje, amanha]);
     expect(screen.getByText('É hoje')).toBeInTheDocument();
+  });
+
+  /* Revisão de fc12098a: com o ecrã aberto, a prova acaba e o cartão passa sozinho à véspera da
+     seguinte (o relógio ao minuto; antes ficava «É hoje»). 9:00 + 10 km a 7 min/km + 30 = 10:40. */
+  it('com o ecrã aberto: às 10:39 «É hoje»; dois minutos depois, «Amanhã»', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const hoje = { ...prova, start_time: '09:00:00' };
+    const amanha = { id: 'r2', name: 'Corrida da Noite', date: '2026-09-28', distance_km: 10, status: 'agendada' };
+    abrir('2026-09-27T10:39:00+01:00', [hoje, amanha]);
+    expect(screen.getByText('É hoje')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(2 * 60 * 1000); });
+    expect(screen.getByText('Amanhã')).toBeInTheDocument();
+    expect(screen.queryByText('É hoje')).not.toBeInTheDocument();
   });
 
   it('às 00:30 conta pelo dia de Lisboa, não pelo UTC', () => {
