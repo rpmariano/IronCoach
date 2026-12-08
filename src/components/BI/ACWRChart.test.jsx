@@ -25,13 +25,13 @@ describe('R1 — o número grande é o do KPI', () => {
     expect(frameValue()).toHaveTextContent('1,12');
     expect(screen.getByTestId('chart-frame-delta')).toHaveTextContent('Ideal');
     expect(screen.getByTestId('chart-frame')).toHaveTextContent('últimas 12 semanas');
-    expect(screen.getByTestId('chart-frame-unit')).toHaveTextContent('7 d vs 28 d');
+    expect(screen.getByTestId('chart-frame-unit')).toHaveTextContent('7 dias contra 28');
   });
 
   it('sem histórico: "—" e quantas semanas faltam, sem zona segura', () => {
     render(<ACWRChart acwr={kpi({ hasEnoughData: false, ratio: 0, status: 'unknown', historyWeeks: 1 })} weeklyData={[semana({ ratio: null, hasEnoughData: false, zone: null, acuteLoad: 5 })]} />);
     expect(frameValue()).toHaveTextContent('—');
-    expect(screen.getByTestId('chart-frame-delta')).toHaveTextContent('Faltam 2 sem.');
+    expect(screen.getByTestId('chart-frame-delta')).toHaveTextContent('Faltam 2 semanas');
     expect(screen.getByTestId('chart-frame')).not.toHaveTextContent('Zona segura');
     expect(h.calls.at(-1).options.plugins.backgroundBands.enabled).toBe(false);
   });

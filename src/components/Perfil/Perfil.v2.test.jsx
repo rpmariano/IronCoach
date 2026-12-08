@@ -87,11 +87,21 @@ describe('Perfil — Design v2', () => {
     expect(algumaTem(container, '.module-card-contrast')).toBe(false);
     const titulos = [...container.querySelectorAll('h3.v2-sec-h')].map((h) => h.textContent);
     expect(titulos).toEqual(expect.arrayContaining([
-      'Pessoal', 'As tuas metas', 'Objetivos corporais', 'Nutrição e água', 'Notificações',
+      'As tuas metas', 'Objetivos corporais', 'Nutrição e água', 'Notificações',
       'Restrições alimentares', 'Memória da Carol', 'Badges de treino',
     ]));
     // Nenhuma secção dentro de outra.
     expect(container.querySelector('.v2-perfil-sec .v2-perfil-sec')).toBeNull();
+  });
+
+  /* 5.ª crítica: «Pessoal» aparecia duas vezes (o separador e um h3 à vista). Fica o separador e o
+     h2 só para o leitor de ecrã. */
+  it('«Pessoal» à vista só no separador; o h2 da página fica para o leitor de ecrã', () => {
+    ligarV2();
+    const { container } = render(<Perfil />);
+    expect([...container.querySelectorAll('h3')].some((h) => h.textContent === 'Pessoal')).toBe(false);
+    const h2 = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Pessoal');
+    expect(h2).toHaveClass('sr-only');
   });
 
   it('nada de maiúsculas espaçadas nem gradientes escritos no código', () => {

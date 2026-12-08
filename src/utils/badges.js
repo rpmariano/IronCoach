@@ -2657,7 +2657,7 @@ function melhorPasso({ runs, today }) {
       continue;
     }
     if (!melhor) {
-      indeterminadas.push({ run, porque: `${formatPace(bruta.pace)}/km, fora do plausível, não decide nada.` });
+      indeterminadas.push({ run, porque: `${formatPace(bruta.pace)} /km, fora do plausível, não decide nada.` });
       continue;
     }
     medidas.push({ run, pace: melhor.pace, source: melhor.source });
@@ -2680,7 +2680,7 @@ function melhorPasso({ runs, today }) {
   const sessoes = newestFirst([
     ...medidas.map(({ run, pace, source }) => sessaoDaCorrida(run, {
       status: baixaram.has(run) ? 'conta' : 'falhou',
-      meta: `${formatPace(pace)}/km${source === 'split' ? ' (num parcial)' : ''}`,
+      meta: `${formatPace(pace)} /km${source === 'split' ? ' (num parcial)' : ''}`,
       porque: baixaram.has(run) ? 'Baixou o teu passo mais rápido.' : 'Não baixou o teu passo mais rápido.',
     })),
     ...indeterminadas.map(({ run, porque }) => sessaoDaCorrida(run, {
@@ -2705,7 +2705,7 @@ function melhorPasso({ runs, today }) {
     limiares: PASSO_LIMIARES,
     passos,
     menorEMelhor: true,
-    fmtValor: (v) => `${formatPace(v)}/km`,
+    fmtValor: (v) => `${formatPace(v)} /km`,
     // A diferença entre dois passos são segundos por km, não um passo: "60 s
     // por km" e nunca "1:00/km", que era o mesmo número a dizer outra coisa.
     fmtDiferenca: (d) => `${Math.max(1, Math.round(d))} s por km`,
@@ -2717,7 +2717,7 @@ function melhorPasso({ runs, today }) {
     indeterminadas: indeterminadas.map(({ run }) => run),
     semNada: 'ainda sem corridas de 5, 10 ou 21 km com distância e tempo',
     tituloDe: 'no teu esforço mais rápido de sempre',
-    linhaDue: (g) => `${formatPace(g.valor)}/km: ${g.nivel.label.toLowerCase()} d'O Passo.`,
+    linhaDue: (g) => `${formatPace(g.valor)} /km: ${g.nivel.label.toLowerCase()} d'O Passo.`,
   });
 }
 

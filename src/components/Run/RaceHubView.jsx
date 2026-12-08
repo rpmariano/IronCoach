@@ -795,7 +795,7 @@ export default function RaceHubView({
                   {finalTime}
                 </div>
                 <div className="text-[13px] mt-2" style={{ color: 'var(--text-3)' }}>
-                  {[finalPace ? `${finalPace}/km` : null, formatDatePTShort(raceDate)].filter(Boolean).join(' · ')}
+                  {[finalPace ? `${finalPace} /km` : null, formatDatePTShort(raceDate)].filter(Boolean).join(' · ')}
                 </div>
                 {classification && (
                   <div data-testid="race-classification" className="text-[12px] mt-1.5" style={{ color: 'var(--text-4)' }}>

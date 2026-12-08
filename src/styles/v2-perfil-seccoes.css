@@ -69,15 +69,20 @@
 .v2-pfs-opt.is-on { font-weight: 700; }
 .v2-pfs-opt svg { color: var(--v2-ink); flex-shrink: 0; }
 
-/* ── Um aviso: o painel com um filete de cor à esquerda (sem caixa tingida dentro de caixa) ──── */
+/* ── Um aviso: o painel com a cor no ícone do título ou, sem ícone, num ponto antes da primeira
+   linha, como os avisos do Início (.v2-conflict). Sem barra lateral nem caixa tingida (5.ª crítica). */
 .v2-pfs-aviso {
-  background: var(--v2-panel); border-radius: var(--v2-radius);
-  border-left: 3px solid var(--warn); padding: 12px 14px 12px 13px;
+  --aviso: var(--warn);
+  background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px;
 }
-.v2-pfs-aviso.is-ok { border-left-color: var(--ok); }
-.v2-pfs-aviso.is-danger { border-left-color: var(--danger); }
+.v2-pfs-aviso.is-ok { --aviso: var(--ok); }
+.v2-pfs-aviso.is-danger { --aviso: var(--danger); }
 .v2-pfs-aviso .v2-sec-h { gap: 8px; }
-.v2-pfs-aviso .v2-sec-h svg { color: var(--warn); }
+.v2-pfs-aviso .v2-sec-h svg { color: var(--aviso); }
+.v2-pfs-aviso > :first-child:not(:has(> svg))::before {
+  content: ''; display: inline-block; flex-shrink: 0; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em;
+  border-radius: 50%; background: var(--aviso);
+}
 
 /* ── Os teus dados e apagar a conta ────────────────────────────────────────────────────────── */
 /* A faixa do pedido de eliminação, no topo de todo o lado (Layout/AccountDeletionBanner.jsx). */

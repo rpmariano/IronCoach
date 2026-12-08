@@ -392,7 +392,7 @@ export function buildRunView([runsIn, profile, raceEvents, coachPlans, coachPlan
   const acwrStatus = (() => {
     const st = acwrStatusLabel(acwr?.status, acwr?.hasEnoughData);
     const missing = acwrMissingWeeks(acwr);
-    return { ...st, label: missing ? `Faltam ${missing} sem.` : st.label, missing };
+    return { ...st, label: missing ? `Faltam ${missing} ${missing === 1 ? 'semana' : 'semanas'}` : st.label, missing };
   })();
   const weeklyData = weeklyAcwr(runs, todayISO, dataStartISO);
 

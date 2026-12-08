@@ -15,6 +15,7 @@ import { useElasticPillIndicator } from '../../utils/useElasticPillIndicator';
 import { useTabEnter } from '../../utils/useTabEnter';
 import { installSoftKeyboardWatcher } from '../../utils/softKeyboard';
 import { useDesignV2 } from '../../utils/designV2';
+import { useFloatsTucked } from '../../utils/useFloatsTucked';
 import { haptic } from '../../utils/haptics';
 
 /* Os separadores do Dashboard: qualquer um deles acende a coluna "Dashboard"
@@ -96,6 +97,8 @@ export default function Layout({ children }) {
   const fabRef = useRef(null);
   const fabBtnRef = useRef(null);
   const mainRef = useRef(null);
+  // O 🐞 e a aba da Carol recolhem-se ao deslizar para baixo (5.ª crítica, P2): não tapam a leitura.
+  useFloatsTucked(v2, mainRef);
   const lastLogoClickAt = useRef(0);
   // Cada toque no logótipo toca um ciclo da animação da marca (BrandMark).
   const [logoPlays, setLogoPlays] = useState(0);

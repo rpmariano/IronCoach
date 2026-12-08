@@ -45,6 +45,20 @@ describe('RaceReadinessCard — dias até à prova', () => {
     expect(screen.getByText('Nenhuma prova agendada')).toBeInTheDocument();
   });
 
+  /* 5.ª crítica, P1: com duas provas seguidas, depois da meta da de hoje o cartão ainda dizia «É
+     hoje». Passa à véspera da de amanhã, como a fala da Carol. */
+  it('duas provas seguidas: acabada a de hoje, «Amanhã» (a de amanhã); antes da partida, «É hoje»', () => {
+    const hoje = { ...prova, start_time: '09:00:00' };
+    const amanha = { id: 'r2', name: 'Corrida da Noite', date: '2026-09-28', distance_km: 10, status: 'agendada' };
+    const { unmount } = abrir('2026-09-27T22:00:00+01:00', [hoje, amanha]);
+    expect(screen.getByText('Amanhã')).toBeInTheDocument();
+    expect(screen.getByText('Corrida da Noite')).toBeInTheDocument();
+    expect(screen.queryByText('É hoje')).not.toBeInTheDocument();
+    unmount();
+    abrir('2026-09-27T07:00:00+01:00', [hoje, amanha]);
+    expect(screen.getByText('É hoje')).toBeInTheDocument();
+  });
+
   it('às 00:30 conta pelo dia de Lisboa, não pelo UTC', () => {
     abrir('2026-09-23T00:30:00+01:00');
     expect(screen.getByText('Faltam 4 dias')).toBeInTheDocument();

@@ -58,7 +58,7 @@ export function timeLine(seconds, distanceKm, { paceSeconds = null, ...extra } =
     seconds: Math.round(s),
     paceSeconds: pace ? Math.round(pace) : null,
     timeLabel: formatDuration(Math.round(s)),
-    paceLabel: pace ? `${formatPace(Math.round(pace))}/km` : null,
+    paceLabel: pace ? `${formatPace(Math.round(pace))} /km` : null,
     ...extra,
   };
 }

@@ -58,7 +58,7 @@ function AllRacesLinkV2({ onOpen }) {
 function ProvaConcluidaV2({ race, outcome, ordem, conquistas, dias, onOpenRace, onCreateRace, onOpenAllRaces, cupLine = null }) {
   const tempo = outcome?.officialSeconds ? formatDuration(outcome.officialSeconds) : null;
   const ritmo = outcome?.officialSeconds && outcome?.distanceKm
-    ? `${formatPace(Math.round(outcome.officialSeconds / outcome.distanceKm))}/km`
+    ? `${formatPace(Math.round(outcome.officialSeconds / outcome.distanceKm))} /km`
     : null;
   const objetivo = outcome?.targetSeconds ? `objetivo ${formatDuration(outcome.targetSeconds)}` : null;
   const linha = [tempo, ritmo, objetivo].filter(Boolean).join(' · ');

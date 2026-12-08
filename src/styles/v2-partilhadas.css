@@ -138,6 +138,22 @@
 .v2-sh-psum-goal { font-size: var(--text-xs); font-weight: 600; color: var(--text-4); }
 .v2-sh-psum-row { border-radius: var(--v2-radius); }
 .v2-sh-psum-row:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+
+/* As notas de método («Como se conta»): um detalhe fechado, com o resumo de 44 px de alvo (5.ª
+   crítica, P2). Sem caixa: uma linha discreta com a seta. */
+.v2-metodo > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap, 44px); cursor: pointer;
+  list-style: none; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2);
+}
+.v2-metodo > summary::-webkit-details-marker { display: none; }
+.v2-metodo > summary::after {
+  content: ''; width: 7px; height: 7px; margin-top: -3px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+.v2-metodo[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.v2-metodo > summary:hover { color: var(--v2-ink); }
+.v2-metodo > summary:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
+.v2-metodo > :not(summary) + :not(summary) { margin-top: 6px; }
 .v2-sh-psum-cols { font-size: var(--text-xs); color: var(--text-4); }
 .v2-sh-psum-foot { border-top: 1px solid var(--v2-rule); }
 .v2-sh-psum-link { font-weight: 600; }

@@ -249,6 +249,30 @@ describe('A semana da prova (4.ª crítica, P2): acabada a de hoje, a véspera d
     expect(screen.getByTestId('sonda').textContent).toMatch(/^antes:/);
     expect(raceDoneToday(MANHA, [], at('08:00'))).toBe(false);
   });
+
+  /* 5.ª crítica, P1: a fala passava à véspera, mas as leituras (biEngine) ficavam na prova de hoje e
+     diziam «Parte com calma» depois da meta. */
+  it('as leituras: acabada a de hoje, a reta final da de amanhã, sem o «Parte com calma»', async () => {
+    const { detectCoachInsights } = await import('./biEngine');
+    freeze('22:35');
+    const noite = detectCoachInsights({ raceEvents: [MANHA, AMANHA], runs: [] }, {});
+    expect(noite.some((i) => String(i.id).startsWith('race_day_'))).toBe(false);
+    expect(noite.find((i) => i.id === 'race_final_week_noturna')?.message).toMatch(/^Falta 1 dia para Corrida Noturna/);
+    expect(JSON.stringify(noite)).not.toMatch(/Parte com calma/);
+    // De manhã, antes da partida, a de hoje continua a ser a do dia.
+    vi.setSystemTime(at('08:00'));
+    const manha = detectCoachInsights({ raceEvents: [MANHA, AMANHA], runs: [] }, {});
+    expect(manha.find((i) => i.id === 'race_day_sil')?.message).toMatch(/Parte com calma/);
+  });
+
+  it('só a prova de hoje, acabada, sem outra amanhã: a lista fica como estava', async () => {
+    const { withoutRaceDoneToday } = await import('./raceDayPhase');
+    const list = [MANHA];
+    expect(withoutRaceDoneToday(list, [], at('22:35'))).toBe(list);
+    const duas = [MANHA, AMANHA];
+    expect(withoutRaceDoneToday(duas, [], at('08:00'))).toBe(duas);
+    expect(withoutRaceDoneToday(duas, [], at('22:35'))).toEqual([AMANHA]);
+  });
 });
 
 describe('A fala do dia só no Início e no hub (4.ª crítica, P2)', () => {
@@ -257,8 +281,15 @@ describe('A fala do dia só no Início e no hub (4.ª crítica, P2)', () => {
     const list = [{ id: 'race_day_sil', message: 'Parte com calma.' }, { id: 'acwr', message: 'x' }];
     expect(withoutRaceDayInsight(list, v)).toEqual([{ id: 'acwr', message: 'x' }]);
     expect(withoutRaceDayInsight(list, null)).toBe(list);
-    const vespera = raceDayVoice({ race: SILVESTRE, agora: at('15:00', '2026-12-30') });
-    expect(withoutRaceDayInsight(list, vespera)).toBe(list);
+  });
+
+  /* 5.ª crítica, P1: este teste fixava o contrário (na véspera a lista ficava igual). Uma leitura do
+     dia da prova na véspera só pode ser a da prova de hoje, já acabada, com outra amanhã: sai também. */
+  it('na véspera da de amanhã, a leitura do dia da prova de hoje (acabada) também sai', () => {
+    const list = [{ id: 'race_day_sil', message: 'Parte com calma.' }, { id: 'race_final_week_noturna', message: 'Falta 1 dia' }];
+    const vespera = raceDayVoice({ race: SILVESTRE, agora: at('22:35', '2026-12-30') });
+    expect(vespera.phase).toBe('vespera');
+    expect(withoutRaceDayInsight(list, vespera)).toEqual([{ id: 'race_final_week_noturna', message: 'Falta 1 dia' }]);
   });
 });
 

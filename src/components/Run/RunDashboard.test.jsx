@@ -487,9 +487,9 @@ describe('R1 — um só ACWR no ecrã', () => {
     corrida({ id: 'd', date: '2026-10-01', distance_km: 10 }),
   ];
 
-  it('o cabeçalho do gráfico é o mesmo número do KPI "Carga · 7 d vs 28 d"', () => {
+  it('o cabeçalho do gráfico é o mesmo número do KPI "Carga · 7 dias contra 28"', () => {
     monta({ runs: regulares(), kind: 'mes' });
-    const kpi = within(linha('Carga · 7 d vs 28 d')).getByTestId('row-value').textContent;
+    const kpi = within(linha('Carga · 7 dias contra 28')).getByTestId('row-value').textContent;
     const f = frame('Carga aguda : crónica');
     expect(kpi).toMatch(/^\d,\d\d$/);
     expect(within(f).getByTestId('chart-frame-value')).toHaveTextContent(kpi);
@@ -507,8 +507,8 @@ describe('R1 — um só ACWR no ecrã', () => {
 
   it('sem histórico, o KPI diz quantas semanas faltam e o gráfico não finge um número', () => {
     monta({ runs: [corrida({ date: '2026-10-01' })], kind: 'mes' });
-    const l = linha('Carga · 7 d vs 28 d');
-    expect(l).toHaveTextContent('Faltam 2 sem.');
+    const l = linha('Carga · 7 dias contra 28');
+    expect(l).toHaveTextContent('Faltam 2 semanas');
     expect(within(frame('Carga aguda : crónica')).getByTestId('chart-frame-value')).toHaveTextContent('—');
   });
 
@@ -737,13 +737,13 @@ describe('revisão da Corrida (2026-10-04) — janelas, rótulos e contradiçõe
     });
     const recordes = screen.getByTestId('recordes-de-sempre');
     expect(recordes).toHaveTextContent('De sempre, hoje incluído');
-    expect(recordes.parentElement).toHaveTextContent('4 out 2026');
+    expect(recordes.closest('section')).toHaveTextContent('4 out 2026');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('os recordes já o incluem');
   });
 
   it('a data dos recordes escreve o mês em minúsculas, como o resto do ecrã', () => {
     monta({ runs: [corrida({ date: '2026-09-12', distance_km: 5, duration_seconds: 1500 })], kind: 'ano' });
-    expect(screen.getByTestId('recordes-de-sempre').parentElement).toHaveTextContent('12 set 2026');
+    expect(screen.getByTestId('recordes-de-sempre').closest('section')).toHaveTextContent('12 set 2026');
   });
 });
 
@@ -921,7 +921,7 @@ describe('advanced_charts (v1 lite)', () => {
   it('desligados: sem a carga ACWR, a intensidade e a eficiência; a distância fica', () => {
     montaCom({ advanced_charts: false });
     expect(screen.queryByText('Carga aguda : crónica')).toBeNull();
-    expect(screen.queryByText('Carga · 7 d vs 28 d')).toBeNull();
+    expect(screen.queryByText('Carga · 7 dias contra 28')).toBeNull();
     expect(screen.queryByText(/Distribuição de intensidade/)).toBeNull();
     expect(screen.queryByText(/Eficiência aeróbica/)).toBeNull();
     expect(screen.getAllByText(/Distância por/).length).toBeGreaterThan(0);

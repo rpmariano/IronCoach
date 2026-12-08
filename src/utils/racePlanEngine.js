@@ -408,7 +408,7 @@ export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], today
            inventada (revisão de 2026-09-26). */
         score: raceRegistered ? 95 : null,
         stars: raceRegistered ? 5 : 0,
-        gradeLabel: raceUnregistered ? 'Por registar' : daysToRace < 0 ? 'Concluída' : daysToRace === 0 ? 'Dia da Prova' : 'Objetivo Final',
+        gradeLabel: raceUnregistered ? 'Por registar' : daysToRace < 0 ? 'Concluída' : daysToRace === 0 ? 'Dia da prova' : 'Objetivo final',
         statusColor: raceUnregistered || raceClosedWithoutRun ? 'slate' : 'emerald',
         // Sem nota, a pílula mostra-se só para este estado.
         awaitingRecord: raceUnregistered,

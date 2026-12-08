@@ -199,7 +199,7 @@ describe('OverviewDashboard — vírgula decimal nos pilares', () => {
     renderOverview({ runs: [corrida(1, 12.4)] });
     const corrida_ = pilar('Corrida');
     expect(within(corrida_).getByText('12,4')).toBeInTheDocument();
-    expect(within(corrida_).getByText('km esta sem.')).toBeInTheDocument();
+    expect(within(corrida_).getByText('km esta semana')).toBeInTheDocument();
     expect(corrida_.textContent).not.toMatch(/\d\.\d/);
   });
 
@@ -283,7 +283,7 @@ describe('OverviewDashboard — a semana de calendário, só dias fechados', () 
 
   it('ACWR sem histórico diz quantas semanas faltam', () => {
     renderOverview({ runs: [corrida(1, 10)] });
-    expect(within(pilar('Corrida')).getByText('ACWR: faltam 2 sem.')).toBeInTheDocument();
+    expect(within(pilar('Corrida')).getByText('ACWR: faltam 2 semanas')).toBeInTheDocument();
   });
 });
 
@@ -339,7 +339,7 @@ describe('OverviewDashboard — semanas anteriores ao 1.º registo (R7)', () => 
       bodyAssessments: [pesagem(30, 80), pesagem(29, 79)],
     });
     recuar(1);
-    expect(within(pilar('Corrida')).getByText(/ACWR: faltavam \d sem\./)).toBeInTheDocument();
+    expect(within(pilar('Corrida')).getByText(/ACWR: faltavam \d semanas?$/)).toBeInTheDocument();
     expect(pilar('Corpo').textContent).toMatch(/No fim dessa semana a última pesagem tinha \d+ dias/);
     expect(pilar('Corpo').textContent).not.toMatch(/A última pesagem tem/);
   });

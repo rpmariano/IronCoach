@@ -11,6 +11,7 @@ import { DUR_COUNT_REVEAL } from '../../utils/introAnimations';
 import { calculateRaceTrainingPlan } from '../../utils/racePlanEngine';
 import { buildTrailModel } from '../../utils/homeModels';
 import { focusRace } from '@formulas/mainRace.ts';
+import { withoutRaceDoneToday } from '../../utils/raceDayPhase';
 import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
 import { readinessHint } from '../../utils/readinessHints';
 import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
@@ -98,8 +99,10 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
     // treino marcada para amanhã "roubava" a prontidão à prova-objetivo.
     // A régua é focusRace de @formulas/mainRace.ts (revisão da Fase 0: uma
     // só régua para o cliente e o servidor, em vez de a reimplementar aqui).
-    return focusRace(raceEvents, today);
-  }, [raceEvents, today]);
+    // Acabada a prova de hoje, com outra amanhã, o cartão passa à véspera dela, como a fala da
+    // Carol: dizia «É hoje» depois da meta (5.ª crítica, P1).
+    return focusRace(withoutRaceDoneToday(raceEvents, runs), today);
+  }, [raceEvents, runs, today]);
 
   const dailyCheckins = useAppStore((s) => s.dailyCheckins);
   // Há treino previsto hoje (pedido 2026-09-26)? Para o pilar "Como

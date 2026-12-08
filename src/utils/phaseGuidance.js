@@ -106,7 +106,7 @@ export function phaseGuidance(o) {
           ? 'Com a base que fizeste, entram as subidas, o fartlek e o limiar, e no fim da fase os intervalos.'
           : QUALITY_BY_LEVEL[level];
       if (o.targetPaceSeconds && level === 'avancado') {
-        t += ` O teu ritmo-alvo é ${formatPace(o.targetPaceSeconds)}/km: é esse que treinas nos blocos a ritmo de prova.`;
+        t += ` O teu ritmo-alvo é ${formatPace(o.targetPaceSeconds)} /km: é esse que treinas nos blocos a ritmo de prova.`;
       }
       if (dMais) t += ` Com ${dMais} m de D+ na prova, as subidas contam como treino de qualidade.`;
       return t + pergunta;

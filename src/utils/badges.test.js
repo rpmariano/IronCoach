@@ -974,7 +974,7 @@ describe('O Passo — o passo mais rápido de sempre', () => {
     expect(due[1]).toMatchObject({
       tier: 'prata', periodKey: '', value: 300, valueUnit: 'seconds', awardedOn: '2026-05-01',
     });
-    expect(due[1].line).toContain('5:00/km');
+    expect(due[1].line).toContain('5:00 /km');
   });
 
   /* A lei da cor, e a razão de ele não ser âmbar: conta treino também. */

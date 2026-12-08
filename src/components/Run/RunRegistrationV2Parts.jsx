@@ -23,7 +23,7 @@ export function readOutRows(read, { trainingTypeLabel = null } = {}) {
   if (isNum(read.distance_km)) rows.push({ key: 'distance', label: 'Distância', value: `${nf2.format(read.distance_km)} km` });
   if (isNum(read.duration_seconds)) rows.push({ key: 'duration', label: 'Tempo', value: formatDuration(Math.round(read.duration_seconds)) });
   if (isNum(read.distance_km) && isNum(read.duration_seconds)) {
-    rows.push({ key: 'pace', label: 'Ritmo médio', value: `${formatPace(read.duration_seconds / read.distance_km)}/km` });
+    rows.push({ key: 'pace', label: 'Ritmo médio', value: `${formatPace(read.duration_seconds / read.distance_km)} /km` });
   }
   if (isNum(read.avg_heart_rate_bpm)) rows.push({ key: 'hr', label: 'FC média', value: `${Math.round(read.avg_heart_rate_bpm)} bpm` });
   if (isNum(read.official_time_seconds)) rows.push({ key: 'official', label: 'Tempo oficial', value: formatDuration(Math.round(read.official_time_seconds)) });
