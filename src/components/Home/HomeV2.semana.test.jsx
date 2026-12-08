@@ -106,6 +106,18 @@ describe('Início v2 — a faixa da semana', () => {
     expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('21 a 27 dez');
   });
 
+  it('os pontos usam os tokens da faixa; um dia feito é o círculo na cor do tipo com o visto', async () => {
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    // Terça, 1 dez: corrida feita. Quinta, 3 dez: ginásio por fazer.
+    const feito = dias()[1].querySelector('.v2-week-done');
+    expect(feito).toHaveAttribute('data-kind', 'corrida');
+    expect(feito.style.background).toBe('var(--v2-week-run)');
+    expect(feito.querySelector('svg')).not.toBeNull();
+    expect(dias()[3].querySelector('.v2-dot').style.background).toBe('var(--v2-week-gym)');
+    expect(dias()[3].querySelector('.v2-week-done')).toBeNull();
+  });
+
   it('deslizar para a direita vai à semana anterior; um deslize vertical não muda nada', async () => {
     await renderHome();
     const faixa = screen.getByTestId('home-v2-week');

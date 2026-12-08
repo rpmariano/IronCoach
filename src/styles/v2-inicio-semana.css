@@ -26,6 +26,11 @@
 .v2-week-track .v2-week-d.is-selected { box-shadow: none; outline: 2px solid var(--v2-ink); outline-offset: -2px; }
 .v2-week-track .v2-week-d.is-selected .v2-week-n, .v2-week-track .v2-week-d.is-selected .v2-week-l { color: var(--v2-ink); }
 .v2-week-track .v2-week-d:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+/* Os pontos (Opção C, 2026-12-07): 12 px na cor do tipo; um dia feito é um círculo cheio nessa cor
+   com o visto por dentro, na cor do painel (o mesmo contraste do ponto contra o painel, ≥ 4:1). */
+.v2-week-track .v2-week-k { height: 18px; }
+.v2-week-track .v2-week-k .v2-dot { width: 12px; height: 12px; }
+.v2-week-done { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--v2-panel); }
 
 .v2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-label-row .v2-label { margin-right: auto; }
