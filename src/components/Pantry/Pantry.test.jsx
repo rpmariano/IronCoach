@@ -86,6 +86,10 @@ describe('PantrySection', () => {
     it('o genérico mostra as variantes por baixo; só ele conta e se lista; a procura encontra-o por elas', () => {
       render(<PantrySection />);
       expect(screen.getByRole('tab', { name: /Alimentos · 3/ })).toBeInTheDocument();
+      // Lote 4 do r32: o seletor plano (.v2-seg) do Perfil e do Armário, o escolhido com .is-on.
+      expect(screen.getByRole('tablist', { name: 'Despensa' })).toHaveClass('v2-seg', 'v2-dsp-tabs');
+      expect(screen.getByRole('tab', { name: /Alimentos · 3/ })).toHaveClass('is-on');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'despensa-tab-alimentos');
       const lista = screen.getByRole('list', { name: 'Alimentos da despensa' });
       expect(within(lista).queryByText('Coxa de frango com pele')).not.toBeInTheDocument();
       const variantes = screen.getByRole('list', { name: 'Variantes de Coxa de frango' });

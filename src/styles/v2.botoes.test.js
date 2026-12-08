@@ -102,4 +102,12 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(css('v2-registo-ginasio.css')).toMatch(/\.v2-btn\.v2-rgym-go \{ --v2-btn-bg: var\(--gym\); background: var\(--v2-btn-bg\)/);
     expect(css('v2-evo-corpo.css')).toMatch(/--v2-btn-bg: var\(--body\); background: var\(--v2-btn-bg\)/);
   });
+
+  it('o seletor plano: uma só regra para o escolhido (.v2-seg button.is-on); o Armário e a Despensa já não têm a sua (lote 4)', () => {
+    const v2 = css('v2.css');
+    expect(corpoDe(v2, '.v2-seg button.is-on')).toMatch(/background: var\(--v2-rule\); color: var\(--v2-ink\)/);
+    for (const f of ['v2-perfil-seccoes.css', 'v2-despensa.css']) {
+      expect(css(f)).not.toMatch(/aria-selected|\.v2-(pfs|dsp)-tab\b|\.v2-seg[^{]*\.is-on/);
+    }
+  });
 });

@@ -193,8 +193,9 @@ html.design-v2 [data-testid="bottom-nav"] > button[aria-expanded] {
 
 /* O seletor plano (shared/SegmentedV2.jsx): aqui e não nas peças, porque o RunAgenda o monta fora
    dos componentes lazy do v2. Só existe com o v2 ligado. */
-.v2-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 3px; }
-.v2-seg button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: grid; place-items: center; padding: 0 6px; border-radius: 6px; font: 500 14px var(--v2-font); color: var(--v2-ink2); text-align: center; }
+.v2-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--v2-panel); border-radius: var(--v2-radius); padding: 3px; }
+.v2-seg button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: grid; place-items: center; padding: 0 6px; border-radius: 6px; font: 500 14px/1.2 var(--v2-font); color: var(--v2-ink2); text-align: center; }
+.v2-seg button:not(.is-on):hover { color: var(--v2-ink); }
 .v2-seg button.is-on { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
 .v2-seg button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 html.design-v2 [data-testid="race-hub-screen"] h2.v2-hub-h { font: 600 15px var(--v2-font); color: var(--v2-ink2); letter-spacing: 0; }

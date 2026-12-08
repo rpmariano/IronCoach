@@ -170,13 +170,60 @@ describe('Perfil — Design v2', () => {
     expect(nota).not.toHaveAttribute('style');
   });
 
-  it('o lembrete de água ligado usa o ciano, não o âmbar', () => {
+  it('os interruptores das notificações são o .v2-pfs-switch, sem a pílula do Tailwind (lote 4 do r32)', () => {
     ligarV2();
     useAppStore.setState({ profile: { ...PROFILE, water_reminder_enabled: true } });
     render(<Perfil />);
-    const toggle = screen.getByRole('button', { name: 'Desativar lembretes de água' });
-    expect(toggle.className).toContain('bg-[var(--coach)]');
-    expect(toggle.className).not.toContain('mod-prova');
+    const agua = screen.getByRole('switch', { name: /Lembretes de água/ });
+    expect(agua).toBeChecked();
+    expect(agua.closest('label')).toHaveClass('v2-pfs-switch');
+    const carol = screen.getByRole('switch', { name: /Notificações da Carol/ });
+    expect(carol.closest('label')).toHaveAttribute('data-testid', 'perfil-carol-push');
+    const boas = screen.getByRole('switch', { name: /Boas-vindas ao abrir a app/ });
+    expect(boas).toBeChecked();
+    fireEvent.click(boas);
+    expect(screen.getByRole('switch', { name: /Boas-vindas ao abrir a app/ })).not.toBeChecked();
+    const notif = screen.getByTestId('perfil-notificacoes');
+    expect(notif.querySelector('[class*="rounded-full"]')).toBeNull();
+    expect(notif.querySelector('[aria-pressed][class*="w-11"]')).toBeNull();
+  });
+
+  it('os separadores do Perfil são o seletor plano (.v2-seg), o escolhido com .is-on (lote 4 do r32)', () => {
+    ligarV2();
+    render(<Perfil />);
+    const seg = screen.getByTestId('subnav');
+    expect(seg).toHaveClass('v2-seg');
+    expect(seg.getAttribute('style')).toBeNull();
+    const pessoal = within(seg).getByRole('button', { name: 'Pessoal' });
+    expect(pessoal).toHaveClass('is-on');
+    expect(pessoal).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(seg).getByRole('button', { name: 'Metas' }));
+    expect(within(seg).getByRole('button', { name: 'Metas' })).toHaveClass('is-on');
+    expect(within(seg).getByRole('button', { name: 'Pessoal' })).not.toHaveClass('is-on');
+  });
+
+  it('os rótulos dos formulários são do .v2-pfs-field, sem os 11 px da v1 (lote 4 do r32)', () => {
+    ligarV2();
+    const { container } = render(<Perfil />);
+    for (const id of ['perfil-nome', 'perfil-nascimento', 'perfil-fc-repouso', 'perfil-calorias', 'perfil-goal-weight_kg', 'perfil-goals-target-date']) {
+      const label = container.querySelector(`label[for="${id}"]`);
+      expect(label, id).not.toBeNull();
+      expect(label.parentElement).toHaveClass('v2-pfs-field');
+      expect(label.className).not.toMatch(/text-\[11px\]/);
+    }
+    expect(container.querySelector('[data-screen="perfil"] label[class*="text-[11px]"]')).toBeNull();
+    // A ajuda de um campo é a .v2-pfs-field-h.
+    expect(screen.getByText(/Mede ao acordar/)).toHaveClass('v2-pfs-field-h');
+  });
+
+  it('«Guardar alterações» desligado é só o :disabled comum: a .v2-btn sem fundo próprio', () => {
+    ligarV2();
+    render(<Perfil />);
+    const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
+    expect(guardar).toBeDisabled();
+    expect(guardar).toHaveClass('v2-btn');
+    expect(guardar.className).not.toMatch(/bg-|opacity-/);
+    expect(guardar.getAttribute('style') || '').not.toMatch(/background|opacity/);
   });
 
   it('guardar continua a funcionar', async () => {
