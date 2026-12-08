@@ -1,5 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import PantrySection from './PantrySection';
@@ -187,6 +189,14 @@ describe('PantrySection', () => {
     expect(quanto).not.toHaveTextContent('quantidade');
     expect(quanto).toHaveTextContent('camada fina, um lado (~5 g)');
     expect(screen.getByRole('button', { name: 'Corrigir manteiga (quantidade)' })).toBeInTheDocument();
+    // Lote 7: os dois grupos são subtítulos (13/600, tinta 2), abaixo do título da secção.
+    for (const t of ['Como cozinhas', 'Quanto costumas pôr']) {
+      const h = screen.getByRole('heading', { level: 4, name: t });
+      expect(h).toHaveClass('v2-sec-sub');
+      expect(h).not.toHaveClass('v2-sec-h');
+    }
+    const comp = readFileSync(resolve(__dirname, '../../styles/v2-components.css'), 'utf8');
+    expect(comp).toMatch(/\.v2-sec-sub \{ margin: 0; font: 600 13px\/1\.3 var\(--v2-font\); color: var\(--v2-ink2\); \}/);
   });
 
   it('dizer-lhe quanto ponho: grava com o tema "<alimento> · quantidade" (fase C dos #58/#66)', async () => {

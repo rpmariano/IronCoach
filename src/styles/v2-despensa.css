@@ -58,8 +58,8 @@
 .v2-dsp-say p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 
 /* ── «Como cozinhas»: os hábitos ───────────────────────────────────────────────────────────── */
-/* Os grupos de «Como cozinhas»: o título de secção comum (.v2-sec-h, lote 6), com 4 por cima. */
-.v2-dsp-panel .v2-sec-h { margin-top: 4px; }
+/* Os grupos de «Como cozinhas»: o subtítulo (.v2-sec-sub, lote 7), abaixo do título da secção. */
+.v2-dsp-panel .v2-sec-sub { margin-top: 8px; }
 .v2-dsp-rule { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
 .v2-dsp-rule.is-varia { padding-left: 10px; border-left: 3px solid var(--warn); }
 .v2-dsp-rule-l { display: block; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }

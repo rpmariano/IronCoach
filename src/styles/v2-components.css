@@ -162,6 +162,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-label { margin: 16px 4px 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
 .v2-sec-h { margin: 0; display: flex; align-items: center; gap: 6px; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
 .v2-sec-h svg { flex-shrink: 0; }
+/* O subtítulo dentro de um painel, abaixo do .v2-sec-h (lote 7): 13/600, tinta 2. */
+.v2-sec-sub { margin: 0; font: 600 13px/1.3 var(--v2-font); color: var(--v2-ink2); }
 .v2-sec-h.is-big { font: 700 20px/1.15 var(--v2-font-num); }
 .v2-more { margin-top: 12px; }
 
