@@ -5,7 +5,6 @@
 
 .v2-arr { color: var(--v2-ink); font-family: var(--v2-font); }
 .v2-arr .v2-btn { margin-top: 0; }
-.v2-arr .v2-btn:disabled { opacity: .6; cursor: default; }
 .v2-arr-btn-ic { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* ── Entrada (Auth) ──────────────────────────────────────────────────────── */

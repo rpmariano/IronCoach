@@ -54,21 +54,8 @@
    tinta própria (--danger-ink); o discreto, um filete. */
 .v2-fol-actions { display: grid; gap: 8px; }
 .v2-fol-actions.is-row { grid-template-columns: minmax(0, 1fr) auto; }
-.v2-fol-btn {
-  all: unset; box-sizing: border-box; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; min-height: 48px; padding: 8px 16px; border-radius: var(--v2-radius);
-  text-align: center; font: 700 15.5px/1.25 var(--v2-font);
-  background: var(--v2-acc); color: var(--v2-acc-ink);
-}
-.v2-fol-btn.is-coach { background: var(--coach); color: var(--coach-ink); }
-.v2-fol-btn.is-danger { background: var(--danger); color: var(--danger-ink); }
-.v2-fol-btn.is-quiet { background: transparent; color: var(--v2-ink); border: 1px solid var(--v2-rule); }
-.v2-fol-btn.is-quiet:hover { background: var(--surface-glass-hover); }
-.v2-fol-btn.is-danger-quiet { background: transparent; color: var(--danger); border: 1px solid var(--tint-danger-bd); }
-.v2-fol-btn.is-danger-quiet:hover { background: var(--tint-danger-bg); }
-.v2-fol-btn:disabled { opacity: .6; cursor: default; }
-.v2-fol-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+/* .v2-fol-btn é um apelido da .v2-btn: o conjunto fechado dos botões vive em v2-components.css
+   (r32, lote 2). */
 
 /* ── A calculadora de ritmo ─────────────────────────────────────────────── */
 .v2-fol-field { display: flex; align-items: center; gap: 8px; }

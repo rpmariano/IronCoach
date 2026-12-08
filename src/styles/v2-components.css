@@ -38,17 +38,70 @@
 .v2-bar { height: 4px; background: var(--v2-rule); border-radius: 2px; margin-top: 8px; overflow: hidden; }
 .v2-bar > i { display: block; height: 100%; background: var(--v2-acc); transform-origin: left; animation: v2-grow var(--dur-bars) var(--ease-out) both; }
 
-.v2-btn {
-  margin-top: 12px; display: block; width: 100%;
+/* ── Os botões: o conjunto fechado (r32, lote 2, 2026-12-08) ─────────────────────────────────
+   Uma só classe, .v2-btn, com modificadores. 48 px no fim de um ecrã, 44 px (is-sm) dentro de
+   cartões, folhas e listas. Raio 8, a letra do v2, 700 (600 no is-sm), só tokens. Desligado: só
+   a opacidade, sem cinzento cheio.
+     (nada)           primário: o acento cheio
+     is-race          primário da prova: o âmbar cheio
+     is-quiet         secundário: sem fundo, filete
+     is-coach         a Carol: o ciano dela cheio
+     is-danger        perigo: o vermelho cheio (só na confirmação final)
+     is-danger-quiet  perigo discreto: filete e tinta vermelhos
+     is-sm            44 px, 600
+     is-auto          a largura do texto (pares lado a lado)
+     is-add           acrescentar: filete tracejado, tinta ink2
+   As classes antigas das folhas, do Troféu e do Admin são apelidos da .v2-btn até o JSX passar a
+   ela (lote seguinte), com o mapa «de → para» do r32:
+     .v2-fol-btn  = .v2-btn (largura toda, ícone ao lado; os modificadores são os mesmos)
+     .v2-cup-btn  = .v2-btn.is-race.is-sm.is-auto (is-wide → largura toda; is-grow → estica no par)
+     .v2-adm-btn  = .v2-btn.is-quiet.is-sm.is-auto (is-primary → primário; is-danger → is-danger-quiet;
+                    is-wide → largura toda; is-add → tracejado)
+   Vive aqui e o main.jsx carrega este ficheiro logo a seguir ao v2.css: as folhas, o Troféu e o
+   Admin deixam de depender de outro ecrã o ter importado primeiro. */
+.v2-btn, .v2-fol-btn, .v2-cup-btn, .v2-adm-btn {
+  box-sizing: border-box; cursor: pointer;
+  min-height: 48px; border: 1px solid transparent; border-radius: var(--v2-radius);
   background: var(--v2-acc); color: var(--v2-acc-ink);
-  border: 0; border-radius: var(--v2-radius);
-  padding: 14px; min-height: 48px;
-  text-align: center; font: 700 16.5px var(--v2-font);
-  cursor: pointer;
+  font: 700 16.5px var(--v2-font); text-align: center; text-decoration: none;
 }
-.v2-btn.is-race { background: var(--race); color: var(--race-ink); }
-.v2-btn.is-quiet { background: transparent; color: var(--v2-ink); border: 1px solid var(--v2-rule); }
-.v2-btn:focus-visible { outline: 2px solid var(--v2-ink); outline-offset: 2px; }
+.v2-btn { margin-top: 12px; display: block; width: 100%; padding: 13px 14px; }
+/* Os apelidos: a mesma caixa, com o ícone ao lado do texto. */
+.v2-fol-btn, .v2-cup-btn, .v2-adm-btn {
+  margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 16px; line-height: 1.25;
+}
+.v2-fol-btn { width: 100%; }
+.v2-btn svg, .v2-fol-btn svg, .v2-cup-btn svg, .v2-adm-btn svg { flex-shrink: 0; }
+
+/* Tamanho e largura. */
+.v2-btn.is-sm, .v2-cup-btn, .v2-adm-btn { min-height: 44px; font-size: 15px; font-weight: 600; }
+.v2-btn.is-sm { padding: 10px 14px; }
+.v2-cup-btn, .v2-adm-btn { padding: 8px 14px; }
+.v2-btn.is-auto { display: inline-block; width: auto; padding-inline: 20px; }
+.v2-cup-btn.is-wide, .v2-adm-btn.is-wide, .v2-btn.is-add, .v2-adm-btn.is-add { width: 100%; }
+.v2-cup-btn.is-grow { flex: 1; min-width: 0; }
+
+/* Os papéis. */
+.v2-btn.is-race, .v2-cup-btn { background: var(--race); color: var(--race-ink); }
+.v2-btn.is-coach, .v2-fol-btn.is-coach { background: var(--coach); color: var(--coach-ink); }
+.v2-btn.is-quiet, .v2-fol-btn.is-quiet, .v2-cup-btn.is-quiet, .v2-adm-btn,
+.v2-btn.is-add { background: transparent; color: var(--v2-ink); border-color: var(--v2-rule); }
+.v2-adm-btn.is-primary { background: var(--v2-acc); color: var(--v2-acc-ink); border-color: transparent; }
+.v2-btn.is-danger, .v2-fol-btn.is-danger, .v2-cup-btn.is-danger { background: var(--danger); color: var(--danger-ink); border-color: transparent; }
+.v2-btn.is-danger-quiet, .v2-fol-btn.is-danger-quiet, .v2-cup-btn.is-danger-quiet,
+.v2-adm-btn.is-danger { background: transparent; color: var(--danger); border-color: var(--tint-danger-bd); }
+.v2-btn.is-add, .v2-adm-btn.is-add { border-style: dashed; color: var(--v2-ink2); }
+
+/* Os estados. */
+.v2-btn.is-quiet:hover, .v2-fol-btn.is-quiet:hover, .v2-cup-btn.is-quiet:hover,
+.v2-adm-btn:not(.is-primary, .is-danger):hover { background: var(--surface-glass-hover); }
+.v2-btn.is-add:hover, .v2-adm-btn.is-add:hover { color: var(--v2-ink); }
+.v2-btn.is-danger-quiet:hover, .v2-fol-btn.is-danger-quiet:hover, .v2-cup-btn.is-danger-quiet:hover,
+.v2-adm-btn.is-danger:hover { background: var(--tint-danger-bg); }
+.v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled,
+.v2-btn:disabled:hover, .v2-fol-btn:disabled:hover, .v2-cup-btn:disabled:hover, .v2-adm-btn:disabled:hover { opacity: .5; cursor: default; }
+.v2-btn:focus-visible, .v2-fol-btn:focus-visible, .v2-cup-btn:focus-visible, .v2-adm-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-splits { margin-top: 12px; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 6px 14px; }
 .v2-sp {
@@ -144,7 +197,6 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-link-inline { display: inline-block; margin: 0; white-space: nowrap; color: var(--v2-acc); }
 /* As ações da prova são da prova: âmbar (4.ª crítica, P1). */
 .v2-link-inline.is-race, .v2-act.is-race { color: var(--race); }
-.v2-btn:disabled { opacity: .6; cursor: default; }
 
 /* Revisão da fase 2: o que faltava no Início v2. */
 /* Os mosaicos que são botões (as kcal e a proteína abrem as refeições): alinhados como os outros. */
