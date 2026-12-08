@@ -94,7 +94,7 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
     setAGravar(false);
     if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível gravar.', 'error'); return; }
     if (res.collided) { showToast('Ficou por decidir: é o dia de uma prova principal.', 'info'); return; }
-    showToast('Decisão guardada.', 'success');
+    showToast('Decisão guardada.', 'success', { haptic: 'success' });
   };
 
   const voltarASecundaria = async () => {

@@ -210,7 +210,6 @@ export default function Layout({ children }) {
      preso nele (relato 2026-09-19). Os registos não entram aqui: têm
      rascunho e saem pelo próprio botão ou pelo voltar do telemóvel. */
   const goTab = (tab) => {
-    if (tab !== activeTab) haptic('select');
     if (openCreationMode === 'plano') {
       setOpenCreationMode(null);
       if (tab === activeTab) return true;
@@ -223,7 +222,11 @@ export default function Layout({ children }) {
       useAppStore.getState().resetToTabRootV2();
       return true;
     }
-    return setActiveTab(tab);
+    /* Vibra só quando o separador muda de facto: uma guarda (alterações por guardar) pode recusar a
+       mudança, e aí não houve escolha nenhuma (aviso do hook, 2026-12-08). */
+    const moved = setActiveTab(tab);
+    if (moved && tab !== activeTab) haptic('select');
+    return moved;
   };
 
   return (

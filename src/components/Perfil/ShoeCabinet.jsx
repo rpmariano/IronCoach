@@ -196,7 +196,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       showToast('Não consegui guardar as sapatilhas. Tenta novamente.', 'error');
       return;
     }
-    showToast(editingId ? 'Sapatilhas atualizadas' : 'Sapatilhas adicionadas ao armário');
+    showToast(editingId ? 'Sapatilhas atualizadas' : 'Sapatilhas adicionadas ao armário', { haptic: 'success' });
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);

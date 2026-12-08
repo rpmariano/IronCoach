@@ -106,7 +106,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
           await saveFoodVariant({ userId: profile?.id, parent, label: form.variant_label, values: form, existing: food });
           await loadPantry?.();
         }
-        showToast(editing ? 'Variante atualizada' : 'Variante guardada');
+        showToast(editing ? 'Variante atualizada' : 'Variante guardada', { haptic: 'success' });
         onClose();
         return;
       }
@@ -118,7 +118,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
         source: confirmed?.from_label ? 'rotulo' : 'manual',
       });
       await loadPantry?.();
-      showToast(editing ? 'Alimento atualizado' : 'Guardado na despensa');
+      showToast(editing ? 'Alimento atualizado' : 'Guardado na despensa', { haptic: 'success' });
       onClose();
     } catch (e) {
       setError(e?.message || 'Não consegui guardar.');

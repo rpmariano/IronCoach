@@ -556,7 +556,7 @@ export default function RunAgenda({ onClose }) {
     try {
       const { error } = await supabase.from('race_events').update({ status: 'concluida' }).eq('id', id);
       if (error) throw error;
-      showToast('Prova marcada como concluída.', 'success');
+      showToast('Prova marcada como concluída.', 'success', { haptic: 'success' });
     } catch (err) {
       console.error(err);
       writeRaceEventsLocally(previous);
@@ -708,7 +708,7 @@ export default function RunAgenda({ onClose }) {
         // campo: o efeito de carregamento ignora esta escrita (é nossa), por
         // isso o que estiver por gravar em "Detalhes" fica intacto.
         setDraft(prev => ({ ...prev, web_info: data.race_event.web_info }));
-        showToast('Informação da prova atualizada.', 'success');
+        showToast('Informação da prova atualizada.', 'success', { haptic: 'success' });
       } else if (data?.web_info) {
         updateDraft('web_info', data.web_info);
         showToast('Informação da prova obtida. Grava a prova para a guardar.', 'success');

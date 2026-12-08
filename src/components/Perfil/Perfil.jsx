@@ -465,7 +465,7 @@ export default function Perfil() {
       setProfile({ ...profile, ...updates });
       dirtyKeys.current.clear();
       setIsDirty(false);
-      showToast('Guardado com sucesso');
+      showToast('Guardado com sucesso', { haptic: 'success' });
       return true;
     } catch (err) {
       console.error('Error saving profile:', err);

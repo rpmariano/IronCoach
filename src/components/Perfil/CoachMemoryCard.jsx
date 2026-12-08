@@ -97,7 +97,7 @@ export default function CoachMemoryCard() {
     setBusy(true);
     const ok = await addCoachNote({ category: draftCat, note: text });
     setBusy(false);
-    if (ok) { showToast('Guardado na memória da Carol'); resetAdd(); }
+    if (ok) { showToast('Guardado na memória da Carol', { haptic: 'success' }); resetAdd(); }
     else showToast('Não foi possível guardar', 'error');
   };
 
@@ -107,7 +107,7 @@ export default function CoachMemoryCard() {
     setBusy(true);
     const ok = await updateCoachNote(id, { note: text });
     setBusy(false);
-    if (ok) { showToast('Nota atualizada'); setEditingId(null); }
+    if (ok) { showToast('Nota atualizada', { haptic: 'success' }); setEditingId(null); }
     else showToast('Não foi possível atualizar', 'error');
   };
 
