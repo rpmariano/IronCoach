@@ -95,10 +95,15 @@
 .v2-cup-input:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 1px; }
 .v2-cup-field-l { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
 
-/* Um aviso (CupAviso): o painel com um filete de cor à esquerda, sem caixa tingida. */
-.v2-cup-aviso { background: var(--v2-panel); border-radius: var(--v2-radius); border-left: 3px solid var(--warn); padding: 12px 14px 12px 13px; }
-.v2-cup-aviso.is-ok { border-left-color: var(--ok); }
-.v2-cup-aviso.is-danger { border-left-color: var(--danger); }
+/* Um aviso (CupAviso): o painel com o ponto de cor antes da primeira linha, como os avisos do Início
+   (.v2-conflict). Sem barra lateral nem caixa tingida (5.ª crítica). */
+.v2-cup-aviso { --aviso: var(--warn); background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; }
+.v2-cup-aviso.is-ok { --aviso: var(--ok); }
+.v2-cup-aviso.is-danger { --aviso: var(--danger); }
+.v2-cup-aviso > :first-child::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em;
+  border-radius: 50%; background: var(--aviso);
+}
 .v2-cup-aviso-t { margin: 0; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
 .v2-cup-aviso-p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); }
 
