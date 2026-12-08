@@ -9,6 +9,9 @@ import { isScreenOpen } from './utils/navigationRestore';
 import { startDailySummaryRefresh } from './utils/dailySummaryRefresh';
 import './styles/globals.css';
 import './styles/v2.css';
+// Os botões do v2 (o conjunto fechado, .v2-btn e os apelidos) e as peças partilhadas: carregados à
+// cabeça, para nenhum ecrã depender de outro os ter importado primeiro (r32, lote 2).
+import './styles/v2-components.css';
 import { bootPhase } from './utils/bootTrace';
 import { applyDesignV2Class, forgetDesignV2Key } from './utils/designV2';
 import { applyUiTheme, getStoredUiTheme, syncUiThemeFromProfile, watchUiThemeStorage } from './utils/uiTheme';

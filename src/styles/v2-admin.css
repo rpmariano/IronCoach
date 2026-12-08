@@ -167,23 +167,8 @@
 /* Os botões das folhas (.v2-fol-btn) lado a lado num diálogo. */
 .v2-adm-actions > .v2-fol-btn { width: auto; flex: 0 1 auto; }
 .v2-adm-actions.is-fill > .v2-fol-btn, .v2-adm-actions > .v2-fol-btn.is-grow { flex: 1 1 0; }
-.v2-adm-btn {
-  all: unset; box-sizing: border-box; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 0 14px; border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
-  background: transparent; color: var(--v2-ink); text-align: center; font: 600 14px/1.2 var(--v2-font);
-}
-.v2-adm-btn:hover { background: var(--surface-glass-hover); }
-.v2-adm-btn.is-primary { background: var(--v2-acc); border-color: var(--v2-acc); color: var(--v2-acc-ink); }
-.v2-adm-btn.is-primary:hover { background: color-mix(in srgb, var(--v2-acc) 88%, var(--v2-bg)); }
-.v2-adm-btn.is-danger { color: var(--danger); border-color: var(--tint-danger-bd); }
-.v2-adm-btn.is-danger:hover { background: var(--tint-danger-bg); }
-.v2-adm-btn.is-wide { width: 100%; }
-.v2-adm-btn.is-add { width: 100%; border-style: dashed; color: var(--v2-ink2); }
-.v2-adm-btn.is-add:hover { color: var(--v2-ink); }
-.v2-adm-btn:disabled { opacity: .6; cursor: default; }
-.v2-adm-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
-.v2-adm-btn svg { flex-shrink: 0; }
+/* .v2-adm-btn é um apelido da .v2-btn.is-quiet.is-sm.is-auto: o conjunto fechado dos botões vive em
+   v2-components.css (r32, lote 2). */
 /* A ação de texto (Atualizar, Voltar às competições): sem caixa, alvo de 44 px. */
 .v2-adm-link {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
