@@ -63,7 +63,10 @@
 .v2-btn, .v2-fol-btn, .v2-cup-btn, .v2-adm-btn {
   box-sizing: border-box; cursor: pointer;
   min-height: 48px; border: 1px solid transparent; border-radius: var(--v2-radius);
-  background: var(--v2-acc); color: var(--v2-acc-ink);
+  /* O fundo cheio vem de --v2-btn-bg: cada papel (e cada sítio que pinta o botão na cor de um
+     módulo) muda o token, e o :hover comum escurece-o (ou clareia-o no Claro) a partir dele. */
+  --v2-btn-bg: var(--v2-acc);
+  background: var(--v2-btn-bg); color: var(--v2-acc-ink);
   font: 700 16.5px var(--v2-font); text-align: center; text-decoration: none;
 }
 /* A caixa (margem, display, largura, padding) fica numa camada (r32, lote 3): o <Button> e os botões
@@ -94,24 +97,30 @@
 .v2-btn.is-sm, .v2-cup-btn, .v2-adm-btn { min-height: 44px; font-size: 15px; font-weight: 600; }
 
 /* Os papéis. */
-.v2-btn.is-race, .v2-cup-btn { background: var(--race); color: var(--race-ink); }
-.v2-btn.is-coach, .v2-fol-btn.is-coach { background: var(--coach); color: var(--coach-ink); }
+.v2-btn.is-race, .v2-cup-btn { --v2-btn-bg: var(--race); background: var(--v2-btn-bg); color: var(--race-ink); }
+.v2-btn.is-coach, .v2-fol-btn.is-coach { --v2-btn-bg: var(--coach); background: var(--v2-btn-bg); color: var(--coach-ink); }
 .v2-btn.is-quiet, .v2-fol-btn.is-quiet, .v2-cup-btn.is-quiet, .v2-adm-btn,
 .v2-btn.is-add { background: transparent; color: var(--v2-ink); border-color: var(--v2-rule); }
-.v2-adm-btn.is-primary { background: var(--v2-acc); color: var(--v2-acc-ink); border-color: transparent; }
-.v2-btn.is-danger, .v2-fol-btn.is-danger, .v2-cup-btn.is-danger { background: var(--danger); color: var(--danger-ink); border-color: transparent; }
+.v2-adm-btn.is-primary { --v2-btn-bg: var(--v2-acc); background: var(--v2-btn-bg); color: var(--v2-acc-ink); border-color: transparent; }
+.v2-btn.is-danger, .v2-fol-btn.is-danger, .v2-cup-btn.is-danger { --v2-btn-bg: var(--danger); background: var(--v2-btn-bg); color: var(--danger-ink); border-color: transparent; }
 .v2-btn.is-danger-quiet, .v2-fol-btn.is-danger-quiet, .v2-cup-btn.is-danger-quiet,
 .v2-adm-btn.is-danger { background: transparent; color: var(--danger); border-color: var(--tint-danger-bd); }
 .v2-btn.is-add, .v2-adm-btn.is-add { border-style: dashed; color: var(--v2-ink2); }
 
-/* Os estados. */
-.v2-btn.is-quiet:hover, .v2-fol-btn.is-quiet:hover, .v2-cup-btn.is-quiet:hover,
-.v2-adm-btn:not(.is-primary, .is-danger):hover { background: var(--surface-glass-hover); }
-.v2-btn.is-add:hover, .v2-adm-btn.is-add:hover { color: var(--v2-ink); }
-.v2-btn.is-danger-quiet:hover, .v2-fol-btn.is-danger-quiet:hover, .v2-cup-btn.is-danger-quiet:hover,
-.v2-adm-btn.is-danger:hover { background: var(--tint-danger-bg); }
-.v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled,
-.v2-btn:disabled:hover, .v2-fol-btn:disabled:hover, .v2-cup-btn:disabled:hover, .v2-adm-btn:disabled:hover { opacity: .5; cursor: default; }
+/* Os estados (avisos do hook, 2026-12-08). Só um botão ligado reage ao :hover/:active: um desligado
+   fica como está, só com a opacidade. Os cheios (o primário, a prova, a Carol, o perigo, o primário
+   do Admin) partilham um hover: o fundo deles (--v2-btn-bg) 12% na direção do fundo do ecrã. */
+.v2-btn:not(:disabled):is(:hover, :active), .v2-fol-btn:not(:disabled):is(:hover, :active),
+.v2-cup-btn:not(:disabled):is(:hover, :active),
+.v2-adm-btn.is-primary:not(:disabled):is(:hover, :active) { background: color-mix(in srgb, var(--v2-btn-bg) 88%, var(--v2-bg)); }
+.v2-btn.is-quiet:not(:disabled):is(:hover, :active), .v2-fol-btn.is-quiet:not(:disabled):is(:hover, :active),
+.v2-cup-btn.is-quiet:not(:disabled):is(:hover, :active), .v2-btn.is-add:not(:disabled):is(:hover, :active),
+.v2-adm-btn:not(.is-primary, .is-danger):not(:disabled):is(:hover, :active) { background: var(--surface-glass-hover); }
+.v2-btn.is-add:not(:disabled):is(:hover, :active), .v2-adm-btn.is-add:not(:disabled):is(:hover, :active) { color: var(--v2-ink); }
+.v2-btn.is-danger-quiet:not(:disabled):is(:hover, :active), .v2-fol-btn.is-danger-quiet:not(:disabled):is(:hover, :active),
+.v2-cup-btn.is-danger-quiet:not(:disabled):is(:hover, :active),
+.v2-adm-btn.is-danger:not(:disabled):is(:hover, :active) { background: var(--tint-danger-bg); }
+.v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled { opacity: .5; cursor: default; }
 .v2-btn:focus-visible, .v2-fol-btn:focus-visible, .v2-cup-btn:focus-visible, .v2-adm-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-splits { margin-top: 12px; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 6px 14px; }

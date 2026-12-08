@@ -58,7 +58,7 @@
 .v2-evo-corpo-legend { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--v2-rule); font-size: 13px; line-height: 1.45; color: var(--v2-ink2); }
 
 /* ── O calendário corporal ───────────────────────────────────────────────── */
-.v2-evo-corpo-cal .v2-btn { margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--body); color: var(--body-ink); }
+.v2-evo-corpo-cal .v2-btn { margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; --v2-btn-bg: var(--body); background: var(--v2-btn-bg); color: var(--body-ink); }
 .v2-evo-corpo-cal .v2-cal-mark { background: var(--body); }
 .v2-evo-corpo-cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--v2-rule); font-size: 13px; color: var(--v2-ink2); }
 .v2-evo-corpo-cal-list { display: flex; flex-direction: column; gap: 8px; }
