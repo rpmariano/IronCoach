@@ -45,8 +45,7 @@ function Celula({ kind, modo, ronda, borda }) {
       <button
         type="button"
         onClick={() => setVolta((v) => v + 1)}
-        className="inline-flex items-center justify-center gap-1.5 text-[12px] font-bold rounded-full"
-        style={{ minHeight: 44, padding: '0 14px', border: '1px solid var(--border-glass)', background: 'var(--surface-soft)', color: 'var(--text-2)' }}
+        className="v2-btn is-quiet is-sm is-auto is-ic mt-0"
         aria-label={`Repetir a animação ${MODOS[modo]} (${kind})`}
       >
         <RefreshCw size={13} aria-hidden="true" /> Repetir
@@ -75,8 +74,7 @@ export default function CarolCenasPreview() {
         <button
           type="button"
           onClick={() => setRonda((r) => r + 1)}
-          className="mt-3 inline-flex items-center gap-2 text-[13px] font-extrabold rounded-xl"
-          style={{ minHeight: 44, padding: '0 16px', background: 'var(--coach)', color: 'var(--coach-ink, #062a33)' }}
+          className="v2-btn is-coach is-sm is-auto is-ic mt-3"
         >
           <RefreshCw size={15} aria-hidden="true" /> Repetir tudo
         </button>

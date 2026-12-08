@@ -38,8 +38,8 @@ export default function MetricInfo({ text }) {
         type="button"
         onClick={toggle}
         data-testid="metric-info-button"
-        className="group inline-flex items-center justify-center align-text-bottom shrink-0"
-        style={{ width: 'var(--tap)', height: 'var(--tap)', margin: '-13px -13px -13px -7px', background: 'transparent', border: 0, padding: 0 }}
+        className="v2-act is-icon group"
+        style={{ margin: '-13px -13px -13px -7px', verticalAlign: 'text-bottom' }}
         aria-label="Mais informações"
         aria-expanded={isOpen}
       >

@@ -35,13 +35,11 @@ describe('TimeFilterBar', () => {
     const { unmount } = render(<TimeFilterBar options={CORPO} activeRange="trimestre" />);
     const chips = screen.getAllByRole('button');
     chips.forEach((b) => {
-      expect(b.className).toContain('min-w-max');
-      expect(b.className).not.toContain('min-w-[44px]');
-      expect(b.className).toContain('px-2');
-      expect(b.className).toContain('min-h-[44px]');
+      // Lote 7: a .v2-btn discreta de 44, à largura do rótulo (is-auto), sem partir o texto.
+      expect(b).toHaveClass('v2-btn', 'is-quiet', 'is-sm', 'is-auto', 'whitespace-nowrap');
     });
     unmount();
     render(<TimeFilterBar options={GINASIO} activeRange="mes" />);
-    screen.getAllByRole('button').forEach((b) => expect(b.className).toContain('px-3'));
+    screen.getAllByRole('button').forEach((b) => expect(b).toHaveClass('v2-btn', 'is-auto'));
   });
 });

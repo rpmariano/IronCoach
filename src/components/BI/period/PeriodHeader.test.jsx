@@ -52,7 +52,7 @@ describe('PeriodHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
     expect(screen.getByText('setembro 2026')).toBeInTheDocument();
     const back = screen.getByRole('button', { name: 'Voltar a este mês' });
-    expect(back.style.minHeight).toBe('var(--tap)');
+    expect(back).toHaveClass('v2-act'); // 44 px (lote 7)
     fireEvent.click(back);
     expect(usePeriodStore.getState().tabs.nutricao).toEqual({ kind: 'mes', offset: 0 });
     expect(screen.getByText('outubro 2026')).toBeInTheDocument();
@@ -104,8 +104,11 @@ describe('PeriodHeader', () => {
     expect(screen.getByText(/desde 13 jul · em curso · 83 dias fechados/)).toBeInTheDocument();
   });
 
-  it('cor do módulo passa para o seletor', () => {
+  it('o seletor é o do conjunto fechado: a escolhida marca-se por aria-pressed (lote 7)', () => {
     render(<PeriodHeader tab="corrida" options={GINASIO} />);
-    expect(screen.getByRole('button', { name: 'Mês' }).style.background).toBe('var(--run)');
+    const mes = screen.getByRole('button', { name: 'Mês' });
+    expect(mes).toHaveClass('v2-btn', 'is-quiet');
+    expect(mes).toHaveAttribute('aria-pressed', 'true');
+    expect(mes.style.background).toBe('');
   });
 });

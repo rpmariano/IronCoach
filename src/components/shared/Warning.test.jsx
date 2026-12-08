@@ -51,8 +51,8 @@ describe('Warning', () => {
     );
     expect(screen.getByTestId('warning-actions')).toBeInTheDocument();
     const btn = screen.getByRole('button', { name: 'Tentar de novo' });
-    // Piso de toque do ponto 2: --tap = 44px.
-    expect(btn.style.minHeight).toBe('var(--tap)');
+    // Piso de toque do ponto 2: a .v2-btn.is-sm tem 44 px (lote 7).
+    expect(btn).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
   });

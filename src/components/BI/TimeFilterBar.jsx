@@ -6,13 +6,6 @@ import React from 'react';
  * redesenho: cada módulo fala a sua cor. `module` escolhe qual; sobre a cor
  * cheia o texto é a tinta escura do módulo, não branco.
  */
-const MODULE_TONE = {
-  corrida: { bg: 'var(--run)', ink: 'var(--run-ink)' },
-  ginasio: { bg: 'var(--gym)', ink: 'var(--gym-ink)' },
-  nutricao: { bg: 'var(--nutrition)', ink: 'var(--nutrition-ink)' },
-  corpo: { bg: 'var(--body)', ink: 'var(--body-ink)' },
-};
-
 /* Listas aprovadas por separador (2026-10-04): cada módulo só oferece os
    períodos de calendário que fazem sentido nele. */
 const opt = (value, label) => ({ value, label });
@@ -32,7 +25,6 @@ const LEGACY_OPTIONS = [
 ];
 
 export default function TimeFilterBar({ activeRange, onChange, className = '', module = 'nutricao', options = LEGACY_OPTIONS }) {
-  const tone = MODULE_TONE[module] || MODULE_TONE.nutricao;
   /* 2026-10-04 (revisão no browser, 390 px): o Corpo tem 5 períodos e, com os
      botões a dividir a largura (flex-1 do PeriodHeader), cada um ficava com
      65 px — o `min-w-[44px]` substituía o mínimo natural do flex (o
@@ -42,7 +34,6 @@ export default function TimeFilterBar({ activeRange, onChange, className = '', m
      aperta para caberem todas sem deslizar. Se mesmo assim não couberem, a
      barra desliza (overflow-x-auto) em vez de cortar o texto. */
   const compact = options.length >= 5;
-  const padX = compact ? 'px-2' : 'px-3';
   const labelMin = compact ? 'min-w-[28px]' : 'min-w-[20px]';
 
   return (
@@ -54,10 +45,7 @@ export default function TimeFilterBar({ activeRange, onChange, className = '', m
             key={option.value}
             aria-pressed={isActive}
             onClick={() => onChange?.(option.value)}
-            className={`whitespace-nowrap min-h-[44px] min-w-max justify-center inline-flex items-center rounded-full ${padX} py-1.5 text-[11px] font-medium transition-colors ${
-              isActive ? 'shadow-sm' : 'bg-[var(--surface-glass)] backdrop-blur text-[var(--text-3)] hover:bg-[var(--surface-glass-hover)]'
-            }`}
-            style={isActive ? { background: tone.bg, color: tone.ink } : undefined}
+            className="v2-btn is-quiet is-sm is-auto mt-0 whitespace-nowrap"
           >
             <span className={`inline-block text-center ${labelMin}`}>{option.label}</span>
           </button>

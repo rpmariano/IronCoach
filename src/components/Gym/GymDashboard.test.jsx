@@ -420,8 +420,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Séries por músculo'));
     expect(nota).toHaveTextContent('Séries por músculo: a 1.ª semana fechada em outubro acaba a 4 out. Em setembro já tem.');
     const botao = within(nota).getByRole('button', { name: 'Ver setembro' });
-    expect(botao.style.minHeight).toBe('var(--tap)');
-    expect(botao.style.color).toBe('var(--gym)');
+    expect(botao).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
     act(() => { fireEvent.click(botao); });
     expect(usePeriodStore.getState().tabs.ginasio).toEqual({ kind: 'mes', offset: -1 });
   });
@@ -451,7 +450,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Progressão por exercício'));
     expect(nota).toHaveTextContent(/^Progressão por exercício: preciso de um exercício com pelo menos 2 sessões em outubro e registos no período anterior para comparar\..* Em setembro já tem a sua\./);
     const botao = within(nota).getByRole('button', { name: 'Ver setembro' });
-    expect(botao.style.minHeight).toBe('var(--tap)');
+    expect(botao).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
     act(() => { fireEvent.click(botao); });
     expect(usePeriodStore.getState().tabs.ginasio).toEqual({ kind: 'mes', offset: -1 });
   });

@@ -759,8 +759,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     // NÃO diz "Regista corridas com zonas": o atleta já as tem.
     expect(screen.queryByText(/Regista corridas com zonas/)).toBeNull();
     const botao = within(nota).getByRole('button', { name: 'Ver setembro' });
-    expect(botao.style.minHeight).toBe('var(--tap)');
-    expect(botao.style.color).toBe('var(--run)');
+    expect(botao).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
     act(() => { fireEvent.click(botao); });
     expect(usePeriodStore.getState().tabs.corrida).toEqual({ kind: 'mes', offset: -1 });
   });

@@ -251,8 +251,8 @@ export default function RacePacingPlanCard({
             onClick={() => setAllRows((v) => !v)}
             aria-expanded={allRows}
             aria-controls="race-pacing-rows"
-            className="w-full text-[12.5px] font-bold"
-            style={{ minHeight: 'var(--tap)', color: 'var(--race)', background: 'none', border: 'none', borderTop: '1px solid var(--border-faint)' }}
+            className="v2-act is-race"
+            style={{ width: '100%', justifyContent: 'center', borderTop: '1px solid var(--v2-rule)', borderRadius: 0 }}
           >
             {allRows ? 'Ver menos' : `Ver todos os km (${plan.rows.length} troços)`}
           </button>

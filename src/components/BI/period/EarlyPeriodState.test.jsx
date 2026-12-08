@@ -26,9 +26,8 @@ describe('EarlyPeriodState — a começar (mock-up SemanaInicio)', () => {
     expect(screen.getByText('Os dias contam quando acabarem. Hoje já vais em 640 kcal.')).toBeInTheDocument();
     const today = screen.getByRole('button', { name: 'Ver hoje' });
     const prev = screen.getByRole('button', { name: 'Ver semana passada' });
-    expect(today.style.minHeight).toBe('var(--tap)');
-    expect(prev.style.minHeight).toBe('var(--tap)');
-    expect(today.style.color).toBe('var(--nutrition)');
+    expect(today).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
+    expect(prev).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
     fireEvent.click(today);
     fireEvent.click(prev);
     expect(onViewToday).toHaveBeenCalledTimes(1);
@@ -45,7 +44,7 @@ describe('EarlyPeriodState — a começar (mock-up SemanaInicio)', () => {
     rerender(<EarlyPeriodState state="a_comecar" kind="trimestre" module="ginasio" onViewToday={() => {}} onViewPrevious={() => {}} />);
     expect(screen.getByRole('heading', { name: 'O trimestre começou hoje' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver trimestre passado' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ver hoje' }).style.color).toBe('var(--gym)');
+    expect(screen.getByRole('button', { name: 'Ver hoje' })).toHaveClass('v2-btn', 'is-quiet');
   });
 
   it('state="ok" não desenha nada', () => {

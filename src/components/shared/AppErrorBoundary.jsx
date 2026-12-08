@@ -67,8 +67,7 @@ export default class AppErrorBoundary extends Component {
         </p>
         <button
           onClick={() => window.location.reload()}
-          className="tap-44 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold active:scale-95 transition"
-          style={{ background: 'var(--danger)', color: 'var(--danger-ink)' }}
+          className="v2-btn is-sm is-auto is-ic mt-0"
         >
           <RefreshCw size={16} /> Recarregar
         </button>

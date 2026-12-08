@@ -22,8 +22,7 @@ describe('MinDataNote — a ação (M4)', () => {
     const onAction = vi.fn();
     render(<MinDataNote module="corrida" text="Em outubro não há zonas." actionLabel="Ver setembro" onAction={onAction} />);
     const b = screen.getByRole('button', { name: 'Ver setembro' });
-    expect(b.style.minHeight).toBe('var(--tap)');
-    expect(b.style.color).toBe('var(--run)');
+    expect(b).toHaveClass('v2-btn', 'is-quiet', 'is-sm'); // 44 px (lote 7)
     fireEvent.click(b);
     expect(onAction).toHaveBeenCalledTimes(1);
     // O botão fica dentro da nota tracejada, por baixo da frase.
@@ -48,8 +47,7 @@ describe('EarlyPeriodState — a ação (M5)', () => {
     render(<EarlyPeriodState state="cedo" cal={cal} module="ginasio" actionLabel="Ver o trimestre" onAction={onAction} />);
     expect(screen.getByTestId('early-cedo')).toHaveTextContent('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
     const b = screen.getByRole('button', { name: 'Ver o trimestre' });
-    expect(b.style.minHeight).toBe('var(--tap)');
-    expect(b.style.color).toBe('var(--gym)');
+    expect(b).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
     fireEvent.click(b);
     expect(onAction).toHaveBeenCalledTimes(1);
   });

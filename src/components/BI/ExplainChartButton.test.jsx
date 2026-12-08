@@ -50,7 +50,7 @@ describe('ExplainChartButton', () => {
     render(<ExplainChartButton explain={{ title: 'Volume-carga semanal', series: [{ label: 'Volume-carga', unit: 'kg', values: [5000, 6000], decimals: 0 }] }} />);
     const btn = screen.getByRole('button', { name: 'Pedir à Carol que explique o gráfico «Volume-carga semanal»' });
     expect(btn).toHaveTextContent('Pedir à Carol que explique');
-    expect(btn.className).toContain('min-h-[44px]');
+    expect(btn).toHaveClass('v2-btn', 'is-quiet', 'is-sm'); // 44 px (lote 7)
     fireEvent.click(btn);
     const { setCoachIntent, setActiveTab } = useAppStore.getState();
     expect(setCoachIntent).toHaveBeenCalledWith({ kind: 'say', text: expect.stringContaining('«Volume-carga semanal»') });

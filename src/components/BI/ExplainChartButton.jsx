@@ -83,8 +83,7 @@ export default function ExplainChartButton({ explain }) {
       onClick={ask}
       data-testid="explain-chart"
       aria-label={v2 ? `Carol explica o gráfico «${explain.title}»` : `Pedir à Carol que explique o gráfico «${explain.title}»`}
-      className="mt-3 min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition active:scale-95"
-      style={{ color: 'var(--coach)', background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)' }}
+      className="v2-btn is-quiet is-sm is-auto is-ic mt-3"
     >
       <MessageCircle size={14} aria-hidden="true" />
       {v2 ? 'Carol explica' : 'Pedir à Carol que explique'}

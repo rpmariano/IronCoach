@@ -1,6 +1,6 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
-import { plural, scopeOf, toneOf } from './periodText';
+import { plural, scopeOf } from './periodText';
 
 /**
  * MinDataNote — o lugar de um bloco que ainda não tem dados que o sustentem
@@ -35,7 +35,6 @@ export default function MinDataNote({
   const msg = text || (what && min != null ? minDataText({ what, min, one, many, kind, scope }) : null);
   if (!msg) return null;
   const hasAction = typeof onAction === 'function' && !!actionLabel;
-  const tone = toneOf(module);
   const box = {
     margin: 0,
     padding: '12px 14px',
@@ -53,25 +52,10 @@ export default function MinDataNote({
   return (
     <div data-testid="min-data-note" className={className} style={box}>
       <p style={{ margin: 0 }}>{msg}</p>
-      <button
+      <button className="v2-btn is-quiet is-sm is-auto is-ic mt-2"
         type="button"
         data-testid="min-data-action"
         onClick={onAction}
-        style={{
-          marginTop: 8,
-          minHeight: 'var(--tap)',
-          padding: '0 12px',
-          borderRadius: 'var(--radius-sm)',
-          background: tone.bg,
-          border: `1px solid ${tone.bd}`,
-          color: tone.color,
-          fontSize: 'var(--text-sm)',
-          fontWeight: 800,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          whiteSpace: 'nowrap',
-        }}
       >
         {actionLabel}
         <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />

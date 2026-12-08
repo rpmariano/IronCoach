@@ -861,12 +861,11 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     expect(screen.queryByText(/Desculpa/i)).not.toBeInTheDocument();
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
 
-    // Ponto 2: as duas ações do aviso respeitam o piso de toque de 44px.
-    // (O style do "Tentar de novo" já substituiu o minHeight do
-    // WarningAction uma vez — 24px medidos no browser; ver Warning.jsx.)
+    // Ponto 2: as duas ações do aviso respeitam o piso de toque de 44px: é a .v2-btn.is-sm
+    // (lote 7), e o style de quem chama já não o pode tirar.
     const retryButton = screen.getByRole('button', { name: /Tentar de novo/ });
-    expect(retryButton).toHaveStyle({ minHeight: 'var(--tap)' });
-    expect(screen.getByRole('button', { name: 'Escrever' })).toHaveStyle({ minHeight: 'var(--tap)' });
+    expect(retryButton).toHaveClass('v2-btn', 'is-sm');
+    expect(screen.getByRole('button', { name: 'Escrever' })).toHaveClass('v2-btn', 'is-sm');
 
     const firstBody = mocks.invoke.mock.calls[0][1].body;
     fireEvent.click(retryButton);

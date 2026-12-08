@@ -187,22 +187,11 @@ export default function StackedAreaChart({ data = EMPTY_DATA, className = '', st
             {emptyAction?.label && typeof emptyAction.onClick === 'function' && (
               <>
                 {' '}
-                <button
+                <button className="v2-act"
                   type="button"
                   onClick={emptyAction.onClick}
                   data-testid="composition-wider"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    minHeight: 'var(--tap)',
-                    margin: '-14px 0',
-                    padding: 0,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--body)',
-                    fontSize: 'inherit',
-                    fontWeight: 700,
-                  }}
+                  style={{ margin: '-14px 0' }}
                 >
                   {emptyAction.label}
                   <span aria-hidden="true">&nbsp;›</span>

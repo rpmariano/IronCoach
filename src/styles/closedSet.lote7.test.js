@@ -8,12 +8,16 @@ import { parseAst } from 'rolldown/parseAst';
 
 const css = (f) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const SRC = resolve(__dirname, '..');
+const CAROL_CONSTS = [...readFileSync(resolve(SRC, 'components/shared/CarolActions.jsx'), 'utf8')
+  .matchAll(/export const (CAROL_\w+_CLASS)\s*=\s*['"`]([^'"`]*)/g)].filter((m) => /v2-/.test(m[2])).map((m) => m[1]);
 
 /* Os <button> de um ficheiro cujo className não tem nenhuma classe v2 (nem uma constante com uma).
    Os que só existem no ramo da v1 (morto na app, sai na limpeza da v1) passam-se pela linha. */
 function loose(file, v1Lines = []) {
   const src = readFileSync(resolve(SRC, file), 'utf8');
   const consts = new Set([...src.matchAll(/const\s+(\w+)\s*=\s*['"`]([^'"`]*)/g)].filter((m) => /v2-/.test(m[2])).map((m) => m[1]));
+  // As classes dos botões da Carol (CarolActions) vêm importadas e são do conjunto (lote 3).
+  for (const k of CAROL_CONSTS) consts.add(k);
   const lineOf = (i) => src.slice(0, i).split('\n').length;
   const out = [];
   const visit = (n) => {
@@ -65,5 +69,30 @@ describe('o conjunto fechado (lote 7)', () => {
     // O hub ainda tem as miniaturas das memórias (o botão é a própria imagem, abre em ecrã inteiro).
     expect(fora.filter((x) => !x.startsWith('components/Run/RaceHubView.jsx'))).toEqual([]);
     expect(fora.filter((x) => x.startsWith('components/Run/RaceHubView.jsx'))).toHaveLength(2);
+  });
+
+  it('7b: os restantes do inventário estão no conjunto (os casos justificados ficam de fora desta lista)', () => {
+    const files = [
+      'components/Run/LoadProfileCard.jsx', 'components/Run/CourseProfilePanel.jsx', 'components/BI/period/EarlyPeriodState.jsx',
+      'components/BI/CoachInsightsDock.jsx', 'components/Home/CarolCard.jsx', 'components/Home/StatusCard.jsx',
+      'components/Nutrition/MealCard.jsx', 'components/Run/RaceBalanceCard.jsx', 'components/Run/RaceForecastCard.jsx',
+      'components/Run/RacePacingPlanCard.jsx', 'components/Run/ReadDateQuestion.jsx', 'components/Run/RunAgenda.jsx',
+      'components/shared/CarolCenasPreview.jsx', 'components/BI/ExplainChartButton.jsx', 'components/BI/MetricInfo.jsx',
+      'components/BI/period/MinDataNote.jsx', 'components/BI/period/PeriodHeader.jsx', 'components/BI/StackedAreaChart.jsx',
+      'components/BI/TimeFilterBar.jsx', 'components/Body/BodyAssessmentCard.jsx', 'components/Run/RaceCard.jsx',
+      'components/shared/AnalysisState.jsx', 'components/shared/AppErrorBoundary.jsx', 'components/shared/CarolDeletionLine.jsx',
+      'components/shared/PremiumModal.jsx', 'components/shared/registration/PhotoReadSection.jsx', 'components/shared/SaveErrorLine.jsx',
+      'components/shared/Warning.jsx',
+    ];
+    expect(files.flatMap((f) => loose(f))).toEqual([]);
+    // O Perfil: só os três interruptores do ramo da v1 (o v2 usa o .v2-pfs-switch).
+    expect(loose('components/Perfil/Perfil.jsx')).toHaveLength(3);
+  });
+
+  it('a ordem das camadas é declarada antes do @layer components (senão a base do Tailwind tirava o padding à .v2-btn no dev)', () => {
+    const c = css('v2-components.css');
+    const ordem = c.indexOf('@layer properties, theme, base, components, utilities;');
+    expect(ordem).toBeGreaterThan(-1);
+    expect(ordem).toBeLessThan(c.indexOf('@layer components {'));
   });
 });

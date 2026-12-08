@@ -15,8 +15,7 @@ export default function SaveErrorLine({ message, onRetry = null, retrying = fals
           type="button"
           onClick={onRetry}
           disabled={retrying}
-          className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold"
-          style={{ minHeight: 'var(--tap)', padding: '0 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', color: 'var(--text-1)', background: 'transparent', cursor: retrying ? 'default' : 'pointer' }}
+          className="v2-btn is-quiet is-sm is-auto is-ic mt-2"
         >
           <RefreshCw size={14} /> Tentar de novo
         </button>

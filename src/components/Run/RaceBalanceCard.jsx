@@ -171,8 +171,7 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
                   key={sug}
                   type="button"
                   onClick={() => reply(sug)}
-                  className="inline-flex items-center rounded-full text-[12.5px] font-extrabold"
-                  style={{ minHeight: 44, padding: '0 14px', background: 'var(--grad-coach-legible)', color: 'var(--coach-ink)', border: 'none' }}
+                  className="v2-btn is-coach is-sm is-auto mt-0"
                 >
                   {sug}
                 </button>
@@ -187,8 +186,8 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
           type="button"
           data-testid="race-balance-ask"
           onClick={ask}
-          className="inline-flex items-center gap-1.5 mt-3 text-[12.5px] font-extrabold"
-          style={{ minHeight: 44, color: 'var(--coach)' }}
+          className="v2-act"
+          style={{ marginTop: 12 }}
         >
           <RefreshCw size={14} /> {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}
         </button>

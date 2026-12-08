@@ -1,5 +1,11 @@
 /* As peças dos ecrãs do Design v2 (HomeV2, RaceHubV2). Os tokens estão em v2.css. */
 
+/* A ordem das camadas (lote 7): este ficheiro é importado por componentes que o main.jsx carrega
+   antes do globals.css (o @import "tailwindcss"). Sem esta linha, o @layer components de baixo
+   era a primeira camada declarada, ficava antes da base do Tailwind, e o reset da base
+   (* { padding: 0 }) ganhava ao padding de toda a .v2-btn. É a mesma ordem que o Tailwind declara. */
+@layer properties, theme, base, components, utilities;
+
 /* ── As peças do v2 (HomeV2, RaceHubV2) ──────────────────────────────────── */
 .v2-screen { color: var(--v2-ink); font-family: var(--v2-font); padding-top: 4px; }
 .v2-num { font-family: var(--v2-font-num); font-variant-numeric: tabular-nums; }

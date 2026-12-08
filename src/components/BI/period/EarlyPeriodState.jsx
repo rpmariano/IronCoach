@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import VerdictLine from '../VerdictLine';
-import { earlyVerdict, kindText, toneOf, viewPreviousLabel } from './periodText';
+import { earlyVerdict, kindText, viewPreviousLabel } from './periodText';
 
 /**
  * EarlyPeriodState — o período em curso que ainda não tem dados que cheguem
@@ -38,18 +38,6 @@ import { earlyVerdict, kindText, toneOf, viewPreviousLabel } from './periodText'
  *                    "Ver mês passado" (quando o anterior não tem nada e o Ano
  *                    tem, é o Ano que se oferece). Botão ≥44 px na cor do módulo.
  */
-const btnBase = {
-  minHeight: 'var(--tap)',
-  padding: '0 12px',
-  borderRadius: 'var(--radius-sm)',
-  fontSize: 'var(--text-sm)',
-  fontWeight: 800,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  whiteSpace: 'nowrap',
-};
-
 export default function EarlyPeriodState({
   state,
   kind = 'semana',
@@ -74,15 +62,13 @@ export default function EarlyPeriodState({
     if (!hasAction) {
       return <VerdictLine text={msg} tone="neutral" className={className} style={style} data-testid="early-cedo" />;
     }
-    const t = toneOf(module);
     return (
       <div className={className} style={style}>
         <VerdictLine text={msg} tone="neutral" data-testid="early-cedo" />
-        <button
+        <button className="v2-btn is-quiet is-sm is-auto is-ic mt-2"
           type="button"
           data-testid="early-action"
           onClick={onAction}
-          style={{ ...btnBase, marginTop: 8, background: t.bg, border: `1px solid ${t.bd}`, color: t.color }}
         >
           {actionLabel}
           <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
@@ -92,7 +78,6 @@ export default function EarlyPeriodState({
   }
   if (state !== 'a_comecar') return null;
 
-  const tone = toneOf(module);
   const heading = title || kindText(kind).started;
 
   return (
@@ -126,25 +111,18 @@ export default function EarlyPeriodState({
       {(onViewToday || onViewPrevious || hasAction) && (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
           {onViewToday && (
-            <button
+            <button className="v2-btn is-quiet is-sm is-auto is-ic mt-0"
               type="button"
               onClick={onViewToday}
-              style={{ ...btnBase, background: tone.bg, border: `1px solid ${tone.bd}`, color: tone.color }}
             >
               {todayLabel}
               <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
             </button>
           )}
           {(hasAction || onViewPrevious) && (
-            <button
+            <button className="v2-btn is-quiet is-sm is-auto is-ic mt-0"
               type="button"
               onClick={hasAction ? onAction : onViewPrevious}
-              style={{
-                ...btnBase,
-                background: 'transparent',
-                border: '1px solid var(--border-glass-strong)',
-                color: 'var(--text-2)',
-              }}
             >
               {hasAction ? actionLabel : viewPreviousLabel(kind)}
               <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />

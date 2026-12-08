@@ -70,8 +70,7 @@ export default function CourseProfilePanel({
           type="button"
           onClick={pick}
           disabled={busy}
-          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl text-[13px] font-bold border border-dashed transition disabled:opacity-60"
-          style={{ color: 'var(--race)', borderColor: 'var(--race)', background: 'transparent' }}
+          className="v2-btn is-add is-ic mt-0"
           data-testid="course-gpx-load"
         >
           {busy ? <RefreshCw size={15} className="animate-spin" aria-hidden="true" /> : <Upload size={15} aria-hidden="true" />}
@@ -117,8 +116,7 @@ export default function CourseProfilePanel({
               type="button"
               onClick={() => onApplySuggestion(suggestion)}
               disabled={busy}
-              className="mt-2 min-h-[44px] px-3 rounded-lg text-[12.5px] font-bold disabled:opacity-60"
-              style={{ color: 'var(--bg-app)', background: 'var(--race)' }}
+              className="v2-btn is-race is-sm is-auto mt-2"
               data-testid="course-suggestion-apply"
             >
               Usar os valores do GPX
@@ -141,8 +139,7 @@ export default function CourseProfilePanel({
           type="button"
           onClick={pick}
           disabled={busy}
-          className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-bold border transition disabled:opacity-60"
-          style={{ color: 'var(--text-2)', borderColor: 'var(--border-glass-strong)' }}
+          className="v2-btn is-quiet is-sm is-ic mt-0 flex-1"
           data-testid="course-gpx-replace"
         >
           {busy ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />} {busy ? 'A ler…' : 'Trocar'}
@@ -151,8 +148,7 @@ export default function CourseProfilePanel({
           type="button"
           onClick={onRemove}
           disabled={busy}
-          className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-bold border transition disabled:opacity-60"
-          style={{ color: 'var(--danger)', borderColor: 'var(--tint-danger-bd)' }}
+          className="v2-btn is-danger-quiet is-sm is-ic mt-0 flex-1"
           data-testid="course-gpx-remove"
         >
           <Trash2 size={14} aria-hidden="true" /> Remover

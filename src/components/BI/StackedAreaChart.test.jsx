@@ -50,7 +50,7 @@ describe('StackedAreaChart — C3', () => {
       emptyAction={{ label: 'Ver trimestre', onClick }}
     />);
     const btn = screen.getByRole('button', { name: /Ver trimestre/ });
-    expect(btn.style.minHeight).toBe('var(--tap)');
+    expect(btn).toHaveClass('v2-act'); // 44 px (lote 7)
     btn.click();
     expect(onClick).toHaveBeenCalledTimes(1);
   });

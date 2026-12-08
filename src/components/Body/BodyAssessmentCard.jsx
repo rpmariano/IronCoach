@@ -113,7 +113,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
             type="button"
             aria-label={expanded ? 'Fechar detalhes da avaliação' : 'Ver detalhes da avaliação'}
             aria-expanded={expanded}
-            className="tap-44 text-[var(--text-3)] hover:text-[var(--text-1)] shrink-0"
+            className="v2-act is-icon shrink-0"
           >
             {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
