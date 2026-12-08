@@ -129,7 +129,8 @@ export function dayTitle(iso, today) {
 const KIND_LABEL = { prova: 'prova', corrida: 'corrida', ginasio: 'ginásio', descanso: 'descanso', livre: 'livre' };
 // Na faixa cabem 7 colunas a 375 px: «descanso» não cabe, diz-se «folga» (o nome acessível diz «descanso»).
 const KIND_SHORT = { ...KIND_LABEL, descanso: 'folga' };
-const KIND_DOT = { prova: 'var(--race)', corrida: 'var(--run)', ginasio: 'var(--gym)' };
+// Os pontos da faixa têm tokens próprios (v2.css, --v2-week-*: Opção C, escolha do Rui, 2026-12-07).
+const KIND_DOT = { prova: 'var(--v2-week-race)', corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)' };
 
 /* Um treino do plano por extenso: o título, o estado (quem chama decide qual), a duração da
    corrida, os exercícios do ginásio (prescription.blocks) e a nota da Carol, onde vêm o ritmo e as
@@ -261,7 +262,11 @@ function WeekDays({ days, today, raceEvents, selected, onSelect, doneByDay, labe
             >
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
               <span className="v2-week-k" aria-hidden="true">
-                {feito ? <Check size={14} strokeWidth={3} /> : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
+                {feito && KIND_DOT[kind]
+                  ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
+                  : feito ? <Check size={14} strokeWidth={3} />
+                    : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
               </span>
               <span className="v2-week-l">{KIND_SHORT[kind]}</span>
             </button>
