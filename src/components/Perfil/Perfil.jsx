@@ -37,6 +37,7 @@ import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingP
 import { CarolTalkButton } from '../shared/CarolActions';
 import { FieldInput, FieldSelect } from '../shared/registration/Field';
 import { useDesignV2 } from '../../utils/designV2';
+import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 
@@ -528,6 +529,7 @@ export default function Perfil() {
     // antes de sair para não voltar a travar o mesmo pedido.
     setNavGuard(null);
     if (kind === 'signout') {
+      if (isDemoSession(session)) { window.location.assign(exitDemoHref()); return; }
       try {
         // Antes do signOut, com o JWT ainda válido (lib/push.js).
         await forgetPushSubscriptionOnThisDevice();
@@ -592,6 +594,8 @@ export default function Perfil() {
       return;
     }
     if (signingOutRef.current) return;
+    // Na demo não há sessão para terminar: sai-se dela (sem o ?demo, o arranque volta ao login).
+    if (isDemoSession(session)) { window.location.assign(exitDemoHref()); return; }
     signingOutRef.current = true;
     setSigningOut(true);
     try {
@@ -933,12 +937,14 @@ export default function Perfil() {
           {v2 && <AspetoSection className={CARD} />}
           
           <div className={CARD}>
-            <p className="text-[11px] text-[var(--text-3)] mb-3">Sessão iniciada como <b className="text-[var(--text-3)]">{session?.user?.email}</b></p>
+            {isDemoSession(session)
+              ? <p className="text-[11px] text-[var(--text-3)] mb-3" data-testid="perfil-demo-note">Modo demo, com dados fictícios.</p>
+              : <p className="text-[11px] text-[var(--text-3)] mb-3">Sessão iniciada como <b className="text-[var(--text-3)]">{session?.user?.email}</b></p>}
             {/* No v2 (3.ª crítica, P2): uma ação secundária, neutra; o vermelho é do que apaga. */}
             <button onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} data-testid="perfil-sign-out" className={v2
               ? 'v2-btn is-quiet is-sm is-ic mt-0'
               : 'w-full min-h-[44px] border border-[var(--tint-danger-bd)] text-[var(--danger)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 hover:bg-[var(--tint-danger-bg)] transition disabled:opacity-60'}>
-              <LogOut size={14} /> {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
+              <LogOut size={14} /> {isDemoSession(session) ? 'Sair da demo' : signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
             </button>
           </div>
 

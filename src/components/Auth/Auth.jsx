@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import BrandMark from '../shared/BrandMark';
 import { FieldInput } from '../shared/registration/Field';
 import { authErrorText } from '../../utils/authNetwork';
+import { demoHref, DEMO_VARIANTS } from '../../utils/demoLinks';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -154,7 +155,27 @@ export default function Auth() {
         >
           {signin ? 'Ainda não tens conta? Criar conta' : 'Já tens conta? Entrar'}
         </button>
+
+        {/* O modo demo sem credenciais (pedido do Rui, 2026-12-08): só em dev. No build de produção
+            import.meta.env.DEV é false e o bloco nem chega ao código servido. */}
+        {import.meta.env.DEV && <DemoEntry />}
       </div>
     </div>
+  );
+}
+
+function DemoEntry() {
+  return (
+    <section className="v2-arr-dev" aria-label="Modo demo" data-testid="auth-demo">
+      <p className="v2-arr-dev-note">Só em desenvolvimento: a app com dados fictícios, sem conta.</p>
+      <button type="button" className="v2-btn is-quiet" data-testid="auth-demo-enter" onClick={() => window.location.assign(demoHref())}>
+        Entrar em modo demo
+      </button>
+      <div className="v2-arr-dev-variants">
+        {DEMO_VARIANTS.map((v) => (
+          <a key={v.key} className="v2-arr-link is-ghost" href={demoHref(v.key)} data-testid={`auth-demo-${v.key}`}>{v.label}</a>
+        ))}
+      </div>
+    </section>
   );
 }

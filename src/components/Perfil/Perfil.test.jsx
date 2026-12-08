@@ -102,6 +102,26 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     await waitFor(() => expect(mocks.order).toEqual(['forget', 'signOut']));
   });
 
+  /* O modo demo (2026-12-08): não há sessão para terminar; «Sair da demo» tira o ?demo e volta ao
+     login, sem chamar o signOut. */
+  it('na demo: «Sair da demo», sem o email, e sai pelo endereço sem o ?demo', async () => {
+    mocks.order.length = 0;
+    const assign = vi.fn();
+    const antes = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...antes, pathname: '/', search: '?demo=true&provas=1&tab=perfil', assign } });
+    try {
+      useAppStore.setState({ session: { user: { id: 'demo-user', email: 'atleta@ironcoach.app' } } });
+      render(<Perfil />);
+      expect(screen.getByTestId('perfil-demo-note')).toHaveTextContent('Modo demo, com dados fictícios.');
+      expect(screen.queryByText('atleta@ironcoach.app')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /Sair da demo/ }));
+      expect(assign).toHaveBeenCalledWith('/?tab=perfil');
+      expect(mocks.order).toEqual([]);
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: antes });
+    }
+  });
+
   it('mantém as alterações por gravar quando o perfil é recarregado do servidor', () => {
     render(<Perfil />);
     abrirMetas();
