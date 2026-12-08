@@ -594,7 +594,8 @@ export default function Perfil() {
       return;
     }
     if (signingOutRef.current) return;
-    // Na demo não há sessão para terminar: sai-se dela (sem o ?demo, o arranque volta ao login).
+    // Na demo não há sessão para terminar: sai-se dela para o caminho sem query (o arranque sem
+    // ?demo volta ao login, e nada do endereço da demo passa para a sessão real).
     if (isDemoSession(session)) { window.location.assign(exitDemoHref()); return; }
     signingOutRef.current = true;
     setSigningOut(true);
