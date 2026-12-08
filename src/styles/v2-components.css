@@ -207,9 +207,10 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-balance { margin-top: 4px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
 .v2-balance > i { background: var(--v2-carol); border-radius: 2px; }
 .v2-balance .v2-who { color: var(--v2-carol); font-weight: 600; }
-.v2-balance > div > p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink); }
 .v2-balance-text { display: grid; gap: 10px; }
-.v2-balance-text p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink); }
+/* Só o texto da Carol (os parágrafos e o «a escrever»). A linha dos números por baixo é a nota
+   (.v2-res-note, 12,5 px ink2); um seletor «> div > p» apanhava-a também (aviso do hook, 2026-12-08). */
+.v2-balance-text p, .v2-balance-loading { margin: 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink); }
 .v2-balance-acts { display: grid; gap: 8px; margin-top: 4px; }
 .v2-balance .v2-res-note { padding-top: 10px; border-top: 1px solid var(--v2-rule); }
 /* As ações das mensagens da Carol (a prova, a inscrição): botões do v2, a âmbar (são da prova). O

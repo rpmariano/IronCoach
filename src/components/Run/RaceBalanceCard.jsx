@@ -106,7 +106,7 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
         <i aria-hidden="true" />
         <div className="min-w-0">
           {loading && (
-            <p data-testid="race-balance-loading" role="status" aria-label="A Carol está a escrever o balanço">
+            <p data-testid="race-balance-loading" className="v2-balance-loading" role="status" aria-label="A Carol está a escrever o balanço">
               <span className="v2-who">Carol.</span> A escrever o balanço…
             </p>
           )}
