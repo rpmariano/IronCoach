@@ -46,7 +46,7 @@ export default function RaceInfoPanel({ ev }) {
       }
       if (data?.race_event) {
         setRaceEvents(raceEvents.map((r) => (r.id === ev.id ? data.race_event : r)));
-        showToast('Informação da prova atualizada.', 'success');
+        showToast('Informação da prova atualizada.', 'success', { haptic: 'success' });
       } else if (data?.message) {
         showToast(data.message, 'error');
       }

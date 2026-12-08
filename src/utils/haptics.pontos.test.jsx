@@ -27,10 +27,18 @@ function Disparo({ message, type }) {
 }
 
 describe('vibração nos pontos de chamada', () => {
-  it('o toast vibra pelo tipo: sucesso a «success», erro a «warn», a Carol não vibra', () => {
-    const { unmount } = render(<ToastProvider><Disparo message="Guardado." /></ToastProvider>);
+  it('o toast só vibra a «success» quando é um guardado (haptic explícito); o tipo por omissão não vibra', () => {
+    const a = render(<ToastProvider><Disparo message="Apagado." /></ToastProvider>);
+    a.unmount();
+    const b = render(<ToastProvider><Disparo message="Feito." type="success" /></ToastProvider>);
+    b.unmount();
+    expect(vibrate).not.toHaveBeenCalled();
+    const c = render(<ToastProvider><Disparo message="Guardado." type={{ haptic: 'success' }} /></ToastProvider>);
     expect(vibrate).toHaveBeenLastCalledWith(HAPTIC_PATTERNS.success);
-    unmount();
+    c.unmount();
+  });
+
+  it('o toast de erro vibra a «warn»; o da Carol não vibra', () => {
     const b = render(<ToastProvider><Disparo message="Não consegui." type="error" /></ToastProvider>);
     expect(vibrate).toHaveBeenLastCalledWith(HAPTIC_PATTERNS.warn);
     b.unmount();
@@ -69,7 +77,7 @@ describe('vibração nos pontos de chamada', () => {
 
   it('com a «Vibração» desligada, nenhum ponto vibra', () => {
     localStorage.setItem(HAPTICS_KEY, 'off');
-    render(<ToastProvider><Disparo message="Guardado." /></ToastProvider>);
+    render(<ToastProvider><Disparo message="Guardado." type={{ haptic: 'success' }} /></ToastProvider>);
     render(<ConfirmDeleteModal isOpen onClose={() => {}} onConfirm={() => {}} title="Apagar?" message="." />);
     expect(vibrate).not.toHaveBeenCalled();
   });

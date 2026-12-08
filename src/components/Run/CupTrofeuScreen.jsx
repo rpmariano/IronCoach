@@ -284,7 +284,7 @@ function GerirInscricaoSheet({ view, onClose, onLeft }) {
     });
     setAGravar(false);
     if (!res.ok) { setErro(res.error?.message || 'Não foi possível gravar.'); return; }
-    showToast('Inscrição atualizada.', 'success');
+    showToast('Inscrição atualizada.', 'success', { haptic: 'success' });
     onClose();
   };
 

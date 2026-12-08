@@ -288,7 +288,7 @@ export default function Calendar() {
     try {
       const { error } = await supabase.from('race_events').update({ status: newStatus }).eq('id', ev.id);
       if (error) throw error;
-      showToast('Estado da prova atualizado');
+      showToast('Estado da prova atualizado', { haptic: 'success' });
     } catch (err) {
       console.error(err);
       setRaceEvents(raceEvents);

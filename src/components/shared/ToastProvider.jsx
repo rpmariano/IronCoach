@@ -48,7 +48,8 @@ export const ToastProvider = ({ children }) => {
 
   /* showToast(mensagem, tipo?, { action: { label, onClick } }?). O tipo
      ('success' por omissão) pode ser omitido quando só há opções:
-     showToast(msg, { type: 'coach', action }). 'coach' é o tom da Carol. */
+     showToast(msg, { type: 'coach', action }). 'coach' é o tom da Carol. `haptic`
+     ('success', …) faz vibrar: só nos guardados reais. */
   const showToast = useCallback((message, typeOrOptions = 'success', maybeOptions) => {
     const options = typeof typeOrOptions === 'object' && typeOrOptions !== null ? typeOrOptions : (maybeOptions || {});
     const type = typeof typeOrOptions === 'string' ? typeOrOptions : (options.type || 'success');
@@ -57,8 +58,11 @@ export const ToastProvider = ({ children }) => {
       : null;
     const id = crypto.randomUUID();
     setToasts((prev) => [...prev, { id, message, type, action }]);
-    // A vibração pelo tipo (r32): guardado vibra a sucesso, um erro avisa. Os outros tons não vibram.
-    if (type === 'success') haptic('success');
+    /* A vibração (r32; aviso do hook, 2026-12-08): o tipo 'success' é o tom por omissão de quase
+       todos os toasts (depois de apagar, avisos só informativos), por isso não vibra sozinho. Só
+       vibra quem pede: showToast(msg, { haptic: 'success' }) nos guardados reais. Um erro avisa
+       sempre ('warn'). */
+    if (options.haptic) haptic(options.haptic);
     else if (type === 'error') haptic('warn');
     const ms = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
     timers.current.set(id, setTimeout(() => dismiss(id), ms));

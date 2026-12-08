@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import Layout from './Layout';
@@ -99,3 +99,37 @@ describe('Layout — scroll up ao mudar de tela (menos o chat)', () => {
   });
 });
 
+/* A vibração da barra de baixo (aviso do hook, 2026-12-08): só quando o separador muda de facto. */
+describe('Layout — a barra de baixo vibra só quando muda', () => {
+  let vibrate;
+  beforeEach(() => {
+    localStorage.removeItem('ironcoach.haptics');
+    vibrate = vi.fn();
+    window.navigator.vibrate = vibrate;
+    useAppStore.setState({ activeTab: 'home', openCreationMode: null, navGuard: null });
+  });
+  afterEach(() => { delete window.navigator.vibrate; useAppStore.setState({ navGuard: null }); });
+
+  it('outro separador: muda e vibra a «select»', () => {
+    render(<Layout><div /></Layout>);
+    fireEvent.click(screen.getByRole('button', { name: 'Carol' }));
+    expect(useAppStore.getState().activeTab).toBe('coach');
+    expect(vibrate).toHaveBeenCalledWith(10);
+  });
+
+  it('a guarda recusa (alterações por guardar): fica, e não vibra', () => {
+    const guard = vi.fn(() => false);
+    useAppStore.setState({ navGuard: guard });
+    render(<Layout><div /></Layout>);
+    fireEvent.click(screen.getByRole('button', { name: 'Carol' }));
+    expect(guard).toHaveBeenCalled();
+    expect(useAppStore.getState().activeTab).toBe('home');
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('o separador onde já se está: não vibra', () => {
+    render(<Layout><div /></Layout>);
+    fireEvent.click(screen.getByRole('button', { name: 'Início' }));
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+});
