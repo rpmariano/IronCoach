@@ -405,6 +405,25 @@ html.design-v2 .v2-modal:focus, html.design-v2 .v2-modal:focus-visible { outline
 html.design-v2 [data-testid="coach-insight-button"] { overflow: visible !important; }
 html.design-v2 [data-testid="coach-insight-button"]::before { content: ""; position: absolute; top: 0; bottom: 0; left: -12px; width: 12px; }
 
+/* O 🐞 e a aba da Carol não tapam a leitura (5.ª crítica, P2): ao deslizar para baixo saem para a sua
+   margem e voltam ao deslizar para cima, no topo do ecrã ou com o foco do teclado (useFloatsTucked.js
+   põe o atributo no <html>). Fora do ecrã não se tocam por engano: sem eventos enquanto recolhidos. */
+html.design-v2 [data-testid="coach-insight-button"],
+html.design-v2 [data-testid="report-issue-button"]:not(.is-dragging) { transition: transform 200ms var(--ease-out, ease-out); }
+html.design-v2[data-floats-tucked] [data-testid="coach-insight-button"]:not(:focus-visible) {
+  transform: translateX(calc(100% + 16px)) !important; pointer-events: none;
+}
+html.design-v2[data-floats-tucked] [data-testid="report-issue-button"][data-side="left"]:not(:focus-visible):not(.is-dragging) {
+  transform: translateX(calc(-100% - 16px)); pointer-events: none;
+}
+html.design-v2[data-floats-tucked] [data-testid="report-issue-button"][data-side="right"]:not(:focus-visible):not(.is-dragging) {
+  transform: translateX(calc(100% + 16px)); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.design-v2 [data-testid="coach-insight-button"],
+  html.design-v2 [data-testid="report-issue-button"] { transition: none; }
+}
+
 
 /* ── Os temas (2026-12-06, decisão do Rui) ───────────────────────────────────────────────────────
    A «Ardósia» é o padrão (os valores do html.design-v2, lá em cima). O atributo data-ui-theme no

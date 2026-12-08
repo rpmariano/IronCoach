@@ -281,6 +281,8 @@ export default function ReportIssueButton() {
         aria-label="Reportar um problema"
         title="Reportar um problema (arrasta para mudar de sítio)"
         data-testid="report-issue-button"
+        // O lado diz ao CSS para onde se recolhe ao deslizar (useFloatsTucked, v2.css).
+        data-side={pos.side}
         // touch-action none: arrastar o botão não faz scroll ao ecrã.
         // Sem transição durante o arrasto, senão o botão ficava atrás do dedo.
         className={`v2-rep-fab hide-when-keyboard tap-44 fixed z-30${dragXY ? ' is-dragging' : ''}`}
