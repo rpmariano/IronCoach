@@ -103,7 +103,7 @@ export default function AssistantAccessCard() {
 
   return (
     <div className={v2 ? 'v2-perfil-sec' : 'module-card-contrast'} data-testid="perfil-assistente" role="group" aria-labelledby={titleId}>
-      {v2 ? <h3 id={titleId} className="v2-perfil-h">Assistente executiva</h3> : (
+      {v2 ? <h3 id={titleId} className="v2-sec-h">Assistente executiva</h3> : (
       <div className="flex items-center gap-2 mb-3">
         <UserCheck size={16} className="text-[var(--mod-coach-to)]" aria-hidden="true" />
         <h3 id={titleId} className="text-sm font-semibold">Assistente executiva</h3>

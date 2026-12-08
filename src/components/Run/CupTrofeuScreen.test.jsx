@@ -949,7 +949,9 @@ describe('CupTrofeuScreen', () => {
       origem.focus();
       const { unmount } = montar(makeView({ seasonGoal: 'participar' }));
       const titulo = screen.getByTestId('cup-trofeu-titulo');
-      expect(titulo.tagName).toBe('H1');
+      // Lote 6: a moldura comum; h2 porque o ecrã abre por cima das Provas (que têm o h1).
+      expect(titulo.tagName).toBe('H2');
+      expect(titulo).toHaveClass('v2-title');
       expect(document.activeElement).toBe(titulo);
       unmount();
       expect(document.activeElement).toBe(origem);

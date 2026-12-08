@@ -40,7 +40,7 @@ import '../../../styles/v2-admin.css';
 
 const inputCls = 'v2-adm-input';
 const cardCls = 'v2-adm-sec';
-const titleCls = 'v2-adm-h';
+const titleCls = 'v2-sec-h';
 const noteCls = 'v2-adm-small';
 // Sem valor para mostrar: texto, nunca um travessão (regra do v2).
 const SEM = 'sem valor';

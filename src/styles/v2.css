@@ -198,7 +198,6 @@ html.design-v2 [data-testid="bottom-nav"] > button[aria-expanded] {
 .v2-seg button:not(.is-on):hover { color: var(--v2-ink); }
 .v2-seg button.is-on { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
 .v2-seg button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
-html.design-v2 [data-testid="race-hub-screen"] h2.v2-hub-h { font: 600 15px var(--v2-font); color: var(--v2-ink2); letter-spacing: 0; }
 
 /* O menu do «+» no v2 (Layout, FabSheetV2): aqui e não nas peças, porque o Layout está sempre
    montado. As classes só existem com o v2 ligado. */
@@ -293,11 +292,18 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]):
   --scroll-pad-bottom-actionbar: calc(var(--actionbar-bottom) + var(--v2-bar-lift) + 80px + 48px + 16px);
 }
 
-/* O título com voltar dos ecrãs abertos pelo cabeçalho (Calendário, Perfil). */
-.v2-screen-title { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
-.v2-screen-title .v2-title { margin: 0; }
-.v2-screen-back { all: unset; box-sizing: border-box; cursor: pointer; width: 44px; height: 44px; margin-left: -12px; display: grid; place-items: center; border-radius: 6px; color: var(--v2-ink2); }
+/* A moldura de ecrã (ScreenTitleV2, lote 6): o voltar opcional, o título de 30 px e o subtítulo
+   opcional; 12 por baixo, como entre blocos. O voltar centra-se na linha do título (44 − 30 = 14). */
+.v2-screen-title { display: flex; align-items: flex-start; gap: 2px; margin: 0 0 12px; }
+.v2-screen-title-txt { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.v2-screen-title .v2-title { margin: 0; overflow-wrap: anywhere; }
+.v2-screen-back { all: unset; box-sizing: border-box; cursor: pointer; flex-shrink: 0; width: 44px; height: 44px; margin: -7px 0 -7px -12px; display: grid; place-items: center; border-radius: 6px; color: var(--v2-ink2); }
 .v2-screen-back:hover { color: var(--v2-ink); }
+.v2-screen-back:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
+/* O título que recebe o foco ao abrir (o Troféu): o anel do v2. */
+.v2-screen-title .v2-title:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
+/* Num corpo em coluna com gap de 12 (PfsScreenV2, o Troféu), o gap já faz o espaço de baixo. */
+.v2-pfs-body > .v2-screen-title, [data-testid="race-hub-screen"] .v2-screen-title { margin-bottom: 0; }
 
 /* ── A corrida tem cor própria (P2 da 2.ª crítica, decisão do Rui, 2026-11-26) ──────────────────
    O --run (#2ee0ff) era quase o --coach (#22d3ee): o ciano deixava de ser só da Carol. No v2 a

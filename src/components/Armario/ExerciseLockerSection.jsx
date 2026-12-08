@@ -29,7 +29,7 @@ export default function ExerciseLockerSection() {
 
   return (
     <section className="v2-pfs-sec" data-testid="exercise-locker-section" aria-labelledby="armario-exercicios-t">
-      <h3 id="armario-exercicios-t" className="v2-pfs-h">Exercícios</h3>
+      <h3 id="armario-exercicios-t" className="v2-sec-h">Exercícios</h3>
       <p className="v2-pfs-p">
         O que já fizeste, com a última carga e a afinação da máquina. Enche-se sozinho a cada treino.
       </p>

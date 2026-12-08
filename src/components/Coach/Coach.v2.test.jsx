@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout, supabase } from '../../lib/supabase';
@@ -66,6 +66,16 @@ describe('Coach — Design v2', () => {
     act(() => setDesignV2(false));
     window.matchMedia = originalMatchMedia;
     window.localStorage.clear();
+  });
+
+  it('lote 6 (r32 §2): o cabeçalho é a moldura comum, o h1 «Carol» de 30 px, sem o avatar nem a legenda de 11 px', () => {
+    renderCoach();
+    const titulo = screen.getByTestId('coach-title');
+    expect(within(titulo).getByRole('heading', { level: 1, name: 'Carol' })).toHaveClass('v2-title');
+    expect(within(titulo).getByText('A tua treinadora')).toHaveClass('v2-sub');
+    expect(titulo.querySelector('[data-mood]')).toBeNull();
+    expect(screen.queryByText('a tua treinadora')).toBeNull();
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
   });
 
   it('sem a cara em cada bolha; o nome dela uma vez por grupo seguido', () => {

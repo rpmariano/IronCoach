@@ -149,7 +149,13 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-sp.is-up .v2-pace { color: var(--v2-ink); }
 .v2-sp.is-stop { grid-template-columns: 60px 1fr; }
 
+/* Os dois títulos de secção (lote 6, r32 §2): o .v2-label fora dos painéis (13,5/600, tinta 2) e
+   o .v2-sec-h dentro deles (15/600, tinta). Os antigos -perfil-h, -pfs-h, -adm-h e -dsp-h passaram
+   a este; cada sítio só acrescenta o espaço à volta. */
 .v2-label { margin: 16px 4px 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-sec-h { margin: 0; display: flex; align-items: center; gap: 6px; font: 600 15px/1.3 var(--v2-font); color: var(--v2-ink); }
+.v2-sec-h svg { flex-shrink: 0; }
+.v2-sec-h.is-big { font: 700 20px/1.15 var(--v2-font-num); }
 .v2-more { margin-top: 12px; }
 
 /* A entrada: a mesma das séries dos gráficos (--dur-bars, --ease-out), em cascata curta. */

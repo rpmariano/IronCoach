@@ -461,7 +461,7 @@ export default function Admin() {
           <section className="v2-adm-sec">
             <div className="v2-adm-head">
               <div>
-                <h2 className="v2-adm-h">Estado do sistema</h2>
+                <h2 className="v2-sec-h">Estado do sistema</h2>
                 <span className="v2-adm-tag is-ok">
                   Operacional
                 </span>
@@ -929,7 +929,7 @@ export default function Admin() {
             </div>
 
             <section className="v2-adm-sec">
-              <h2 className="v2-adm-h"><BarChart3 size={16} aria-hidden="true" /> Atividade por dia</h2>
+              <h2 className="v2-sec-h"><BarChart3 size={16} aria-hidden="true" /> Atividade por dia</h2>
               <p className="v2-adm-p">Ainda sem gráfico por dia. Por agora, vê os totais acima.</p>
             </section>
           </div>

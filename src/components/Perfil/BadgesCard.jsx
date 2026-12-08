@@ -166,7 +166,7 @@ export default function BadgesCard() {
       <Card {...cardProps}>
         {v2 ? (
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="v2-perfil-h" style={{ marginBottom: 0 }}>Badges de treino</h3>
+            <h3 className="v2-sec-h" style={{ marginBottom: 0 }}>Badges de treino</h3>
             <span className="v2-perfil-count v2-num" data-testid="badges-contador">{ganhos.length} de {lista.length}</span>
           </div>
         ) : (

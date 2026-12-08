@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import '../../styles/v2-components.css';
 import { ChevronRight } from 'lucide-react';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { groupRaces, countdownLabel } from '../../utils/raceList';
@@ -100,7 +101,7 @@ export default function RacesV2() {
 
   return (
     <div className="v2-screen v2-enter pb-2" data-testid="races-v2">
-      <h1 className="v2-title">Provas</h1>
+      <ScreenTitleV2 title="Provas" testId="races-title" />
 
       {!total && !listing && <p className="v2-sub" data-testid="races-v2-empty">Ainda sem provas marcadas.</p>}
 

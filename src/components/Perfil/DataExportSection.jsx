@@ -29,7 +29,7 @@ export default function DataExportSection({ className = 'v2-perfil-sec' }) {
 
   return (
     <section className={className} aria-labelledby="perfil-os-teus-dados-t" data-testid="data-export">
-      <h2 id="perfil-os-teus-dados-t" className="v2-pfs-h">Os teus dados</h2>
+      <h2 id="perfil-os-teus-dados-t" className="v2-sec-h">Os teus dados</h2>
       <p className="v2-pfs-p">Um ficheiro com os teus registos, provas e a conversa com a Carol. As fotos vêm como ligações válidas durante 7 dias.</p>
       <button
         type="button"

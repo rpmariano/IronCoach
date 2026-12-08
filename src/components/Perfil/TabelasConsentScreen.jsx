@@ -107,7 +107,7 @@ export default function TabelasConsentScreen({ onClose }) {
   return (
     <PfsScreenV2 title="Entrar nas tabelas" onBack={onClose} testId="tabelas-consent-screen">
       <section className="v2-pfs-sec">
-        <h3 className="v2-pfs-h is-big">Comparar-te com atletas como tu</h3>
+        <h3 className="v2-sec-h is-big">Comparar-te com atletas como tu</h3>
         <p className="v2-pfs-p">
           São duas escolhas, separadas. A primeira põe-te a contar para a média do teu escalão (idade e género)
           na tua modalidade, estrada ou trail, sem o teu nome, e é assim que ficas a saber onde estás. A segunda põe o teu nome abreviado na
@@ -117,19 +117,19 @@ export default function TabelasConsentScreen({ onClose }) {
       </section>
 
       <section className="v2-pfs-sec" aria-labelledby="tabelas-ver-se-t">
-        <h3 id="tabelas-ver-se-t" className="v2-pfs-h">O que passa a ver-se</h3>
+        <h3 id="tabelas-ver-se-t" className="v2-sec-h">O que passa a ver-se</h3>
         <p className="v2-pfs-small">Só se escolheres aparecer na tabela, e só isto:</p>
         <Lista items={PASSA_A_VER_SE} testId="tabelas-passa-a-ver-se" />
       </section>
 
       <section className="v2-pfs-sec" aria-labelledby="tabelas-nunca-t">
-        <h3 id="tabelas-nunca-t" className="v2-pfs-h">O que nunca sai</h3>
+        <h3 id="tabelas-nunca-t" className="v2-sec-h">O que nunca sai</h3>
         <p className="v2-pfs-small">Escolhas o que escolheres, nada disto chega a ninguém:</p>
         <Lista items={NUNCA_SAI} testId="tabelas-nunca-sai" />
       </section>
 
       <section className="v2-pfs-sec" aria-labelledby="tabelas-decisoes-t" data-testid="tabelas-decisoes">
-        <h3 id="tabelas-decisoes-t" className="v2-pfs-h" style={{ marginBottom: 8 }}>As tuas decisões</h3>
+        <h3 id="tabelas-decisoes-t" className="v2-sec-h" style={{ marginBottom: 8 }}>As tuas decisões</h3>
         <Interruptor
           id="consent-stats-pool"
           testId="tabelas-switch-stats-pool"
@@ -153,7 +153,7 @@ export default function TabelasConsentScreen({ onClose }) {
 
       {naMedia && nasTabelas && (
         <section className="v2-pfs-aviso" role="status">
-          <h3 className="v2-pfs-h"><AlertTriangle size={16} aria-hidden="true" />Se saíres da média</h3>
+          <h3 className="v2-sec-h"><AlertTriangle size={16} aria-hidden="true" />Se saíres da média</h3>
           <p className="v2-pfs-p is-ink">
             Se deixares de contar para a média, sais também da tabela: sem média não há números para mostrar.
           </p>
@@ -161,7 +161,7 @@ export default function TabelasConsentScreen({ onClose }) {
       )}
 
       <section className="v2-pfs-sec" aria-labelledby="tabelas-direitos-t">
-        <h3 id="tabelas-direitos-t" className="v2-pfs-h">Os teus direitos</h3>
+        <h3 id="tabelas-direitos-t" className="v2-sec-h">Os teus direitos</h3>
         <p className="v2-pfs-p">
           É voluntário, não muda nada no resto da app e podes desligar a qualquer momento. O teu nome sai da tabela na
           hora. Da média sais na atualização seguinte (de 14 em 14 dias): a média já publicada não se refaz, porque

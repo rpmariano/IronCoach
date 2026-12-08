@@ -86,6 +86,15 @@ describe('Evolução — Design v2', () => {
     expect(screen.getAllByTestId('period-header').length).toBeGreaterThan(0);
   });
 
+  it('lote 6 (r32 §2): a Evolução tem o h1, na moldura comum (antes era um h2)', async () => {
+    render(<Host />);
+    await screen.findByTestId('evolucao-v2');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Evolução' });
+    expect(h1).toHaveClass('v2-title');
+    expect(h1.closest('.v2-screen-title')).not.toBeNull();
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+  });
+
   it('uma só fila de separadores: Geral, Corrida, Ginásio, Nutrição, Corpo; sem a barra de pílulas por cima', async () => {
     render(<Host />);
     await screen.findByTestId('evolucao-v2');

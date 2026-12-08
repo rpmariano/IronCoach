@@ -155,7 +155,7 @@ function TeamFormCard({ form, setForm, onSave, onCancel, saving, error, title, f
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const body = (
     <>
-      <h3 className="v2-adm-h">{title}</h3>
+      <h3 className="v2-sec-h">{title}</h3>
       <div className="v2-adm-grid2">
         <input aria-label="Nome do clube" className="v2-adm-input" value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="Nome" />
         <input aria-label="Nome curto do clube" className="v2-adm-input" value={form.short_name} onChange={(e) => setField('short_name', e.target.value)} placeholder="Nome curto" />

@@ -49,7 +49,7 @@ export default function AccountDeletionSection({ className = 'v2-perfil-sec' }) 
 
   return (
     <section className={className} aria-labelledby="perfil-apagar-conta-t" data-testid="account-deletion">
-      <h2 id="perfil-apagar-conta-t" className="v2-pfs-h">Apagar a conta</h2>
+      <h2 id="perfil-apagar-conta-t" className="v2-sec-h">Apagar a conta</h2>
       {pendingDay ? (
         <div data-testid="account-deletion-pending">
           <p className="v2-pfs-p is-ink">A tua conta vai ser apagada a {deletionDayLabel(pendingDay)}. Até lá, podes cancelar.</p>

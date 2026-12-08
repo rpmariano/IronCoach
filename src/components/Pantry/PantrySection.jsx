@@ -59,7 +59,7 @@ export default function PantrySection() {
 
   return (
     <section className="v2-pfs-sec" data-testid="pantry-section" aria-labelledby="despensa-t">
-      <h3 id="despensa-t" className="v2-pfs-h">Despensa</h3>
+      <h3 id="despensa-t" className="v2-sec-h">Despensa</h3>
       <p className="v2-pfs-p">
         O que a Carol já conhece do que comes e de como cozinhas. Não volta a analisar nem a perguntar.
       </p>
@@ -199,7 +199,7 @@ export default function PantrySection() {
                 .filter(([, list]) => list.length > 0)
                 .map(([title, list]) => (
                   <div key={title}>
-                    {rules.some(isQuantityRule) && <h4 className="v2-dsp-h">{title}</h4>}
+                    {rules.some(isQuantityRule) && <h4 className="v2-sec-h">{title}</h4>}
                     <ul className="v2-dsp-list" aria-label={title}>
                       {list.map((r) => (
                         <li key={r.id} className={`v2-dsp-rule${r.status === 'varia' ? ' is-varia' : ''}`}>

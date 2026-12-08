@@ -227,7 +227,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   return (
     <section className="v2-pfs-sec" aria-labelledby="armario-sapatilhas-t">
       <div className="v2-pfs-head">
-        <h3 id="armario-sapatilhas-t" className="v2-pfs-h">Armário de sapatilhas</h3>
+        <h3 id="armario-sapatilhas-t" className="v2-sec-h">Armário de sapatilhas</h3>
         <button type="button" aria-label="Adicionar sapatilhas" onClick={openNew} className="v2-pfs-add">
           <Plus size={20} aria-hidden="true" />
         </button>

@@ -85,7 +85,7 @@ describe('Perfil — Design v2', () => {
     ligarV2();
     const { container } = render(<Perfil />);
     expect(algumaTem(container, '.module-card-contrast')).toBe(false);
-    const titulos = [...container.querySelectorAll('h3.v2-perfil-h')].map((h) => h.textContent);
+    const titulos = [...container.querySelectorAll('h3.v2-sec-h')].map((h) => h.textContent);
     expect(titulos).toEqual(expect.arrayContaining([
       'Pessoal', 'As tuas metas', 'Objetivos corporais', 'Nutrição e água', 'Notificações',
       'Restrições alimentares', 'Memória da Carol', 'Badges de treino',

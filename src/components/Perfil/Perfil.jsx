@@ -172,6 +172,8 @@ export default function Perfil() {
   const LBL = v2 ? undefined : 'text-[11px] text-[var(--text-3)] block mb-1';
   const LBL_ROW = v2 ? 'is-row' : 'text-[11px] text-[var(--text-3)] flex items-center gap-1.5 mb-1';
   const HINT = v2 ? 'v2-pfs-field-h' : 'text-[11px] text-[var(--text-3)] mt-1';
+  // A escala única (lote 6, r32 §2): 12 entre blocos no v2; a v1 fica com os 16 de sempre.
+  const GAP = v2 ? 'space-y-3' : 'space-y-4';
   // Interruptores (v1 lite): o tutorial e a água podem estar desligados.
   const tutorialOn = useFeature('tutorial');
   const waterOn = useFeature('water');
@@ -667,7 +669,7 @@ export default function Perfil() {
     // --focus-ring: anel de teclado na cor do contexto (handoff, "Fidelity").
     // O Perfil é dourado como a prova — a mesma cor do indicador dos
     // separadores e do "Guardar alterações".
-    <div data-screen="perfil" className="data-form space-y-4 fade-in" style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div data-screen="perfil" className={`data-form ${GAP} fade-in`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
       {v2 ? (
@@ -677,7 +679,6 @@ export default function Perfil() {
           activeIndex={tabIndex}
           onChange={(i, item) => requestTabChange(item.key)}
           label="Secções do Perfil"
-          className="mb-4"
         />
       ) : (
         <SubNav
@@ -699,10 +700,10 @@ export default function Perfil() {
         onTouchMove={handleTouchMove}
         className="tab-swipe-carousel"
       >
-      <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className="tab-swipe-page space-y-4">
+      <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Pessoal</h2>
           <div className={CARD}>
-            {v2 ? <h3 className="v2-perfil-h">Pessoal</h3> : (
+            {v2 ? <h3 className="v2-sec-h">Pessoal</h3> : (
             <div className="flex items-center gap-2 mb-4">
               <User size={16} className="text-[var(--gym)]" />
               <h3 className="text-sm font-semibold">Pessoal</h3>
@@ -946,14 +947,14 @@ export default function Perfil() {
           <AccountDeletionSection className={CARD} />
       </div>
 
-      <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className="tab-swipe-page space-y-4">
+      <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Metas</h2>
           {/* Bug #41 (2026-09-22): Metas é só o que o atleta quer atingir — a
               altura e o peso atual são medições e passaram para o Pessoal.
               Este cartão diz-o e leva à Carol, com quem os objetivos se
               afinam (update_goals, aceitar/recusar na persiana). */}
           <div className={CARD} data-testid="perfil-metas-intro">
-            {v2 ? <h3 className="v2-perfil-h">As tuas metas</h3> : (
+            {v2 ? <h3 className="v2-sec-h">As tuas metas</h3> : (
             <div className="flex items-center gap-2 mb-2">
               <Target size={16} style={{ color: 'var(--coach)' }} />
               <h3 className="text-sm font-semibold">As tuas metas</h3>
@@ -972,7 +973,7 @@ export default function Perfil() {
           </div>
 
           <div className={CARD}>
-            {v2 ? <h3 className="v2-perfil-h">Objetivos corporais</h3> : (
+            {v2 ? <h3 className="v2-sec-h">Objetivos corporais</h3> : (
             <div className="flex items-center gap-2 mb-3">
               <Target size={16} className="text-[var(--gym)]" />
               <h3 className="text-sm font-semibold">Objetivos corporais</h3>
@@ -1027,7 +1028,7 @@ export default function Perfil() {
           </div>
 
           <div className={CARD}>
-            {v2 ? <h3 className="v2-perfil-h">Nutrição e água</h3> : (
+            {v2 ? <h3 className="v2-sec-h">Nutrição e água</h3> : (
             <div className="flex items-center gap-2 mb-4">
               <Target size={16} className="text-[var(--gym)]" />
               <h3 className="text-sm font-semibold">Nutrição &amp; Água</h3>
@@ -1110,7 +1111,7 @@ export default function Perfil() {
           Igual ao Equipamento, não escreve no rascunho partilhado: o cartão
           lê tudo direto do store e abre as suas próprias persianas. */}
       {badgesOn && (
-      <div ref={(el) => { pageRefs.current[pageIdx('vitrina')] = el; setPageRef(pageIdx('vitrina'))(el); }} className="tab-swipe-page space-y-4">
+      <div ref={(el) => { pageRefs.current[pageIdx('vitrina')] = el; setPageRef(pageIdx('vitrina'))(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Vitrina</h2>
           <BadgesCard />
 
@@ -1172,12 +1173,12 @@ export default function Perfil() {
           rascunho partilhado: cada secção (Treino, Alimentação, Equipamento)
           faz o seu próprio CRUD e grava logo. "Guardar alterações" lá em baixo
           continua a ser só dos campos do perfil. */}
-      <div ref={(el) => { pageRefs.current[pageIdx('equipamento')] = el; setPageRef(pageIdx('equipamento'))(el); }} className="tab-swipe-page space-y-4">
+      <div ref={(el) => { pageRefs.current[pageIdx('equipamento')] = el; setPageRef(pageIdx('equipamento'))(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Armário</h2>
           <Armario />
       </div>
 
-      <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className="tab-swipe-page space-y-4">
+      <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Carol</h2>
           {/* "Objetivos com o Coach" (botão "Pedir ao Coach para definir
               objetivos") foi removido — nunca chegou a chamar a Edge Function
@@ -1282,7 +1283,7 @@ export default function Perfil() {
               objetivos. A meta de água continua em Metas; o lembrete dela
               é uma notificação e mudou-se para aqui. */}
           <div className={CARD} data-testid="perfil-notificacoes">
-            {v2 ? <h3 className="v2-perfil-h">Notificações</h3> : (
+            {v2 ? <h3 className="v2-sec-h">Notificações</h3> : (
             <div className="flex items-center gap-2 mb-4">
               <Bell size={16} style={{ color: 'var(--coach)' }} />
               <h3 className="text-sm font-semibold">Notificações</h3>
@@ -1477,7 +1478,7 @@ export default function Perfil() {
               vocabulário fechado com alvos nutricionais citados por trás
               (utils/diet.js) — uma nota de texto livre não os dispara. */}
           <div className={CARD}>
-            {v2 ? <h3 className="v2-perfil-h">Restrições alimentares</h3> : (
+            {v2 ? <h3 className="v2-sec-h">Restrições alimentares</h3> : (
             <div className="flex items-center gap-2 mb-3">
               <Utensils size={16} className="text-[var(--mod-coach-to)]" />
               <h3 className="text-sm font-semibold">Restrições Alimentares</h3>

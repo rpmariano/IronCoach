@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
@@ -16,6 +16,7 @@ import { roundDateText } from '../../utils/cupCalendar';
 import { useCupDateChangeSeen } from '../../utils/useCupDateChangeSeen';
 import { enrollmentChoiceError } from '@formulas/cup.ts';
 import '../../styles/v2-perfil-seccoes.css';
+import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import '../../styles/v2-trofeu.css';
 
 /* O ecrã do Troféu (specs/trofeu.md §4.3). Fase 1 (2026-09-26): cabeçalho,
@@ -570,16 +571,9 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
       className="v2-pfs-screen fade-in"
       style={{ zIndex: 55 }}
     >
-      <header className="v2-pfs-top">
-        <button type="button" onClick={onClose} aria-label="Voltar a Provas" className="v2-pfs-back">
-          <ChevronLeft size={22} aria-hidden="true" />
-        </button>
-        <div className="v2-cup-top-txt">
-          <h1 ref={tituloRef} tabIndex={-1} data-testid="cup-trofeu-titulo" className="v2-pfs-title">{titulo}</h1>
-        </div>
-      </header>
-
       <div className="v2-pfs-body v2-cup-body">
+        {/* A moldura comum (lote 6): o título é h2 porque o ecrã abre por cima das Provas (h1). */}
+        <ScreenTitleV2 title={titulo} onBack={onClose} backLabel="Voltar a Provas" level={2} titleRef={tituloRef} titleTestId="cup-trofeu-titulo" />
         <section className="v2-cup-sec" data-testid="cup-trofeu-cabecalho">
           <p className="v2-cup-head-club">{clubeLabel(enrollment, teams)}</p>
           <p className="v2-cup-p" data-testid="cup-trofeu-escalao" style={{ marginTop: 4 }}>

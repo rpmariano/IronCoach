@@ -128,6 +128,8 @@ export default function RaceHubView({
   onMemoriesSaved,
   calendarRaceId,
   course = null,
+  // Lote 6: o título (o nome da prova) já está na moldura do ecrã (ScreenTitleV2, no RunAgenda).
+  framed = false,
 }) {
   const [expandedPhaseId, setExpandedPhaseId] = useState(null);
   // O Design v2 (utils/designV2.js): antes da prova, a forma do RaceHubV2; a lógica é esta.
@@ -698,6 +700,7 @@ export default function RaceHubView({
         <Suspense fallback={null}>
         <RaceDoneV2
           race={race}
+          framed={framed}
           finalSeconds={finalSeconds}
           runDistanceKm={Number(raceRun?.distance_km) || null}
           breakdown={timesBreakdown}
@@ -1227,6 +1230,7 @@ export default function RaceHubView({
       <Suspense fallback={null}>
       <RaceHubV2
         race={race}
+        framed={framed}
         moment={moment}
         dateLine={raceDateLine}
         meta={metaRest}
