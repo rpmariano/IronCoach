@@ -49,7 +49,7 @@ describe('racePlanEngine — carolOverviewText, cada ramo na voz dela', () => {
     const plan = calculateRaceTrainingPlan({ race: { ...raceBase, date: iso(0) }, profile: {}, runs: [], todayISO: iso(0) });
     const fase = plan.phases.find((p) => p.id === 'race_recovery');
     expect(fase.evaluation.score).toBeNull();
-    expect(fase.evaluation.gradeLabel).toBe('Dia da Prova');
+    expect(fase.evaluation.gradeLabel).toBe('Dia da prova');
     expect(fase.evaluation.summary).toMatch(/^É dia de prova/);
   });
 

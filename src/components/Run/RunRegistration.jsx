@@ -3050,7 +3050,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const renderProvaForm = () => {
     const objetivo = [
       raceEvent?.target_time ? `Tempo ${formatTargetTimeLabel(raceEvent.target_time)}` : null,
-      raceEvent?.target_pace_seconds_per_km ? `Ritmo ${formatPace(raceEvent.target_pace_seconds_per_km)}/km` : null,
+      raceEvent?.target_pace_seconds_per_km ? `Ritmo ${formatPace(raceEvent.target_pace_seconds_per_km)} /km` : null,
     ].filter(Boolean).join(' · ');
 
     const pill = {

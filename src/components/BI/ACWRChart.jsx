@@ -133,7 +133,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
   const tone = hasEnoughData ? ZONE_TONE[zone] || 'neutral' : 'neutral';
   const base = acwrStatusLabel(zone, hasEnoughData);
   const missing = acwr ? acwrMissingWeeks(acwr) : null;
-  const statusLabel = missing ? `Faltam ${missing} sem.` : base.label;
+  const statusLabel = missing ? `Faltam ${missing} ${missing === 1 ? 'semana' : 'semanas'}` : base.label;
 
   const loads = useMemo(() => weeklyData.map((d) => (d.acuteLoad === null || d.acuteLoad === undefined ? null : Number(d.acuteLoad))), [weeklyData]);
   const maxLoad = loads.reduce((m, v) => (v !== null && v > m ? v : m), 0);
@@ -258,7 +258,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
       info={<MetricInfo text="O ACWR compara a carga do teu treino nos últimos 7 dias (Aguda) com a média semanal dos últimos 28 (Crónica). Mantém-te na zona verde (0,8 a 1,3) para evoluir com segurança. Valores acima de 1,5 indicam risco elevado de lesão." />}
       hint="últimas 12 semanas"
       value={hasEnoughData ? fmtRatio(ratio) : '—'}
-      unit={acwr ? 'ACWR hoje · 7 d vs 28 d' : 'ACWR'}
+      unit={acwr ? 'ACWR hoje · 7 dias contra 28' : 'ACWR'}
       valueColor={tone === 'neutral' ? 'var(--v2-ink)' : TONE_COLOR[tone]}
       delta={delta}
       axis={maxLoad > 0 ? { min: '0 km', max: `${Math.round(maxLoad)} km` } : undefined}

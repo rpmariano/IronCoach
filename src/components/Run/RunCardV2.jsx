@@ -151,7 +151,7 @@ export default function RunCardV2({
                     <span>{i + 1}.</span>
                     <span className="v2-num">{s.distance_km ? `${new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 }).format(Number(s.distance_km))} km` : '-'}</span>
                     <span className="v2-num">{s.time_seconds ? formatDuration(s.time_seconds) : '-'}</span>
-                    <span className="v2-num">{splitPace ? `${formatPace(splitPace)}/km` : ''}</span>
+                    <span className="v2-num">{splitPace ? `${formatPace(splitPace)} /km` : ''}</span>
                   </div>
                 );
               })}

@@ -725,7 +725,7 @@ export function detectCoachInsights(dataIn, profile) {
           insights.push({
             id: `race_day_${next.id || 'next'}`,
             severity: 'info',
-            title: `Dia da Prova: ${raceName}`,
+            title: `Dia da prova: ${raceName}`,
             message: `Hoje é dia de prova${next.name ? `: ${next.name}` : ''}. Parte com calma: a primeira metade é para guardar.${pacingPlan ? ' O plano km a km está no hub da prova.' : ''}`,
             metric: 'Prova', value: 'hoje', threshold: 0, module: 'corrida'
           });

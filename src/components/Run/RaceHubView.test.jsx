@@ -462,7 +462,7 @@ describe('RaceHubView — plano para o dia', () => {
     // os últimos 10% (mínimo 1 km): da meia, do km 18 em diante
     expect(linhas).toHaveTextContent('km 18 a 21,1');
     // O arranque: o ritmo do plano + 8 s (o plano ajusta-se para a soma dar o objetivo — bug #122).
-    expect(linhas).toHaveTextContent('5:27/km');
+    expect(linhas).toHaveTextContent('5:27 /km');
     // Os rótulos do plano, do arranque ao final.
     expect(linhas).toHaveTextContent('controlar');
     expect(linhas).toHaveTextContent('decidir');
@@ -648,7 +648,7 @@ describe('RaceHubView — objetivo, previsão e real', () => {
     return d.toISOString().slice(0, 10);
   };
 
-  // Treino: 10 km em 48:00 (4:48/km). Riegel sobre a meia dá ~1:40, bem
+  // Treino: 10 km em 48:00 (4:48 /km). Riegel sobre a meia dá ~1:40, bem
   // abaixo do objetivo de 1:52 — o objetivo é conservador.
   const TREINO = [
     { id: 'r-a', kind: 'normal', date: pastDateISO(30), distance_km: 10, duration_seconds: 2880 },
@@ -733,7 +733,7 @@ describe('RaceHubView — o objetivo do rascunho da agenda', () => {
 
     const bloco = screen.getByTestId('race-forecast');
     expect(bloco.textContent).toContain('1:52:00');
-    expect(bloco.textContent).toContain('5:18/km');
+    expect(bloco.textContent).toContain('5:18 /km');
     // E deixa de mandar marcar um objetivo que ele acabou de escrever.
     expect(bloco.textContent).not.toContain('Marca um objetivo');
     expect(screen.getByTestId('race-forecast-delta')).toBeInTheDocument();

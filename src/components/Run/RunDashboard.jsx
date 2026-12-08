@@ -276,7 +276,7 @@ export default function RunDashboard() {
   }
   if (advanced) rows.push({
     key: 'carga',
-    label: 'Carga · 7 d vs 28 d',
+    label: 'Carga · 7 dias contra 28',
     value: acwrHas ? fmtRatio(view.acwr.ratio) : null,
     goal: '0,8–1,3',
     status: acwrHas ? ACWR_ROW_STATUS[acwrZone] : null,

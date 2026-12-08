@@ -36,6 +36,6 @@ export function raceResultLine(run) {
   const seconds = Number(run.details?.official_time_seconds) || Number(run.duration_seconds) || 0;
   if (!seconds) return null;
   const km = Number(run.distance_km);
-  const pace = km > 0 ? `${formatPace(seconds / km)}/km` : null;
+  const pace = km > 0 ? `${formatPace(seconds / km)} /km` : null;
   return `Resultado: ${[formatDuration(seconds), pace].filter(Boolean).join(' · ')}`;
 }

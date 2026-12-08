@@ -130,7 +130,7 @@ function pillarsOf(view, v2 = false) {
     const missing = r.acwr.missing;
     // Numa semana passada o ACWR é o do FIM dessa semana: "faltavam", não "faltam".
     let badge = missing
-      ? { label: `${sigla}: ${r.acwr.atWeekEnd ? 'faltavam' : 'faltam'} ${missing} sem.`, color: 'neutral' }
+      ? { label: `${sigla}: ${r.acwr.atWeekEnd ? 'faltavam' : 'faltam'} ${missing} ${missing === 1 ? 'semana' : 'semanas'}`, color: 'neutral' }
       : { label: r.acwr.label === 'Sem dados' ? r.acwr.label : `${sigla} ${r.acwr.label}`, color: ACWR_COLOR[r.acwr.tone] };
     const lines = [];
     if (!r.hasHistory) lines.push('Sem corridas registadas');
@@ -146,7 +146,7 @@ function pillarsOf(view, v2 = false) {
     const shows = r.hasHistory && closed && !r.beforeData;
     run = {
       kpi: shows ? (r.km > 0 ? dec(r.km, 1) : '0') : '—',
-      kpiUnit: shows ? `km ${isCurrent ? 'esta sem.' : 'na semana'}` : '',
+      kpiUnit: shows ? `km ${isCurrent ? 'esta semana' : 'na semana'}` : '',
       badge,
       delta: r.delta ? makeDelta({ cur: r.delta.km.cur, prev: r.delta.km.prev, decimals: 1, unit: 'km', label: r.delta.label }) : null,
       subtitle: lines,

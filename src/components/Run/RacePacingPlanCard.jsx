@@ -216,7 +216,7 @@ export default function RacePacingPlanCard({
                     className="text-[12.5px] font-extrabold"
                     style={{ color: effort ? 'var(--text-4)' : 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {formatPace(row.paceSecPerKm)}/km
+                    {formatPace(row.paceSecPerKm)} /km
                   </span>
                   <span className="text-[12px]" style={{ color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
                     {formatDuration(row.cumulativeSeconds)}

@@ -308,7 +308,7 @@ export function describeRaceOutcome(outcome, race) {
     return `${name} ainda não tem a corrida registada. Regista-a para fecharmos o ciclo com números reais.`;
   }
   const time = formatDuration(outcome.officialSeconds);
-  const pace = outcome.distanceKm ? ` (${formatPace(outcome.officialSeconds / outcome.distanceKm)}/km)` : '';
+  const pace = outcome.distanceKm ? ` (${formatPace(outcome.officialSeconds / outcome.distanceKm)} /km)` : '';
   const parts = [`${time}${pace}.`];
   if (outcome.basis === 'objetivo') {
     const d = formatDelta(outcome.deltaTargetSeconds);
