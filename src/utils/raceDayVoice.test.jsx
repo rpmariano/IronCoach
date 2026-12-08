@@ -74,7 +74,7 @@ describe('a fala e a ação', () => {
     expect(raceDayVoice({ race: MANHA, agora: at('23:10') }).text).toBe(VOICE_TEXT.porRegistarNoite);
     const comCorrida = raceDayVoice({ race: MANHA, agora: at('12:00'), kmHoje: 10.02 });
     expect(comCorrida.text).toBe('Vi 10 km registados hoje. Quero saber como correu a prova.');
-    expect(comCorrida.action).toEqual({ label: 'Abrir a prova', raceId: 'sil' });
+    expect(comCorrida.action).toEqual({ kind: 'openRace', label: 'Abrir a prova', raceId: 'sil' });
   });
 
   it('a correr: o pedido para quando cortar a meta; registada: recuperar', () => {

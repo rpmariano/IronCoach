@@ -140,7 +140,7 @@ describe('carolMessagesForMoment — a dor do check-in (a frase do próprio cart
 
 /* Um só «Abrir a prova» na véspera (5.ª crítica, P1), e só essa ação sai (revisão de fc12098a). */
 describe('withoutOpenRaceAction', () => {
-  const abrir = { label: 'Abrir a prova', raceId: 'r1' };
+  const abrir = { kind: 'openRace', label: 'Abrir a prova', raceId: 'r1' };
   it('tira o «Abrir a prova» desta prova, em action e numa lista', () => {
     expect(withoutOpenRaceAction({ key: 'race_voice', action: abrir }, 'r1').action).toBeUndefined();
     const lista = [abrir, { kind: 'link', href: 'https://x', label: 'Site oficial' }];
@@ -153,5 +153,14 @@ describe('withoutOpenRaceAction', () => {
     expect(withoutOpenRaceAction({ key: 'k', action: registar }, 'r1').action).toBe(registar);
     expect(withoutOpenRaceAction({ key: 'k', action: { ...abrir, raceId: 'r2' } }, 'r1').action.raceId).toBe('r2');
     expect(withoutOpenRaceAction(null, 'r1')).toBeNull();
+  });
+  it('pelo kind, não pelo texto: «Abrir o plano da prova» e «Marcar o objetivo na prova» ficam (são outras ações)', () => {
+    const plano = { label: 'Abrir o plano da prova', raceId: 'r1' };
+    const objetivo = { label: 'Marcar o objetivo na prova', raceId: 'r1' };
+    expect(withoutOpenRaceAction({ key: 'k', action: plano }, 'r1').action).toBe(plano);
+    expect(withoutOpenRaceAction({ key: 'k', actions: [plano, objetivo, abrir] }, 'r1').actions).toEqual([plano, objetivo]);
+    // Um «Abrir a prova» sem a marca não é reconhecido pelo texto.
+    const semMarca = { label: 'Abrir a prova', raceId: 'r1' };
+    expect(withoutOpenRaceAction({ key: 'k', action: semMarca }, 'r1').action).toBe(semMarca);
   });
 });

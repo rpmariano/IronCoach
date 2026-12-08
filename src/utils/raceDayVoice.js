@@ -79,7 +79,7 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   if (!race) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const raceId = race.id;
-  const abrir = { label: 'Abrir a prova', raceId };
+  const abrir = { kind: 'openRace', label: 'Abrir a prova', raceId };
   const registar = { label: 'Registar a prova', raceId, registar: true };
 
   if (day(race) === addDaysISO(hoje, 1)) {

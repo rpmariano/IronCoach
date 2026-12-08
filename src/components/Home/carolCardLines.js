@@ -375,7 +375,8 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const agoraMin = hour * 60 + minute;
   const raceId = race?.id;
   const nome = race?.name ? `: ${race.name}` : '';
-  const abrir = { label: 'Abrir a prova', raceId };
+  // kind 'openRace': a ação de abrir a prova, reconhecida sem ler o texto (withoutOpenRaceAction).
+  const abrir = { kind: 'openRace', label: 'Abrir a prova', raceId };
   const registar = { label: 'Registar a prova', raceId, registar: true };
 
   const momento = momentoDaProva(race, { hour, minute });
