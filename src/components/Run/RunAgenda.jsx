@@ -1232,14 +1232,14 @@ export default function RunAgenda({ onClose }) {
                   no separador) e o «Eliminar prova» passa a ação discreta — nos Detalhes, ou aqui numa
                   prova concluída, que não tem essa página. */}
               {editingEventId && detailsLocked && (
-                <div className="flex justify-center pt-2 pb-6">
+                <div className={v2 ? 'v2-details-remove-row v2-hub-remove-row' : 'flex justify-center pt-2 pb-6'}>
                   <button
                     type="button"
                     data-testid="race-remove-button"
                     onClick={() => setShowDeleteConfirm(true)}
                     disabled={isSubmitting}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] font-bold disabled:opacity-50"
-                    style={{ minHeight: 'var(--tap)', color: 'var(--danger)', background: 'none', border: 'none', padding: '0 4px' }}
+                    className={v2 ? 'v2-btn is-danger-quiet v2-details-remove' : 'inline-flex items-center gap-1.5 text-[12.5px] font-bold disabled:opacity-50'}
+                    style={v2 ? undefined : { minHeight: 'var(--tap)', color: 'var(--danger)', background: 'none', border: 'none', padding: '0 4px' }}
                   >
                     <Trash2 size={13} /> Eliminar prova
                   </button>
@@ -1576,13 +1576,13 @@ export default function RunAgenda({ onClose }) {
                   Cancelar
                 </Button>
                 {editingEventId && (
-                  <div className="flex justify-center">
+                  <div className={v2 ? 'v2-details-remove-row' : 'flex justify-center'}>
                   <button
                     type="button"
                     data-testid="race-remove-button"
                     onClick={() => setShowDeleteConfirm(true)}
                     disabled={isSubmitting}
-                    className={v2 ? 'v2-act is-danger v2-details-remove' : 'inline-flex items-center gap-1.5 text-[12.5px] font-bold disabled:opacity-50'}
+                    className={v2 ? 'v2-btn is-danger-quiet v2-details-remove' : 'inline-flex items-center gap-1.5 text-[12.5px] font-bold disabled:opacity-50'}
                     style={v2 ? undefined : { minHeight: 'var(--tap)', color: 'var(--danger)', background: 'none', border: 'none', padding: '0 4px' }}
                   >
                     <Trash2 size={13} /> Eliminar prova

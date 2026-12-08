@@ -74,12 +74,13 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     expect(line.querySelector('i[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('v2: «Eliminar prova» fica, discreto, e abre o mesmo diálogo', () => {
+  it('v2: «Eliminar prova» é um botão secundário de perigo, largura toda, e abre o mesmo diálogo', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
     const botao = screen.getByTestId('race-remove-button');
     expect(botao).toHaveTextContent('Eliminar prova');
-    expect(botao).toHaveClass('v2-act', 'is-danger');
+    expect(botao).toHaveClass('v2-btn', 'is-danger-quiet');
+    expect(botao.parentElement).toHaveClass('v2-details-remove-row');
     fireEvent.click(botao);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });

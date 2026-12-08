@@ -361,6 +361,8 @@ export function RaceDoneV2({
     ? `objetivo ${objRow.timeLabel}, ${objRow.delta === 0 ? 'no segundo' : `${objRow.delta > 0 ? '+' : '−'}${formatDuration(Math.abs(objRow.delta))}`}`
     : null;
   const texto = carolText ? semTravessao(carolText) : null;
+  // Mais lento que o objetivo a coral, mais rápido a verde (como no «Os tempos»).
+  const vsTone = !objRow || objRow.delta === 0 ? '' : objRow.delta > 0 ? ' is-worse' : ' is-better';
 
   return (
     <div className="v2-screen" data-testid="race-hub-completed" data-design="v2">
@@ -374,15 +376,17 @@ export function RaceDoneV2({
 
         {finalSeconds > 0 ? (
           <section className="v2-res" data-testid="race-done-v2-hero">
-            <div className="v2-res-n v2-num" data-testid="race-final-time">{formatDuration(Math.round(finalSeconds))}</div>
-            {vsTarget && <p className="v2-res-vs" data-testid="race-done-v2-vs-target">{vsTarget}</p>}
+            {/* A cor da prova (Proposta A, escolha do Rui, 2026-12-08): o tempo, a posição e o escalão
+                a âmbar, o ritmo na cor da corrida; o bloco continua o painel. */}
+            <div className="v2-res-n v2-num is-done" data-testid="race-final-time">{formatDuration(Math.round(finalSeconds))}</div>
+            {vsTarget && <p className={`v2-res-vs${vsTone}`} data-testid="race-done-v2-vs-target">{vsTarget}</p>}
             <p className="v2-res-d" data-testid="race-done-v2-sentence">
               {oficial ? 'Tempo oficial.' : 'Tempo da corrida.'}{frase ? ` ${frase}` : ''}
             </p>
             <div className="v2-row3">
-              <div><b className="v2-num">{pos ? ordinal(pos) : '–'}</b><span>{pos && participantes ? `geral, de ${new Intl.NumberFormat('pt-PT', { useGrouping: 'always' }).format(participantes)}` : 'geral'}</span></div>
-              <div><b className="v2-num">{escalaoPos ? ordinal(escalaoPos) : '–'}</b><span>{escalao ? `escalão ${escalao}` : 'escalão'}</span></div>
-              <div data-testid="race-done-v2-pace"><b className="v2-num">{pace || '–'}</b><span>{oficial && raceKm ? 'ritmo oficial/km' : 'ritmo/km'}</span></div>
+              <div><b className={`v2-num${pos ? ' is-race' : ''}`}>{pos ? ordinal(pos) : '–'}</b><span>{pos && participantes ? `geral, de ${new Intl.NumberFormat('pt-PT', { useGrouping: 'always' }).format(participantes)}` : 'geral'}</span></div>
+              <div><b className={`v2-num${escalaoPos ? ' is-race' : ''}`}>{escalaoPos ? ordinal(escalaoPos) : '–'}</b><span>{escalao ? `escalão ${escalao}` : 'escalão'}</span></div>
+              <div data-testid="race-done-v2-pace"><b className={`v2-num${pace ? ' is-run' : ''}`}>{pace || '–'}</b><span>{oficial && raceKm ? 'ritmo oficial/km' : 'ritmo/km'}</span></div>
             </div>
             {paceNote && <p className="v2-res-note" data-testid="race-done-v2-pace-note">{paceNote}</p>}
           </section>
@@ -417,8 +421,8 @@ export function RaceDoneV2({
         )}
 
         <h2 className="v2-label">E agora?</h2>
-        {/* Âmbar só para registar a prova (decisão do Rui): marcar a próxima é discreto. */}
-        <button type="button" className="v2-btn is-quiet" data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
+        {/* A próxima prova é a ação principal depois de uma prova: âmbar (pedido do Rui, 2026-12-08). */}
+        <button type="button" className="v2-btn is-race" data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
         <button type="button" className="v2-btn is-quiet" data-testid="race-done-talk" onClick={onTalk}>Falar com a Carol</button>
         {onEditRun && (
           <button type="button" className="v2-link" data-testid="race-hub-edit-run" onClick={onEditRun}>Editar o registo</button>

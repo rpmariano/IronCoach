@@ -28,6 +28,26 @@ beforeEach(() => {
 });
 
 describe('RaceBalanceCard', () => {
+  it('v2: a nota da Carol com o fio, sem avatar, e as respostas com os botões dela (a primeira cheia, a segunda com contorno)', async () => {
+    mocks.invoke.mockResolvedValue({ data: { model_message: { id: 'm1', content: BALANCO }, suggestions: ['Sim, para a próxima quero melhor', 'Agora não'] }, error: null });
+    render(<RaceBalanceCard v2 race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28 (5:05/km)." />);
+    const carol = await screen.findByTestId('race-balance-carol');
+    const card = screen.getByTestId('race-balance-card');
+    expect(card).toHaveClass('v2-balance');
+    expect(card.querySelector(':scope > i[aria-hidden="true"]')).not.toBeNull();
+    expect(carol.querySelector('.v2-who')).toHaveTextContent('Carol.');
+    expect(carol.querySelectorAll('p')).toHaveLength(3);
+    expect(card.querySelector('img')).toBeNull();
+    const sim = screen.getByRole('button', { name: 'Sim, para a próxima quero melhor' });
+    const nao = screen.getByRole('button', { name: 'Agora não' });
+    expect(sim.style.background).toBe('var(--grad-coach-legible)');
+    expect(nao.style.border).toBe('1px solid var(--v2-rule)');
+    expect(screen.getByTestId('race-hub-balance')).toHaveClass('v2-res-note');
+    fireEvent.click(nao);
+    expect(useAppStore.getState().coachIntent).toEqual({ kind: 'say', text: 'Agora não' });
+    expect(useAppStore.getState().activeTab).toBe('coach');
+  });
+
   it('pede o balanço ao montar e mostra-o em parágrafos, com a linha de números por baixo', async () => {
     mocks.invoke.mockResolvedValue({ data: { model_message: { id: 'm1', content: BALANCO }, suggestions: ['Sim, para a próxima quero melhor', 'Por agora fico por aqui'] }, error: null });
     render(<RaceBalanceCard race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28 (5.05/km). Ficaste a 1:28 do objetivo — foi por pouco." />);

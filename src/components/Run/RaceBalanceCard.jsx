@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import CoachAvatar from '../Coach/CoachAvatar';
 import { inferMoodFromText } from '@formulas/carolMood.ts';
 import { useAppStore } from '../../store';
+import { CarolTalkButton, CAROL_SECONDARY_CLASS, CAROL_SECONDARY_STYLE } from '../shared/CarolActions';
 import { existingRaceBalance, requestRaceBalance, balanceAlreadyGivenInChat, balanceParagraphs, raceBalanceFingerprintFor } from '../../utils/raceBalance';
 
 /* O balanço da Carol no hub da prova (pedido 2026-09-13). Com a corrida
@@ -11,7 +12,7 @@ import { existingRaceBalance, requestRaceBalance, balanceAlreadyGivenInChat, bal
    mais discreta. As sugestões do "perto" ("Sim, para a próxima quero
    melhor") levam ao chat com a resposta já enviada — é lá que se decide o
    que muda no treino. */
-export default function RaceBalanceCard({ race, run, runs = [], profile = {}, numbersLine, onLeave, onSaved }) {
+export default function RaceBalanceCard({ race, run, runs = [], profile = {}, numbersLine, onLeave, onSaved, v2 = false }) {
   const { raceEvents } = useAppStore();
   // O que conta para o balanço agora (tempo, distância, objetivo, tipo — regra
   // do Rui, 2026-11-15): um balanço feito com outra coisa refaz-se.
@@ -94,6 +95,50 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
   };
 
   const paragraphs = balance ? balanceParagraphs(balance.text) : [];
+
+  /* No Design v2 (pedido do Rui, 2026-12-08): a nota da Carol com o fio lateral (.v2-say), sem o
+     avatar nem o fundo dela, e as respostas com os botões da Carol (CarolActions): a primeira é a
+     ação dela, cheia; as outras, secundárias com contorno. */
+  if (v2) {
+    const [primeira, ...resto] = balance?.suggestions || [];
+    return (
+      <div data-testid="race-balance-card" className="v2-balance">
+        <i aria-hidden="true" />
+        <div className="min-w-0">
+          {loading && (
+            <p data-testid="race-balance-loading" role="status" aria-label="A Carol está a escrever o balanço">
+              <span className="v2-who">Carol.</span> A escrever o balanço…
+            </p>
+          )}
+          {!loading && paragraphs.length > 0 && (
+            <div data-testid="race-balance-carol" className="v2-balance-text">
+              {paragraphs.map((p, i) => (
+                <p key={i}>{i === 0 && <span className="v2-who">Carol.</span>}{i === 0 ? ' ' : ''}{p}</p>
+              ))}
+              {primeira && (
+                <div className="v2-balance-acts">
+                  <CarolTalkButton onClick={() => reply(primeira)}>{primeira}</CarolTalkButton>
+                  {resto.length > 0 && (
+                    <div className="flex gap-2">
+                      {resto.map((sug) => (
+                        <button key={sug} type="button" onClick={() => reply(sug)} className={CAROL_SECONDARY_CLASS} style={CAROL_SECONDARY_STYLE}>{sug}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {!loading && paragraphs.length === 0 && run && (
+            <button type="button" data-testid="race-balance-ask" onClick={ask} className="v2-act is-acc">
+              {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}
+            </button>
+          )}
+          {numbersLine && <p data-testid="race-hub-balance" className="v2-res-note">{numbersLine}</p>}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div data-testid="race-balance-card" style={{ borderRadius: 22, background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)', padding: 16, marginTop: 12 }}>
