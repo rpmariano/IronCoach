@@ -710,7 +710,9 @@ export default function Perfil() {
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`}>
           <h2 className="sr-only">Pessoal</h2>
           <div className={CARD}>
-            {v2 ? <h3 className="v2-sec-h">Pessoal</h3> : (
+            {/* No v2 o separador já diz «Pessoal» e o h2 sr-only nomeia a página: um h3 à vista
+                repetia-o (5.ª crítica). */}
+            {v2 ? null : (
             <div className="flex items-center gap-2 mb-4">
               <User size={16} className="text-[var(--gym)]" />
               <h3 className="text-sm font-semibold">Pessoal</h3>
