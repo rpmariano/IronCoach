@@ -55,4 +55,35 @@ describe('ScreenTitleV2: uma só moldura de ecrã', () => {
     expect(css('v2-perfil-seccoes.css')).not.toMatch(/\.v2-pfs-(top|back|title)\b/);
     expect(css('v2-trofeu.css')).not.toMatch(/\.v2-cup-top-txt/);
   });
+
+  /* Lote 7 (nota do hook): o voltar não pode desaparecer ao descer. */
+  it('com voltar, a linha é sticky no topo do que rola, com fundo; o filete só depois de passar conteúdo', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/v2.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/\.v2-screen-title\.has-back \{\s*position: sticky; top: calc\(var\(--header-h, 0px\) \+ var\(--deletion-banner-h, 0px\) - 12px\); z-index: 20;\s*background: var\(--v2-bg\);[^}]*border-bottom: 1px solid transparent;/);
+    expect(css).toMatch(/\.v2-screen-title\.has-back\.is-stuck \{ border-bottom-color: var\(--v2-rule\); \}/);
+    expect(css).toMatch(/\.v2-pfs-body > \.v2-screen-title\.has-back \{\s*top: 0;/);
+    expect(css).toMatch(/html\.design-v2 main:has\(\.v2-screen-title\.has-back\) \{ overflow: visible; \}/);
+
+    // Num corpo que rola (o PfsScreenV2): parado, sem filete; depois de descer, com filete.
+    render(<PfsScreenV2 title="Tabelas" onBack={() => {}} testId="pfs"><p>corpo</p></PfsScreenV2>);
+    const body = screen.getByTestId('pfs').querySelector('.v2-pfs-body');
+    const head = body.querySelector('.v2-screen-title');
+    expect(head).toHaveClass('has-back');
+    expect(head).not.toHaveClass('is-stuck');
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 2000 });
+    Object.defineProperty(body, 'clientHeight', { configurable: true, value: 600 });
+    body.style.overflowY = 'auto';
+    body.scrollTop = 300;
+    fireEvent.scroll(body);
+    expect(head).toHaveClass('is-stuck');
+    body.scrollTop = 0;
+    fireEvent.scroll(body);
+    expect(head).not.toHaveClass('is-stuck');
+  });
+
+  it('sem voltar, a linha não fica presa (os ecrãs da barra rolam como antes)', () => {
+    render(<ScreenTitleV2 title="Evolução" testId="t" />);
+    expect(screen.getByTestId('t')).not.toHaveClass('has-back');
+    expect(screen.getByTestId('t')).not.toHaveClass('is-stuck');
+  });
 });

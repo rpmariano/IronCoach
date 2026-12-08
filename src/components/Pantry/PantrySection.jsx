@@ -199,7 +199,7 @@ export default function PantrySection() {
                 .filter(([, list]) => list.length > 0)
                 .map(([title, list]) => (
                   <div key={title}>
-                    {rules.some(isQuantityRule) && <h4 className="v2-sec-h">{title}</h4>}
+                    {rules.some(isQuantityRule) && <h4 className="v2-sec-sub">{title}</h4>}
                     <ul className="v2-dsp-list" aria-label={title}>
                       {list.map((r) => (
                         <li key={r.id} className={`v2-dsp-rule${r.status === 'varia' ? ' is-varia' : ''}`}>

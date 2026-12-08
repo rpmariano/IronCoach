@@ -306,6 +306,28 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]):
 .v2-screen-title .v2-title:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 /* Num corpo em coluna com gap de 12 (PfsScreenV2, o Troféu), o gap já faz o espaço de baixo. */
 .v2-pfs-body > .v2-screen-title, [data-testid="race-hub-screen"] .v2-screen-title { margin-bottom: 0; }
+/* Com voltar (lote 7), a linha fica sempre ao alcance: presa no topo do que rola, no fundo do ecrã,
+   com o filete só depois de o conteúdo passar por baixo (.is-stuck, posto pelo ScreenTitleV2). O
+   fundo estende-se às margens do ecrã (16) e 12 para cima, para tapar o que passa; em repouso fica
+   no mesmo sítio (as margens negativas desfazem o padding). Nos ecrãs da barra, por baixo do
+   cabeçalho da app (e do aviso da conta a apagar). */
+.v2-screen-title.has-back {
+  position: sticky; top: calc(var(--header-h, 0px) + var(--deletion-banner-h, 0px) - 12px); z-index: 20;
+  background: var(--v2-bg); margin: -12px -16px 3px; padding: 12px 16px 8px; border-bottom: 1px solid transparent;
+}
+.v2-screen-title.has-back.is-stuck { border-bottom-color: var(--v2-rule); }
+/* Nos ecrãs por cima de outro (PfsScreenV2, o Troféu, a Inscrição) rola o corpo: preso ao topo dele,
+   e o fundo cobre também o padding de cima (a zona do entalhe). */
+.v2-pfs-body > .v2-screen-title.has-back {
+  top: 0; margin-top: calc(-16px - env(safe-area-inset-top, 0px)); padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+/* Nos corpos em coluna com gap de 12, o gap faz o espaço de baixo: o padding e o filete saem da margem. */
+.v2-pfs-body > .v2-screen-title.has-back, [data-testid="race-hub-screen"] .v2-screen-title.has-back,
+.v2-plano .v2-screen-title.has-back { margin-bottom: -9px; }
+/* Quem rola nos ecrãs da barra é a raiz (como no .reg-head-sticky): o <main> e o <body> deixam o
+   overflow enquanto houver uma destas linhas, senão o sticky ficava preso a um contentor parado. */
+html.design-v2 body:has(main .v2-screen-title.has-back),
+html.design-v2 main:has(.v2-screen-title.has-back) { overflow: visible; }
 
 /* ── A corrida tem cor própria (P2 da 2.ª crítica, decisão do Rui, 2026-11-26) ──────────────────
    O --run (#2ee0ff) era quase o --coach (#22d3ee): o ciano deixava de ser só da Carol. No v2 a
