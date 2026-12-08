@@ -293,3 +293,21 @@ describe('A fala do dia só no Início e no hub (4.ª crítica, P2)', () => {
   });
 });
 
+
+/* Revisão de 14b6cb64: desligado, o relógio não fica parado na hora em que o cartão montou. */
+describe('useMinuteClock', () => {
+  it('desligado, cada render lê a hora de agora; ligado, anda ao minuto', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useMinuteClock } = await import('./raceDayVoice');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(at('08:00'));
+    const { result, rerender } = renderHook(({ on }) => useMinuteClock(on), { initialProps: { on: false } });
+    expect(result.current.toISOString()).toBe(at('08:00').toISOString());
+    vi.setSystemTime(at('12:30'));
+    rerender({ on: false });
+    expect(result.current.toISOString()).toBe(at('12:30').toISOString());
+    rerender({ on: true });
+    act(() => { vi.advanceTimersByTime(2 * 60 * 1000); });
+    expect(result.current.toISOString()).toBe(at('12:32').toISOString());
+  });
+});
