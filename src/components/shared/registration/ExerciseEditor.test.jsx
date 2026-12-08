@@ -56,7 +56,7 @@ describe('ExerciseEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0].weight).toBe('97.5');
-    for (const b of screen.getAllByRole('button', { name: /^(Mais|Menos) / })) expect(b.className).toMatch(/tap-44/);
+    for (const b of screen.getAllByRole('button', { name: /^(Mais|Menos) \d/ })) expect(b).toHaveClass('v2-btn', 'is-sm', 'is-sq'); // 44×44 pelo conjunto fechado (lote 7)
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '8' } });
     expect(state()[0].sets[0].reps).toBe('8');
   });

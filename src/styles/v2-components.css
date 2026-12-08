@@ -52,6 +52,7 @@
      is-auto          a largura do texto (pares lado a lado)
      is-add           acrescentar: filete tracejado, tinta ink2
      is-ic            com ícone: o ícone ao lado do texto (o <Button>, o balão da Carol)
+     is-sq            só o ícone, num quadrado de 44 com o filete (o cabeçalho da app; lote 7)
    As classes antigas das folhas, do Troféu e do Admin são apelidos da .v2-btn até o JSX passar a
    ela (lote seguinte), com o mapa «de → para» do r32:
      .v2-fol-btn  = .v2-btn (largura toda, ícone ao lado; os modificadores são os mesmos)
@@ -88,6 +89,7 @@
   .v2-cup-btn, .v2-adm-btn { padding: 8px 14px; }
   .v2-btn.is-auto { display: inline-block; width: auto; padding-inline: 20px; }
   .v2-btn.is-auto.is-ic { display: inline-flex; }
+  .v2-btn.is-sq { display: inline-grid; place-items: center; width: 44px; padding: 0; }
   .v2-cup-btn.is-wide, .v2-adm-btn.is-wide, .v2-btn.is-add, .v2-adm-btn.is-add { width: 100%; }
   .v2-cup-btn.is-grow { flex: 1; min-width: 0; }
 }
@@ -120,6 +122,11 @@
 .v2-btn.is-danger-quiet:not(:disabled):is(:hover, :active), .v2-fol-btn.is-danger-quiet:not(:disabled):is(:hover, :active),
 .v2-cup-btn.is-danger-quiet:not(:disabled):is(:hover, :active),
 .v2-adm-btn.is-danger:not(:disabled):is(:hover, :active) { background: var(--tint-danger-bg); }
+/* A escolha (lote 7): um .v2-btn.is-quiet com aria-pressed (1 a 5, Sim/Não). A escolhida tem a
+   mesma regra do seletor plano: o passo --v2-rule, a tinta e 700, e o filete na tinta 2. */
+.v2-btn.is-quiet[aria-pressed="true"] { background: var(--v2-rule); border-color: var(--v2-ink2); color: var(--v2-ink); font-weight: 700; }
+/* Escolhida, o hover não a apaga (o hover comum do is-quiet é mais específico). */
+.v2-btn.is-quiet[aria-pressed="true"]:not(:disabled):is(:hover, :active) { background: var(--v2-rule); }
 .v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled { opacity: .5; cursor: default; }
 .v2-btn:focus-visible, .v2-fol-btn:focus-visible, .v2-cup-btn:focus-visible, .v2-adm-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
@@ -363,6 +370,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-act, .v2-say .v2-act {
   all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center;
   padding: 0 2px; border-radius: 4px; font: 600 14px var(--v2-font); color: var(--v2-ink2); white-space: nowrap;
+  /* O all: unset (fora de camadas) ganha aos utilitários do Tailwind: o espaço do ícone vem daqui. */
+  gap: 6px;
 }
 .v2-act:hover, .v2-say .v2-act:hover { color: var(--v2-ink); }
 .v2-act.is-acc, .v2-say .v2-act.is-acc { color: var(--v2-acc); }
@@ -370,6 +379,15 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-act.is-danger, .v2-say .v2-act.is-danger { color: var(--danger); }
 .v2-act:focus-visible, .v2-say .v2-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-act:disabled { opacity: .5; cursor: default; }
+/* O botão só com ícone (lote 7, r32 §1): editar, fechar, tirar uma linha. A .v2-act com 44×44,
+   a tinta 2; o nome vem do aria-label. */
+.v2-act.is-icon { width: 44px; flex-shrink: 0; justify-content: center; padding: 0; border-radius: var(--v2-radius); }
+.v2-act.is-icon:not(:disabled):hover { background: var(--surface-glass-hover); }
+/* Por cima de uma imagem (tirar um print ou uma foto): o véu só por trás do ícone, para ler em
+   qualquer foto sem tapar a miniatura; o alvo continua a ser de 44. */
+.v2-act.is-icon.is-over { position: absolute; top: -6px; right: -6px; }
+.v2-act.is-icon.is-over, .v2-act.is-icon.is-over:not(:disabled):hover { background: transparent; color: var(--on-scrim); }
+.v2-act.is-icon.is-over svg { box-sizing: content-box; padding: 4px; border-radius: var(--v2-radius); background: var(--bg-scrim); }
 /* A barra das ações: a mesma ordem nos cinco (Ver tudo, [Reanalisar], Editar ou Hub, Eliminar). */
 .v2-rec-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; border-top: 1px solid var(--v2-rule); }
 /* A linha da Carol (CarolLineV2): cortada a uma linha; aberta, o texto inteiro. */
@@ -390,9 +408,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-empty .v2-act { justify-self: start; }
 
 /* ── Os cartões de sempre no Início v2 (2.ª crítica, 2026-11-25) ─────────────────────────────────
-   O check-in: o painel do v2, sem a borda de vidro nem a tinta ciana, raio 8. «O que falta para
-   começar» já é v2 por dentro (.v2-inp-gs-*, v2-inicio-pecas.css). */
-.v2-embed [data-testid="checkin-card"] { background: var(--v2-panel) !important; border: 0 !important; border-radius: var(--v2-radius) !important; }
+   O check-in é uma .v2-row.is-solo (lote 7). «O que falta para começar» já é v2 por dentro
+   (.v2-inp-gs-*, v2-inicio-pecas.css). */
 
 /* O tempo feito contra o objetivo, por baixo do número grande da prova concluída. */
 .v2-res-vs { margin: 4px 0 0; font: 600 16px var(--v2-font-num); color: var(--v2-ink2); }

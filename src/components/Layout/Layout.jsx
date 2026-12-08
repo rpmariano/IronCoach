@@ -274,7 +274,7 @@ export default function Layout({ children }) {
             desligado, o atributo não existe e o DOM é o de sempre. */}
         <header data-app-header={v2 ? '' : undefined} className="px-4 pb-3 flex items-center justify-between" style={{ paddingTop: 'max(16px, env(safe-area-inset-top, 0px))' }}>
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="IronCoach, ir para o Início" onClick={handleLogoClick} className="tap-44 flex items-center justify-center -ml-1 rounded-xl active:scale-95 transition">
+            <button type="button" aria-label="IronCoach, ir para o Início" onClick={handleLogoClick} className="v2-act is-icon" style={{ marginLeft: -4 }}>
               <BrandMark variant="icon" playOnce={logoPlays} size={36} className="rounded-xl" />
             </button>
             <div>
@@ -556,14 +556,8 @@ function HeaderIconBtn({ label, active, onClick, children }) {
       onClick={onClick}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className="flex items-center justify-center rounded-full active:scale-95 transition shrink-0"
-      style={{
-        width: 44,
-        height: 44,
-        color: 'var(--brand)',
-        background: active ? 'rgba(127,179,199,.16)' : 'rgba(255,255,255,.05)',
-        border: `1px solid ${active ? 'rgba(127,179,199,.55)' : 'var(--border-glass-strong)'}`,
-      }}
+      // O conjunto fechado (lote 7): o quadrado de 44 com o filete; o atual pelo aria-current (v2.css).
+      className="v2-btn is-quiet is-sm is-sq shrink-0"
     >
       {children}
     </button>

@@ -139,17 +139,11 @@ export default function CoachMemoryCard() {
           onClick={() => setShowCategoryHelp(true)}
           aria-label="O que colocar em cada categoria?"
           title="O que colocar em cada categoria?"
-          // tap-area-44: o botao continua a desenhar-se com 18px e ganha,
-          // por cima, uma area de toque invisivel de 44 (ver globals.css).
-          className="tap-area-44 inline-flex items-center justify-center rounded-full active:scale-90 transition"
-          style={{
-            color: 'var(--mod-coach-to)',
-            background: 'color-mix(in srgb, var(--mod-coach-to) 15%, transparent)',
-            width: 18,
-            height: 18,
-          }}
+          className="v2-act is-icon"
+          // O alvo de 44 sem alargar a linha do título (a .v2-act faz all: unset, por isso inline).
+          style={{ margin: '-10px 0' }}
         >
-          <HelpCircle size={12} />
+          <HelpCircle size={18} aria-hidden="true" />
         </button>
         {notes.length > 0 && (
           <span className="text-[11px] text-[var(--text-3)] font-mono ml-auto">{notes.length}/40</span>
@@ -236,29 +230,28 @@ export default function CoachMemoryCard() {
                       // isso dois botões vizinhos não se sobrepõem, o alvo
                       // clicável fica 44px de verdade, e o flex-wrap acima
                       // absorve a linha ficar mais larga.
-                      className="tap-44 transition hover:opacity-70"
-                      style={{ color: 'var(--mod-coach-to)' }}
+                      className="v2-act is-icon is-acc"
                     >
                       {/* O balão da Carol, o mesmo de todas as superfícies dela (2026-10-05). */}
-                      <MessageCircle size={13} />
+                      <MessageCircle size={18} aria-hidden="true" />
                     </button>
                   ) : (
                     <button
                       type="button"
                       aria-label="Editar nota"
                       onClick={() => { setEditingId(n.id); setEditText(n.note); }}
-                      className="tap-44 text-[var(--text-3)] hover:text-[var(--text-2)] transition"
+                      className="v2-act is-icon"
                     >
-                      <Pencil size={13} />
+                      <Pencil size={18} aria-hidden="true" />
                     </button>
                   )}
                   <button
                     type="button"
                     aria-label="Remover nota"
                     onClick={() => handleDelete(n.id)}
-                    className="tap-44 text-[var(--text-3)] hover:text-[var(--danger)] transition"
+                    className="v2-act is-icon"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -287,7 +280,7 @@ export default function CoachMemoryCard() {
                   <button
                     type="button"
                     onClick={() => setEditingId(null)}
-                    className="tap-h-44 text-[11px] text-[var(--text-3)] hover:text-[var(--text-1)] px-2"
+                    className="v2-act"
                   >
                     Cancelar
                   </button>
@@ -330,7 +323,7 @@ export default function CoachMemoryCard() {
             <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} disabled={busy || !draftNote.trim()} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
               Guardar
             </Button>
-            <button type="button" onClick={resetAdd} className="tap-h-44 text-[11px] text-[var(--text-3)] hover:text-[var(--text-1)] px-2">
+            <button type="button" onClick={resetAdd} className="v2-act">
               Cancelar
             </button>
             <span className="ml-auto text-[11px] text-[var(--text-3)] font-mono">
@@ -343,9 +336,9 @@ export default function CoachMemoryCard() {
           type="button"
           onClick={() => setAdding(true)}
           disabled={notes.length >= 40}
-          className={v2 ? 'v2-btn is-quiet disabled:opacity-40 disabled:cursor-not-allowed' : 'w-full min-h-[44px] border-2 border-dashed border-[var(--mod-coach-to)]/40 hover:border-[var(--mod-coach-to)]/70 hover:bg-[var(--mod-coach-to)]/10 text-[var(--mod-coach-to)] py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed'}
+          className="v2-btn is-quiet is-ic"
         >
-          <Plus size={15} />
+          <Plus size={18} aria-hidden="true" />
           {notes.length >= 40 ? 'Memória cheia. Remove uma nota primeiro' : 'Acrescentar um facto'}
         </button>
       )}

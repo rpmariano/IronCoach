@@ -421,13 +421,14 @@ describe('CompetitionsTab — clubes', () => {
     expect(await screen.findByText('Por confirmar')).toBeInTheDocument();
   });
 
-  it('apagar um clube com inscrições mostra o erro de FK', async () => {
+  it('apagar um clube com inscrições explica em PT-PT, sem o erro cru de FK (lote 7)', async () => {
     teams.push({ id: 'team-com-inscritos', edition_id: 'ed34', name: 'CCD', kind: 'clube', eligible_final: null });
     await openEdition('ed34');
     fireEvent.click(screen.getByText('Clubes'));
     await screen.findByText('CCD');
     fireEvent.click(screen.getByLabelText('Apagar CCD'));
-    expect(await screen.findByText(/violates foreign key/)).toBeInTheDocument();
+    expect(await screen.findByText('Não dá para apagar este clube: tem inscrições ou resultados ligados.')).toBeInTheDocument();
+    expect(screen.queryByText(/violates foreign key/)).toBeNull();
   });
 });
 

@@ -140,7 +140,8 @@ describe('RaceHubView — hub depois da prova', () => {
 
     const cta = screen.getByRole('button', { name: 'Registar a prova' });
     expect(cta).toBeInTheDocument();
-    expect(cta).toHaveStyle({ minHeight: 'var(--tap)' });
+    // Lote 7: o conjunto fechado (48 px pela .v2-btn).
+    expect(cta).toHaveClass('v2-btn', 'is-race');
   });
 
   it('uma corrida de TREINO no dia da prova não conta como o tempo final', () => {
@@ -353,7 +354,8 @@ describe('RaceHubView — a corrida da prova e as memórias', () => {
     expect(screen.queryByTestId('race-hub-completed')).not.toBeInTheDocument();
     const cta = screen.getByTestId('race-hub-register');
     expect(cta).toHaveTextContent('Registar a prova');
-    expect(cta).toHaveStyle({ minHeight: 'var(--tap)' });
+    // Lote 7: o conjunto fechado (48 px pela .v2-btn).
+    expect(cta).toHaveClass('v2-btn', 'is-race');
 
     cta.click();
     expect(useAppStore.getState().runRacePrefill).toEqual({ raceId: 'race-1' });

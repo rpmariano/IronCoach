@@ -4,6 +4,7 @@ import { listCompetitions } from '../../../utils/cupAdmin';
 import EditionDetail from './EditionDetail';
 import '../../../styles/v2-components.css';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 /* Separador "Competições" do Admin (specs/trofeu.md §6, Fase 1b), só
    is_admin — Admin.jsx já garante isto (bug_reviewer nunca chega aqui).
@@ -40,7 +41,7 @@ export default function CompetitionsTab() {
     const res = await listCompetitions();
     if (!res.ok) {
       setUnavailable(!!res.unavailable);
-      setError(res.unavailable ? null : (res.error?.message || 'Falha ao carregar competições.'));
+      setError(res.unavailable ? null : (reportServerError(res.error, 'admin_cup_index', 'Falha ao carregar competições.')));
       setCompetitions([]);
     } else {
       setCompetitions(res.data);

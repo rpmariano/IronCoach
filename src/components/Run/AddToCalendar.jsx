@@ -20,39 +20,32 @@ import { googleCalendarUrl, outlookCalendarUrl } from '../../utils/calendarLinks
    2026-09-27), vestido como os outros botões desse cartão ("Marcar como
    concluída", "Hub"). A persiana é a mesma. */
 
-const OPTION_STYLE = {
-  background: 'var(--surface-glass)',
-  border: '1px solid var(--border-glass)',
-  borderRadius: 18,
-  minHeight: 52,
-  padding: '10px 12px',
-  color: 'var(--text-1)',
-};
 
 function Option({ href, onClick, busy, title, hint, testId }) {
   const content = (
     <>
-      <span className="flex-1 min-w-0">
-        <span className="block text-[13px] font-extrabold">{title}</span>
-        <span className="block text-[11.5px] font-semibold" style={{ color: 'var(--text-4)' }}>{hint}</span>
+      <span className="v2-row-m">
+        <span className="v2-row-t">{title}</span>
+        <span className="v2-row-s">{hint}</span>
         {href && <span className="sr-only"> (abre numa nova janela)</span>}
         {busy && <span className="sr-only"> A preparar o ficheiro…</span>}
       </span>
       {busy
-        ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" style={{ color: 'var(--text-4)' }} />
-        : <ChevronRight size={15} className="shrink-0" aria-hidden="true" style={{ color: 'var(--text-4)' }} />}
+        ? <Loader2 className="animate-spin" aria-hidden="true" />
+        : <ChevronRight aria-hidden="true" />}
     </>
   );
-  const className = 'w-full text-left flex items-center gap-3';
+  // A linha única (lote 7): cada destino é uma .v2-row.is-solo.
+  const className = 'v2-row is-solo';
   if (href) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={OPTION_STYLE} data-testid={testId}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className} data-testid={testId}>
         {content}
       </a>
     );
   }
   return (
-    <button type="button" onClick={onClick} disabled={busy} aria-busy={busy} className={className} style={OPTION_STYLE} data-testid={testId}>
+    <button type="button" onClick={onClick} disabled={busy} aria-busy={busy} className={className} data-testid={testId}>
       {content}
     </button>
   );
@@ -101,10 +94,9 @@ export default function AddToCalendar({ race, raceEventId, variant = 'hub' }) {
           type="button"
           data-testid="race-hub-add-calendar"
           onClick={() => setOpen(true)}
-          className="w-full inline-flex items-center justify-center gap-2"
-          style={{ minHeight: 'var(--tap)', marginBottom: 12, borderRadius: 14, border: '1px solid var(--border-glass)', background: 'var(--surface-glass)', color: 'var(--text-2)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          className="v2-btn is-quiet is-sm is-ic mt-0 mb-3"
         >
-          <CalendarPlus size={16} aria-hidden="true" /> Adicionar ao calendário
+          <CalendarPlus size={18} aria-hidden="true" /> Adicionar ao calendário
         </button>
       )}
 

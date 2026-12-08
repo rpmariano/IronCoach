@@ -371,10 +371,10 @@ export function PlanDayCard({
                 type="button"
                 aria-label={isExpanded ? `Fechar detalhes do dia ${dayNumber}` : `Ver detalhes do dia ${dayNumber}`}
                 aria-expanded={isExpanded}
-                className="tap-44 wpc-chevron"
+                className="v2-act is-icon wpc-chevron"
                 onClick={(e) => { e.stopPropagation(); toggle(); }}
               >
-                {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                {isExpanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
               </button>
             )}
           </div>
@@ -410,11 +410,11 @@ export function PlanDayCard({
                       <>
                         {!readOnly && item.status === 'pendente' && (
                           <div className="wpc-actions" style={{ marginTop: 0 }}>
-                            <button onClick={() => onComplete(item)} className="wpc-btn wpc-btn-primary">
-                              <Check size={14} /> Concluído
+                            <button type="button" onClick={() => onComplete(item)} className="v2-btn is-sm is-ic flex-1">
+                              <Check size={16} aria-hidden="true" /> Concluído
                             </button>
-                            <button onClick={() => onCancel(item)} className="wpc-btn wpc-btn-secondary">
-                              <XIcon size={14} /> Cancelado
+                            <button type="button" onClick={() => onCancel(item)} className="v2-btn is-quiet is-sm is-ic flex-1">
+                              <XIcon size={16} aria-hidden="true" /> Cancelado
                             </button>
                           </div>
                         )}

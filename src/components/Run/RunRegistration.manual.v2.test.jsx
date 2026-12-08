@@ -208,8 +208,9 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByTestId('v2-reg-step5')).toBeNull();
     expect(screen.queryByTestId('v2-runreg-effort')).toBeNull();
     expect(screen.queryByRole('group', { name: /Esforço/ })).toBeNull();
+    // Lote 7: os botões do esforço da v1 também dizem se estão escolhidos (o conjunto fechado); nenhum de início.
+    expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(screen.queryByTestId('reg-head-sticky')).toBeNull();
-    expect(document.querySelector('[aria-pressed]')).toBeNull();
     expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });

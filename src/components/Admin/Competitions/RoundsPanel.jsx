@@ -3,6 +3,7 @@ import { Plus, MapPin, Mountain, Clock, ChevronRight } from 'lucide-react';
 import { listRounds, listCourses, listRaceSeries } from '../../../utils/cupAdmin';
 import RoundForm from './RoundForm';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 const DATE_STATUS_LABEL = { provavel: 'Provável', confirmada: 'Confirmada', adiada: 'Adiada', cancelada: 'Cancelada' };
 const DATE_STATUS_TONE = { provavel: '', confirmada: 'is-ok', adiada: 'is-warn', cancelada: 'is-danger' };
@@ -27,7 +28,7 @@ export default function RoundsPanel({ edition, competition, readOnly, adapter = 
       listRounds(edition.id),
       listRaceSeries(competition?.id),
     ]);
-    if (!roundsRes.ok) { setError(roundsRes.error?.message || 'Falha ao carregar jornadas.'); setLoading(false); return; }
+    if (!roundsRes.ok) { setError(reportServerError(roundsRes.error, 'admin_cup_roundspanel', 'Falha ao carregar jornadas.')); setLoading(false); return; }
     setSeries(seriesRes.ok ? seriesRes.data : []);
     setRounds(roundsRes.data);
     // O detalhe da edição usa-as na guarda do "Fechar edição" (Fase 4).

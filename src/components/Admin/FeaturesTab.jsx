@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import { FEATURES } from '../../store/featureFlagsSlice';
 import '../../styles/v2-admin.css';
 import { haptic } from '../../utils/haptics';
+import { reportServerError } from '../../utils/serverError';
 
 /* Admin · Funcionalidades («v1 lite», aprovado pelo Rui, 2026-11-22). Um interruptor por chave de
    app_feature_flags, com o nome e o que esconde. A mudança grava logo (setFeatureFlag: upsert, a
@@ -39,7 +40,11 @@ export default function FeaturesTab({ users = [] }) {
     setError(null);
     const res = await setFeatureFlag(key, !flags[key]);
     setBusyKey(null);
-    if (!res?.ok) setError(`Não consegui gravar «${FEATURES.find((f) => f.key === key)?.label}». ${res?.message || ''}`.trim());
+    if (!res?.ok) {
+      const nome = FEATURES.find((f) => f.key === key)?.label;
+      const motivo = res?.message ? reportServerError(res, 'admin_feature_flag', '') : '';
+      setError(`Não consegui gravar «${nome}». ${motivo}`.trim());
+    }
   };
 
   return (

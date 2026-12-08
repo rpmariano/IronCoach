@@ -10,6 +10,7 @@ import {
 import { CUP_ADAPTER_URLS, cupResultsUrlError } from '@formulas/cupResults.ts';
 import '../../../styles/v2-folhas.css';
 import '../../../styles/v2-admin.css';
+import { reportServerError } from '../../../utils/serverError';
 
 /* O formulário de UMA jornada (specs/trofeu.md §6.2), 2026-09-26.
 
@@ -109,7 +110,7 @@ function CoursesEditor({ roundId, courses, onChange, readOnly }) {
       distance_status: row.distance_status,
       start_time: row.start_time || null,
     });
-    if (!res.ok) { patchRow(row.id, { _saving: false, _error: res.error?.message || 'Falha ao guardar.' }); return; }
+    if (!res.ok) { patchRow(row.id, { _saving: false, _error: reportServerError(res.error, 'admin_cup_roundform', 'Falha ao guardar.') }); return; }
     patchRow(row.id, { _saving: false, _error: null });
     onChange?.();
   };
@@ -117,7 +118,7 @@ function CoursesEditor({ roundId, courses, onChange, readOnly }) {
   const handleDeleteRow = async (row) => {
     patchRow(row.id, { _saving: true, _error: null });
     const res = await deleteCourse(row.id);
-    if (!res.ok) { patchRow(row.id, { _saving: false, _error: res.error?.message || 'Falha ao apagar.' }); return; }
+    if (!res.ok) { patchRow(row.id, { _saving: false, _error: reportServerError(res.error, 'admin_cup_roundform', 'Falha ao apagar.') }); return; }
     setRows((rs) => rs.filter((r) => r.id !== row.id));
     onChange?.();
   };
@@ -134,7 +135,7 @@ function CoursesEditor({ roundId, courses, onChange, readOnly }) {
       start_time: draft.start_time || null,
     });
     setAddSaving(false);
-    if (!res.ok) { setAddError(res.error?.message || 'Falha ao criar percurso.'); return; }
+    if (!res.ok) { setAddError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao criar percurso.')); return; }
     setRows((rs) => [...rs, { ...res.data, _saving: false, _error: null }]);
     setDraft({ code: '', name: '', distance_m: '', distance_status: 'provisoria', start_time: '' });
     setAdding(false);
@@ -256,7 +257,7 @@ export default function RoundForm({
     const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `serie-${Date.now()}`;
     const res = await createRaceSeries(competitionId, { slug, name });
-    if (!res.ok) { setSaveError(res.error?.message || 'Falha ao criar série.'); return; }
+    if (!res.ok) { setSaveError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao criar série.')); return; }
     setSeries((s) => [...s, res.data]);
     setField('series_id', res.data.id);
     setNewSeriesName('');
@@ -277,14 +278,14 @@ export default function RoundForm({
     if (isNew && !savedRound) {
       const res = await createRound(editionId, { ...buildNonDatePatch(), date: form.date || null, date_status: form.date_status });
       setSaving(false);
-      if (!res.ok) { setSaveError(res.error?.message || 'Falha ao criar jornada.'); return; }
+      if (!res.ok) { setSaveError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao criar jornada.')); return; }
       setSavedRound(res.data);
       onSaved?.(res.data);
       return;
     }
     const res = await updateRound(savedRound.id, buildNonDatePatch());
     setSaving(false);
-    if (!res.ok) { setSaveError(res.error?.message || 'Falha ao guardar jornada.'); return; }
+    if (!res.ok) { setSaveError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao guardar jornada.')); return; }
     setSavedRound(res.data);
     onSaved?.(res.data);
   };
@@ -302,7 +303,7 @@ export default function RoundForm({
     setPreviewError(null);
     const res = await previewRoundChange(savedRound.id, patch);
     setPreviewing(false);
-    if (!res.ok) { setPreviewError(res.error?.message || 'Falha ao calcular o impacto.'); return; }
+    if (!res.ok) { setPreviewError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao calcular o impacto.')); return; }
     setPreview({ patch, bands: res.data });
   };
 
@@ -311,7 +312,7 @@ export default function RoundForm({
     setConfirming(true);
     const res = await confirmRoundChange(savedRound.id, preview.patch);
     setConfirming(false);
-    if (!res.ok) { setPreviewError(res.error?.message || 'Falha ao gravar.'); return; }
+    if (!res.ok) { setPreviewError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao gravar.')); return; }
     setSavedRound(res.data);
     setPreview(null);
     onSaved?.(res.data);
@@ -323,7 +324,7 @@ export default function RoundForm({
     setDeletePreviewing(true);
     const res = await previewRoundChange(savedRound.id, { date_status: 'cancelada' });
     setDeletePreviewing(false);
-    if (!res.ok) { setDeleteError(res.error?.message || 'Falha ao calcular o impacto.'); return; }
+    if (!res.ok) { setDeleteError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao calcular o impacto.')); return; }
     setDeletePreview(res.data || {});
   };
 
@@ -341,7 +342,7 @@ export default function RoundForm({
     setDeleteError(null);
     const res = await deleteRound(savedRound.id);
     setDeleting(false);
-    if (!res.ok) { setDeletePreview(null); setDeleteError(res.error?.message || 'Falha ao apagar jornada.'); return; }
+    if (!res.ok) { setDeletePreview(null); setDeleteError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao apagar jornada.')); return; }
     setDeletePreview(null);
     onDeleted?.(savedRound.id);
     onClose?.();

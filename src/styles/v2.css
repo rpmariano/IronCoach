@@ -66,6 +66,8 @@ html.design-v2 {
   --border-chip: var(--v2-rule);
   --border-well: var(--text-4);
   --bg-scrim: rgba(10, 13, 18, .62);
+  /* A tinta por cima do véu (o X de uma miniatura): o véu é escuro nos três temas. */
+  --on-scrim: #ffffff;
   --carol-face-bg: var(--v2-panel);
   /* Os acentos da Ardósia, acertados para AA (≥ 4,5:1) sobre o fundo e o painel. */
   --warn: #ff8f63;
