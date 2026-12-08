@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { triggerHaptic, useCarouselHaptics } from './haptics';
+import { triggerHaptic, useCarouselHaptics, haptic, HAPTIC_PATTERNS, HAPTICS_KEY, hapticsEnabled, setHapticsEnabled, useHapticsEnabled, useHapticOnOpen } from './haptics';
 
 describe('haptics utility', () => {
   const originalVibrate = window.navigator.vibrate;
@@ -51,7 +51,7 @@ describe('useCarouselHaptics hook', () => {
       result.current.scrollTo(1);
     });
 
-    expect(vibrateMock).toHaveBeenCalledWith(30);
+    expect(vibrateMock).toHaveBeenCalledWith(10);
     expect(setCurrentIndex).toHaveBeenCalledWith(1);
     expect(scrollRef.current.scrollTo).toHaveBeenCalledWith({ left: 300, behavior: 'smooth' });
   });
@@ -109,7 +109,7 @@ describe('useCarouselHaptics hook', () => {
       result.current.handleTouchMove();
     });
 
-    expect(vibrateMock).toHaveBeenCalledWith(30);
+    expect(vibrateMock).toHaveBeenCalledWith(10);
     expect(setCurrentIndex).toHaveBeenCalledWith(1);
   });
 
@@ -193,5 +193,90 @@ describe('useCarouselHaptics hook', () => {
     expect(setCurrentIndex).toHaveBeenCalledWith(1);
 
     vi.useRealTimers();
+  });
+});
+
+describe('haptic(): os quatro tipos e a preferência «Vibração» (r32, lote 1)', () => {
+  let vibrate;
+  const setReduced = (on) => {
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: on && /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {} }));
+  };
+  beforeEach(() => {
+    localStorage.removeItem(HAPTICS_KEY);
+    vibrate = vi.fn().mockReturnValue(true);
+    window.navigator.vibrate = vibrate;
+    delete window.matchMedia;
+  });
+  afterEach(() => {
+    localStorage.removeItem(HAPTICS_KEY);
+    delete window.navigator.vibrate;
+    delete window.matchMedia;
+  });
+
+  it('cada tipo tem o seu padrão', () => {
+    expect(HAPTIC_PATTERNS).toEqual({ select: 10, tap: 15, success: [20, 40, 30], warn: [40, 60, 40] });
+    for (const kind of ['select', 'tap', 'success', 'warn']) {
+      haptic(kind);
+      expect(vibrate).toHaveBeenLastCalledWith(HAPTIC_PATTERNS[kind]);
+    }
+    expect(vibrate).toHaveBeenCalledTimes(4);
+  });
+
+  it('um tipo desconhecido não vibra', () => {
+    haptic('trovao');
+    haptic('constructor');
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('desligada não vibra, nem pelo triggerHaptic em bruto (a medalha)', () => {
+    setHapticsEnabled(false);
+    expect(localStorage.getItem(HAPTICS_KEY)).toBe('off');
+    expect(hapticsEnabled()).toBe(false);
+    haptic('success');
+    triggerHaptic([40, 30, 60]);
+    expect(vibrate).not.toHaveBeenCalled();
+    setHapticsEnabled(true);
+    haptic('tap');
+    expect(vibrate).toHaveBeenCalledWith(15);
+  });
+
+  it('sem escolha guardada: ligada, a não ser que o sistema peça movimento reduzido', () => {
+    expect(hapticsEnabled()).toBe(true);
+    setReduced(true);
+    expect(hapticsEnabled()).toBe(false);
+    haptic('select');
+    expect(vibrate).not.toHaveBeenCalled();
+    // A escolha explícita ganha ao sistema.
+    setHapticsEnabled(true);
+    haptic('select');
+    expect(vibrate).toHaveBeenCalledWith(10);
+  });
+
+  it('sem navigator.vibrate (iPhone) não faz nada e não lança', () => {
+    delete window.navigator.vibrate;
+    expect(() => { for (const k of ['select', 'tap', 'success', 'warn']) haptic(k); }).not.toThrow();
+  });
+
+  it('um vibrate que lança não parte a app', () => {
+    window.navigator.vibrate = vi.fn(() => { throw new Error('bloqueado'); });
+    expect(() => haptic('warn')).not.toThrow();
+  });
+
+  it('useHapticsEnabled acompanha a mudança', () => {
+    const { result } = renderHook(() => useHapticsEnabled());
+    expect(result.current).toBe(true);
+    act(() => setHapticsEnabled(false));
+    expect(result.current).toBe(false);
+  });
+
+  it('useHapticOnOpen vibra uma vez ao abrir, não ao fechar', () => {
+    const { rerender } = renderHook(({ open }) => useHapticOnOpen(open, 'warn'), { initialProps: { open: false } });
+    expect(vibrate).not.toHaveBeenCalled();
+    rerender({ open: true });
+    rerender({ open: true });
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith([40, 60, 40]);
+    rerender({ open: false });
+    expect(vibrate).toHaveBeenCalledTimes(1);
   });
 });

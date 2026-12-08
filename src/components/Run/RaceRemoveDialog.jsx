@@ -8,6 +8,7 @@ import '../../styles/v2-provas-folhas.css';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { useToast } from '../shared/ToastProvider';
+import { useHapticOnOpen } from '../../utils/haptics';
 import { raceHasResult, raceResultRuns, clearRaceResult, deleteRaceEvent } from '../../utils/raceResultClear';
 
 /* Apagar numa prova (bug de 2026-11-15: a atleta queria refazer o tempo e apagou a prova inteira).
@@ -34,6 +35,7 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
   useEffect(() => {
     if (isOpen) { setRunChoice('delete'); setBusy(false); }
   }, [isOpen, race?.id]);
+  useHapticOnOpen(isOpen && !!race, 'warn');
 
   if (!isOpen || !race) return null;
 

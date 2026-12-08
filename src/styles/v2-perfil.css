@@ -81,6 +81,8 @@
 
 /* ── Aspeto: os três temas, cada um com a amostra e o nome (2026-12-06) ─────────────── */
 .v2-aspeto { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* O interruptor da vibração por baixo dos temas: o filete separa-o (ganha ao :first-of-type do .v2-pfs-switch). */
+label.v2-pfs-switch.v2-aspeto-vibra { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--v2-rule); }
 .v2-aspeto-op {
   min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 10px 6px; cursor: pointer; text-align: center;

@@ -1,7 +1,67 @@
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { carouselPageWidth } from './settledTab';
 
+/* A vibração da app (r32, lote 1, 2026-12-08): um só sítio que decide. Quem chama diz o que
+   aconteceu, não o padrão:
+     select   10 ms         mudar de separador, escolher um dia, um chip, uma opção, um interruptor
+     tap      15 ms         ação primária (o «+», enviar à Carol)
+     success  [20, 40, 30]  guardado (a confirmação do registo, o toast de sucesso, o check-in)
+     warn     [40, 60, 40]  abrir uma confirmação de perigo, o toast de erro
+   Não vibra com a preferência «Vibração» desligada (Perfil › Aspeto). Sem escolha guardada, fica
+   ligada, a não ser que o sistema peça movimento reduzido. O iPhone não tem navigator.vibrate:
+   aí não faz nada, e nunca lança. */
+
+export const HAPTIC_PATTERNS = Object.freeze({
+  select: 10,
+  tap: 15,
+  success: [20, 40, 30],
+  warn: [40, 60, 40],
+});
+
+export const HAPTICS_KEY = 'ironcoach.haptics';
+const HAPTICS_EVENT = 'ironcoach:haptics';
+
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
+  } catch {
+    return false;
+  }
+}
+
+/** A vibração está ligada? A escolha guardada manda; sem ela, ligada salvo movimento reduzido. */
+export function hapticsEnabled() {
+  let stored = null;
+  try { stored = window.localStorage?.getItem(HAPTICS_KEY); } catch { /* storage bloqueado */ }
+  if (stored === 'on') return true;
+  if (stored === 'off') return false;
+  return !prefersReducedMotion();
+}
+
+export function setHapticsEnabled(on) {
+  try { window.localStorage?.setItem(HAPTICS_KEY, on ? 'on' : 'off'); } catch { /* storage bloqueado */ }
+  try { window.dispatchEvent(new CustomEvent(HAPTICS_EVENT, { detail: !!on })); } catch { /* sem DOM */ }
+}
+
+function subscribeHaptics(cb) {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (e) => { if (e?.key === HAPTICS_KEY) cb(); };
+  window.addEventListener(HAPTICS_EVENT, cb);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(HAPTICS_EVENT, cb);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export function useHapticsEnabled() {
+  return useSyncExternalStore(subscribeHaptics, hapticsEnabled, () => true);
+}
+
+/** O padrão em bruto (a medalha tem os seus). Respeita a preferência; sem vibrate, não faz nada. */
 export const triggerHaptic = (pattern = 15) => {
+  if (!hapticsEnabled()) return;
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
     try {
       navigator.vibrate(pattern);
@@ -11,10 +71,22 @@ export const triggerHaptic = (pattern = 15) => {
   }
 };
 
-/* O tique do carrossel, à medida que o cartão ativo muda: 30 ms para os motores de vibração
-   Android mais lentos registarem o feedback. Era o triggerCarouselTick exportado (saiu no lote 3,
-   2026-12-07: ninguém fora daqui o usava). */
-const carouselTick = () => triggerHaptic(30);
+/** A vibração por tipo: 'select' | 'tap' | 'success' | 'warn'. Um tipo desconhecido não vibra. */
+export function haptic(kind) {
+  const pattern = Object.prototype.hasOwnProperty.call(HAPTIC_PATTERNS, kind) ? HAPTIC_PATTERNS[kind] : null;
+  if (pattern != null) triggerHaptic(pattern);
+}
+
+/** Vibra uma vez quando `open` passa a verdadeiro (as confirmações de perigo ao abrir). */
+export function useHapticOnOpen(open, kind = 'warn') {
+  useEffect(() => {
+    if (open) haptic(kind);
+  }, [open, kind]);
+}
+
+/* O tique do carrossel, à medida que o cartão ativo muda: o `select` comum (r32, 2026-12-08), para
+   todos os carrosséis falarem a mesma língua que a barra de baixo e os seletores. Antes eram 30 ms. */
+const carouselTick = () => haptic('select');
 
 /**
  * Custom React hook for adding haptic feedback to carousels.

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import './Toast.css';
+import { haptic } from '../../utils/haptics';
 
 const ToastContext = createContext({
   showToast: (message, type = 'success') => {}
@@ -56,6 +57,9 @@ export const ToastProvider = ({ children }) => {
       : null;
     const id = crypto.randomUUID();
     setToasts((prev) => [...prev, { id, message, type, action }]);
+    // A vibração pelo tipo (r32): guardado vibra a sucesso, um erro avisa. Os outros tons não vibram.
+    if (type === 'success') haptic('success');
+    else if (type === 'error') haptic('warn');
     const ms = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
     timers.current.set(id, setTimeout(() => dismiss(id), ms));
   }, [dismiss]);

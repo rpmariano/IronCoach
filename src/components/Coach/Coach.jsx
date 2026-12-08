@@ -36,6 +36,7 @@ import { isOnboardingDoneLocally } from '../../utils/onboarding';
 import { useDesignV2 } from '../../utils/designV2';
 import { useRaceDayVoice, raceDaySuggestions, mergeSuggestions } from '../../utils/raceDayVoice';
 import { V2Message, V2Typing, V2Chip, V2ComposerRow } from './CoachV2Parts';
+import { haptic } from '../../utils/haptics';
 
 // Chave única — o chat da Carol é uma conversa só, não um registo por id
 // como os formulários (RunAgenda, MealRegistration, ...), por isso não há
@@ -1466,6 +1467,7 @@ export default function Coach() {
     // Um "Reenviar" de só fotos volta com as imagens nos extras (retryExtras).
     const retriedImages = Array.isArray(extras?.images) && extras.images.length > 0;
     if ((!typed && !sendPhotos.length && !retriedImages) || coachLoading) return;
+    haptic('tap');
     // Mudou de assunto (ou disse a escolha por escrito): os botões do perfil de carga saem (#123).
     setLoadChoice(null);
     // Só fotos: o servidor responde a "olha para estas fotos"; aqui a bolha mostra só a linha das fotos.

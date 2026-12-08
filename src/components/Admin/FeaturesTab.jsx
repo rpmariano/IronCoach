@@ -4,6 +4,7 @@ import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
 import { FEATURES } from '../../store/featureFlagsSlice';
 import '../../styles/v2-admin.css';
+import { haptic } from '../../utils/haptics';
 
 /* Admin · Funcionalidades («v1 lite», aprovado pelo Rui, 2026-11-22). Um interruptor por chave de
    app_feature_flags, com o nome e o que esconde. A mudança grava logo (setFeatureFlag: upsert, a
@@ -71,7 +72,7 @@ export default function FeaturesTab({ users = [] }) {
                   aria-checked={on}
                   aria-label={`${f.label}: ${on ? 'ligado' : 'desligado'}`}
                   disabled={!!busyKey}
-                  onClick={() => toggle(f.key)}
+                  onClick={() => { haptic('select'); toggle(f.key); }}
                   data-testid={`feature-${f.key}-switch`}
                   className="v2-adm-switch"
                 >

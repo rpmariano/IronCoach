@@ -5,6 +5,7 @@ import { useCupForHome } from '../../utils/useCup';
 import { useToast } from '../shared/ToastProvider';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-trofeu.css';
+import { haptic } from '../../utils/haptics';
 
 /* Os avisos do Troféu no Perfil › Carol (specs/trofeu.md §8, Fase 5).
    2026-09-27.
@@ -60,7 +61,7 @@ function Interruptor({ field, label, hint, checked, disabled, busy, onToggle }) 
         aria-labelledby={labelId}
         aria-describedby={hintId}
         aria-busy={busy || undefined}
-        onChange={(e) => { if (!disabled) onToggle(field, e.target.checked); }}
+        onChange={(e) => { if (!disabled) { haptic('select'); onToggle(field, e.target.checked); } }}
       />
     </label>
   );

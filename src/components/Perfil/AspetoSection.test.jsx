@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
 const update = vi.fn();
@@ -11,6 +11,7 @@ vi.mock('../../lib/supabase', () => ({
 const { useAppStore } = await import('../../store');
 const { default: AspetoSection, ASPETO_SAVE_ERROR } = await import('./AspetoSection');
 const { UI_THEME_KEY } = await import('../../utils/uiTheme');
+const { HAPTICS_KEY, haptic } = await import('../../utils/haptics');
 
 beforeEach(() => {
   localStorage.clear();
@@ -73,5 +74,39 @@ describe('Perfil › Aspeto', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Claro' }));
     expect(update).not.toHaveBeenCalled();
     expect(document.documentElement.getAttribute('data-ui-theme')).toBe('claro');
+  });
+});
+
+describe('Perfil › Aspeto › Vibração (r32, lote 1)', () => {
+  const withReduced = (on) => {
+    window.matchMedia = vi.fn().mockImplementation((q) => ({ matches: on && /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {} }));
+  };
+  afterEach(() => { delete window.matchMedia; delete window.navigator.vibrate; });
+
+  it('o interruptor «Vibração» ligado por omissão; desligar grava no telemóvel e a vibração para', () => {
+    const vibrate = vi.fn();
+    window.navigator.vibrate = vibrate;
+    render(<AspetoSection />);
+    const sw = screen.getByRole('switch', { name: /Vibração/ });
+    expect(screen.getByTestId('perfil-vibracao')).toHaveClass('v2-pfs-switch');
+    expect(sw).toBeChecked();
+    fireEvent.click(sw);
+    expect(sw).not.toBeChecked();
+    expect(localStorage.getItem(HAPTICS_KEY)).toBe('off');
+    haptic('tap');
+    expect(vibrate).not.toHaveBeenCalled();
+    // Ligar outra vez vibra uma vez, de amostra.
+    fireEvent.click(sw);
+    expect(sw).toBeChecked();
+    expect(localStorage.getItem(HAPTICS_KEY)).toBe('on');
+    expect(vibrate).toHaveBeenCalledWith(10);
+    // Não toca na conta: é do dispositivo, como o tema guardado.
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('com movimento reduzido no sistema, vem desligada', () => {
+    withReduced(true);
+    render(<AspetoSection />);
+    expect(screen.getByRole('switch', { name: /Vibração/ })).not.toBeChecked();
   });
 });
