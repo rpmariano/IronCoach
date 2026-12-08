@@ -630,6 +630,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
   // «Abrir a prova» como link no herói quando a ação principal é outra.
   const heroLink = race && !raceToRegister && action.label !== 'Abrir a prova';
+  /* Um só «Abrir a prova» (5.ª crítica, P1): na véspera, a fala da Carol trazia o seu, além do botão
+     principal ou da ligação do herói. Quando o herói já abre esta prova, a Carol não repete a ação,
+     como já acontece no dia da prova. */
+  const heroAbreAProva = !!race && !raceToRegister && (heroLink || action.label === 'Abrir a prova');
+  const repeteAbrir = (m) => heroAbreAProva && !!m?.action && !m.action.registar && m.action.raceId === race.id;
   // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a prova» depois.
   const raceDayAction = diaDaProva && raceVoice?.action ? {
     label: raceVoice.action.label,
@@ -700,14 +705,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             <p id="home-v2-carol-text" style={carolAberta ? undefined : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               <span className="v2-who">Carol.</span> <MessageText m={{ ...doMomento[0], text: carol }} />
             </p>
-            {!(diaDaProva && raceDayAction) && <CarolMessageActions m={doMomento[0]} onOpenRace={onOpenRace} />}
+            {!(diaDaProva && raceDayAction) && !repeteAbrir(doMomento[0]) && <CarolMessageActions m={doMomento[0]} onOpenRace={onOpenRace} />}
             {carolAberta && doMomento.slice(1).map((m) => (
               <div key={m.key} data-testid="home-v2-carol-more">
                 <p className="v2-say-more">
                   <span className="v2-say-label" style={m.color === 'var(--warn)' ? { color: 'var(--warn)' } : undefined}>{m.label}.</span>{' '}
                   <MessageText m={{ ...m, text: String(m.text).replace(/\s+—\s+/g, ': ') }} />
                 </p>
-                <CarolMessageActions m={m} onOpenRace={onOpenRace} />
+                {!repeteAbrir(m) && <CarolMessageActions m={m} onOpenRace={onOpenRace} />}
               </div>
             ))}
             {quota && <p role="status" className="v2-say-more" data-testid="carol-quota-notice">{quota}</p>}

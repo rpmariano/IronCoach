@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -114,6 +114,29 @@ describe('Início v2 na véspera', () => {
     const carol = await screen.findByTestId('home-v2-carol');
     expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('Amanhã');
     expect(carol).toHaveTextContent(/Amanhã é dia de prova: São Silvestre/);
+  });
+
+  /* 5.ª crítica, P1: na véspera havia dois «Abrir a prova», o da Carol e o do herói. Fica um só. */
+  it('um só «Abrir a prova»: o botão principal, sem o da Carol', async () => {
+    vi.setSystemTime(new Date('2026-12-30T15:00:00Z'));
+    renderHome();
+    const carol = await screen.findByTestId('home-v2-carol');
+    expect(screen.getAllByRole('button', { name: 'Abrir a prova' })).toHaveLength(1);
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Abrir a prova');
+    expect(within(carol).queryByRole('button', { name: 'Abrir a prova' })).toBeNull();
+  });
+
+  it('com um treino por fazer: a ligação do herói, sem o da Carol', async () => {
+    vi.setSystemTime(new Date('2026-12-30T15:00:00Z'));
+    useAppStore.setState({
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-28', period_end: '2027-01-03' }],
+      coachPlanItems: [{ id: 'i-solto', plan_id: 'p1', planned_date: '2026-12-30', kind: 'corrida', training_type: 'continuo', target_distance_km: 4, status: 'pendente' }],
+    });
+    renderHome();
+    const carol = await screen.findByTestId('home-v2-carol');
+    expect(screen.getAllByRole('button', { name: 'Abrir a prova' })).toHaveLength(1);
+    expect(screen.getByTestId('home-v2-open-race')).toBeInTheDocument();
+    expect(within(carol).queryByRole('button', { name: 'Abrir a prova' })).toBeNull();
   });
 });
 
