@@ -38,7 +38,7 @@
 .v2-rgym-sheet-d { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
 .v2-rgym-acts { display: flex; flex-direction: column; gap: 8px; }
 .v2-rgym-acts .v2-btn, .v2-rgym-acts .v2-btn.is-quiet { margin-top: 0; }
-.v2-btn.v2-rgym-go { background: var(--gym); color: var(--gym-ink); }
+.v2-btn.v2-rgym-go { --v2-btn-bg: var(--gym); background: var(--v2-btn-bg); color: var(--gym-ink); }
 .v2-act.v2-rgym-back { align-self: center; padding: 0 12px; }
 
 @media (prefers-reduced-motion: no-preference) {

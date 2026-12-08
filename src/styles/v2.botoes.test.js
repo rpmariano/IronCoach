@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const css = (f) => readFileSync(resolve(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const COMP = css('v2-components.css');
 // As regras do ficheiro: [seletores (lista), corpo].
-const regras = (src) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, corpo]) => [sel.split(',').map((s) => s.trim()), corpo]);
+const regras = (src) => [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, corpo]) => [sel.split(/,(?![^(]*\))/).map((s) => s.trim()), corpo]);
 const corpoDe = (src, seletor) => regras(src).filter(([sels]) => sels.includes(seletor)).map(([, c]) => c).join(';');
 
 describe('os botões do v2: o conjunto fechado', () => {
@@ -17,16 +17,16 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(base).toMatch(/border-radius: var\(--v2-radius\)/);
     expect(base).toMatch(/min-height: 48px/);
     expect(base).toMatch(/font: 700 16\.5px var\(--v2-font\)/);
-    expect(base).toMatch(/background: var\(--v2-acc\); color: var\(--v2-acc-ink\)/);
+    expect(base).toMatch(/--v2-btn-bg: var\(--v2-acc\);\s*background: var\(--v2-btn-bg\); color: var\(--v2-acc-ink\)/);
     const todas = regras(COMP).filter(([sels]) => sels.some((s) => /\.v2-(btn|fol-btn|cup-btn|adm-btn)\b/.test(s))).map(([, c]) => c).join(';');
     expect(todas).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|gradient|box-shadow|uppercase/i);
   });
 
   it('os modificadores: is-race, is-quiet, is-coach, is-danger, is-danger-quiet, is-sm (44 px, 600) e is-auto', () => {
-    expect(corpoDe(COMP, '.v2-btn.is-race')).toMatch(/background: var\(--race\); color: var\(--race-ink\)/);
+    expect(corpoDe(COMP, '.v2-btn.is-race')).toMatch(/--v2-btn-bg: var\(--race\); background: var\(--v2-btn-bg\); color: var\(--race-ink\)/);
     expect(corpoDe(COMP, '.v2-btn.is-quiet')).toMatch(/background: transparent; color: var\(--v2-ink\); border-color: var\(--v2-rule\)/);
-    expect(corpoDe(COMP, '.v2-btn.is-coach')).toMatch(/background: var\(--coach\); color: var\(--coach-ink\)/);
-    expect(corpoDe(COMP, '.v2-btn.is-danger')).toMatch(/background: var\(--danger\); color: var\(--danger-ink\)/);
+    expect(corpoDe(COMP, '.v2-btn.is-coach')).toMatch(/--v2-btn-bg: var\(--coach\); background: var\(--v2-btn-bg\); color: var\(--coach-ink\)/);
+    expect(corpoDe(COMP, '.v2-btn.is-danger')).toMatch(/--v2-btn-bg: var\(--danger\); background: var\(--v2-btn-bg\); color: var\(--danger-ink\)/);
     expect(corpoDe(COMP, '.v2-btn.is-danger-quiet')).toMatch(/color: var\(--danger\); border-color: var\(--tint-danger-bd\)/);
     expect(corpoDe(COMP, '.v2-btn.is-sm')).toMatch(/min-height: 44px; font-size: 15px; font-weight: 600/);
     expect(corpoDe(COMP, '.v2-btn.is-auto')).toMatch(/width: auto/);
@@ -46,12 +46,12 @@ describe('os botões do v2: o conjunto fechado', () => {
       expect(regras(COMP).some(([sels]) => sels.includes(`.v2-btn.${m}`) && sels.includes(`.v2-fol-btn.${m}`))).toBe(true);
     }
     // O Troféu: âmbar e is-sm por omissão.
-    expect(corpoDe(COMP, '.v2-cup-btn')).toMatch(/background: var\(--race\)/);
+    expect(corpoDe(COMP, '.v2-cup-btn')).toMatch(/--v2-btn-bg: var\(--race\)/);
     expect(regras(COMP).some(([sels]) => sels.includes('.v2-btn.is-sm') && sels.includes('.v2-cup-btn'))).toBe(true);
     // O Admin: secundário is-sm por omissão; is-primary é o primário; is-danger é o perigo discreto; is-add tracejado.
     expect(regras(COMP).some(([sels]) => sels.includes('.v2-btn.is-quiet') && sels.includes('.v2-adm-btn'))).toBe(true);
     expect(regras(COMP).some(([sels]) => sels.includes('.v2-btn.is-sm') && sels.includes('.v2-adm-btn'))).toBe(true);
-    expect(corpoDe(COMP, '.v2-adm-btn.is-primary')).toMatch(/background: var\(--v2-acc\)/);
+    expect(corpoDe(COMP, '.v2-adm-btn.is-primary')).toMatch(/--v2-btn-bg: var\(--v2-acc\)/);
     expect(regras(COMP).some(([sels]) => sels.includes('.v2-btn.is-danger-quiet') && sels.includes('.v2-adm-btn.is-danger'))).toBe(true);
     expect(corpoDe(COMP, '.v2-adm-btn.is-add')).toMatch(/border-style: dashed/);
   });
@@ -84,5 +84,22 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(camada).toMatch(/\.v2-btn\.is-sm \{ margin-top: 0;/);
     // A aparência fica fora da camada: ganha sempre aos utilitários (text-xs, bg-…).
     expect(camada).not.toMatch(/background|color:|font/);
+  });
+  it('um botão desligado não reage ao :hover nem ao :active (aviso do hook)', () => {
+    const estados = regras(COMP).filter(([sels]) => sels.some((x) => /\.v2-(btn|fol-btn|cup-btn|adm-btn)\b/.test(x) && /:hover|:active/.test(x)));
+    expect(estados.length).toBeGreaterThan(0);
+    for (const [sels] of estados) for (const x of sels) expect(x).toMatch(/:not\(:disabled\)/);
+    // E o desligado é só a opacidade, sem fundo nem cor.
+    expect(corpoDe(COMP, '.v2-btn:disabled')).not.toMatch(/background|color/);
+  });
+
+  it('os cheios têm um hover comum por token: o primário, o primário do Admin, a prova, a Carol, o perigo (aviso do hook)', () => {
+    const r = regras(COMP).find(([sels]) => sels.includes('.v2-btn:not(:disabled):is(:hover, :active)'));
+    expect(r).toBeTruthy();
+    expect(r[0]).toContain('.v2-adm-btn.is-primary:not(:disabled):is(:hover, :active)');
+    expect(r[1]).toMatch(/background: color-mix\(in srgb, var\(--v2-btn-bg\) 88%, var\(--v2-bg\)\)/);
+    // Os sítios que pintam a .v2-btn na cor de um módulo mudam o token, não só o fundo.
+    expect(css('v2-registo-ginasio.css')).toMatch(/\.v2-btn\.v2-rgym-go \{ --v2-btn-bg: var\(--gym\); background: var\(--v2-btn-bg\)/);
+    expect(css('v2-evo-corpo.css')).toMatch(/--v2-btn-bg: var\(--body\); background: var\(--v2-btn-bg\)/);
   });
 });
