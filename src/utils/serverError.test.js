@@ -38,6 +38,31 @@ describe('serverError', () => {
     expect(mocks.log).not.toHaveBeenCalled();
   });
 
+  it('o meta guarda o código, a mensagem original, a função/tabela, a origem e o contexto de quem chama', () => {
+    const err = Object.assign({ code: '23503', message: 'update or delete on table "cup_teams" violates foreign key constraint "cup_entries_team_fkey" on table "cup_entries"', details: 'Key (id)=(7) is still referenced.', hint: null }, { source: 'delete cup_teams' });
+    reportServerError(err, 'admin_cup_teamspanel', 'x', { teamId: 7 });
+    expect(mocks.log).toHaveBeenCalledWith('error', 'server_error_hidden', err.message, {
+      where: 'admin_cup_teamspanel',
+      code: '23503',
+      message: err.message,
+      details: 'Key (id)=(7) is still referenced.',
+      hint: null,
+      target: 'table cup_teams; constraint cup_entries_team_fkey; table cup_entries',
+      source: 'delete cup_teams',
+      teamId: 7,
+    });
+  });
+
+  it('as funcionalidades: o store devolve o código do erro e o FeaturesTab passa a chave e o valor', () => {
+    const slice = readFileSync(resolve(__dirname, '../store/featureFlagsSlice.js'), 'utf8');
+    expect(slice).toMatch(/return \{ ok: false, message: error\?\.message \|\| 'Não consegui gravar\.', code: error\?\.code \?\? null, details: error\?\.details \?\? null, hint: error\?\.hint \?\? null \}/);
+    const tab = readFileSync(resolve(__dirname, '../components/Admin/FeaturesTab.jsx'), 'utf8');
+    expect(tab).toMatch(/reportServerError\(\{ \.\.\.res, source: 'upsert app_feature_flags' \}, 'admin_feature_flag', '', \{ key, enabled: !flags\[key\] \}\)/);
+    const admin = readFileSync(resolve(__dirname, '../components/Admin/Admin.jsx'), 'utf8');
+    expect(admin).toMatch(/fail\(usersRes\.error, 'rpc admin_list_users'\)/);
+    expect(admin).toMatch(/\{ bugReportId: report\.id \}/);
+  });
+
   it('o Admin e as Competições já não põem err.message nem res.error?.message no ecrã', () => {
     const src = (f) => readFileSync(resolve(__dirname, '../components/Admin', f), 'utf8');
     for (const f of ['Admin.jsx', 'FeaturesTab.jsx', 'Competitions/index.jsx', 'Competitions/RoundForm.jsx', 'Competitions/RoundsPanel.jsx', 'Competitions/TeamsPanel.jsx', 'Competitions/EditionDetail.jsx', 'Competitions/ClassificationPanel.jsx']) {

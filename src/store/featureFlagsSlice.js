@@ -102,7 +102,9 @@ export const createFeatureFlagsSlice = (set, get) => ({
       .upsert({ key, enabled: !!enabled }, { onConflict: 'key' })
       .select('key, enabled, updated_at, updated_by')
       .maybeSingle();
-    if (error || !data) return { ok: false, message: error?.message || 'Não consegui gravar.' };
+    if (error || !data) {
+      return { ok: false, message: error?.message || 'Não consegui gravar.', code: error?.code ?? null, details: error?.details ?? null, hint: error?.hint ?? null };
+    }
     const rows = [...(get().featureFlagRows || []).filter((r) => r.key !== key), data];
     writeFeatureCache(rows);
     set({ featureFlags: resolveFeatureFlags(rows), featureFlagRows: rows, featureFlagsSource: 'server' });

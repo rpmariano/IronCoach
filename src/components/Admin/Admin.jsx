@@ -234,7 +234,7 @@ export default function Admin() {
       });
       if (error) {
         console.error('Supabase error details:', error);
-        throw error;
+        throw Object.assign(error, { source: 'insert bug_notifications' });
       }
 
       alert('Notificação enviada com sucesso!');
@@ -242,7 +242,7 @@ export default function Admin() {
       closeBugDetail();
     } catch (err) {
       console.error('[BugNotification] Erro ao enviar:', err);
-      alert(reportServerError(err, 'admin_bug_notification', 'Não consegui enviar a notificação. Tenta outra vez.'));
+      alert(reportServerError(err, 'admin_bug_notification', 'Não consegui enviar a notificação. Tenta outra vez.', { bugReportId: report.id }));
     } finally {
       setBugNotificationSending(false);
     }
@@ -342,10 +342,12 @@ export default function Admin() {
         supabase.from('coach_messages').select('id, user_id, role, created_at')
       ]);
 
-      if (usersRes.error) throw usersRes.error;
-      if (logsRes.error) throw logsRes.error;
-      if (mealsRes.error) throw mealsRes.error;
-      if (coachRes.error) throw coachRes.error;
+      // De onde veio o erro (lote 7): vai para o meta do app_logs com o código e a mensagem.
+      const fail = (e, source) => { throw Object.assign(e, { source }); };
+      if (usersRes.error) fail(usersRes.error, 'rpc admin_list_users');
+      if (logsRes.error) fail(logsRes.error, 'select app_logs');
+      if (mealsRes.error) fail(mealsRes.error, 'select meals');
+      if (coachRes.error) fail(coachRes.error, 'select coach_messages');
 
       setData({
         users: usersRes.data || [],
