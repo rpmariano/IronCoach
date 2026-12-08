@@ -77,7 +77,7 @@ export default function StatusCard({ gauges, empty = false, onRegisterMeal, meal
         )}
       </div>
       {onOpenHistory && (
-        <button type="button" data-testid="status-card-history" onClick={onOpenHistory} className="flex items-center justify-between w-full min-h-[44px] mt-2 text-left text-[12px] font-bold" style={{ color: 'var(--text-3)', borderTop: '1px solid var(--v2-rule)' }}>
+        <button type="button" data-testid="status-card-history" onClick={onOpenHistory} className="v2-row is-line">
           <span className="flex items-center gap-2">
             <CalendarDays size={15} style={{ color: 'var(--neon-kcal)' }} className="shrink-0" />
             Ver dias anteriores: o objetivo e se o atingiste
@@ -86,7 +86,7 @@ export default function StatusCard({ gauges, empty = false, onRegisterMeal, meal
         </button>
       )}
       {mealsModel && (
-        <button type="button" data-testid="status-card-meals" onClick={() => onOpenMeals?.()} className="flex items-center justify-between w-full min-h-[44px] mt-2 text-left text-[12px] font-bold" style={{ color: 'var(--text-3)', borderTop: '1px solid var(--v2-rule)' }}>
+        <button type="button" data-testid="status-card-meals" onClick={() => onOpenMeals?.()} className="v2-row is-line">
           <span className="flex items-center gap-2">
             <Utensils size={15} style={{ color: 'var(--gym)' }} className="shrink-0" />
             O que a Carol sugere comer hoje

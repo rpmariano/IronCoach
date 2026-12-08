@@ -68,8 +68,7 @@ export function MessageAction({ action, onOpenRace }) {
         type="button"
         data-testid="carol-card-action"
         onClick={() => open(action.raceId)}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-[11px] text-[12.5px] font-extrabold"
-        style={{ minHeight: 44, padding: '0 14px', background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', color: 'var(--race)' }}
+        className="v2-btn is-race is-sm mt-0"
       >
         {action.label}
       </button>
@@ -85,8 +84,8 @@ export function MessageAction({ action, onOpenRace }) {
 export function MessageActions({ actions, onOpenRace }) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(null);
-  const estilo = { minHeight: 44, padding: '0 14px', background: 'var(--tint-race-bg)', border: '1px solid var(--tint-race-bd)', color: 'var(--race)' };
-  const classe = 'flex-1 inline-flex items-center justify-center gap-1.5 rounded-[11px] text-[12.5px] font-extrabold';
+  // Lote 7: o conjunto fechado (.v2-btn discreta, com ícone), no botão e na ligação.
+  const classe = 'v2-btn is-quiet is-sm is-ic mt-0 flex-1';
   const inscrevi = async (a) => {
     setBusy(a.roundId);
     const res = await useAppStore.getState().markCupEntryDone(a.roundId, true);
@@ -98,14 +97,14 @@ export function MessageActions({ actions, onOpenRace }) {
       {actions.map((a) => {
         if (a.kind === 'link') {
           return (
-            <a key={`link:${a.href}`} href={a.href} target="_blank" rel="noopener noreferrer" data-testid="carol-card-link" aria-label={`${a.ariaLabel || a.label} (abre o site oficial)`} className={classe} style={{ ...estilo, textDecoration: 'none' }}>
+            <a key={`link:${a.href}`} href={a.href} target="_blank" rel="noopener noreferrer" data-testid="carol-card-link" aria-label={`${a.ariaLabel || a.label} (abre o site oficial)`} className={classe} style={{ textDecoration: 'none' }}>
               {a.label} <ExternalLink size={12} aria-hidden="true" />
             </a>
           );
         }
         if (a.kind === 'entry_done') {
           return (
-            <button key={`entry:${a.roundId}`} type="button" data-testid="carol-card-entry-done" disabled={busy === a.roundId} onClick={() => inscrevi(a)} className={classe} style={estilo}>
+            <button key={`entry:${a.roundId}`} type="button" data-testid="carol-card-entry-done" disabled={busy === a.roundId} onClick={() => inscrevi(a)} className={classe}>
               {a.label}
             </button>
           );

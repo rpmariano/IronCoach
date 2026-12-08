@@ -834,7 +834,7 @@ export default function Perfil() {
                         type="button"
                         onClick={startPlaceEdit}
                         aria-label={`Mudar onde treinas (${draft.training_city})`}
-                        className="min-h-[44px] px-3 text-xs font-semibold rounded-lg hover:bg-[var(--surface-glass)] transition"
+                        className="v2-act"
                       >
                         Mudar
                       </button>
@@ -842,7 +842,7 @@ export default function Perfil() {
                         type="button"
                         onClick={() => setTrainingPlace(null)}
                         aria-label="Tirar onde treinas"
-                        className="min-h-[44px] px-3 text-xs font-semibold text-[var(--text-3)] rounded-lg hover:bg-[var(--surface-glass)] transition"
+                        className="v2-act"
                       >
                         Tirar
                       </button>
@@ -871,7 +871,7 @@ export default function Perfil() {
                       <button
                         type="submit"
                         disabled={placeSearching || placeQuery.trim().length < 2}
-                        className="min-h-[44px] px-3 shrink-0 rounded-xl border border-[var(--border-glass)] bg-[var(--surface-soft)] text-xs font-semibold hover:bg-[var(--surface-glass)] disabled:opacity-50 transition"
+                        className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0"
                       >
                         {placeSearching ? 'A procurar…' : 'Procurar'}
                       </button>
@@ -879,7 +879,7 @@ export default function Perfil() {
                         <button
                           type="button"
                           onClick={cancelPlaceEdit}
-                          className="min-h-[44px] px-2 shrink-0 text-xs font-semibold text-[var(--text-3)] rounded-xl hover:bg-[var(--surface-glass)] transition"
+                          className="v2-act"
                         >
                           Cancelar
                         </button>
@@ -934,7 +934,7 @@ export default function Perfil() {
             <p className="text-[11px] text-[var(--text-3)] mb-3">Sessão iniciada como <b className="text-[var(--text-3)]">{session?.user?.email}</b></p>
             {/* No v2 (3.ª crítica, P2): uma ação secundária, neutra; o vermelho é do que apaga. */}
             <button onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} data-testid="perfil-sign-out" className={v2
-              ? 'w-full min-h-[44px] border border-[var(--border-glass)] text-[var(--text-1)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 transition disabled:opacity-60'
+              ? 'v2-btn is-quiet is-sm is-ic mt-0'
               : 'w-full min-h-[44px] border border-[var(--tint-danger-bd)] text-[var(--danger)] text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-1.5 hover:bg-[var(--tint-danger-bg)] transition disabled:opacity-60'}>
               <LogOut size={14} /> {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
             </button>
@@ -1411,10 +1411,7 @@ export default function Perfil() {
                       const on = carolTypes.includes(key);
                       return (
                         <button key={key} type="button" aria-pressed={on} onClick={() => toggleCarolPushType(key)}
-                          className="min-h-[44px] rounded-xl px-3 text-[12px] font-bold text-left"
-                          style={on
-                            ? { background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)', color: 'var(--coach)' }
-                            : { background: 'var(--surface-soft)', border: '1px solid var(--border-glass)', color: 'var(--text-3)' }}>
+                          className="v2-btn is-quiet is-sm mt-0 text-left">
                           {label}
                         </button>
                       );
@@ -1500,11 +1497,7 @@ export default function Perfil() {
                       'dietary_restrictions',
                       normalizeRestrictions(toggleRestriction(draft.dietary_restrictions, r.key))
                     )}
-                    className={`tap-h-44 px-3 rounded-xl text-xs font-semibold border transition active:scale-95 ${
-                      ativa
-                        ? 'bg-[var(--mod-coach-to)]/20 border-[var(--mod-coach-to)]/60 text-[var(--mod-coach-to)]'
-                        : 'bg-[var(--surface-soft)] border-[var(--border-glass)] text-[var(--text-3)]'
-                    }`}
+                    className="v2-btn is-quiet is-sm is-auto mt-0"
                   >
                     {r.label}
                   </button>

@@ -785,9 +785,9 @@ describe('CarolCard — o cartão da Carol no Início', () => {
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
         expect(link.getAttribute('aria-label')).toBe('Inscrever-me na jornada 3 (abre o site oficial)');
-        expect(parseInt(link.style.minHeight, 10)).toBe(44);
+        expect(link).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
         const btn = screen.getByTestId('carol-card-entry-done');
-        expect(parseInt(btn.style.minHeight, 10)).toBe(44);
+        expect(btn).toHaveClass('v2-btn', 'is-sm');
         await act(async () => { fireEvent.click(btn); });
         expect(markCupEntryDone).toHaveBeenCalledWith('r-c3', true);
         // O aviso é da inscrição: âmbar não, coral (--warn), como os avisos.

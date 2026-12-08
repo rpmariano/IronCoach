@@ -115,8 +115,8 @@ export default function Warning({
 }
 
 /**
- * Botão de ação de um Warning — 44px de altura (piso de toque do ponto 2),
- * na cor do tom, sobre a tinta do tom.
+ * Botão de ação de um Warning: a .v2-btn discreta de 44 px (lote 7), a de perigo
+ * no tom danger. O piso de toque vem da classe, não do style de quem chama.
  */
 export function WarningAction({ tone = 'warn', onClick, children, type = 'button', style, ...rest }) {
   const safeTone = TONE_ICON[tone] ? tone : 'warn';
@@ -124,24 +124,10 @@ export function WarningAction({ tone = 'warn', onClick, children, type = 'button
     <button
       type={type}
       onClick={onClick}
-      // `style` é FUNDIDO, não espalhado com o resto das props: enquanto ia
-      // no {...rest}, um chamador que passasse style (ex.: o "Tentar de
-      // novo" do AnalysisFailure, a alinhar o ícone) substituía o objeto
-      // inteiro e levava com ele o piso de toque — o botão caía a 24px de
-      // altura, medido no browser. O piso do ponto 2 não pode depender de
-      // quem chama se lembrar dele.
-      style={{
-        minHeight: 'var(--tap)',
-        padding: '0 14px',
-        borderRadius: 'var(--radius-sm)',
-        background: `var(--tint-${safeTone}-bg)`,
-        border: `1px solid var(--tint-${safeTone}-bd)`,
-        color: `var(--${safeTone})`,
-        fontSize: 'var(--text-xs)',
-        fontWeight: 700,
-        cursor: 'pointer',
-        ...style,
-      }}
+      className={`v2-btn ${safeTone === 'danger' ? 'is-danger-quiet' : 'is-quiet'} is-sm is-auto mt-0`}
+      // O style de quem chama (ex.: o «Tentar de novo» do AnalysisFailure, a
+      // alinhar o ícone) já não leva o piso de toque: esse é da classe.
+      style={style}
       {...rest}
     >
       {children}

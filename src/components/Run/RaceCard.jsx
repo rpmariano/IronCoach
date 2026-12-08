@@ -157,7 +157,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
             type="button"
             aria-label={expanded ? 'Fechar detalhes da prova' : 'Ver detalhes da prova'}
             aria-expanded={expanded}
-            className="tap-44 text-[var(--text-3)] hover:text-[var(--text-1)]"
+            className="v2-act is-icon"
           >
             {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>

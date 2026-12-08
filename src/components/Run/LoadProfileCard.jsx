@@ -34,8 +34,7 @@ function ProfileWhy() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         data-testid="load-profile-why-toggle"
-        className="text-[12px] font-bold underline"
-        style={{ color: 'var(--text-2)', minHeight: 44 }}
+        className="v2-act"
       >
         {open ? 'Fechar' : 'Porquê?'}
       </button>
@@ -79,12 +78,7 @@ function ProfileOptions({ state, busy, onChoose }) {
             onClick={() => onChoose(p)}
             data-testid={`load-profile-choose-${p}`}
             aria-pressed={current}
-            className="w-full text-left rounded-xl px-3 py-2.5 disabled:opacity-60"
-            style={{
-              minHeight: 44,
-              background: current ? 'var(--surface-soft)' : 'rgba(255,255,255,.04)',
-              border: `1px solid ${current ? 'var(--run)' : 'var(--border-glass)'}`,
-            }}
+            className="v2-btn is-quiet is-sm mt-0 text-left"
           >
             <span className="block text-[13px] font-extrabold text-[var(--text-1)]">
               {LOAD_PROFILE_LABELS[p]}{current ? ' · o teu' : ''}
@@ -134,8 +128,7 @@ export function LoadProfileChoice({ raceId, disabled = false, onDone, onLater })
           onClick={onLater}
           disabled={busy}
           data-testid="load-choice-later"
-          className="w-full mt-2 text-[13px] font-bold rounded-xl"
-          style={{ minHeight: 44, color: 'var(--text-2)', border: '1px solid var(--border-glass)' }}
+          className="v2-btn is-quiet is-sm mt-2"
         >
           Agora não
         </button>
@@ -178,7 +171,7 @@ export default function LoadProfileCard({ raceId = null }) {
     <p className="text-[12px] mt-2 text-[var(--text-2)]" data-testid="load-profile-reverted">
       {revertNote}{' '}
       {!open && (
-        <button type="button" className="font-bold underline" style={{ color: 'var(--text-1)', minHeight: 44 }} onClick={() => setOpen(true)} data-testid="load-profile-rechoose">
+        <button type="button" className="v2-act" onClick={() => setOpen(true)} data-testid="load-profile-rechoose">
           Escolher de novo
         </button>
       )}
@@ -191,7 +184,7 @@ export default function LoadProfileCard({ raceId = null }) {
         <p className="text-[13px] text-[var(--text-1)]" data-testid="load-profile-hub-line">
           Perfil de carga: <strong>{LOAD_PROFILE_LABELS[state.profile]}</strong>
           {' · '}
-          <button type="button" className="font-bold underline" style={{ color: 'var(--text-2)', minHeight: 44 }} onClick={() => setOpen((o) => !o)} data-testid="load-profile-change" aria-expanded={open}>
+          <button type="button" className="v2-act" onClick={() => setOpen((o) => !o)} data-testid="load-profile-change" aria-expanded={open}>
             mudar
           </button>
         </p>

@@ -39,10 +39,10 @@ export function CarolNoticesDock({ notices, bottom }) {
           onClose={dismissDialog.cancel}
           actions={(
             <>
-              <button type="button" disabled={dismissDialog.busy} onClick={dismissDialog.confirm} className="flex-1 min-h-[44px] rounded-[11px] text-[13px] font-extrabold disabled:opacity-45" style={{ background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)', color: 'var(--coach)' }}>
+              <button type="button" disabled={dismissDialog.busy} onClick={dismissDialog.confirm} className="v2-btn is-coach is-sm mt-0 flex-1">
                 {dismissDialog.busy ? 'A dispensar…' : 'Dispensar'}
               </button>
-              <button type="button" disabled={dismissDialog.busy} onClick={dismissDialog.cancel} className="flex-1 min-h-[44px] rounded-[11px] text-[13px] font-bold" style={{ background: 'rgba(255,255,255,.05)', border: '1px solid var(--border-glass-strong)', color: 'var(--text-3)' }}>
+              <button type="button" disabled={dismissDialog.busy} onClick={dismissDialog.cancel} className="v2-btn is-quiet is-sm mt-0 flex-1">
                 Cancelar
               </button>
             </>

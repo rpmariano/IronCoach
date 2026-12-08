@@ -88,7 +88,7 @@ describe('CarolCenasPreview', () => {
     await flush();
     const botoes = screen.getAllByRole('button', { name: /Repetir a animação/ });
     expect(botoes).toHaveLength(16);
-    expect(botoes[0].style.minHeight).toBe('44px');
+    expect(botoes[0]).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
   });
 
   it('o seletor de borda: por omissão a escolhida (suaves com halo); escolher aplica às 16 células', async () => {

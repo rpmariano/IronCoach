@@ -239,16 +239,10 @@ export default function PremiumModal({
           <button
             onClick={handleDismiss}
             // O circulo mantem os 32px de desenho; a area tocavel e de 44.
-            className="tap-44 shrink-0 active:scale-95 transition-transform"
+            className="v2-act is-icon shrink-0"
             aria-label="Fechar"
           >
-            {/* O botão do painel, por tokens (sem branco translúcido), a tinta secundária. */}
-            <span
-              className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--v2-rule)] hover:bg-[var(--surface-glass-hover)]"
-              style={{ color: 'var(--v2-ink2)' }}
-            >
-              <X size={18} />
-            </span>
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 

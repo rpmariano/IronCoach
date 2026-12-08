@@ -13,8 +13,7 @@ describe('MetricInfo', () => {
   it('o botão tem 44×44 (var(--tap)) e as margens negativas mantêm o layout do glifo de 18 px', () => {
     render(<MetricInfo text="Explicação." />);
     const b = screen.getByRole('button', { name: 'Mais informações' });
-    expect(b.style.width).toBe('var(--tap)');
-    expect(b.style.height).toBe('var(--tap)');
+    expect(b).toHaveClass('v2-act', 'is-icon'); // 44×44 (lote 7)
     // 44 − 18 = 26 → 13 px de cada lado (e −7 à esquerda = −13 + os 6 px do antigo `ml-1.5`).
     expect(b.style.margin).toBe('-13px -13px -13px -7px');
     // O glifo continua a 14 px, dentro da pastilha de 18 px (o círculo "aberto" não cresce).

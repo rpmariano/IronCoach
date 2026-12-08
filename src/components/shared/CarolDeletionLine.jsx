@@ -31,12 +31,11 @@ export default function CarolDeletionLine({ className = '', testId = 'carol-dele
       <p style={{ margin: 0, flex: '1 1 200px', fontSize: 14, lineHeight: 1.45, color: 'var(--text-2)' }}>
         A tua conta vai ser apagada a {deletionDayLabel(day)}. Cancela para voltares a falar com a Carol.
       </p>
-      <button
+      <button className="v2-btn is-quiet is-sm is-auto mt-0"
         type="button"
         onClick={cancelar}
         disabled={busy}
         aria-busy={busy || undefined}
-        style={{ minHeight: 44, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-glass)', background: 'transparent', color: 'var(--text-1)', fontWeight: 600, fontSize: 13 }}
       >
         {busy ? 'A cancelar…' : 'Cancelar e manter a conta'}
       </button>

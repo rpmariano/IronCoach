@@ -1164,8 +1164,8 @@ export default function RunAgenda({ onClose }) {
                 type="button"
                 aria-label="Voltar"
                 onClick={attemptCloseForm}
-                className="flex items-center justify-center shrink-0"
-                style={{ width: 44, height: 44, marginLeft: -10, color: 'var(--text-3)' }}
+                className="v2-act is-icon"
+                style={{ marginLeft: -10 }}
               >
                 <ChevronLeft size={20} />
               </button>
@@ -1184,13 +1184,11 @@ export default function RunAgenda({ onClose }) {
                 type="button"
                 // O circulo continua a desenhar-se com 32px; o que cresce para
                 // 44 (--tap) e a area tocavel a volta dele - ponto 2 do handoff.
-                className="tap-44 shrink-0"
+                className="v2-act is-icon shrink-0"
                 title="Fechar"
                 aria-label="Fechar"
               >
-                <span className="w-8 h-8 flex items-center justify-center rounded-full bg-[var(--surface-glass)] text-[var(--text-3)] hover:bg-[var(--surface-strong)] transition-colors">
-                  <X size={16} />
-                </span>
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
           )}

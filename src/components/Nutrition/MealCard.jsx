@@ -158,7 +158,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
             type="button"
             aria-label={expanded ? 'Fechar detalhes da refeição' : 'Ver detalhes da refeição'}
             aria-expanded={expanded}
-            className="tap-44 text-[var(--text-3)] hover:text-[var(--text-1)] shrink-0"
+            className="v2-act is-icon shrink-0"
           >
             {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
@@ -173,8 +173,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
           type="button"
           data-testid="meal-card-questions"
           onClick={() => setQuestionsOpen(true)}
-          className="w-full min-h-[44px] rounded-xl px-3.5 flex items-center justify-between text-[13px] font-extrabold"
-          style={{ background: 'var(--tint-coach-bg)', border: '1px solid var(--tint-coach-bd)', color: 'var(--coach)' }}
+          className="v2-row is-solo"
         >
           <span className="inline-flex items-center gap-2">
             <HelpCircle size={16} />

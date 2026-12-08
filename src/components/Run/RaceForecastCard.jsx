@@ -54,8 +54,8 @@ function ForecastLine({ forecast, showLine, onSetTarget, trail = false }) {
             type="button"
             data-testid="race-forecast-help-toggle"
             onClick={() => setShowHelp((p) => !p)}
-            className="tap-area-44 inline-flex align-[-3px] ml-1 rounded-full p-0.5"
-            style={{ color: showHelp ? 'var(--coach)' : 'var(--text-3)', background: 'none', border: 'none' }}
+            className="v2-act is-icon"
+            style={{ margin: '-12px 0 -12px 2px', verticalAlign: 'middle', color: showHelp ? 'var(--coach)' : undefined }}
             aria-label="Como é calculada a previsão"
             aria-expanded={showHelp}
             aria-controls="race-forecast-help"
@@ -78,8 +78,7 @@ function ForecastLine({ forecast, showLine, onSetTarget, trail = false }) {
           type="button"
           data-testid="race-forecast-set-target"
           onClick={onSetTarget}
-          className="text-[12.5px] font-bold underline"
-          style={{ minHeight: 'var(--tap)', color: 'var(--race)', background: 'none', border: 'none', padding: 0 }}
+          className="v2-act is-race"
         >
           Marcar o objetivo de tempo
         </button>

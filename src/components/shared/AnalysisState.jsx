@@ -308,21 +308,10 @@ export function AnalysisFailure({
             </WarningAction>
           )}
           {onManual && (
-            <button
+            <button className="v2-btn is-quiet is-sm is-auto mt-0"
               type="button"
               onClick={onManual}
               disabled={retrying}
-              style={{
-                minHeight: 'var(--tap)',
-                padding: '0 15px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid rgba(255,255,255,.14)',
-                background: 'rgba(255,255,255,.05)',
-                color: 'var(--text-3)',
-                fontSize: 'var(--text-sm)',
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {manualLabel}
             </button>

@@ -3,7 +3,7 @@ import TimeFilterBar from '../TimeFilterBar';
 import PeriodNavigator from '../PeriodNavigator';
 import { useCalendarPeriod } from '../../../utils/useCalendarPeriod';
 import { useTodayISO } from '../../../utils/useTodayISO';
-import { closedCoverageLabel, kindText, toneOf } from './periodText';
+import { closedCoverageLabel, kindText } from './periodText';
 import '../../../styles/v2-partilhadas.css';
 
 /**
@@ -43,7 +43,6 @@ const FILTER_CLASS = [
 export function PeriodNav({ cal, module = 'nutricao', className = '', style, closedDays, dataStartISO }) {
   const today = useTodayISO();
   if (!cal) return null;
-  const tone = toneOf(module);
   const isPast = (cal.offset ?? 0) < 0;
   const label = closedCoverageLabel(cal.label, { period: cal.period, closedDays, dataStartISO, todayISO: today });
   return (
@@ -62,18 +61,9 @@ export function PeriodNav({ cal, module = 'nutricao', className = '', style, clo
               período atual sem obrigar a tocar ‹ › várias vezes. setKind com a
               mesma granularidade põe o offset a 0. 44 px de alvo (o mock tinha
               32 — regra do projeto). */}
-          <button
+          <button className="v2-act"
             type="button"
             onClick={() => cal.setKind(cal.kind)}
-            style={{
-              minHeight: 'var(--tap)',
-              padding: '0 8px',
-              border: 0,
-              background: 'transparent',
-              color: tone.color,
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-            }}
           >
             {kindText(cal.kind).back}
           </button>
