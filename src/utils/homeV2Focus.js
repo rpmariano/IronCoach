@@ -98,11 +98,13 @@ export function withRaceVoice(list = [], voice = null) {
 }
 
 /** A mensagem da Carol sem a ação de abrir a prova `raceId` (5.ª crítica, P1: na véspera o herói já
- *  a abre, e eram dois «Abrir a prova»). Só essa ação: o «Ver a jornada» do Troféu e o «Registar a
- *  prova» também levam raceId e ficam (revisão de fc12098a). Tanto em `action` como em `actions`. */
+ *  a abre, e eram dois «Abrir a prova»). Só essa ação, marcada com kind 'openRace' (carolCardLines,
+ *  raceDayVoice): o «Ver a jornada» do Troféu, o «Registar a prova», o «Abrir o plano da prova» e o
+ *  «Marcar o objetivo na prova» também levam raceId e ficam, por serem outras ações (revisões de
+ *  fc12098a e 14b6cb64). Tanto em `action` como em `actions`. */
 export function withoutOpenRaceAction(m, raceId) {
   if (!m) return m;
-  const abre = (a) => !!a && !a.kind && !a.registar && a.raceId === raceId && a.label === 'Abrir a prova';
+  const abre = (a) => a?.kind === 'openRace' && a.raceId === raceId;
   return {
     ...m,
     action: abre(m.action) ? undefined : m.action,

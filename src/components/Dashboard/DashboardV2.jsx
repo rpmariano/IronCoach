@@ -85,22 +85,28 @@ export function plainVerdict(text) {
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** «2 corridas» ou «duas corridas» (`fem`), «2 treinos» ou «dois treinos»: a contagem do herói,
- *  dita com algarismos ou por extenso. */
-export function countPattern(n, noun, { fem = true } = {}) {
+ *  dita com algarismos ou por extenso. `nounRe`: o nome já como expressão (plurais irregulares,
+ *  «avaliação»/«avaliações»), em vez de `noun` + «s». */
+export function countPattern(n, noun, { fem = true, nounRe = null } = {}) {
   const k = Number(n);
   if (!Number.isInteger(k) || k <= 0) return null;
   const extenso = !fem && k === 1 ? 'um' : !fem && k === 2 ? 'dois' : spellFem(k);
-  return new RegExp(`(^|[^\\d])(${k}|${escapeRe(extenso)})\\s+${escapeRe(noun)}s?\\b`, 'i');
+  const nome = nounRe || `${escapeRe(noun)}s?(?![\\p{L}])`;
+  return new RegExp(`(^|[^\\d])(${k}|${escapeRe(extenso)})\\s+${nome}`, 'iu');
 }
 
 /* Os padrões do que repete o herói. Um número com casas ou milhares («24,5», «2 150») apanha-se à
-   letra; um inteiro curto («3») não, que apanhava qualquer «3» solto («em 3 das últimas 4 semanas»):
-   nele só a contagem com o nome (`hero.also`). */
+   letra. Um inteiro sem separador («3», «850») não se apanha solto, que apanhava qualquer «3»
+   («em 3 das últimas 4 semanas»): só com a unidade do herói a seguir («850 kcal») e com a contagem
+   com o nome (`hero.also`). */
 function heroPatterns(hero) {
   const n = hero?.n != null ? String(hero.n).trim() : '';
   if (!n) return [];
   const also = (hero.also || []).filter(Boolean);
-  if (/^\d+$/.test(n)) return also;
+  if (/^\d+$/.test(n)) {
+    const u = hero.u ? String(hero.u).trim() : '';
+    return u ? [new RegExp(`(^|[^\\d.,])${n}\\s*${escapeRe(u)}(?![\\p{L}])`, 'iu'), ...also] : also;
+  }
   return [new RegExp(`(^|[^\\d.,])${escapeRe(n)}(?![\\d]|[.,]\\d)`), ...also];
 }
 
@@ -113,8 +119,8 @@ function troços(frase) {
     const c = frase[i];
     if (c === '(') depth += 1;
     if (c === ')') depth = Math.max(0, depth - 1);
-    // A vírgula decimal («24,5») não parte a frase.
-    const decimal = c === ',' && /\d/.test(frase[i - 1] || '') && /\d/.test(frase[i + 1] || '');
+    // A vírgula decimal («24,5») e os dois pontos das horas («10:40») não partem a frase.
+    const decimal = (c === ',' || c === ':') && /\d/.test(frase[i - 1] || '') && /\d/.test(frase[i + 1] || '');
     if (depth === 0 && !decimal && (c === ',' || c === ';' || c === ':')) {
       let sep = c;
       while (frase[i + 1] === ' ') { sep += ' '; i += 1; }
@@ -126,8 +132,21 @@ function troços(frase) {
   return out;
 }
 
-const palavras = (s) => String(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean).length;
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* As palavras do âmbito (o período, o mês, «esta semana», «até agora») e os conectores: o que sobra
+   de uma frase sem o número, quando ela não diz mais nada. Um veredito curto («Bom ritmo») não é
+   âmbito e fica. */
+const AMBITO = new Set([
+  'esta', 'este', 'nesta', 'neste', 'essa', 'esse', 'nessa', 'nesse', 'em', 'no', 'na', 'nos', 'nas', 'de', 'do', 'da',
+  'desde', 'até', 'agora', 'hoje', 'e', 'o', 'a', 'os', 'as', 'semana', 'semanas', 'mês', 'meses', 'trimestre',
+  'trimestres', 'ano', 'anos', 'período', 'dia', 'dias', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'out', 'nov', 'dez',
+]);
+const soAmbito = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
+  .filter(Boolean).every((w) => AMBITO.has(w) || /^\d+$/.test(w));
+// O conector que abria o troço seguinte ao que saiu («…, e o ritmo subiu» → «O ritmo subiu»).
+const semConector = (s) => s.replace(/^(?:e|mas|com|porém)\s+/i, '');
 
 /** Uma frase sem o trecho que repete o herói, ou '' quando ela não é mais do que isso. */
 function semOTrecho(frase, res) {
@@ -141,10 +160,11 @@ function semOTrecho(frase, res) {
   // 2. Num troço da frase («3 corridas e 24,5 km, acima do habitual»): sai o troço, fica o resto.
   const partes = troços(corpo);
   const ficam = partes.filter((p) => !repete(p.t));
-  // 3. Sem nada além do âmbito («Esta semana: 3 corridas e 24,5 km»): a frase sai inteira.
-  if (palavras(ficam.map((p) => p.t).join(' ')) <= 3) return '';
+  // 3. Sem nada além do âmbito («Esta semana: 3 corridas e 24,5 km»): a frase sai inteira. Um
+  //    veredito curto («Bom ritmo, 3 treinos.») fica.
+  if (soAmbito(ficam.map((p) => p.t).join(' '))) return '';
   const texto = ficam.map((p, i) => (i < ficam.length - 1 ? p.t + p.sep : p.t)).join('').trim();
-  return `${maiuscula(texto)}${fim}`;
+  return `${maiuscula(semConector(texto))}${fim}`;
 }
 
 /** A frase da Carol sem repetir o número do herói (5.ª crítica, P2). Sai só o trecho que o repete
@@ -207,7 +227,7 @@ function heroOf(area, view, title) {
     const reading = row.last || row.lastBefore;
     if (!metric || !reading) {
       const n = view.count || 0;
-      return { n: String(n), u: plural(n, 'avaliação', 'avaliações'), l: title };
+      return { n: String(n), u: plural(n, 'avaliação', 'avaliações'), l: title, also: [countPattern(n, null, { nounRe: 'avalia(?:ção|ções)' })] };
     }
     const [num, ...unit] = fmtMetric(metric, reading.value).split(' ');
     return {

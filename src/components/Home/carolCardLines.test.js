@@ -382,7 +382,7 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
     const r = race();
     const { text, action } = linhaDaProvaDeHoje({ race: r, eve: eveDe(r), agora: at('2026-09-26T16:30:00'), kmHoje: 10.2 });
     expect(text).toBe('Vi 10,2 km registados hoje. Quero saber como correu a prova.');
-    expect(action).toEqual({ label: 'Abrir a prova', raceId: 'r1' });
+    expect(action).toEqual({ kind: 'openRace', label: 'Abrir a prova', raceId: 'r1' });
   });
 
   it('sem hora marcada: antes das 9h os conselhos; do meio-dia em diante, o registo', () => {
@@ -403,7 +403,7 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
           const { text, action } = linhaDaProvaDeHoje({ race: r, eve: eveDe(r), agora: at(`${d}T${hhmm}:00`) });
           expect(text, `${d} ${hhmm} ${start}`).toMatch(/Agora, o que conta é dormir/);
           expect(text).not.toMatch(/Marca o objetivo|Pequeno-almoço/);
-          expect(action, `${d} ${hhmm} ${start}`).toEqual({ label: 'Abrir a prova', raceId: 'r1' });
+          expect(action, `${d} ${hhmm} ${start}`).toEqual({ kind: 'openRace', label: 'Abrir a prova', raceId: 'r1' });
           expectCarolVoice(text);
         }
       }

@@ -61,6 +61,38 @@ describe('withoutHeroNumber', () => {
     expect(withoutHeroNumber('Dois treinos esta semana. Bom ritmo.', dois)).toBe('Bom ritmo.');
   });
 
+  /* 2.ª revisão (14b6cb64). */
+  it('Nutrição abaixo de 1000 kcal: o inteiro com a unidade («850 kcal») apanha-se; solto não', () => {
+    const hero = { n: '850', u: 'kcal' };
+    expect(withoutHeroNumber('Comeste em média 850 kcal por dia. Ficas curto nas calorias: 40% do alvo.', hero))
+      .toBe('Ficas curto nas calorias: 40% do alvo.');
+    expect(withoutHeroNumber('Em 850 metros não há nada.', hero)).toBe('Em 850 metros não há nada.');
+  });
+
+  it('Corpo: a contagem de avaliações (algarismos ou por extenso, singular ou plural) não se repete', () => {
+    const tres = { n: '3', u: 'avaliações', also: [countPattern(3, null, { nounRe: 'avalia(?:ção|ções)' })] };
+    expect(withoutHeroNumber('Tens três avaliações neste período. O peso desceu.', tres)).toBe('O peso desceu.');
+    const uma = { n: '1', u: 'avaliação', also: [countPattern(1, null, { nounRe: 'avalia(?:ção|ções)' })] };
+    expect(withoutHeroNumber('Uma avaliação em dezembro.', uma)).toBe('');
+    expect(withoutHeroNumber('Em 3 das últimas 4 semanas pesaste-te.', tres)).toBe('Em 3 das últimas 4 semanas pesaste-te.');
+  });
+
+  it('um veredito curto não é âmbito: «Bom ritmo, 3 treinos.» fica «Bom ritmo.»; só o âmbito sai', () => {
+    const hero = { n: '3', u: 'treinos', also: [countPattern(3, 'treino', { fem: false })] };
+    expect(withoutHeroNumber('Bom ritmo, 3 treinos.', hero)).toBe('Bom ritmo.');
+    expect(withoutHeroNumber('Este mês, até agora: 3 treinos.', hero)).toBe('');
+  });
+
+  it('cortado o 1.º troço, a frase não começa por «e»', () => {
+    expect(withoutHeroNumber('3 corridas e 24,5 km, e o ritmo subiu.', { n: '24,5' })).toBe('O ritmo subiu.');
+  });
+
+  it('as horas («10:40») não partem a frase', () => {
+    expect(withoutHeroNumber('Partida às 10:40, com 24,5 km de prova.', { n: '24,5' })).toBe('Partida às 10:40.');
+    // Sem a proteção dos dois pontos, ficava «Às 10.»: a frase inteira é a repetição.
+    expect(withoutHeroNumber('Às 10:40 já tinhas 24,5 km.', { n: '24,5' })).toBe('');
+  });
+
   it('sem herói (ou herói vazio), a frase fica como está', () => {
     expect(withoutHeroNumber('Sem corridas esta semana.', null)).toBe('Sem corridas esta semana.');
     expect(withoutHeroNumber('', { n: '3' })).toBe('');

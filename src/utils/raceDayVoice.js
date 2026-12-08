@@ -79,7 +79,7 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   if (!race) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const raceId = race.id;
-  const abrir = { label: 'Abrir a prova', raceId };
+  const abrir = { kind: 'openRace', label: 'Abrir a prova', raceId };
   const registar = { label: 'Registar a prova', raceId, registar: true };
 
   if (day(race) === addDaysISO(hoje, 1)) {
@@ -101,7 +101,8 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
 }
 
 /** O relógio ao minuto, para a fase mudar sem recarregar. Só corre quando `enabled` (revisão de
- *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). */
+ *  b2a904c3: na v1, e no v2 sem prova hoje nem amanhã, nenhum intervalo arranca). Desligado, não
+ *  fica parado na hora da montagem: cada render lê o minuto de agora (revisão de 14b6cb64). */
 export function useMinuteClock(enabled) {
   const [minuto, setMinuto] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
@@ -110,7 +111,8 @@ export function useMinuteClock(enabled) {
     const id = setInterval(() => setMinuto(Math.floor(Date.now() / 60000)), 30000);
     return () => clearInterval(id);
   }, [enabled]);
-  return useMemo(() => new Date(minuto * 60000), [minuto]);
+  const atual = enabled ? minuto : Math.floor(Date.now() / 60000);
+  return useMemo(() => new Date(atual * 60000), [atual]);
 }
 
 /** A fala de uma prova (`race`), ou, sem ela, a da prova de hoje e, sem essa, a de amanhã. Só no v2:
