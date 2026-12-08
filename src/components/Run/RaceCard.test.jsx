@@ -1,5 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { setDesignV2 } from '../../utils/designV2';
+import { act } from '@testing-library/react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import RaceCard from './RaceCard';
 import { useAppStore } from '../../store';
@@ -213,6 +215,17 @@ describe('RaceCard — Detalhe da Prova no Calendário', () => {
 
     fireEvent.click(screen.getByText('Corrida do Tejo'));
     expect(screen.queryByRole('button', { name: /Registar a prova/i })).not.toBeInTheDocument();
+  });
+  it('v2 (r32, lote 3): o cartão da prova: os botões do <Button> são do conjunto fechado, sem as classes da v1', async () => {
+    act(() => setDesignV2(true));
+    try {
+      render(<RaceCard ev={sampleRace} onEdit={mockOnEdit} onToggleStatus={mockOnToggleStatus} onDelete={mockOnDelete} />);
+      fireEvent.click(screen.getByText('Corrida do Tejo'));
+      expect(document.querySelectorAll('button[class*="active:scale-[0.98]"]')).toHaveLength(0);
+      expect(document.querySelector('button.v2-btn, button.v2-act')).not.toBeNull();
+    } finally {
+      act(() => setDesignV2(false));
+    }
   });
 });
 

@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setDesignV2 } from '../../utils/designV2';
+import { act } from '@testing-library/react';
 import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 
 /* "Guardar como imagem" (ação P.13): o cartão pede a imagem a
@@ -76,5 +78,17 @@ describe('RacePacingPlanCard — guardar o plano como imagem (ação P.13)', () 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar a imagem' }));
     await waitFor(() => expect(img.downloadFile).toHaveBeenCalledWith(FILE));
     expect(screen.queryByText(/Não consegui/)).not.toBeInTheDocument();
+  });
+
+  it('v2 (r32, lote 3): o plano de ritmo: os botões do <Button> são do conjunto fechado, sem as classes da v1', async () => {
+    act(() => setDesignV2(true));
+    try {
+      render(<RacePacingPlanCard plan={plan} race={race} />);
+      expect(screen.getByTestId('race-pacing-save-image')).toHaveClass('v2-btn');
+      expect(document.querySelectorAll('button[class*="active:scale-[0.98]"]')).toHaveLength(0);
+      expect(document.querySelector('button.v2-btn, button.v2-act')).not.toBeNull();
+    } finally {
+      act(() => setDesignV2(false));
+    }
   });
 });

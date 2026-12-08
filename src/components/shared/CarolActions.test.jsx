@@ -20,11 +20,11 @@ describe('CarolActions', () => {
     const [falar, percebi, agoraNao] = screen.getAllByRole('button');
     expect(falar).toHaveTextContent('Falar com a Carol');
     expect(falar.querySelector('svg.lucide-message-circle')).not.toBeNull();
-    // v2: a cor dela por token (--grad-coach-legible é a cor lisa --coach na v2) e o raio da v2.
-    expect(falar.getAttribute('style')).toContain('--grad-coach-legible');
-    expect(falar.className).toMatch(/rounded-\[var\(--v2-radius\)\]/);
-    expect(falar.getAttribute('style')).toContain('--coach-ink');
-    expect(falar.className).toMatch(/min-h-\[44px\]/);
+    // r32, lote 3: o conjunto fechado, sem estilo inline: .v2-btn.is-coach.is-sm (44 px, a cor dela).
+    expect(falar).toHaveClass('v2-btn', 'is-coach', 'is-sm', 'is-ic', 'w-full');
+    expect(falar.getAttribute('style')).toBeNull();
+    expect(agoraNao).toHaveClass('v2-btn', 'is-quiet', 'is-sm');
+    expect(agoraNao.getAttribute('style')).toBeNull();
     expect(percebi).toHaveTextContent('Percebi');
     expect(agoraNao).toHaveTextContent('Agora não');
     // "Agora não" é sempre só até amanhã — e o leitor de ecrã ouve-o.

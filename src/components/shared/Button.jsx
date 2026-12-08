@@ -66,6 +66,47 @@ export function resolveModuleInk(moduleColor) {
 // As cores de módulo que, no v2, já não enchem um botão (a prova e a Carol ficam de fora).
 const MODULE_FILL_RE = /--(mod-(corrida|ginasio|nutricao|corpo|descanso)|run|gym|nutrition|body)\b/;
 
+/**
+ * Design v2: a classe do papel de cada variante (o mapa «de → para» do r32, lote 3).
+ *   primary              → .v2-btn
+ *   secondary, light,
+ *   outline              → .v2-btn.is-quiet
+ *   danger               → .v2-btn.is-danger
+ *   light-danger,
+ *   danger-ghost,
+ *   danger-outline       → .v2-btn.is-danger-quiet
+ *   ghost                → .v2-act (ação de texto)
+ *   module               → a cor do módulo, sem gradiente: a prova é .is-race, a Carol .is-coach;
+ *                          corrida, ginásio, nutrição e corpo ficam discretos (.is-quiet) com o ícone
+ *                          na cor do módulo; outra cor qualquer fica o primário.
+ * Devolve { cls, iconColor? }.
+ */
+export function v2ButtonRole(variant, moduleColor) {
+  switch (variant) {
+    case 'secondary':
+    case 'light':
+    case 'outline':
+      return { cls: 'v2-btn is-quiet' };
+    case 'danger':
+      return { cls: 'v2-btn is-danger' };
+    case 'light-danger':
+    case 'danger-ghost':
+    case 'danger-outline':
+      return { cls: 'v2-btn is-danger-quiet' };
+    case 'ghost':
+      return { cls: 'v2-act' };
+    case 'module': {
+      const c = typeof moduleColor === 'string' ? moduleColor : '';
+      if (/--(?:race|mod-prova|grad-race)/.test(c)) return { cls: 'v2-btn is-race' };
+      if (/--(?:coach|mod-coach|grad-coach)/.test(c)) return { cls: 'v2-btn is-coach' };
+      if (MODULE_FILL_RE.test(c)) return { cls: 'v2-btn is-quiet', iconColor: c };
+      return { cls: 'v2-btn' };
+    }
+    default:
+      return { cls: 'v2-btn' };
+  }
+}
+
 export function Button({
   children,
   className,
@@ -124,6 +165,29 @@ export function Button({
      corpo) deixam de encher botões; o botão fica discreto (o painel, o filete, a tinta) e a cor do
      módulo fica só no ícone. A Carol, a prova e a tinta neutra continuam como estão. */
   const moduleQuiet = v2 && variant === 'module' && typeof moduleColor === 'string' && MODULE_FILL_RE.test(moduleColor);
+
+  /* Design v2, o conjunto fechado (r32, lote 3, 2026-12-08): o Button devolve a classe do papel e
+     deixa de ter cores, raios e sombras próprios. A caixa (largura, margens) continua a vir de quem
+     chama, por utilitários; o v2-components.css põe a caixa da .v2-btn numa camada abaixo deles. */
+  if (v2 && variant !== 'icon' && size !== 'icon') {
+    const papel = v2ButtonRole(variant, moduleColor);
+    const iconColor = papel.iconColor;
+    return (
+      <button
+        className={cn(papel.cls, papel.cls.startsWith('v2-btn') && size === 'sm' && 'is-sm', 'is-ic is-auto', 'mt-0', className)}
+        disabled={disabled || isLoading}
+        style={style}
+        {...props}
+      >
+        {isLoading ? (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent shrink-0" />
+        ) : icon ? (
+          <span className="shrink-0 inline-flex" style={iconColor ? { color: iconColor } : undefined}>{icon}</span>
+        ) : null}
+        {children}
+      </button>
+    );
+  }
   // Suporte para variante 'module' com cor injetada
   const inlineStyle = moduleQuiet
     ? style

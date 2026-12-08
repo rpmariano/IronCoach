@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { setDesignV2 } from '../../utils/designV2';
+import { act } from '@testing-library/react';
 
 /* Acesso da assistente executiva no Perfil (specs/assistente-leitura-contrato.md).
    Com utilizador real as RPCs são imitadas; com 'demo-user' o Supabase não é
@@ -171,5 +173,18 @@ describe('AssistantAccessCard — modo demo', () => {
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
     expect(rpc).not.toHaveBeenCalled();
     expect(order).not.toHaveBeenCalled();
+  });
+
+  it('v2 (r32, lote 3): o acesso da assistente: os botões do <Button> são do conjunto fechado, sem as classes da v1', async () => {
+    act(() => setDesignV2(true));
+    try {
+      render(<AssistantAccessCard />);
+      const gerar = await screen.findByRole('button', { name: 'Gerar acesso' });
+      expect(gerar).toHaveClass('v2-btn', 'is-quiet');
+      expect(document.querySelectorAll('button[class*="active:scale-[0.98]"]')).toHaveLength(0);
+      expect(document.querySelector('button.v2-btn, button.v2-act')).not.toBeNull();
+    } finally {
+      act(() => setDesignV2(false));
+    }
   });
 });
