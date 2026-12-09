@@ -73,7 +73,8 @@ export function carolMessagesForMoment(messages = [], moment = 'normal') {
   for (const m of (messages || []).filter(Boolean)) {
     if (m.safety) {
       safety.push({ key: 'safety', label: 'Aviso', color: 'var(--warn)', text: m.safety });
-      if (m.rest) list.push({ ...m, text: m.rest, safety: null });
+      // O resto leva a sua versão sem a frase do dia (withoutDayLine): sem o aviso, é só o `rest` dela.
+      if (m.rest) list.push({ ...m, text: m.rest, safety: null, withoutDay: m.withoutDay ? { text: m.withoutDay.rest || '', rest: null } : undefined });
     } else {
       list.push(m);
     }
@@ -87,17 +88,17 @@ export function carolMessagesForMoment(messages = [], moment = 'normal') {
   return [...safety, ...list.filter((m) => rank(m) >= 0).sort((a, b) => rank(a) - rank(b))];
 }
 
-/** As mensagens sem a frase de o que o dia é (`dayLine`), quando o «Hoje» do Início já o diz (6.ª
- *  crítica, P2: «O plano não pede treino hoje» por cima de «Sem treino no plano»). Fica o resto (a
- *  água, o aviso do servidor); uma mensagem que era só isso sai. */
+/** As mensagens sem a frase de o que o dia é, quando o «Hoje» do Início já o diz (6.ª crítica, P2:
+ *  «O plano não pede treino hoje» por cima de «Sem treino no plano»). Escolhe a versão que o cartão
+ *  montou sem ela (`withoutDay`), sem cortar texto (revisão de 6e74f7a2). Fica o resto (a água, o
+ *  aviso do servidor); uma mensagem que era só isso sai. */
 export function withoutDayLine(list = []) {
   const out = [];
   for (const m of list || []) {
-    if (!m?.dayLine) { out.push(m); continue; }
-    const tira = (t) => (t ? String(t).replace(m.dayLine, '').trim() : t);
-    const text = tira(m.text);
+    if (!m?.withoutDay) { out.push(m); continue; }
+    const text = m.withoutDay.text;
     if (!text) continue;
-    out.push({ ...m, text, rest: m.rest ? tira(m.rest) || null : m.rest, dayLine: null });
+    out.push({ ...m, text, rest: m.rest ? m.withoutDay.rest || null : m.rest, withoutDay: null });
   }
   return out;
 }
