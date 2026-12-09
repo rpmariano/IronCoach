@@ -154,7 +154,7 @@ function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
 
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
-function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false, raceInAgenda = true, raceToRegister = null, onRegisterRace = null, onMarkRace = null }) {
+function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false, raceInAgenda = false, raceToRegister = null, onRegisterRace = null, onMarkRace = null }) {
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
   if (!treinos.length) {
