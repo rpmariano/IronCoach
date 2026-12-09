@@ -40,8 +40,10 @@ import { useDesignV2 } from '../../utils/designV2';
 import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
+import { tabPanelProps } from '../../utils/tabPanels';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
+const PERFIL_TABS = 'perfil-tab';
 
 /* Os cinco separadores do Perfil no SubNav (ponto 4 do handoff). O tom é o do
    assunto de cada um — Pessoal ginásio, Metas a prova, Vitrina a prova,
@@ -213,6 +215,8 @@ export default function Perfil() {
   // separador: se estiver sujo, repõe a posição do carrossel e mostra o
   // mesmo aviso em vez de deixar o deslize completar-se.
   const tabIndex = Math.max(0, tabKeys.indexOf(tab));
+  // As páginas escondidas ficam fora do Tab e do leitor de ecrã (utils/tabPanels.js, 6.ª crítica, P2).
+  const pagina = (k) => tabPanelProps(PERFIL_TABS, k, tabKeys[tabIndex] === k);
   const scrollRef = useRef(null);
   const scrollToRef = useRef(() => {});
   // Espelha isDirty numa ref, atualizada de imediato no corpo do render (tal
@@ -686,6 +690,7 @@ export default function Perfil() {
           activeIndex={tabIndex}
           onChange={(i, item) => requestTabChange(item.key)}
           label="Secções do Perfil"
+          tabs={{ idPrefix: PERFIL_TABS }}
         />
       ) : (
         <SubNav
@@ -693,6 +698,8 @@ export default function Perfil() {
           activeIndex={tabIndex}
           onChange={(i, item) => requestTabChange(item.key)}
           className="mb-4"
+          tabs={{ idPrefix: PERFIL_TABS }}
+          label="Secções do Perfil"
         />
       )}
 
@@ -707,7 +714,7 @@ export default function Perfil() {
         onTouchMove={handleTouchMove}
         className="tab-swipe-carousel"
       >
-      <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`}>
+      <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
           <h2 className="sr-only">Pessoal</h2>
           <div className={CARD}>
             {/* No v2 o separador já diz «Pessoal» e o h2 sr-only nomeia a página: um h3 à vista
@@ -958,7 +965,7 @@ export default function Perfil() {
           <AccountDeletionSection className={CARD} />
       </div>
 
-      <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`}>
+      <div ref={(el) => { pageRefs.current[1] = el; setPageRef(1)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[1])}>
           <h2 className="sr-only">Metas</h2>
           {/* Bug #41 (2026-09-22): Metas é só o que o atleta quer atingir — a
               altura e o peso atual são medições e passaram para o Pessoal.
@@ -1122,7 +1129,7 @@ export default function Perfil() {
           Igual ao Equipamento, não escreve no rascunho partilhado: o cartão
           lê tudo direto do store e abre as suas próprias persianas. */}
       {badgesOn && (
-      <div ref={(el) => { pageRefs.current[pageIdx('vitrina')] = el; setPageRef(pageIdx('vitrina'))(el); }} className={`tab-swipe-page ${GAP}`}>
+      <div ref={(el) => { pageRefs.current[pageIdx('vitrina')] = el; setPageRef(pageIdx('vitrina'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('vitrina')}>
           <h2 className="sr-only">Vitrina</h2>
           <BadgesCard />
 
@@ -1184,12 +1191,12 @@ export default function Perfil() {
           rascunho partilhado: cada secção (Treino, Alimentação, Equipamento)
           faz o seu próprio CRUD e grava logo. "Guardar alterações" lá em baixo
           continua a ser só dos campos do perfil. */}
-      <div ref={(el) => { pageRefs.current[pageIdx('equipamento')] = el; setPageRef(pageIdx('equipamento'))(el); }} className={`tab-swipe-page ${GAP}`}>
+      <div ref={(el) => { pageRefs.current[pageIdx('equipamento')] = el; setPageRef(pageIdx('equipamento'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('equipamento')}>
           <h2 className="sr-only">Armário</h2>
           <Armario />
       </div>
 
-      <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`}>
+      <div ref={(el) => { pageRefs.current[pageIdx('coach')] = el; setPageRef(pageIdx('coach'))(el); }} className={`tab-swipe-page ${GAP}`} {...pagina('coach')}>
           <h2 className="sr-only">Carol</h2>
           {/* "Objetivos com o Coach" (botão "Pedir ao Coach para definir
               objetivos") foi removido — nunca chegou a chamar a Edge Function

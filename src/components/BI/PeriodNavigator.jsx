@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-bi.css';
 
@@ -28,6 +28,7 @@ export default function PeriodNavigator({
   className = '',
 }) {
   const names = UNIT[kind] || UNIT.semana;
+  const fimId = useId();
   // 2026-10-04: UMA só linha pequena, como no mock-up aprovado. Dia mostra
   // "intervalo · estado"; mês/trimestre/ano mostram a cobertura (que já traz o estado,
   // ex. "em curso · 3 de 31 dias fechados") e só sem cobertura recuam para o intervalo.
@@ -77,6 +78,7 @@ export default function PeriodNavigator({
       <button
         type="button"
         aria-label={names.next}
+        aria-describedby={canGoNext ? undefined : fimId}
         aria-disabled={!canGoNext}
         disabled={!canGoNext}
         onClick={canGoNext ? onNext : undefined}
@@ -84,6 +86,8 @@ export default function PeriodNavigator({
       >
         <ChevronRight size={20} aria-hidden="true" />
       </button>
+      {/* Porque está desativada (6.ª crítica, P2): sem isto, o leitor de ecrã só dizia «indisponível». */}
+      {!canGoNext && <span id={fimId} className="sr-only">Ainda não chegou: este é o período atual.</span>}
     </div>
   );
 }

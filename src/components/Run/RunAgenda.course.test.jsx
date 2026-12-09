@@ -128,7 +128,7 @@ describe('RunAgenda — percurso (GPX)', () => {
     renderAgenda();
     fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     const campo = screen.getByLabelText(/Distância/i, { selector: 'input' });
     expect(campo.value).toBe('10');
     const aplicar = await screen.findByRole('button', { name: 'Usar os valores do GPX' });

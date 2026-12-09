@@ -275,9 +275,11 @@ function PeriodBar({ area, cal }) {
           <b>{title}</b>
           {sub && <span>{sub}</span>}
         </p>
-        <button type="button" className="v2-evo-arrow" onClick={cal.next} disabled={!cal.canGoNext} aria-label="Período seguinte">
+        <button type="button" className="v2-evo-arrow" onClick={cal.next} disabled={!cal.canGoNext} aria-label="Período seguinte" aria-describedby={cal.canGoNext ? undefined : `${id}-fim`}>
           <ChevronRight size={20} aria-hidden="true" />
         </button>
+        {/* Porque está desativada (6.ª crítica, P2). */}
+        {!cal.canGoNext && <span id={`${id}-fim`} className="sr-only">Ainda não chegou: este é o período atual.</span>}
       </div>
       )}
       <label className="v2-evo-select" htmlFor={id}>

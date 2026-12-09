@@ -138,7 +138,7 @@ describe('Dashboard', () => {
     render(<Dashboard activeModule="holistica" />);
     expect(getSettledIndex()).toBe(0);
     // A SubNav marca o Geral como o separador atual.
-    expect(screen.getByRole('button', { current: 'page' })).toHaveTextContent('Geral');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Geral');
   });
 
   it('entrar não vibra (o salto inicial não passa pelo scrollTo do hook)', () => {

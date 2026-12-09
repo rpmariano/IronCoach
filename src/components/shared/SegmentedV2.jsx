@@ -1,5 +1,6 @@
 import React from 'react';
 import { haptic } from '../../utils/haptics';
+import { panelIdOf } from '../../utils/tabPanels';
 
 /* O seletor plano do Design v2 (direção C, .seg): dois a cinco segmentos num painel, o ativo com o
    fundo do filete. Sem pílula animada, sem vidro, sem a cor do módulo. A mesma interface do SubNav
@@ -41,7 +42,8 @@ export default function SegmentedV2({ items, activeIndex, onChange, label, testI
       {items.map((item, i) => {
         const active = i === activeIndex;
         const papel = tabs
-          ? { role: 'tab', id: tabId(item, i), 'aria-selected': active, 'aria-controls': tabs.panelId, tabIndex: active ? 0 : -1 }
+          // Sem `panelId` (um painel por separador: os carrosséis, utils/tabPanels.js), cada um controla o seu.
+          ? { role: 'tab', id: tabId(item, i), 'aria-selected': active, 'aria-controls': tabs.panelId || panelIdOf(tabs.idPrefix, item.key ?? i), tabIndex: active ? 0 : -1 }
           : { 'aria-current': active ? 'page' : undefined };
         return (
           <button

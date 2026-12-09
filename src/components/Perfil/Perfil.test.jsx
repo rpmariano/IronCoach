@@ -66,7 +66,7 @@ const PROFILE = {
   water_goal_ml: 2500,
 };
 
-const abrirMetas = () => fireEvent.click(screen.getByRole('button', { name: /Metas/ }));
+const abrirMetas = () => fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
 
 const sujarCalorias = (valor) => {
   fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: valor } });
@@ -231,7 +231,7 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
 
     // O botão de terminar sessão vive no separador Pessoal — chegar lá com o
     // rascunho sujo já dispara o aviso, que é o comportamento a garantir.
-    fireEvent.click(screen.getByRole('button', { name: /Pessoal/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pessoal/ }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por gravar');
   });
@@ -247,7 +247,7 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     abrirMetas();
     sujarCalorias('2222');
 
-    fireEvent.click(screen.getByRole('button', { name: /Pessoal/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pessoal/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por gravar');
 
     fireEvent.click(screen.getByRole('button', { name: 'Gravar e sair' }));
@@ -261,8 +261,8 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     // o mock "Perfil"): Pessoal em --gym, Metas em --race. Antes eram os
     // quatro em --mod-prova. O que importa aqui continua a ser o mesmo — só
     // um separador fica aceso, e é o que o aviso mandou abrir.
-    expect(screen.getByRole('button', { name: /Pessoal/ })).toHaveStyle({ color: 'var(--gym)' });
-    expect(screen.getByRole('button', { name: /Metas/ })).toHaveStyle({ color: 'var(--text-muted)' });
+    expect(screen.getByRole('tab', { name: /Pessoal/ })).toHaveStyle({ color: 'var(--gym)' });
+    expect(screen.getByRole('tab', { name: /Metas/ })).toHaveStyle({ color: 'var(--text-muted)' });
   }, 15000);
 });
 
@@ -452,7 +452,7 @@ describe('Perfil — ação na ActionBar', () => {
     render(<Perfil />);
     // Era "Equipa." (com srLabel "Equipamento"); desde a fase C dos bugs
     // #48/#52 é "Armário" — sapatilhas e despensa — e cabe sem abreviar.
-    fireEvent.click(screen.getByRole('button', { name: /Armário/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Armário/ }));
     // O Armário tem submenus (Treino, Alimentação, Equipamento): as sapatilhas
     // estão em Equipamento.
     fireEvent.click(await screen.findByRole('tab', { name: 'Equipamento' }));
@@ -507,7 +507,7 @@ describe('Perfil — etiquetas programáticas', () => {
    rascunho do Perfil e que não pede para guardar nada. O conteúdo da Vitrina
    em isolamento é de BadgesCard.test.jsx. */
 describe('Perfil — Vitrina', () => {
-  const abrirVitrina = () => fireEvent.click(screen.getByRole('button', { name: 'Vitrina' }));
+  const abrirVitrina = () => fireEvent.click(screen.getByRole('tab', { name: 'Vitrina' }));
 
   beforeEach(() => {
     mocks.updates.length = 0;
@@ -538,7 +538,7 @@ describe('Perfil — Vitrina', () => {
     abrirVitrina();
     expect(screen.getByTestId('badges-card')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pessoal' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pessoal' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -877,7 +877,7 @@ describe('Perfil — Tutorial da App', () => {
       tutorialOpen: false,
     });
     render(<Perfil />);
-    fireEvent.click(screen.getByRole('button', { name: /^Carol/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Carol/ }));
     const tutorialBtn = screen.getByRole('button', { name: /Ver tutorial da app/i });
     expect(tutorialBtn).toBeInTheDocument();
     fireEvent.click(tutorialBtn);
@@ -902,8 +902,8 @@ describe('Perfil — interruptores da v1 lite', () => {
 
   it('sem conquistas, tutorial nem água: a Vitrina, o tutorial, a meta e os lembretes de água saem', () => {
     render(<Perfil />);
-    expect(screen.queryByRole('button', { name: /Vitrina/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Armário/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Vitrina/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: /Armário/ })).toBeInTheDocument();
     expect(screen.queryByText(/Ver tutorial da app/)).toBeNull();
     expect(screen.queryByLabelText(/Meta água/)).toBeNull();
     expect(screen.queryByText(/Lembretes de água/)).toBeNull();
@@ -912,7 +912,7 @@ describe('Perfil — interruptores da v1 lite', () => {
   it('ligados, voltam', () => {
     useAppStore.setState({ featureFlags: { ...base } });
     render(<Perfil />);
-    expect(screen.getByRole('button', { name: /Vitrina/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Vitrina/ })).toBeInTheDocument();
     expect(screen.getByText(/Ver tutorial da app/)).toBeInTheDocument();
     expect(screen.getByText(/Lembretes de água/)).toBeInTheDocument();
   });
