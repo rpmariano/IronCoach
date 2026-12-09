@@ -17,6 +17,6 @@ export function runRaceAction(action, { onOpenRace = null } = {}) {
   const st = useAppStore.getState();
   if (action.registar) { st.openRaceRun(action.raceId); return; }
   const focus = RACE_HUB_FOCUS[action.kind] || null;
-  st.setRaceHubFocus?.(focus, action.raceId);
+  st.setRaceHubFocus?.(focus ? { raceId: action.raceId, focus } : null);
   (onOpenRace || st.setEditingRaceId)(action.raceId);
 }

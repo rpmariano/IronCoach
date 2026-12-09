@@ -287,7 +287,8 @@ export function useCoachDailyMessages(agora = new Date()) {
     } else if (pendentes.length) {
       cabeca = linhaDoTreinoDeHoje({ pendentes, feitos, agora: instante, checkin, vida: vidaHoje });
       // Com a dor alta do check-in, a frase do treino É o aviso (ela quer falar antes de ele treinar).
-      // A frase da prova só no plano nunca é o aviso da dor (linhaDoTreinoDeHoje já põe a dor à frente).
+      /* Quem protege a dor é carolCardLines.linhaDoTreinoDeHoje: com dor alta nunca devolve
+         PROVA_SO_NO_PLANO. Esta condição fica só como defesa, se isso mudar (revisão de d2a09171). */
       cabecaDor = !!cabeca && cabeca !== PROVA_SO_NO_PLANO && (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
       // A prova só do plano é o que o dia é, não um treino: o Início v2 deixa-a ao «Hoje».
       if (cabeca === PROVA_SO_NO_PLANO) soODia = true;

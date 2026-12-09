@@ -508,7 +508,12 @@ export const useAppStore = create((set, get) => ({
      dos ritmos) ou 'objetivo' (os Detalhes), ou null. Leva a prova: o RunAgenda só o aplica a ela
      (se o hub não abriu, p. ex. pelo navGuard, não passa à próxima prova aberta), e limpa-o. */
   raceHubFocus: null,
-  setRaceHubFocus: (focus, raceId = null) => set({ raceHubFocus: focus && raceId ? { raceId, focus } : null }),
+  // Recebe o objeto inteiro (revisão de d2a09171): a forma antiga, só o foco, perdia-se sem sinal.
+  setRaceHubFocus: (value) => {
+    const ok = value && typeof value === 'object' && value.raceId && value.focus;
+    if (value && !ok && import.meta.env?.DEV) console.warn('setRaceHubFocus: espera { raceId, focus } ou null; recebeu', value);
+    set({ raceHubFocus: ok ? { raceId: value.raceId, focus: value.focus } : null });
+  },
   /* Abre o registo de corrida em MODO PROVA (specs/prova-concluida.md §3).
      Ponto único das três entradas — hub da prova, cartão do Início e cartão
      da agenda — para o prefill, o separador e o ecrã de topo ficarem sempre
