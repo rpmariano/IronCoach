@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -64,5 +64,14 @@ describe('Início sem treino no plano', () => {
     expect(await screen.findByTestId('home-v2-today')).toHaveTextContent('Sem treino no plano');
     const carol = screen.queryByTestId('home-v2-carol');
     expect(carol?.textContent || '').not.toMatch(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
+  });
+
+  // Revisão de e5b4cea9: com outro dia escolhido o «Hoje» não aparece, e a Carol volta a dizer o dia.
+  it('com outro dia escolhido na faixa, a Carol diz o que é hoje', async () => {
+    renderHome();
+    await screen.findByTestId('home-v2-today');
+    fireEvent.click(screen.getAllByTestId('home-v2-week-day').find((b) => b.getAttribute('aria-label').startsWith('sexta')));
+    await waitFor(() => expect(screen.queryByTestId('home-v2-today')).toBeNull());
+    expect(screen.getByTestId('home-v2-carol')).toHaveTextContent(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
   });
 });
