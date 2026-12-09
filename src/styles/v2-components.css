@@ -28,6 +28,11 @@
 .v2-hero-r { text-align: right; }
 .v2-hero-r b { display: block; font: 700 26px/1 var(--v2-font-num); color: var(--v2-acc); }
 .v2-hero-r span { font-size: 14.5px; color: var(--v2-ink2); }
+/* O herói tocável do Início (6.ª crítica, P1): abre a prova. Os filhos são spans (dentro de um botão). */
+.v2-hero-btn { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.v2-hero-btn .v2-hero-n, .v2-hero-btn .v2-hero-l, .v2-hero-btn .v2-hero-r span { display: block; }
+.v2-hero-btn .v2-hero-go { display: inline-flex; align-items: center; gap: 2px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--race); }
+.v2-hero-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-say { margin-top: 12px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
 .v2-say > i { background: var(--v2-carol); border-radius: 2px; }

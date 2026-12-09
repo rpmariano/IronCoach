@@ -61,11 +61,11 @@ describe('Início — Design v2', () => {
     // Sem nada comido hoje, o zero não é herói: o estado vazio diz o objetivo e o que fazer.
     expect(screen.queryByTestId('home-v2-kcal')).toBeNull();
     expect(screen.getByTestId('home-v2-nutrition-empty')).toHaveTextContent(/Ainda sem refeições hoje\. O objetivo são 2.400 kcal e 160 g de proteína\./);
-    // A ação principal é a do dia; «Abrir a prova» fica como link no herói.
+    // A ação principal é a do dia; a prova abre-se no herói, que é tocável.
     expect(screen.getAllByTestId('home-v2-action')).toHaveLength(1);
     expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
     // As ações da prova são âmbar (4.ª crítica, P1).
-    expect(screen.getByTestId('home-v2-open-race')).toHaveClass('is-race');
+    expect(screen.getByTestId('home-v2-open-race')).toHaveClass('v2-hero-btn');
     fireEvent.click(screen.getByTestId('home-v2-open-race'));
     expect(setEditingRaceId).toHaveBeenCalledWith('r1');
     semTravessoes(screen.getByTestId('home-v2'));
@@ -122,7 +122,7 @@ describe('Início — Design v2', () => {
     expect(setOpenCreationMode).toHaveBeenCalledWith('workout');
   });
 
-  it('dia de descanso com prova marcada: a ação principal é abrir a prova', async () => {
+  it('dia de descanso com prova marcada: sem botão no fundo, o herói abre a prova', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({
       coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: inDays(7) }],
@@ -132,17 +132,18 @@ describe('Início — Design v2', () => {
     renderHome();
     await screen.findByTestId('home-v2');
     expect(screen.getByTestId('home-v2-today')).toHaveTextContent('Descanso');
-    expect(screen.queryByTestId('home-v2-open-race')).toBeNull();
-    fireEvent.click(screen.getByTestId('home-v2-action'));
+    expect(screen.queryByTestId('home-v2-action')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-v2-open-race'));
     expect(setEditingRaceId).toHaveBeenCalledWith('r1');
   });
 
-  it('dia de descanso sem prova e sem check-in: a ação é o check-in', async () => {
+  it('dia de descanso sem prova e sem check-in: o cartão do check-in, sem botão repetido', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ dailyCheckins: [] });
     renderHome();
     await screen.findByTestId('home-v2');
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Fazer o check-in');
+    expect(screen.queryByTestId('home-v2-action')).toBeNull();
+    expect(screen.getByTestId('home-v2-checkin')).toBeInTheDocument();
   });
 
   it('a semana: os 7 dias de segunda a domingo, com um visto nos feitos e a prova a âmbar', async () => {

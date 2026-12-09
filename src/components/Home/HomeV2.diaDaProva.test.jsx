@@ -117,13 +117,16 @@ describe('Início v2 na véspera', () => {
   });
 
   /* 5.ª crítica, P1: na véspera havia dois «Abrir a prova», o da Carol e o do herói. Fica um só. */
-  it('um só «Abrir a prova»: o botão principal, sem o da Carol', async () => {
+  it('um só «Abrir a prova»: o herói tocável, sem botão no fundo nem o da Carol (6.ª crítica, P1)', async () => {
     vi.setSystemTime(new Date('2026-12-30T15:00:00Z'));
     renderHome();
     const carol = await screen.findByTestId('home-v2-carol');
-    expect(screen.getAllByRole('button', { name: 'Abrir a prova' })).toHaveLength(1);
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Abrir a prova');
-    expect(within(carol).queryByRole('button', { name: 'Abrir a prova' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Abrir a prova$/ })).toHaveLength(1);
+    expect(screen.getByTestId('home-v2-open-race')).toHaveAccessibleName(/São Silvestre.*Abrir a prova$/);
+    expect(screen.queryByTestId('home-v2-action')).toBeNull();
+    expect(within(carol).queryByRole('button', { name: /Abrir a prova/ })).toBeNull();
+    screen.getByTestId('home-v2-open-race').click();
+    expect(useAppStore.getState().setEditingRaceId).toHaveBeenCalledWith('sil');
   });
 
   it('com um treino por fazer: a ligação do herói, sem o da Carol', async () => {
@@ -134,9 +137,14 @@ describe('Início v2 na véspera', () => {
     });
     renderHome();
     const carol = await screen.findByTestId('home-v2-carol');
-    expect(screen.getAllByRole('button', { name: 'Abrir a prova' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Abrir a prova$/ })).toHaveLength(1);
     expect(screen.getByTestId('home-v2-open-race')).toBeInTheDocument();
-    expect(within(carol).queryByRole('button', { name: 'Abrir a prova' })).toBeNull();
+    expect(within(carol).queryByRole('button', { name: /Abrir a prova/ })).toBeNull();
+    // A ação do dia logo a seguir ao herói, não no fundo.
+    const acao = screen.getByTestId('home-v2-action');
+    expect(acao).toHaveTextContent('Começar a corrida de hoje');
+    const seguinte = screen.getByTestId('home-v2-hero').nextElementSibling;
+    expect(seguinte).toBe(acao);
   });
 });
 

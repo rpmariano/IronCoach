@@ -123,17 +123,14 @@ describe('Início — os avisos da v1 também na v2', () => {
     expect(await noInicio(() => screen.queryByTestId('race-card-completed')?.textContent || null)).toMatch(/Prova concluída · ontem.*São Silvestre/);
   });
 
-  it('«Fazer o check-in» abre o check-in pelo pedido do store, sem mexer no DOM', async () => {
+  it('o check-in por fazer: só o cartão dele, sem o botão «Fazer o check-in» repetido (6.ª crítica, P1)', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ dailyCheckins: [], checkinRequested: false });
     render(<ToastProvider><Home /></ToastProvider>);
     await screen.findByTestId('home-v2');
-    const acao = screen.getByTestId('home-v2-action');
-    expect(acao).toHaveTextContent('Fazer o check-in');
-    act(() => { acao.click(); });
-    // O CheckinCard ouve o pedido, abre a folha e limpa-o.
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(useAppStore.getState().checkinRequested).toBe(false);
+    expect(screen.getByTestId('home-v2-checkin')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-action')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fazer o check-in' })).toBeNull();
   });
 
   it('o aviso da quota do resumo', async () => {

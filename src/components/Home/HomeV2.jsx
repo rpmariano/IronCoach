@@ -621,29 +621,24 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   }
 
   /* A ação principal é a do dia: registar a prova (no dia dela, ou por registar), começar o treino
-     de hoje; num dia sem treino por fazer, abrir a prova, ou o check-in se ainda não está feito. */
+     de hoje. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
+     P1): a prova abre-se no próprio herói, e o check-in é o cartão dele (eram dois «check-in»). */
   const raceToRegister = race && raceDateISO === today;
-  // O pedido de check-in do store (o mesmo das boas-vindas da manhã): o CheckinCard ouve-o e abre a folha.
-  const abrirCheckin = () => { useAppStore.getState().requestCheckin?.(); };
   const action = raceToRegister
     // O botão diz qual prova regista: a do herói (é a mesma, sempre).
     ? { label: `Registar a prova: ${race.name}`, cls: 'is-race', onClick: () => onRegisterRace(race.id) }
     : pendenteHoje
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
-      : race
-        ? { label: 'Abrir a prova', cls: 'is-race', onClick: () => onOpenRace(race.id) }
-        : !checkinFeito
-          ? { label: 'Fazer o check-in', cls: 'is-quiet', onClick: abrirCheckin }
-          : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
-  // «Abrir a prova» como link no herói quando a ação principal é outra.
-  const heroLink = race && !raceToRegister && action.label !== 'Abrir a prova';
-  /* Um só «Abrir a prova» (5.ª crítica, P1): na véspera, a fala da Carol trazia o seu, além do botão
-     principal ou da ligação do herói. Quando o herói já abre esta prova, a Carol não repete a ação,
-     como já acontece no dia da prova. */
-  const heroAbreAProva = !!race && !raceToRegister && (heroLink || action.label === 'Abrir a prova');
+      : race || !checkinFeito
+        ? null
+        : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
+  /* Um só «Abrir a prova» (5.ª e 6.ª críticas): o herói de uma prova é tocável e abre-a, por isso a
+     fala da Carol não repete a ação. */
+  const heroAbreAProva = !!race;
   const semAbrirRepetido = (m) => (heroAbreAProva ? withoutOpenRaceAction(m, race.id) : m);
-  // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a prova» depois.
-  const raceDayAction = diaDaProva && raceVoice?.action ? {
+  // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a
+  // prova» depois. Registada, a ação seria «Abrir a prova», que o herói já faz.
+  const raceDayAction = diaDaProva && raceVoice?.action && raceVoice.action.kind !== 'openRace' ? {
     label: raceVoice.action.label,
     onClick: () => (raceVoice.action.registar ? onRegisterRace(race.id) : onOpenRace(race.id)),
   } : null;
@@ -667,19 +662,46 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           {a.onTalk && <button type="button" className="v2-act is-acc" onClick={a.onTalk}>Falar com a Carol</button>}
         </div>
       ))}
-      <section className="v2-hero" data-testid="home-v2-hero" aria-label={race ? `Próxima prova: ${race.name}` : 'O treino de hoje'}>
-        <div className="min-w-0">
-          <div className={`v2-hero-n v2-num${hero.race ? ' is-race' : ''}${hero.small ? ' is-small' : ''}`}>{hero.n}</div>
-          <div className="v2-hero-l">{hero.l}</div>
-          {heroLink && <button type="button" className="v2-link v2-link-inline is-race" data-testid="home-v2-open-race" onClick={() => onOpenRace(race.id)}>Abrir a prova</button>}
-        </div>
-        {hero.right && (
-          <div className="v2-hero-r">
-            <b className="v2-num">{hero.right.v}</b>
-            <span>{hero.right.l}</span>
+      {race ? (
+        /* O herói de uma prova é tocável e abre o hub (6.ª crítica, P1: «Abrir a prova» estava no
+           último bloco, a 1483 de 1702 px na véspera). */
+        <section data-testid="home-v2-hero" aria-label={`Próxima prova: ${race.name}`}>
+          <button
+            type="button"
+            className="v2-hero v2-hero-btn"
+            data-testid="home-v2-open-race"
+            aria-label={`${hero.n}, ${hero.l}${hero.right ? `, ${hero.right.v} ${hero.right.l}` : ''}. Abrir a prova`}
+            onClick={() => onOpenRace(race.id)}
+          >
+            <span className="min-w-0">
+              <span className={`v2-hero-n v2-num${hero.race ? ' is-race' : ''}${hero.small ? ' is-small' : ''}`}>{hero.n}</span>
+              <span className="v2-hero-l">{hero.l}</span>
+              <span className="v2-hero-go" aria-hidden="true">Abrir a prova<ChevronRight size={16} /></span>
+            </span>
+            {hero.right && (
+              <span className="v2-hero-r">
+                <b className="v2-num">{hero.right.v}</b>
+                <span>{hero.right.l}</span>
+              </span>
+            )}
+          </button>
+        </section>
+      ) : (
+        <section className="v2-hero" data-testid="home-v2-hero" aria-label="O treino de hoje">
+          <div className="min-w-0">
+            <div className={`v2-hero-n v2-num${hero.small ? ' is-small' : ''}`}>{hero.n}</div>
+            <div className="v2-hero-l">{hero.l}</div>
           </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {/* A ação do dia logo a seguir ao herói (6.ª crítica, P1), não no fundo do ecrã. */}
+      {raceDayAction && (
+        <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
+      )}
+      {!diaDaProva && action && (
+        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
+      )}
 
       {/* As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela. */}
       {porRegistar.filter((p) => p.id !== race?.id).map((p) => (
@@ -734,10 +756,6 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             </div>
           </div>
         </div>
-      )}
-
-      {raceDayAction && (
-        <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
 
       {/* No dia da prova sai só a pergunta; o check-in já feito fica, com a resposta dela. */}
@@ -846,8 +864,6 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
 
       {/* O check-in diário (como te sentes hoje): o mesmo cartão, com os tokens do v2. */}
       <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>
-
-      <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
       </>
       )}
     </div>
