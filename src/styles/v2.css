@@ -347,10 +347,13 @@ html.design-v2 {
   --v2-link: var(--v2-ink);
   /* Os pontos da faixa da semana do Início (Opção C, escolha do Rui, 2026-12-07): as mesmas matizes
      da corrida, do ginásio e da prova, mais saturadas, só para a faixa (o --run e o --gym do resto
-     da app não mudam). Contra o painel #2a3441: corrida 7,2:1, ginásio 6,6:1, prova 7,6:1; o visto
-     dos dias feitos é a cor do painel dentro do círculo, com o mesmo contraste. */
+     da app não mudam). Contra o painel #2a3441: corrida 7,2:1, ginásio 6,2:1, prova 7,6:1; o visto
+     dos dias feitos é a cor do painel dentro do círculo, com o mesmo contraste.
+     6.ª crítica, P2 (decisão do Rui, 2026-12-09): o ginásio era #56c8f0, quase o ciano da Carol
+     (#22d3ee, ΔE 12,7); passa a um azul vivo da família do #9ec3d2 (ΔE 31,7). A corrida fica: a
+     prova distingue-se pela forma (o losango, como no Calendário). */
   --v2-week-run: #e6c04f;
-  --v2-week-gym: #56c8f0;
+  --v2-week-gym: #93b8e8;
   --v2-week-race: var(--race);
 }
 
@@ -452,9 +455,10 @@ html.design-v2[data-ui-theme="cinza"] {
   --danger: #ff9b9b;
   --ok: #4ade80;
   --gym: #b3d3df;
-  /* Os pontos da faixa da semana, contra o painel #383c42: corrida 6,8:1, ginásio 6,5:1, prova 7,2:1. */
+  /* Os pontos da faixa da semana, contra o painel #383c42: corrida 6,8:1, ginásio 6,0:1, prova 7,2:1.
+     O ginásio longe do ciano da Carol (#3ee0f7, ΔE 35,7). */
   --v2-week-run: #ecc75a;
-  --v2-week-gym: #6dd3f5;
+  --v2-week-gym: #a3bff0;
   --nutrition: #d6a2ff;
   --body: #ff9cc8;
 }
@@ -509,9 +513,9 @@ html.design-v2[data-ui-theme="claro"] {
   --gym: #2f6577;
   --gym-ink: #ffffff;
   /* Os pontos da faixa da semana, contra o painel #fff (e o visto branco dentro do círculo):
-     corrida 4,1:1, ginásio 4,6:1, prova 4,6:1. */
+     corrida 4,1:1, ginásio 5,6:1, prova 4,6:1. O ginásio longe do ciano da Carol (#0b6a83, ΔE 36). */
   --v2-week-run: #a07800;
-  --v2-week-gym: #0a7ea8;
+  --v2-week-gym: #3567b5;
   --v2-week-race: #b45f00;
   --nutrition: #7e22ce;
   --nutrition-ink: #ffffff;

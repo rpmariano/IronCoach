@@ -274,7 +274,7 @@ function WeekDays({ days, today, raceEvents, selected, onSelect, doneByDay, labe
                 {feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
                   : feito ? <Check size={14} strokeWidth={3} />
-                    : KIND_DOT[kind] ? <i className="v2-dot" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                    : KIND_DOT[kind] ? <i className={`v2-dot${kind === 'prova' ? ' is-prova' : ''}`} style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
               </span>
               <span className="v2-week-l">{KIND_SHORT[kind]}</span>
             </button>

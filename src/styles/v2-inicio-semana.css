@@ -31,6 +31,10 @@
 .v2-week-track .v2-week-k { height: 18px; }
 .v2-week-track .v2-week-k .v2-dot { width: 12px; height: 12px; }
 .v2-week-done { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--v2-panel); }
+/* A prova é um losango, como no Calendário (6.ª crítica, P2): a forma distingue-a da corrida, que é da
+   mesma família de cor. Por recorte, para o visto do dia feito não rodar. */
+.v2-week-track .v2-week-k .v2-dot.is-prova { width: 14px; height: 14px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.v2-week-done[data-kind="prova"] { width: 20px; height: 20px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 
 .v2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-label-row .v2-label { margin-right: auto; }
