@@ -884,10 +884,13 @@ export default function Perfil() {
                         enterKeyHint="search"
                         autoComplete="address-level2"
                         className="flex-1 min-w-0"
+                        aria-describedby={placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                       />
+                      {/* O «Procurar» desativado diz porquê (7.ª crítica): à vista e no nome acessível. */}
                       <button
                         type="submit"
                         disabled={placeSearching || placeQuery.trim().length < 2}
+                        aria-describedby={!placeSearching && placeQuery.trim().length < 2 ? 'perfil-onde-treinas-dica' : undefined}
                         className="v2-btn is-quiet is-sm is-auto mt-0 shrink-0"
                       >
                         {placeSearching ? 'A procurar…' : 'Procurar'}
@@ -902,6 +905,11 @@ export default function Perfil() {
                         </button>
                       )}
                     </form>
+                    {placeQuery.trim().length < 2 && (
+                      <p id="perfil-onde-treinas-dica" data-testid="perfil-onde-treinas-dica" className="text-[11px] text-[var(--text-3)] mt-1.5">
+                        Escreve pelo menos 2 letras para procurar.
+                      </p>
+                    )}
                   </>
                 )}
                 <div aria-live="polite">

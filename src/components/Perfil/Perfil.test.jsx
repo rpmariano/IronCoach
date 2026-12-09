@@ -796,6 +796,18 @@ describe('Perfil — onde treinas (ação 5.6)', () => {
     });
   });
 
+  // 7.ª crítica: o «Procurar» desativado diz porquê, à vista e na descrição acessível.
+  it('com menos de 2 letras, o «Procurar» está desativado e diz porquê', () => {
+    render(<Perfil />);
+    const botao = campo().getByRole('button', { name: 'Procurar' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription('Escreve pelo menos 2 letras para procurar.');
+    fireEvent.change(screen.getByLabelText('Onde treinas'), { target: { value: 'Li' } });
+    expect(botao).toBeEnabled();
+    expect(botao).not.toHaveAccessibleDescription();
+    expect(screen.queryByTestId('perfil-onde-treinas-dica')).toBeNull();
+  });
+
   it('procura, confirma o sítio e grava as quatro colunas juntas', async () => {
     render(<Perfil />);
     procurar('lisboa');
