@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
 import { setDesignV2 } from '../../utils/designV2';
 import Calendar from './Calendar';
+import { CalendarMonthV2 } from './CalendarV2Parts';
 
 /* O Calendário no Design v2 (pedido do Rui, 25/11): a grelha plana, hoje a ciano, a prova a âmbar,
    os pontos dos registos; a prova da agenda como bloco plano, com «Eliminar prova» e o diálogo de
@@ -138,6 +139,33 @@ describe('Calendário v2 — a prova por registar', () => {
     const dia = screen.getByTestId('calendar-day-2026-12-05');
     expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/prova: São Silvestre, por registar/));
     expect(dia.querySelector('[data-mark="prova"]')).toHaveClass('is-hollow');
+  });
+
+  it('sem allRuns, a corrida ligada do próprio dia ainda conta (o fallback não usa a lista já filtrada)', () => {
+    useAppStore.setState({ raceEvents: [SAO], runs: [{ id: 'r9', user_id: 'user-1', date: '2026-12-05', race_id: 'rc', distance_km: 10, duration_seconds: 2900 }] });
+    act(() => setDesignV2(true));
+    const { runs } = useAppStore.getState();
+    const runsByDay = new Map([['2026-12-05', runs]]);
+    const racesByDay = new Map([['2026-12-05', [SAO]]]);
+    const vazio = new Map();
+    render(<CalendarMonthV2
+      currentDate={new Date(2026, 11, 9)} onPrev={() => {}} onNext={() => {}}
+      daysInMonth={[new Date(2026, 11, 5)]} firstWeekday={0} selectedDate={new Date(2026, 11, 9)} onSelect={() => {}}
+      racesByDay={racesByDay} runsByDay={runsByDay} gymByDay={vazio} mealsByDay={vazio} bodyByDay={vazio}
+      filter={{ type: 'todos', raceStatus: 'todas' }} onChooseType={() => {}} onChooseRaceStatus={() => {}}
+    />);
+    const dia = screen.getByTestId('calendar-day-2026-12-05');
+    expect(dia.getAttribute('aria-label')).not.toMatch(/por registar/);
+    expect(dia.querySelector('[data-mark="prova"]')).not.toHaveClass('is-hollow');
+  });
+
+  it('duas provas no mesmo dia: cada uma com o seu estado', () => {
+    const OUTRA = { id: 'r2', name: 'Milha Noturna', date: '2026-12-05', distance_km: 1.6, status: 'agendada', race_type: 'estrada' };
+    useAppStore.setState({ raceEvents: [SAO, OUTRA], runs: [{ id: 'r9', user_id: 'user-1', date: '2026-12-05', race_id: 'rc', distance_km: 10, duration_seconds: 2900 }] });
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const label = screen.getByTestId('calendar-day-2026-12-05').getAttribute('aria-label');
+    expect(label).toMatch(/prova: São Silvestre; Milha Noturna, por registar/);
   });
 
   it('com a corrida ligada (de outro dia): o losango cheio, sem «por registar»', () => {
