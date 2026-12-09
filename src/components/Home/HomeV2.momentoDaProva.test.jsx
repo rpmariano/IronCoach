@@ -113,10 +113,12 @@ describe('Início', () => {
     const hoje = await screen.findByTestId('home-v2-today');
     const home = screen.getByTestId('home-v2');
     expect(home.textContent).not.toMatch(/Hoje é dia de prova|o que conta é a prova/);
-    expect(hoje).toHaveTextContent('Prova no plano');
-    expect(hoje).toHaveTextContent('não está nas tuas provas');
-    // O herói confia na agenda: diz que a prova é do plano.
+    // Dito uma vez (revisão de 6e74f7a2): o herói tem o facto, o «Hoje» a explicação, a Carol cala-se.
     expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('hoje, prova no plano');
     expect(screen.getByTestId('home-v2-hero')).toHaveAttribute('aria-label', 'O treino de hoje');
+    expect(hoje).toHaveTextContent('Não está nas tuas provas');
+    expect(hoje).not.toHaveTextContent(/prova no plano/i);
+    expect(home.textContent.match(/prova no plano/gi)).toHaveLength(1);
+    expect(screen.queryByTestId('home-v2-carol')?.textContent || '').not.toMatch(/O plano marca uma prova hoje/);
   });
 });

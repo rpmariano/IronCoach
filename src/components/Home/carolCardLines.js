@@ -223,13 +223,17 @@ export function tipoDoDia({ itens = [], pendentes = [], provaFeita = false, comP
  * `vida`: o acontecimento da vida dele de eventoDaVida (utils/carolVida.js),
  * de hoje até ao fim da recuperação; passa à frente de tudo menos da dor.
  */
+/** A frase de uma prova que só o plano marca (sem prova na agenda): é o que o dia é, e o Início v2
+ *  tira-a da Carol porque o «Hoje» já o explica (revisão de 6e74f7a2). */
+export const PROVA_SO_NO_PLANO = 'O plano marca uma prova hoje, mas ela não está nas tuas provas.';
+
 export function linhaDoTreinoDeHoje({ pendentes = [], feitos = [], agora = new Date(), checkin = null, vida = null }) {
   if (!pendentes.length) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const t = treinoFalado(pendentes, hoje);
   // Só se chega aqui sem prova na agenda (CarolCard): uma prova só do plano não é «dia de prova»
   // (6.ª crítica, P1: o Início dizia-o com a lista de Provas vazia).
-  if (!t) return pendentes.some(isRacePlanItem) ? 'O plano marca uma prova hoje, mas ela não está nas tuas provas.' : null;
+  if (!t) return pendentes.some(isRacePlanItem) ? PROVA_SO_NO_PLANO : null;
   const pick = (pool, s) => pickByDay(pool, hoje, s);
   const dor = (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const sono = Number(checkin?.sleep) || 0;

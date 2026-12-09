@@ -174,11 +174,13 @@ function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed =
        prova de hoje», e diz-se o que é, sem o «Hoje, o que conta é a prova». */
     const prova = doPlano && raceInAgenda;
     const soNoPlano = doPlano && !raceInAgenda;
-    const titulo = prova ? `Prova${raceName ? `: ${raceName}` : ''}` : soNoPlano ? 'Prova no plano' : vivos.length ? 'Descanso' : 'Sem treino no plano';
+    /* Com a prova só no plano, o herói diz o facto («hoje, prova no plano») e o «Hoje» a explicação,
+       sem repetir «Prova no plano» (revisão de 6e74f7a2). */
+    const titulo = prova ? `Prova${raceName ? `: ${raceName}` : ''}` : soNoPlano ? 'Não está nas tuas provas' : vivos.length ? 'Descanso' : 'Sem treino no plano';
     // Acabada a prova de hoje (o Início já passou à véspera da de amanhã), já não «conta» (4.ª crítica).
     // Sem «Hoje, o que conta é a prova.» (6.ª crítica, P2): o herói e a Carol já o dizem.
     const sub = prova ? (racePassed ? 'A prova de hoje já passou.' : null)
-      : soNoPlano ? 'O plano marca uma prova hoje, mas ela não está nas tuas provas.'
+      : soNoPlano ? 'Marca-a nas Provas para eu a acompanhar no dia.'
         : vivos.length ? 'Hoje é para recuperar.' : 'O plano não tem nada para hoje.';
     return (
       <div className="v2-panel v2-today" data-testid="home-v2-today">

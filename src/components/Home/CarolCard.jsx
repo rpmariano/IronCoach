@@ -16,7 +16,7 @@ import { computeAcceptedWindow } from './WeeklyPlanCard';
 import { runRaceAction } from '../../utils/raceActions';
 import {
   limparAvisoDoServidor, tipoDoDia, linhaDoTreinoDeHoje, linhaDoDia, linhaDeAmanha,
-  linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera,
+  linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera, PROVA_SO_NO_PLANO,
 } from './carolCardLines';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { pickRaceOfDay } from '@formulas/mainRace.ts';
@@ -288,6 +288,8 @@ export function useCoachDailyMessages(agora = new Date()) {
       cabeca = linhaDoTreinoDeHoje({ pendentes, feitos, agora: instante, checkin, vida: vidaHoje });
       // Com a dor alta do check-in, a frase do treino É o aviso (ela quer falar antes de ele treinar).
       cabecaDor = !!cabeca && (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
+      // A prova só do plano é o que o dia é, não um treino: o Início v2 deixa-a ao «Hoje».
+      if (cabeca === PROVA_SO_NO_PLANO) soODia = true;
     } else if (!recap && !raceTomorrow) {
       const propostas = (coachPlans || []).filter((p) => p.status === 'proposto').length;
       // Um plano aceite que já acabou: o cartão do plano, logo abaixo, diz «O
