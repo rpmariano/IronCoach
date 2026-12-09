@@ -103,7 +103,8 @@ describe('Início', () => {
     expect(home.textContent).not.toMatch(/Hoje é dia de prova|o que conta é a prova/);
     expect(hoje).toHaveTextContent('Prova no plano');
     expect(hoje).toHaveTextContent('não está nas tuas provas');
-    // O herói confia na agenda: não é uma prova.
-    expect(screen.getByTestId('home-v2-hero')).not.toHaveTextContent(/Próxima prova/);
+    // O herói confia na agenda: diz que a prova é do plano.
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('hoje, prova no plano');
+    expect(screen.getByTestId('home-v2-hero')).toHaveAttribute('aria-label', 'O treino de hoje');
   });
 });

@@ -618,7 +618,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ? { n: kmText(race.distance_km) || 'Hoje', l: `${race.name}${hora ? `, às ${hora}` : ', hoje'}`, right, race: true }
       : { n: dias === 1 ? 'Amanhã' : `${dias} dias`, l: `para a ${race.name}${kmText(race.distance_km) ? `, ${kmText(race.distance_km)}` : ''}`, right, race: true };
   } else {
-    hero = { n: cHoje.big, l: cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false };
+    /* Uma prova que só o plano marca não é «a prova de hoje» (6.ª crítica, P1: o herói confia na
+       agenda): diz-se que é do plano. */
+    const soNoPlano = cHoje.race && !raceForDate(raceEvents, today);
+    hero = { n: cHoje.big, l: soNoPlano ? 'hoje, prova no plano' : cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false };
   }
 
   /* A ação principal é a do dia: registar a prova (no dia dela, ou por registar), começar o treino
