@@ -59,7 +59,7 @@ import { pacingRouteInput } from '../../utils/coursePacing';
 import { calculateRaceTrainingPlan, formatDatePTShort, formatDateDayMonth } from '../../utils/racePlanEngine';
 import { calculateReadinessIndex, getRacePrediction, getVDOTTrend } from '../../utils/biEngine';
 import { racePriorityLabel, raceTerrainLabel, RACE_TERRAIN_TYPES, formatPace, formatDuration, findRaceRun, parseDurationToSeconds, describeRaceClassification, describeRaceTimes } from '../../utils/run';
-import { classifyRaceOutcome, describeRaceOutcome, raceResultSeconds } from '../../utils/raceOutcome';
+import { classifyRaceOutcome, describeRaceOutcome, raceOutcomeWhy, raceResultSeconds } from '../../utils/raceOutcome';
 import { achievementsForRace, missedInRace, describeMissedInRace } from '../../utils/achievements';
 import { badgesForRace } from '../../utils/badges';
 import { todayISO } from '../../lib/utils';
@@ -701,7 +701,7 @@ export default function RaceHubView({
           runDistanceKm={Number(raceRun?.distance_km) || null}
           breakdown={timesBreakdown}
           details={raceRun?.details}
-          carolText={race?.coach_balance || (raceOutcome ? describeRaceOutcome(raceOutcome, race) : carolAnalysis.overviewText)}
+          carolText={race?.coach_balance || (raceOutcome ? raceOutcomeWhy(raceOutcome, race) : carolAnalysis.overviewText)}
           onEditRun={raceRun?.id ? openRunEdit : null}
           onRegister={openRaceRegistration}
           onNext={() => leaveTo('race')}

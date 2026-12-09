@@ -4,10 +4,11 @@ import RunDashboard from './RunDashboard';
 // RunRegistration (registar corrida) já não abre aninhada aqui — é um
 // ecrã de topo em App.jsx, fora do carrossel do Dashboard. Ver o
 // comentário em App.jsx (isCreatingOrEditing) para o porquê.
-function Run() {
+// `heroShown`: a Evolução v2 mostra o herói por cima (DashboardV2); a tabela não o repete.
+function Run({ heroShown = false }) {
   return (
     <div className="flex flex-col fade-in flex-1 min-h-0">
-      <RunDashboard />
+      <RunDashboard heroShown={heroShown} />
     </div>
   );
 }
