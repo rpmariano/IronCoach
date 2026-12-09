@@ -132,7 +132,10 @@ describe('Depois da prova v2', () => {
     await screen.findByTestId('race-done-v2-main');
     expect(screen.getByTestId('race-hub-completed')).toHaveAttribute('data-design', 'v2');
     expect(screen.getByTestId('race-final-time')).toHaveTextContent('1:53:42');
-    expect(screen.getByTestId('race-done-v2-sentence')).toHaveTextContent(/^Tempo oficial\. (.*; )?[oO] objetivo de 1:52:00 ficou a 1:42\.$/);
+    // A diferença ao objetivo diz-se uma vez, no herói (7.ª crítica, P2): a frase não a repete.
+    expect(screen.getByTestId('race-done-v2-vs-target')).toHaveTextContent('objetivo 1:52:00, +1:42');
+    expect(screen.getByTestId('race-done-v2-sentence')).toHaveTextContent(/^Tempo oficial\.( .* mais (rápido|lento) do que o treino apontava\.)?$/);
+    expect(screen.getByTestId('race-done-v2-main').textContent.split('1:42')).toHaveLength(2);
     const hero = screen.getByTestId('race-done-v2-hero');
     expect(hero).toHaveTextContent('412.º');
     expect(hero).toHaveTextContent(/geral, de 5\s000/);
@@ -204,13 +207,15 @@ describe('Depois da prova v2 — o tempo e o ritmo', () => {
 });
 
 describe('doneSentence', () => {
-  it('abaixo da previsão e o objetivo cumprido com margem', () => {
+  // 7.ª crítica, P2: só a previsão (o objetivo está no herói), e em palavras de tempo.
+  it('mais rápido do que a previsão; o objetivo não se repete', () => {
     expect(doneSentence({ rows: [
       { key: 'objetivo', timeLabel: '48:00', delta: -30 },
       { key: 'previsao', timeLabel: '50:40', delta: -42 },
-    ] })).toBe('42 s abaixo do que o treino apontava; o objetivo de 48:00 ficou cumprido, com 30 s de margem.');
+    ] })).toBe('42 s mais rápido do que o treino apontava.');
   });
-  it('só o objetivo, falhado', () => {
-    expect(doneSentence({ rows: [{ key: 'objetivo', timeLabel: '48:00', delta: 118 }] })).toBe('O objetivo de 48:00 ficou a 1:58.');
+  it('mais lento, e sem previsão nada', () => {
+    expect(doneSentence({ rows: [{ key: 'previsao', timeLabel: '50:40', delta: 75 }] })).toBe('1:15 mais lento do que o treino apontava.');
+    expect(doneSentence({ rows: [{ key: 'objetivo', timeLabel: '48:00', delta: 118 }] })).toBe('');
   });
 });

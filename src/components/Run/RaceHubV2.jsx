@@ -182,17 +182,20 @@ export default function RaceHubV2({
        quando difere do objetivo em mais de 5 s. À direita, o que o treino aponta. */
     const plannedS = Math.round(plan.plannedFinishSeconds);
     const differs = Number.isFinite(plannedS) && plannedS > 0 && Math.abs(plannedS - target.seconds) > 5;
-    /* A leitura da Carol quando o objetivo e o plano diferem (4.ª crítica, P2), com os números reais:
-       a chegada do plano, o ritmo que o objetivo pede, o ritmo de partida e o km da decisão. */
+    /* Num objetivo ambicioso o plano monta-se sobre a previsão: a chegada dele É o que o treino aponta.
+       Dita uma vez (7.ª crítica, P2: «50:40» aparecia à direita, na linha do plano e na leitura). */
+    const planoEhOTreino = differs && predicted && Math.abs(plannedS - predicted.seconds) <= 5;
+    /* A leitura da Carol quando o objetivo e o plano diferem (4.ª crítica, P2): o ritmo que o objetivo
+       pede, o ritmo de partida e o km da decisão. A chegada do plano já está na linha do herói. */
     const km = Number(race?.distance_km);
     leitura = differs && !plan.effortMode && km > 0 && plan.firstKmPaceSecPerKm > 0
-      ? `O plano aponta ${formatDuration(plannedS)}; os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km${plan.ambitious && plan.decisionKm ? ` e decide ao km ${kmN(plan.decisionKm)}` : ''}.`
+      ? `Os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km${plan.ambitious && plan.decisionKm ? ` e decide ao km ${kmN(plan.decisionKm)}` : ''}.`
       : null;
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
-      plano: differs ? `Plano dos ritmos: ${formatDuration(plannedS)}${plan.ambitious && plan.decisionKm ? `, decide ao km ${kmN(plan.decisionKm)}` : ''}` : null,
-      right: predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
+      plano: differs ? `Plano dos ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}${plan.ambitious && plan.decisionKm ? `, decide ao km ${kmN(plan.decisionKm)}` : ''}` : null,
+      right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
       race: false,
       testId: 'race-hub-target-hero',
     };
@@ -332,24 +335,16 @@ const curto = (s) => {
 };
 const ordinal = (n) => `${n}.º`;
 
-/** A comparação numa frase: com a previsão do treino e com o objetivo. '' sem nada a comparar. */
+/** A comparação com o que o treino apontava, numa frase. '' sem previsão. A diferença ao objetivo
+ *  não entra: diz-se uma vez, no herói («objetivo 47:00, −0:54»; 7.ª crítica, P2, estava ×3). A
+ *  direção em palavras de tempo: «mais rápido / mais lento» (era «abaixo» aqui e «Acima» na Carol,
+ *  para a mesma coisa). */
 export function doneSentence(breakdown) {
-  if (!breakdown?.rows?.length) return '';
-  const prev = breakdown.rows.find((r) => r.key === 'previsao');
-  const obj = breakdown.rows.find((r) => r.key === 'objetivo');
-  const partes = [];
-  if (prev) {
-    partes.push(prev.delta === 0
-      ? 'Exatamente o que o treino apontava'
-      : `${curto(prev.delta)} ${prev.delta < 0 ? 'abaixo' : 'acima'} do que o treino apontava`);
-  }
-  if (obj) {
-    const o = obj.delta <= 0
-      ? `o objetivo de ${obj.timeLabel} ficou cumprido${obj.delta < 0 ? `, com ${curto(obj.delta)} de margem` : ''}`
-      : `o objetivo de ${obj.timeLabel} ficou a ${curto(obj.delta)}`;
-    partes.push(partes.length ? o : o.charAt(0).toUpperCase() + o.slice(1));
-  }
-  return `${partes.join('; ')}.`;
+  const prev = breakdown?.rows?.find((r) => r.key === 'previsao');
+  if (!prev) return '';
+  return prev.delta === 0
+    ? 'Exatamente o que o treino apontava.'
+    : `${curto(prev.delta)} ${prev.delta < 0 ? 'mais rápido' : 'mais lento'} do que o treino apontava.`;
 }
 
 export function RaceDoneV2({

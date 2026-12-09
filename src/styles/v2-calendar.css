@@ -18,6 +18,8 @@
    6 px no mínimo. A legenda dos filtros usa as mesmas. */
 .v2-cal-mark { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .v2-cal-mark.is-prova { border-radius: 1px; transform: rotate(45deg); }
+/* A prova por registar (7.ª crítica, P1): o losango oco, como na faixa do Início. */
+.v2-cal-mark.is-prova.is-hollow { box-sizing: border-box; border: 1.5px solid; background: transparent; }
 .v2-cal-day.is-today .v2-cal-n { color: var(--v2-acc); }
 .v2-cal-day.is-today { border-color: var(--v2-acc); }
 .v2-cal-day.is-race .v2-cal-n { color: var(--race); }

@@ -222,3 +222,14 @@ describe('groupRaces — com inscrição (o bloco fixo do Troféu)', () => {
     expect(g.proximas.length + g.porRegistar.length).toBe(groupRaces(INSCRITO).proximas.length + groupRaces(INSCRITO).porRegistar.length);
   });
 });
+
+/* A régua de «registada» é a de dayStatus (7.ª crítica, P1): concluída, ou com a corrida ligada. */
+describe('groupRaces — registada pela corrida ligada', () => {
+  it('uma prova passada com a corrida ligada (race_id) já não está por registar', () => {
+    const raceEvents = [race('ligada', '2026-09-10'), race('solta', '2026-09-11')];
+    const runs = [{ id: 'r1', date: '2026-09-10', race_id: 'ligada', distance_km: 10, duration_seconds: 2900 }];
+    const { porRegistar, concluidas } = groupRaces({ raceEvents, runs, today: TODAY });
+    expect(porRegistar.map((p) => p.race.id)).toEqual(['solta']);
+    expect(concluidas.map((c) => c.race.id)).toEqual(['ligada']);
+  });
+});

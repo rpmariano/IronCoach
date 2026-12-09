@@ -228,3 +228,24 @@ describe('Evolução v2 · um só estado vazio por ecrã', () => {
   }
 });
 
+
+/* 7.ª crítica, P2: na Corrida, a tabela «No período» repetia o herói (os km ×3, as corridas ×4). Com
+   o herói à vista, a tabela diz o que ele não diz (os dias com corrida, a média por semana) e o
+   gráfico não volta a dar o total. */
+describe('Evolução v2 · Corrida: a tabela não repete o herói', () => {
+  it('sem «Distância» nem «Ritmo médio» na tabela, sem o total no gráfico; os km do herói uma vez', async () => {
+    setTab('corrida');
+    render(<Host />);
+    const area = await screen.findByTestId('evo-v2-area-corrida');
+    const km = screen.getByTestId('evo-v2-hero-n').textContent;
+    expect(within(area).queryByText('Distância')).toBeNull();
+    expect(within(area).queryByText('Ritmo médio')).toBeNull();
+    expect(within(area).getByText('Dias com corrida')).toBeInTheDocument();
+    expect(within(area).queryByText('km no período')).toBeNull();
+    // Os km do herói, fora do «Carol explica» (que tem a série inteira), uma vez só.
+    const visivel = [...area.querySelectorAll('*')]
+      .filter((el) => !el.closest('[data-testid="chart-explain"], details, .sr-only') && el.children.length === 0)
+      .map((el) => el.textContent).join(' | ');
+    expect(visivel.split(km)).toHaveLength(2);
+  });
+});

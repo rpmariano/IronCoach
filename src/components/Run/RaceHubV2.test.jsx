@@ -82,7 +82,8 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.queryByTestId('race-pacing-finish')).toBeNull();
     // O objetivo é ambicioso: o plano monta-se sobre a previsão e a chegada dele difere; diz-se numa linha.
     const plano = screen.getByTestId('race-hub-plan-finish');
-    expect(plano).toHaveTextContent(/^Plano dos ritmos: \d:\d\d:\d\d, decide ao km 15$/);
+    // A chegada do plano é a do treino (o objetivo é ambicioso): dita uma vez, nesta linha (7.ª crítica, P2).
+    expect(plano).toHaveTextContent(/^Plano dos ritmos: \d:\d\d:\d\d, o que o treino aponta, decide ao km 15$/);
     const chegada = plano.textContent.match(/\d:\d\d:\d\d/)[0];
     const troços = screen.getAllByTestId('race-hub-v2-split');
     expect(troços.length).toBeGreaterThan(3);
@@ -300,12 +301,15 @@ describe('A prontidão no hub: a v1 com o texto de sempre', () => {
 
 /* 4.ª crítica (P2): quando o objetivo e o plano diferem, a leitura da Carol com os números reais. */
 describe('O hub · a leitura do objetivo contra o plano', () => {
-  it('objetivo ambicioso: «O plano aponta X; os 1:45:00 pedem 4:59 /km. Parte a Y /km e decide ao km 15.»', async () => {
+  it('objetivo ambicioso: «Os 1:45:00 pedem 4:59 /km. Parte a Y /km e decide ao km 15.», e a chegada do treino uma vez só', async () => {
     render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
     const chegada = screen.getByTestId('race-hub-plan-finish').textContent.match(/\d:\d\d:\d\d/)[0];
     const leitura = screen.getByTestId('race-hub-plan-reading');
-    expect(leitura.textContent).toMatch(new RegExp(`^Carol\\. O plano aponta ${chegada}; os 1:45:00 pedem 4:59 /km\\. Parte a \\d:\\d\\d /km e decide ao km 15\\.$`));
+    expect(leitura.textContent).toMatch(/^Carol\. Os 1:45:00 pedem 4:59 \/km\. Parte a \d:\d\d \/km e decide ao km 15\.$/);
+    // 7.ª crítica, P2: a chegada do treino estava à direita do herói, na linha do plano e na leitura.
+    expect(screen.getByTestId('race-hub-v2-hero').textContent.split(chegada)).toHaveLength(2);
+    expect(leitura).not.toHaveTextContent(chegada);
   });
 
   it('plano igual ao objetivo: sem leitura', async () => {

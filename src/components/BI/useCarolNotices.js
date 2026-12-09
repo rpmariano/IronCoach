@@ -271,6 +271,11 @@ export default function useCarolNotices() {
       // No v2, o nome da prova uma vez só (4.ª crítica, P2).
       message: v2 ? divergenceTextV2(divergence.reasons) : divergence.reasons.map((r) => r.text).join(' '),
       onTalk: openCoach,
+      /* Os consertos de um toque (7.ª crítica, P1): o treino no dia da prova tira-se ali mesmo
+         (cancelPlanItem, que o deixa no histórico do plano). `fixesAll`: com todos os motivos
+         consertáveis, a conversa não é precisa. */
+      fixes: divergence.reasons.filter((r) => r.fix).map((r) => r.fix),
+      fixesAll: divergence.reasons.every((r) => r.fix),
     });
   } else if (planResume) {
     alerts.push({

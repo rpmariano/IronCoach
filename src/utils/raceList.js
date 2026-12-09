@@ -1,5 +1,5 @@
 import { findRaceRun } from './run';
-import { raceMoment, raceStarted } from './raceDayPhase';
+import { raceMoment, raceStarted, raceRegistered } from './raceDayPhase';
 import { classifyRaceOutcome } from './raceOutcome';
 import { achievementsForRace } from './achievements';
 
@@ -79,19 +79,22 @@ function groupRacesBase({ raceEvents = [], runs = [], profile = {}, today, agora
   const partiuHoje = (race) => !!agora && dayOf(race.date) === today
     && raceStarted(raceMoment(race, { runs, agora, today }));
 
+  /* Registada é a régua de dayStatus (7.ª crítica, P1): concluída, ou com a corrida ligada à prova. A
+     mesma da faixa do Início e do Calendário. */
+  const registada = (race) => raceRegistered(race, runs);
   const proximas = valid
-    .filter((race) => race.status !== 'concluida' && dayOf(race.date) >= today && !partiuHoje(race))
+    .filter((race) => !registada(race) && dayOf(race.date) >= today && !partiuHoje(race))
     .sort((a, b) => dayOf(a.date).localeCompare(dayOf(b.date)))
     .map((race) => ({ race, days: daysUntil(dayOf(race.date), today) }));
 
   const porRegistar = valid
-    .filter((race) => race.status !== 'concluida' && (dayOf(race.date) < today || partiuHoje(race)))
+    .filter((race) => !registada(race) && (dayOf(race.date) < today || partiuHoje(race)))
     .sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)))
     .map((race) => ({ race, days: daysUntil(dayOf(race.date), today) }));
 
   const data = { raceEvents: valid, runs, profile, today };
   const concluidas = valid
-    .filter((race) => race.status === 'concluida')
+    .filter(registada)
     .sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)))
     .map((race) => {
       const run = findRaceRun(runs, race);

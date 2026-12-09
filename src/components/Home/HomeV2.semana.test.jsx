@@ -8,7 +8,7 @@ import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
 import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
-import { weekTitle, dayTitle, weekDayKind } from './HomeV2';
+import { weekTitle, dayTitle } from './HomeV2';
 
 /* A faixa «Esta semana» do Início (2026-12-07): desliza entre semanas, os dias são botões e o dia
    escolhido aparece no lugar do «Hoje». Relógio congelado: segunda, 7 de dezembro de 2026. */
@@ -74,11 +74,7 @@ describe('títulos', () => {
     expect(dayTitle('2026-12-08', '2026-12-07')).toBe('Amanhã');
     expect(dayTitle('2026-12-09', '2026-12-07')).toBe('qua, 9 dez');
   });
-  it('weekDayKind conta o que foi registado sem plano', () => {
-    expect(weekDayKind([], false, { runs: [CORRIDA], gym: [] })).toBe('corrida');
-    expect(weekDayKind([], false, { runs: [], gym: [{ id: 'g' }] })).toBe('ginasio');
-    expect(weekDayKind([], false, null)).toBe('livre');
-  });
+
 });
 
 describe('Início v2 — a faixa da semana', () => {
@@ -286,5 +282,63 @@ describe('Início v2 — o deslizar da faixa', () => {
     expect(faixa().style.transform).toBe('translateX(calc(-1 * 100% / 3 + 0px))');
     fireEvent.pointerUp(vp, { clientX: 200, clientY: 10 });
     expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Próxima semana');
+  });
+});
+
+/* O estado do dia (7.ª crítica, P1): a faixa, o dia escolhido e o «Hoje» leem o mesmo dayStatus. */
+describe('o estado do dia na faixa (dayStatus)', () => {
+  // Quinta, 10 de dezembro: a prova foi na terça.
+  beforeEach(() => vi.setSystemTime(new Date(2026, 11, 10, 10, 0)));
+  const SAO = { id: 'rc', name: 'São Silvestre', date: '2026-12-08', distance_km: 10, status: 'agendada' };
+
+  it('uma prova passada com uma corrida que não é a dela fica «por registar», com o losango oco, nunca «feito»', async () => {
+    useAppStore.setState({ raceEvents: [SAO], runs: [CORRIDA, { id: 'r9', date: '2026-12-08', distance_km: 10, duration_seconds: 2900 }] });
+    await renderHome();
+    const sab = dias()[1];
+    expect(sab).toHaveAttribute('aria-label', 'terça: prova, por registar');
+    expect(sab.querySelector('.v2-week-hollow')).not.toBeNull();
+    expect(sab.querySelector('.v2-week-done')).toBeNull();
+    // O dia escolhido diz o mesmo, com o «Registar».
+    fireEvent.click(sab);
+    expect(screen.getByTestId('home-v2-day-race-state')).toHaveTextContent('Por registar');
+    expect(screen.getByTestId('home-v2-day-race-register')).toHaveAccessibleName('Registar a prova: São Silvestre');
+  });
+
+  it('com a corrida ligada à prova, fica registada (o losango com o visto)', async () => {
+    useAppStore.setState({ raceEvents: [SAO], runs: [CORRIDA, { id: 'r9', date: '2026-12-08', race_id: 'rc', distance_km: 10, duration_seconds: 2900 }] });
+    await renderHome();
+    const sab = dias()[1];
+    expect(sab).toHaveAttribute('aria-label', 'terça: prova, registada');
+    expect(sab.querySelector('.v2-week-done[data-kind="prova"]')).not.toBeNull();
+    fireEvent.click(sab);
+    expect(screen.getByTestId('home-v2-day-race-state')).toHaveTextContent('Registada');
+    expect(screen.queryByTestId('home-v2-day-race-register')).toBeNull();
+  });
+
+  it('o que foi feito ganha ao plano: com o ginásio no plano e uma corrida registada, o dia é corrida, feito (como no Calendário)', async () => {
+    // O plano tem ginásio hoje (i5); a corrida registada hoje manda.
+    useAppStore.setState({ runs: [CORRIDA, { id: 'r3', date: '2026-12-10', distance_km: 6, duration_seconds: 2000 }] });
+    await renderHome();
+    expect(dias()[3]).toHaveAttribute('aria-label', 'quinta, hoje: corrida, feito');
+  });
+
+  it('a prova de hoje já passou e falta registá-la: o «Registar» é do «Hoje» e a linha «Falta registar» dela sai', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 20, 0));
+    const openRaceRun = vi.fn();
+    useAppStore.setState({
+      openRaceRun,
+      raceEvents: [
+        { id: 'hoje', name: 'Corrida de Natal', date: '2026-12-07', start_time: '10:00', distance_km: 10, status: 'agendada' },
+        { id: 'amanha', name: 'Milha de Lisboa', date: '2026-12-08', distance_km: 1.6, status: 'agendada' },
+      ],
+      coachPlanItems: PLANO.coachPlanItems.map((i) => (i.id === 'i3' ? { ...i, training_type: 'prova', target_distance_km: 10 } : i)),
+    });
+    await renderHome();
+    const hoje = screen.getByTestId('home-v2-today');
+    expect(hoje).toHaveTextContent('Prova: Corrida de Natal');
+    expect(hoje).toHaveTextContent('A prova de hoje já passou. Falta registá-la.');
+    expect(screen.queryAllByTestId('home-v2-pending-race').map((el) => el.textContent).join(' ')).not.toMatch(/Corrida de Natal/);
+    fireEvent.click(within(hoje).getByRole('button', { name: 'Registar a prova: Corrida de Natal' }));
+    expect(openRaceRun).toHaveBeenCalledWith('hoje');
   });
 });

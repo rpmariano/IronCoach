@@ -322,9 +322,32 @@ export function describeRaceOutcome(outcome, race) {
   } else {
     parts.push('Prova concluída.');
   }
-  if (outcome.vsTraining === 'acima' && outcome.basis === 'objetivo') parts.push(`Acima do que o treino perspetivava (${formatDelta(outcome.deltaPredictionSeconds)} mais rápido do que a previsão).`);
-  else if (outcome.vsTraining === 'dentro' && outcome.basis === 'objetivo') parts.push('Dentro do que o treino perspetivava.');
+  // «Mais rápido / mais lento do que o treino apontava» (7.ª crítica, P2): era «Acima do que o treino
+  // perspetivava», com o hub a dizer «abaixo» para a mesma coisa.
+  if (outcome.vsTraining === 'acima' && outcome.basis === 'objetivo') parts.push(`${formatDelta(outcome.deltaPredictionSeconds)} mais rápido do que o treino apontava.`);
+  else if (outcome.vsTraining === 'dentro' && outcome.basis === 'objetivo') parts.push('Dentro do que o treino apontava.');
   if (outcome.isPersonalRecord) parts.push(`Recorde pessoal ${raceDistancePhrase(outcome.distanceKm)}, por ${formatDelta(outcome.deltaBestSeconds)}.`);
+  return parts.join(' ');
+}
+
+/** O porquê, para a linha da Carol no hub concluído do v2 (7.ª crítica, P2): o herói já diz o tempo e
+ *  a diferença ao objetivo, e a frase de baixo a diferença ao treino; ela diz o que isso quer dizer,
+ *  sem repetir os números. Sem registo ou com o tempo suspeito, o balanço de sempre (o que falta). */
+export function raceOutcomeWhy(outcome, race) {
+  if (!outcome) return '';
+  if (outcome.timeSuspect || outcome.verdict === 'sem_registo') return describeRaceOutcome(outcome, race);
+  const parts = [];
+  if (outcome.basis === 'objetivo') {
+    parts.push(outcome.verdict === 'superado' ? 'Objetivo cumprido.' : outcome.verdict === 'perto' ? 'O objetivo ficou por pouco.' : 'O objetivo ficou de fora desta vez.');
+  }
+  const porque = {
+    acima: 'O dia da prova rendeu mais do que os treinos mostravam: chegaste com mais do que eu contava.',
+    dentro: 'O treino já apontava para este tempo: o trabalho das últimas semanas chegou ao dia da prova.',
+    abaixo: 'Os treinos apontavam para mais: vale a pena ver comigo o que pesou no dia.',
+  }[outcome.vsTraining];
+  if (porque) parts.push(porque);
+  if (outcome.isPersonalRecord) parts.push(`E é o teu recorde pessoal ${raceDistancePhrase(outcome.distanceKm)}.`);
+  if (!parts.length) parts.push('Prova concluída.');
   return parts.join(' ');
 }
 

@@ -1,0 +1,117 @@
+import React from 'react';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+
+// O HomeV2 é lazy no Home: pré-carregado, o primeiro findBy não espera pela importação.
+beforeAll(async () => { await import('./HomeV2'); }, 30000);
+import { useAppStore } from '../../store';
+import { todayISO, addDaysISO } from '../../lib/utils';
+import { ToastProvider } from '../shared/ToastProvider';
+import { setDesignV2 } from '../../utils/designV2';
+import Home from './Home';
+
+/* O aviso grave fica visível (7.ª crítica, P1):
+   · o treino no dia da prova tira-se com um toque, «Tirar a rodagem do dia da prova» (decisão do
+     Rui), sem mandar para o chat;
+   · um aviso grave que não sobe ao topo (a carga) ocupa o lugar da linha da Carol, com a ação dele. */
+
+// Os avisos são os do useCarolNotices de verdade, menos quando o teste os troca (`trocar`).
+let trocar = null;
+vi.mock('../BI/useCarolNotices', async () => {
+  const real = await vi.importActual('../BI/useCarolNotices');
+  return { default: () => { const n = real.default(); return trocar ? trocar(n) : n; } };
+});
+
+const today = todayISO();
+const tomorrow = addDaysISO(today, 1);
+
+const baseState = {
+  profile: { id: 'user-1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160 },
+  meals: [{ id: 'm1', date: today }],
+  waterLogs: [], runs: [], gymSessions: [], bodyAssessments: [], shoes: [], insightStates: {},
+  dailySummary: null, dailySummaryLoading: false, dailySummaryNotice: null, dailyCheckins: [],
+  raceEvents: [], coachPlans: [], coachPlanItems: [], coachGoalProposals: [],
+  impressionShown: new Set(), impressionDismissed: new Set(),
+};
+
+beforeEach(() => {
+  trocar = null;
+  window.localStorage.clear();
+  useAppStore.setState({
+    ...baseState,
+    setActiveTab: vi.fn(() => true), setEditingRaceId: vi.fn(), setOpenCreationMode: vi.fn(),
+    setCoachIntent: vi.fn(), loadDailySummary: vi.fn().mockResolvedValue(null), logImpression: vi.fn(),
+  });
+});
+afterEach(() => act(() => setDesignV2(false)));
+
+async function renderHome() {
+  act(() => setDesignV2(true));
+  render(<ToastProvider><Home /></ToastProvider>);
+  await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+}
+
+const PROVA = { id: 'r1', date: tomorrow, name: 'Corrida do Tejo', status: 'agendada', distance_km: 10 };
+const PLANO = { id: 'p1', status: 'aceite', period_start: today, period_end: addDaysISO(today, 7) };
+const ITEM_PROVA = { id: 'ip', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'prova', status: 'pendente' };
+const RODAGEM = { id: 'i18', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' };
+
+describe('o treino no dia da prova sai com um toque', () => {
+  it('a véspera com uma rodagem no dia da prova: «Tirar a rodagem do dia da prova» tira-a do plano, sem chat', async () => {
+    const cancelPlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'cancelado' } : i)) }));
+      return true;
+    });
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem });
+    await renderHome();
+    const aviso = screen.getByTestId('home-v2-plan-conflict');
+    expect(aviso).toHaveTextContent('18 km');
+    // Todos os motivos se consertam ali: sem «Falar com a Carol».
+    expect(screen.queryByRole('button', { name: 'Falar com a Carol' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
+    expect(cancelPlanItem).toHaveBeenCalledWith('i18');
+    expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
+  });
+
+  it('com um motivo que só a conversa resolve (a prova fora do plano), o botão fica e a conversa também', async () => {
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [RODAGEM], cancelPlanItem: vi.fn(async () => true) });
+    await renderHome();
+    expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Falar com a Carol' })).toBeInTheDocument();
+  });
+
+  it('se o plano não muda, diz-se, e o aviso fica', async () => {
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: vi.fn(async () => false) });
+    await renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    expect(await screen.findByText('Não consegui mudar o plano. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.getByTestId('home-v2-plan-conflict')).toBeInTheDocument();
+  });
+});
+
+describe('o aviso grave no lugar da linha da Carol', () => {
+  it('a carga: o aviso com a ação dele ocupa o lugar da linha da Carol', async () => {
+    const onTalk = vi.fn();
+    const onDismiss = vi.fn();
+    trocar = (n) => ({ ...n, alerts: [{ id: 'carga', severity: 'warning', title: 'A tua carga de corrida', message: 'Nestes 7 dias correste bem mais do que o teu habitual. Quero falar contigo sobre os próximos dias.', onTalk, onDismiss }] });
+    // Na véspera, a linha da Carol é a fala da prova: o aviso grave toma-lhe o lugar.
+    useAppStore.setState({ raceEvents: [PROVA] });
+    await renderHome();
+    const aviso = screen.getByTestId('home-v2-grave-alert');
+    expect(aviso).toHaveTextContent('correste bem mais do que o teu habitual');
+    expect(screen.queryByTestId('home-v2-carol')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Falar com a Carol' }));
+    expect(onTalk).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }));
+    expect(onDismiss).toHaveBeenCalled();
+  });
+
+  it('um aviso de informação não tira o lugar à Carol', async () => {
+    trocar = (n) => ({ ...n, alerts: [{ id: 'balanco', severity: 'info', title: 'O balanço da prova', message: 'Tenho o balanço.', onTalk: vi.fn() }] });
+    useAppStore.setState({ raceEvents: [PROVA] });
+    await renderHome();
+    expect(screen.queryByTestId('home-v2-grave-alert')).toBeNull();
+    expect(screen.getByTestId('home-v2-carol')).toBeInTheDocument();
+  });
+});

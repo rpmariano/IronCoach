@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  classifyRaceOutcome, previousBestSeconds, raceResultSeconds, describeRaceOutcome,
+  classifyRaceOutcome, previousBestSeconds, raceResultSeconds, describeRaceOutcome, raceOutcomeWhy,
   buildRaceOutcomePayload, formatDelta, raceDistancePhrase, NEAR_TARGET_RATIO, DISTANCE_MATCH_RATIO, GPS_OVERSHOOT_RATIO,
 } from './raceOutcome';
 import { bateuObjetivo } from './premios';
@@ -238,9 +238,18 @@ describe('raceOutcome — a régua única do resultado da prova', () => {
     const text = describeRaceOutcome(near, RACE);
     expect(text).toContain('1:53:42');
     expect(text).toContain('Ficaste a 1:42 do objetivo');
-    expect(text).toContain('Acima do que o treino perspetivava');
+    // 7.ª crítica, P2: «mais rápido / mais lento do que o treino apontava», não «Acima».
+    expect(text).toMatch(/\d+:\d\d mais rápido do que o treino apontava\./);
+    expect(text).not.toMatch(/perspetivava|Acima do que/);
     expect(text).toContain('Recorde pessoal na meia maratona, por 4:04');
     expectCarolVoice(text);
+
+    /* O porquê do hub concluído (raceOutcomeWhy): o veredicto e o que quer dizer, sem os números que o
+       herói e a frase de baixo já dizem. */
+    const why = raceOutcomeWhy(near, RACE);
+    expect(why).toBe('O objetivo ficou por pouco. O dia da prova rendeu mais do que os treinos mostravam: chegaste com mais do que eu contava. E é o teu recorde pessoal na meia maratona.');
+    expect(why).not.toMatch(/\d:\d\d/);
+    expectCarolVoice(why);
 
     const beaten = classifyRaceOutcome({ race: { ...RACE, target_time_seconds: 6900 }, run: RACE_RUN, runs: [RACE_RUN], profile: PROFILE });
     expect(describeRaceOutcome(beaten, RACE)).toContain('Objetivo batido por 1:18');

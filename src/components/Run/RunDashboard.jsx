@@ -130,7 +130,9 @@ function DeltaLine({ label, children }) {
   );
 }
 
-export default function RunDashboard() {
+/* `heroShown` (Evolução v2, DashboardV2): o herói por cima já diz os km, as corridas e o ritmo médio;
+   a tabela «No período» e o gráfico não os repetem (7.ª crítica, P2: 20,0 km ×3, «2 corridas» ×4). */
+export default function RunDashboard({ heroShown = false } = {}) {
   // Os gráficos técnicos têm interruptor (v1 lite, advanced_charts): a carga ACWR, a intensidade por
   // zonas e a eficiência aeróbica. Ficam a distância e a previsão de prova.
   const advanced = useFeature('advanced_charts');
@@ -235,6 +237,15 @@ export default function RunDashboard() {
   /* ── As linhas do resumo (todas só de dias fechados) ── */
   const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias fechados';
   const rows = [];
+  if (heroShown) {
+    // O herói diz quantas corridas; a tabela diz em quantos dias.
+    rows.push({
+      key: 'corridas',
+      label: 'Dias com corrida',
+      value: noDays ? null : `${countOf(cur.daysWithRun, closedN)}`,
+      missingText: noDays ? missingNoDays : undefined,
+    });
+  } else {
   rows.push({
     key: 'corridas',
     label: 'Corridas',
@@ -250,7 +261,8 @@ export default function RunDashboard() {
     value: noDays ? null : `${fmtNumber(cur.km, 1)} km`,
     missingText: noDays ? missingNoDays : undefined,
   });
-  rows.push({
+  }
+  if (!heroShown) rows.push({
     key: 'pace',
     label: 'Ritmo médio',
     value: noDays || !cur.paceSec ? null : paceLabel(cur.paceSec),
@@ -529,10 +541,10 @@ export default function RunDashboard() {
               ready={barsReady}
               label={bars.unit === 'day' ? 'Distância por dia' : 'Distância por semana'}
               hint={cal.label?.title}
-              value={fmtNumber(bars.total, 1)}
-              unit="km no período"
+              value={heroShown ? undefined : fmtNumber(bars.total, 1)}
+              unit={heroShown ? undefined : 'km no período'}
               valueColor="var(--v2-ink)"
-              delta={{ text: corridas(cur.count), tone: 'neutral' }}
+              delta={heroShown ? undefined : { text: corridas(cur.count), tone: 'neutral' }}
               axis={{ min: '0 km', max: `${fmtNumber(bars.max, 1)} km` }}
               legend={[{ label: bars.unit === 'day' ? 'Distância diária' : 'Distância semanal', color: 'var(--run)' }]}
               height={176}

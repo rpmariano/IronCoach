@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   detectPlanDivergence, detectRaceConflict, wasDivergenceHandled, markDivergenceHandled, MISSED_MIN, listaDias,
+  dayOfRaceFixLabel,
 } from './planDivergence';
 import { expectCarolVoice } from '../test/carolVoice';
 import { lisbonParts } from './carolWelcome';
@@ -562,5 +563,28 @@ describe('detectPlanDivergence — as jornadas de uma competição', () => {
     expect(keys(r)).toEqual(['prova_sem_item']);
     expect(r.reasons[0].text).toBe('Corrida do Tejo (20 set) não está no plano.');
     expect(r.signature).not.toContain('rj3');
+  });
+});
+
+/* O conserto de um toque (7.ª crítica, P1): o treino no dia da prova tira-se do plano com um botão. */
+describe('detectPlanDivergence — o conserto do treino no dia da prova', () => {
+  it('o motivo traz o item e o rótulo do botão («Tirar a rodagem do dia da prova»)', () => {
+    const r = detect({
+      raceEvents: [race()],
+      coachPlanItems: [item({ id: 'i-prova', training_type: 'prova' }), item({ id: 'i-longo', training_type: 'longo', target_distance_km: 18 })],
+    });
+    expect(r.reasons[0].fix).toEqual({ itemId: 'i-longo', label: 'Tirar a rodagem do dia da prova' });
+  });
+
+  it('a prova fora do plano não tem conserto de um toque', () => {
+    const r = detect({ raceEvents: [race()], coachPlanItems: [] });
+    expect(r.reasons.map((x) => x.fix)).toEqual([undefined]);
+  });
+
+  it('o rótulo: rodagem, treino forte ou ginásio', () => {
+    expect(dayOfRaceFixLabel({ kind: 'corrida', training_type: 'continuo' })).toBe('Tirar a rodagem do dia da prova');
+    expect(dayOfRaceFixLabel({ kind: 'corrida', training_type: 'longo' })).toBe('Tirar a rodagem do dia da prova');
+    expect(dayOfRaceFixLabel({ kind: 'corrida', training_type: 'intervalos' })).toBe('Tirar o treino do dia da prova');
+    expect(dayOfRaceFixLabel({ kind: 'ginasio' })).toBe('Tirar o ginásio do dia da prova');
   });
 });
