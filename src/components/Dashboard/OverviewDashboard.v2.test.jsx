@@ -81,7 +81,7 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
   it('os títulos das secções são .v2-label, sem as etiquetas em maiúsculas espaçadas', () => {
     on();
     const { container } = renderOverview();
-    const titles = [...container.querySelectorAll('h3.v2-label')].map((h) => h.textContent);
+    const titles = [...container.querySelectorAll('h2.v2-label')].map((h) => h.textContent);
     // Maiúsculas à portuguesa (3.ª crítica, 2026-11-30).
     expect(titles).toEqual(expect.arrayContaining(['Visão estratégica', 'Os 4 pilares']));
     expect(container.querySelector('.uppercase.tracking-widest')).toBeNull();
@@ -107,13 +107,13 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
     on();
     useAppStore.setState({ runs: [] });
     renderOverview({ runs: [] });
-    expect(screen.getByText('O que falta para começar', { selector: 'h3.v2-label' })).toBeInTheDocument();
+    expect(screen.getByText('O que falta para começar', { selector: 'h2.v2-label' })).toBeInTheDocument();
     expect(screen.getByTestId('overview-checklist-v2')).toHaveClass('v2-geral-panel');
   });
 
   it('com o v2 desligado fica a marcação de sempre', () => {
     const { container } = renderOverview();
-    expect(container.querySelector('h3.v2-label')).toBeNull();
+    expect(container.querySelector('h2.v2-label')).toBeNull();
     expect(screen.getByText('Visão Estratégica', { selector: 'p' })).toHaveClass('uppercase');
     expect(screen.queryByTestId('overview-period-v2')).toBeNull();
     // Os cartões dos pilares (PillarSummaryCard) já só têm o v2: deixaram de seguir a chave.

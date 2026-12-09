@@ -421,7 +421,7 @@ function OverviewDashboard({ scrollToTab }) {
         </EmptyModuleState>
 
         {v2
-          ? <h3 className="v2-label">O que falta para começar</h3>
+          ? <h2 className="v2-label">O que falta para começar</h2>
           : <SectionLabel style={{ margin: '6px 2px 0' }}>O que falta para começar</SectionLabel>}
 
         <div
@@ -494,7 +494,7 @@ function OverviewDashboard({ scrollToTab }) {
     <div className={v2 ? "v2-geral fade-in pb-8 pt-2" : "space-y-4 fade-in pb-8 pt-2"}>
       {/* ─── Secção 1: Visão Estratégica ──────────────── */}
       {/* No v2, maiúsculas à portuguesa (3.ª crítica). */}
-      {v2 ? <h3 className="v2-label">Visão estratégica</h3> : (
+      {v2 ? <h2 className="v2-label">Visão estratégica</h2> : (
       <div className="px-1">
         <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Visão Estratégica</p>
       </div>
@@ -515,7 +515,7 @@ function OverviewDashboard({ scrollToTab }) {
       <SmartInsightsBanner data={data} profile={profile} maxItems={3} />
 
       {/* ─── Secção 2: os 4 pilares, por semana de calendário ──────── */}
-      {v2 ? <h3 className="v2-label">Os 4 pilares</h3> : (
+      {v2 ? <h2 className="v2-label">Os 4 pilares</h2> : (
       <div className="px-1 mt-2">
         <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Os 4 pilares</p>
       </div>
@@ -605,7 +605,7 @@ function OverviewDashboard({ scrollToTab }) {
 
       {/* ─── Secção 3: Análise Cruzada (colapsada) — só com os gráficos avançados (v1 lite) ───── */}
       {advancedCharts && (<>
-      {v2 ? <h3 className="v2-label">Análise cruzada</h3> : (
+      {v2 ? <h2 className="v2-label">Análise cruzada</h2> : (
       <div className="px-1 mt-2">
         <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Análise Cruzada</p>
       </div>

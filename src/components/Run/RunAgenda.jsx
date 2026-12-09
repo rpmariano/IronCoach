@@ -55,6 +55,7 @@ import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
+import { tabPanelProps } from '../../utils/tabPanels';
 
 function formatDatePT(isoStr) {
   if (!isoStr) return '';
@@ -116,6 +117,7 @@ const EMPTY_DRAFT = {
 };
 
 const PAGE_KEYS = ['hub', 'details'];
+const PROVA_TABS = 'prova-tab';
 
 // O subnav partilhado (shared/SubNav), o mesmo do Perfil e da Evolução —
 // era uma cópia à parte, com o vidro antigo de borda branca.
@@ -1086,6 +1088,7 @@ export default function RunAgenda({ onClose }) {
     <SegmentedV2
       items={PAGE_TABS}
       label="Páginas da prova"
+      tabs={{ idPrefix: PROVA_TABS }}
       activeIndex={activePageIndex >= 0 ? activePageIndex : 0}
       onChange={(i, item) => {
         setActivePage(item.key);
@@ -1095,6 +1098,8 @@ export default function RunAgenda({ onClose }) {
   ) : (
     <SubNav
       items={PAGE_TABS}
+      tabs={{ idPrefix: PROVA_TABS }}
+      label="Páginas da prova"
       activeIndex={activePageIndex >= 0 ? activePageIndex : 0}
       onChange={(i, item) => {
         setActivePage(item.key);
@@ -1203,7 +1208,8 @@ export default function RunAgenda({ onClose }) {
             className="tab-swipe-carousel"
           >
             {/* ─── PÁGINA 1: TREINO E EVOLUÇÃO (AAA) ────────────────────────────── */}
-            <div ref={(el) => { pageRefs.current[0] = el; }} className="tab-swipe-page space-y-4">
+            {/* As páginas escondidas fora do Tab (6.ª crítica, P2: o Tab chegava a «Eliminar prova»). */}
+            <div ref={(el) => { pageRefs.current[0] = el; }} className="tab-swipe-page space-y-4" {...(detailsLocked ? {} : tabPanelProps(PROVA_TABS, 'hub', activePage !== 'details'))}>
               <RaceHubView
                 race={draft}
                 framed={isHubScreen && v2}
@@ -1252,7 +1258,7 @@ export default function RunAgenda({ onClose }) {
                 página que é um formulário. Na prova nova o cartão já é o ecrã
                 inteiro, e a página fica sem moldura própria. */}
             {!detailsLocked && (
-            <div ref={(el) => { pageRefs.current[1] = el; }} className="tab-swipe-page">
+            <div ref={(el) => { pageRefs.current[1] = el; }} className="tab-swipe-page" {...tabPanelProps(PROVA_TABS, 'details', activePage === 'details')}>
             <DetailsFrame card={isHubScreen} v2={v2}>
               {/* 1.1 Data · 1.2 Hora de partida — a hora fica ao lado da data
                   porque é a mesma pergunta ("quando é?"), e é opcional: a

@@ -110,3 +110,16 @@ describe('PeriodNavigator', () => {
     expect(screen.getByTestId('period-navigator')).toHaveAttribute('data-module', 'corrida');
   });
 });
+
+describe('a seta desativada diz porquê (6.ª crítica, P2)', () => {
+  it('«Semana seguinte» sem poder avançar: descrição acessível com o motivo', () => {
+    render(<PeriodNavigator kind="semana" label={{ title: 'Esta semana' }} canGoNext={false} onPrev={() => {}} onNext={() => {}} />);
+    const next = screen.getByRole('button', { name: 'Semana seguinte' });
+    expect(next).toBeDisabled();
+    expect(next).toHaveAccessibleDescription('Ainda não chegou: este é o período atual.');
+  });
+  it('a poder avançar, sem descrição', () => {
+    render(<PeriodNavigator kind="semana" label={{ title: 'Semana' }} canGoNext onPrev={() => {}} onNext={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Semana seguinte' })).not.toHaveAttribute('aria-describedby');
+  });
+});

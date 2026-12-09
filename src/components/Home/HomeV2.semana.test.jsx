@@ -165,6 +165,9 @@ describe('Início v2 — a faixa da semana', () => {
     fireEvent.click(screen.getByTestId('home-v2-week-next'));
     expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('28 dez a 3 jan');
     expect(dias()[3]).toHaveAccessibleName(/quinta: prova/i);
+    // O ponto da prova é um losango, como no Calendário (6.ª crítica, P2); os outros, pontos.
+    expect(dias()[3].querySelector('.v2-dot')).toHaveClass('is-prova');
+    expect(dias()[3].querySelector('.v2-dot').style.background).toBe('var(--v2-week-race)');
     fireEvent.click(dias()[3]);
     expect(screen.getByTestId('home-v2-day-race')).toHaveTextContent('Dia de prova: São Silvestre');
   });

@@ -227,7 +227,9 @@ export function linhaDoTreinoDeHoje({ pendentes = [], feitos = [], agora = new D
   if (!pendentes.length) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const t = treinoFalado(pendentes, hoje);
-  if (!t) return pendentes.some(isRacePlanItem) ? 'Hoje é dia de prova.' : null;
+  // Só se chega aqui sem prova na agenda (CarolCard): uma prova só do plano não é «dia de prova»
+  // (6.ª crítica, P1: o Início dizia-o com a lista de Provas vazia).
+  if (!t) return pendentes.some(isRacePlanItem) ? 'O plano marca uma prova hoje, mas ela não está nas tuas provas.' : null;
   const pick = (pool, s) => pickByDay(pool, hoje, s);
   const dor = (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const sono = Number(checkin?.sleep) || 0;

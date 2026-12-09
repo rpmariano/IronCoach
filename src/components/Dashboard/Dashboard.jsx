@@ -25,6 +25,9 @@ import OverviewDashboard from './OverviewDashboard';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
 import { useDesignV2 } from '../../utils/designV2';
 import { retryOnce } from '../../lib/retryOnce';
+import { tabPanelProps } from '../../utils/tabPanels';
+
+const DASH_TABS = 'evolucao-tab';
 // O v2 só se descarrega a quem o liga: o bundle principal fica o de sempre.
 const DashboardV2 = lazy(retryOnce(() => import('./DashboardV2')));
 
@@ -64,11 +67,12 @@ function readyMask(state) {
 
 /** Uma página do carrossel: diz aos gráficos lá dentro em que página vivem
  *  (para saberem se o separador está assente) e se os dados dela chegaram. */
-function TabPage({ index, ready, pageRef, children }) {
+function TabPage({ index, ready, pageRef, active, children }) {
   return (
     <TabPageContext.Provider value={index}>
       <TabReadyContext.Provider value={ready}>
-        <div ref={pageRef} className="tab-swipe-page">{children}</div>
+        {/* A página escondida fora do Tab e do leitor de ecrã (utils/tabPanels.js, 6.ª crítica, P2). */}
+        <div ref={pageRef} className="tab-swipe-page" {...tabPanelProps(DASH_TABS, TABS[index].key, active)}>{children}</div>
       </TabReadyContext.Provider>
     </TabPageContext.Provider>
   );
@@ -219,6 +223,8 @@ function DashboardCarousel({ activeModule }) {
           scrollTo(i);
         }}
         className="mb-4"
+        tabs={{ idPrefix: DASH_TABS }}
+        label="Módulos da Evolução"
       />
 
       {/* Módulos lado a lado num carrossel — desliza tal como os do Início,
@@ -233,11 +239,11 @@ function DashboardCarousel({ activeModule }) {
         onTouchMove={handleTouchMove}
         className="tab-swipe-carousel"
       >
-        <TabPage index={0} ready={ready(0)} pageRef={pageRefSetters[0]}><OverviewDashboard scrollToTab={scrollToTab} /></TabPage>
-        <TabPage index={1} ready={ready(1)} pageRef={pageRefSetters[1]}><Run /></TabPage>
-        <TabPage index={2} ready={ready(2)} pageRef={pageRefSetters[2]}><Gym /></TabPage>
-        <TabPage index={3} ready={ready(3)} pageRef={pageRefSetters[3]}><Nutrition /></TabPage>
-        <TabPage index={4} ready={ready(4)} pageRef={pageRefSetters[4]}><Body /></TabPage>
+        <TabPage index={0} active={currentIndex === 0} ready={ready(0)} pageRef={pageRefSetters[0]}><OverviewDashboard scrollToTab={scrollToTab} /></TabPage>
+        <TabPage index={1} active={currentIndex === 1} ready={ready(1)} pageRef={pageRefSetters[1]}><Run /></TabPage>
+        <TabPage index={2} active={currentIndex === 2} ready={ready(2)} pageRef={pageRefSetters[2]}><Gym /></TabPage>
+        <TabPage index={3} active={currentIndex === 3} ready={ready(3)} pageRef={pageRefSetters[3]}><Nutrition /></TabPage>
+        <TabPage index={4} active={currentIndex === 4} ready={ready(4)} pageRef={pageRefSetters[4]}><Body /></TabPage>
       </div>
 
       {/* Os avisos da Carol: os mesmos de todos os ecrãs (pedido 2026-09-27).

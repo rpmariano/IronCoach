@@ -9,6 +9,7 @@ import { formatDuration, formatTargetTimeLabel } from '../../utils/run';
 import { useCupListing } from '../../utils/useCup';
 import { CupListBlock, CupPorRegistarRows } from './CupListBlock';
 import { CupNaoFuiDialog } from './CupBits';
+import { useMinuteClock } from '../../utils/raceDayVoice';
 import { useToast } from '../shared/ToastProvider';
 
 /* A lista de provas no Design v2 (direção C · Painel, fase 2, 2026-11-25; utils/designV2.js). O
@@ -87,9 +88,12 @@ export default function RacesV2() {
     if (res?.ok) showToast('Marcada como «Não fui».', 'success');
     else showToast(res?.error?.message || 'Não consegui gravar.', 'error');
   };
+  // O relógio ao minuto só com prova hoje: depois da partida, ela passa a «Por registar».
+  const provaHoje = (raceEvents || []).some((r) => String(r?.date || '').slice(0, 10) === today && r.status !== 'concluida');
+  const agora = useMinuteClock(provaHoje);
   const { proximas, porRegistar, concluidas, total, trofeu } = useMemo(
-    () => groupRaces({ raceEvents, runs, profile, today, cup: listing }),
-    [raceEvents, runs, profile, today, listing],
+    () => groupRaces({ raceEvents, runs, profile, today, cup: listing, agora: provaHoje ? agora : null }),
+    [raceEvents, runs, profile, today, listing, provaHoje, agora],
   );
   const openRace = (id) => setEditingRaceId(id);
   const registar = (id) => useAppStore.getState().openRaceRun(id);

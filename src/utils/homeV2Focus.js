@@ -30,12 +30,18 @@ export function heroRaceOf({ raceEvents = [], today, isRegistered = () => false,
   return focusRace(futuras, today) || null;
 }
 
-/** A prova que já passou e falta registar (a mais recente, até 7 dias), para a linha secundária. */
-export function pendingRaceOf({ raceEvents = [], today, isRegistered = () => false }) {
+/** As provas que já passaram e faltam registar (até 7 dias), da mais recente para a mais antiga:
+ *  todas, uma linha cada (6.ª crítica, P1: com duas, a de 7 dez sumia do Início). */
+export function pendingRacesOf({ raceEvents = [], today, isRegistered = () => false }) {
   return (raceEvents || [])
     .filter((e) => e?.date && day(e) < today && e.status !== 'concluida' && !isRegistered(e.id)
       && diasEntre(today, day(e)) <= DIAS_A_ESPERAR_PELO_REGISTO)
-    .sort((a, b) => day(b).localeCompare(day(a)))[0] || null;
+    .sort((a, b) => day(b).localeCompare(day(a)));
+}
+
+/** A mais recente das por registar, ou null. */
+export function pendingRaceOf(args) {
+  return pendingRacesOf(args)[0] || null;
 }
 
 /** O momento do Início, pelo herói: 'prova' (hoje), 'vespera' (amanhã) ou 'normal'. */
@@ -79,6 +85,21 @@ export function carolMessagesForMoment(messages = [], moment = 'normal') {
     return keep.indexOf(k);
   };
   return [...safety, ...list.filter((m) => rank(m) >= 0).sort((a, b) => rank(a) - rank(b))];
+}
+
+/** As mensagens sem a frase de o que o dia é (`dayLine`), quando o «Hoje» do Início já o diz (6.ª
+ *  crítica, P2: «O plano não pede treino hoje» por cima de «Sem treino no plano»). Fica o resto (a
+ *  água, o aviso do servidor); uma mensagem que era só isso sai. */
+export function withoutDayLine(list = []) {
+  const out = [];
+  for (const m of list || []) {
+    if (!m?.dayLine) { out.push(m); continue; }
+    const tira = (t) => (t ? String(t).replace(m.dayLine, '').trim() : t);
+    const text = tira(m.text);
+    if (!text) continue;
+    out.push({ ...m, text, rest: m.rest ? tira(m.rest) || null : m.rest, dayLine: null });
+  }
+  return out;
 }
 
 /* A fala única da Carol sobre a prova (utils/raceDayVoice.js, 3.ª crítica de 2026-11-30): na véspera

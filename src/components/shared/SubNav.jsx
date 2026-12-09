@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { isDesignV2 } from '../../utils/designV2';
 import { useElasticPillIndicator, SUBNAV_PILL_DURATION } from '../../utils/useElasticPillIndicator';
+import { tabIdOf, panelIdOf } from '../../utils/tabPanels';
 
 /* Subnav em vidro com a minhoca rápida — porte de
    design-system/components/navigation/SubNav.jsx (ponto 4 do handoff).
@@ -30,7 +31,20 @@ const toneStyles = (tone) => ({
   color: `var(--${tone})`,
 });
 
-export default function SubNav({ items, activeIndex, onChange, className = '', style }) {
+/* Com `tabs` ({ idPrefix }), como o SegmentedV2: tablist, cada botão um tab ligado à sua página
+   (utils/tabPanels.js), só o ativo no Tab, as setas, Home e End a mudar (6.ª crítica, P2). */
+export default function SubNav({ items, activeIndex, onChange, className = '', style, tabs = null, label }) {
+  const onKeyDown = tabs ? (e) => {
+    const n = items.length;
+    const next = e.key === 'ArrowRight' ? (activeIndex + 1) % n
+      : e.key === 'ArrowLeft' ? (activeIndex - 1 + n) % n
+        : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const ok = onChange?.(next, items[next]) !== false;
+    const foco = ok ? next : activeIndex;
+    document.getElementById(tabIdOf(tabs.idPrefix, items[foco].key ?? foco))?.focus();
+  } : undefined;
   const barRef = useRef(null);
   const { indicatorStyle, setItemRef } = useElasticPillIndicator(barRef, activeIndex, {
     duration: SUBNAV_PILL_DURATION,
@@ -43,6 +57,9 @@ export default function SubNav({ items, activeIndex, onChange, className = '', s
     <div
       ref={barRef}
       data-testid="subnav"
+      role={tabs ? 'tablist' : undefined}
+      aria-label={tabs ? label : undefined}
+      onKeyDown={onKeyDown}
       className={`relative flex overflow-hidden ${className}`}
       style={{
         padding: 6,
@@ -85,7 +102,13 @@ export default function SubNav({ items, activeIndex, onChange, className = '', s
             ref={setItemRef(i)}
             type="button"
             onClick={() => onChange?.(i, item)}
-            aria-current={active ? 'page' : undefined}
+            {...(tabs ? {
+              role: 'tab',
+              id: tabIdOf(tabs.idPrefix, item.key ?? i),
+              'aria-selected': active,
+              'aria-controls': panelIdOf(tabs.idPrefix, item.key ?? i),
+              tabIndex: active ? 0 : -1,
+            } : { 'aria-current': active ? 'page' : undefined })}
             /* no-tap-scale: este botão É a caixa que a minhoca mede
                (setItemRef). O scale .98 do toque (ponto 9) encolhia-o
                enquanto o dedo estivesse em baixo e a pílula media 2% a

@@ -96,11 +96,11 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   it('mostra o botão assim que se escreve um site e se visualiza a aba Treino e Evolução', () => {
     renderAgenda();
     // Vai a Detalhes da prova para adicionar site
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('https://...'), { target: { value: 'https://novaprova.pt' } });
     
     // Volta a Treino e Evolução
-    fireEvent.click(screen.getByRole('button', { name: /^Treino e Evolução$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
     expect(obterInfo()).toBeInTheDocument();
   });
 
@@ -124,10 +124,10 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     });
 
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('https://...'), { target: { value: 'https://novaprova.pt' } });
     
-    fireEvent.click(screen.getByRole('button', { name: /^Treino e Evolução$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
     fireEvent.click(obterInfo());
 
     expect(invokeEdgeFunctionWithTimeout).toHaveBeenCalledWith(
@@ -279,7 +279,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       renderAgenda();
       expect(screen.queryByRole('button', { name: /^Eliminar prova$/i })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
       expect(screen.queryByRole('button', { name: /^Eliminar prova$/i })).not.toBeInTheDocument();
     });
 
@@ -320,7 +320,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
   it('mostra o modal de dados incompletos sem rebentar ao gravar com campos obrigatórios em falta', () => {
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     expect(screen.getByText('Dados Incompletos')).toBeInTheDocument();
@@ -329,7 +329,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   });
 
   function fillRequiredFields() {
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
     fireEvent.change(screen.getByPlaceholderText('Ex.: Lisboa'), { target: { value: 'Porto' } });
     const nivelSelect = screen.getAllByRole('combobox').find((s) => s.value === '');
@@ -407,20 +407,20 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.queryByRole('button', { name: /Guardar prova/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-bar')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeDisabled();
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
 
     // De volta ao hub com a alteração por gravar: a barra fica.
-    fireEvent.click(screen.getByRole('button', { name: /^Treino e Evolução$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
   });
 
   it('a editar uma prova: ao gravar, volta ao separador de origem sem tocar no Calendário', async () => {
     useAppStore.setState({ editingRaceId: 'race-1', activeTab: 'holistica' });
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
@@ -448,11 +448,11 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getAllByText(/Base Aeróbica/i).length).toBeGreaterThan(0);
 
     // Clica na aba Detalhes da prova
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa')).toBeInTheDocument();
 
     // Volta para Treino e Evolução
-    fireEvent.click(screen.getByRole('button', { name: /^Treino e Evolução$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
     expect(screen.getByTestId('race-hub-countdown')).toBeInTheDocument();
   });
 
@@ -475,7 +475,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('prova NOVA: mudar a distância de categoria limpa o nível em silêncio', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       // Distância por omissão é '10' (10k) — escolhe o nível para essa categoria.
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
@@ -492,7 +492,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('o atalho "Meia Maratona" deixa o campo de distância válido', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
       expect(distanceInput().getAttribute('step')).toBe('any');
       fireEvent.click(screen.getByRole('button', { name: /^Meia Maratona$/ }));
       expect(distanceInput().value).toBe('21.0975');
@@ -502,7 +502,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('prova NOVA: mudar a distância DENTRO da mesma categoria não limpa o nível', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
       // 8 km continua categoria "10k" (categorizeDistance: km ≤ 11 → 10k).
@@ -514,7 +514,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('prova NOVA, trail: mudar o D+ de banda limpa o nível em silêncio', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
       // 10 km com 200 m D+ → 20 m/km → banda "rolante".
@@ -531,7 +531,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('a EDITAR uma prova gravada: mudar a distância NÃO limpa o nível, só avisa para reconfirmar', () => {
       useAppStore.setState({ editingRaceId: 'race-1' }); // EXISTING_RACE: estrada, 10 km, nível "medio"
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       expect(comboboxes()[1].value).toBe('medio');
       expect(screen.queryByText(/Mudaste o tipo, a distância ou a subida/i)).not.toBeInTheDocument();
@@ -546,7 +546,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('a EDITAR: reconfirmar o nível (reescolher no select) remove o aviso', () => {
       useAppStore.setState({ editingRaceId: 'race-1' });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       fireEvent.change(distanceInput(), { target: { value: '21.0975' } });
       expect(screen.getByText(/Mudaste o tipo, a distância ou a subida/i)).toBeInTheDocument();
@@ -563,7 +563,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('aceita uma distância livre fora da lista fixa (ex.: 7,4 km)', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       fireEvent.change(distanceInput(), { target: { value: '7.4' } });
       expect(distanceInput().value).toBe('7.4');
@@ -572,7 +572,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     it('as pílulas de atalho continuam a preencher a distância com um clique', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
       fireEvent.click(screen.getByRole('button', { name: 'Meia Maratona' }));
       expect(distanceInput().value).toBe('21.0975');
@@ -594,7 +594,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
         // não avalia nada (early return), independentemente da correção.
         useAppStore.setState({ editingRaceId: null, profile: { id: 'user-1', experience_level: 'medio' } });
         renderAgenda();
-        fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+        fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
         // Distância por omissão do rascunho novo já é '10' (10k) — só falta
         // a data, a 17 dias (bem menos que as semanas mínimas recomendadas).
@@ -613,7 +613,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       vi.useFakeTimers();
       try {
         const { unmount } = renderAgenda();
-        fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+        fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
         fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova a meio de preencher' } });
 
         // Debounce da persistência (formDraftPersistence.js).
@@ -625,7 +625,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
         // quando o Android recarrega a página ao voltar de outra app e
         // apaga todo o estado em memória.
         renderAgenda();
-        fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+        fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
 
         expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('Prova a meio de preencher');
       } finally {
@@ -639,7 +639,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       localStorage.setItem('ironcoach:prova-rascunho:nova', JSON.stringify({ name: 'Rascunho Antigo' }));
 
       const { unmount } = renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
       expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('Rascunho Antigo');
 
       fillRequiredFields();
@@ -656,7 +656,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       // Próxima prova nova: sem vestígios do rascunho gravado/descartado.
       useAppStore.setState({ activeTab: 'holistica' });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
       expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('');
     });
   });
@@ -703,7 +703,7 @@ describe('RunAgenda — hora de partida', () => {
   });
 
   const abrirDetalhes = () => {
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     return screen.getByLabelText('Hora de partida');
   };
 
@@ -775,7 +775,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     vi.restoreAllMocks();
   });
 
-  const irPara = (pagina) => fireEvent.click(screen.getByRole('button', { name: pagina }));
+  const irPara = (pagina) => fireEvent.click(screen.getByRole('tab', { name: pagina }));
   const notas = () => screen.getByPlaceholderText('Logística, nutrição planeada...');
   const botaoGuardar = () => screen.getByRole('button', { name: /Guardar prova/i });
 
@@ -800,7 +800,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
 
     // Prova concluída (pedido 2026-09-13): os detalhes de criação não se
     // editam mais — o resultado edita-se pelo registo da corrida.
-    expect(screen.queryByRole('button', { name: /^Detalhes da prova$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Detalhes da prova$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Editar Detalhes/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar prova/i })).not.toBeInTheDocument();
     // O botão diz o que apaga: a prova (regra do Rui, 2026-11-15).
@@ -820,8 +820,8 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     });
     renderAgenda();
     expect(screen.getByTestId('race-hub-completed')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Detalhes da prova$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Treino e Evolução$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Detalhes da prova$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Treino e Evolução$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar prova/i })).not.toBeInTheDocument();
     // O botão diz o que apaga: a prova (regra do Rui, 2026-11-15).
     expect(screen.getAllByRole('button', { name: 'Eliminar prova' }).length).toBeGreaterThan(0);
@@ -935,7 +935,7 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
       coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra-prova', period_start: todayISO(), period_end: EXISTING_RACE.date }],
     });
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     expect(screen.getByText(/Vai chocar com o plano/i)).toBeInTheDocument();
     expect(screen.getByText(/Outra Prova/i)).toBeInTheDocument();
   });
@@ -945,7 +945,7 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
       coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra-prova', period_start: todayISO(), period_end: addDaysISO(EXISTING_RACE.date, -1) }],
     });
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     expect(screen.queryByText(/Vai chocar com o plano/i)).not.toBeInTheDocument();
   });
 });
@@ -987,7 +987,7 @@ describe('RunAgenda — prova de uma jornada do Troféu', () => {
       setEditingRaceId: (id) => useAppStore.setState({ editingRaceId: id }),
     });
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
   };
 
   afterEach(() => { vi.restoreAllMocks(); });
@@ -1048,7 +1048,7 @@ describe('RunAgenda — prova de uma jornada do Troféu', () => {
         setEditingRaceId: (id) => useAppStore.setState({ editingRaceId: id }),
       });
       renderAgenda();
-      fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
       return screen.getByLabelText(/^Prioridade desta prova/);
     };
 
@@ -1150,8 +1150,8 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.queryByText('Editar Prova')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument();
     // Os dois separadores continuam lá, no subnav partilhado.
-    expect(screen.getByRole('button', { name: /^Treino e Evolução$/i })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /^Detalhes da prova$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Treino e Evolução$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toBeInTheDocument();
   });
 
   it('"Voltar" sem nada por gravar fecha o hub', () => {
@@ -1165,7 +1165,7 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
   it('"Voltar" com alterações por gravar pergunta antes de sair', () => {
     const onClose = vi.fn();
     render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
@@ -1175,7 +1175,7 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
 
   it('os detalhes da prova ficam num cartão, com "Guardar prova" na barra', () => {
     renderAgenda();
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes da prova$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));
   });
 

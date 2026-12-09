@@ -216,12 +216,34 @@ describe('Perfil — Design v2', () => {
     const seg = screen.getByTestId('subnav');
     expect(seg).toHaveClass('v2-seg');
     expect(seg.getAttribute('style')).toBeNull();
-    const pessoal = within(seg).getByRole('button', { name: 'Pessoal' });
+    const pessoal = within(seg).getByRole('tab', { name: 'Pessoal' });
     expect(pessoal).toHaveClass('is-on');
-    expect(pessoal).toHaveAttribute('aria-current', 'page');
-    fireEvent.click(within(seg).getByRole('button', { name: 'Metas' }));
-    expect(within(seg).getByRole('button', { name: 'Metas' })).toHaveClass('is-on');
-    expect(within(seg).getByRole('button', { name: 'Pessoal' })).not.toHaveClass('is-on');
+    expect(pessoal).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(within(seg).getByRole('tab', { name: 'Metas' }));
+    expect(within(seg).getByRole('tab', { name: 'Metas' })).toHaveClass('is-on');
+    expect(within(seg).getByRole('tab', { name: 'Pessoal' })).not.toHaveClass('is-on');
+  });
+
+  /* 6.ª crítica, P2: as páginas escondidas do carrossel continuavam no Tab (18 controlos fora do ecrã). */
+  it('as páginas são tabpanels ligados aos separadores, e só a ativa fica fora de inert', () => {
+    ligarV2();
+    render(<Perfil />);
+    const seg = screen.getByTestId('subnav');
+    const tabs = within(seg).getAllByRole('tab');
+    const paineis = document.querySelectorAll('.tab-swipe-page');
+    expect(paineis.length).toBe(tabs.length);
+    for (const tab of tabs) {
+      const painel = document.getElementById(tab.getAttribute('aria-controls'));
+      expect(painel, tab.textContent).not.toBeNull();
+      expect(painel).toHaveAttribute('role', 'tabpanel');
+      expect(painel).toHaveAttribute('aria-labelledby', tab.id);
+      expect(painel.hasAttribute('inert'), tab.textContent).toBe(tab.getAttribute('aria-selected') !== 'true');
+    }
+    fireEvent.click(within(seg).getByRole('tab', { name: 'Metas' }));
+    const metas = document.getElementById(within(seg).getByRole('tab', { name: 'Metas' }).getAttribute('aria-controls'));
+    expect(metas.hasAttribute('inert')).toBe(false);
+    const pessoal = document.getElementById(within(seg).getByRole('tab', { name: 'Pessoal' }).getAttribute('aria-controls'));
+    expect(pessoal.hasAttribute('inert')).toBe(true);
   });
 
   it('os rótulos dos formulários são do .v2-pfs-field, sem os 11 px da v1 (lote 4 do r32)', () => {
@@ -251,7 +273,7 @@ describe('Perfil — Design v2', () => {
   it('guardar continua a funcionar', async () => {
     ligarV2();
     render(<Perfil />);
-    fireEvent.click(screen.getByRole('button', { name: /Metas/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
     fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: '2222' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));

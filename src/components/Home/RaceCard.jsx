@@ -68,7 +68,8 @@ function ProvaConcluidaV2({ race, outcome, ordem, conquistas, dias, onOpenRace, 
       <div className="v2-inp-done-head">
         <div className="min-w-0 flex-1">
           <p className="v2-inp-done-kicker"><Trophy size={15} aria-hidden="true" />{`Prova concluída · ${rotuloDoDia(dias)}`}</p>
-          <h3 className="v2-inp-done-name">{race.name}</h3>
+          {/* h2: no Início vem logo a seguir ao h1 (6.ª crítica, P2: saltava de h1 para h3). */}
+          <h2 className="v2-inp-done-name">{race.name}</h2>
           {linha && <p className="v2-inp-done-line v2-num">{linha}</p>}
         </div>
         {ordem > 0 && (
