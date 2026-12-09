@@ -322,6 +322,19 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     expect(dias()[3]).toHaveAttribute('aria-label', 'quinta, hoje: corrida, feito');
   });
 
+  /* A regra decidida (revisão da 7.ª crítica): o feito ganha, mesmo com o treino do plano ainda
+     pendente. Um dia que passou com ginásio no plano (pendente) e uma corrida registada é «corrida,
+     feito» na faixa, como no Calendário; o item do plano não muda. */
+  it('dia passado: ginásio do plano pendente e uma corrida registada dão «corrida, feito»', async () => {
+    useAppStore.setState({
+      runs: [CORRIDA, { id: 'r4', date: '2026-12-09', distance_km: 7, duration_seconds: 2400 }],
+      coachPlanItems: PLANO.coachPlanItems.map((i) => (i.id === 'i4' ? { id: 'i4', plan_id: 'p1', planned_date: '2026-12-09', kind: 'ginasio', status: 'pendente' } : i)),
+    });
+    await renderHome();
+    expect(dias()[2]).toHaveAttribute('aria-label', 'quarta: corrida, feito');
+    expect(useAppStore.getState().coachPlanItems.find((i) => i.id === 'i4').status).toBe('pendente');
+  });
+
   it('a prova de hoje já passou e falta registá-la: o «Registar» é do «Hoje» e a linha «Falta registar» dela sai', async () => {
     vi.setSystemTime(new Date(2026, 11, 7, 20, 0));
     const openRaceRun = vi.fn();

@@ -246,6 +246,11 @@ describe('Evolução v2 · Corrida: a tabela não repete o herói', () => {
     const visivel = [...area.querySelectorAll('*')]
       .filter((el) => !el.closest('[data-testid="chart-explain"], details, .sr-only') && el.children.length === 0)
       .map((el) => el.textContent).join(' | ');
-    expect(visivel.split(km)).toHaveLength(2);
+    // Com fronteira: «10» não conta dentro de «100», «10,5» ou «10:30».
+    const escapado = km.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const comFronteira = new RegExp(String.raw`(?<![\d,:])` + escapado + String.raw`(?![\d]|[,:]\d)`, 'g');
+    // A régua não apanha o número dentro de outro.
+    expect('100 | 10,5 | 10:30'.match(new RegExp(String.raw`(?<![\d,:])10(?![\d]|[,:]\d)`, 'g'))).toBeNull();
+    expect(visivel.match(comFronteira)).toHaveLength(1);
   });
 });
