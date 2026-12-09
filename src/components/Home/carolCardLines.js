@@ -125,8 +125,10 @@ export const FRASES = {
   naoRegistadoCansado: 'Não vi o treino de hoje registado, e pelo que me contaste faz sentido.',
   restoNaoRegistadoCansado: 'O resto do treino de hoje não apareceu, e pelo que me contaste faz sentido.',
   treinoComDor: (t) => `Hoje tens ${t} no plano, mas com a dor de que me falaste quero falar contigo antes de treinares.`,
-  // A prova que só o plano marca, com a dor alta: a dor vem primeiro (revisão de 489e743d).
+  // A prova que só o plano marca, com a dor alta: a dor vem primeiro (revisão de 489e743d). À noite,
+  // a prova não é «o treino de hoje» por registar (revisão de d2a09171).
   provaNoPlanoComDor: 'O plano marca uma prova hoje, mas com a dor de que me falaste quero falar contigo antes de correres.',
+  provaNoPlanoComDorNoite: 'O plano marcava uma prova hoje, e com a dor de que me falaste faz sentido não a ter visto. Como estás agora?',
   /* O que ela sabe da vida dele (utils/carolVida.js, revisão de 2026-09-26):
      uma cirurgia, uma lesão, uma doença. As boas-vindas e o check-in já
      partem daí, e a memória lê-se desde a abertura da app; o cartão, logo
@@ -240,7 +242,7 @@ export function linhaDoTreinoDeHoje({ pendentes = [], feitos = [], agora = new D
   // (6.ª crítica, P1: o Início dizia-o com a lista de Provas vazia).
   if (!t) {
     if (!pendentes.some(isRacePlanItem)) return null;
-    if (dor) return hour >= 19 ? FRASES.naoRegistadoComDor : FRASES.provaNoPlanoComDor;
+    if (dor) return hour >= 19 ? FRASES.provaNoPlanoComDorNoite : FRASES.provaNoPlanoComDor;
     return PROVA_SO_NO_PLANO;
   }
   const pick = (pool, s) => pickByDay(pool, hoje, s);

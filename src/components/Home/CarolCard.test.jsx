@@ -484,6 +484,17 @@ describe('CarolCard — o cartão da Carol no Início', () => {
       expect(result.current.some((m) => m.safety === PROVA_SO_NO_PLANO)).toBe(false);
     });
 
+    // Revisão de d2a09171: às 19h dizia «Não vi o treino de hoje registado», num dia de prova.
+    it('com a dor alta, à noite, fala da prova e não do treino por registar', () => {
+      relogio('20:30');
+      useAppStore.setState({ ...plano([PROVA_PLANO]), dailyCheckins: [{ date: HOJE, sleep: 4, energy: 3, stress: 2, pain: 5 }] });
+      const { result } = renderHook(() => useCoachDailyMessages(new Date()));
+      const aviso = result.current.find((m) => m.key === 'warnings');
+      expect(aviso.safety).toBe(FRASES.provaNoPlanoComDorNoite);
+      expect(aviso.safety).toMatch(/dor/);
+      expect(result.current.map((m) => m.text).join(' ')).not.toMatch(/treino de hoje/);
+    });
+
     it('sem dor nem mais nada, a v1 diz-a com o rótulo «Hoje», não como aviso', () => {
       useAppStore.setState({ ...plano([PROVA_PLANO]), dailyCheckins: [] });
       const { result } = renderHook(() => useCoachDailyMessages(new Date()));
