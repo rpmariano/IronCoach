@@ -502,11 +502,13 @@ export const useAppStore = create((set, get) => ({
   // está gravado, e o ecrã deixa de contar como aberto para a reposição.
   recordSaved: false,
   setRecordSaved: (v) => set({ recordSaved: !!v }),
-  setEditingRaceId: (id) => set({ editingRaceId: id, openCreationMode: id ? 'race' : null, runRegistrationReturn: null }),
-  /* Onde o hub da prova abre (utils/raceActions.js): 'plano' (o plano dos ritmos), 'objetivo' (os
-     Detalhes) ou null. O RunAgenda lê-o ao abrir e limpa-o. */
+  // Fechar a prova limpa também o foco do hub: não fica preso para a próxima (revisão de 489e743d).
+  setEditingRaceId: (id) => set({ editingRaceId: id, openCreationMode: id ? 'race' : null, runRegistrationReturn: null, ...(id ? {} : { raceHubFocus: null }) }),
+  /* Onde o hub da prova abre (utils/raceActions.js): { raceId, focus }, com focus 'plano' (o plano
+     dos ritmos) ou 'objetivo' (os Detalhes), ou null. Leva a prova: o RunAgenda só o aplica a ela
+     (se o hub não abriu, p. ex. pelo navGuard, não passa à próxima prova aberta), e limpa-o. */
   raceHubFocus: null,
-  setRaceHubFocus: (focus) => set({ raceHubFocus: focus || null }),
+  setRaceHubFocus: (focus, raceId = null) => set({ raceHubFocus: focus && raceId ? { raceId, focus } : null }),
   /* Abre o registo de corrida em MODO PROVA (specs/prova-concluida.md §3).
      Ponto único das três entradas — hub da prova, cartão do Início e cartão
      da agenda — para o prefill, o separador e o ecrã de topo ficarem sempre

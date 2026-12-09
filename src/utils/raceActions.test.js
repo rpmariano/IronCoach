@@ -22,16 +22,16 @@ describe('runRaceAction', () => {
     const onOpenRace = vi.fn();
     runRaceAction({ kind: 'openRacePlan', label: 'Abrir o plano da prova', raceId: 'r' }, { onOpenRace });
     expect(onOpenRace).toHaveBeenCalledWith('r');
-    expect(useAppStore.getState().raceHubFocus).toBe('plano');
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: 'r', focus: 'plano' });
   });
 
   it('«Marcar o objetivo na prova» abre os Detalhes', () => {
     runRaceAction({ kind: 'openRaceGoal', label: 'Marcar o objetivo na prova', raceId: 'r' }, { onOpenRace: vi.fn() });
-    expect(useAppStore.getState().raceHubFocus).toBe('objetivo');
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: 'r', focus: 'objetivo' });
   });
 
   it('«Abrir a prova» abre o hub sem foco', () => {
-    useAppStore.setState({ raceHubFocus: 'plano' });
+    useAppStore.setState({ raceHubFocus: { raceId: 'r', focus: 'plano' } });
     const onOpenRace = vi.fn();
     runRaceAction({ kind: 'openRace', label: 'Abrir a prova', raceId: 'r' }, { onOpenRace });
     expect(onOpenRace).toHaveBeenCalledWith('r');

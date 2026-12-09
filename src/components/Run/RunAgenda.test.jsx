@@ -781,9 +781,35 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
 
   // Revisão de 6e74f7a2: «Marcar o objetivo na prova» (utils/raceActions.js) abre já nos Detalhes.
   it('aberto com o foco «objetivo», o hub passa aos Detalhes e limpa o foco', async () => {
-    useAppStore.setState({ raceHubFocus: 'objetivo' });
+    useAppStore.setState({ raceHubFocus: { raceId: 'race-1', focus: 'objetivo' } });
     renderAgenda();
     await waitFor(() => expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'true'));
+    expect(useAppStore.getState().raceHubFocus).toBeNull();
+  });
+
+  // Revisão de 489e743d: o foco leva a prova; o de outra prova (o hub dela não chegou a abrir) não se aplica.
+  it('o foco de outra prova não se aplica a esta, e sai ao fechar o hub', async () => {
+    useAppStore.setState({ raceHubFocus: { raceId: 'outra', focus: 'objetivo' } });
+    const { unmount } = renderAgenda();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'false');
+    unmount();
+    expect(useAppStore.getState().raceHubFocus).toBeNull();
+  });
+
+  it('com o foco «objetivo» numa prova concluída, fica no hub', async () => {
+    // O carrossel não se mexe para a página 2 (que, com a prova concluída, nem existe).
+    const original = Element.prototype.scrollTo;
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    try {
+      useAppStore.setState({ raceEvents: [{ ...EXISTING_RACE, status: 'concluida' }], raceHubFocus: { raceId: 'race-1', focus: 'objetivo' } });
+      renderAgenda();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(scrollTo.mock.calls.filter(([o]) => (o?.left ?? 0) !== 0 || o?.behavior === 'smooth')).toHaveLength(0);
+    } finally {
+      Element.prototype.scrollTo = original;
+    }
     expect(useAppStore.getState().raceHubFocus).toBeNull();
   });
 
