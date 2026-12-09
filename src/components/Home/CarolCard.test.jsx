@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
@@ -8,7 +8,7 @@ import { CUP_EMPTY, cupEnrolledHintKey, __resetCupModuleState } from '../../stor
 import * as F from '@formulas/cup.fixtures.ts';
 import { useCoachDailyMessages, MessageText, MessageAction, MessageActions } from './CarolCard';
 import { useCoachDailyMessagesAntesDaFase3 } from '../../test/CarolCardAntesDaFase3';
-import { FRASES } from './carolCardLines';
+import { FRASES, PROVA_SO_NO_PLANO } from './carolCardLines';
 import { expectCarolVoice } from '../../test/carolVoice';
 
 /* O relógio dos testes está fixo, na hora de Lisboa (pedido 2026-09-26): o
@@ -470,6 +470,30 @@ describe('CarolCard — o cartão da Carol no Início', () => {
   });
 
   /* ── A véspera e o dia da prova (specs/plano-de-prova.md) ──────────────── */
+  /* Revisão de 489e743d: a prova que só o plano marca (sem prova na agenda). */
+  describe('a prova só no plano', () => {
+    const PROVA_PLANO = { kind: 'corrida', training_type: 'prova', target_distance_km: 21.1 };
+
+    it('com a dor alta, o aviso diz a dor e a frase da prova não passa por aviso', () => {
+      useAppStore.setState({ ...plano([PROVA_PLANO]), dailyCheckins: [{ date: HOJE, sleep: 4, energy: 3, stress: 2, pain: 5 }] });
+      const { result } = renderHook(() => useCoachDailyMessages(new Date()));
+      const aviso = result.current.find((m) => m.key === 'warnings');
+      expect(aviso?.label).toBe('Aviso de hoje');
+      expect(aviso.safety).toBe(FRASES.provaNoPlanoComDor);
+      expect(aviso.safety).toMatch(/dor/);
+      expect(result.current.some((m) => m.safety === PROVA_SO_NO_PLANO)).toBe(false);
+    });
+
+    it('sem dor nem mais nada, a v1 diz-a com o rótulo «Hoje», não como aviso', () => {
+      useAppStore.setState({ ...plano([PROVA_PLANO]), dailyCheckins: [] });
+      const { result } = renderHook(() => useCoachDailyMessages(new Date()));
+      const hoje = result.current.find((m) => m.text === PROVA_SO_NO_PLANO);
+      expect(hoje?.label).toBe('Hoje');
+      expect(hoje.key).toBe('hoje');
+      expect(result.current.some((m) => m.key === 'warnings')).toBe(false);
+    });
+  });
+
   describe('a prova manda no cartão', () => {
     const race = (date, extra = {}) => ({
       id: 'r1', date, name: 'Corrida do Tejo', status: 'agendada',
