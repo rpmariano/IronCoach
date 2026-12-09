@@ -109,9 +109,13 @@ function DashboardCarousel({ activeModule }) {
   // formulário aberto com alterações por gravar recusa a troca tal como já
   // recusava um toque no separador). Se recusar, repõe a posição visual do
   // carrossel em vez de o deixar preso a meio de um deslize.
+  // A troca que o separador já aceitou (onChange da SubNav): o carrossel chega cá a seguir, com o
+  // moduleKey ainda antigo, e não pergunta outra vez ao navGuard (revisão de c8a211b2).
+  const acceptedKeyRef = useRef(null);
   const handleIndexChange = useCallback((idx) => {
     const key = TABS[idx]?.key;
     if (!key || key === moduleKey) return;
+    if (acceptedKeyRef.current === key) { acceptedKeyRef.current = null; return; }
     const ok = setActiveTab(key);
     if (!ok) scrollToRef.current(currentIndex);
   }, [moduleKey, currentIndex, setActiveTab]);
@@ -220,12 +224,15 @@ function DashboardCarousel({ activeModule }) {
           módulo ativo, ícone + rótulo em cada um dos cinco separadores. */}
       <SubNav
         items={TABS}
-        activeIndex={currentIndex}
+        activeIndex={paginaAtiva}
         onChange={(i) => {
           // O navGuard pode recusar: devolve false, para a SubNav não pôr o foco num separador que
           // não ficou ativo (revisão de e5b4cea9). Aceite, o resto segue pelo carrossel.
           const key = TABS[i]?.key;
-          if (key && key !== moduleKey && setActiveTab(key) === false) return false;
+          if (key && key !== moduleKey) {
+            if (setActiveTab(key) === false) return false;
+            acceptedKeyRef.current = key;
+          }
           lastScrolledIndexRef.current = i;
           scrollTo(i);
           return true;
