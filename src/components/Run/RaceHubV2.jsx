@@ -159,8 +159,13 @@ function PlanTools({ plan, race, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) 
 export default function RaceHubV2({
   race, moment, dateLine, meta, countdown, phaseLine, forecast, plan, daysToRace,
   overviewText, canRegister, onRegister, onGoToEdit, onFetchWebInfo = null, fetchingWebInfo = false,
-  extras, carolSection, macro, course, site, modal, framed = false,
+  extras, carolSection, macro, course, site, modal, framed = false, racePhase = null,
 }) {
+  /* Depois da partida (6.ª crítica, P1; a fase de utils/raceDayPhase.js, a do Início e das Provas):
+     às 10:33 de uma prova das 09:00 o hub ainda abria com «Parte a 5:09 /km e decide ao km 7», e o
+     «regista-a» ficava no fundo. Agora abre com «Registar a prova» e a fala pós-prova; o plano de
+     ritmos fica recolhido. */
+  const partiu = moment === 'dia' && (racePhase === 'aCorrer' || racePhase === 'porRegistar');
   const target = forecast?.target || null;
   const predicted = forecast?.predicted || null;
 
@@ -233,6 +238,13 @@ export default function RaceHubV2({
           <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>, {meta}</p>
         </header>
 
+        {partiu && (
+          <>
+            {canRegister && <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>}
+            <Say text={overviewText} testId="race-hub-day-line" />
+          </>
+        )}
+
         <section className="v2-hero" data-testid="race-hub-v2-hero">
           <div className="min-w-0">
             <div className={`v2-hero-n v2-num${hero.race ? ' is-race' : ''}`} data-testid={hero.testId || (plan && moment !== 'longe' ? 'race-pacing-finish' : 'race-hub-countdown')}>{hero.n}</div>
@@ -258,9 +270,9 @@ export default function RaceHubV2({
           )}
         </section>
 
-        {leitura && moment !== 'longe' && <Say text={leitura} testId="race-hub-plan-reading" />}
+        {leitura && moment !== 'longe' && !partiu && <Say text={leitura} testId="race-hub-plan-reading" />}
 
-        {moment === 'dia' && canRegister && (
+        {moment === 'dia' && canRegister && !partiu && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>
         )}
 
@@ -277,15 +289,22 @@ export default function RaceHubV2({
         )}
 
 
-        {moment !== 'longe' && (plan ? <Splits plan={plan} /> : (
+        {moment !== 'longe' && !partiu && (plan ? <Splits plan={plan} /> : (
           <div className="v2-splits" data-testid="race-pacing-card">
             <p className="v2-sub" style={{ padding: '8px 0' }}>Marca um objetivo de tempo para eu montar o plano.</p>
             {onGoToEdit && <button type="button" className="v2-btn is-quiet" style={{ marginBottom: 8 }} onClick={onGoToEdit}>Marcar o objetivo de tempo</button>}
           </div>
         ))}
-        {moment !== 'longe' && <PlanTools plan={plan} race={race} onGoToEdit={onGoToEdit} onFetchWebInfo={onFetchWebInfo} fetchingWebInfo={fetchingWebInfo} />}
+        {moment !== 'longe' && !partiu && <PlanTools plan={plan} race={race} onGoToEdit={onGoToEdit} onFetchWebInfo={onFetchWebInfo} fetchingWebInfo={fetchingWebInfo} />}
+        {partiu && plan && (
+          <details className="v2-metodo" data-testid="race-hub-plan-collapsed">
+            <summary>O plano dos ritmos</summary>
+            {leitura && <Say text={leitura} testId="race-hub-plan-reading" />}
+            <Splits plan={plan} />
+          </details>
+        )}
 
-        <Say text={overviewText} testId={moment === 'dia' ? 'race-hub-day-line' : 'race-hub-v2-carol'} />
+        {!partiu && <Say text={overviewText} testId={moment === 'dia' ? 'race-hub-day-line' : 'race-hub-v2-carol'} />}
       </div>
 
       <div className="v2-more">

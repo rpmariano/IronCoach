@@ -1,4 +1,5 @@
 import { findRaceRun } from './run';
+import { raceMoment, raceStarted } from './raceDayPhase';
 import { classifyRaceOutcome } from './raceOutcome';
 import { achievementsForRace } from './achievements';
 
@@ -50,8 +51,8 @@ export function countdownLabel(days) {
    Sem `cup` (null — quase toda a gente), é o código de sempre e a saída de
    sempre: as mesmas quatro chaves e as mesmas entradas, sem um campo a mais
    (raceList.test.js guarda uma cópia congelada para o provar). */
-export function groupRaces({ raceEvents = [], runs = [], profile = {}, today, cup = null } = {}) {
-  const base = groupRacesBase({ raceEvents, runs, profile, today });
+export function groupRaces({ raceEvents = [], runs = [], profile = {}, today, cup = null, agora = null } = {}) {
+  const base = groupRacesBase({ raceEvents, runs, profile, today, agora });
   if (!cup) return base;
   const withTag = (entry) => {
     const jornada = cup.tag?.(entry.race) ?? null;
@@ -70,16 +71,21 @@ export function groupRaces({ raceEvents = [], runs = [], profile = {}, today, cu
   };
 }
 
-function groupRacesBase({ raceEvents = [], runs = [], profile = {}, today } = {}) {
+function groupRacesBase({ raceEvents = [], runs = [], profile = {}, today, agora = null } = {}) {
   const valid = (raceEvents || []).filter((race) => race?.id && dayOf(race.date));
+  /* Com o relógio (`agora`, 6.ª crítica, P1): a prova de hoje, depois da partida, já não é das
+     próximas («hoje» sem «Registar»); fica nas por registar, com a ação, pela régua de raceMoment
+     (a do Início e do hub). Sem relógio, a régua de sempre, ao dia. */
+  const partiuHoje = (race) => !!agora && dayOf(race.date) === today
+    && raceStarted(raceMoment(race, { runs, agora, today }));
 
   const proximas = valid
-    .filter((race) => race.status !== 'concluida' && dayOf(race.date) >= today)
+    .filter((race) => race.status !== 'concluida' && dayOf(race.date) >= today && !partiuHoje(race))
     .sort((a, b) => dayOf(a.date).localeCompare(dayOf(b.date)))
     .map((race) => ({ race, days: daysUntil(dayOf(race.date), today) }));
 
   const porRegistar = valid
-    .filter((race) => race.status !== 'concluida' && dayOf(race.date) < today)
+    .filter((race) => race.status !== 'concluida' && (dayOf(race.date) < today || partiuHoje(race)))
     .sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)))
     .map((race) => ({ race, days: daysUntil(dayOf(race.date), today) }));
 

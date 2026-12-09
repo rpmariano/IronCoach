@@ -28,7 +28,7 @@ import { linhaDaProvaDeHoje, linhaDaVespera, kmFalado } from '../components/Home
 
 /* A régua do tempo (as fases, o «já acabou») vive em raceDayPhase.js, sem React, para o biEngine e o
    cartão da prontidão a lerem também. */
-export { RACE_MARGIN_MIN, findScheduledRace, raceDayPhase, raceDoneToday } from './raceDayPhase';
+export { RACE_MARGIN_MIN, findScheduledRace, raceDayPhase, raceDoneToday, raceMoment, raceStarted } from './raceDayPhase';
 
 const day = (e) => String(e?.date || '').slice(0, 10);
 

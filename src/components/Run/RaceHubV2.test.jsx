@@ -163,7 +163,8 @@ describe('RaceHubView — Design v2', () => {
   });
 
   it('dia: «Registar a prova» a âmbar logo a seguir ao herói, os troços e a frase da Carol do dia', async () => {
-    render(<RaceHubView race={race(0)} runs={TREINO} profile={PROFILE} />);
+    // Antes da partida (às 23:59, para o relógio real estar sempre antes dela).
+    render(<RaceHubView race={race(0, { start_time: '23:59' })} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
     expect(screen.getByTestId('race-hub-prerace')).toHaveAttribute('data-moment', 'dia');
     const registar = screen.getByTestId('race-hub-register');
@@ -172,6 +173,28 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getAllByTestId('race-hub-v2-split').length).toBeGreaterThan(3);
     expect(screen.getByTestId('race-hub-day-line').textContent).toMatch(/^Carol\. .*prova/i);
     expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/—/);
+  });
+
+  /* 6.ª crítica, P1: às 10:33 de uma prova das 09:00 o hub abria com «Parte a 5:09 /km e decide ao
+     km 7» e o «regista-a» ficava no fundo. Partida às 00:00: o relógio real está sempre depois. */
+  it('dia, depois da partida: abre com «Registar a prova» e a fala pós-prova; o plano fica recolhido', async () => {
+    render(<RaceHubView race={race(0, { start_time: '00:00' })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    const registar = screen.getByTestId('race-hub-register');
+    const hero = screen.getByTestId('race-hub-v2-hero');
+    // Antes do herói: é o que há a fazer.
+    expect(!!(registar.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.getAllByTestId('race-hub-register')).toHaveLength(1);
+    const fala = screen.getByTestId('race-hub-day-line');
+    expect(fala.textContent).toMatch(/regista/i);
+    expect(fala.textContent).not.toMatch(/Parte a/);
+    expect(!!(fala.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    // O plano dos ritmos recolhido, num <details> fechado.
+    const recolhido = screen.getByTestId('race-hub-plan-collapsed');
+    expect(recolhido.tagName).toBe('DETAILS');
+    expect(recolhido).not.toHaveAttribute('open');
+    for (const s of screen.getAllByTestId('race-hub-v2-split')) expect(recolhido.contains(s)).toBe(true);
+    expect(screen.queryByTestId('race-hub-v2-plan-tools')).toBeNull();
   });
 });
 

@@ -30,12 +30,18 @@ export function heroRaceOf({ raceEvents = [], today, isRegistered = () => false,
   return focusRace(futuras, today) || null;
 }
 
-/** A prova que já passou e falta registar (a mais recente, até 7 dias), para a linha secundária. */
-export function pendingRaceOf({ raceEvents = [], today, isRegistered = () => false }) {
+/** As provas que já passaram e faltam registar (até 7 dias), da mais recente para a mais antiga:
+ *  todas, uma linha cada (6.ª crítica, P1: com duas, a de 7 dez sumia do Início). */
+export function pendingRacesOf({ raceEvents = [], today, isRegistered = () => false }) {
   return (raceEvents || [])
     .filter((e) => e?.date && day(e) < today && e.status !== 'concluida' && !isRegistered(e.id)
       && diasEntre(today, day(e)) <= DIAS_A_ESPERAR_PELO_REGISTO)
-    .sort((a, b) => day(b).localeCompare(day(a)))[0] || null;
+    .sort((a, b) => day(b).localeCompare(day(a)));
+}
+
+/** A mais recente das por registar, ou null. */
+export function pendingRaceOf(args) {
+  return pendingRacesOf(args)[0] || null;
 }
 
 /** O momento do Início, pelo herói: 'prova' (hoje), 'vespera' (amanhã) ou 'normal'. */

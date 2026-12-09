@@ -1231,6 +1231,7 @@ export default function RaceHubView({
         plan={showPacingPlan ? pacingPlan : null}
         daysToRace={daysToRace}
         overviewText={raceVoice?.text || phaseTextV2(carolAnalysis.overviewText)}
+        racePhase={raceVoice?.phase || null}
         canRegister={canRegisterRace}
         onRegister={openRaceRegistration}
         onGoToEdit={onGoToEdit}

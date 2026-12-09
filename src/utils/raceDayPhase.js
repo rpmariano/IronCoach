@@ -46,6 +46,23 @@ export function raceDayPhase(race, { agora = new Date(), registered = false } = 
   return 'porRegistar';
 }
 
+/** O momento de uma prova, o mesmo nas Provas, no Início e no hub (6.ª crítica, P1: a prova de hoje
+ *  tinha três estados em três ecrãs). 'futura' (outro dia por vir), 'antes', 'aCorrer',
+ *  'porRegistar' (a de hoje depois da meta prevista, ou uma de outro dia sem registo) e 'registada'.
+ *  `today` só para quem já tem o dia (por omissão, o de Lisboa em `agora`). */
+export function raceMoment(race, { runs = [], agora = new Date(), today = null } = {}) {
+  if (!race?.date) return null;
+  if (race.status === 'concluida' || findRaceRun(runs, race)) return 'registada';
+  const hoje = today || lisbonParts(agora).date;
+  const d = day(race);
+  if (d > hoje) return 'futura';
+  if (d < hoje) return 'porRegistar';
+  return raceDayPhase(race, { agora });
+}
+
+/** Já partiu e falta registar: a ação é «Registar a prova», não o plano de ritmos. */
+export const raceStarted = (moment) => moment === 'aCorrer' || moment === 'porRegistar';
+
 /** A prova de hoje já acabou (por registar ou registada)? (4.ª crítica, P2: a semana da prova.) */
 export function raceDoneToday(race, runs, agora = new Date()) {
   if (!race) return false;
