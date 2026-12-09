@@ -154,7 +154,7 @@ function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
 
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
-function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false, raceInAgenda = true, raceToRegister = null, onRegisterRace = null }) {
+function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed = false, raceInAgenda = true, raceToRegister = null, onRegisterRace = null, onMarkRace = null }) {
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
   if (!treinos.length) {
@@ -179,6 +179,11 @@ function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed =
         {sub && <span className="v2-today-s">{sub}</span>}
         {/* A prova de hoje já passou e falta registá-la (7.ª crítica, P1): o «Registar» é dela, aqui, e
             a linha «Falta registar» dessa prova sai (eram duas vezes a mesma prova no Início). */}
+        {/* A prova só no plano tem caminho (7.ª crítica, P2): marcá-la nas Provas, já com a data e a
+            distância do item do plano. */}
+        {soNoPlano && onMarkRace && (
+          <button type="button" className="v2-act is-acc" data-testid="home-v2-mark-race" onClick={onMarkRace}>Marcar nas Provas</button>
+        )}
         {prova && raceToRegister && onRegisterRace && (
           <button type="button" className="v2-act is-acc" data-testid="home-v2-today-register" onClick={() => onRegisterRace(raceToRegister.id)} aria-label={`Registar a prova: ${raceToRegister.name || 'prova de hoje'}`}>Registar</button>
         )}
@@ -654,8 +659,20 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     /* Uma prova que só o plano marca não é «a prova de hoje» (6.ª crítica, P1: o herói confia na
        agenda): diz-se que é do plano. */
     const soNoPlano = cHoje.race && !raceForDate(raceEvents, today);
-    hero = { n: cHoje.big, l: soNoPlano ? 'hoje, prova no plano' : cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false };
+    hero = { n: cHoje.big, l: soNoPlano ? 'hoje, prova no plano' : cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false, soNoPlano };
   }
+  /* A prova que só o plano marca (7.ª crítica, P2): «Marcar nas Provas» abre a prova nova já com a
+     data e a distância do item do plano (racePrefill, o mesmo caminho do arranque). O herói abre o
+     mesmo. */
+  const itemProvaHoje = liveItems(hoje).find((i) => i.status !== 'cancelado' && (isRacePlanItem(i) || i.isRace)) || null;
+  const marcarNasProvas = itemProvaHoje && !raceForDate(raceEvents, today) ? () => {
+    const km = Number(itemProvaHoje.target_distance_km);
+    useAppStore.getState().setRacePrefill?.({
+      date: String(itemProvaHoje.planned_date || today).slice(0, 10),
+      ...(km > 0 ? { distance_km: String(km) } : {}),
+    });
+    onCreateRace();
+  } : null;
 
   /* A ação principal é a do dia: registar a prova (no dia dela, ou por registar), começar o treino
      de hoje. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
@@ -672,6 +689,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* Um só «Abrir a prova» (5.ª e 6.ª críticas): o herói de uma prova é tocável e abre-a, por isso a
      fala da Carol não repete a ação. */
   const heroAbreAProva = !!race;
+  const checkinEmCima = !diaDaProva && !action;
   const semAbrirRepetido = (m) => (heroAbreAProva ? withoutOpenRaceAction(m, race.id) : m);
   // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a
   // prova» depois. Registada, a ação seria «Abrir a prova», que o herói já faz.
@@ -735,6 +753,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
             )}
           </button>
         </section>
+      ) : hero.soNoPlano && marcarNasProvas ? (
+        <section data-testid="home-v2-hero" aria-label="O treino de hoje">
+          <button type="button" className="v2-hero v2-hero-btn" data-testid="home-v2-hero-mark-race" aria-label={`${hero.n}, ${hero.l}. Marcar nas Provas`} onClick={marcarNasProvas}>
+            <span className="min-w-0">
+              <span className={`v2-hero-n v2-num${hero.small ? ' is-small' : ''}`}>{hero.n}</span>
+              <span className="v2-hero-l">{hero.l}</span>
+              <span className="v2-hero-go" aria-hidden="true">Marcar nas Provas<ChevronRight size={16} /></span>
+            </span>
+          </button>
+        </section>
       ) : (
         <section className="v2-hero" data-testid="home-v2-hero" aria-label="O treino de hoje">
           <div className="min-w-0">
@@ -751,6 +779,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {!diaDaProva && action && (
         <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
       )}
+      {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
+      {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
 
       {/* As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela. */}
       {porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
@@ -855,7 +885,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <button type="button" className={`v2-btn ${semPlano.raceId ? 'is-race' : 'is-quiet'}`} data-testid="home-v2-no-plan-cta" onClick={semPlanoAcao}>{semPlano.cta}</button>
         </div>
       ) : (
-        <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceForDate(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} />
+        <TodayBlock items={hoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceForDate(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} onMarkRace={marcarNasProvas} />
       )}
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
@@ -922,7 +952,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {onGettingStarted && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
 
       {/* O check-in diário (como te sentes hoje): o mesmo cartão, com os tokens do v2. */}
-      <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>
+      {!checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
       </>
       )}
     </div>

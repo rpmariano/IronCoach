@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -120,5 +120,61 @@ describe('Início', () => {
     expect(hoje).not.toHaveTextContent(/prova no plano/i);
     expect(home.textContent.match(/prova no plano/gi)).toHaveLength(1);
     expect(screen.queryByTestId('home-v2-carol')?.textContent || '').not.toMatch(/O plano marca uma prova hoje/);
+  });
+  /* 7.ª crítica, P2: a prova só no plano tem caminho. «Marcar nas Provas» (e o herói) abrem a prova
+     nova com a data e a distância do item do plano; sem ação do dia, o check-in sobe para o topo. */
+  describe('a prova só no plano tem caminho', () => {
+    const SO_NO_PLANO = {
+      raceEvents: [],
+      racePrefill: null,
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-07', period_end: '2026-12-13' }],
+      coachPlanItems: [
+        { id: 'i-prova', plan_id: 'p1', planned_date: DIA, kind: 'corrida', training_type: 'prova', target_distance_km: 21.1, status: 'pendente' },
+        { id: 'i-x', plan_id: 'p1', planned_date: '2026-12-11', kind: 'corrida', training_type: 'continuo', target_distance_km: 6, status: 'pendente' },
+      ],
+    };
+
+    it('«Marcar nas Provas» no «Hoje» abre a prova nova com a data e a distância do plano', async () => {
+      useAppStore.setState(SO_NO_PLANO);
+      renderHome();
+      const hoje = await screen.findByTestId('home-v2-today');
+      act(() => { within(hoje).getByRole('button', { name: 'Marcar nas Provas' }).click(); });
+      expect(useAppStore.getState().racePrefill).toEqual({ date: DIA, distance_km: '21.1' });
+      expect(useAppStore.getState().setOpenCreationMode).toHaveBeenCalledWith('race');
+    });
+
+    it('o herói é tocável e abre o mesmo', async () => {
+      useAppStore.setState(SO_NO_PLANO);
+      renderHome();
+      const heroi = await screen.findByTestId('home-v2-hero-mark-race');
+      expect(heroi).toHaveAccessibleName('21,1 km, hoje, prova no plano. Marcar nas Provas');
+      act(() => { heroi.click(); });
+      expect(useAppStore.getState().racePrefill).toEqual({ date: DIA, distance_km: '21.1' });
+      expect(useAppStore.getState().setOpenCreationMode).toHaveBeenCalledWith('race');
+    });
+
+    it('sem ação do dia, o check-in vem logo a seguir ao herói, antes do «Hoje»', async () => {
+      useAppStore.setState(SO_NO_PLANO);
+      renderHome();
+      const hoje = await screen.findByTestId('home-v2-today');
+      expect(screen.queryByTestId('home-v2-action')).toBeNull();
+      const checkins = screen.getAllByTestId('home-v2-checkin');
+      expect(checkins).toHaveLength(1);
+      const heroi = screen.getByTestId('home-v2-hero');
+      expect(heroi.nextElementSibling).toBe(checkins[0]);
+      expect(checkins[0].compareDocumentPosition(hoje) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('com uma ação do dia (um treino por fazer), o check-in fica no fundo', async () => {
+      useAppStore.setState({
+        ...SO_NO_PLANO,
+        coachPlanItems: [{ id: 'i-c', plan_id: 'p1', planned_date: DIA, kind: 'corrida', training_type: 'continuo', target_distance_km: 6, status: 'pendente' }],
+      });
+      renderHome();
+      await screen.findByTestId('home-v2-action');
+      const checkin = screen.getByTestId('home-v2-checkin');
+      expect(screen.getByTestId('home-v2-hero').nextElementSibling).not.toBe(checkin);
+      expect(screen.getByTestId('home-v2-today').compareDocumentPosition(checkin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 });
