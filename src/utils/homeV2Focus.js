@@ -87,6 +87,21 @@ export function carolMessagesForMoment(messages = [], moment = 'normal') {
   return [...safety, ...list.filter((m) => rank(m) >= 0).sort((a, b) => rank(a) - rank(b))];
 }
 
+/** As mensagens sem a frase de o que o dia é (`dayLine`), quando o «Hoje» do Início já o diz (6.ª
+ *  crítica, P2: «O plano não pede treino hoje» por cima de «Sem treino no plano»). Fica o resto (a
+ *  água, o aviso do servidor); uma mensagem que era só isso sai. */
+export function withoutDayLine(list = []) {
+  const out = [];
+  for (const m of list || []) {
+    if (!m?.dayLine) { out.push(m); continue; }
+    const tira = (t) => (t ? String(t).replace(m.dayLine, '').trim() : t);
+    const text = tira(m.text);
+    if (!text) continue;
+    out.push({ ...m, text, rest: m.rest ? tira(m.rest) || null : m.rest, dayLine: null });
+  }
+  return out;
+}
+
 /* A fala única da Carol sobre a prova (utils/raceDayVoice.js, 3.ª crítica de 2026-11-30): na véspera
    e no dia, a linha da prova é ela, no lugar da do cartão («Aviso de hoje» / «Preparar amanhã»), para
    o Início, o hub, o Calendário e as Leituras dizerem o mesmo. Os avisos de segurança ficam à frente. */

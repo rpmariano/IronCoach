@@ -16,7 +16,7 @@ import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
 import { findRaceRun } from '../../utils/run';
-import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction } from '../../utils/homeV2Focus';
+import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction, withoutDayLine } from '../../utils/homeV2Focus';
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { useCupListing } from '../../utils/useCup';
 import CheckinCard from './CheckinCard';
@@ -175,13 +175,14 @@ function TodayBlock({ items, raceName, onStart, doneMoment = false, racePassed =
     const soNoPlano = doPlano && !raceInAgenda;
     const titulo = prova ? `Prova${raceName ? `: ${raceName}` : ''}` : soNoPlano ? 'Prova no plano' : vivos.length ? 'Descanso' : 'Sem treino no plano';
     // Acabada a prova de hoje (o Início já passou à véspera da de amanhã), já não «conta» (4.ª crítica).
-    const sub = prova ? (racePassed ? 'A prova de hoje já passou.' : 'Hoje, o que conta é a prova.')
+    // Sem «Hoje, o que conta é a prova.» (6.ª crítica, P2): o herói e a Carol já o dizem.
+    const sub = prova ? (racePassed ? 'A prova de hoje já passou.' : null)
       : soNoPlano ? 'O plano marca uma prova hoje, mas ela não está nas tuas provas.'
         : vivos.length ? 'Hoje é para recuperar.' : 'O plano não tem nada para hoje.';
     return (
       <div className="v2-panel v2-today" data-testid="home-v2-today">
         <b className="v2-today-t">{titulo}</b>
-        <span className="v2-today-s">{sub}</span>
+        {sub && <span className="v2-today-s">{sub}</span>}
       </div>
     );
   }
@@ -645,7 +646,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
 
   /* A Carol do momento do herói (utils/homeV2Focus.js): num dia de prova, nada de treinos nem da
      véspera de outra prova; na véspera, só a prova de amanhã. A mais específica primeiro. */
-  const doMomento = useMemo(() => withRaceVoice(carolMessagesForMoment(messages, momento), raceVoice), [messages, momento, raceVoice]);
+  /* Quando o «Hoje» já diz o que o dia é, a Carol não o repete (6.ª crítica, P2): diz o resto ou
+     cala-se. Fora do dia da prova o «Hoje» está sempre à vista (com plano ou sem ele). */
+  const doMomento = useMemo(() => {
+    const base = withRaceVoice(carolMessagesForMoment(messages, momento), raceVoice);
+    return diaDaProva ? base : withoutDayLine(base);
+  }, [messages, momento, raceVoice, diaDaProva]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);

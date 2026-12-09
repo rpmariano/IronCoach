@@ -327,11 +327,13 @@ export function useCoachDailyMessages(agora = new Date()) {
 
     if (warning) {
       // Só o dia, sem nada a avisar, não é um aviso: vai com o rótulo "Hoje", em ciano.
-      if (soODia && !doServidor && !agua) list.push({ key: 'hoje', label: 'Hoje', color: 'var(--coach)', text: warning });
+      /* `dayLine`: a frase de o que o dia é («O plano não pede treino hoje.»). O Início v2 já o diz no
+         «Hoje» e tira-a (6.ª crítica, P2, homeV2Focus.withoutDayLine); a v1 lê o `text` inteiro. */
+      if (soODia && !doServidor && !agua) list.push({ key: 'hoje', label: 'Hoje', color: 'var(--coach)', text: warning, dayLine: cabeca });
       /* `safety` e `rest` (2026-11-25): o aviso do servidor e o resto da frase (a prova ou o treino de
          hoje, a água), à parte. A v1 só lê o `text`; o Início v2 (utils/homeV2Focus.js) mostra o
          aviso de segurança sempre, em qualquer momento, e filtra o resto pelo momento. */
-      else list.push({ key: 'warnings', label: 'Aviso de hoje', color: 'var(--warn)', text: warning, action, ...((doServidor || cabecaDor) ? {
+      else list.push({ key: 'warnings', label: 'Aviso de hoje', color: 'var(--warn)', text: warning, action, ...(soODia ? { dayLine: cabeca } : {}), ...((doServidor || cabecaDor) ? {
         // A dor alta do check-in conta como aviso de segurança, como os do servidor.
         safety: [cabecaDor ? cabeca : null, doServidor].filter(Boolean).join(' '),
         rest: [cabecaDor ? null : cabeca, agua].filter(Boolean).join(' ') || null,

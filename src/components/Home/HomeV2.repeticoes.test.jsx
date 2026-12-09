@@ -1,0 +1,60 @@
+import React from 'react';
+import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { useAppStore } from '../../store';
+import { ToastProvider } from '../shared/ToastProvider';
+import { setDesignV2 } from '../../utils/designV2';
+import { withoutDayLine } from '../../utils/homeV2Focus';
+import Home from './Home';
+
+/* 6.ª crítica, P2: o Início repetia-se três vezes («O plano não pede treino hoje» + «Sem treino no
+   plano» + a faixa; «Hoje é dia de prova» + «Hoje, o que conta é a prova»). Quando o «Hoje» já diz o
+   quê, a Carol diz o porquê ou cala-se. */
+
+describe('withoutDayLine', () => {
+  it('tira a frase do dia; fica o resto; só ela, a mensagem sai', () => {
+    const so = { key: 'hoje', text: 'O plano não pede treino hoje.', dayLine: 'O plano não pede treino hoje.' };
+    const comAgua = { key: 'warnings', text: 'O plano não pede treino hoje. Ainda não vi água hoje.', dayLine: 'O plano não pede treino hoje.' };
+    const outra = { key: 'meal_suggestion', text: 'Ao jantar, arroz.' };
+    expect(withoutDayLine([so, comAgua, outra])).toEqual([
+      { ...comAgua, text: 'Ainda não vi água hoje.', dayLine: null, rest: undefined },
+      outra,
+    ]);
+  });
+});
+
+const DIA = '2026-12-09';
+const renderHome = () => render(<ToastProvider><Home /></ToastProvider>);
+beforeAll(async () => { await import('./HomeV2'); }, 30000);
+
+describe('Início sem treino no plano', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DIA}T10:00:00Z`));
+    useAppStore.setState({
+      session: { user: { id: 'u1' } },
+      profile: { id: 'u1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160, experience_level: 'medio' },
+      meals: [], waterLogs: [], runs: [], gymSessions: [], bodyAssessments: [], shoes: [], insightStates: {},
+      dailyCheckins: [{ id: 'c', date: DIA, sleep: 4, energy: 4, stress: 2, pain: 0 }],
+      dailySummary: null, dailySummaryLoading: false, coachGoalProposals: [], raceEvents: [],
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-07', period_end: '2026-12-13' }],
+      coachPlanItems: [{ id: 'i', plan_id: 'p1', planned_date: '2026-12-11', kind: 'corrida', training_type: 'continuo', target_distance_km: 6, status: 'pendente' }],
+      impressionShown: new Set(), impressionDismissed: new Set(),
+      setActiveTab: vi.fn(() => true), setEditingRaceId: vi.fn(), setOpenCreationMode: vi.fn(), setCoachIntent: vi.fn(),
+      loadDailySummary: vi.fn().mockResolvedValue(null),
+    });
+    act(() => setDesignV2(true));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    act(() => setDesignV2(false));
+  });
+
+  it('o «Hoje» diz «Sem treino no plano» e a Carol não o repete', async () => {
+    renderHome();
+    expect(await screen.findByTestId('home-v2-today')).toHaveTextContent('Sem treino no plano');
+    const carol = screen.queryByTestId('home-v2-carol');
+    expect(carol?.textContent || '').not.toMatch(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
+  });
+});
