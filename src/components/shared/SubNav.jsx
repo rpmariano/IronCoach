@@ -36,14 +36,16 @@ const toneStyles = (tone) => ({
 export default function SubNav({ items, activeIndex, onChange, className = '', style, tabs = null, label }) {
   const onKeyDown = tabs ? (e) => {
     const n = items.length;
-    const next = e.key === 'ArrowRight' ? (activeIndex + 1) % n
-      : e.key === 'ArrowLeft' ? (activeIndex - 1 + n) % n
+    // Um activeIndex inválido (p. ex. -1) não rebenta: conta como o primeiro (revisão de c8a211b2).
+    const atual = activeIndex >= 0 && activeIndex < n ? activeIndex : 0;
+    const next = e.key === 'ArrowRight' ? (atual + 1) % n
+      : e.key === 'ArrowLeft' ? (atual - 1 + n) % n
         : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (next < 0) return;
     e.preventDefault();
     const ok = onChange?.(next, items[next]) !== false;
-    const foco = ok ? next : activeIndex;
-    document.getElementById(tabIdOf(tabs.idPrefix, items[foco].key ?? foco))?.focus();
+    const foco = ok ? next : atual;
+    document.getElementById(tabIdOf(tabs.idPrefix, items[foco]?.key ?? foco))?.focus();
   } : undefined;
   const barRef = useRef(null);
   const { indicatorStyle, setItemRef } = useElasticPillIndicator(barRef, activeIndex, {
@@ -107,7 +109,8 @@ export default function SubNav({ items, activeIndex, onChange, className = '', s
               id: tabIdOf(tabs.idPrefix, item.key ?? i),
               'aria-selected': active,
               'aria-controls': panelIdOf(tabs.idPrefix, item.key ?? i),
-              tabIndex: active ? 0 : -1,
+              // Sem separador ativo válido, o primeiro fica no Tab (senão nenhum ficava).
+              tabIndex: active || (i === 0 && !(activeIndex >= 0 && activeIndex < items.length)) ? 0 : -1,
             } : { 'aria-current': active ? 'page' : undefined })}
             /* no-tap-scale: este botão É a caixa que a minhoca mede
                (setItemRef). O scale .98 do toque (ponto 9) encolhia-o

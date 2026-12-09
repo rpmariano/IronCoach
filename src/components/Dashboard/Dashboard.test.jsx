@@ -151,6 +151,32 @@ describe('Dashboard', () => {
     }
   });
 
+  // Revisão de c8a211b2: com um módulo desconhecido, a SubNav recebia -1 e a seta recusada rebentava.
+  it('módulo desconhecido + seta com o guard a recusar: sem erro, e o foco fica num separador', () => {
+    const setActiveTab = useAppStore.getState().setActiveTab;
+    setActiveTab.mockImplementation(() => false);
+    try {
+      render(<Dashboard activeModule="nao-existe" />);
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+      expect(tabs[0]).toHaveAttribute('tabindex', '0');
+      tabs[0].focus();
+      expect(() => fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' })).not.toThrow();
+      expect(tabs).toContain(document.activeElement);
+    } finally {
+      setActiveTab.mockImplementation(() => true);
+    }
+  });
+
+  // Revisão de c8a211b2: aceite a troca, o navGuard (setActiveTab) corria duas vezes.
+  it('uma troca aceite pelo separador pergunta ao navGuard uma vez só', () => {
+    const setActiveTab = useAppStore.getState().setActiveTab;
+    setActiveTab.mockClear();
+    render(<Dashboard activeModule="corrida" />);
+    fireEvent.click(screen.getByRole('tab', { name: /Ginásio/ }));
+    expect(setActiveTab.mock.calls.filter(([k]) => k === 'ginasio')).toHaveLength(1);
+  });
+
   // Revisão de e5b4cea9: um módulo desconhecido deixava as cinco páginas inert.
   it('com um módulo desconhecido, a primeira página fica ativa', () => {
     render(<Dashboard activeModule="nao-existe" />);
