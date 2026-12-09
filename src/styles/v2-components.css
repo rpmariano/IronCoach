@@ -270,11 +270,12 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-res-n { font: 800 72px/.9 var(--v2-font-num); color: var(--v2-ink); }
 .v2-res-n.is-race { color: var(--race); font-size: 44px; }
 /* A prova concluída (Proposta A, 2026-12-08): o tempo, a posição e o escalão na tinta da prova, o
-   ritmo na cor da corrida (o token da faixa da semana), e a diferença ao objetivo com o tom dela.
-   AA: tempo 7,6 / 7,2 / 6,0 (Ardósia / Cinza / Claro); ritmo, texto grande, 7,2 / 6,8 / 4,1. */
+   ritmo na cor da corrida, e a diferença ao objetivo com o tom dela. O ritmo é o --v2-run da app
+   (7.ª crítica, P2): o --v2-week-run, mais saturado, é da faixa e do Calendário, e aqui ficava ao lado
+   do âmbar da prova. AA do --v2-run sobre o painel: 5,2 / 5,7 / 5,7 (Ardósia / Cinza / Claro). */
 .v2-res-n.is-done { color: var(--race); }
 .v2-row3 b.is-race { color: var(--race); }
-.v2-row3 b.is-run { color: var(--v2-week-run); }
+.v2-row3 b.is-run { color: var(--v2-run); }
 .v2-res-vs.is-worse { color: var(--warn); }
 .v2-res-vs.is-better { color: var(--ok); }
 .v2-res-d { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--v2-ink); }

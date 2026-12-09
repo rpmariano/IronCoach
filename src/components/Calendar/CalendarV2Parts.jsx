@@ -14,7 +14,9 @@ import { dayStatus } from '../../utils/raceDayPhase';
    a âmbar; os registos de cada dia como pontos na cor do módulo; o mês em Barlow Condensed. */
 
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
-const TYPE_COLOR = { corrida: 'var(--run)', ginasio: 'var(--gym)', nutricao: 'var(--nutrition)', corpo: 'var(--body)', prova: 'var(--race)' };
+/* A corrida, o ginásio e a prova com os tokens da faixa da semana do Início (7.ª crítica, P2: duas
+   cores por módulo, uma na faixa e outra aqui). Uma cor por módulo nos dois (v2.css, --v2-week-*). */
+const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)', nutricao: 'var(--nutrition)', corpo: 'var(--body)', prova: 'var(--v2-week-race)' };
 
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
@@ -40,8 +42,8 @@ export function CalendarMonthV2({
           // Bug #117: a prova é uma marca só — a corrida que a registou não acende outra.
           const runs = runsWithoutRaceRuns(runsByDay.get(dayStr) || [], races);
           const marks = [
-            runs.length > 0 && { key: 'corrida', color: 'var(--run)', walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
-            (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: 'var(--gym)', label: 'ginásio' },
+            runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
+            (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
             (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: 'var(--nutrition)', label: 'refeições' },
             (bodyByDay.get(dayStr) || []).length > 0 && { key: 'corpo', color: 'var(--body)', label: 'avaliação' },
           ].filter(Boolean);
@@ -73,8 +75,8 @@ export function CalendarMonthV2({
               <span className="v2-cal-dots" aria-hidden="true">
                 {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango, o resto pontos cheios. */}
                 {isRace && (raceHollow
-                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: 'var(--race)' }} />
-                  : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: 'var(--race)' }} />)}
+                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: TYPE_COLOR.prova }} />
+                  : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: TYPE_COLOR.prova }} />)}
                 {marks.map((m) => (
                   <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
                 ))}

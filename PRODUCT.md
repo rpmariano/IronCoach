@@ -45,7 +45,8 @@ PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend
 - Cores com significado, uma cor um sentido:
   - ciano `--coach` `#22d3ee`: a Carol (e o foco de teclado); não serve para mais nada;
   - âmbar `--race` `#fbbf24`: a prova, só a prova;
-  - ouro velho `#b8994a` (`--v2-run`): o módulo corrida na v2 (na v1 a corrida é `--run` `#2ee0ff`);
+  - ouro velho `#c2a252` (`--v2-run`, na Ardósia; `#d4b66a` no Cinza, `#7c6420` no Claro): o módulo corrida na v2 (na v1 a corrida é `--run` `#2ee0ff`);
+  - os tokens da faixa da semana (`--v2-week-run` `#e6c04f`, `--v2-week-gym` `#93b8e8`, `--v2-week-race` = `--race`, na Ardósia; o Cinza e o Claro têm os seus em `v2.css`): as mesmas matizes mais saturadas, só nos pontos da faixa do Início e do Calendário, uma cor por módulo nos dois; não servem para texto nem para outros ecrãs;
   - verde `--ok`, laranja `--warn` (nunca âmbar), vermelho `--danger`;
   - módulos: ginásio `#9ec3d2`, nutrição `#c77dff`, corpo `#ff5fa8`, usados no ícone, no ponto ou no traço, nunca a encher botões (v2).
   Fonte de verdade: `src/styles/tokens/colors.css` e `src/styles/v2.css`.
