@@ -33,6 +33,7 @@ import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay } from '../../utils/carolWelcome';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { haptic } from '../../utils/haptics';
+import { useToast } from '../shared/ToastProvider';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -507,6 +508,23 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     ...conflitos,
   ];
   const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert' };
+  /* O conserto de um toque (7.ª crítica, P1; decisão do Rui): «Tirar a rodagem do dia da prova» tira
+     o item do plano aceite (cancelPlanItem, fica no histórico), sem mandar para o chat. */
+  const { showToast } = useToast();
+  const [consertando, setConsertando] = useState(null);
+  const consertar = async (fix) => {
+    if (consertando) return;
+    setConsertando(fix.itemId);
+    let ok = false;
+    try { ok = await useAppStore.getState().cancelPlanItem(fix.itemId); } catch { ok = false; }
+    setConsertando(null);
+    if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
+  };
+  /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
+     os assuntos fora do dia da prova) ocupa o lugar da linha da Carol, com a ação dele. No dia da
+     prova, o Início é só a prova. */
+  const avisoGrave = diaDaProva ? null
+    : (notices?.alerts || []).find((a) => a && a.severity && a.severity !== 'info' && !avisosDoTopo.some((t) => t.id === a.id)) || null;
   const forecast = useMemo(() => (race ? raceForecast({ race, runs, profile }) : null), [race, runs, profile]);
 
   // A semana do plano (segunda a domingo); o dia de hoje sai dela.
@@ -685,7 +703,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
           <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
           <span className="v2-conflict-m">{a.message}</span>
-          {a.onTalk && <button type="button" className="v2-act is-acc" onClick={a.onTalk}>Falar com a Carol</button>}
+          {(a.fixes || []).map((f) => (
+            <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
+              {consertando === f.itemId ? 'A mudar o plano…' : f.label}
+            </button>
+          ))}
+          {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
         </div>
       ))}
       {race ? (
@@ -753,7 +776,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </div>
       )}
 
-      {carol && (
+      {avisoGrave && (
+        <div className="v2-panel v2-conflict" role="status" data-testid="home-v2-grave-alert" data-alert={avisoGrave.id}>
+          <b className="v2-conflict-t"><i className="v2-dot" style={{ background: avisoGrave.severity === 'critical' ? 'var(--danger)' : 'var(--warn)' }} aria-hidden="true" />{avisoGrave.title}</b>
+          <span className="v2-conflict-m">{avisoGrave.message}</span>
+          {avisoGrave.onTalk && <button type="button" className="v2-act is-acc" onClick={avisoGrave.onTalk}>Falar com a Carol</button>}
+          {avisoGrave.onDismiss && <button type="button" className="v2-act" onClick={avisoGrave.onDismiss}>{avisoGrave.dismissLabel || 'Dispensar'}</button>}
+        </div>
+      )}
+
+      {carol && !avisoGrave && (
         <div className="v2-say v2-say-home" data-testid="home-v2-carol">
           <i aria-hidden="true" />
           <div className="min-w-0">

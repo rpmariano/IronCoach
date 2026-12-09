@@ -139,6 +139,17 @@ function frasesSessoesFalhadas(trocas, semRegisto) {
 }
 
 /** "Corrida do Tejo (13 set)" — o nome e o dia, como a Carol os diria. */
+/** O botão que tira um treino do dia da prova (7.ª crítica, P1; a frase é do Rui): «Tirar a rodagem
+ *  do dia da prova». Uma corrida de ritmo (tempo, fartlek, intervalos, subidas) não é uma rodagem, e o
+ *  ginásio diz-se ginásio. A rodagem longa é rodagem. */
+const QUALIDADE = ['tempo', 'fartlek', 'intervalos', 'subidas'];
+export function dayOfRaceFixLabel(item) {
+  const o = item?.kind === 'ginasio' ? 'o ginásio'
+    : item?.kind === 'corrida' && !QUALIDADE.includes(item.training_type) ? 'a rodagem'
+      : 'o treino';
+  return `Tirar ${o} do dia da prova`;
+}
+
 export function raceLabel(race) {
   return `${race.name || 'a prova'} (${formatDayMonth(dayOf(race.date))})`;
 }
@@ -229,8 +240,11 @@ export function detectPlanDivergence({
   const parts = [];
   // `race` e `rest` (opcionais): a prova e o resto da frase, para o v2 juntar os motivos da mesma
   // prova numa frase só (divergenceTextV2). O `text` é o de sempre.
-  const push = (key, ref, text, race = null, rest = null) => {
-    reasons.push(race ? { key, text, race, rest } : { key, text });
+  // `fix` (opcional): o conserto de um toque, quando o há (7.ª crítica, P1: tirar o treino do dia da
+  // prova sem abrir uma conversa). `{ itemId, label }`.
+  const push = (key, ref, text, race = null, rest = null, fix = null) => {
+    const reason = race ? { key, text, race, rest } : { key, text };
+    reasons.push(fix ? { ...reason, fix } : reason);
     parts.push(`${key}:${ref}`);
   };
 
@@ -297,6 +311,7 @@ export function detectPlanDivergence({
         `${raceLabelAAbrir(race)}: no dia da prova o plano ainda tem ${treinoFalado([item], date)}.`,
         raceLabelAAbrir(race),
         `no dia da prova o plano ainda tem ${treinoFalado([item], date)}`,
+        { itemId: item.id, label: dayOfRaceFixLabel(item) },
       );
     }
 
