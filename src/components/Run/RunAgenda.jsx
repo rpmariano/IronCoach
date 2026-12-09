@@ -265,6 +265,32 @@ export default function RunAgenda({ onClose }) {
   // Dashboard fazem, agora pelo hook partilhado (utils/useCarouselActiveHeight).
   useCarouselActiveHeight(scrollRef, pageRefs, PAGE_KEYS.indexOf(activePage));
 
+  /* Aberto por uma ação da Carol com destino (utils/raceActions.js): o plano dos ritmos no hub, ou os
+     Detalhes para marcar o objetivo. Lê-se uma vez e limpa-se. */
+  const raceHubFocus = useAppStore((s) => s.raceHubFocus);
+  useEffect(() => {
+    if (!raceHubFocus || !editingEventId) return undefined;
+    useAppStore.getState().setRaceHubFocus(null);
+    if (raceHubFocus === 'objetivo' && !detailsLocked) {
+      // Depois da inicialização do rascunho, que põe a página no hub (o efeito de editingEventId).
+      // Sem limpeza: limpar o foco volta a correr este efeito, e isso não pode cancelar a mudança.
+      setTimeout(() => { setActivePage('details'); scrollToRef.current?.(1); }, 0);
+      return undefined;
+    }
+    if (raceHubFocus !== 'plano') return undefined;
+    // O hub monta em Suspense: espera pelo plano.
+    // Também sem limpeza, pela mesma razão; pára sozinho (encontrou, ou 2 s).
+    let tries = 0;
+    const id = setInterval(() => {
+      const el = document.querySelector('[data-testid="race-hub-v2-splits"], [data-testid="race-pacing-card"]');
+      if (el || ++tries > 20) {
+        clearInterval(id);
+        el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      }
+    }, 100);
+    return undefined;
+  }, [raceHubFocus, editingEventId, detailsLocked]);
+
   const activeTab = useAppStore(state => state.activeTab);
   const coachPlanItems = useAppStore(state => state.coachPlanItems);
   const [initialTab] = useState(activeTab);

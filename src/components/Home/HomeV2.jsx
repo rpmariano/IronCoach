@@ -16,6 +16,7 @@ import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
 import { findRaceRun } from '../../utils/run';
+import { runRaceAction } from '../../utils/raceActions';
 import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction, withoutDayLine } from '../../utils/homeV2Focus';
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { useCupListing } from '../../utils/useCup';
@@ -644,7 +645,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // prova» depois. Registada, a ação seria «Abrir a prova», que o herói já faz.
   const raceDayAction = diaDaProva && raceVoice?.action && raceVoice.action.kind !== 'openRace' ? {
     label: raceVoice.action.label,
-    onClick: () => (raceVoice.action.registar ? onRegisterRace(race.id) : onOpenRace(race.id)),
+    // Pelo seu destino (revisão de 6e74f7a2): «Abrir o plano da prova» abria só o hub.
+    onClick: () => (raceVoice.action.registar ? onRegisterRace(race.id) : runRaceAction(raceVoice.action, { onOpenRace })),
   } : null;
 
   /* A Carol do momento do herói (utils/homeV2Focus.js): num dia de prova, nada de treinos nem da

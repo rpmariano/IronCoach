@@ -13,6 +13,7 @@ import { lisbonParts } from '../../utils/carolWelcome';
 import { eventoDaVida } from '../../utils/carolVida';
 import { todaysCheckin } from '../../utils/checkin';
 import { computeAcceptedWindow } from './WeeklyPlanCard';
+import { runRaceAction } from '../../utils/raceActions';
 import {
   limparAvisoDoServidor, tipoDoDia, linhaDoTreinoDeHoje, linhaDoDia, linhaDeAmanha,
   linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera,
@@ -57,17 +58,15 @@ function findScheduledRace(raceEvents, dateISO) {
    o Início e o hub abrem: é o que a frase pede. */
 export function MessageAction({ action, onOpenRace }) {
   if (!action?.raceId) return null;
-  // Sem callback (o cartão montado sozinho), abre o hub pelo store.
-  const open = action.registar
-    ? (id) => useAppStore.getState().openRaceRun(id)
-    : onOpenRace || ((id) => useAppStore.getState().setEditingRaceId(id));
+  // Cada ação pelo seu destino (o registo, o plano, o objetivo, o hub); sem callback, pelo store.
+  const open = () => runRaceAction(action, { onOpenRace });
   // Um bloco a toda a largura: encavalitava-se no "Ler mais" quando era inline.
   return (
     <div className="mt-2">
       <button
         type="button"
         data-testid="carol-card-action"
-        onClick={() => open(action.raceId)}
+        onClick={open}
         className="v2-btn is-race is-sm mt-0"
       >
         {action.label}

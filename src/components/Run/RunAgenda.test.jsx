@@ -779,6 +779,14 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
   const notas = () => screen.getByPlaceholderText('Logística, nutrição planeada...');
   const botaoGuardar = () => screen.getByRole('button', { name: /Guardar prova/i });
 
+  // Revisão de 6e74f7a2: «Marcar o objetivo na prova» (utils/raceActions.js) abre já nos Detalhes.
+  it('aberto com o foco «objetivo», o hub passa aos Detalhes e limpa o foco', async () => {
+    useAppStore.setState({ raceHubFocus: 'objetivo' });
+    renderAgenda();
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toHaveAttribute('aria-selected', 'true'));
+    expect(useAppStore.getState().raceHubFocus).toBeNull();
+  });
+
   it('marcar concluída pelo Hub tranca os detalhes de criação: sem "Detalhes da prova" nem "Guardar prova", fica "Eliminar prova"', async () => {
     // Data passada: aí a ação vive no estado pós-prova do hub, já ativa.
     useAppStore.setState({

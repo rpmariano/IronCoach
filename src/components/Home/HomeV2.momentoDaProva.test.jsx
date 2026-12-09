@@ -77,6 +77,18 @@ describe('Início', () => {
     act(() => setDesignV2(false));
   });
 
+  // Revisão de 6e74f7a2: antes da partida, «Abrir o plano da prova» abria só o hub.
+  it('antes da partida, «Abrir o plano da prova» abre o hub já no plano dos ritmos', async () => {
+    vi.setSystemTime(em('07:00'));
+    useAppStore.setState({ raceEvents: [PROVA], raceHubFocus: null });
+    renderHome();
+    const acao = await screen.findByTestId('home-v2-action');
+    expect(acao).toHaveTextContent('Abrir o plano da prova');
+    act(() => { acao.click(); });
+    expect(useAppStore.getState().setEditingRaceId).toHaveBeenCalledWith('hoje');
+    expect(useAppStore.getState().raceHubFocus).toBe('plano');
+  });
+
   it('lista todas as provas por registar, uma linha cada (a de 7 dez já não some)', async () => {
     useAppStore.setState({ raceEvents: [PROVA, SETE, SEIS] });
     renderHome();

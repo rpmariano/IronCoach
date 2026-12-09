@@ -397,7 +397,8 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const inicio = s ? minutosDe(s.start) : null;
   const falta = inicio != null ? inicio - agoraMin : null;
   const plano = firstKmPaceLabel ? ` O teu plano km a km está no hub da prova: arrancas a ${firstKmPaceLabel}.` : '';
-  const abrirPlano = { label: 'Abrir o plano da prova', raceId };
+  // Cada ação diz o seu destino (utils/raceActions.js): o plano dos ritmos, ou os Detalhes para o objetivo.
+  const abrirPlano = { kind: 'openRacePlan', label: 'Abrir o plano da prova', raceId };
 
   const cabeca = `Hoje é dia de prova${nome}${s ? `, partida ${aHora(s.start)}` : ''}`;
   /* De madrugada, antes de ser hora de acordar para ela (a mesma regra das
@@ -419,7 +420,7 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const pedeObjetivo = !firstKmPaceLabel && (falta == null || falta > 60);
   const objetivo = pedeObjetivo ? ' Marca o objetivo de tempo na prova para teres o plano km a km no hub.' : '';
   const action = firstKmPaceLabel ? abrirPlano
-    : pedeObjetivo ? { label: 'Marcar o objetivo na prova', raceId } : abrir;
+    : pedeObjetivo ? { kind: 'openRaceGoal', label: 'Marcar o objetivo na prova', raceId } : abrir;
 
   if (!s) return { text: `${cabeca}. Pequeno-almoço 2 h 45 antes da partida, água aos goles até 45 min antes.${plano}${objetivo}`, action };
 
