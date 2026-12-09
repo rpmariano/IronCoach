@@ -40,7 +40,7 @@ import { useDesignV2 } from '../../utils/designV2';
 import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
-import { tabPanelProps } from '../../utils/tabPanels';
+import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
 const PERFIL_TABS = 'perfil-tab';
@@ -217,6 +217,7 @@ export default function Perfil() {
   const tabIndex = Math.max(0, tabKeys.indexOf(tab));
   // As páginas escondidas ficam fora do Tab e do leitor de ecrã (utils/tabPanels.js, 6.ª crítica, P2).
   const pagina = (k) => tabPanelProps(PERFIL_TABS, k, tabKeys[tabIndex] === k);
+  useReturnFocusToTab(PERFIL_TABS, tabKeys[tabIndex]);
   const scrollRef = useRef(null);
   const scrollToRef = useRef(() => {});
   // Espelha isDirty numa ref, atualizada de imediato no corpo do render (tal

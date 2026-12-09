@@ -55,7 +55,7 @@ import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
-import { tabPanelProps } from '../../utils/tabPanels';
+import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
 function formatDatePT(isoStr) {
   if (!isoStr) return '';
@@ -264,6 +264,7 @@ export default function RunAgenda({ onClose }) {
   // A altura do carrossel segue a página ativa — o mesmo que o Perfil e o
   // Dashboard fazem, agora pelo hook partilhado (utils/useCarouselActiveHeight).
   useCarouselActiveHeight(scrollRef, pageRefs, PAGE_KEYS.indexOf(activePage));
+  useReturnFocusToTab(PROVA_TABS, activePage);
 
   /* Aberto por uma ação da Carol com destino (utils/raceActions.js): o plano dos ritmos no hub, ou os
      Detalhes para marcar o objetivo. Só para a prova que o pediu; lê-se uma vez e limpa-se. */
