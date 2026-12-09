@@ -91,7 +91,7 @@ export function countPattern(n, noun, { fem = true, nounRe = null } = {}) {
   const k = Number(n);
   if (!Number.isInteger(k) || k <= 0) return null;
   const extenso = !fem && k === 1 ? 'um' : !fem && k === 2 ? 'dois' : spellFem(k);
-  const nome = nounRe || `${escapeRe(noun)}s?(?![\\p{L}])`;
+  const nome = nounRe ? `(?:${nounRe})(?![\\p{L}])` : `${escapeRe(noun)}s?(?![\\p{L}])`;
   return new RegExp(`(^|[^\\d])(${k}|${escapeRe(extenso)})\\s+${nome}`, 'iu');
 }
 
@@ -139,12 +139,25 @@ const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
    âmbito e fica. */
 const AMBITO = new Set([
   'esta', 'este', 'nesta', 'neste', 'essa', 'esse', 'nessa', 'nesse', 'em', 'no', 'na', 'nos', 'nas', 'de', 'do', 'da',
-  'desde', 'até', 'agora', 'hoje', 'e', 'o', 'a', 'os', 'as', 'semana', 'semanas', 'mês', 'meses', 'trimestre',
-  'trimestres', 'ano', 'anos', 'período', 'dia', 'dias', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'out', 'nov', 'dez',
+  'dos', 'das', 'ao', 'aos', 'pelo', 'pela', 'num', 'numa', 'por', 'desde', 'até', 'agora', 'já', 'hoje', 'ontem', 'e',
+  'o', 'a', 'os', 'as', 'semana', 'semanas', 'mês', 'meses', 'trimestre', 'trimestres', 'ano', 'anos', 'período',
+  'períodos', 'dia', 'dias', 'passada', 'passado', 'passadas', 'passados', 'anterior', 'anteriores', 'último',
+  'últimos', 'última', 'últimas', 'fechada', 'fechado', 'fechadas', 'fechados', 'total', 'média', 'º', 'ª',
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro',
+  'dezembro', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez',
 ]);
-const soAmbito = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
-  .filter(Boolean).every((w) => AMBITO.has(w) || /^\d+$/.test(w));
+const palavrasDe = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+// Um verbo conjugado (as formas que os vereditos usam): com ele, o resto já diz alguma coisa.
+const VERBO = /^(?:é|são|está|estás|estão|esteve|foi|foram|há|houve|tens|tem|têm|vais|vai|fica|ficas|ficou|falta|faltam)$|(?:ou|aste|este|iste|eu|iu|ei|ámos|emos)$/;
+/* O que sobra de uma frase sem o trecho do herói não diz nada: só âmbito («Na semana passada»), ou —
+   a rede, para o que a lista não tenha — até duas palavras sem verbo, das quais no máximo uma fora da
+   lista («Em média», «Desde 3 set»). «Bom ritmo» e «Com calma» (duas palavras fora da lista) ficam. */
+function naoDizNada(s) {
+  const w = palavrasDe(s);
+  const fora = w.filter((p) => !AMBITO.has(p) && !/^\d+$/.test(p));
+  if (fora.length === 0) return true;
+  return w.length <= 2 && fora.length <= 1 && !w.some((p) => VERBO.test(p));
+}
 // O conector que abria o troço seguinte ao que saiu («…, e o ritmo subiu» → «O ritmo subiu»).
 const semConector = (s) => s.replace(/^(?:e|mas|com|porém)\s+/i, '');
 
@@ -158,13 +171,17 @@ function semOTrecho(frase, res) {
   corpo = corpo.replace(/\s*\([^()]*\)/g, (p) => (repete(p) ? '' : p));
   if (!repete(corpo)) return `${corpo}${fim}`;
   // 2. Num troço da frase («3 corridas e 24,5 km, acima do habitual»): sai o troço, fica o resto.
-  const partes = troços(corpo);
-  const ficam = partes.filter((p) => !repete(p.t));
-  // 3. Sem nada além do âmbito («Esta semana: 3 corridas e 24,5 km»): a frase sai inteira. Um
+  const partes = troços(corpo).map((p) => ({ ...p, sai: repete(p.t) }));
+  // O conector só sai do troço logo a seguir a um que saiu («3 corridas e 24,5 km, e o ritmo subiu»):
+  // o da própria frase fica («Mas o ritmo caiu, 24,5 km.» → «Mas o ritmo caiu.»).
+  const ficam = partes
+    .map((p, i) => (p.sai ? null : { ...p, t: i > 0 && partes[i - 1].sai ? semConector(p.t.trim()) : p.t }))
+    .filter(Boolean);
+  // 3. Sem nada além do âmbito («Na semana passada: 1 corrida e 5,0 km»): a frase sai inteira. Um
   //    veredito curto («Bom ritmo, 3 treinos.») fica.
-  if (soAmbito(ficam.map((p) => p.t).join(' '))) return '';
+  if (naoDizNada(ficam.map((p) => p.t).join(' '))) return '';
   const texto = ficam.map((p, i) => (i < ficam.length - 1 ? p.t + p.sep : p.t)).join('').trim();
-  return `${maiuscula(semConector(texto))}${fim}`;
+  return `${maiuscula(texto)}${fim}`;
 }
 
 /** A frase da Carol sem repetir o número do herói (5.ª crítica, P2). Sai só o trecho que o repete
