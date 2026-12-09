@@ -299,6 +299,10 @@ export default function RunAgenda({ onClose }) {
       const el = document.querySelector('[data-testid="race-hub-v2-splits"], [data-testid="race-pacing-card"]');
       if (el || ++tries > 20) {
         clearInterval(timers.interval);
+        // Depois da partida o plano está num <details> fechado (RaceHubV2): abre-o antes do scroll
+        // (revisão de e5b4cea9).
+        const fechado = el?.closest?.('details');
+        if (fechado && !fechado.open) fechado.open = true;
         el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
       }
     }, 100);

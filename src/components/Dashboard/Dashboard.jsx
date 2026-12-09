@@ -94,6 +94,8 @@ function DashboardCarousel({ activeModule }) {
 
   const moduleKey = TAB_ALIASES[activeModule] || activeModule;
   const currentIndex = TABS.findIndex(t => t.key === moduleKey);
+  // Um módulo desconhecido (-1) deixava as cinco páginas inert: fica ativa a primeira (revisão de e5b4cea9).
+  const paginaAtiva = currentIndex < 0 ? 0 : currentIndex;
   useReturnFocusToTab(DASH_TABS, moduleKey);
   const scrollRef = useRef(null);
   // scrollTo só existe depois de chamar o hook, mas o setter que lhe passamos
@@ -220,8 +222,13 @@ function DashboardCarousel({ activeModule }) {
         items={TABS}
         activeIndex={currentIndex}
         onChange={(i) => {
+          // O navGuard pode recusar: devolve false, para a SubNav não pôr o foco num separador que
+          // não ficou ativo (revisão de e5b4cea9). Aceite, o resto segue pelo carrossel.
+          const key = TABS[i]?.key;
+          if (key && key !== moduleKey && setActiveTab(key) === false) return false;
           lastScrolledIndexRef.current = i;
           scrollTo(i);
+          return true;
         }}
         className="mb-4"
         tabs={{ idPrefix: DASH_TABS }}
@@ -240,11 +247,11 @@ function DashboardCarousel({ activeModule }) {
         onTouchMove={handleTouchMove}
         className="tab-swipe-carousel"
       >
-        <TabPage index={0} active={currentIndex === 0} ready={ready(0)} pageRef={pageRefSetters[0]}><OverviewDashboard scrollToTab={scrollToTab} /></TabPage>
-        <TabPage index={1} active={currentIndex === 1} ready={ready(1)} pageRef={pageRefSetters[1]}><Run /></TabPage>
-        <TabPage index={2} active={currentIndex === 2} ready={ready(2)} pageRef={pageRefSetters[2]}><Gym /></TabPage>
-        <TabPage index={3} active={currentIndex === 3} ready={ready(3)} pageRef={pageRefSetters[3]}><Nutrition /></TabPage>
-        <TabPage index={4} active={currentIndex === 4} ready={ready(4)} pageRef={pageRefSetters[4]}><Body /></TabPage>
+        <TabPage index={0} active={paginaAtiva === 0} ready={ready(0)} pageRef={pageRefSetters[0]}><OverviewDashboard scrollToTab={scrollToTab} /></TabPage>
+        <TabPage index={1} active={paginaAtiva === 1} ready={ready(1)} pageRef={pageRefSetters[1]}><Run /></TabPage>
+        <TabPage index={2} active={paginaAtiva === 2} ready={ready(2)} pageRef={pageRefSetters[2]}><Gym /></TabPage>
+        <TabPage index={3} active={paginaAtiva === 3} ready={ready(3)} pageRef={pageRefSetters[3]}><Nutrition /></TabPage>
+        <TabPage index={4} active={paginaAtiva === 4} ready={ready(4)} pageRef={pageRefSetters[4]}><Body /></TabPage>
       </div>
 
       {/* Os avisos da Carol: os mesmos de todos os ecrãs (pedido 2026-09-27).

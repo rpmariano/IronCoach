@@ -654,11 +654,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A Carol do momento do herói (utils/homeV2Focus.js): num dia de prova, nada de treinos nem da
      véspera de outra prova; na véspera, só a prova de amanhã. A mais específica primeiro. */
   /* Quando o «Hoje» já diz o que o dia é, a Carol não o repete (6.ª crítica, P2): diz o resto ou
-     cala-se. Fora do dia da prova o «Hoje» está sempre à vista (com plano ou sem ele). */
+     cala-se. Só quando o «Hoje» está à vista: não no dia da prova, nem com outro dia escolhido na
+     faixa (aí o bloco é desse dia, e só a Carol diz o que é hoje; revisão de e5b4cea9). */
   const doMomento = useMemo(() => {
     const base = withRaceVoice(carolMessagesForMoment(messages, momento), raceVoice);
-    return diaDaProva ? base : withoutDayLine(base);
-  }, [messages, momento, raceVoice, diaDaProva]);
+    return diaDaProva || foraDeHoje ? base : withoutDayLine(base);
+  }, [messages, momento, raceVoice, diaDaProva, foraDeHoje]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);

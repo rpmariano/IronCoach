@@ -787,6 +787,22 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     expect(useAppStore.getState().raceHubFocus).toBeNull();
   });
 
+  // Revisão de e5b4cea9: depois da partida, o plano está num <details> fechado; o foco «plano» abre-o.
+  it('com o foco «plano» e o plano num <details> fechado, abre-o antes do scroll', async () => {
+    const details = document.createElement('details');
+    const splits = document.createElement('div');
+    splits.setAttribute('data-testid', 'race-hub-v2-splits');
+    details.appendChild(splits);
+    document.body.prepend(details);
+    try {
+      useAppStore.setState({ raceHubFocus: { raceId: 'race-1', focus: 'plano' } });
+      renderAgenda();
+      await waitFor(() => expect(details.open).toBe(true), { timeout: 1500 });
+    } finally {
+      details.remove();
+    }
+  });
+
   // Revisão de 489e743d: o foco leva a prova; o de outra prova (o hub dela não chegou a abrir) não se aplica.
   it('o foco de outra prova não se aplica a esta, e sai ao fechar o hub', async () => {
     useAppStore.setState({ raceHubFocus: { raceId: 'outra', focus: 'objetivo' } });
