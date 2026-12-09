@@ -133,6 +133,20 @@ describe('Início — os avisos da v1 também na v2', () => {
     expect(screen.queryByRole('button', { name: 'Fazer o check-in' })).toBeNull();
   });
 
+  /* O pedido de check-in do store (requestCheckin: as boas-vindas da manhã, CarolWelcome) continua a
+     abrir a folha no Início v2, agora que o check-in é só o cartão (revisão de 6e74f7a2). */
+  it('o pedido de check-in pelo store abre a folha no cartão do Início, sem mexer no DOM', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ dailyCheckins: [], checkinRequested: false });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2-checkin');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => { useAppStore.getState().requestCheckin(); });
+    // O CheckinCard ouve o pedido, abre a folha e limpa-o.
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(useAppStore.getState().checkinRequested).toBe(false);
+  });
+
   it('o aviso da quota do resumo', async () => {
     useAppStore.setState({ dailySummary: { date: today, recap: 'Ontem correste.' }, dailySummaryNotice: { text: 'Hoje já usei os pedidos todos; amanhã há mais.', day: today } });
     expect(await noInicio(() => screen.queryByTestId('carol-quota-notice')?.textContent || null)).toMatch(/pedidos todos/);

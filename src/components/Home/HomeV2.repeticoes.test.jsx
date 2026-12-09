@@ -12,14 +12,22 @@ import Home from './Home';
    quê, a Carol diz o porquê ou cala-se. */
 
 describe('withoutDayLine', () => {
-  it('tira a frase do dia; fica o resto; só ela, a mensagem sai', () => {
-    const so = { key: 'hoje', text: 'O plano não pede treino hoje.', dayLine: 'O plano não pede treino hoje.' };
-    const comAgua = { key: 'warnings', text: 'O plano não pede treino hoje. Ainda não vi água hoje.', dayLine: 'O plano não pede treino hoje.' };
+  it('escolhe a versão sem a frase do dia; fica o resto; só ela, a mensagem sai', () => {
+    const so = { key: 'hoje', text: 'O plano não pede treino hoje.', withoutDay: { text: '', rest: null } };
+    const comAgua = { key: 'warnings', text: 'O plano não pede treino hoje. Ainda não vi água hoje.', withoutDay: { text: 'Ainda não vi água hoje.', rest: 'Ainda não vi água hoje.' } };
     const outra = { key: 'meal_suggestion', text: 'Ao jantar, arroz.' };
     expect(withoutDayLine([so, comAgua, outra])).toEqual([
-      { ...comAgua, text: 'Ainda não vi água hoje.', dayLine: null, rest: undefined },
+      { ...comAgua, text: 'Ainda não vi água hoje.', withoutDay: null, rest: undefined },
       outra,
     ]);
+  });
+
+  // Revisão de 6e74f7a2: cortar a frase do texto falhava sem sinal se o espaçamento mudasse.
+  it('não depende do texto exato: espaços e pontuação diferentes não deixam a frase ficar', () => {
+    const m = { key: 'warnings', text: 'O plano não pede treino hoje .  Ainda não vi água hoje.', withoutDay: { text: 'Ainda não vi água hoje.', rest: null } };
+    const [r] = withoutDayLine([m]);
+    expect(r.text).toBe('Ainda não vi água hoje.');
+    expect(r.text).not.toMatch(/não pede treino/);
   });
 });
 

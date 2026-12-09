@@ -13,9 +13,10 @@ import { lisbonParts } from '../../utils/carolWelcome';
 import { eventoDaVida } from '../../utils/carolVida';
 import { todaysCheckin } from '../../utils/checkin';
 import { computeAcceptedWindow } from './WeeklyPlanCard';
+import { runRaceAction } from '../../utils/raceActions';
 import {
   limparAvisoDoServidor, tipoDoDia, linhaDoTreinoDeHoje, linhaDoDia, linhaDeAmanha,
-  linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera,
+  linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera, PROVA_SO_NO_PLANO,
 } from './carolCardLines';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { pickRaceOfDay } from '@formulas/mainRace.ts';
@@ -57,17 +58,15 @@ function findScheduledRace(raceEvents, dateISO) {
    o Início e o hub abrem: é o que a frase pede. */
 export function MessageAction({ action, onOpenRace }) {
   if (!action?.raceId) return null;
-  // Sem callback (o cartão montado sozinho), abre o hub pelo store.
-  const open = action.registar
-    ? (id) => useAppStore.getState().openRaceRun(id)
-    : onOpenRace || ((id) => useAppStore.getState().setEditingRaceId(id));
+  // Cada ação pelo seu destino (o registo, o plano, o objetivo, o hub); sem callback, pelo store.
+  const open = () => runRaceAction(action, { onOpenRace });
   // Um bloco a toda a largura: encavalitava-se no "Ler mais" quando era inline.
   return (
     <div className="mt-2">
       <button
         type="button"
         data-testid="carol-card-action"
-        onClick={() => open(action.raceId)}
+        onClick={open}
         className="v2-btn is-race is-sm mt-0"
       >
         {action.label}
@@ -289,6 +288,8 @@ export function useCoachDailyMessages(agora = new Date()) {
       cabeca = linhaDoTreinoDeHoje({ pendentes, feitos, agora: instante, checkin, vida: vidaHoje });
       // Com a dor alta do check-in, a frase do treino É o aviso (ela quer falar antes de ele treinar).
       cabecaDor = !!cabeca && (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
+      // A prova só do plano é o que o dia é, não um treino: o Início v2 deixa-a ao «Hoje».
+      if (cabeca === PROVA_SO_NO_PLANO) soODia = true;
     } else if (!recap && !raceTomorrow) {
       const propostas = (coachPlans || []).filter((p) => p.status === 'proposto').length;
       // Um plano aceite que já acabou: o cartão do plano, logo abaixo, diz «O
@@ -327,13 +328,22 @@ export function useCoachDailyMessages(agora = new Date()) {
 
     if (warning) {
       // Só o dia, sem nada a avisar, não é um aviso: vai com o rótulo "Hoje", em ciano.
-      /* `dayLine`: a frase de o que o dia é («O plano não pede treino hoje.»). O Início v2 já o diz no
-         «Hoje» e tira-a (6.ª crítica, P2, homeV2Focus.withoutDayLine); a v1 lê o `text` inteiro. */
-      if (soODia && !doServidor && !agua) list.push({ key: 'hoje', label: 'Hoje', color: 'var(--coach)', text: warning, dayLine: cabeca });
+      /* `withoutDay`: a mensagem já montada sem a frase de o que o dia é («O plano não pede treino
+         hoje.»). O Início v2 já o diz no «Hoje» e escolhe esta versão (6.ª crítica, P2,
+         homeV2Focus.withoutDayLine), em vez de cortar a frase do texto (revisão de 6e74f7a2: um corte
+         dependia do texto exato). A v1 lê o `text` inteiro. */
+      const semODia = soODia ? {
+        withoutDay: {
+          text: [doServidor, agua].filter(Boolean).join(' '),
+          // O resto sem o aviso de segurança (carolMessagesForMoment separa-o): só a água.
+          rest: agua || null,
+        },
+      } : {};
+      if (soODia && !doServidor && !agua) list.push({ key: 'hoje', label: 'Hoje', color: 'var(--coach)', text: warning, ...semODia });
       /* `safety` e `rest` (2026-11-25): o aviso do servidor e o resto da frase (a prova ou o treino de
          hoje, a água), à parte. A v1 só lê o `text`; o Início v2 (utils/homeV2Focus.js) mostra o
          aviso de segurança sempre, em qualquer momento, e filtra o resto pelo momento. */
-      else list.push({ key: 'warnings', label: 'Aviso de hoje', color: 'var(--warn)', text: warning, action, ...(soODia ? { dayLine: cabeca } : {}), ...((doServidor || cabecaDor) ? {
+      else list.push({ key: 'warnings', label: 'Aviso de hoje', color: 'var(--warn)', text: warning, action, ...semODia, ...((doServidor || cabecaDor) ? {
         // A dor alta do check-in conta como aviso de segurança, como os do servidor.
         safety: [cabecaDor ? cabeca : null, doServidor].filter(Boolean).join(' '),
         rest: [cabecaDor ? null : cabeca, agua].filter(Boolean).join(' ') || null,

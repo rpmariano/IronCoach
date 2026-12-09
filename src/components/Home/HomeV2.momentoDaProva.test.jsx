@@ -77,6 +77,18 @@ describe('Início', () => {
     act(() => setDesignV2(false));
   });
 
+  // Revisão de 6e74f7a2: antes da partida, «Abrir o plano da prova» abria só o hub.
+  it('antes da partida, «Abrir o plano da prova» abre o hub já no plano dos ritmos', async () => {
+    vi.setSystemTime(em('07:00'));
+    useAppStore.setState({ raceEvents: [PROVA], raceHubFocus: null });
+    renderHome();
+    const acao = await screen.findByTestId('home-v2-action');
+    expect(acao).toHaveTextContent('Abrir o plano da prova');
+    act(() => { acao.click(); });
+    expect(useAppStore.getState().setEditingRaceId).toHaveBeenCalledWith('hoje');
+    expect(useAppStore.getState().raceHubFocus).toBe('plano');
+  });
+
   it('lista todas as provas por registar, uma linha cada (a de 7 dez já não some)', async () => {
     useAppStore.setState({ raceEvents: [PROVA, SETE, SEIS] });
     renderHome();
@@ -101,10 +113,12 @@ describe('Início', () => {
     const hoje = await screen.findByTestId('home-v2-today');
     const home = screen.getByTestId('home-v2');
     expect(home.textContent).not.toMatch(/Hoje é dia de prova|o que conta é a prova/);
-    expect(hoje).toHaveTextContent('Prova no plano');
-    expect(hoje).toHaveTextContent('não está nas tuas provas');
-    // O herói confia na agenda: diz que a prova é do plano.
+    // Dito uma vez (revisão de 6e74f7a2): o herói tem o facto, o «Hoje» a explicação, a Carol cala-se.
     expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('hoje, prova no plano');
     expect(screen.getByTestId('home-v2-hero')).toHaveAttribute('aria-label', 'O treino de hoje');
+    expect(hoje).toHaveTextContent('Não está nas tuas provas');
+    expect(hoje).not.toHaveTextContent(/prova no plano/i);
+    expect(home.textContent.match(/prova no plano/gi)).toHaveLength(1);
+    expect(screen.queryByTestId('home-v2-carol')?.textContent || '').not.toMatch(/O plano marca uma prova hoje/);
   });
 });

@@ -223,13 +223,17 @@ export function tipoDoDia({ itens = [], pendentes = [], provaFeita = false, comP
  * `vida`: o acontecimento da vida dele de eventoDaVida (utils/carolVida.js),
  * de hoje até ao fim da recuperação; passa à frente de tudo menos da dor.
  */
+/** A frase de uma prova que só o plano marca (sem prova na agenda): é o que o dia é, e o Início v2
+ *  tira-a da Carol porque o «Hoje» já o explica (revisão de 6e74f7a2). */
+export const PROVA_SO_NO_PLANO = 'O plano marca uma prova hoje, mas ela não está nas tuas provas.';
+
 export function linhaDoTreinoDeHoje({ pendentes = [], feitos = [], agora = new Date(), checkin = null, vida = null }) {
   if (!pendentes.length) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const t = treinoFalado(pendentes, hoje);
   // Só se chega aqui sem prova na agenda (CarolCard): uma prova só do plano não é «dia de prova»
   // (6.ª crítica, P1: o Início dizia-o com a lista de Provas vazia).
-  if (!t) return pendentes.some(isRacePlanItem) ? 'O plano marca uma prova hoje, mas ela não está nas tuas provas.' : null;
+  if (!t) return pendentes.some(isRacePlanItem) ? PROVA_SO_NO_PLANO : null;
   const pick = (pool, s) => pickByDay(pool, hoje, s);
   const dor = (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const sono = Number(checkin?.sleep) || 0;
@@ -397,7 +401,8 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const inicio = s ? minutosDe(s.start) : null;
   const falta = inicio != null ? inicio - agoraMin : null;
   const plano = firstKmPaceLabel ? ` O teu plano km a km está no hub da prova: arrancas a ${firstKmPaceLabel}.` : '';
-  const abrirPlano = { label: 'Abrir o plano da prova', raceId };
+  // Cada ação diz o seu destino (utils/raceActions.js): o plano dos ritmos, ou os Detalhes para o objetivo.
+  const abrirPlano = { kind: 'openRacePlan', label: 'Abrir o plano da prova', raceId };
 
   const cabeca = `Hoje é dia de prova${nome}${s ? `, partida ${aHora(s.start)}` : ''}`;
   /* De madrugada, antes de ser hora de acordar para ela (a mesma regra das
@@ -419,7 +424,7 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const pedeObjetivo = !firstKmPaceLabel && (falta == null || falta > 60);
   const objetivo = pedeObjetivo ? ' Marca o objetivo de tempo na prova para teres o plano km a km no hub.' : '';
   const action = firstKmPaceLabel ? abrirPlano
-    : pedeObjetivo ? { label: 'Marcar o objetivo na prova', raceId } : abrir;
+    : pedeObjetivo ? { kind: 'openRaceGoal', label: 'Marcar o objetivo na prova', raceId } : abrir;
 
   if (!s) return { text: `${cabeca}. Pequeno-almoço 2 h 45 antes da partida, água aos goles até 45 min antes.${plano}${objetivo}`, action };
 

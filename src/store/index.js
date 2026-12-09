@@ -503,6 +503,10 @@ export const useAppStore = create((set, get) => ({
   recordSaved: false,
   setRecordSaved: (v) => set({ recordSaved: !!v }),
   setEditingRaceId: (id) => set({ editingRaceId: id, openCreationMode: id ? 'race' : null, runRegistrationReturn: null }),
+  /* Onde o hub da prova abre (utils/raceActions.js): 'plano' (o plano dos ritmos), 'objetivo' (os
+     Detalhes) ou null. O RunAgenda lê-o ao abrir e limpa-o. */
+  raceHubFocus: null,
+  setRaceHubFocus: (focus) => set({ raceHubFocus: focus || null }),
   /* Abre o registo de corrida em MODO PROVA (specs/prova-concluida.md §3).
      Ponto único das três entradas — hub da prova, cartão do Início e cartão
      da agenda — para o prefill, o separador e o ecrã de topo ficarem sempre
