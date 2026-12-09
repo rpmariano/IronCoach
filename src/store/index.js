@@ -1374,9 +1374,13 @@ export const useAppStore = create((set, get) => ({
 
   // Cancelar não apaga — sai da lista ativa e deixa de contar para
   // objetivos de nutrição, mas fica no histórico do plano.
+  // Pede as linhas mudadas (revisão da 7.ª crítica): um update que a RLS
+  // filtra não dá erro, dá 0 linhas. Sem a linha de volta não mudou nada, e o
+  // ecrã não pode dar o item por cancelado (o aviso do Início sumia só ali).
   cancelPlanItem: async (itemId) => {
-    const { error } = await supabase.from('coach_plan_items').update({ status: 'cancelado' }).eq('id', itemId);
+    const { data, error } = await supabase.from('coach_plan_items').update({ status: 'cancelado' }).eq('id', itemId).select('id');
     if (error) { console.error('Error cancelling plan item:', error); return false; }
+    if (!Array.isArray(data) || data.length === 0) { console.error('Error cancelling plan item: nenhuma linha mudou', itemId); return false; }
     set((state) => ({
       coachPlanItems: state.coachPlanItems.map(i => i.id === itemId ? { ...i, status: 'cancelado' } : i),
     }));
