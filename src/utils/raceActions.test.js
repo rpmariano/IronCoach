@@ -4,6 +4,22 @@ import { runRaceAction } from './raceActions';
 
 /* Revisão de 6e74f7a2: as ações da Carol sobre a prova, cada uma pelo seu destino. */
 
+describe('setRaceHubFocus', () => {
+  // Revisão de d2a09171: só o foco, sem a prova, perdia-se sem sinal.
+  it('recebe { raceId, focus }; a forma antiga dá aviso e fica null', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    useAppStore.getState().setRaceHubFocus({ raceId: 'r', focus: 'plano' });
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: 'r', focus: 'plano' });
+    useAppStore.getState().setRaceHubFocus('plano');
+    expect(useAppStore.getState().raceHubFocus).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockClear();
+    useAppStore.getState().setRaceHubFocus(null);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe('runRaceAction', () => {
   let openRaceRun;
   beforeEach(() => {
