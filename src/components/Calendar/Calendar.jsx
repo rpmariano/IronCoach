@@ -332,6 +332,7 @@ export default function Calendar() {
           onSelect={setSelectedDate}
           racesByDay={racesByDay}
           runsByDay={runsByDay}
+          allRuns={runs}
           gymByDay={gymByDay}
           mealsByDay={mealsByDay}
           bodyByDay={bodyByDay}

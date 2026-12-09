@@ -2,6 +2,8 @@ import { pickRaceOfDay } from '@formulas/mainRace.ts';
 import { parseDurationToSeconds, findRaceRun } from './run';
 import { lisbonParts } from './carolWelcome';
 import { addDaysISO } from '../lib/utils';
+import { liveItems, trainingItems, isRacePlanItem } from './homeModels';
+import { isWalk } from '@formulas/runKinds.ts';
 
 /* A régua do tempo da prova de hoje, sem React nem o biEngine: a fala da Carol (raceDayVoice.js), as
    leituras (biEngine.js) e o cartão da prontidão (RaceReadinessCard.jsx) leem daqui o mesmo «já
@@ -58,6 +60,56 @@ export function raceMoment(race, { runs = [], agora = new Date(), today = null }
   if (d > hoje) return 'futura';
   if (d < hoje) return 'porRegistar';
   return raceDayPhase(race, { agora });
+}
+
+/** A prova está registada: concluída, ou com a corrida que a registou (findRaceRun). É a régua de
+ *  raceMoment ('registada'), a mesma nas Provas, no Início e no Calendário (7.ª crítica, P1). */
+export const raceRegistered = (race, runs = []) => !!race && (race.status === 'concluida' || !!findRaceRun(runs, race));
+
+/** A prova da agenda desse dia, sem as canceladas (a principal, se houver duas). */
+export function raceOfDay(raceEvents, dateISO) {
+  const doDia = (raceEvents || []).filter((r) => r && r.status !== 'cancelada' && day(r) === dateISO);
+  if (doDia.length < 2) return doDia[0] || null;
+  return pickRaceOfDay(doDia, dateISO) || doDia[0];
+}
+
+/** O estado de um dia (7.ª crítica, P1): o mesmo na faixa da semana, no dia escolhido do Início, no
+ *  Calendário e nas Provas. A faixa dizia «prova, feito» com qualquer corrida do dia e as Provas
+ *  «Por registar»; e a faixa mostrava o plano onde o Calendário mostrava os registos.
+ *
+ *  Devolve `{ kind, state, race }`:
+ *  · kind: 'prova', 'corrida', 'ginasio', 'descanso' ou 'livre';
+ *  · state: 'planeado', 'feito', 'provaPorRegistar' ou 'provaRegistada';
+ *  · race: a prova da agenda desse dia, ou null.
+ *
+ *  As regras:
+ *  · Num dia de prova, o estado é o da prova (raceMoment): registada com a corrida ligada (ou
+ *    concluída); por registar depois da meta prevista ou num dia que passou; antes disso, planeada.
+ *    Uma corrida qualquer desse dia não a regista: o losango fica oco, nunca «feito».
+ *  · O que foi feito ganha sobre o planeado (a regra da faixa e do Calendário): um dia com uma
+ *    corrida registada é de corrida, mesmo que o plano dissesse ginásio, e está feito. Uma caminhada
+ *    não conta como corrida (isWalk, como no Calendário).
+ *  · Sem registos, o tipo é o do plano, e está feito quando todos os treinos do plano estão. */
+export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], gym = [], agora = new Date() } = {}) {
+  const race = raceOfDay(raceEvents, iso);
+  if (race) {
+    const m = raceMoment(race, { runs, agora, today });
+    const state = m === 'registada' ? 'provaRegistada' : m === 'porRegistar' ? 'provaPorRegistar' : 'planeado';
+    return { kind: 'prova', state, race };
+  }
+  const vivos = liveItems(items);
+  const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
+  // Uma prova que só o plano marca: não há prova para registar, por isso conta o item do plano.
+  const provaDoPlano = treinos.find((i) => isRacePlanItem(i) || i.isRace);
+  if (provaDoPlano) return { kind: 'prova', state: provaDoPlano.status === 'concluido' ? 'feito' : 'planeado', race: null };
+  const corridas = (runs || []).filter((r) => r?.date === iso && !isWalk(r));
+  if (corridas.length) return { kind: 'corrida', state: 'feito', race: null };
+  if ((gym || []).some((g) => g?.date === iso)) return { kind: 'ginasio', state: 'feito', race: null };
+  const kind = treinos.some((i) => i.kind === 'corrida') ? 'corrida'
+    : treinos.some((i) => i.kind === 'ginasio') ? 'ginasio'
+      : vivos.length ? 'descanso' : 'livre';
+  const feito = treinos.length > 0 && treinos.every((i) => i.status === 'concluido');
+  return { kind, state: feito ? 'feito' : 'planeado', race: null };
 }
 
 /** Já partiu e falta registar: a ação é «Registar a prova», não o plano de ritmos. */

@@ -120,3 +120,32 @@ describe('Calendário v2 — a forma das marcas', () => {
   });
 });
 
+
+/* O losango da prova segue dayStatus (7.ª crítica, P1): sem a corrida ligada à prova, fica oco e o
+   nome do dia diz «por registar», como a faixa do Início e as Provas. */
+describe('Calendário v2 — a prova por registar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+  const SAO = { id: 'rc', name: 'São Silvestre', date: '2026-12-05', distance_km: 10, status: 'agendada', race_type: 'estrada' };
+
+  it('sem corrida ligada: o losango oco e «por registar», mesmo com outra corrida no dia', () => {
+    useAppStore.setState({ raceEvents: [SAO], runs: [{ id: 'r9', user_id: 'user-1', date: '2026-12-05', distance_km: 10, duration_seconds: 2900 }] });
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-05');
+    expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/prova: São Silvestre, por registar/));
+    expect(dia.querySelector('[data-mark="prova"]')).toHaveClass('is-hollow');
+  });
+
+  it('com a corrida ligada (de outro dia): o losango cheio, sem «por registar»', () => {
+    useAppStore.setState({ raceEvents: [SAO], runs: [{ id: 'r9', user_id: 'user-1', date: '2026-12-06', race_id: 'rc', distance_km: 10, duration_seconds: 2900 }] });
+    act(() => setDesignV2(true));
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-05');
+    expect(dia.getAttribute('aria-label')).not.toMatch(/por registar/);
+    expect(dia.querySelector('[data-mark="prova"]')).not.toHaveClass('is-hollow');
+  });
+});

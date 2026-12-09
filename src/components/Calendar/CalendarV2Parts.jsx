@@ -6,6 +6,7 @@ import { isWalk } from '@formulas/runKinds.ts';
 import '../../styles/v2-calendar.css';
 import { CALENDAR_ALL, CALENDAR_RECORD_TYPES, RACE_STATUS_FILTERS } from '../../utils/calendarFilter';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
+import { dayStatus } from '../../utils/raceDayPhase';
 
 /* O Calendário no Design v2 (direção C · Painel, pedido do Rui, 25/11; utils/designV2.js). Só a
    forma: o Calendar.jsx continua a decidir tudo (o mês, o dia escolhido, os registos de cada dia, o
@@ -18,9 +19,10 @@ const TYPE_COLOR = { corrida: 'var(--run)', ginasio: 'var(--gym)', nutricao: 'va
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus,
+  filter, onChooseType, onChooseRaceStatus, allRuns = null,
 }) {
   const today = new Date();
+  const todayStr = format(today, 'yyyy-MM-dd');
   return (
     <section className="v2-cal" data-testid="calendar-v2">
       <div className="v2-cal-head">
@@ -46,10 +48,15 @@ export function CalendarMonthV2({
           const selected = isSameDay(date, selectedDate);
           const isToday = isSameDay(date, today);
           const isRace = races.length > 0;
+          /* O estado da prova é o de dayStatus (utils/raceDayPhase.js), o mesmo da faixa do Início e
+             das Provas (7.ª crítica, P1): sem a corrida ligada à prova, o losango fica oco. Com todas
+             as corridas (allRuns): a que a registou pode ser de outro dia. */
+          const raceState = isRace ? dayStatus(dayStr, { today: todayStr, raceEvents: races, runs: allRuns || runs }).state : null;
+          const raceHollow = raceState === 'provaPorRegistar';
           const label = [
             format(date, "d 'de' MMMM", { locale: pt }),
             isToday ? 'hoje' : null,
-            isRace ? `prova: ${races.map((r) => r.name).filter(Boolean).join(', ') || 'prova'}` : null,
+            isRace ? `prova: ${races.map((r) => r.name).filter(Boolean).join(', ') || 'prova'}${raceHollow ? ', por registar' : ''}` : null,
             ...marks.map((m) => m.label),
           ].filter(Boolean).join(', ');
           return (
@@ -65,7 +72,9 @@ export function CalendarMonthV2({
               <span className="v2-cal-n v2-num">{date.getDate()}</span>
               <span className="v2-cal-dots" aria-hidden="true">
                 {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango, o resto pontos cheios. */}
-                {isRace && <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: 'var(--race)' }} />}
+                {isRace && (raceHollow
+                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: 'var(--race)' }} />
+                  : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: 'var(--race)' }} />)}
                 {marks.map((m) => (
                   <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
                 ))}
