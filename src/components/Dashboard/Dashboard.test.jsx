@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { useAppStore } from '../../store';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Dashboard from './Dashboard';
 import { getSettledIndex, getLastSettledIndex, resetSettledTab } from '../../utils/settledTab';
@@ -132,6 +133,29 @@ describe('Dashboard', () => {
       proto.getBoundingClientRect = rectOrig;
       if (leftDesc) Object.defineProperty(window.Element.prototype, 'scrollLeft', leftDesc);
     }
+  });
+
+  // Revisão de e5b4cea9: com o navGuard a recusar, as setas deixam o foco no separador ativo.
+  it('as setas com o navGuard a recusar não levam o foco a um separador que não ficou ativo', () => {
+    const setActiveTab = useAppStore.getState().setActiveTab;
+    setActiveTab.mockImplementation(() => false);
+    try {
+      render(<Dashboard activeModule="corrida" />);
+      const corrida = screen.getByRole('tab', { name: /Corrida/ });
+      corrida.focus();
+      fireEvent.keyDown(corrida, { key: 'ArrowRight' });
+      expect(setActiveTab).toHaveBeenCalledWith('ginasio');
+      expect(document.activeElement).toBe(corrida);
+    } finally {
+      setActiveTab.mockImplementation(() => true);
+    }
+  });
+
+  // Revisão de e5b4cea9: um módulo desconhecido deixava as cinco páginas inert.
+  it('com um módulo desconhecido, a primeira página fica ativa', () => {
+    render(<Dashboard activeModule="nao-existe" />);
+    const paginas = screen.getAllByRole('tabpanel', { hidden: true });
+    expect(paginas[0]).not.toHaveAttribute('inert');
   });
 
   it('"holistica" (localStorage antigo) abre o Geral em vez de um índice −1', () => {
