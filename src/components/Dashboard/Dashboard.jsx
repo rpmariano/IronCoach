@@ -25,7 +25,7 @@ import OverviewDashboard from './OverviewDashboard';
 import CoachInsightsDock from '../BI/CoachInsightsDock';
 import { useDesignV2 } from '../../utils/designV2';
 import { retryOnce } from '../../lib/retryOnce';
-import { tabPanelProps } from '../../utils/tabPanels';
+import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
 const DASH_TABS = 'evolucao-tab';
 // O v2 só se descarrega a quem o liga: o bundle principal fica o de sempre.
@@ -94,6 +94,7 @@ function DashboardCarousel({ activeModule }) {
 
   const moduleKey = TAB_ALIASES[activeModule] || activeModule;
   const currentIndex = TABS.findIndex(t => t.key === moduleKey);
+  useReturnFocusToTab(DASH_TABS, moduleKey);
   const scrollRef = useRef(null);
   // scrollTo só existe depois de chamar o hook, mas o setter que lhe passamos
   // (handleIndexChange) precisa de lhe chamar quando o navGuard recusa a

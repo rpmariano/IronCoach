@@ -55,7 +55,7 @@ import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
-import { tabPanelProps } from '../../utils/tabPanels';
+import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
 function formatDatePT(isoStr) {
   if (!isoStr) return '';
@@ -264,32 +264,45 @@ export default function RunAgenda({ onClose }) {
   // A altura do carrossel segue a página ativa — o mesmo que o Perfil e o
   // Dashboard fazem, agora pelo hook partilhado (utils/useCarouselActiveHeight).
   useCarouselActiveHeight(scrollRef, pageRefs, PAGE_KEYS.indexOf(activePage));
+  useReturnFocusToTab(PROVA_TABS, activePage);
 
   /* Aberto por uma ação da Carol com destino (utils/raceActions.js): o plano dos ritmos no hub, ou os
-     Detalhes para marcar o objetivo. Lê-se uma vez e limpa-se. */
+     Detalhes para marcar o objetivo. Só para a prova que o pediu; lê-se uma vez e limpa-se. */
   const raceHubFocus = useAppStore((s) => s.raceHubFocus);
+  // Os temporizadores do foco não são limpos quando o foco se limpa (isso voltava a correr o efeito
+  // e cancelava a mudança), mas são ao desmontar (revisão de 489e743d).
+  const focusTimersRef = useRef({ timeout: null, interval: null });
+  useEffect(() => () => {
+    clearTimeout(focusTimersRef.current.timeout);
+    clearInterval(focusTimersRef.current.interval);
+    // Sair do hub não deixa um foco por aplicar para a próxima prova.
+    if (useAppStore.getState().raceHubFocus) useAppStore.getState().setRaceHubFocus(null);
+  }, []);
   useEffect(() => {
-    if (!raceHubFocus || !editingEventId) return undefined;
+    if (!raceHubFocus || !editingEventId || raceHubFocus.raceId !== editingEventId) return;
     useAppStore.getState().setRaceHubFocus(null);
-    if (raceHubFocus === 'objetivo' && !detailsLocked) {
+    const timers = focusTimersRef.current;
+    if (raceHubFocus.focus === 'objetivo') {
+      // Pela prova gravada, não pelo rascunho (no 1.º render ainda vazio): uma prova concluída tem
+      // os Detalhes fechados e fica no hub.
+      const ev = (raceEvents || []).find((r) => r.id === editingEventId);
+      if (ev?.status === 'concluida') return;
       // Depois da inicialização do rascunho, que põe a página no hub (o efeito de editingEventId).
-      // Sem limpeza: limpar o foco volta a correr este efeito, e isso não pode cancelar a mudança.
-      setTimeout(() => { setActivePage('details'); scrollToRef.current?.(1); }, 0);
-      return undefined;
+      timers.timeout = setTimeout(() => { setActivePage('details'); scrollToRef.current?.(1); }, 0);
+      return;
     }
-    if (raceHubFocus !== 'plano') return undefined;
-    // O hub monta em Suspense: espera pelo plano.
-    // Também sem limpeza, pela mesma razão; pára sozinho (encontrou, ou 2 s).
+    if (raceHubFocus.focus !== 'plano') return;
+    // O hub monta em Suspense: espera pelo plano; pára sozinho (encontrou, ou 2 s).
     let tries = 0;
-    const id = setInterval(() => {
+    clearInterval(timers.interval);
+    timers.interval = setInterval(() => {
       const el = document.querySelector('[data-testid="race-hub-v2-splits"], [data-testid="race-pacing-card"]');
       if (el || ++tries > 20) {
-        clearInterval(id);
+        clearInterval(timers.interval);
         el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
       }
     }, 100);
-    return undefined;
-  }, [raceHubFocus, editingEventId, detailsLocked]);
+  }, [raceHubFocus, editingEventId, raceEvents]);
 
   const activeTab = useAppStore(state => state.activeTab);
   const coachPlanItems = useAppStore(state => state.coachPlanItems);

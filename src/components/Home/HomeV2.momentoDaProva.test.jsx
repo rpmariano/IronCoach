@@ -86,7 +86,7 @@ describe('Início', () => {
     expect(acao).toHaveTextContent('Abrir o plano da prova');
     act(() => { acao.click(); });
     expect(useAppStore.getState().setEditingRaceId).toHaveBeenCalledWith('hoje');
-    expect(useAppStore.getState().raceHubFocus).toBe('plano');
+    expect(useAppStore.getState().raceHubFocus).toEqual({ raceId: 'hoje', focus: 'plano' });
   });
 
   it('lista todas as provas por registar, uma linha cada (a de 7 dez já não some)', async () => {

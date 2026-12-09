@@ -125,6 +125,8 @@ export const FRASES = {
   naoRegistadoCansado: 'Não vi o treino de hoje registado, e pelo que me contaste faz sentido.',
   restoNaoRegistadoCansado: 'O resto do treino de hoje não apareceu, e pelo que me contaste faz sentido.',
   treinoComDor: (t) => `Hoje tens ${t} no plano, mas com a dor de que me falaste quero falar contigo antes de treinares.`,
+  // A prova que só o plano marca, com a dor alta: a dor vem primeiro (revisão de 489e743d).
+  provaNoPlanoComDor: 'O plano marca uma prova hoje, mas com a dor de que me falaste quero falar contigo antes de correres.',
   /* O que ela sabe da vida dele (utils/carolVida.js, revisão de 2026-09-26):
      uma cirurgia, uma lesão, uma doença. As boas-vindas e o check-in já
      partem daí, e a memória lê-se desde a abertura da app; o cartão, logo
@@ -231,11 +233,17 @@ export function linhaDoTreinoDeHoje({ pendentes = [], feitos = [], agora = new D
   if (!pendentes.length) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const t = treinoFalado(pendentes, hoje);
+  // A dor alta do check-in vem sempre primeiro, também com a prova só no plano (revisão de
+  // 489e743d: a frase da prova passava por aviso de segurança e a dor perdia-se).
+  const dor = (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   // Só se chega aqui sem prova na agenda (CarolCard): uma prova só do plano não é «dia de prova»
   // (6.ª crítica, P1: o Início dizia-o com a lista de Provas vazia).
-  if (!t) return pendentes.some(isRacePlanItem) ? PROVA_SO_NO_PLANO : null;
+  if (!t) {
+    if (!pendentes.some(isRacePlanItem)) return null;
+    if (dor) return hour >= 19 ? FRASES.naoRegistadoComDor : FRASES.provaNoPlanoComDor;
+    return PROVA_SO_NO_PLANO;
+  }
   const pick = (pool, s) => pickByDay(pool, hoje, s);
-  const dor = (Number(checkin?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const sono = Number(checkin?.sleep) || 0;
   const energia = Number(checkin?.energy) || 0;
   const emBaixo = (sono > 0 && sono <= 2) || (energia > 0 && energia <= 2) || (Number(checkin?.stress) || 0) >= 4;
