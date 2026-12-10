@@ -17,7 +17,8 @@ export function diasEntre(a, b) {
 export function upcomingRaces({ raceEvents = [], today, isRegistered = () => false, cupFixed = null, limit = 5 }) {
   return (raceEvents || [])
     .filter((e) => {
-      if (!e?.date) return false;
+      // Uma cancelada não se corre nem se regista (aviso do hook de 51a2495d; a regra do Início v2).
+      if (!e?.date || e.status === 'cancelada') return false;
       if (e.date >= today) return e.status !== 'concluida' && !(e.date > today && cupFixed?.(e));
       return diasEntre(today, e.date) <= DIAS_A_ESPERAR_PELO_REGISTO && !isRegistered(e.id);
     })

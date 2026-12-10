@@ -22,3 +22,16 @@ describe('upcomingRaces', () => {
     expect(upcomingRaces({ today: T, raceEvents: races, cupFixed: () => true }).map((e) => e.id)).toEqual(['j1']);
   });
 });
+
+// Aviso do hook de 51a2495d: uma cancelada, passada há poucos dias ou futura, sai (o RaceCard da v1).
+describe('upcomingRaces sem as canceladas', () => {
+  it('a cancelada passada e a futura saem; as agendadas ficam', () => {
+    const raceEvents = [
+      { id: 'canc-passada', date: '2026-12-08', status: 'cancelada' },
+      { id: 'canc-futura', date: '2026-12-20', status: 'cancelada' },
+      { id: 'passada', date: '2026-12-08', status: 'agendada' },
+      { id: 'futura', date: '2026-12-20', status: 'agendada' },
+    ];
+    expect(upcomingRaces({ raceEvents, today: '2026-12-10' }).map((e) => e.id)).toEqual(['passada', 'futura']);
+  });
+});
