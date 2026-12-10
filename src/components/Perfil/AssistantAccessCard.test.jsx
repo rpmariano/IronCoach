@@ -136,7 +136,9 @@ describe('AssistantAccessCard — robustez e painel do token', () => {
     const painel = await screen.findByRole('region', { name: /só aparece agora/ });
     expect(painel).toHaveTextContent('ih_SEGREDO');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByTestId('perfil-assistente-token')).toHaveFocus();
+    // O foco vai num efeito depois do render: no CI, o findBy pode resolver antes dele (o deploy de
+    // 452ab77d parou aqui, com o foco ainda no body).
+    await waitFor(() => expect(screen.getByTestId('perfil-assistente-token')).toHaveFocus());
   });
 
   it('revogar o token que está no painel fecha o painel', async () => {
