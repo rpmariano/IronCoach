@@ -628,6 +628,23 @@ describe('CarolCard — o cartão da Carol no Início', () => {
       expect(onOpenRace).not.toHaveBeenCalled();
     });
 
+    // Aviso do hook de bd2324b7: com a corrida ligada, a prova de hoje está registada (raceRegistered),
+    // mesmo ainda «agendada»: o cartão não a trata como por registar, como com uma concluída.
+    it('dia da prova às 19:00, prova ainda «agendada» mas com a corrida ligada: não é por registar', () => {
+      relogio('19:00');
+      useAppStore.setState({
+        profile: { id: 'u1', weight_kg: 70 },
+        raceEvents: [race(HOJE, { start_time: '15:00', target_time_seconds: 2880 })],
+        runs: [{ id: 'run1', date: HOJE, race_id: 'r1', distance_km: 10, duration_seconds: 2900 }],
+      });
+      render(<CarolCard />);
+      const texto = textoDoCartao();
+      expect(FRASES.provaPorRegistar.some((f) => texto.includes(f))).toBe(false);
+      // Nem «Quero saber como correu a prova»: essa é para a corrida de hoje que ainda não está ligada.
+      expect(texto).not.toMatch(/Quero saber como correu a prova/);
+      expect(screen.queryByRole('button', { name: /Registar a prova/ })).toBeNull();
+    });
+
     it('uma prova já concluída não tem véspera nem manhã', () => {
       useAppStore.setState({ raceEvents: [race(AMANHA, { status: 'concluida', start_time: '09:00' })] });
       render(<CarolCard />);

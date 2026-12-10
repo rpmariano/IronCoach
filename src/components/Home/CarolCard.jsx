@@ -8,7 +8,10 @@ import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { getRacePrediction } from '../../utils/biEngine';
 import { formatPace, parseDurationToSeconds } from '../../utils/run';
-import { raceRegistered } from '../../utils/raceDayPhase';
+/* A prova por correr marcada para esta data (a principal, com duas), sem as canceladas e sem as
+   registadas: a de utils/raceDayPhase.js (era uma cópia; aviso do hook de bd2324b7). Uma prova já
+   registada não tem véspera nem manhã: o que ela tem é balanço, e disso trata o coachProactive. */
+import { findScheduledRace } from '../../utils/raceDayPhase';
 import { isRacePlanItem } from '../../utils/homeModels';
 import { lisbonParts } from '../../utils/carolWelcome';
 import { eventoDaVida } from '../../utils/carolVida';
@@ -20,7 +23,6 @@ import {
   linhaDaAgua, linhaDaProvaDeHoje, linhaDaVespera, PROVA_SO_NO_PLANO,
 } from './carolCardLines';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
-import { pickRaceOfDay } from '@formulas/mainRace.ts';
 import { useCupForHome } from '../../utils/useCup';
 import { cupEntryNotices, cupWeekLine } from '../../utils/cupWeek';
 import { CupPrevisao } from '../Run/CupBits';
@@ -41,18 +43,6 @@ import { runsOnly, runMatchesPlanItem } from '@formulas/runKinds.ts';
 
 const clean = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 
-/** A prova por correr marcada para esta data, ou null. Uma prova já
- *  concluída não tem véspera nem manhã — o que ela tem é balanço, e disso
- *  trata o coachProactive. */
-function findScheduledRace(raceEvents, dateISO, runs = []) {
-  // Com duas provas no mesmo dia, a principal — a mesma regra do servidor e
-  // do coachProactive (Fase 0 do Troféu, 2026-09-26). Registada é concluída ou
-  // com a corrida ligada (raceRegistered; revisão pré-deploy de 8b78ed08).
-  return pickRaceOfDay(
-    (raceEvents || []).filter((r) => r && typeof r.date === 'string' && r.status !== 'cancelada' && !raceRegistered(r, runs)),
-    dateISO,
-  );
-}
 
 /* O botão de uma secção do cartão — hoje só o do dia da prova, para o hub
    onde vive o plano km a km. Âmbar porque é da prova. Depois da partida
@@ -175,7 +165,10 @@ export function useCoachDailyMessages(agora = new Date()) {
      A régua é a mesma que a Carol usa no chat e no coach-daily-summary
      (@formulas/raceEve.ts), para o cartão e a conversa nunca darem horas
      diferentes. */
-  const raceToday = useMemo(() => findScheduledRace(raceEvents, today), [raceEvents, today]);
+  /* Com as corridas (aviso do hook de bd2324b7): uma prova de hoje com a corrida ligada, mesmo ainda
+     «agendada», está registada, como uma concluída, e o cartão deixa de a tratar como por fazer. A
+     corrida de hoje que não está ligada continua a contar como «talvez a prova» (kmHoje). */
+  const raceToday = useMemo(() => findScheduledRace(raceEvents, today, runs), [raceEvents, today, runs]);
   const raceTomorrow = useMemo(() => findScheduledRace(raceEvents, tomorrow, runs), [raceEvents, tomorrow, runs]);
 
   const eveToday = useMemo(() => buildEve(raceToday, profile), [raceToday, profile]);

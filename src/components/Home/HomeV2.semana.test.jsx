@@ -389,6 +389,23 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     expect(screen.getByTestId('home-v2-mark-race')).toBeInTheDocument();
   });
 
+  // Aviso do hook de bd2324b7: com uma cancelada e outra prova no mesmo dia, o «Hoje» diz o nome da
+  // que conta (raceOfDay), nunca o da cancelada (raceForDate apanhava a primeira).
+  it('uma cancelada e a prova de hoje no mesmo dia: o «Hoje» tem o nome da que conta', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 20, 0));
+    useAppStore.setState({
+      raceEvents: [
+        { id: 'canc', name: 'Corrida Cancelada', date: '2026-12-07', distance_km: 10, status: 'cancelada' },
+        { id: 'hoje', name: 'Corrida de Natal', date: '2026-12-07', start_time: '10:00', distance_km: 10, status: 'agendada' },
+        { id: 'amanha', name: 'Milha de Lisboa', date: '2026-12-08', distance_km: 1.6, status: 'agendada' },
+      ],
+      coachPlanItems: PLANO.coachPlanItems.map((i) => (i.id === 'i3' ? { ...i, training_type: 'prova', target_distance_km: 10 } : i)),
+    });
+    await renderHome();
+    expect(screen.getByTestId('home-v2-today')).toHaveTextContent('Prova: Corrida de Natal');
+    expect(screen.getByTestId('home-v2')).not.toHaveTextContent('Corrida Cancelada');
+  });
+
   // Revisão pré-deploy de 8b78ed08: o check-in sobe só em hoje; com outro dia escolhido na faixa, fica
   // no fundo (o lugar de sempre), depois do dia escolhido.
   it('sem ação no dia, o check-in sobe; escolhido outro dia, volta ao fundo', async () => {
