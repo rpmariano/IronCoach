@@ -8,6 +8,7 @@ import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { getRacePrediction } from '../../utils/biEngine';
 import { formatPace, parseDurationToSeconds } from '../../utils/run';
+import { raceRegistered } from '../../utils/raceDayPhase';
 import { isRacePlanItem } from '../../utils/homeModels';
 import { lisbonParts } from '../../utils/carolWelcome';
 import { eventoDaVida } from '../../utils/carolVida';
@@ -43,11 +44,12 @@ const clean = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 /** A prova por correr marcada para esta data, ou null. Uma prova já
  *  concluída não tem véspera nem manhã — o que ela tem é balanço, e disso
  *  trata o coachProactive. */
-function findScheduledRace(raceEvents, dateISO) {
+function findScheduledRace(raceEvents, dateISO, runs = []) {
   // Com duas provas no mesmo dia, a principal — a mesma regra do servidor e
-  // do coachProactive (Fase 0 do Troféu, 2026-09-26).
+  // do coachProactive (Fase 0 do Troféu, 2026-09-26). Registada é concluída ou
+  // com a corrida ligada (raceRegistered; revisão pré-deploy de 8b78ed08).
   return pickRaceOfDay(
-    (raceEvents || []).filter((r) => r && r.status !== 'concluida' && typeof r.date === 'string'),
+    (raceEvents || []).filter((r) => r && typeof r.date === 'string' && r.status !== 'cancelada' && !raceRegistered(r, runs)),
     dateISO,
   );
 }
@@ -174,7 +176,7 @@ export function useCoachDailyMessages(agora = new Date()) {
      (@formulas/raceEve.ts), para o cartão e a conversa nunca darem horas
      diferentes. */
   const raceToday = useMemo(() => findScheduledRace(raceEvents, today), [raceEvents, today]);
-  const raceTomorrow = useMemo(() => findScheduledRace(raceEvents, tomorrow), [raceEvents, tomorrow]);
+  const raceTomorrow = useMemo(() => findScheduledRace(raceEvents, tomorrow, runs), [raceEvents, tomorrow, runs]);
 
   const eveToday = useMemo(() => buildEve(raceToday, profile), [raceToday, profile]);
   const eveTomorrow = useMemo(() => buildEve(raceTomorrow, profile), [raceTomorrow, profile]);

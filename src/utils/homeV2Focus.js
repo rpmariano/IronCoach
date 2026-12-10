@@ -12,12 +12,16 @@
 
 import { diasEntre, DIAS_A_ESPERAR_PELO_REGISTO } from './upcomingRaces';
 import { pickRaceOfDay, focusRace } from '@formulas/mainRace.ts';
+import { raceRegistered } from './raceDayPhase';
 
 const day = (e) => String(e?.date || '').slice(0, 10);
 
-/** A prova do herói: hoje → amanhã → a próxima (a A na janela de afinação, se houver). */
-export function heroRaceOf({ raceEvents = [], today, isRegistered = () => false, cupFixed = null }) {
-  const abertas = (raceEvents || []).filter((e) => e?.date && e.status !== 'concluida' && !isRegistered(e.id));
+/** A prova do herói: hoje → amanhã → a próxima (a A na janela de afinação, se houver). Uma prova
+ *  registada (concluída ou com a corrida ligada, raceRegistered) já não é o herói: a mesma regra do
+ *  estado do dia, das Provas e do Calendário (revisão pré-deploy de 8b78ed08). Uma cancelada também
+ *  não, como em raceOfDay. */
+export function heroRaceOf({ raceEvents = [], today, runs = [], isRegistered = () => false, cupFixed = null }) {
+  const abertas = (raceEvents || []).filter((e) => e?.date && e.status !== 'cancelada' && !raceRegistered(e, runs) && !isRegistered(e.id));
   /* Duas provas no mesmo dia: a principal, pela mesma regra que a Carol usa (pickRaceOfDay, a do
      servidor e do cartão dela) — senão o herói e a frase dela falavam de provas diferentes. */
   const deHoje = pickRaceOfDay(abertas, today);

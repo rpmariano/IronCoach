@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { dayStatus, raceRegistered } from './raceDayPhase';
+import { dayStatus, raceRegistered, findScheduledRace } from './raceDayPhase';
+import { heroRaceOf } from './homeV2Focus';
 
 /* O estado de um dia (7.ª crítica, P1): o mesmo na faixa do Início, no dia escolhido, no Calendário
    e nas Provas. Hoje é segunda, 7 de dezembro de 2026, às 20:00 de Lisboa. */
@@ -52,5 +53,25 @@ describe('dayStatus', () => {
     const items = [{ id: 'c', kind: 'corrida', status: 'concluido' }, { id: 'g', kind: 'ginasio', status: 'concluido' }];
     expect(st('2026-12-03', { items })).toMatchObject({ kind: 'corrida', state: 'feito' });
     expect(st('2026-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] }).state).toBe('planeado');
+  });
+});
+
+// Revisão pré-deploy de 8b78ed08: com a corrida ligada, a prova conta como feita também no herói e na
+// prova por correr (findScheduledRace), como no estado do dia.
+describe('a prova com a corrida ligada conta como feita em todo o lado', () => {
+  const PROVA = { id: 'rc', name: 'Corrida do Tejo', date: '2026-12-13', distance_km: 10, status: 'agendada' };
+  const LIGADA = [{ id: 'r9', date: '2026-12-13', race_id: 'rc', distance_km: 10, duration_seconds: 2900 }];
+  it('findScheduledRace: sem corridas encontra-a; com a ligada, não', () => {
+    expect(findScheduledRace([PROVA], '2026-12-13')?.id).toBe('rc');
+    expect(findScheduledRace([PROVA], '2026-12-13', LIGADA)).toBeNull();
+  });
+  it('uma cancelada não é a prova por correr nem o herói', () => {
+    const CANC = { ...PROVA, status: 'cancelada' };
+    expect(findScheduledRace([CANC], '2026-12-13')).toBeNull();
+    expect(heroRaceOf({ raceEvents: [CANC], today: '2026-12-13' })).toBeNull();
+  });
+  it('heroRaceOf: com a ligada, já não é o herói', () => {
+    expect(heroRaceOf({ raceEvents: [PROVA], today: '2026-12-13' })?.id).toBe('rc');
+    expect(heroRaceOf({ raceEvents: [PROVA], today: '2026-12-13', runs: LIGADA })).toBeNull();
   });
 });

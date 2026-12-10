@@ -354,4 +354,50 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     fireEvent.click(within(hoje).getByRole('button', { name: 'Registar a prova: Corrida de Natal' }));
     expect(openRaceRun).toHaveBeenCalledWith('hoje');
   });
+
+  // Revisão pré-deploy de 8b78ed08: com treino ainda no dia, o «Registar» também está no «Hoje» (a
+  // linha «Falta registar» dela sai a contar com ele; sem ele a prova sumia do Início).
+  it('a prova de hoje já passou, há outra amanhã e o dia ainda tem treino: o «Registar» continua no «Hoje»', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 20, 0));
+    const openRaceRun = vi.fn();
+    useAppStore.setState({
+      openRaceRun,
+      raceEvents: [
+        { id: 'hoje', name: 'Corrida de Natal', date: '2026-12-07', start_time: '10:00', distance_km: 10, status: 'agendada' },
+        { id: 'amanha', name: 'Milha de Lisboa', date: '2026-12-08', distance_km: 1.6, status: 'agendada' },
+      ],
+    });
+    await renderHome();
+    const prova = screen.getByTestId('home-v2-today-race');
+    expect(prova).toHaveTextContent('Prova: Corrida de Natal');
+    expect(prova).toHaveTextContent('A prova de hoje já passou. Falta registá-la.');
+    expect(screen.queryAllByTestId('home-v2-pending-race').map((el) => el.textContent).join(' ')).not.toMatch(/Corrida de Natal/);
+    fireEvent.click(within(prova).getByRole('button', { name: 'Registar a prova: Corrida de Natal' }));
+    expect(openRaceRun).toHaveBeenCalledWith('hoje');
+  });
+
+  // Revisão pré-deploy de 8b78ed08: uma prova cancelada não é «a prova da agenda». Com a do plano, o
+  // «Hoje» tem o caminho para a marcar (dizia «Marca-a nas Provas» sem botão).
+  it('prova cancelada hoje e prova no plano: «Marcar nas Provas» está lá', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 0));
+    useAppStore.setState({
+      raceEvents: [{ id: 'canc', name: 'Corrida Cancelada', date: '2026-12-07', distance_km: 10, status: 'cancelada' }],
+      coachPlanItems: PLANO.coachPlanItems.map((i) => (i.id === 'i3' ? { ...i, training_type: 'prova', target_distance_km: 10 } : i)),
+    });
+    await renderHome();
+    expect(screen.getByTestId('home-v2-today')).toHaveTextContent('Marca-a nas Provas');
+    expect(screen.getByTestId('home-v2-mark-race')).toBeInTheDocument();
+  });
+
+  // Revisão pré-deploy de 8b78ed08: o check-in sobe só em hoje; com outro dia escolhido na faixa, fica
+  // no fundo (o lugar de sempre), depois do dia escolhido.
+  it('sem ação no dia, o check-in sobe; escolhido outro dia, volta ao fundo', async () => {
+    vi.setSystemTime(new Date(2026, 11, 8, 9, 0));
+    await renderHome();
+    const depoisDoDia = () => !!(screen.getByTestId('home-v2-day-title').compareDocumentPosition(screen.getByTestId('home-v2-checkin')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(depoisDoDia()).toBe(false);
+    fireEvent.click(dias()[0]);
+    expect(screen.getAllByTestId('home-v2-checkin')).toHaveLength(1);
+    expect(depoisDoDia()).toBe(true);
+  });
 });

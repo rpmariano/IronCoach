@@ -129,7 +129,7 @@ export function useRaceDayVoice(race = undefined) {
      (4.ª crítica, P2). */
   const lista = !v2 || race !== undefined ? null : withoutRaceDoneToday(raceEvents, runs);
   const deHoje = lista ? findScheduledRace(lista, hojeAgora) : null;
-  const deAmanha = lista ? findScheduledRace(lista, amanhaAgora) : null;
+  const deAmanha = lista ? findScheduledRace(lista, amanhaAgora, runs) : null;
   const candidata = !v2 ? null : race !== undefined ? race : (deHoje || deAmanha);
   const ativa = !!candidata && (day(candidata) === hojeAgora || day(candidata) === amanhaAgora);
   const agora = useMinuteClock(ativa);
