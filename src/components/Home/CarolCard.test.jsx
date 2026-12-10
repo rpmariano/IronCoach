@@ -642,6 +642,8 @@ describe('CarolCard — o cartão da Carol no Início', () => {
       expect(FRASES.provaPorRegistar.some((f) => texto.includes(f))).toBe(false);
       // Nem «Quero saber como correu a prova»: essa é para a corrida de hoje que ainda não está ligada.
       expect(texto).not.toMatch(/Quero saber como correu a prova/);
+      // Em vez disso, a frase da prova feita (o balanço), como com uma concluída (aviso do hook de d1969a62).
+      expect(texto).toMatch(/Vi os 10 km da prova de hoje\. Quero fazer o balanço contigo\./);
       expect(screen.queryByRole('button', { name: /Registar a prova/ })).toBeNull();
     });
 
