@@ -527,11 +527,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      o item do plano aceite (cancelPlanItem, fica no histórico), sem mandar para o chat. */
   const { showToast } = useToast();
   const [consertando, setConsertando] = useState(null);
+  // Se o Início sair enquanto o plano grava, a resposta não mexe no estado nem mostra o toast
+  // (aviso do hook do push de 8b78ed08).
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const consertar = async (fix) => {
     if (consertando) return;
     setConsertando(fix.itemId);
     let ok = false;
     try { ok = await useAppStore.getState().cancelPlanItem(fix.itemId); } catch { ok = false; }
+    if (!montado.current) return;
     setConsertando(null);
     if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
   };
@@ -582,7 +587,19 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   };
   // O estado de cada dia (utils/raceDayPhase.js, dayStatus): o mesmo da faixa, do dia escolhido, do
   // Calendário e das Provas.
-  const statusOf = (iso, items) => dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
+  // Um Map por dia (aviso do hook do push de 8b78ed08): a faixa pede 21 dias por render, mais o de hoje
+  // e o escolhido, e cada um percorria as corridas e as provas. A chave leva os itens do plano (o id e o
+  // estado), que podem mudar sem mudar as dependências.
+  const estadosDosDias = useMemo(() => new Map(), [today, raceEvents, runs, gymSessions, agoraMin]);
+  const statusOf = (iso, items) => {
+    const chave = `${iso}|${(items || []).map((i) => `${i?.id}:${i?.status}`).join(',')}`;
+    let estado = estadosDosDias.get(chave);
+    if (!estado) {
+      estado = dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
+      estadosDosDias.set(chave, estado);
+    }
+    return estado;
+  };
   const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
   const foraDeHoje = diaEscolhido !== today;
   const itensEscolhido = useMemo(() => {

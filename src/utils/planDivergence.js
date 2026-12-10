@@ -149,6 +149,12 @@ export function dayOfRaceFixLabel(item) {
   return `Tirar ${o} do dia da prova`;
 }
 
+/** Todos os motivos se consertam com um toque (o `fixesAll` do aviso do plano). Sem motivos, nada se
+ *  conserta: o every de uma lista vazia dava true (aviso do hook do push de 8b78ed08). */
+export function allReasonsFixable(reasons) {
+  return Array.isArray(reasons) && reasons.length > 0 && reasons.every((r) => r?.fix);
+}
+
 /** "Corrida do Tejo (13 set)" — o nome e o dia, como a Carol os diria. */
 export function raceLabel(race) {
   return `${race.name || 'a prova'} (${formatDayMonth(dayOf(race.date))})`;

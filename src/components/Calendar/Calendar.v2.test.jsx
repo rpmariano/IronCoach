@@ -165,7 +165,7 @@ describe('Calendário v2 — a prova por registar', () => {
     act(() => setDesignV2(true));
     renderCalendario();
     const label = screen.getByTestId('calendar-day-2026-12-05').getAttribute('aria-label');
-    expect(label).toMatch(/prova: São Silvestre; Milha Noturna, por registar/);
+    expect(label).toMatch(/prova: São Silvestre, registada; Milha Noturna, por registar/);
   });
 
   it('com a corrida ligada (de outro dia): o losango cheio, sem «por registar»', () => {

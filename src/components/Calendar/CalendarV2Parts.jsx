@@ -57,13 +57,16 @@ export function CalendarMonthV2({
           // tirou a corrida que registou a prova, e com ele toda a prova ficava «por registar»).
           const corridasDaProva = allRuns || runsByDay.get(dayStr) || [];
           // O estado de cada prova (revisão da 7.ª crítica): com duas no mesmo dia, cada uma o seu.
-          const provas = races.map((r) => ({ race: r, porRegistar: dayStatus(dayStr, { today: todayStr, raceEvents: [r], runs: corridasDaProva }).state === 'provaPorRegistar' }));
+          const provas = races.map((r) => ({ race: r, state: dayStatus(dayStr, { today: todayStr, raceEvents: [r], runs: corridasDaProva }).state }))
+            .map((p) => ({ ...p, porRegistar: p.state === 'provaPorRegistar' }));
           // O losango fica oco enquanto alguma prova do dia estiver por registar.
           const raceHollow = provas.some((p) => p.porRegistar);
           const label = [
             format(date, "d 'de' MMMM", { locale: pt }),
             isToday ? 'hoje' : null,
-            isRace ? `prova: ${provas.map((p) => `${p.race.name || 'prova'}${p.porRegistar ? ', por registar' : ''}`).join('; ')}` : null,
+            // Com duas provas, o estado de cada uma (aviso do hook de 8b78ed08): «São Silvestre, registada;
+            // Milha Noturna, por registar». Com uma, só o «por registar», como antes.
+            isRace ? `prova: ${provas.map((p) => `${p.race.name || 'prova'}${p.porRegistar ? ', por registar' : provas.length > 1 && p.state === 'provaRegistada' ? ', registada' : ''}`).join('; ')}` : null,
             ...marks.map((m) => m.label),
           ].filter(Boolean).join(', ');
           return (
