@@ -395,8 +395,6 @@ function WeekStrip({ weeks, today, selected, onSelect, statusOf, title, onPrev, 
 }
 
 const ESTADO = { feito: 'Feito', falhado: 'Falhado', porFazer: 'Por fazer' };
-/** A prova desse dia, se a houver e não estiver cancelada (raceOfDay: a principal, com duas). */
-const provaDoDia = (raceEvents, iso) => raceOfDay(raceEvents, iso);
 /* Outro dia que não hoje: a prova desse dia (com ou sem item no plano), o que o plano dizia (com
    o estado), o que foi registado e o caminho para o Calendário. Os registos são os cartões do
    detalhe do dia do Calendário (DayRecordList) sem Editar nem Eliminar, que se fazem no
@@ -899,7 +897,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           iso={diaEscolhido}
           today={today}
           items={itensEscolhido}
-          race={provaDoDia(raceEvents, diaEscolhido)}
+          race={raceOfDay(raceEvents, diaEscolhido)}
           records={registosDoDia(diaEscolhido)}
           onOpenCalendar={abrirNoCalendario}
           status={statusOf(diaEscolhido, itensEscolhido)}

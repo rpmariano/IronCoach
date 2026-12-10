@@ -11,7 +11,7 @@ import { formatPace, parseDurationToSeconds } from '../../utils/run';
 /* A prova por correr marcada para esta data (a principal, com duas), sem as canceladas e sem as
    registadas: a de utils/raceDayPhase.js (era uma cópia; aviso do hook de bd2324b7). Uma prova já
    registada não tem véspera nem manhã: o que ela tem é balanço, e disso trata o coachProactive. */
-import { findScheduledRace } from '../../utils/raceDayPhase';
+import { findScheduledRace, raceRegistered } from '../../utils/raceDayPhase';
 import { isRacePlanItem } from '../../utils/homeModels';
 import { lisbonParts } from '../../utils/carolWelcome';
 import { eventoDaVida } from '../../utils/carolVida';
@@ -245,7 +245,10 @@ export function useCoachDailyMessages(agora = new Date()) {
        concluída. */
     const itensHoje = activePlanItems.today;
     const treinoHoje = itensHoje.filter((i) => i.kind === 'corrida' || i.kind === 'ginasio');
-    const provaFeita = (raceEvents || []).some((r) => r?.status === 'concluida' && typeof r.date === 'string' && r.date.slice(0, 10) === today);
+    // Feita é registada (raceRegistered: concluída ou com a corrida ligada), a mesma regra do raceToday;
+    // sem isso, uma prova de hoje ainda «agendada» com a corrida ligada caía na frase de um dia comum
+    // (aviso do hook de d1969a62).
+    const provaFeita = (raceEvents || []).some((r) => r?.status !== 'cancelada' && typeof r?.date === 'string' && r.date.slice(0, 10) === today && raceRegistered(r, runs));
     // Corrida e caminhada só se cumprem uma à outra pelo tipo certo
     // (runMatchesPlanItem, runKinds.ts): 3 km a andar não fazem o contínuo
     // de 8 km do plano, nem o contrário (2026-10-05).
