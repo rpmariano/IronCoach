@@ -10,7 +10,7 @@ import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
 import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
-import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO, raceForDate } from '../../utils/homeModels';
+import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
 import { raceForecast } from '../../utils/raceTimes';
@@ -395,11 +395,8 @@ function WeekStrip({ weeks, today, selected, onSelect, statusOf, title, onPrev, 
 }
 
 const ESTADO = { feito: 'Feito', falhado: 'Falhado', porFazer: 'Por fazer' };
-/** A prova desse dia, se a houver e não estiver cancelada. */
-const provaDoDia = (raceEvents, iso) => {
-  const r = raceForDate(raceEvents, iso);
-  return r && r.status !== 'cancelada' ? r : null;
-};
+/** A prova desse dia, se a houver e não estiver cancelada (raceOfDay: a principal, com duas). */
+const provaDoDia = (raceEvents, iso) => raceOfDay(raceEvents, iso);
 /* Outro dia que não hoje: a prova desse dia (com ou sem item no plano), o que o plano dizia (com
    o estado), o que foi registado e o caminho para o Calendário. Os registos são os cartões do
    detalhe do dia do Calendário (DayRecordList) sem Editar nem Eliminar, que se fazem no
@@ -587,18 +584,20 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   };
   // O estado de cada dia (utils/raceDayPhase.js, dayStatus): o mesmo da faixa, do dia escolhido, do
   // Calendário e das Provas.
-  // Um Map por dia (aviso do hook do push de 8b78ed08): a faixa pede 21 dias por render, mais o de hoje
-  // e o escolhido, e cada um percorria as corridas e as provas. A chave leva os itens do plano (o id e o
-  // estado), que podem mudar sem mudar as dependências.
-  const estadosDosDias = useMemo(() => new Map(), [today, raceEvents, runs, gymSessions, agoraMin]);
+  // Os 21 dias da faixa calculam-se de uma vez (avisos dos hooks de 8b78ed08 e bd2324b7): cada
+  // dayStatus percorre as corridas e as provas. Sem chave à mão: o memo depende das próprias semanas
+  // (que vêm dos itens do plano), e um dia só usa o valor guardado com os mesmos itens (a mesma lista).
+  const estadosFaixa = useMemo(() => {
+    const agora = new Date(agoraMin * 60000);
+    return new Map(semanasFaixa.flat().map((d) => [d.dateISO, {
+      items: d.items,
+      estado: dayStatus(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions, agora }),
+    }]));
+  }, [semanasFaixa, raceEvents, runs, gymSessions, today, agoraMin]);
   const statusOf = (iso, items) => {
-    const chave = `${iso}|${(items || []).map((i) => `${i?.id}:${i?.status}`).join(',')}`;
-    let estado = estadosDosDias.get(chave);
-    if (!estado) {
-      estado = dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
-      estadosDosDias.set(chave, estado);
-    }
-    return estado;
+    const guardado = estadosFaixa.get(iso);
+    if (guardado && guardado.items === items) return guardado.estado;
+    return dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
   };
   const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
   const foraDeHoje = diaEscolhido !== today;
@@ -613,7 +612,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const abrirNoCalendario = (iso) => { setPendingCalendarDate?.(iso); setActiveTab?.('calendario'); };
   const raceDateISO = race?.date?.slice(0, 10) || null;
   // O nome da prova de hoje (pela agenda, como o cartão de sempre), mesmo que o herói seja outra.
-  const raceName = raceDateISO === today ? race.name : (raceForDate(raceEvents, today)?.name || null);
+  // Sem as canceladas (raceOfDay; aviso do hook de bd2324b7): o nome de uma prova cancelada não dá
+  // nome ao item de prova do plano.
+  const raceName = raceDateISO === today ? race.name : (raceOfDay(raceEvents, today)?.name || null);
   const cHoje = dayCell(hoje, 'hoje', raceName);
   const pendenteHoje = trainingItems(liveItems(hoje)).find((i) => i.status === 'pendente' && !isRacePlanItem(i) && !i.isRace);
   const checkinFeito = (dailyCheckins || []).some((c) => c?.date === today);
@@ -639,7 +640,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const semPlano = temPlano ? null : noPlanCopy({
     pendingCount: propostas,
     hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
-    raceToday: raceForDate(raceEvents, today),
+    raceToday: raceOfDay(raceEvents, today),
     nextRace: provaDoPlano && provaDoPlanoISO > today ? { name: provaDoPlano.name, days: diasEntre(today, provaDoPlanoISO) } : null,
   });
   const mostrarPropostas = propostas > 0 && (temPlano || !semPlano?.hideBanner);
