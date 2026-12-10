@@ -20,10 +20,13 @@ const minutosDe = (hhmm) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
-/** A prova por correr marcada para esta data (a principal, se houver duas), ou null. */
-export function findScheduledRace(raceEvents, dateISO) {
+/** A prova por correr marcada para esta data (a principal, se houver duas), ou null. Por correr é não
+ *  registada (raceRegistered: concluída ou com a corrida ligada), a mesma regra do estado do dia
+ *  (revisão pré-deploy de 8b78ed08). Sem `runs`, só o status decide. Uma cancelada não conta, como
+ *  em raceOfDay. */
+export function findScheduledRace(raceEvents, dateISO, runs = []) {
   return pickRaceOfDay(
-    (raceEvents || []).filter((r) => r && r.status !== 'concluida' && typeof r.date === 'string'),
+    (raceEvents || []).filter((r) => r && typeof r.date === 'string' && r.status !== 'cancelada' && !raceRegistered(r, runs)),
     dateISO,
   );
 }
@@ -132,7 +135,7 @@ export function withoutRaceDoneToday(raceEvents, runs, agora = new Date()) {
   if (!Array.isArray(raceEvents) || !raceEvents.length) return raceEvents;
   const hoje = lisbonParts(agora).date;
   const deHoje = findScheduledRace(raceEvents, hoje);
-  if (!deHoje || !findScheduledRace(raceEvents, addDaysISO(hoje, 1))) return raceEvents;
+  if (!deHoje || !findScheduledRace(raceEvents, addDaysISO(hoje, 1), runs)) return raceEvents;
   if (!raceDoneToday(deHoje, runs, agora)) return raceEvents;
   return raceEvents.filter((r) => !(day(r) === hoje && raceDoneToday(r, runs, agora)));
 }

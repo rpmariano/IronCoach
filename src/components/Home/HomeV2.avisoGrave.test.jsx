@@ -101,6 +101,8 @@ describe('o aviso grave no lugar da linha da Carol', () => {
     const aviso = screen.getByTestId('home-v2-grave-alert');
     expect(aviso).toHaveTextContent('correste bem mais do que o teu habitual');
     expect(screen.queryByTestId('home-v2-carol')).toBeNull();
+    // Uma vez só no Início (aviso do hook de 8b78ed08): nem no topo, nem na linha da Carol, nem no dock fechado.
+    expect(screen.getAllByText(/correste bem mais do que o teu habitual/)).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Falar com a Carol' }));
     expect(onTalk).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }));

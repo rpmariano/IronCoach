@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   detectPlanDivergence, detectRaceConflict, wasDivergenceHandled, markDivergenceHandled, MISSED_MIN, listaDias,
-  dayOfRaceFixLabel,
-} from './planDivergence';
+  dayOfRaceFixLabel, allReasonsFixable } from './planDivergence';
 import { expectCarolVoice } from '../test/carolVoice';
 import { lisbonParts } from './carolWelcome';
 
@@ -586,5 +585,14 @@ describe('detectPlanDivergence — o conserto do treino no dia da prova', () => 
     expect(dayOfRaceFixLabel({ kind: 'corrida', training_type: 'longo' })).toBe('Tirar a rodagem do dia da prova');
     expect(dayOfRaceFixLabel({ kind: 'corrida', training_type: 'intervalos' })).toBe('Tirar o treino do dia da prova');
     expect(dayOfRaceFixLabel({ kind: 'ginasio' })).toBe('Tirar o ginásio do dia da prova');
+  });
+});
+
+describe('allReasonsFixable', () => {
+  it('só com motivos, e todos com conserto', () => {
+    expect(allReasonsFixable([])).toBe(false);
+    expect(allReasonsFixable(null)).toBe(false);
+    expect(allReasonsFixable([{ fix: { itemId: 'a' } }])).toBe(true);
+    expect(allReasonsFixable([{ fix: { itemId: 'a' } }, { key: 'prova_sem_item' }])).toBe(false);
   });
 });

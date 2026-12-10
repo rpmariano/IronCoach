@@ -138,7 +138,6 @@ function frasesSessoesFalhadas(trocas, semRegisto) {
   return completo.length <= MOTIVO_MAX ? completo : `${texto} E dos outros não vi registo nenhum.`;
 }
 
-/** "Corrida do Tejo (13 set)" — o nome e o dia, como a Carol os diria. */
 /** O botão que tira um treino do dia da prova (7.ª crítica, P1; a frase é do Rui): «Tirar a rodagem
  *  do dia da prova». Uma corrida de ritmo (tempo, fartlek, intervalos, subidas) não é uma rodagem, e o
  *  ginásio diz-se ginásio. A rodagem longa é rodagem. */
@@ -150,6 +149,13 @@ export function dayOfRaceFixLabel(item) {
   return `Tirar ${o} do dia da prova`;
 }
 
+/** Todos os motivos se consertam com um toque (o `fixesAll` do aviso do plano). Sem motivos, nada se
+ *  conserta: o every de uma lista vazia dava true (aviso do hook do push de 8b78ed08). */
+export function allReasonsFixable(reasons) {
+  return Array.isArray(reasons) && reasons.length > 0 && reasons.every((r) => r?.fix);
+}
+
+/** "Corrida do Tejo (13 set)" — o nome e o dia, como a Carol os diria. */
 export function raceLabel(race) {
   return `${race.name || 'a prova'} (${formatDayMonth(dayOf(race.date))})`;
 }

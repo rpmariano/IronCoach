@@ -3,7 +3,7 @@ import { useAppStore, selectCoachPendingTopics } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
-import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, divergenceTextV2 } from '../../utils/planDivergence';
+import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, divergenceTextV2, allReasonsFixable } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
@@ -275,7 +275,7 @@ export default function useCarolNotices() {
          (cancelPlanItem, que o deixa no histórico do plano). `fixesAll`: com todos os motivos
          consertáveis, a conversa não é precisa. */
       fixes: divergence.reasons.filter((r) => r.fix).map((r) => r.fix),
-      fixesAll: divergence.reasons.every((r) => r.fix),
+      fixesAll: allReasonsFixable(divergence.reasons),
     });
   } else if (planResume) {
     alerts.push({
