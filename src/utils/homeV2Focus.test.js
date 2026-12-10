@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { heroRaceOf, pendingRaceOf, homeMoment, carolMessagesForMoment, withoutOpenRaceAction } from './homeV2Focus';
+import { heroRaceOf, pendingRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withoutOpenRaceAction } from './homeV2Focus';
 
 /* O foco do Início v2 (crítica de design de 2026-11-25): uma só prova manda no ecrã, e a Carol fala
    do momento dela. */
@@ -162,5 +162,16 @@ describe('withoutOpenRaceAction', () => {
     // Um «Abrir a prova» sem a marca não é reconhecido pelo texto.
     const semMarca = { label: 'Abrir a prova', raceId: 'r1' };
     expect(withoutOpenRaceAction({ key: 'k', action: semMarca }, 'r1').action).toBe(semMarca);
+  });
+});
+
+// Revisão pré-deploy de 452ab77d: uma prova cancelada há poucos dias não fica por registar.
+describe('pendingRacesOf sem as canceladas', () => {
+  it('a cancelada sai; a agendada do mesmo dia fica', () => {
+    const raceEvents = [
+      { id: 'canc', name: 'Corrida Cancelada', date: '2026-12-08', status: 'cancelada' },
+      { id: 'ok', name: 'Corrida de Natal', date: '2026-12-08', status: 'agendada' },
+    ];
+    expect(pendingRacesOf({ raceEvents, today: '2026-12-10' }).map((e) => e.id)).toEqual(['ok']);
   });
 });

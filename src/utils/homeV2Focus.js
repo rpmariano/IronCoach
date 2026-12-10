@@ -38,7 +38,8 @@ export function heroRaceOf({ raceEvents = [], today, runs = [], isRegistered = (
  *  todas, uma linha cada (6.ª crítica, P1: com duas, a de 7 dez sumia do Início). */
 export function pendingRacesOf({ raceEvents = [], today, isRegistered = () => false }) {
   return (raceEvents || [])
-    .filter((e) => e?.date && day(e) < today && e.status !== 'concluida' && !isRegistered(e.id)
+    // Uma cancelada não se regista (revisão pré-deploy de 452ab77d): não fica em «Falta registar».
+    .filter((e) => e?.date && day(e) < today && e.status !== 'concluida' && e.status !== 'cancelada' && !isRegistered(e.id)
       && diasEntre(today, day(e)) <= DIAS_A_ESPERAR_PELO_REGISTO)
     .sort((a, b) => day(b).localeCompare(day(a)));
 }
