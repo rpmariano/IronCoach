@@ -88,7 +88,7 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
 
 /* − [valor] + : o valor continua a escrever-se; os botões (44 px) mexem-lhe a partir do que lá está
    ou da sugestão (nudgeSet). */
-function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
+function Stepper({ id, text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
   // O conjunto fechado (lote 7): o quadrado de 44 com o filete; o fundo do passo vem do v2-exed.css.
   const btn = 'v2-btn is-quiet is-sm is-sq shrink-0 v2-exed-step';
   return (
@@ -97,6 +97,7 @@ function Stepper({ text, inputLabel, value, placeholder, step, inputMode, onType
       <div className="flex items-center gap-1">
         <button type="button" onClick={() => onNudge(-step)} aria-label={minusLabel} className={btn}><Minus size={16} aria-hidden="true" /></button>
         <FieldInput
+          id={id}
           type="number"
           inputMode={inputMode}
           min="0"
@@ -196,6 +197,7 @@ function StrengthSets({ ex, last, onExercise }) {
                 />
               ) : (
                 <Stepper
+                  id={`gs-reps-${s.key}`}
                   text="Repetições"
                   inputLabel={`Repetições da série ${idx + 1}, ${name}`}
                   value={s.reps}
@@ -209,6 +211,7 @@ function StrengthSets({ ex, last, onExercise }) {
                 />
               )}
               <Stepper
+                id={`gs-kg-${s.key}`}
                 text="Peso (kg)"
                 inputLabel={`Peso da série ${idx + 1} (kg), ${name}`}
                 value={s.weight}
@@ -303,7 +306,7 @@ function CardioRow({ ex, onExercise }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
      tudo colapsado; um exercício novo abre-se. #125: com `openStorageKey`, sobrevive a a app
@@ -362,6 +365,10 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     return () => window.removeEventListener('keydown', onKey);
   }, [menuKey]);
   useEffect(() => { if (menuKey && menuKey !== openKey) setMenuKey(null); }, [openKey, menuKey]);
+  // Quem grava pede para abrir um exercício (um valor impossível lá dentro): { key, n }.
+  useEffect(() => {
+    if (openRequest?.key) setOpenKey(openRequest.key);
+  }, [openRequest]);
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
   const remove = (key) => onChange(exercises.filter(e => e.key !== key));
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);

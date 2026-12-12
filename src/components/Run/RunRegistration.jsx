@@ -34,6 +34,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
+import { runTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -307,14 +308,24 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     try { return racePredictionSeconds(raceEvent, runs, profile, runIdToEdit); } catch { return null; }
   };
   const raceTimeProblem = (text, distanceKm) => {
-    if (!isRaceMode || !text) return null;
+    if (!text) return null;
+    // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica). A editar, os números que
+    // já estavam gravados não travam (só mudar o nome, por exemplo).
+    if (!isRaceMode) {
+      const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
+      const secs = parseDurationToSeconds(text);
+      if (saved && Number(saved.distance_km) === Number(distanceKm)
+        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Number(t) === secs)) return null;
+      return runTimeProblem({ text, distanceKm });
+    }
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;
   };
   // O erro só aparece depois de o atleta sair do campo (ou tentar gravar): a escrever, «0:05» é a meio.
   const [timeTouched, setTimeTouched] = useState({ official: false, duration: false });
   const [showRemoveRecord, setShowRemoveRecord] = useState(false);
-  const officialTimeProblem = () => raceTimeProblem(officialTime, raceEvent?.distance_km);
+  const officialTimeProblem = () => (isRaceMode ? raceTimeProblem(officialTime, raceEvent?.distance_km)
+    : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
   const durationProblem = () => raceTimeProblem(runDuration, runDistance);
   // A primeira das duas, para o diálogo de gravar.
   const raceTimeBlock = () => {
@@ -578,6 +589,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (o role=alert remonta).
         setFieldErrorV2((prev) => (jaDito ? null : { field, msg, n: (prev?.n || 0) + 1 }));
         setErrorMsg('');
+        if (exit.showUnsaved) exit.cancelLeave(); // «Gravar e sair»: o aviso tapava o campo
         focusMissingField(field);
         return;
       }
@@ -2849,6 +2861,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      pessoal" (runs.duration_seconds) — distinto do tempo oficial, que é o
      do cronómetro da organização e vai em details.official_time_seconds. */
   const metricsAnchorRef = useRef(null);
+  const manualPace = (() => {
+    const km = parseFloat(runDistance);
+    const secs = parseDurationToSeconds(runDuration);
+    return km > 0 && secs > 0 ? `${formatPace(secs / km)} /km` : null;
+  })();
   const renderCoreMetrics = (spaced = true) => (
     <>
       <div className={spaced ? 'mb-3' : undefined} ref={metricsAnchorRef}>
@@ -2882,6 +2899,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         />
         {timeTouched.duration && renderTimeProblem(durationProblem(), 'rr-duracao-erro', (v) => { setRunDuration(v); setIsFormDirty(true); })}
         {renderFieldErrorV2(['rr-distancia', 'rr-duracao'])}
+        {/* O ritmo que sai dos dois números: é o que denuncia um tempo mal escrito. */}
+        {manualPace && !(timeTouched.duration && durationProblem()) && (
+          <p className="text-[13px] mt-1.5 text-[var(--v2-ink2)]">
+            Ritmo médio: <output htmlFor="rr-distancia rr-duracao" data-testid="v2-reg-pace" className="v2-num font-semibold text-[var(--v2-ink)]">{manualPace}</output>
+          </p>
+        )}
       </div>
     </>
   );
@@ -2983,8 +3006,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 id="rr-tempo-oficial" placeholder="ex.: 1:45:00" className="v2-num"
                 value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
                 onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
-                aria-invalid={isRaceMode && timeTouched.official && !!officialTimeProblem() ? true : undefined}
-                aria-describedby={isRaceMode && timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
+                aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
               />
               {renderFieldErrorV2(['rr-tempo-oficial'])}
             </div>
@@ -2997,7 +3020,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             </div>
           </div>
         )}
-        {isRaceMode && timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
+        {timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
       </section>
     );
   };
@@ -3527,7 +3550,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{lbl('Tempo Oficial', 'Tempo oficial')}</label>
-                  <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}  />
+                  <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
+                    onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
+                    aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                    aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined} />
+                  {timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
                   {renderFieldErrorV2(['rr-tempo-oficial'])}
                 </div>
                 <div>

@@ -19,7 +19,8 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
+import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -641,6 +642,19 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     analysis.run(analyzePhotosTask);
   };
 
+  // Um valor impossível (uma carga com um zero a mais) não se grava: diz-se qual é, abre-se o
+  // exercício onde está e leva-se o foco até ele.
+  const [openRequest, setOpenRequest] = useState(null);
+  const blockImpossibleValue = () => {
+    const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories });
+    if (!problem) return false;
+    setErrorMsg(problem.message);
+    if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
+    if (problem.field) focusMissingField(problem.field);
+    return true;
+  };
+  const nothingToSave = !photos.length && gymIsEmpty({ exercises, categories, classTypes, kind, durationStr, calories, avgHr, maxHr, exertion, name, notes });
+
   // ----------------------------------
   // REGISTO MANUAL — os valores já vêm todos do formulário (nada para o
   // Gemini extrair de imagem nenhuma); o mesmo pedido grava a sessão E gera
@@ -704,7 +718,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   //   • Só a data/nome mudaram → update direto, sem chamada ao Gemini.
   // ----------------------------------
   const handleSaveEdit = async () => {
-    if (isSaving) return;
+    if (isSaving || blockImpossibleValue()) return;
     setIsSaving(true);
     setErrorMsg('');
     try {
@@ -776,6 +790,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done));
   const handleAnalyze = () => {
     if (needsRead) { handleRead(); return; }
+    if (blockImpossibleValue()) return;
+    if (nothingToSave) return; // um treino vazio não segue para o servidor
     // Com prints, as séries do plano por confirmar caem e a leitura dos prints
     // preenche o que ele fez — "marcar todas" ali poria os alvos por cima do
     // que o print mostra (revisão pré-deploy, B1). O aviso é só sem prints.
@@ -1083,6 +1099,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           lockerRows={exerciseLocker}
           onOpenLocker={() => useAppStore.getState().loadExerciseLocker?.()}
           openStorageKey={`${draftStorageKey}:aberto`}
+          openRequest={openRequest}
         />
       </RegistrationSection>
 

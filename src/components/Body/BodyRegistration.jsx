@@ -22,6 +22,7 @@ import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/re
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import { bodyMetricProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
@@ -306,6 +307,18 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     return true;
   };
 
+  // Uma medida impossível (um zero a mais) não se grava: diz-se qual é e leva-se o foco até ela.
+  const [badMetric, setBadMetric] = useState(null); // { key, message }
+  const blockImpossibleMetric = () => {
+    const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
+    const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
+    setBadMetric(problem);
+    if (!problem) return false;
+    setErrorMsg(problem.message);
+    focusMissingField(`br-${problem.key}`);
+    return true;
+  };
+
   /* A hora grava-se por update à parte, como a da corrida e a da refeição:
      quem insere a linha é a analyze-body. Falhar aqui não desfaz a avaliação. */
   const persistAssessmentTime = async (assessment) => {
@@ -344,7 +357,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   //   • Só a hora (ou só a data numa avaliação sem métricas) → update direto.
   const handleSaveEdit = async () => {
     if (isSaving) return;
-    if (requireAssessmentTime()) return;
+    if (requireAssessmentTime() || blockImpossibleMetric()) return;
     setIsSaving(true);
     setErrorMsg('');
     try {
@@ -520,6 +533,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       setErrorMsg('Junta um print da balança ou escreve pelo menos um valor.');
       return;
     }
+    if (blockImpossibleMetric()) return;
     setErrorMsg('');
     if (photos.length) analysis.run(analyzePhotosTask);
     else saveFromFields();
@@ -677,10 +691,16 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
               <FieldInput
                 type="number"
                 inputMode="decimal"
+                id={`br-${m.key}`}
                 step={m.dec > 0 ? '0.1' : '1'}
+                aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
+                aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
                 className="v2-bodyreg-field v2-num"
                 value={metrics[m.key] ?? ''}
-                onChange={e => handleMetricChange(m.key, e.target.value)}
+                onChange={e => {
+                  handleMetricChange(m.key, e.target.value);
+                  if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
+                }}
               />
             </label>
           ))}

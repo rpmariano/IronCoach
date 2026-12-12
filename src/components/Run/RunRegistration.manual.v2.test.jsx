@@ -200,6 +200,33 @@ describe('O registo à mão · Design v2', () => {
   });
 });
 
+describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+
+  it('10 km em 12:00 não se grava: diz porquê, e «Usar 1:12:00» corrige', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    const tempo = document.getElementById('rr-duracao');
+    fireEvent.change(tempo, { target: { value: '12:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('12:00 em 10 km dá 1:12 /km. Querias dizer 1:12:00?');
+    await waitFor(() => expect(tempo).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar 1:12:00' }));
+    expect(tempo).toHaveValue('1:12:00');
+    expect(screen.queryByTestId('rr-duracao-erro')).not.toBeInTheDocument();
+    expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
+  });
+
+  it('o ritmo aparece assim que há distância e tempo', () => {
+    aMao();
+    expect(screen.queryByTestId('v2-reg-pace')).not.toBeInTheDocument();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('5:00 /km');
+  });
+});
+
 describe('O registo à mão · v1 igual', () => {
   beforeEach(() => act(() => setDesignV2(false)));
 

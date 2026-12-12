@@ -712,6 +712,18 @@ describe('BodyRegistration — hora da avaliação', () => {
     expect(screen.queryByText(/Indica a hora da avaliação/)).not.toBeInTheDocument();
   });
 
+  it('8.ª crítica: um peso impossível não se grava, e o foco vai para ele', async () => {
+    render(<BodyRegistration onClose={() => {}} />);
+    abrirFormulario();
+    setHora();
+    const peso = screen.getByLabelText(/^Peso \(kg\)/);
+    fireEvent.change(peso, { target: { value: '720' } });
+    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    expect(await screen.findByText(/^Peso: 720 kg está fora do possível/)).toBeInTheDocument();
+    await waitFor(() => expect(peso).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('vazia por omissão; a escrita grava-se em body_assessments.assessment_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1', date: '2026-09-13' } }, error: null });
     render(<BodyRegistration onClose={() => {}} />);

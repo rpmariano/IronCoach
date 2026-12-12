@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
 import UnsavedChangesModal from '../UnsavedChangesModal';
@@ -51,6 +51,14 @@ export default function RegistrationShell({
 }) {
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
+  /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
+     se tentar gravar (com um erro já à vista, o X continua a abrir o aviso). */
+  const [leaveTry, setLeaveTry] = useState(false);
+  useEffect(() => {
+    if (!leaveTry || isSaving) return;
+    if (error?.message && exit.showUnsaved) exit.cancelLeave();
+    if (error?.message || !exit.showUnsaved) setLeaveTry(false);
+  }, [leaveTry, isSaving, error?.message, exit]);
   return (
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
     // `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css).
@@ -93,7 +101,7 @@ export default function RegistrationShell({
       <UnsavedChangesModal
         isOpen={exit.showUnsaved}
         isSaving={isSaving}
-        onSaveAndLeave={onSaveAndLeave}
+        onSaveAndLeave={onSaveAndLeave ? () => { setLeaveTry(true); onSaveAndLeave(); } : undefined}
         onDiscardAndLeave={exit.close}
         onCancel={exit.cancelLeave}
         missing={leaveMissing}
