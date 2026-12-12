@@ -7,7 +7,6 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import { ScanLine, ImagePlus } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -19,7 +18,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
@@ -47,6 +46,7 @@ const BODY_METRICS = [
 
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-body
 const ACCENT = 'var(--body)';
+const TIME_MISSING_TEXT = 'Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.';
 
 // Segmentos "Em jejum" / "Não em jejum" (bug #60): escrevem uma frase fixa no
 // início das observações — é por aí que a analyze-body já sabe do jejum
@@ -301,7 +301,8 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
   const requireAssessmentTime = () => {
     if (normalizeStartTime(assessmentTime)) return false;
-    setErrorMsg('Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.');
+    setErrorMsg(TIME_MISSING_TEXT);
+    focusMissingField('br-hora-da-avaliacao');
     return true;
   };
 
@@ -589,6 +590,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
     >
       <div className="v2-bodyreg">
       {/* Os prints à cabeça, como na Nova corrida e no Ginásio. A editar não há prints novos:
@@ -648,14 +650,19 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação</label>
+            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação (obrigatória)</label>
             <FieldInput
               id="br-hora-da-avaliacao"
               type="time"
               required
               className="v2-bodyreg-field v2-num"
+              aria-invalid={errorMsg === TIME_MISSING_TEXT || undefined}
+              aria-describedby={errorMsg === TIME_MISSING_TEXT ? REG_ERROR_ID : undefined}
               value={assessmentTime}
-              onChange={e => { setAssessmentTime(e.target.value); setIsFormDirty(true); }}
+              onChange={e => {
+                setAssessmentTime(e.target.value); setIsFormDirty(true);
+                if (errorMsg === TIME_MISSING_TEXT) setErrorMsg('');
+              }}
             />
           </div>
         </div>
@@ -725,8 +732,6 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
           className="mb-2"
         />
       )}
-
-      <SaveErrorLine message={errorMsg} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
     </RegistrationShell>
   );
 }

@@ -534,7 +534,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // ----------------------------------
   const handleAddItem = () => {
     const name = itemName.trim();
-    if (!name) { setErrorMsg('Escreve o nome do alimento.'); return; }
+    if (!name) { setErrorMsg('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
     if (trimmedGrams && !(grams > 0)) { setErrorMsg('Indica um valor de gramas válido.'); return; }
@@ -1006,6 +1006,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
@@ -1373,8 +1374,6 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             className="mb-2"
           />
         )}
-
-        {errorMsg && <p role="alert" className="text-[13px] font-medium mt-3 text-center" style={{ color: 'var(--danger)' }}>{errorMsg}</p>}
     </RegistrationShell>
   );
 }

@@ -12,7 +12,6 @@ import { diplomaFormValues } from '../../utils/diplomaReading';
 import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import SectionLabel from '../shared/SectionLabel';
 import GlassCard from '../shared/GlassCard';
@@ -46,7 +45,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -578,11 +577,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         const jaDito = /^Tempo (pessoal|oficial):/.test(msg);
         // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (o role=alert remonta).
         setFieldErrorV2((prev) => (jaDito ? null : { field, msg, n: (prev?.n || 0) + 1 }));
-        setTimeout(() => {
-          const el = document.getElementById(field);
-          el?.scrollIntoView?.({ block: 'center' });
-          el?.focus?.();
-        }, 0);
+        setErrorMsg('');
+        focusMissingField(field);
         return;
       }
     }
@@ -3252,8 +3248,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             {renderCoreMetrics()}
             {renderManualDetails()}
             </>)}
-
-            <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
           </div>
         </section>
 
@@ -3577,8 +3571,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           </RegistrationSection>
 
           {renderCarolIntervention()}
-
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
       </>
     );
 
@@ -3590,7 +3582,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="v2-screen v2-reg v2-runreg-shotstage" data-testid="run-registration-v2">
           {renderPhotoBlockV2()}
           {renderManualLinkV2()}
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
         </div>
       );
     }
@@ -3623,7 +3614,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </RegistrationSection>
             </>,
           )}
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
         </div>
       );
     }
@@ -4109,6 +4099,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       isSaving={isSubmitting || analyzingRun}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
       overlays={(
         <>
       {/* Modal Bottom Sheet para métricas em falta */}

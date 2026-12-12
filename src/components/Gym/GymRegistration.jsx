@@ -7,7 +7,6 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -979,6 +978,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       isSaving={isSaving}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
       <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">
@@ -1191,8 +1191,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             onTalked={exit.close}
           />
         )}
-
-        <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
       </div>
     </RegistrationShell>
   );

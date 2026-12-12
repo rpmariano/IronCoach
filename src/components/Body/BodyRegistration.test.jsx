@@ -41,7 +41,7 @@ const PROFILE = { id: 'user-1' };
 
 // A hora da avaliação é obrigatória desde 2026-10-01.
 const setHora = (value = '07:15') =>
-  fireEvent.change(screen.getByLabelText('Hora da avaliação'), { target: { value } });
+  fireEvent.change(screen.getByLabelText('Hora da avaliação (obrigatória)'), { target: { value } });
 
 /* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
@@ -698,15 +698,25 @@ describe('BodyRegistration — hora da avaliação', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
 
-    await screen.findByText(/Indica a hora da avaliação/);
+    // 8.ª crítica: o erro está na barra fixa, junto ao botão, e o foco vai para a hora.
+    const erro = await screen.findByText(/Indica a hora da avaliação/);
+    expect(screen.getByTestId('action-bar')).toContainElement(erro);
+    const hora = screen.getByLabelText('Hora da avaliação (obrigatória)');
+    await waitFor(() => expect(hora).toHaveFocus());
+    expect(hora).toHaveAttribute('aria-invalid', 'true');
+    expect(hora).toHaveAccessibleDescription(/Indica a hora da avaliação/);
     expect(mocks.invoke).not.toHaveBeenCalled();
+
+    // Escrita a hora, o erro sai.
+    setHora();
+    expect(screen.queryByText(/Indica a hora da avaliação/)).not.toBeInTheDocument();
   });
 
   it('vazia por omissão; a escrita grava-se em body_assessments.assessment_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1', date: '2026-09-13' } }, error: null });
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
-    expect(screen.getByLabelText('Hora da avaliação')).toHaveValue('');
+    expect(screen.getByLabelText('Hora da avaliação (obrigatória)')).toHaveValue('');
 
     setHora();
 
@@ -721,7 +731,7 @@ describe('BodyRegistration — hora da avaliação', () => {
     const existing = { id: 'assess-3', date: '2026-01-08', assessment_time: '07:30:00', notes: 'nota', weight_kg: 78.5 };
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [existing], loadInitialData: vi.fn().mockResolvedValue() });
     render(<BodyRegistration onClose={() => {}} assessmentIdToEdit="assess-3" />);
-    expect(screen.getByLabelText('Hora da avaliação')).toHaveValue('07:30');
+    expect(screen.getByLabelText('Hora da avaliação (obrigatória)')).toHaveValue('07:30');
   });
 });
 

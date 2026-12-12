@@ -130,6 +130,10 @@ function logSaveFailure(fnName, body, info) {
 /** A frase de um 429 que não traz a da Carol (não devia acontecer: a função escreve-a sempre). */
 export const QUOTA_FALLBACK_TEXT = 'Por hoje já não consigo ler mais nada. Amanhã continuamos.';
 
+/** 401: a sessão caiu. A frase é a do chat (CHAT_SESSION_TEXT, coach-chat/index.ts); as outras funções
+ *  respondem «Sessão inválida», que não diz ao atleta o que fazer (8.ª crítica, 2026-12-12). */
+export const SESSION_TEXT = 'Não consegui confirmar que és tu. Sai da app e volta a entrar, e continuamos.';
+
 export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -247,10 +251,10 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
       // navigator.onLine nem procurar "Failed to fetch" pelo texto).
       return {
         data: null,
-        error: detailedMsg || 'Erro ao processar o pedido no servidor.',
+        error: status === 401 ? SESSION_TEXT : (detailedMsg || 'Erro ao processar o pedido no servidor.'),
         isTimeout: false,
         isBusy,
-        serverText,
+        serverText: status === 401 ? SESSION_TEXT : serverText,
         serverMessageId,
         status: error.context?.status ?? null,
         isNetwork: error?.name === 'FunctionsFetchError',
