@@ -304,6 +304,37 @@ Deno.test({ name: "retirar todos os prints: a reanálise recusa sem gravar; o mo
   assertEquals(training.patch?.details, { source_app: "strava", temperature_c: 18 });
 } });
 
+Deno.test({ name: "modo manual: com prints retirados (keep_paths), o que a edição não mostra não fica; sem eles, tudo como antes", ...opts, fn: async () => {
+  const hidden = { temperature_c: 38, regularity_score: 90, recommended_hydration_ml: 900, source_app: "samsung_health" };
+  const paths = [`${USER}/a.jpg`, `${USER}/b.jpg`];
+  const saved = savedRun({ photo_paths: paths, details: { ...hidden, calories_kcal: 640 } });
+  const edit = async (extra: Json) => await reanalyse(saved, {}, manualBody({ calories_kcal: 640, ...extra }));
+  const all = { ...hidden, calories_kcal: 640 };
+
+  // A app publicada não manda keep_paths; e com os mesmos prints nada sai.
+  const before = await edit({});
+  assertEquals(before.patch?.details, all);
+  assertStringIncludes(before.prompts[0], "38 °C");
+  assertEquals((await edit({ keep_paths: paths })).patch?.details, all);
+  assertEquals((await edit({ keep_paths: "lixo" })).patch?.details, all);
+
+  // Todos retirados, ou só um: os quatro saem, também da nota da Carol.
+  const none = await edit({ keep_paths: [] });
+  assertEquals(none.patch?.details, { calories_kcal: 640 });
+  assert(!none.prompts[0].includes("38 °C"));
+  assertEquals((await edit({ keep_paths: [paths[0]] })).patch?.details, { calories_kcal: 640 });
+  // Os photo_paths não se tocam aqui: é a app que os limpa a seguir.
+  assert(!("photo_paths" in (none.patch as Json)));
+
+  // Uma corrida sem prints não perde nada com keep_paths vazio.
+  const noPhotos = await reanalyse(savedRun({ photo_paths: null, details: all }), {}, manualBody({ calories_kcal: 640, keep_paths: [] }));
+  assertEquals(noPhotos.patch?.details, all);
+  // Numa prova, a classificação fica: não vem dos prints.
+  const race = savedRun({ kind: "competicao", training_type: null, photo_paths: paths, details: { ...OFFICIAL, ...hidden, race_type: "10k" } });
+  const { patch } = await reanalyse(race, {}, manualBody({ kind: "competicao", training_type: null, race_type: "10k", official_time_seconds: 2766, position: 212, keep_paths: [] }));
+  assertEquals(patch?.details, { ...OFFICIAL, race_type: "10k" });
+} });
+
 Deno.test({ name: "apagar de propósito: na edição sem prints, um campo vazio fica vazio", ...opts, fn: async () => {
   const { patch } = await reanalyse(savedRun({ details: FULL }), {}, manualBody({ distance_km: null, calories_kcal: null, cadence_spm: 168, splits: null }));
   assertEquals([patch?.distance_km, patch?.duration_seconds], [null, 3000]);
