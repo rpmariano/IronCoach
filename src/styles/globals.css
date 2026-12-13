@@ -805,8 +805,8 @@ html[data-page-hidden] .logo-loader-aura { animation-play-state: paused; }
   border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
 }
-:is(.reg-form, .data-form) input[aria-invalid="true"],
-:is(.reg-form, .data-form) textarea[aria-invalid="true"] { border-color: var(--danger); }
+/* !important: os :not() do poço, lá em cima, pesavam mais e o contorno nunca se via (9.ª crítica). */
+:is(.reg-form, .data-form) :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger) !important; }
 :is(.reg-form, .data-form) input:disabled,
 :is(.reg-form, .data-form) select:disabled,
 :is(.reg-form, .data-form) textarea:disabled { opacity: .55; box-shadow: none; }

@@ -1,16 +1,53 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Chip from './Chip';
 import RegistrationShell from './registration/RegistrationShell';
 import RegistrationSection from './registration/RegistrationSection';
+import { FieldInput } from './registration/Field';
 import WeekDoneRibbon from '../Home/WeekDoneRibbon';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 
 /* A acessibilidade medida na 8.ª crítica do impeccable (2026-12-12). */
 
 const css = (f) => readFileSync(resolve(__dirname, '../../styles', f), 'utf8');
+
+/* 9.ª crítica: um só padrão de erro nos registos. */
+describe('9.ª crítica · o erro de um registo', () => {
+  const exit = { requestClose: () => {}, showUnsaved: false };
+  const Registo = ({ error, children }) => (
+    <RegistrationShell title="Novo treino" accent="run" exit={exit} error={error} primaryAction={<button type="button">Guardar</button>}>
+      <FieldInput id="a" aria-label="A" defaultValue="" /><FieldInput id="b" aria-label="B" defaultValue="" />{children}
+    </RegistrationShell>
+  );
+
+  it('o campo de que se fala marca-se e aponta para a frase; a frase sai ao corrigir esse campo', () => {
+    const onClear = vi.fn();
+    render(<Registo error={{ message: 'A está mal.', field: 'a', onClear }} />);
+    expect(screen.getByLabelText('A')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('A')).toHaveAccessibleDescription('A está mal.');
+    expect(screen.getByLabelText('B')).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(screen.getByLabelText('B'), { target: { value: '1' } });
+    expect(onClear).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: '1' } });
+    expect(onClear).toHaveBeenCalled();
+  });
+
+  it('uma gravação que falhou leva o foco à frase dela, e fica até se tentar outra vez', () => {
+    const onClear = vi.fn();
+    const { rerender } = render(<Registo error={{ message: '' }} />);
+    expect(document.body).toHaveFocus();
+    rerender(<Registo error={{ message: 'Não deu para guardar.', onRetry: () => {}, onClear }} />);
+    expect(document.activeElement).toContainElement(screen.getByRole('alert'));
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: '1' } });
+    expect(onClear).not.toHaveBeenCalled();
+  });
+
+  it('o contorno vermelho ganha ao do poço', () => {
+    expect(css('globals.css')).toMatch(/\[aria-invalid="true"\] \{ border-color: var\(--danger\) !important; \}/);
+  });
+});
 
 describe('8.ª crítica · acessibilidade', () => {
   afterEach(() => vi.unstubAllGlobals());

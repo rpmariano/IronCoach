@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useId, useLayoutEffect, useRef } from 'react';
+import React, { createContext, forwardRef, useCallback, useContext, useId, useLayoutEffect, useRef } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import '../../../styles/v2-registo-partilhado.css';
 
@@ -32,13 +32,25 @@ export function keepVisible(el, { delay = 300 } = {}) {
   }
 }
 
+/* Um só padrão de erro nos registos (9.ª crítica): quem valida diz o id do campo, e o campo marca-se
+   sozinho (aria-invalid, o contorno vermelho) e aponta para a frase. { field, errorId } | null. */
+export const FieldErrorContext = createContext(null);
+function useFieldError(props) {
+  const err = useContext(FieldErrorContext);
+  const mine = !!err?.field && err.field === props.id;
+  return {
+    'aria-invalid': props['aria-invalid'] || mine || undefined,
+    'aria-describedby': props['aria-describedby'] || (mine ? err.errorId : undefined),
+  };
+}
+
 const withKeepVisible = (onFocus) => (e) => {
   keepVisible(e.currentTarget);
   onFocus?.(e);
 };
 
 export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, ...props }, ref) {
-  return <input ref={ref} onFocus={withKeepVisible(onFocus)} className={`${FIELD_CLS} ${className}`.trim()} {...props} />;
+  return <input ref={ref} onFocus={withKeepVisible(onFocus)} className={`${FIELD_CLS} ${className}`.trim()} {...props} {...useFieldError(props)} />;
 });
 
 /* Bug #96 (2026-11-01, print do Rui): o objetivo vindo do plano ficava numa caixa de 2 linhas com
@@ -78,6 +90,7 @@ export const FieldTextarea = forwardRef(function FieldTextarea({ className = '',
       onInput={(e) => { fitTextarea(e.currentTarget, maxHeight); onInput?.(e); }}
       className={`${FIELD_CLS} resize-none leading-6 [-webkit-text-size-adjust:100%] [text-size-adjust:100%] ${className}`.trim()}
       {...props}
+      {...useFieldError(props)}
     />
   );
 });
@@ -99,7 +112,7 @@ export function FieldBlock({ className = '', children, ...rest }) {
 }
 
 export const FieldSelect = forwardRef(function FieldSelect({ className = '', ...props }, ref) {
-  return <select ref={ref} className={`${FIELD_CLS} ${className}`.trim()} {...props} />;
+  return <select ref={ref} className={`${FIELD_CLS} ${className}`.trim()} {...props} {...useFieldError(props)} />;
 });
 
 /** Põe o cursor no fim do campo ao focar (bug #100: nas gramas, para apagar os números com o

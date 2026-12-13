@@ -141,6 +141,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      café com açúcar, o molho) ou a quantidade que se sabe. Basta uma das
      duas coisas para analisar. */
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorField, setErrorField] = useState(null); // o campo de que fala o errorMsg
 
   // Foto (IA)
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
@@ -742,6 +743,17 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     });
   };
 
+  // O «+» e os atalhos desativam-se ou saem ao juntar, e o foco caía no topo da página: vai para o
+  // alimento que entrou (sem abrir o teclado). Ao tirar um, para o que fica no lugar dele.
+  const itemCount = useRef(0);
+  useEffect(() => {
+    const before = itemCount.current;
+    itemCount.current = manualItems.length;
+    if (!isFormDirty || before === manualItems.length || !manualItems.length) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.getElementById(`mr-item-${manualItems[manualItems.length - 1].key}`)?.focus({ preventScroll: true });
+  }, [manualItems, isFormDirty]);
+
   const handleRemoveManualItem = (key) => {
     setManualItems(prev => prev.filter(i => i.key !== key));
     setIsFormDirty(true);
@@ -777,12 +789,15 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   const notesOnly = notes.trim().length >= 3;
   const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly;
   // Gramas impossíveis num alimento da lista (o servidor aceita até 5000): diz-se qual e leva-se lá o foco.
+  const failGrams = (problem) => {
+    setErrorMsg(problem.message);
+    setErrorField(problem.key ? `mr-gramas-${problem.key}` : null);
+    if (problem.key) focusMissingField(`mr-gramas-${problem.key}`);
+  };
   const blockBadGrams = () => {
     const problem = writtenItemsProblem(manualItems, savedItemsRef.current);
-    if (!problem) return false;
-    setErrorMsg(problem.message);
-    focusMissingField(`mr-gramas-${problem.key}`);
-    return true;
+    if (problem) failGrams(problem);
+    return !!problem;
   };
   const handleAnalyze = () => {
     if (!canAnalyze || isAnalyzing || reading) return;
@@ -790,7 +805,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     if (needsRead) { handleRead(); return; }
     if (readValid) {
       const problem = reviewedItemsProblem(readState.items);
-      if (problem) { setErrorMsg(problem); return; }
+      if (problem) { failGrams(problem); return; }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
@@ -1033,7 +1048,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg }}
+      error={{ message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
@@ -1254,7 +1269,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                   <label className="flex items-center gap-1 shrink-0">
                     <FieldInput
                       type="text" inputMode="decimal"
+                      id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
+                      aria-invalid={gramsProblem(item.quantity_grams) ? true : undefined}
                       value={item.quantity_grams ?? ''}
                       placeholder="g"
                       onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
@@ -1297,7 +1314,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
               {[...manualItems].reverse().map(item => (
-                <div key={item.key} className="mealreg-row">
+                <div key={item.key} id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
                   {isEditing ? (
                     <>
                       <FieldInput

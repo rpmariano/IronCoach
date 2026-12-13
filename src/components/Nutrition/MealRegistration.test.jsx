@@ -1185,8 +1185,11 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Escreve as gramas entre 1 e 5000.');
     expect(screen.queryByTestId('meal-items')).toBeNull();
     fireEvent.change(gramas, { target: { value: '150' } });
+    document.activeElement.blur(); // sem um campo com o foco, como depois de fechar o teclado
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
     const naLista = screen.getByLabelText('Gramas de Arroz');
+    // O foco não cai no topo da página: vai para o alimento que entrou.
+    expect(screen.getByRole('group', { name: 'Arroz' })).toHaveFocus();
     fireEvent.change(naLista, { target: { value: '99999' } });
     expect(naLista).toHaveAttribute('aria-invalid', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Analisar refeição' }));

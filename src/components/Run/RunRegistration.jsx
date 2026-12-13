@@ -638,7 +638,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   };
   // O erro junto ao campo some-se quando ele muda (o atleta já está a corrigir).
   const renderFieldErrorV2 = (fields) => (v2 && fieldErrorV2 && fields.includes(fieldErrorV2.field) ? (
-    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--warn-soft, var(--warn))' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
+    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--danger)' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
       {fieldErrorV2.msg}
     </p>
   ) : null);
@@ -3681,7 +3681,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           /* Os números: os prints (opcionais) e logo a seguir os campos,
               sempre à vista — "Ler os prints" enche os que estiverem vazios.
               No v2 os prints saem daqui: vão para o topo do ecrã. */
-          <RegistrationSection step={2} title="Os números" done={Boolean(runDistance && runDuration)}>
+          <RegistrationSection step={2} title="Os números" done={Number(runDistance) > 0 && parseDurationToSeconds(runDuration) > 0 && !raceTimeBlock()}>
             {showToggle && !v2 && renderPhotoBlock()}
             {renderEditPhotos(false)}
             {renderCoreMetrics(false)}
@@ -4266,7 +4266,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       isSaving={isSubmitting || finishing || analyzingRun}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
+      error={{ message: errorMsg, field: fieldErrorV2?.field, fieldErrorId: 'rr-v2-erro', onClear: () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
       overlays={(
         <>
       {/* Modal Bottom Sheet para métricas em falta */}

@@ -53,14 +53,14 @@ export function reviewedItemsPayload(items) {
   }));
 }
 
-/** O que impede gravar os alimentos revistos, ou null: lista vazia, ou gramas fora de 0 < g ≤ 5000. */
+/** O que impede gravar os alimentos revistos, { key?, message } ou null: lista vazia, ou gramas fora de 0 < g ≤ 5000. */
 export function reviewedItemsProblem(items) {
-  if (!items?.length) return 'A refeição tem de ter pelo menos um alimento. Volta a ler as fotos ou escreve-os.';
+  if (!items?.length) return { message: 'A refeição tem de ter pelo menos um alimento. Volta a ler as fotos ou escreve-os.' };
   const bad = items.find((it) => {
     const g = gramsValue(it.quantity_grams);
     return g == null || g > MAX_ITEM_GRAMS;
   });
-  return bad ? `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` : null;
+  return bad ? { key: bad.key, message: `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` } : null;
 }
 
 /** Gramas escritas num alimento: o que está fora do possível, ou null. Em branco é «a Carol estima». */

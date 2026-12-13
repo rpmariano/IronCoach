@@ -664,6 +664,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
+    setBlockedField(problem.field || null);
     blockedMsgRef.current = problem.message;
     if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
     if (problem.field) focusMissingField(problem.field);
@@ -671,11 +672,13 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   };
   // Corrigido o valor, o aviso dele sai logo, sem esperar por outro «Guardar».
   const blockedMsgRef = useRef(null);
+  const [blockedField, setBlockedField] = useState(null);
   useEffect(() => {
     const blocked = blockedMsgRef.current;
     if (!blocked) return;
     if (gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues())?.message === blocked) return;
     blockedMsgRef.current = null;
+    setBlockedField(null);
     setErrorMsg((msg) => (msg === blocked ? '' : msg));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercises, durationStr, avgHr, maxHr, calories]);
@@ -1022,7 +1025,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       isSaving={isSaving}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
+      error={{ message: errorMsg, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
       leaveMissing={!isEditing && nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
@@ -1120,7 +1123,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         />
       </RegistrationSection>
 
-      <RegistrationSection step={stepOf(3)} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
+      <RegistrationSection step={stepOf(3)} title="Exercícios" done={exercises.some((ex) => (ex.name || '').trim()) && !gymValueProblem({ exercises }, savedValues())} className="[&>*]:mb-0!">
         <ExerciseEditor
           exercises={exercises}
           onChange={(next) => { setExercises(next); setIsFormDirty(true); }}

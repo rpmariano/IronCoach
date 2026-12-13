@@ -414,6 +414,23 @@ describe('Perfil — Altura (height_cm) sem pontuação', () => {
     expect(mocks.updates.length).toBe(0);
   });
 
+  it('uma altura impossível fica com o erro no campo; um valor antigo em que ninguém mexeu não trava', async () => {
+    useAppStore.setState({ profile: { ...PROFILE, height_cm: 1800 } });
+    render(<Perfil />);
+    const altura = document.getElementById('perfil-altura');
+    fireEvent.change(altura, { target: { value: '1750' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    await waitFor(() => expect(altura).toHaveFocus());
+    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
+    expect(altura).toHaveAttribute('aria-invalid', 'true');
+    expect(mocks.updates.length).toBe(0);
+    fireEvent.change(altura, { target: { value: '1800' } });
+    expect(altura).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(document.getElementById('perfil-nome'), { target: { value: 'Rui' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    await waitFor(() => expect(mocks.updates.length).toBe(1));
+  });
+
   it('um valor inteiro (175) passa na validação e é gravado', async () => {
     render(<Perfil />);
     abrirMetas();

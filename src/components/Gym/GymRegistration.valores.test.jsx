@@ -45,6 +45,8 @@ describe('Ginásio · valores fora do possível', () => {
     fireEvent.change(FC(), { target: { value: '26' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByTestId('save-error-line')).toHaveTextContent('FC média: 26 bpm está fora do possível.');
+    expect(FC()).toHaveAttribute('aria-invalid', 'true');
+    expect(FC()).toHaveAccessibleDescription(/fora do possível/);
     expect(mocks.invoke).not.toHaveBeenCalled();
     // Corrigido, o aviso sai logo.
     fireEvent.change(FC(), { target: { value: '126' } });
