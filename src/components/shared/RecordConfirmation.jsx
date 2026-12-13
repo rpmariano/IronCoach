@@ -78,13 +78,17 @@ export const DUR_CONFIRM_EXIT_FIRST = 3000;
 /* O visto simples sai sozinho ao fim disto (bug #49). */
 export const DUR_CONFIRM_AUTO_CLOSE = 3000;
 
-export default function RecordConfirmation({ label = 'Registo guardado', tone = 'ok', achievement = null, first = null, onDone }) {
+/* Com uma segunda ação («Juntar mais dados», 8.ª crítica), 3 s não chegam para ler e escolher. */
+export const DUR_CONFIRM_AUTO_CLOSE_ACTION = 8000;
+
+export default function RecordConfirmation({ label = 'Registo guardado', tone = 'ok', achievement = null, first = null, action = null, onDone }) {
   const { cls, btn, Icon } = TONES[tone] || TONES.ok;
   const [showAchievement, setShowAchievement] = useState(() => !!achievement && prefersReducedMotion());
   // Com movimento reduzido, ela já lá está no primeiro render.
   const [showFirst, setShowFirst] = useState(() => !!first && prefersReducedMotion());
   const doneRef = useRef(false);
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
   /* Com a confirmação à vista o registo já está gravado: o ecrã deixa de
      contar como "aberto" para a reposição depois de o Android matar a app
      (utils/navigationRestore.js) — senão reabria um registo já gravado. */
@@ -106,7 +110,7 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
        único de SAÍDA é o do visto simples (bug #49). */
     if (achievement && !first) timers.push(setTimeout(() => setShowAchievement(true), reduced ? 0 : DUR_ACHIEVEMENT_IN));
     if (first && !reduced) timers.push(setTimeout(() => setShowFirst(true), DUR_FIRST_IN));
-    if (tone !== 'race' && !achievement && !first) timers.push(setTimeout(finish, DUR_CONFIRM_AUTO_CLOSE));
+    if (tone !== 'race' && !achievement && !first) timers.push(setTimeout(finish, action ? DUR_CONFIRM_AUTO_CLOSE_ACTION : DUR_CONFIRM_AUTO_CLOSE));
     return () => timers.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -121,15 +125,18 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
   /* O foco vai para o botão de dispensa e não sai dali enquanto a mensagem
      estiver aberta — é o que `aria-modal` promete, e o ecrã por baixo
      continua montado. Mesmo padrão das boas-vindas da Carol
-     (Welcome/CarolWelcome.jsx): só há uma ação, por isso o Tab devolve
-     sempre o foco ao botão. Ao fechar, o foco volta a quem o tinha. */
+     (Welcome/CarolWelcome.jsx): o Tab roda pelos botões da mensagem (um, ou
+     dois quando há `action`). Ao fechar, o foco volta a quem o tinha. */
   useEffect(() => {
     const antes = document.activeElement;
     closeRef.current?.focus?.({ preventScroll: true });
     const onKey = (e) => {
       if (e.key !== 'Tab') return;
       e.preventDefault();
-      closeRef.current?.focus?.({ preventScroll: true });
+      const botoes = [...(panelRef.current?.querySelectorAll('button') || [])];
+      const i = botoes.indexOf(document.activeElement);
+      const next = botoes[(i + (e.shiftKey ? -1 : 1) + botoes.length) % botoes.length] || closeRef.current;
+      next?.focus?.({ preventScroll: true });
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -156,6 +163,7 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
       {/* Clicar NA mensagem não a fecha — só clicar fora dela. */}
       <div
         className="v2-mom-panel"
+        ref={panelRef}
         data-testid="record-confirmation-panel"
         onClick={(e) => e.stopPropagation()}
         style={{ cursor: 'auto' }}
@@ -196,6 +204,16 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
         >
           Continuar
         </button>
+        {action && (
+          <button
+            type="button"
+            data-testid="record-confirmation-action"
+            onClick={() => { if (doneRef.current) return; doneRef.current = true; action.onClick(); }}
+            className="v2-mom-btn is-quiet"
+          >
+            {action.label}
+          </button>
+        )}
       </div>
     </div>
   );

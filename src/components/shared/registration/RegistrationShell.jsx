@@ -107,7 +107,7 @@ export default function RegistrationShell({
         missing={leaveMissing}
       />
 
-      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} onDone={confirmation.done} />}
+      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
       <ActionBar className={actionBarClassName || undefined}>
         {error?.message ? (

@@ -227,6 +227,72 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
   });
 });
 
+describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  const gravada = {
+    id: 'run-m', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [],
+  };
+  const guardar = async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    return screen.findByTestId('record-confirmation');
+  };
+
+  it('não pergunta pelas métricas: grava, e a confirmação oferece «Juntar mais dados»', async () => {
+    const confirmacao = await guardar();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
+    expect(within(confirmacao).getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+    expect(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' })).toBeInTheDocument();
+  });
+
+  it('o que se junta depois atualiza essa corrida (run_id), nunca cria outra', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '151' } });
+    mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 151 } } }, error: null });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    const outra = await screen.findByTestId('record-confirmation');
+    const { body } = mocks.invoke.mock.calls[1][1];
+    expect(body.run_id).toBe('run-m');
+    expect(body.client_request_id).toBeUndefined();
+    expect(body.avg_heart_rate_bpm).toBe(151);
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+    // Não se insiste: a segunda confirmação já não oferece.
+    expect(within(outra).queryByRole('button', { name: 'Juntar mais dados' })).toBeNull();
+  });
+
+  it('um print junto depois: reanalisa essa corrida, e o que ele escreveu à mão ganha', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Mais prints/ }));
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, photo_paths: ['user-1/a.jpg'] } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    const { body } = mocks.invoke.mock.calls[1][1];
+    expect(body.run_id).toBe('run-m');
+    expect(body.images).toEqual(['AAA']);
+    expect(body.typed).toMatchObject({ distance_km: 8, duration_seconds: 2700 });
+  });
+
+  it('guardar outra vez sem mudar nada fecha, sem a voltar a analisar', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    fireEvent.click(await screen.findByTestId('v2-runreg-save'));
+    await screen.findByTestId('record-confirmation');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('O registo à mão · v1 igual', () => {
   beforeEach(() => act(() => setDesignV2(false)));
 

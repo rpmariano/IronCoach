@@ -342,15 +342,15 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       expect(body.images).toEqual([]);
     });
 
-    it('"Prosseguir" depois de mudar o nome grava-o — a mudança não se perde', async () => {
+    it('fechar o aviso diz que a corrida já está gravada; mudar o nome e analisar grava-o', async () => {
       mocks.updateRun.mockResolvedValueOnce({ error: null });
       await chegarAoAviso();
-      // Fecha-se o aviso, muda-se o nome, reabre-se pelo botão flutuante e
-      // prossegue-se.
+      // 8.ª crítica: sem botão flutuante; a linha por cima do botão diz onde se está.
       fireEvent.click(within(screen.getByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: 'Fechar' }));
       fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: 'Rodagem do Tejo' } });
-      fireEvent.click(await screen.findByRole('button', { name: /Métricas em falta/ }));
-      fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+      expect(screen.queryByRole('button', { name: /Métricas em falta/ })).toBeNull();
+      expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está gravada.');
+      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
 
       await dispensarConfirmacao();
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -464,7 +464,6 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await screen.findByAltText('Print 1');
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 149 } } }, error: null });
       fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
-      fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const { body } = mocks.invoke.mock.calls[1][1];
       expect(body.mode).toBe('manual');
@@ -496,8 +495,6 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       const atualizada = { ...gravada, details: { avg_heart_rate_bpm: 150 } };
       mocks.invoke.mockResolvedValueOnce({ data: { run: atualizada }, error: null });
       fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
-      // Ainda faltam métricas no formulário: o aviso volta, e prossegue-se.
-      fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const [, { body }] = mocks.invoke.mock.calls[1];
@@ -691,7 +688,6 @@ describe('RunRegistration — formulário único com details reais (revisão pr�
     fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '151' } });
     mocks.invoke.mockResolvedValueOnce({ data: { run: { ...lida, details: { ...lida.details, avg_heart_rate_bpm: 151 } } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const { body } = mocks.invoke.mock.calls[1][1];
     expect(body.mode).toBe('manual');
@@ -783,7 +779,6 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -1308,7 +1303,6 @@ describe('RunRegistration — editar corrida existente', () => {
 
     fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -1326,7 +1320,6 @@ describe('RunRegistration — editar corrida existente', () => {
 
     fireEvent.change(screen.getByDisplayValue('165'), { target: { value: '178' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -1340,7 +1333,6 @@ describe('RunRegistration — editar corrida existente', () => {
 
     fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -1506,7 +1498,6 @@ describe('RunRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive 
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -1837,7 +1828,6 @@ describe('RunRegistration — modo prova', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -2084,7 +2074,6 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(
       mocks.updates.some(u => u.table === 'runs' && u.payload.start_time === '09:12'),
@@ -2355,7 +2344,6 @@ describe('RunRegistration — hora de início', () => {
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.length).toBeGreaterThan(0));
     expect(mocks.updates[0]).toEqual({ table: 'runs', payload: { start_time: '07:30' }, id: 'run-7' });
@@ -2371,7 +2359,6 @@ describe('RunRegistration — hora de início', () => {
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalled());

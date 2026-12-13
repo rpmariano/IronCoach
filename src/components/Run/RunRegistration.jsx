@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ImagePlus, X, Sparkles, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
+import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -642,7 +642,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const finishEmptyRunPrompt = (prompt) => {
     setEmptyRunPrompt(null);
     if (prompt?.kind === 'exit') onClose?.(prompt.opts);
-    else if (prompt?.kind === 'sheet') setSheetClosedViaTouch(true);
   };
   const deleteEmptyRun = async () => {
     const run = emptyCreatedRunV2();
@@ -689,7 +688,20 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      analisado e o "Falar com a Carol", que o atleta precisa de ver. */
   const [confirmation, setConfirmation] = useState(null);
 
-  const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada') => {
+  /* Guardar grava logo; o que falta oferece-se na confirmação (8.ª crítica, PRD 3.2). Uma vez por
+     registo, e só num treino: uma prova tem o hub para isso. `missing`: as métricas em falta. */
+  const offeredMoreRef = useRef(false);
+  const firstMomentShownRef = useRef(false);
+  const addMoreToSavedRun = (run, missing) => {
+    setConfirmation(null);
+    // A corrida gravada passa a ser a deste ecrã: o que se juntar atualiza-a, nunca cria outra.
+    adoptCreatedRun(run, { manual: true });
+    sheetFromRef.current = 'photo';
+    setMissingKeysList(missing);
+    setShowMissingMetricsSheet(true);
+  };
+
+  const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada', missing = []) => {
     const hadPendingNav = exit.hasPendingNav();
     // O primeiro registo deste tipo, ou um recorde de treino (ritmo aos
     // 5/10/21 km, a corrida mais longa): a Carol diz o que ele quer dizer
@@ -699,7 +711,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // corrida de outro dia, ou um treino duro amanhã no plano, mudam a frase.
     const st = useAppStore.getState();
     const aceites = new Set((st.coachPlans || []).filter((p) => p?.status === 'aceite').map((p) => p.id));
-    const first = !runIdToEdit && (firstRecordMoment('run', st, createdRecord)
+    const first = !runIdToEdit && !firstMomentShownRef.current && (firstRecordMoment('run', st, createdRecord)
       || runRecordMoment(createdRecord, st.runs, {
         todayISO: todayISO(),
         planItems: (st.coachPlanItems || []).filter((i) => aceites.has(i?.plan_id)),
@@ -708,7 +720,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
+    if (first) firstMomentShownRef.current = true;
+    const offerMore = missing.length > 0 && !offeredMoreRef.current && !hadPendingNav && createdRecord?.id && runKind === 'treino';
+    if (offerMore) offeredMoreRef.current = true;
+    const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
+    setConfirmation({ label, first, action, done: () => {
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
@@ -731,7 +747,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      reconstrói `details` de raiz e apagaria a fonte sem isto). */
   const [runSourceApp, setRunSourceApp] = useState(null);
   const [userBypassedMissingSheet, setUserBypassedMissingSheet] = useState(false);
-  const [sheetClosedViaTouch, setSheetClosedViaTouch] = useState(false);
   const [pendingCreatedRun, setPendingCreatedRun] = useState(null);
   const [pendingForceReanalyze, setPendingForceReanalyze] = useState(false);
 
@@ -1109,7 +1124,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // A corrida já estava gravada: tudo o que se fizer a seguir é sobre
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
       const run = persisted.createdRun;
-      createdRunRef.current = { run, photosShown: false };
+      createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1149,6 +1164,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // falta): sem ela, um rascunho reaberto — o Android mata a app com o
     // seletor de prints aberto — voltava a criar a corrida.
     createdRun: pendingCreatedRun,
+    createdManual: !!(pendingCreatedRun && createdRunRef.current?.manual),
     // E as métricas do formulário quando ela ficou gravada (createdFormSigRef):
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
@@ -1256,11 +1272,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Com a corrida já gravada, mexer nos prints torna velho o aviso das
   // métricas em falta — era sobre os prints de antes; a próxima análise diz
-  // o que falta. Sem isto o botão "Métricas em falta" ficava lá.
+  // o que falta.
   const clearStaleMissingMetrics = () => {
     if (!createdRunRef.current) return;
     setMissingKeysList([]);
-    setSheetClosedViaTouch(false);
   };
 
   /* Reanálise pelos prints (a editar, com prints removidos ou novos): sem
@@ -1713,7 +1728,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      gravada quando isto corre: se a ligação ou as memórias falharem, não se
      desfaz nada — fica o aviso com "Tentar de novo" e o atleta não perde o
      registo por causa de uma foto. */
-  const finishSavedRun = async (savedRun, label) => {
+  const finishSavedRun = async (savedRun, label, missing = []) => {
     /* A hora é a primeira coisa a assentar, porque é comum aos quatro
        caminhos. Se falhar não se desfaz nada nem se bloqueia o fecho: é um
        campo opcional, e perder a corrida inteira por causa dele seria pior
@@ -1746,7 +1761,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       if (runKind === 'competicao' && !raceId) {
         run = await autoCreateRaceForCompetition(run);
       }
-      finishCreateAndGoToCalendar(run, label);
+      finishCreateAndGoToCalendar(run, label, missing);
       return;
     }
     savedRaceRunRef.current = run;
@@ -1833,7 +1848,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      com ela passam a ser dela ({ path }, como a editar) e ela vai para o
      rascunho (createdRun). Tudo o que se fizer a seguir é sobre ela — mais
      prints, "Manual", ou reabrir depois de o Android matar a app. */
-  const adoptCreatedRun = (run) => {
+  const adoptCreatedRun = (run, { manual = false } = {}) => {
     const paths = run.photo_paths || [];
     // Os prints novos (ainda em base64) são os últimos de photo_paths: a
     // analyze-run grava [...os que ficaram, ...os novos]. Casar por índice
@@ -1853,7 +1868,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // À vista estão todos os prints da corrida? Senão, a reanálise mantém
     // os que faltam (photosShown falso) em vez de os deitar fora.
     const shown = new Set([...runPhotos.filter((p) => p.path).map((p) => p.path), ...freshPaths]);
-    createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)) };
+    // `manual`: gravada pelos campos. O que lá está é dele, e ganha à leitura de um print junto depois.
+    createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)), manual };
     setPendingCreatedRun(run);
   };
 
@@ -1941,6 +1957,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       await finishCreatedRun({ ...created.run, ...payload });
       return;
     }
+    const typed = created.manual ? typedFormFields() : editedTypedSinceCreated();
     const editRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
       body: {
         run_id: created.run.id,
@@ -1956,7 +1973,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         shoe_id: shoeId,
         notes: runNotes.trim() ? runNotes.trim() : null,
         // O que ele escreveu depois do aviso ganha à releitura dos prints.
-        ...(editedTypedSinceCreated() ? { typed: editedTypedSinceCreated() } : {}),
+        ...(typed ? { typed } : {}),
       },
     }, ANALYZE_TIMEOUT_MS);
     const { data, error } = editRes;
@@ -2183,8 +2200,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     }
 
     const missing = detectMissingRunMetrics(details, runDistance, runDuration, isWalkSelected);
-    // Com prints novos/removidos não se insiste: a reanálise vai lê-los.
-    const shouldNag = missing.length > 0 && !userBypassedMissingSheet && !isBypass && !photosChanged && (!runIdToEdit || signatureChanged);
+    /* Guardar grava, não pergunta (8.ª crítica, 2026-12-12): as métricas em falta oferecem-se na
+       confirmação, com «Juntar mais dados». Sem a distância e o tempo não há corrida: no v2 trava o
+       missingCoreV2 (acima), na v1 a folha. */
+    const coreGone = missing.some((k) => k === 'distance_km' || k === 'duration_seconds');
+    const shouldNag = !v2 && coreGone && !userBypassedMissingSheet && !isBypass && !photosChanged && (!runIdToEdit || signatureChanged);
 
     if (shouldNag) {
       sheetFromRef.current = 'form';
@@ -2353,7 +2373,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // nutrição dos dois dias (ver specs/plano-de-treino.md §4).
       await completePlanItemForRun(newlySavedRun);
 
-      await finishSavedRun(newlySavedRun, 'Corrida registada');
+      await finishSavedRun(newlySavedRun, 'Corrida registada', created ? [] : missing);
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
@@ -2666,6 +2686,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const handleSaveManualV2 = () => {
     if (isSubmitting || analyzingRun || reading) return;
     if (v2Stage === 'shot') setManualOpenV2(true);
+    // Já gravada e sem nada de novo: fecha, sem a voltar a analisar.
+    const created = createdRunRef.current;
+    if (created && !metricsEditedSinceCreated() && formMatchesRun(created.run)) { finishCreatedRun(created.run); return; }
     handleSaveCorrida();
   };
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
@@ -2716,9 +2739,19 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   );
   /* Design v2: na ActionBar o --mod-prova passa a neutro; o «Registar a prova» é a ação da prova e
      fica âmbar (o invólucro é display: contents, só serve para o CSS lhe acertar). */
-  const primaryAction = v2 && isRaceMode && !runIdToEdit
+  const primaryActionRace = v2 && isRaceMode && !runIdToEdit
     ? <div className="v2-runreg-go" data-testid="v2-runreg-go">{primaryActionBase}</div>
     : primaryActionBase;
+  /* A corrida já está gravada e ele está a juntar o que falta: di-lo por cima do botão. Antes era um
+     botão flutuante, por cima do formulário, a reabrir a folha das métricas. */
+  const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (
+    <div className="w-full flex flex-col gap-1.5">
+      <p role="status" data-testid="run-already-saved" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
+        A corrida já está gravada. O que juntares atualiza-a.
+      </p>
+      {primaryActionRace}
+    </div>
+  ) : primaryActionRace;
 
   const isRepeatType = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
   const isWalkSelected = runKind === 'treino' && runTrainingType === WALK_TRAINING_TYPE;
@@ -4174,8 +4207,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         onProceedAnyway={handleProceedAnyway}
         onClose={() => {
           setShowMissingMetricsSheet(false);
-          if (emptyCreatedRunV2()) { setEmptyRunPrompt({ kind: 'sheet' }); return; }
-          setSheetClosedViaTouch(true);
+          if (emptyCreatedRunV2()) setEmptyRunPrompt({ kind: 'sheet' });
         }}
       />
       <ConfirmDeleteModal
@@ -4187,20 +4219,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         confirmLabel="Eliminar corrida"
         message="A corrida ficou gravada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
-
-      {/* Botão flutuante para reabrir o Bottom Sheet quando fechado pelo traço */}
-      {sheetClosedViaTouch && !showMissingMetricsSheet && missingKeysList.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowMissingMetricsSheet(true)}
-          className="v2-btn is-coach is-sm is-auto is-ic hide-when-keyboard fixed right-5 z-[90] coach-nudge"
-          style={{ bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
-        >
-          <Sparkles size={16} aria-hidden="true" />
-          <span>Métricas em falta ({missingKeysList.length})</span>
-        </button>
-      )}
-
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:
           um campo obrigatório em falta tem de parar o ecrã, não ficar numa
