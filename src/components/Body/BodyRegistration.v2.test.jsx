@@ -25,7 +25,7 @@ const selectPhoto = async () => {
   await fireEvent.change(input, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
   await screen.findByAltText('Print 1');
 };
-const sectionTitles = () => [...document.querySelectorAll('h3')].map((h) => h.textContent.trim());
+const sectionTitles = () => [...document.querySelectorAll('h2')].map((h) => h.textContent.trim());
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -49,6 +49,10 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(screen.queryByTestId('body-reg-manual')).toBeNull();
     expect(screen.queryByTestId('body-reg-shot')).toBeNull();
     expect(sectionTitles()).toEqual(['Prints da balança', 'Quando', 'As medidas', 'Condições e observações']);
+    // Vazio, o botão está inativo e diz porquê; com um valor, abre (8.ª crítica, P2).
+    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve pelo menos um valor');
+    fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '70.5' } });
     expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeEnabled();
   });
 

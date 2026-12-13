@@ -281,6 +281,9 @@ body {
 }
 .tab-swipe-carousel::-webkit-scrollbar { display: none; }
 .tab-swipe-page {
+  /* O que é absoluto lá dentro (os sr-only) fica preso à página: sem isto escapava ao overflow e
+     alargava o documento para 1090 px (8.ª crítica). */
+  position: relative;
   flex: 0 0 100%;
   width: 100%;
   min-width: 0;
@@ -305,6 +308,13 @@ body {
    discutir com o scroll suave que a troca de separador dispara ao mesmo
    tempo. */
 .tab-enter > * { animation: tabEnter var(--dur-tab-content) var(--ease-out); }
+/* A conversa enche o ecrã entre o cabeçalho e a barra de baixo: com poucas mensagens a caixa de
+   escrever ficava a meio (8.ª crítica). Com muitas, cresce e rola como antes. */
+.coach-screen { min-height: calc(100dvh - var(--header-h) - var(--deletion-banner-h, 0px) - var(--scroll-pad-bottom)); }
+/* A conversa da Carol entra só com opacidade: um transform no ecrã passava a ser a referência dos
+   elementos fixos lá dentro (o botão das propostas), que saltavam durante a entrada (8.ª crítica). */
+.tab-enter-fade, .tab-enter > .tab-enter-fade { animation: tabEnterFade var(--dur-tab-content) var(--ease-out); }
+@keyframes tabEnterFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tabEnter {
   from { transform: translateX(var(--tab-enter-from, 14px)); opacity: 0; }
   to   { transform: translateX(0); opacity: 1; }

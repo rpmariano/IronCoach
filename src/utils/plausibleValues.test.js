@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest';
+import { runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
+
+const LABELS = [
+  { key: 'weight_kg', label: 'Peso', unit: 'kg' },
+  { key: 'body_fat_pct', label: 'Gordura corporal', unit: '%' },
+  { key: 'muscle_mass_kg', label: 'Massa muscular', unit: 'kg' },
+];
+const supino = (weight, reps = 5, name = 'Supino', extra = {}) => [{ key: 'e1', name, type: 'forca', sets: [{ key: 's1', weight, reps }], ...extra }];
+
+describe('runTimeProblem: uma corrida qualquer', () => {
+  it('10 km em 12:00 não passa e sugere 1:12:00 (faltou a hora)', () => {
+    const p = runTimeProblem({ text: '12:00', distanceKm: 10 });
+    expect(p.message).toBe('12:00 em 10 km dá 1:12 /km. Querias dizer 1:12:00?');
+    expect(p.suggestion).toEqual({ seconds: 4320, text: '1:12:00' });
+  });
+  it('10 km em 1:12 (minutos por horas) também sugere 1:12:00', () => {
+    expect(runTimeProblem({ text: '1:12', distanceKm: 10 }).suggestion.text).toBe('1:12:00');
+  });
+  it('sem um tempo provável, pede para confirmar e não inventa', () => {
+    const p = runTimeProblem({ text: '20:00', distanceKm: 42.2 });
+    expect(p.suggestion).toBeNull();
+    expect(p.message).toMatch(/Confirma a distância e o tempo/);
+  });
+  it.each([
+    ['10 km a ritmo de elite', '27:30', 10],
+    ['5 km em 14:00', '14:00', 5],
+    ['1000 m de séries em 2:30', '2:30', 1],
+    ['400 m em 0:55', '0:55', 0.4],
+    ['caminhada de 5 km em 1:15:00', '1:15:00', 5],
+    ['caminhada muito lenta: 2 km em 1:10:00', '1:10:00', 2],
+    ['ultra de 100 km em 24:00:00', '24:00:00', 100],
+  ])('aceita %s', (_, text, distanceKm) => {
+    expect(runTimeProblem({ text, distanceKm })).toBeNull();
+  });
+  it('sem distância, ou sem tempo, não há o que dizer', () => {
+    expect(runTimeProblem({ text: '12:00', distanceKm: null })).toBeNull();
+    expect(runTimeProblem({ text: '', distanceKm: 10 })).toBeNull();
+  });
+});
+
+describe('bodyMetricProblem', () => {
+  it('apanha o zero a mais no peso e a percentagem acima de 100', () => {
+    expect(bodyMetricProblem({ weight_kg: '720' }, LABELS)).toMatchObject({ key: 'weight_kg' });
+    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: expect.stringContaining('182%') });
+  });
+  it('a massa muscular não pode pesar mais do que o corpo', () => {
+    expect(bodyMetricProblem({ weight_kg: '60', muscle_mass_kg: '75' }, LABELS).message).toMatch(/mais do que o peso \(60 kg\)/);
+  });
+  it('aceita os extremos reais e os campos vazios', () => {
+    expect(bodyMetricProblem({ weight_kg: '31.5', body_fat_pct: '4' }, LABELS)).toBeNull();
+    expect(bodyMetricProblem({ weight_kg: '210', body_fat_pct: '58' }, LABELS)).toBeNull();
+    expect(bodyMetricProblem({ weight_kg: '', body_fat_pct: null }, LABELS)).toBeNull();
+  });
+  it('a editar, um valor antigo em que ninguém mexeu não trava', () => {
+    expect(bodyMetricProblem({ weight_kg: '720' }, LABELS, { weight_kg: 720 })).toBeNull();
+    expect(bodyMetricProblem({ weight_kg: '721' }, LABELS, { weight_kg: 720 })).not.toBeNull();
+  });
+});
+
+describe('gymValueProblem', () => {
+  it('apanha uma carga com um zero a mais e diz onde está', () => {
+    expect(gymValueProblem({ exercises: supino('800') })).toMatchObject({ exerciseKey: 'e1', field: 'gs-kg-s1', message: expect.stringContaining('Supino, série 1: 800 kg') });
+  });
+  it('aceita um recordista no agachamento e uma prensa pesada', () => {
+    expect(gymValueProblem({ exercises: supino('595', 1, 'Agachamento') })).toBeNull();
+    expect(gymValueProblem({ exercises: supino('800', 5, 'Prensa de pernas') })).toBeNull();
+  });
+  it('a FC e a duração impossíveis levam ao campo', () => {
+    expect(gymValueProblem({ avgHr: '1450' }).field).toBe('gr-fc-media-bpm');
+    expect(gymValueProblem({ durationStr: '9999' }).field).toBe('gr-duracao-ex-43m');
+    expect(gymValueProblem({ avgHr: '145', maxHr: 190, calories: '900', durationStr: '1:30:00' })).toBeNull();
+  });
+});
+
+describe('gymIsEmpty', () => {
+  it('só a data e o tipo de sessão não são um treino', () => {
+    expect(gymIsEmpty({ kind: 'forca' })).toBe(true);
+    expect(gymIsEmpty({ kind: 'forca', exercises: [{ name: ' ' }] })).toBe(true);
+  });
+  it('uma coisa chega: um exercício, um grupo, a aula, uma métrica ou uma nota', () => {
+    expect(gymIsEmpty({ exercises: [{ name: 'Supino' }] })).toBe(false);
+    expect(gymIsEmpty({ kind: 'forca', categories: ['Peito'] })).toBe(false);
+    expect(gymIsEmpty({ kind: 'aula', classTypes: ['Spinning'] })).toBe(false);
+    expect(gymIsEmpty({ durationStr: '45' })).toBe(false);
+    expect(gymIsEmpty({ notes: 'treino de peito' })).toBe(false);
+  });
+});

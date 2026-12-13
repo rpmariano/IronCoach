@@ -3,7 +3,7 @@ import { useFeature } from '../../utils/features';
 import {
   Eye, PenLine, Clock, Trophy, TrendingUp, Heart, RotateCcw,
   Check, House, Lightbulb, Bell, MessageSquare, Droplets,
-  Plus, Trash2
+  Plus, Trash2, Moon, CalendarDays, BedDouble, Stethoscope, Briefcase, Baby
 } from 'lucide-react';
 import CarolIcon from '../Coach/CarolIcon';
 import CoachAvatar from '../Coach/CoachAvatar';
@@ -454,15 +454,15 @@ export const CATEGORIAS_MEMORIAS = [
 ];
 
 export const EXEMPLOS_MEMORIAS = [
-  { category: 'disponibilidade', note: 'Só posso treinar de manhã cedo (antes das 7h)', label: '⏰ Manhã cedo (< 7h)' },
-  { category: 'disponibilidade', note: 'Treino ao final do dia, após o trabalho', label: '🌙 Treino à noite' },
-  { category: 'disponibilidade', note: 'Disponível às terças, quintas e sábados', label: '📅 Ter, Qui e Sáb' },
-  { category: 'disponibilidade', note: 'Segunda-feira é sempre dia de descanso', label: '⛔ Segundas descanso' },
-  { category: 'limitacao_fisica', note: 'Sensibilidade no joelho direito em descidas longas', label: '🩺 Joelho em descidas' },
-  { category: 'limitacao_fisica', note: 'Histórico de fascite plantar no pé esquerdo', label: '🩺 Fascite plantar' },
-  { category: 'limitacao_fisica', note: 'Asma induzida por esforço em tempo frio', label: '🩺 Asma no frio' },
-  { category: 'contexto_vida', note: 'Trabalho por turnos rotativos, sono irregular', label: '💼 Trabalho por turnos' },
-  { category: 'contexto_vida', note: 'Bebé pequeno em casa, noites mal dormidas frequentes', label: '👶 Noites mal dormidas' },
+  { category: 'disponibilidade', note: 'Só posso treinar de manhã cedo (antes das 7h)', icon: Clock, label: 'Manhã cedo (< 7h)' },
+  { category: 'disponibilidade', note: 'Treino ao final do dia, após o trabalho', icon: Moon, label: 'Treino à noite' },
+  { category: 'disponibilidade', note: 'Disponível às terças, quintas e sábados', icon: CalendarDays, label: 'Ter, Qui e Sáb' },
+  { category: 'disponibilidade', note: 'Segunda-feira é sempre dia de descanso', icon: BedDouble, label: 'Segundas descanso' },
+  { category: 'limitacao_fisica', note: 'Sensibilidade no joelho direito em descidas longas', icon: Stethoscope, label: 'Joelho em descidas' },
+  { category: 'limitacao_fisica', note: 'Histórico de fascite plantar no pé esquerdo', icon: Stethoscope, label: 'Fascite plantar' },
+  { category: 'limitacao_fisica', note: 'Asma induzida por esforço em tempo frio', icon: Stethoscope, label: 'Asma no frio' },
+  { category: 'contexto_vida', note: 'Trabalho por turnos rotativos, sono irregular', icon: Briefcase, label: 'Trabalho por turnos' },
+  { category: 'contexto_vida', note: 'Bebé pequeno em casa, noites mal dormidas frequentes', icon: Baby, label: 'Noites mal dormidas' },
 ];
 
 export function StepMemorias({ draft, set }) {
@@ -521,6 +521,7 @@ export function StepMemorias({ draft, set }) {
                 onClick={() => toggleExemplo(ex)}
                 className={`v2-arr-chip${ativa ? ' is-on' : ''}`}
               >
+                <ex.icon size={15} aria-hidden="true" />
                 <span>{ex.label}</span>
                 {ativa && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
               </button>

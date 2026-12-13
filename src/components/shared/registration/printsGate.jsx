@@ -23,12 +23,22 @@ export const AWAITING_READ_HINT = 'Primeiro lê os prints, no botão junto das f
 /** O botão principal enquanto os prints estão por ler (bug #110): o «Analisar» fica à vista mas
     desativado, e a leitura faz-se no botão junto das fotos (PhotoReadSection) — nunca aqui. */
 export function AwaitingReadAction({ label, hint = AWAITING_READ_HINT }) {
+  return <BlockedAction label={label} reason={hint} />;
+}
+
+/** O botão principal que ainda não pode gravar, o mesmo nos 4 registos (8.ª crítica, P2): o nome da
+    ação, inativo, e por cima o motivo. Antes, a corrida dizia-o no próprio botão, a refeição não o
+    dizia, e o treino e a avaliação tinham-no ativo com o formulário vazio.
+    `coach`: false na corrida à mão, que grava sem a Carol ler imagens (o botão primário neutro). */
+export function BlockedAction({ label, reason, coach = true, testId = undefined }) {
   return (
     <div className="w-full flex flex-col gap-1.5">
-      <p id="awaiting-read-hint" className="text-[11.5px] leading-snug text-center text-[var(--text-2)]">
-        {hint}
+      <p id="awaiting-read-hint" data-testid="reg-blocked-reason" className="text-[13px] leading-snug text-center text-[var(--text-2)]">
+        {reason}
       </p>
-      <CoachAnalyzeButton label={label} disabled aria-describedby="awaiting-read-hint" />
+      {coach
+        ? <CoachAnalyzeButton label={label} disabled aria-describedby="awaiting-read-hint" />
+        : <button type="button" className="v2-btn" disabled aria-describedby="awaiting-read-hint" data-testid={testId}>{label}</button>}
     </div>
   );
 }

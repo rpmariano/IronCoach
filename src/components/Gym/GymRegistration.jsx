@@ -7,7 +7,6 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -20,7 +19,8 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
+import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -31,7 +31,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-components.css';
 import '../../styles/v2-partilhadas.css';
@@ -48,6 +48,8 @@ const GYM_KINDS = [
    20260925162654 — antes a mesma coluna guardava as duas coisas). */
 const CLASS_TYPES = ['HIIT', 'RPM/Cycling', 'Pilates', 'Yoga', 'Body Pump', 'Zumba', 'CrossFit', 'Treino Funcional', 'Natação', 'Outro'];
 
+// O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
+const EMPTY_TEXT = 'Escreve um exercício, a duração ou uma nota.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-gym
 
 /* #125: o que se vê do registo (o exercício aberto e o scroll), guardado à parte do rascunho. */
@@ -642,6 +644,19 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     analysis.run(analyzePhotosTask);
   };
 
+  // Um valor impossível (uma carga com um zero a mais) não se grava: diz-se qual é, abre-se o
+  // exercício onde está e leva-se o foco até ele.
+  const [openRequest, setOpenRequest] = useState(null);
+  const blockImpossibleValue = () => {
+    const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories });
+    if (!problem) return false;
+    setErrorMsg(problem.message);
+    if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
+    if (problem.field) focusMissingField(problem.field);
+    return true;
+  };
+  const nothingToSave = !photos.length && gymIsEmpty({ exercises, categories, classTypes, kind, durationStr, calories, avgHr, maxHr, exertion, name, notes });
+
   // ----------------------------------
   // REGISTO MANUAL — os valores já vêm todos do formulário (nada para o
   // Gemini extrair de imagem nenhuma); o mesmo pedido grava a sessão E gera
@@ -705,7 +720,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   //   • Só a data/nome mudaram → update direto, sem chamada ao Gemini.
   // ----------------------------------
   const handleSaveEdit = async () => {
-    if (isSaving) return;
+    if (isSaving || blockImpossibleValue()) return;
     setIsSaving(true);
     setErrorMsg('');
     try {
@@ -777,6 +792,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done));
   const handleAnalyze = () => {
     if (needsRead) { handleRead(); return; }
+    if (blockImpossibleValue()) return;
+    if (nothingToSave) return; // um treino vazio não segue para o servidor
     // Com prints, as séries do plano por confirmar caem e a leitura dos prints
     // preenche o que ele fez — "marcar todas" ali poria os alvos por cima do
     // que o print mostra (revisão pré-deploy, B1). O aviso é só sem prints.
@@ -838,6 +855,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     />
   ) : needsRead ? (
     <AwaitingReadAction label="Analisar treino" />
+  ) : nothingToSave && !isSaving && !isAnalyzing ? (
+    <BlockedAction label="Analisar treino" reason={EMPTY_TEXT} />
   ) : (
     <CoachAnalyzeButton
       onClick={handleAnalyze}
@@ -979,6 +998,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       isSaving={isSaving}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
+      leaveMissing={!isEditing && nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
       <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">
@@ -1083,6 +1104,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           lockerRows={exerciseLocker}
           onOpenLocker={() => useAppStore.getState().loadExerciseLocker?.()}
           openStorageKey={`${draftStorageKey}:aberto`}
+          openRequest={openRequest}
         />
       </RegistrationSection>
 
@@ -1191,8 +1213,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             onTalked={exit.close}
           />
         )}
-
-        <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
       </div>
     </RegistrationShell>
   );

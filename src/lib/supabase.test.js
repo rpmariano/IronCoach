@@ -127,6 +127,17 @@ describe('invokeEdgeFunctionWithTimeout — deteção de timeout do cliente', ()
     expect(result.error).toBe('Edge Function returned a non-2xx status code');
   });
 
+  it('8.ª crítica: um 401 («Sessão inválida») chega com a frase do chat, que diz o que fazer', async () => {
+    vi.spyOn(functionsProto, 'invoke').mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code', context: { status: 401, json: async () => ({ error: 'Sessão inválida' }) } },
+    });
+    const result = await invokeEdgeFunctionWithTimeout('analyze-run', {}, 45000);
+    expect(result.status).toBe(401);
+    expect(result.error).toBe('Não consegui confirmar que és tu. Sai da app e volta a entrar, e continuamos.');
+    expect(result.serverText).toBe(result.error);
+  });
+
   it('sucesso continua a devolver os dados sem isTimeout', async () => {
     vi.spyOn(functionsProto, 'invoke').mockResolvedValue({
       data: { reply: 'olá' },

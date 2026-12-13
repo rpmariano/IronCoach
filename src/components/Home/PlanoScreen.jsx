@@ -4,10 +4,14 @@ import { pt } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import { planWeekLabel, noPlanCopy } from './DayPlanCard';
-import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
+import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
+import { dayStatus as estadoDoDia } from '../../utils/raceDayPhase';
+import { dayOfRaceFixLabel } from '../../utils/planDivergence';
+import usePlanFix from './usePlanFix';
 import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
@@ -41,12 +45,19 @@ function shortWeekday(dateISO) {
 /* O estado do dia em uma palavra, como o mock. `dayStatus` dá o tom certo
    (é o mesmo que colore a data no cartão de hoje); aqui só se traduz para
    a etiqueta curta da lista, e um dia sem nada a dizer não leva nenhuma. */
-function dayPill(day, today) {
+function dayPill(day, today, prova = null) {
+  /* A prova da agenda nesse dia, com ou sem item no plano (8.ª crítica, P2): o estado é o da faixa do
+     Início e do Calendário. */
+  if (prova?.race) {
+    if (prova.state === 'provaRegistada') return { text: 'Registada', color: 'var(--ok)' };
+    if (prova.state === 'provaPorRegistar') return { text: 'Por registar', color: 'var(--race)' };
+    return { text: 'Prova', color: 'var(--race)' };
+  }
   const status = dayStatus(day, today);
   if (status.tone === 'race') return { text: 'Prova', color: 'var(--race)' };
   if (day.dateISO === today) return { text: 'Hoje', color: 'var(--text-1)' };
   if (status.label === 'Concluído') return { text: 'Feito', color: 'var(--ok)' };
-  if (status.label === 'Em atraso') return { text: 'Em atraso', color: 'var(--warn)' };
+  if (status.label === 'Por registar') return { text: 'Por registar', color: 'var(--warn)' };
   if (status.label === 'Cancelado') return { text: 'Cancelado', color: 'var(--danger)' };
   return null;
 }
@@ -137,7 +148,8 @@ function Stat({ value, suffix, label, testId }) {
 }
 
 export default function PlanoScreen({ onClose }) {
-  const { coachPlans, coachPlanItems, raceEvents, runs, setActiveTab } = useAppStore();
+  const { coachPlans, coachPlanItems, raceEvents, runs, gymSessions, setActiveTab } = useAppStore();
+  const { consertando, consertar } = usePlanFix();
   const today = todayISO();
   const [mealDay, setMealDay] = useState(null);
 
@@ -213,7 +225,7 @@ export default function PlanoScreen({ onClose }) {
        erradas e a semana acabava fora do sítio. */
     jaRolouRef.current = true;
     const id = requestAnimationFrame(() => {
-      node.scrollIntoView({ block: todayRef.current ? 'center' : 'start', behavior: 'smooth' });
+      node.scrollIntoView({ block: todayRef.current ? 'center' : 'start', behavior: scrollBehavior() });
     });
     return () => cancelAnimationFrame(id);
   }, [currentWeek, weeks, openWeeks]);
@@ -249,7 +261,8 @@ export default function PlanoScreen({ onClose }) {
      dia em dayDone.js) — o alvo do plano só entra quando o treino fechou
      sem corrida ligada (ex.: ginásio, ou um registo antigo sem o campo). Um
      alvo de 10 km cumprido com 14 km reais dizia "10 km esta semana"
-     (pedido 2026-09-26). */
+     (pedido 2026-09-26). Só as corridas ligadas ao plano, e o rótulo di-lo: «km do plano» (8.ª
+     crítica, P2: «0 km esta semana» com a semana corrida fora do plano). */
   const summary = useMemo(() => {
     const items = (currentWeek?.days || []).flatMap(treinosPorContar);
     const done = items.filter((i) => i.status === 'concluido');
@@ -339,7 +352,7 @@ export default function PlanoScreen({ onClose }) {
 
       <div className="v2-plano-panel v2-plano-stats">
         <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões feitas" />
-        <Stat testId="plano-km" value={summary.km} suffix=" km" label="esta semana" />
+        <Stat testId="plano-km" value={summary.km} suffix=" km" label="do plano" />
         <Stat testId="plano-semana" value={week.current} suffix={`/${week.total}`} label="semana" />
       </div>
 
@@ -366,7 +379,12 @@ export default function PlanoScreen({ onClose }) {
                 : <ChevronDown size={18} aria-hidden="true" />}
             </button>
             {isOpen && w.days.map((d) => {
-              const pill = dayPill(d, today);
+              const estado = estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions });
+              const prova = estado.race;
+              const pill = dayPill(d, today, estado);
+              /* No dia da prova, a linha é a da prova; o treino que o plano ainda tem lá diz-se a
+                 seguir, com o conserto do Início (8.ª crítica, P2: só se lia «Rodagem · 18 km»). */
+              const treinosNaProva = prova ? treinosPorContar(d).filter((it) => !isRacePlanItem(it) && !it.isRace) : [];
               const meals = mealsForDay(d.items);
               const unplanned = isUnplannedDay(d.items);
               const convite = convites.get(d.dateISO);
@@ -384,8 +402,21 @@ export default function PlanoScreen({ onClose }) {
                   </span>
 
                   <div className="v2-plano-day-main">
-                    <div className={`v2-plano-day-t${unplanned ? ' is-unplanned' : ''}`}>{dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}</div>
-                    {convite && (convite.proposta ? (
+                    <div className={`v2-plano-day-t${unplanned && !prova ? ' is-unplanned' : ''}`}>
+                      {prova ? ['Prova', prova.name, prova.distance_km > 0 ? `${String(Number(prova.distance_km)).replace('.', ',')} km` : null].filter(Boolean).join(' · ')
+                        : dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}
+                    </div>
+                    {treinosNaProva.map((it) => (
+                      <div key={`prova-${it.id}`} data-testid={`plano-treino-na-prova-${it.id}`}>
+                        <p className="v2-plano-note">{`O plano ${d.dateISO < today ? 'tinha' : 'ainda tem'} neste dia: ${planItemTitle(it)}`}</p>
+                        {it.status === 'pendente' && d.dateISO >= today && (
+                          <button type="button" data-testid={`plano-tirar-${it.id}`} disabled={!!consertando} onClick={() => consertar({ itemId: it.id })} className="v2-plano-act is-fix">
+                            {consertando === it.id ? 'A mudar o plano…' : dayOfRaceFixLabel(it)}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {convite && !prova && (convite.proposta ? (
                       <button
                         type="button"
                         data-testid={`plano-proposta-${d.dateISO}`}

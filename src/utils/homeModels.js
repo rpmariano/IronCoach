@@ -212,7 +212,9 @@ export function dayStatus(day, today) {
   }
   if (t.every((i) => i.status === 'concluido')) return { label: 'Concluído', tone: 'ok' };
   if (t.every((i) => i.status === 'cancelado')) return { label: 'Cancelado', tone: 'neutral' };
-  if (day.dateISO < today && t.some((i) => i.status === 'pendente')) return { label: 'Em atraso', tone: 'warn' };
+  // Um treino que passou sem registo diz-se «Por registar», como na faixa e no Calendário (8.ª
+  // crítica, P2: era «Falhado» no Início e «Em atraso» no plano; a app só sabe que falta o registo).
+  if (day.dateISO < today && t.some((i) => i.status === 'pendente')) return { label: 'Por registar', tone: 'warn' };
   return { label: 'Plano aceite', tone: 'ok' };
 }
 

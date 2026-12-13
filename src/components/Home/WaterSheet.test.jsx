@@ -26,7 +26,8 @@ function setup(totalMl) {
     profile: { id: 'u1', water_goal_ml: 2000 },
     addWaterLog,
     setWaterSheetOpen,
-    snoozeWaterReminder: vi.fn(),
+    snoozeWaterReminder: vi.fn(async () => true),
+    removeWaterLog: vi.fn(async (id) => { useAppStore.setState((s) => ({ waterLogs: s.waterLogs.filter((w) => w.id !== id) })); return true; }),
   });
   return render(<ToastProvider><WaterSheet /></ToastProvider>);
 }
@@ -39,6 +40,29 @@ describe('WaterSheet', () => {
   it('mostra o nível do dia', () => {
     setup(1000);
     expect(screen.getByRole('progressbar', { name: 'Água de hoje' })).toHaveAttribute('aria-valuenow', '1000');
+  });
+
+  it('um copo a mais anula-se no aviso (8.ª crítica, P2)', async () => {
+    setup(1000);
+    fireEvent.click(screen.getByRole('button', { name: /\+250 ml/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(useAppStore.getState().waterLogs.map((w) => w.id)).toEqual(['w0']));
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+  });
+
+  it('o copo que passou a meta anula-se na própria folha, que volta às quantidades', async () => {
+    setup(1800);
+    fireEvent.click(screen.getByRole('button', { name: /\+250 ml/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular este copo' }));
+    expect(await screen.findByRole('button', { name: /\+250 ml/ })).toBeInTheDocument();
+    expect(useAppStore.getState().waterLogs.map((w) => w.id)).toEqual(['w0']);
+  });
+
+  it('silenciar os lembretes anula-se no aviso', async () => {
+    setup(1000);
+    fireEvent.click(screen.getByRole('button', { name: /Silenciar lembretes hoje/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(useAppStore.getState().snoozeWaterReminder).toHaveBeenLastCalledWith('u1', 'off'));
   });
 
   it('um copo qualquer fecha logo', async () => {

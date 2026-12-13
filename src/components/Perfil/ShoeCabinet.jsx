@@ -3,6 +3,7 @@ import { Footprints, Plus, Pencil, Trash2, Archive, RotateCcw, Sparkles, AlertTr
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import PremiumModal from '../shared/PremiumModal';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
 import {
@@ -208,7 +209,11 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       status: retiring ? 'aposentada' : 'ativa',
       retired_at: retiring ? new Date().toISOString() : null,
     });
-    if (ok) showToast(retiring ? 'Par aposentado' : 'Par de volta ao ativo');
+    if (ok) {
+      showUndoToast(showToast, retiring ? 'Par aposentado' : 'Par de volta ao ativo', () => updateShoe(shoe.id, {
+        status: shoe.status || 'ativa', retired_at: shoe.retired_at || null,
+      }));
+    }
   };
 
   const handleDelete = async () => {

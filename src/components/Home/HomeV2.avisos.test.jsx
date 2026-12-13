@@ -103,6 +103,8 @@ describe('Início — os avisos da v1 também na v2', () => {
   });
 
   it('a ação da mensagem da Carol no dia da prova: no v2 é a única ação do Início (3.ª crítica)', async () => {
+    // A fala depende da hora (de madrugada a única ação é abrir a prova, que o herói já faz): fixa-se depois da meta.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00`) });
     useAppStore.setState({ raceEvents: [{ id: 'rh', name: 'São Silvestre', date: today, start_time: '09:00:00', status: 'agendada', distance_km: 10 }] });
     const r = await noInicio(() => ({
       carol: screen.queryAllByTestId('carol-card-action').map((b) => b.textContent),
@@ -110,6 +112,7 @@ describe('Início — os avisos da v1 também na v2', () => {
     }));
     // No v2 a ação da Carol não se repete: é o botão âmbar, um só.
     expect(r.carol).toEqual([]);
+    vi.useRealTimers();
     expect(r.action).toHaveLength(1);
     expect(r.action[0]).toBeTruthy();
   });

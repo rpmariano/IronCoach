@@ -7,7 +7,6 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import { ScanLine, ImagePlus } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -19,13 +18,14 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import { bodyMetricProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
 
@@ -47,6 +47,9 @@ const BODY_METRICS = [
 
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-body
 const ACCENT = 'var(--body)';
+// O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
+const EMPTY_TEXT = 'Escreve pelo menos um valor, ou junta um print da balança.';
+const TIME_MISSING_TEXT = 'Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.';
 
 // Segmentos "Em jejum" / "Não em jejum" (bug #60): escrevem uma frase fixa no
 // início das observações — é por aí que a analyze-body já sabe do jejum
@@ -130,7 +133,7 @@ function BodySection({ title, optional = false, className = '', children }) {
   return (
     <section className={`v2-bodyreg-sec ${className}`.trim()}>
       <div className="v2-bodyreg-sec-head">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         {optional && <span className="v2-bodyreg-opt">opcional</span>}
       </div>
       {children}
@@ -301,7 +304,20 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
   const requireAssessmentTime = () => {
     if (normalizeStartTime(assessmentTime)) return false;
-    setErrorMsg('Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.');
+    setErrorMsg(TIME_MISSING_TEXT);
+    focusMissingField('br-hora-da-avaliacao');
+    return true;
+  };
+
+  // Uma medida impossível (um zero a mais) não se grava: diz-se qual é e leva-se o foco até ela.
+  const [badMetric, setBadMetric] = useState(null); // { key, message }
+  const blockImpossibleMetric = () => {
+    const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
+    const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
+    setBadMetric(problem);
+    if (!problem) return false;
+    setErrorMsg(problem.message);
+    focusMissingField(`br-${problem.key}`);
     return true;
   };
 
@@ -322,6 +338,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   };
 
   const hasAnyMetric = BODY_METRICS.some(m => !isBlank(metrics?.[m.key]));
+  const nothingToSave = !isEditing && !photos.length && !hasAnyMetric;
   const onlyDateChanged = analyticalSignature(originalDateRef.current, notes, metrics) === originalSnapshot;
   const needsReanalysis = isEditing
     && originalSnapshot !== null
@@ -343,7 +360,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   //   • Só a hora (ou só a data numa avaliação sem métricas) → update direto.
   const handleSaveEdit = async () => {
     if (isSaving) return;
-    if (requireAssessmentTime()) return;
+    if (requireAssessmentTime() || blockImpossibleMetric()) return;
     setIsSaving(true);
     setErrorMsg('');
     try {
@@ -514,11 +531,9 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   const handleAnalyze = () => {
     if (isAnalyzing || isSaving || reading) return;
     if (needsRead) { handleRead(); return; }
+    if (nothingToSave) return; // o botão está inativo e diz o que falta
     if (requireAssessmentTime()) return;
-    if (!photos.length && !hasAnyMetric) {
-      setErrorMsg('Junta um print da balança ou escreve pelo menos um valor.');
-      return;
-    }
+    if (blockImpossibleMetric()) return;
     setErrorMsg('');
     if (photos.length) analysis.run(analyzePhotosTask);
     else saveFromFields();
@@ -541,6 +556,8 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     />
   ) : needsRead ? (
     <AwaitingReadAction label="Analisar avaliação" />
+  ) : nothingToSave && !isSaving && !isAnalyzing ? (
+    <BlockedAction label="Analisar avaliação" reason={EMPTY_TEXT} />
   ) : (
     <CoachAnalyzeButton
       onClick={handleAnalyze}
@@ -576,6 +593,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
 
   return (
     <RegistrationShell
+      leaveMissing={nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
@@ -589,6 +607,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
     >
       <div className="v2-bodyreg">
       {/* Os prints à cabeça, como na Nova corrida e no Ginásio. A editar não há prints novos:
@@ -648,14 +667,19 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação</label>
+            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação (obrigatória)</label>
             <FieldInput
               id="br-hora-da-avaliacao"
               type="time"
               required
               className="v2-bodyreg-field v2-num"
+              aria-invalid={errorMsg === TIME_MISSING_TEXT || undefined}
+              aria-describedby={errorMsg === TIME_MISSING_TEXT ? REG_ERROR_ID : undefined}
               value={assessmentTime}
-              onChange={e => { setAssessmentTime(e.target.value); setIsFormDirty(true); }}
+              onChange={e => {
+                setAssessmentTime(e.target.value); setIsFormDirty(true);
+                if (errorMsg === TIME_MISSING_TEXT) setErrorMsg('');
+              }}
             />
           </div>
         </div>
@@ -670,10 +694,16 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
               <FieldInput
                 type="number"
                 inputMode="decimal"
+                id={`br-${m.key}`}
                 step={m.dec > 0 ? '0.1' : '1'}
+                aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
+                aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
                 className="v2-bodyreg-field v2-num"
                 value={metrics[m.key] ?? ''}
-                onChange={e => handleMetricChange(m.key, e.target.value)}
+                onChange={e => {
+                  handleMetricChange(m.key, e.target.value);
+                  if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
+                }}
               />
             </label>
           ))}
@@ -725,8 +755,6 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
           className="mb-2"
         />
       )}
-
-      <SaveErrorLine message={errorMsg} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSaving} />
     </RegistrationShell>
   );
 }

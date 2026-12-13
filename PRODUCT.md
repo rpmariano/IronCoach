@@ -34,8 +34,8 @@ PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend
 - Botões de Sistema & Ergonomia: Alvo tátil mínimo obrigatório de **44px × 44px**, superfícies neutras para botões de navegação/ações secundárias e botão flutuante (FAB) de 56px em gradiente âmbar (`#d97706` → `#fbbf24`, inline em `Layout.jsx`) — decisão de marca deliberada, não usa `var(--accent)`. (Substitui a decisão anterior de creme `#f3d5ab`/`var(--fab-bg)`, documentada até 2026-08-30 — ver adenda em `.impeccable/critique/ui_audit.md` §2.9.)
 - Registo assistido por IA em 4 módulos (refeições, corridas, avaliações corporais, sessões de ginásio), sempre com alternativa de introdução manual.
 - Idioma da interface: português (pt-PT), sem alternativa de idioma implementada.
-- Tema escuro fixo (fundo azul-noite), sem tema claro.
-- Design v2 (direção C, 2026-11): em produção atrás de um interruptor local (`localStorage 'ironcoach.designV2'='1'`, ligado no Admin). A v1 continua a ser o design de todos e não muda com o trabalho da v2. Tipografia da v2: Barlow e Barlow Condensed (self-hosted).
+- Três temas, escolhidos no Perfil: Ardósia (escuro, o padrão), Cinza (escuro) e Claro (`src/styles/v2.css`, `src/utils/uiTheme.js`).
+- Design v2 (direção C, 2026-11): é a única interface da app desde 950f357b; já não há interruptor. Tipografia: Barlow e Barlow Condensed (self-hosted).
 - Em aberto / não decidido: se haverá suporte a outros idiomas, e se o público-alvo se manterá restrito a corredores/atletas ou alargará a um público mais generalista.
 
 ## Brand Commitments

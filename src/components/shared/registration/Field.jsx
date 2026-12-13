@@ -1,4 +1,5 @@
 import React, { forwardRef, useCallback, useId, useLayoutEffect, useRef } from 'react';
+import { scrollBehavior } from '../../../utils/scrollBehavior';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
@@ -22,7 +23,7 @@ export const BLOCK_CLS = 'rounded-[var(--v2-radius)] border border-[var(--v2-rul
  *  que está por baixo. Rola para o centro quando abre, e outra vez se o ecrã visível encolher. */
 export function keepVisible(el, { delay = 300 } = {}) {
   if (!el || typeof el.scrollIntoView !== 'function') return;
-  const run = () => { if (el.isConnected) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const run = () => { if (el.isConnected) el.scrollIntoView({ block: 'center', behavior: scrollBehavior() }); };
   setTimeout(run, delay);
   const vv = typeof window !== 'undefined' ? window.visualViewport : null;
   if (vv?.addEventListener) {

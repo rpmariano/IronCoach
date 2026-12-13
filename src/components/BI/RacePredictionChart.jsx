@@ -63,6 +63,20 @@ export function formatPredictedTime(seconds) {
    diz porquê ("A comparação do VDOT é por mês ou mais.", "Para comparar o VDOT preciso
    de 3 treinos de qualidade em cada mês — outubro vai em 1, setembro teve 4."): a
    linha ▲/▼ deixava de aparecer sem nenhuma explicação. */
+/** O eixo da forma abre pelo menos FORMA_SPAN pontos, com a linha ao centro (8.ª crítica): sem isto
+ *  o Chart.js esticava uma variação de décimas ao cartão todo e ela parecia uma queda a pique. */
+const FORMA_SPAN = 6;
+export function formaRange(values) {
+  const v = (values || []).map(Number).filter(Number.isFinite);
+  if (!v.length) return {};
+  const lo = Math.min(...v);
+  const hi = Math.max(...v);
+  if (hi - lo >= FORMA_SPAN) return {};
+  const mid = (hi + lo) / 2;
+  const min = Math.max(0, Math.floor(mid - FORMA_SPAN / 2));
+  return { min, max: Math.max(Math.ceil(hi), min + FORMA_SPAN) };
+}
+
 export default function RacePredictionChart({ vdotTrend = [], prediction, compare = null, compareNote = null, className = '' }) {
   const formatTime = formatPredictedTime;
 
@@ -106,7 +120,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
         padding: 10,
         callbacks: {
           title: (items) => deduped[items?.[0]?.dataIndex]?.date || '',
-          label: (ctx) => `Forma atual: ${fmtNumber(ctx.raw, 1)}`
+          label: (ctx) => `Forma atual: ${fmtNumber(ctx.raw, 1)} pontos`
         }
       }
     },
@@ -117,14 +131,15 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
         grid: { color: chartGrid() },
         ticks: { display: true, color: runHex(), maxTicksLimit: 4, font: { size: 10 }, padding: 4, callback: (v) => fmtNumber(v, Number.isInteger(v) ? 0 : 1) },
         border: { display: false },
+        ...formaRange(vdots),
       }
     }
-  }), [deduped]);
+  }), [deduped, vdots]);
 
   // O número grande: o tempo previsto quando há prova (âmbar, é da prova);
   // senão o VDOT atual (ciano, é da corrida).
   const value = prediction ? formatTime(prediction.predictedSeconds) : (lastVdot !== null ? fmtNumber(lastVdot, 1) : '—');
-  const unit = prediction ? (prediction.raceName || 'prova') : 'forma atual';
+  const unit = prediction ? (prediction.raceName || 'prova') : 'pontos de forma';
   const valueColor = prediction ? 'var(--race)' : 'var(--run)';
 
   const vdotDelta = compare && compare.previousLabel ? Number(compare.current) - Number(compare.previous) : null;
@@ -139,7 +154,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
      VDOT, e diz-se que o valor é o do último treino de qualidade. O eixo x passa a ter as datas do
      primeiro e do último ponto (antes os cantos eram o mínimo e o máximo do VDOT). */
   // Sem a sigla à vista (v1 lite, pedido do Rui): «forma atual», a previsão pelo treino.
-  const legend = [{ label: `Forma atual${lastVdot !== null ? ` · último ${fmtNumber(lastVdot, 1)}` : ''}`, color: runHex(), shape: 'line' }];
+  const legend = [{ label: `Forma atual${lastVdot !== null ? ` · último ${fmtNumber(lastVdot, 1)} pontos` : ''}`, color: runHex(), shape: 'line' }];
   const dateAxis = hasTrend ? (() => {
     const first = deduped[0].date;
     const last = deduped[deduped.length - 1].date;
@@ -152,7 +167,7 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
       ready={ready}
       className={className}
       label={prediction ? 'Previsão de prova' : 'A tua forma, pelo treino'}
-      info={<MetricInfo text="A forma atual é uma estimativa da tua capacidade aeróbica, calculada pelos teus treinos de qualidade. Quanto mais alta, mais rápidos os tempos que podes fazer em prova." />}
+      info={<MetricInfo text="A forma atual é uma estimativa da tua capacidade aeróbica, em pontos, calculada pelos teus treinos de qualidade. Quanto mais alta, mais rápidos os tempos que podes fazer em prova." />}
       value={value}
       unit={unit}
       valueColor={valueColor}

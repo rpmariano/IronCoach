@@ -28,6 +28,17 @@ beforeEach(() => {
   useAppStore.setState({ coachPlanItems: [ITEM] });
 });
 
+describe('restorePlanItem (o «Anular»)', () => {
+  beforeEach(() => useAppStore.setState({ coachPlanItems: [{ ...ITEM, status: 'cancelado' }] }));
+  it('volta a pendente; sem linha de volta, falha e fica cancelado', async () => {
+    expect(await useAppStore.getState().restorePlanItem('i18')).toBe(false);
+    expect(useAppStore.getState().coachPlanItems[0].status).toBe('cancelado');
+    mocks.rows = [{ id: 'i18' }];
+    expect(await useAppStore.getState().restorePlanItem('i18')).toBe(true);
+    expect(useAppStore.getState().coachPlanItems[0].status).toBe('pendente');
+  });
+});
+
 describe('cancelPlanItem', () => {
   it('com a linha de volta, cancela no store e devolve true', async () => {
     mocks.rows = [{ id: 'i18' }];

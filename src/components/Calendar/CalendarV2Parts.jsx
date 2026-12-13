@@ -21,7 +21,7 @@ const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus, allRuns = null,
+  filter, onChooseType, onChooseRaceStatus, allRuns = null, planByDay = null,
 }) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
@@ -41,7 +41,15 @@ export function CalendarMonthV2({
           const races = racesByDay.get(dayStr) || [];
           // Bug #117: a prova é uma marca só — a corrida que a registou não acende outra.
           const runs = runsWithoutRaceRuns(runsByDay.get(dayStr) || [], races);
+          /* Um treino do plano que passou sem registo (8.ª crítica, P2): o círculo oco na cor do tipo,
+             o mesmo estado da faixa do Início (dayStatus). Segue o filtro, como as outras marcas. */
+          const doPlano = planByDay?.get(dayStr);
+          const estadoPlano = doPlano && !races.length
+            ? dayStatus(dayStr, { today: todayStr, items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: gymByDay.get(dayStr) || [] }) : null;
+          const treinoPorRegistar = estadoPlano?.state === 'porRegistar' && TYPE_COLOR[estadoPlano.kind]
+            && (filter.type === CALENDAR_ALL || filter.type === estadoPlano.kind) ? estadoPlano.kind : null;
           const marks = [
+            treinoPorRegistar && { key: treinoPorRegistar, hollow: true, color: TYPE_COLOR[treinoPorRegistar], label: `${treinoPorRegistar === 'ginasio' ? 'ginásio' : 'corrida'} do plano, por registar` },
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
             (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
             (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: 'var(--nutrition)', label: 'refeições' },
@@ -85,8 +93,9 @@ export function CalendarMonthV2({
                 {isRace && (raceHollow
                   ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: TYPE_COLOR.prova }} />
                   : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: TYPE_COLOR.prova }} />)}
-                {marks.map((m) => (
-                  <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
+                {marks.map((m) => (m.hollow
+                  ? <i key={`${m.key}-oco`} className={`v2-cal-mark is-${m.key} is-hollow`} data-mark={m.key} data-state="por-registar" style={{ borderColor: m.color }} />
+                  : <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
                 ))}
               </span>
             </button>

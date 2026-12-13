@@ -41,7 +41,7 @@ export function splitShortLabel(row) {
   if (row?.label === 'decidir') return 'Decide aqui';
   if (/^Arranque/.test(ins)) return 'Arranque controlado';
   if (/^Ainda a controlar/.test(ins)) return 'Ainda a controlar';
-  if (/^Ritmo alvo/.test(ins)) return 'Ritmo alvo';
+  if (/^Ritmo alvo/.test(ins)) return 'Ritmo do plano'; // o ritmo é o do plano, não o do objetivo (8.ª crítica)
   if (/^Aguentar/.test(ins)) return 'Aguentar';
   if (/^Se decidiste/.test(ins)) return 'Acelera, se decidiste';
   if (/^Final/.test(ins)) return 'Final';

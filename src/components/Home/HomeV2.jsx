@@ -26,6 +26,7 @@ import { useCoachDailyMessages, MessageAction, MessageActions, MessageText } fro
 import { pendingProposalsText, useDayDoneMoment, noPlanCopy } from './DayPlanCard';
 import RaceCard, { useRaceCardModel, RaceMilestoneLine } from './RaceCard';
 import WeekDoneRibbon from './WeekDoneRibbon';
+import usePlanFix from './usePlanFix';
 import { weekDone } from './weekDone';
 import { isQuotaNoticeActive } from '../../utils/quotaNotice';
 import { todaysCheckin } from '../../utils/checkin';
@@ -33,7 +34,6 @@ import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay } from '../../utils/carolWelcome';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { haptic } from '../../utils/haptics';
-import { useToast } from '../shared/ToastProvider';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -274,7 +274,8 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
         // Provas: a prova de cada dia (com ou sem item no plano), e o que foi feito ganha ao plano.
         const { kind, state } = statusOf(d.dateISO, d.items);
         const feito = state === 'feito' || state === 'provaRegistada';
-        const porRegistar = state === 'provaPorRegistar';
+        const provaPorRegistar = state === 'provaPorRegistar';
+        const porRegistar = provaPorRegistar || state === 'porRegistar';
         const hoje = d.dateISO === today;
         const escolhido = live && d.dateISO === selected;
         return (
@@ -291,7 +292,8 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
               <span className="v2-week-k" aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
-                {porRegistar ? <HollowDiamond color={KIND_DOT.prova} />
+                {provaPorRegistar ? <HollowDiamond color={KIND_DOT.prova} />
+                  : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
                   : feito ? <Check size={14} strokeWidth={3} />
@@ -394,7 +396,7 @@ function WeekStrip({ weeks, today, selected, onSelect, statusOf, title, onPrev, 
   );
 }
 
-const ESTADO = { feito: 'Feito', falhado: 'Falhado', porFazer: 'Por fazer' };
+const ESTADO = { feito: 'Feito', porRegistar: 'Por registar', porFazer: 'Por fazer' };
 /* Outro dia que não hoje: a prova desse dia (com ou sem item no plano), o que o plano dizia (com
    o estado), o que foi registado e o caminho para o Calendário. Os registos são os cartões do
    detalhe do dia do Calendário (DayRecordList) sem Editar nem Eliminar, que se fazem no
@@ -433,7 +435,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
       {treinos.length > 0 ? (
         <div className="v2-today-list" data-testid="home-v2-day-plan">
           {treinos.map((item) => {
-            const estado = item.status === 'concluido' ? 'feito' : passado ? 'falhado' : 'porFazer';
+            const estado = item.status === 'concluido' ? 'feito' : passado ? 'porRegistar' : 'porFazer';
             const prova = isRacePlanItem(item) || item.isRace;
             return (
               <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-day-item">
@@ -441,7 +443,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
                   item={item}
                   raceName={raceName}
                   testPrefix="home-v2-day"
-                  state={prova ? provaEstado : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'falhado' ? ' is-missed' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
+                  state={prova ? provaEstado : <span className={`v2-today-state${estado === 'feito' ? ' is-done' : estado === 'porRegistar' ? ' is-pending' : ''}`} data-testid="home-v2-day-state">{ESTADO[estado]}</span>}
                 />
                 {prova && registarProva}
               </div>
@@ -518,23 +520,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     ...conflitos,
   ];
   const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert' };
-  /* O conserto de um toque (7.ª crítica, P1; decisão do Rui): «Tirar a rodagem do dia da prova» tira
-     o item do plano aceite (cancelPlanItem, fica no histórico), sem mandar para o chat. */
-  const { showToast } = useToast();
-  const [consertando, setConsertando] = useState(null);
-  // Se o Início sair enquanto o plano grava, a resposta não mexe no estado nem mostra o toast
-  // (aviso do hook do push de 8b78ed08).
-  const montado = useRef(true);
-  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
-  const consertar = async (fix) => {
-    if (consertando) return;
-    setConsertando(fix.itemId);
-    let ok = false;
-    try { ok = await useAppStore.getState().cancelPlanItem(fix.itemId); } catch { ok = false; }
-    if (!montado.current) return;
-    setConsertando(null);
-    if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
-  };
+  const { consertando, consertar } = usePlanFix();
   /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
      os assuntos fora do dia da prova) ocupa o lugar da linha da Carol, com a ação dele. No dia da
      prova, o Início é só a prova. */
@@ -740,23 +726,36 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
 
+  /* A véspera com um foco (8.ª crítica, P2): a prova abre o ecrã, o conflito do plano fica logo a
+     seguir, e o administrativo (o que falta registar, «O que falta para começar») desce para o fim.
+     Nos outros dias, os conflitos continuam por cima do herói. */
+  const vespera = momento === 'vespera';
+  const avisosNoTopo = avisosDoTopo.map((a) => (
+    <div key={a.id} className={`v2-panel v2-conflict${vespera ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
+      <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
+      <span className="v2-conflict-m">{a.message}</span>
+      {(a.fixes || []).map((f) => (
+        <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
+          {consertando === f.itemId ? 'A mudar o plano…' : f.label}
+        </button>
+      ))}
+      {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
+    </div>
+  ));
+  // As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela.
+  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
+    <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
+      <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
+      <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`}>Registar</button>
+    </div>
+  ));
+
   return (
     <div className="v2-screen v2-enter pb-2" data-testid="home-v2">
       {/* Um h1 por ecrã (2.ª crítica): o Início não tem título à vista, o herói é o número; para o
           leitor de ecrã, o nome do ecrã. A marca do cabeçalho já não é h1 no v2. */}
       <h1 className="sr-only">Início</h1>
-      {avisosDoTopo.map((a) => (
-        <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
-          <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
-          <span className="v2-conflict-m">{a.message}</span>
-          {(a.fixes || []).map((f) => (
-            <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
-              {consertando === f.itemId ? 'A mudar o plano…' : f.label}
-            </button>
-          ))}
-          {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
-        </div>
-      ))}
+      {!vespera && avisosNoTopo}
       {race ? (
         /* O herói de uma prova é tocável e abre o hub (6.ª crítica, P1: «Abrir a prova» estava no
            último bloco, a 1483 de 1702 px na véspera). */
@@ -800,6 +799,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </section>
       )}
 
+      {/* Na véspera o conflito do plano vem logo a seguir ao herói (8.ª crítica, P2). */}
+      {vespera && avisosNoTopo}
       {/* A ação do dia logo a seguir ao herói (6.ª crítica, P1), não no fundo do ecrã. */}
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
@@ -810,13 +811,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
 
-      {/* As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela. */}
-      {porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
-        <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
-          <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
-          <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`}>Registar</button>
-        </div>
-      ))}
+      {!vespera && linhasPorRegistar}
 
       {/* O que o cartão da prova de sempre diz além da próxima prova: a prova concluída do dia a
           seguir e a jornada do Troféu (RaceCard only="extras", a mesma lógica e o mesmo
@@ -977,10 +972,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
 
       {/* O que falta para começar (só enquanto falta alguma coisa: o próprio cartão decide). Depois
           do dia: o que interessa primeiro é o treino de hoje. */}
-      {onGettingStarted && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
+      {onGettingStarted && !vespera && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
 
       {/* O check-in diário (como te sentes hoje): o mesmo cartão, com os tokens do v2. */}
       {!checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
+      {vespera && linhasPorRegistar}
+      {vespera && onGettingStarted && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
       </>
       )}
     </div>

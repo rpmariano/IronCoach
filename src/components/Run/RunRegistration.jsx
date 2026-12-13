@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ImagePlus, X, Sparkles, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
+import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -12,7 +12,6 @@ import { diplomaFormValues } from '../../utils/diplomaReading';
 import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
 import { CoachAnalyzeButton } from '../shared/CoachButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
-import SaveErrorLine from '../shared/SaveErrorLine';
 import useAnalysis from '../../utils/useAnalysis';
 import SectionLabel from '../shared/SectionLabel';
 import GlassCard from '../shared/GlassCard';
@@ -35,6 +34,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
+import { runTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -46,7 +46,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -56,7 +56,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldSelect, FieldTextarea } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2, isDesignV2 } from '../../utils/designV2';
@@ -308,14 +308,24 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     try { return racePredictionSeconds(raceEvent, runs, profile, runIdToEdit); } catch { return null; }
   };
   const raceTimeProblem = (text, distanceKm) => {
-    if (!isRaceMode || !text) return null;
+    if (!text) return null;
+    // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica). A editar, os números que
+    // já estavam gravados não travam (só mudar o nome, por exemplo).
+    if (!isRaceMode) {
+      const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
+      const secs = parseDurationToSeconds(text);
+      if (saved && Number(saved.distance_km) === Number(distanceKm)
+        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Number(t) === secs)) return null;
+      return runTimeProblem({ text, distanceKm });
+    }
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;
   };
   // O erro só aparece depois de o atleta sair do campo (ou tentar gravar): a escrever, «0:05» é a meio.
   const [timeTouched, setTimeTouched] = useState({ official: false, duration: false });
   const [showRemoveRecord, setShowRemoveRecord] = useState(false);
-  const officialTimeProblem = () => raceTimeProblem(officialTime, raceEvent?.distance_km);
+  const officialTimeProblem = () => (isRaceMode ? raceTimeProblem(officialTime, raceEvent?.distance_km)
+    : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
   const durationProblem = () => raceTimeProblem(runDuration, runDistance);
   // A primeira das duas, para o diálogo de gravar.
   const raceTimeBlock = () => {
@@ -578,11 +588,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         const jaDito = /^Tempo (pessoal|oficial):/.test(msg);
         // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (o role=alert remonta).
         setFieldErrorV2((prev) => (jaDito ? null : { field, msg, n: (prev?.n || 0) + 1 }));
-        setTimeout(() => {
-          const el = document.getElementById(field);
-          el?.scrollIntoView?.({ block: 'center' });
-          el?.focus?.();
-        }, 0);
+        setErrorMsg('');
+        if (exit.showUnsaved) exit.cancelLeave(); // «Gravar e sair»: o aviso tapava o campo
+        focusMissingField(field);
         return;
       }
     }
@@ -634,7 +642,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const finishEmptyRunPrompt = (prompt) => {
     setEmptyRunPrompt(null);
     if (prompt?.kind === 'exit') onClose?.(prompt.opts);
-    else if (prompt?.kind === 'sheet') setSheetClosedViaTouch(true);
   };
   const deleteEmptyRun = async () => {
     const run = emptyCreatedRunV2();
@@ -681,7 +688,20 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      analisado e o "Falar com a Carol", que o atleta precisa de ver. */
   const [confirmation, setConfirmation] = useState(null);
 
-  const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada') => {
+  /* Guardar grava logo; o que falta oferece-se na confirmação (8.ª crítica, PRD 3.2). Uma vez por
+     registo, e só num treino: uma prova tem o hub para isso. `missing`: as métricas em falta. */
+  const offeredMoreRef = useRef(false);
+  const firstMomentShownRef = useRef(false);
+  const addMoreToSavedRun = (run, missing) => {
+    setConfirmation(null);
+    // A corrida gravada passa a ser a deste ecrã: o que se juntar atualiza-a, nunca cria outra.
+    adoptCreatedRun(run, { manual: true });
+    sheetFromRef.current = 'photo';
+    setMissingKeysList(missing);
+    setShowMissingMetricsSheet(true);
+  };
+
+  const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada', missing = []) => {
     const hadPendingNav = exit.hasPendingNav();
     // O primeiro registo deste tipo, ou um recorde de treino (ritmo aos
     // 5/10/21 km, a corrida mais longa): a Carol diz o que ele quer dizer
@@ -691,7 +711,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // corrida de outro dia, ou um treino duro amanhã no plano, mudam a frase.
     const st = useAppStore.getState();
     const aceites = new Set((st.coachPlans || []).filter((p) => p?.status === 'aceite').map((p) => p.id));
-    const first = !runIdToEdit && (firstRecordMoment('run', st, createdRecord)
+    const first = !runIdToEdit && !firstMomentShownRef.current && (firstRecordMoment('run', st, createdRecord)
       || runRecordMoment(createdRecord, st.runs, {
         todayISO: todayISO(),
         planItems: (st.coachPlanItems || []).filter((i) => aceites.has(i?.plan_id)),
@@ -700,7 +720,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // se o Android matasse a app com ela à vista, o registo reabria cheio e
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
-    setConfirmation({ label, first, done: () => {
+    if (first) firstMomentShownRef.current = true;
+    const offerMore = missing.length > 0 && !offeredMoreRef.current && !hadPendingNav && createdRecord?.id && runKind === 'treino';
+    if (offerMore) offeredMoreRef.current = true;
+    const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
+    setConfirmation({ label, first, action, done: () => {
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
@@ -723,7 +747,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      reconstrói `details` de raiz e apagaria a fonte sem isto). */
   const [runSourceApp, setRunSourceApp] = useState(null);
   const [userBypassedMissingSheet, setUserBypassedMissingSheet] = useState(false);
-  const [sheetClosedViaTouch, setSheetClosedViaTouch] = useState(false);
   const [pendingCreatedRun, setPendingCreatedRun] = useState(null);
   const [pendingForceReanalyze, setPendingForceReanalyze] = useState(false);
 
@@ -1101,7 +1124,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // A corrida já estava gravada: tudo o que se fizer a seguir é sobre
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
       const run = persisted.createdRun;
-      createdRunRef.current = { run, photosShown: false };
+      createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1141,6 +1164,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // falta): sem ela, um rascunho reaberto — o Android mata a app com o
     // seletor de prints aberto — voltava a criar a corrida.
     createdRun: pendingCreatedRun,
+    createdManual: !!(pendingCreatedRun && createdRunRef.current?.manual),
     // E as métricas do formulário quando ela ficou gravada (createdFormSigRef):
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
@@ -1248,11 +1272,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Com a corrida já gravada, mexer nos prints torna velho o aviso das
   // métricas em falta — era sobre os prints de antes; a próxima análise diz
-  // o que falta. Sem isto o botão "Métricas em falta" ficava lá.
+  // o que falta.
   const clearStaleMissingMetrics = () => {
     if (!createdRunRef.current) return;
     setMissingKeysList([]);
-    setSheetClosedViaTouch(false);
   };
 
   /* Reanálise pelos prints (a editar, com prints removidos ou novos): sem
@@ -1705,7 +1728,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      gravada quando isto corre: se a ligação ou as memórias falharem, não se
      desfaz nada — fica o aviso com "Tentar de novo" e o atleta não perde o
      registo por causa de uma foto. */
-  const finishSavedRun = async (savedRun, label) => {
+  const finishSavedRun = async (savedRun, label, missing = []) => {
     /* A hora é a primeira coisa a assentar, porque é comum aos quatro
        caminhos. Se falhar não se desfaz nada nem se bloqueia o fecho: é um
        campo opcional, e perder a corrida inteira por causa dele seria pior
@@ -1738,7 +1761,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       if (runKind === 'competicao' && !raceId) {
         run = await autoCreateRaceForCompetition(run);
       }
-      finishCreateAndGoToCalendar(run, label);
+      finishCreateAndGoToCalendar(run, label, missing);
       return;
     }
     savedRaceRunRef.current = run;
@@ -1825,7 +1848,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      com ela passam a ser dela ({ path }, como a editar) e ela vai para o
      rascunho (createdRun). Tudo o que se fizer a seguir é sobre ela — mais
      prints, "Manual", ou reabrir depois de o Android matar a app. */
-  const adoptCreatedRun = (run) => {
+  const adoptCreatedRun = (run, { manual = false } = {}) => {
     const paths = run.photo_paths || [];
     // Os prints novos (ainda em base64) são os últimos de photo_paths: a
     // analyze-run grava [...os que ficaram, ...os novos]. Casar por índice
@@ -1845,7 +1868,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     // À vista estão todos os prints da corrida? Senão, a reanálise mantém
     // os que faltam (photosShown falso) em vez de os deitar fora.
     const shown = new Set([...runPhotos.filter((p) => p.path).map((p) => p.path), ...freshPaths]);
-    createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)) };
+    // `manual`: gravada pelos campos. O que lá está é dele, e ganha à leitura de um print junto depois.
+    createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)), manual };
     setPendingCreatedRun(run);
   };
 
@@ -1933,6 +1957,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       await finishCreatedRun({ ...created.run, ...payload });
       return;
     }
+    const typed = created.manual ? typedFormFields() : editedTypedSinceCreated();
     const editRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
       body: {
         run_id: created.run.id,
@@ -1948,7 +1973,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         shoe_id: shoeId,
         notes: runNotes.trim() ? runNotes.trim() : null,
         // O que ele escreveu depois do aviso ganha à releitura dos prints.
-        ...(editedTypedSinceCreated() ? { typed: editedTypedSinceCreated() } : {}),
+        ...(typed ? { typed } : {}),
       },
     }, ANALYZE_TIMEOUT_MS);
     const { data, error } = editRes;
@@ -2175,8 +2200,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     }
 
     const missing = detectMissingRunMetrics(details, runDistance, runDuration, isWalkSelected);
-    // Com prints novos/removidos não se insiste: a reanálise vai lê-los.
-    const shouldNag = missing.length > 0 && !userBypassedMissingSheet && !isBypass && !photosChanged && (!runIdToEdit || signatureChanged);
+    /* Guardar grava, não pergunta (8.ª crítica, 2026-12-12): as métricas em falta oferecem-se na
+       confirmação, com «Juntar mais dados». Sem a distância e o tempo não há corrida: no v2 trava o
+       missingCoreV2 (acima), na v1 a folha. */
+    const coreGone = missing.some((k) => k === 'distance_km' || k === 'duration_seconds');
+    const shouldNag = !v2 && coreGone && !userBypassedMissingSheet && !isBypass && !photosChanged && (!runIdToEdit || signatureChanged);
 
     if (shouldNag) {
       sheetFromRef.current = 'form';
@@ -2345,7 +2373,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // nutrição dos dois dias (ver specs/plano-de-treino.md §4).
       await completePlanItemForRun(newlySavedRun);
 
-      await finishSavedRun(newlySavedRun, 'Corrida registada');
+      await finishSavedRun(newlySavedRun, 'Corrida registada', created ? [] : missing);
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
@@ -2646,18 +2674,21 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      pelos campos (handleSaveCorrida, com o mesmo guard da distância e do tempo). No passo do print,
      abre o formulário para se ver o que falta. Com print, «Analisar corrida»; na prova, como era. */
   const saveManualV2 = v2 && !runIdToEdit && !isRaceMode && !runPhotos.length;
-  // O que falta, dito no botão (4.ª crítica, P2): «Falta a distância e o tempo», «Falta o tempo».
+  // O que falta (4.ª crítica, P2), dito por cima do botão, como nos outros registos (8.ª crítica, P2).
   const saveMissingLabelV2 = (() => {
     if (!saveManualV2) return null;
     const m = missingCoreV2();
     if (!m) return null;
-    if (/distância e o tempo/.test(m)) return 'Falta a distância e o tempo';
-    if (/distância/.test(m)) return 'Falta a distância';
-    return 'Falta o tempo';
+    if (/distância e o tempo/.test(m)) return 'Falta a distância e o tempo.';
+    if (/distância/.test(m)) return 'Falta a distância.';
+    return 'Falta o tempo.';
   })();
   const handleSaveManualV2 = () => {
     if (isSubmitting || analyzingRun || reading) return;
     if (v2Stage === 'shot') setManualOpenV2(true);
+    // Já gravada e sem nada de novo: fecha, sem a voltar a analisar.
+    const created = createdRunRef.current;
+    if (created && !metricsEditedSinceCreated() && formMatchesRun(created.run)) { finishCreatedRun(created.run); return; }
     handleSaveCorrida();
   };
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
@@ -2682,18 +2713,20 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     />
   ) : needsRead ? (
     <AwaitingReadAction label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'} />
+  ) : saveManualV2 && saveMissingLabelV2 && !isSubmitting ? (
+    <BlockedAction label="Guardar corrida" reason={saveMissingLabelV2} coach={false} testId="v2-runreg-save" />
   ) : saveManualV2 ? (
     /* Gravar pelos campos não é a Carol a analisar: o botão primário neutro do v2 (4.ª crítica, P1).
-       Com a distância ou o tempo em falta, desativado, e diz o que falta (4.ª crítica, P2). */
+       Com a distância ou o tempo em falta, o botão é o BlockedAction de cima. */
     <button
       type="button"
       className="v2-btn"
       data-testid="v2-runreg-save"
       onClick={handleSaveManualV2}
-      disabled={isSubmitting || analyzingRun || reading || !!saveMissingLabelV2}
+      disabled={isSubmitting || analyzingRun || reading}
       aria-busy={isSubmitting || undefined}
     >
-      {isSubmitting ? 'A guardar…' : (saveMissingLabelV2 || 'Guardar corrida')}
+      {isSubmitting ? 'A guardar…' : 'Guardar corrida'}
     </button>
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
@@ -2708,9 +2741,19 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   );
   /* Design v2: na ActionBar o --mod-prova passa a neutro; o «Registar a prova» é a ação da prova e
      fica âmbar (o invólucro é display: contents, só serve para o CSS lhe acertar). */
-  const primaryAction = v2 && isRaceMode && !runIdToEdit
+  const primaryActionRace = v2 && isRaceMode && !runIdToEdit
     ? <div className="v2-runreg-go" data-testid="v2-runreg-go">{primaryActionBase}</div>
     : primaryActionBase;
+  /* A corrida já está gravada e ele está a juntar o que falta: di-lo por cima do botão. Antes era um
+     botão flutuante, por cima do formulário, a reabrir a folha das métricas. */
+  const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (
+    <div className="w-full flex flex-col gap-1.5">
+      <p role="status" data-testid="run-already-saved" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
+        A corrida já está gravada. O que juntares atualiza-a.
+      </p>
+      {primaryActionRace}
+    </div>
+  ) : primaryActionRace;
 
   const isRepeatType = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
   const isWalkSelected = runKind === 'treino' && runTrainingType === WALK_TRAINING_TYPE;
@@ -2853,6 +2896,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      pessoal" (runs.duration_seconds) — distinto do tempo oficial, que é o
      do cronómetro da organização e vai em details.official_time_seconds. */
   const metricsAnchorRef = useRef(null);
+  const manualPace = (() => {
+    const km = parseFloat(runDistance);
+    const secs = parseDurationToSeconds(runDuration);
+    return km > 0 && secs > 0 ? `${formatPace(secs / km)} /km` : null;
+  })();
   const renderCoreMetrics = (spaced = true) => (
     <>
       <div className={spaced ? 'mb-3' : undefined} ref={metricsAnchorRef}>
@@ -2886,6 +2934,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         />
         {timeTouched.duration && renderTimeProblem(durationProblem(), 'rr-duracao-erro', (v) => { setRunDuration(v); setIsFormDirty(true); })}
         {renderFieldErrorV2(['rr-distancia', 'rr-duracao'])}
+        {/* O ritmo que sai dos dois números: é o que denuncia um tempo mal escrito. */}
+        {manualPace && !(timeTouched.duration && durationProblem()) && (
+          <p className="text-[13px] mt-1.5 text-[var(--v2-ink2)]">
+            Ritmo médio: <output htmlFor="rr-distancia rr-duracao" data-testid="v2-reg-pace" className="v2-num font-semibold text-[var(--v2-ink)]">{manualPace}</output>
+          </p>
+        )}
       </div>
     </>
   );
@@ -2945,7 +2999,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const showResult = isRaceMode || runKind === 'competicao';
     return (
       <section className="v2-runreg-confirm" data-testid="v2-reg-confirm" aria-labelledby="v2-reg-confirm-t">
-        <h3 id="v2-reg-confirm-t" className="v2-label v2-runreg-t">Confirma os números</h3>
+        <h2 id="v2-reg-confirm-t" className="v2-label v2-runreg-t">Confirma os números</h2>
         <div className="v2-runreg-big" ref={metricsAnchorRef}>
           <div className="v2-runreg-bigf">
             <label htmlFor="rr-distancia">{isRepeatType ? 'Distância total' : 'Distância'}</label>
@@ -2987,8 +3041,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 id="rr-tempo-oficial" placeholder="ex.: 1:45:00" className="v2-num"
                 value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
                 onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
-                aria-invalid={isRaceMode && timeTouched.official && !!officialTimeProblem() ? true : undefined}
-                aria-describedby={isRaceMode && timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
+                aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
               />
               {renderFieldErrorV2(['rr-tempo-oficial'])}
             </div>
@@ -3001,7 +3055,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             </div>
           </div>
         )}
-        {isRaceMode && timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
+        {timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
       </section>
     );
   };
@@ -3065,7 +3119,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
     /* Design v2: títulos em texto simples (não a etiqueta em maiúsculas) e secções lisas. */
     const sectionTitle = (text) => (v2
-      ? <h3 className="v2-label v2-runreg-t">{text}</h3>
+      ? <h2 className="v2-label v2-runreg-t">{text}</h2>
       : <SectionLabel tone="race">{text}</SectionLabel>);
 
     const raceStartTimeField = (
@@ -3137,9 +3191,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Trophy size={16} style={{ color: 'var(--race)' }} className="shrink-0" />
-            <h2 className="text-[14px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
+            <h1 className="m-0 text-[14px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
               {runIdToEdit ? 'Editar o registo da prova' : 'Registar a prova'}
-            </h2>
+            </h1>
           </div>
           {closeButton}
         </div>
@@ -3149,7 +3203,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         {!v2 && <SectionLabel tone="race">A prova</SectionLabel>}
         {v2 ? (
           <section className="v2-runreg-sum" data-testid="race-mode-header" aria-labelledby="v2-runreg-prova-t">
-            <h3 id="v2-runreg-prova-t" className="v2-label v2-runreg-t">A prova</h3>
+            <h2 id="v2-runreg-prova-t" className="v2-label v2-runreg-t">A prova</h2>
             <p className="v2-runreg-name">{raceEvent.name}</p>
             <p className="v2-runreg-meta">{[formatDatePTShort(raceEvent.date), raceEvent.location].filter(Boolean).join(' · ')}</p>
             <dl className="v2-runreg-facts">
@@ -3252,8 +3306,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             {renderCoreMetrics()}
             {renderManualDetails()}
             </>)}
-
-            <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
           </div>
         </section>
 
@@ -3376,13 +3428,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
     const kindSection = (
           <RegistrationSection step={1} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de registo">
               {/* Cor via style, não pela classe: nestes botões o fundo é escuro ou
                   colorido e o texto tem de ficar branco a valer, não o --text-1
                   do resto da app. (O override global que reescrevia text-white
                   saiu no impeccable colorize — ver a tabela em globals.css.) */}
               <Chip
                 active={runKind === 'treino' && !isWalkSelected}
+                aria-pressed={runKind === 'treino' && !isWalkSelected}
                 variant="run"
                 onClick={() => { setRunKind('treino'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
@@ -3392,6 +3445,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </Chip>
               <Chip
                 active={runKind === 'competicao'}
+                aria-pressed={runKind === 'competicao'}
                 variant="run"
                 onClick={() => { setRunKind('competicao'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
@@ -3404,6 +3458,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                   fora da carga de corrida (runKinds.ts). */}
               <Chip
                 active={isWalkSelected}
+                aria-pressed={isWalkSelected}
                 variant="run"
                 onClick={() => { setRunKind('treino'); chooseTrainingType(WALK_TRAINING_TYPE); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
@@ -3533,7 +3588,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{lbl('Tempo Oficial', 'Tempo oficial')}</label>
-                  <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}  />
+                  <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
+                    onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
+                    aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                    aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined} />
+                  {timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
                   {renderFieldErrorV2(['rr-tempo-oficial'])}
                 </div>
                 <div>
@@ -3577,8 +3636,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           </RegistrationSection>
 
           {renderCarolIntervention()}
-
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
       </>
     );
 
@@ -3590,7 +3647,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="v2-screen v2-reg v2-runreg-shotstage" data-testid="run-registration-v2">
           {renderPhotoBlockV2()}
           {renderManualLinkV2()}
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
         </div>
       );
     }
@@ -3623,7 +3679,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </RegistrationSection>
             </>,
           )}
-          <SaveErrorLine message={errorMsg} center={false} onRetry={failedSave && failedSave.message === errorMsg ? failedSave.retry : null} retrying={isSubmitting} />
         </div>
       );
     }
@@ -4109,6 +4164,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       isSaving={isSubmitting || analyzingRun}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
       overlays={(
         <>
       {/* Modal Bottom Sheet para métricas em falta */}
@@ -4156,8 +4212,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         onProceedAnyway={handleProceedAnyway}
         onClose={() => {
           setShowMissingMetricsSheet(false);
-          if (emptyCreatedRunV2()) { setEmptyRunPrompt({ kind: 'sheet' }); return; }
-          setSheetClosedViaTouch(true);
+          if (emptyCreatedRunV2()) setEmptyRunPrompt({ kind: 'sheet' });
         }}
       />
       <ConfirmDeleteModal
@@ -4169,20 +4224,6 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         confirmLabel="Eliminar corrida"
         message="A corrida ficou gravada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
-
-      {/* Botão flutuante para reabrir o Bottom Sheet quando fechado pelo traço */}
-      {sheetClosedViaTouch && !showMissingMetricsSheet && missingKeysList.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowMissingMetricsSheet(true)}
-          className="v2-btn is-coach is-sm is-auto is-ic hide-when-keyboard fixed right-5 z-[90] coach-nudge"
-          style={{ bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
-        >
-          <Sparkles size={16} aria-hidden="true" />
-          <span>Métricas em falta ({missingKeysList.length})</span>
-        </button>
-      )}
-
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:
           um campo obrigatório em falta tem de parar o ecrã, não ficar numa

@@ -124,6 +124,42 @@ describe('Calendário v2 — a forma das marcas', () => {
 
 /* O losango da prova segue dayStatus (7.ª crítica, P1): sem a corrida ligada à prova, fica oco e o
    nome do dia diz «por registar», como a faixa do Início e as Provas. */
+/* 8.ª crítica, P2: o treino do plano que passou sem registo tem a marca da faixa do Início. */
+describe('Calendário v2 — o treino do plano por registar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+    useAppStore.setState({
+      raceEvents: [], runs: [], gymSessions: [],
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-01', period_end: '2026-12-31' }],
+      coachPlanItems: [
+        { id: 'i1', plan_id: 'p1', planned_date: '2026-12-07', kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' },
+        { id: 'i2', plan_id: 'p1', planned_date: '2026-12-11', kind: 'corrida', training_type: 'continuo', status: 'pendente' },
+      ],
+    });
+    act(() => setDesignV2(true));
+  });
+  afterEach(() => { vi.useRealTimers(); useAppStore.setState({ coachPlans: [], coachPlanItems: [] }); });
+
+  it('o dia que passou leva o círculo oco e diz-se por registar; o que ainda vem, não', () => {
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-07');
+    expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/corrida do plano, por registar/));
+    expect(dia.querySelector('[data-mark="corrida"]')).toHaveClass('is-hollow');
+    expect(screen.getByTestId('calendar-day-2026-12-11').getAttribute('aria-label')).not.toMatch(/por registar/);
+    fireEvent.click(dia);
+    expect(screen.getByTestId('calendar-plan-pending')).toHaveTextContent('No plano, por registar: Corrida contínua · 8 km.');
+  });
+
+  it('com a corrida registada, a marca é a da corrida', () => {
+    useAppStore.setState({ runs: [{ id: 'r1', user_id: 'user-1', date: '2026-12-07', distance_km: 8, duration_seconds: 2700 }] });
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-07');
+    expect(dia.getAttribute('aria-label')).not.toMatch(/por registar/);
+    expect(dia.querySelectorAll('[data-mark="corrida"]')).toHaveLength(1);
+  });
+});
+
 describe('Calendário v2 — a prova por registar', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

@@ -31,7 +31,7 @@ import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import { MEAL_MAX_QUESTIONS, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenSignature } from '../../utils/mealRead';
 
@@ -49,6 +49,8 @@ const MEAL_TYPES = [
   { key: 'ceia', label: 'Ceia' },
 ];
 
+// O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
+const EMPTY_TEXT = 'Escreve um alimento, ou descreve a refeição nas observações.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-meal
 const MAX_NOTES = 500; // espelha MAX_NOTES_LENGTH em supabase/functions/analyze-meal
 
@@ -534,7 +536,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // ----------------------------------
   const handleAddItem = () => {
     const name = itemName.trim();
-    if (!name) { setErrorMsg('Escreve o nome do alimento.'); return; }
+    if (!name) { setErrorMsg('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
     if (trimmedGrams && !(grams > 0)) { setErrorMsg('Indica um valor de gramas válido.'); return; }
@@ -840,17 +842,22 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      preencher» e, por baixo, «Preencher à mão». A leitura (mesmo falhada), o plano e o rascunho
      abrem o resto. A editar vai sempre direto ao formulário. */
   const shotStage = !isEditing && !manualOpen && !isFormDirty && !readValid && !attemptValid;
+  const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly;
   const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Analisar refeição" hint="Tira foto ao prato, ou preenche à mão." />
+  ) : emptyEdit && !isAnalyzing ? (
+    <BlockedAction label="Guardar e reanalisar" reason={EMPTY_TEXT} />
   ) : isEditing ? (
     <CoachAnalyzeButton
       onClick={handleSaveEdit}
-      disabled={isAnalyzing || (needsReanalysis && !manualItems.length && !notesOnly)}
+      disabled={isAnalyzing}
       busy={isAnalyzing}
       label={needsReanalysis ? "Guardar e reanalisar" : "Guardar alterações"}
     />
   ) : needsRead ? (
     <AwaitingReadAction label="Analisar refeição" hint="Primeiro lê as fotos, no botão «Ler e preencher» junto delas." />
+  ) : !canAnalyze && !isAnalyzing && !reading ? (
+    <BlockedAction label="Analisar refeição" reason={EMPTY_TEXT} />
   ) : (
     <CoachAnalyzeButton
       onClick={handleAnalyze}
@@ -996,6 +1003,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
   return (
     <RegistrationShell
+      leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
       icon={Camera}
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
@@ -1006,6 +1014,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      error={{ message: errorMsg }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
@@ -1373,8 +1382,6 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             className="mb-2"
           />
         )}
-
-        {errorMsg && <p role="alert" className="text-[13px] font-medium mt-3 text-center" style={{ color: 'var(--danger)' }}>{errorMsg}</p>}
     </RegistrationShell>
   );
 }

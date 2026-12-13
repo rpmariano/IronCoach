@@ -89,13 +89,13 @@ describe('PlanoScreen', () => {
         { id: 'porto', date: sunday, name: 'Maratona do Porto', status: 'agendada' },
       ],
     });
-    expect(screen.getByTestId('plano-screen')).toHaveTextContent('Maratona do Porto');
-    expect(screen.getByTestId('plano-screen')).not.toHaveTextContent('Meia de Lisboa');
+    expect(document.querySelector('.v2-plano-sub')).toHaveTextContent('Maratona do Porto');
+    expect(document.querySelector('.v2-plano-sub')).not.toHaveTextContent('Meia de Lisboa');
   });
 
   it('um plano sem prova não ganha a prova de ninguém', () => {
     setup({ raceEvents: [{ id: 'r1', date: sunday, name: 'Trail do Sicó', status: 'agendada' }] });
-    expect(screen.getByTestId('plano-screen')).not.toHaveTextContent('Trail do Sicó');
+    expect(document.querySelector('.v2-plano-sub')).not.toHaveTextContent('Trail do Sicó');
   });
 
   it('o resumo conta as sessões e os quilómetros já dados desta semana', () => {
@@ -117,6 +117,27 @@ describe('PlanoScreen', () => {
   it('sem corrida ligada ao treino feito, os km do resumo caem no alvo do plano', () => {
     setup({ runs: [{ id: 'run-outro', distance_km: 99 }] });
     expect(screen.getByTestId('plano-km')).toHaveTextContent('6 km');
+  });
+
+  /* 8.ª crítica, P2: o rótulo diz de que km se trata, e a linha do dia da prova mostra a prova. */
+  it('os km do resumo dizem-se do plano', () => {
+    setup();
+    expect(screen.getByTestId('plano-km').parentElement).toHaveTextContent('6 kmdo plano');
+  });
+
+  it('no dia da prova com uma rodagem no plano: a prova, o treino e o «Tirar a rodagem»', async () => {
+    const cancelPlanItem = vi.fn(() => Promise.resolve(true));
+    setup({
+      cancelPlanItem,
+      coachPlanItems: [{ id: 'longo', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' }],
+      raceEvents: [{ id: 'r1', date: today, name: 'Corrida do Tejo', status: 'agendada', distance_km: 10, start_time: '23:59' }],
+    });
+    const dia = screen.getByTestId(`plano-dia-${today}`);
+    expect(dia.querySelector('.v2-plano-day-t')).toHaveTextContent('Prova · Corrida do Tejo · 10 km');
+    expect(dia).toHaveTextContent(/O plano ainda tem neste dia: .*18 km/);
+    expect(dia.querySelector('.v2-plano-pill')).toHaveTextContent('Prova');
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
+    expect(cancelPlanItem).toHaveBeenCalledWith('longo');
   });
 
   it('cada dia leva o treino, a instrução da Carol e o estado', () => {

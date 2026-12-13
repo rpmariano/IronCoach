@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { markDeletionPending } from '../../utils/accountDeletion';
 import { useAppStore, selectCoachHasPendingTopic } from '../../store';
@@ -1130,7 +1131,7 @@ export default function Coach() {
       bottomRef.current?.scrollIntoView({ behavior: 'auto' });
       isFirstRender.current = false;
     } else {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior() });
     }
   }, [coachMessages, coachLoading, coachSuggestions, reveal, typingActive]);
 
@@ -1710,7 +1711,7 @@ export default function Coach() {
   const shownSuggestions = phaseSuggestions.length && coachSuggestions.length ? mergeSuggestions(phaseSuggestions, coachSuggestions) : coachSuggestions;
 
   return (
-    <div className="flex flex-col h-full fade-in">
+    <div className="flex flex-col coach-screen tab-enter-fade">
       {/* Header section. No v2 (lote 6, r32 §2): a moldura comum, sem o avatar nem a legenda de 11 px. */}
       {v2 ? (
         <div className="shrink-0">
@@ -1738,7 +1739,7 @@ export default function Coach() {
         {coachMessages.length === 0 && !coachLoading && (
           <div className="flex flex-col items-center justify-center h-full text-center px-6 py-8">
             <CoachAvatar size={64} radius={24} className="mb-4" />
-            <h3 className="text-sm font-bold text-[var(--text-1)] mb-1">{jaSeApresentou ? 'Estou aqui.' : 'Sou a Carol, a tua treinadora.'}</h3>
+            <h2 className="text-sm font-bold text-[var(--text-1)] mb-1">{jaSeApresentou ? 'Estou aqui.' : 'Sou a Carol, a tua treinadora.'}</h2>
             <p className="text-xs text-[var(--text-3)] leading-relaxed mb-5 max-w-xs">
               {emptyStateText}
             </p>

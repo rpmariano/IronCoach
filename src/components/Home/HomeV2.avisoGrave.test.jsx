@@ -71,7 +71,27 @@ describe('o treino no dia da prova sai com um toque', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
     await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
     expect(cancelPlanItem).toHaveBeenCalledWith('i18');
+    // Desfaz-se no aviso (8.ª crítica, P2).
+    const restorePlanItem = vi.fn(async () => true);
+    useAppStore.setState({ restorePlanItem });
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(restorePlanItem).toHaveBeenCalledWith('i18');
     expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
+  });
+
+  /* 8.ª crítica, P2: a véspera abre na prova; o conflito logo a seguir; o que falta registar no fim. */
+  it('na véspera: o herói primeiro, depois o conflito, e só no fim o que falta registar', async () => {
+    const ANTIGA = { id: 'r0', date: addDaysISO(today, -3), name: 'Milha Noturna', status: 'agendada', distance_km: 1.6 };
+    useAppStore.setState({ raceEvents: [ANTIGA, PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM] });
+    await renderHome();
+    const antes = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heroi = screen.getByTestId('home-v2-hero');
+    const conflito = screen.getByTestId('home-v2-plan-conflict');
+    const porRegistar = screen.getByTestId('home-v2-pending-race');
+    expect(antes(heroi, conflito)).toBe(true);
+    expect(antes(conflito, screen.getByTestId('home-v2-checkin'))).toBe(true);
+    expect(antes(screen.getByTestId('home-v2-week'), porRegistar)).toBe(true);
   });
 
   it('com um motivo que só a conversa resolve (a prova fora do plano), o botão fica e a conversa também', async () => {

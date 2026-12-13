@@ -84,6 +84,7 @@ describe('ExerciseEditor', () => {
   it('#92: «Adicionar exercício» abre o novo e põe o foco no nome dele, à vista', () => {
     vi.useFakeTimers();
     const rolar = vi.fn();
+    vi.stubGlobal('matchMedia', () => ({ matches: false })); // sem movimento reduzido
     const orig = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = rolar;
     try {
@@ -97,6 +98,7 @@ describe('ExerciseEditor', () => {
       vi.advanceTimersByTime(400);
       expect(rolar).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
     } finally {
+      vi.unstubAllGlobals();
       Element.prototype.scrollIntoView = orig;
       vi.useRealTimers();
     }
@@ -105,6 +107,7 @@ describe('ExerciseEditor', () => {
   it('#92: ao focar qualquer caixa de texto, fica à vista (centrada) quando o teclado abre', () => {
     vi.useFakeTimers();
     const rolar = vi.fn();
+    vi.stubGlobal('matchMedia', () => ({ matches: false })); // sem movimento reduzido
     const orig = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = rolar;
     try {
@@ -115,6 +118,7 @@ describe('ExerciseEditor', () => {
       vi.advanceTimersByTime(400);
       expect(rolar).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
     } finally {
+      vi.unstubAllGlobals();
       Element.prototype.scrollIntoView = orig;
       vi.useRealTimers();
     }

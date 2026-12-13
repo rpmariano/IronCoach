@@ -200,6 +200,99 @@ describe('O registo à mão · Design v2', () => {
   });
 });
 
+describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+
+  it('10 km em 12:00 não se grava: diz porquê, e «Usar 1:12:00» corrige', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    const tempo = document.getElementById('rr-duracao');
+    fireEvent.change(tempo, { target: { value: '12:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('12:00 em 10 km dá 1:12 /km. Querias dizer 1:12:00?');
+    await waitFor(() => expect(tempo).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar 1:12:00' }));
+    expect(tempo).toHaveValue('1:12:00');
+    expect(screen.queryByTestId('rr-duracao-erro')).not.toBeInTheDocument();
+    expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
+  });
+
+  it('o ritmo aparece assim que há distância e tempo', () => {
+    aMao();
+    expect(screen.queryByTestId('v2-reg-pace')).not.toBeInTheDocument();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('5:00 /km');
+  });
+});
+
+describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  const gravada = {
+    id: 'run-m', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [],
+  };
+  const guardar = async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    return screen.findByTestId('record-confirmation');
+  };
+
+  it('não pergunta pelas métricas: grava, e a confirmação oferece «Juntar mais dados»', async () => {
+    const confirmacao = await guardar();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('missing-metrics-bottom-sheet')).toBeNull();
+    expect(within(confirmacao).getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+    expect(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' })).toBeInTheDocument();
+  });
+
+  it('o que se junta depois atualiza essa corrida (run_id), nunca cria outra', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('rr-fc-media-bpm'), { target: { value: '151' } });
+    mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 151 } } }, error: null });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    const outra = await screen.findByTestId('record-confirmation');
+    const { body } = mocks.invoke.mock.calls[1][1];
+    expect(body.run_id).toBe('run-m');
+    expect(body.client_request_id).toBeUndefined();
+    expect(body.avg_heart_rate_bpm).toBe(151);
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+    // Não se insiste: a segunda confirmação já não oferece.
+    expect(within(outra).queryByRole('button', { name: 'Juntar mais dados' })).toBeNull();
+  });
+
+  it('um print junto depois: reanalisa essa corrida, e o que ele escreveu à mão ganha', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Mais prints/ }));
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, photo_paths: ['user-1/a.jpg'] } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    const { body } = mocks.invoke.mock.calls[1][1];
+    expect(body.run_id).toBe('run-m');
+    expect(body.images).toEqual(['AAA']);
+    expect(body.typed).toMatchObject({ distance_km: 8, duration_seconds: 2700 });
+  });
+
+  it('guardar outra vez sem mudar nada fecha, sem a voltar a analisar', async () => {
+    const confirmacao = await guardar();
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    fireEvent.click(await screen.findByTestId('v2-runreg-save'));
+    await screen.findByTestId('record-confirmation');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('O registo à mão · v1 igual', () => {
   beforeEach(() => act(() => setDesignV2(false)));
 
@@ -209,7 +302,8 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByTestId('v2-runreg-effort')).toBeNull();
     expect(screen.queryByRole('group', { name: /Esforço/ })).toBeNull();
     // Lote 7: os botões do esforço da v1 também dizem se estão escolhidos (o conjunto fechado); nenhum de início.
-    expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
+    // Só o tipo de registo começa escolhido, e diz-se (8.ª crítica).
+    expect([...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)).toEqual(['Treino']);
     expect(screen.queryByTestId('reg-head-sticky')).toBeNull();
     expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();

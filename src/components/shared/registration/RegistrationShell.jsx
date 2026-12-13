@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
+import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
 import '../../../styles/v2-registo-partilhado.css';
 
@@ -23,6 +24,17 @@ import '../../../styles/v2-registo-partilhado.css';
    próprio desenho (cartões por secção) e traz cabeçalho e estado da análise.
    `overlays`: o que mais flutua por cima do registo (o aviso das métricas em
    falta da Corrida, o diálogo dos dados incompletos). */
+export const REG_ERROR_ID = 'reg-save-error';
+
+/** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
+export function focusMissingField(id) {
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus?.({ preventScroll: true });
+  }, 0);
+}
+
 export default function RegistrationShell({
   accent, icon: Icon, title, exit, status = null, busy = false,
   onSaveAndLeave, isSaving = false, confirmation = null, primaryAction, children,
@@ -33,13 +45,24 @@ export default function RegistrationShell({
   // Opcionais, só quem os pede (a Corrida no v2, 3.ª crítica): o cabeçalho fixo com o scroll, e o
   // que falta para gravar — com ele, o aviso de saída não oferece «Gravar e sair».
   stickyHeader = false, leaveMissing = null,
+  // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
+  // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
+  error = null,
 }) {
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
+  /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
+     se tentar gravar (com um erro já à vista, o X continua a abrir o aviso). */
+  const [leaveTry, setLeaveTry] = useState(false);
+  useEffect(() => {
+    if (!leaveTry || isSaving) return;
+    if (error?.message && exit.showUnsaved) exit.cancelLeave();
+    if (error?.message || !exit.showUnsaved) setLeaveTry(false);
+  }, [leaveTry, isSaving, error?.message, exit]);
   return (
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
     // `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css).
-    <div className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -52,8 +75,8 @@ export default function RegistrationShell({
                 <Icon className="w-5 h-5" style={{ color: acc }} aria-hidden="true" />
               </span>
             )}
-            {/* No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
-            <h2 className="text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h2>
+            {/* O h1 do ecrã (8.ª crítica): um registo tapa o separador. No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
+            <h1 className="m-0 text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
           </div>
           <button
             onClick={exit.requestClose}
@@ -78,15 +101,22 @@ export default function RegistrationShell({
       <UnsavedChangesModal
         isOpen={exit.showUnsaved}
         isSaving={isSaving}
-        onSaveAndLeave={onSaveAndLeave}
+        onSaveAndLeave={onSaveAndLeave ? () => { setLeaveTry(true); onSaveAndLeave(); } : undefined}
         onDiscardAndLeave={exit.close}
         onCancel={exit.cancelLeave}
         missing={leaveMissing}
       />
 
-      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} onDone={confirmation.done} />}
+      {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
-      <ActionBar className={actionBarClassName || undefined}>{primaryAction}</ActionBar>
+      <ActionBar className={actionBarClassName || undefined}>
+        {error?.message ? (
+          <div className="w-full flex flex-col gap-2.5">
+            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} onRetry={error.onRetry || null} retrying={!!error.retrying} />
+            {primaryAction}
+          </div>
+        ) : primaryAction}
+      </ActionBar>
 
       {overlays}
     </div>

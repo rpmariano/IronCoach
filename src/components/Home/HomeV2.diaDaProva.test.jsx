@@ -140,11 +140,12 @@ describe('Início v2 na véspera', () => {
     expect(screen.getAllByRole('button', { name: /Abrir a prova$/ })).toHaveLength(1);
     expect(screen.getByTestId('home-v2-open-race')).toBeInTheDocument();
     expect(within(carol).queryByRole('button', { name: /Abrir a prova/ })).toBeNull();
-    // A ação do dia logo a seguir ao herói, não no fundo.
+    // A ação do dia logo a seguir ao herói (e ao conflito do plano, 8.ª crítica, P2), não no fundo.
     const acao = screen.getByTestId('home-v2-action');
     expect(acao).toHaveTextContent('Começar a corrida de hoje');
-    const seguinte = screen.getByTestId('home-v2-hero').nextElementSibling;
-    expect(seguinte).toBe(acao);
+    const conflito = screen.getByTestId('home-v2-hero').nextElementSibling;
+    expect(conflito).toHaveAttribute('data-testid', 'home-v2-plan-conflict');
+    expect(conflito.nextElementSibling).toBe(acao);
   });
 });
 

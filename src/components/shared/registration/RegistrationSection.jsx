@@ -26,7 +26,7 @@ export default function RegistrationSection({ step, title, done = false, optiona
             {step}
           </span>
         ))}
-        <h3 className="flex-1 min-w-0 m-0 text-base font-bold text-[var(--text-1)]">{title}</h3>
+        <h2 className="flex-1 min-w-0 m-0 text-base font-bold text-[var(--text-1)]">{title}</h2>
         {aside}
         {optional && (
           <span className="v2-sh-optional">opcional</span>

@@ -1215,7 +1215,7 @@ export default function Perfil() {
               caminhos seria redundante e o botão daqui nunca funcionou.
               A própria Edge Function suggest-goals foi removida a
               2026-08-23, já sem nada que a chamasse. */}
-          {/* "Rever o arranque com a Carol" — os seis passos do onboarding
+          {/* "Rever o arranque com a Carol" — os sete passos do onboarding
               outra vez, preenchidos a partir do perfil e da Memória do Coach
               (ponto 8 do handoff; texto do mock "Perfil · Coach"). Abre o
               mesmo componente de ecrã inteiro do primeiro acesso; ao terminar
@@ -1238,7 +1238,7 @@ export default function Perfil() {
                 <CarolIcon size={20} aria-hidden="true" style={{ color: 'var(--v2-carol)' }} />
                 <span className="v2-row-m">
                   <span className="v2-row-t">Rever o arranque com a Carol</span>
-                  <span className="v2-row-s">Os seis passos outra vez, com as respostas que já deste</span>
+                  <span className="v2-row-s">Os sete passos outra vez, com as respostas que já deste</span>
                 </span>
                 <ChevronRight size={18} aria-hidden="true" />
               </>
@@ -1249,7 +1249,7 @@ export default function Perfil() {
                 Rever o arranque com a Carol
               </span>
               <span className="block" style={{ fontSize: 11.5, color: 'var(--text-4)', marginTop: 2 }}>
-                Os seis passos outra vez, com as respostas que já deste
+                Os sete passos outra vez, com as respostas que já deste
               </span>
             </span>
             <ChevronRight size={18} className="shrink-0" style={{ color: 'var(--text-4)' }} />

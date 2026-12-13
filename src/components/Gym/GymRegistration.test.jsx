@@ -89,6 +89,9 @@ const selectPhoto = async ({ ler = true } = {}) => {
 
 // Ao gravar com séries do plano por confirmar aparece um aviso (revisão
 // pré-deploy, N2): nos testes que não são sobre ele, grava-se só o confirmado.
+// Um treino sem nada dentro já não segue para o servidor (8.ª crítica): o mínimo é uma métrica.
+const escreverDuracao = (value = '45') =>
+  fireEvent.change(document.getElementById('gr-duracao-ex-43m'), { target: { value } });
 const gravarSoConfirmadasSeHouver = () => {
   const b = screen.queryByRole('button', { name: 'Gravar só as confirmadas' });
   if (b) fireEvent.click(b);
@@ -307,6 +310,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     render(<GymRegistration onClose={onClose} />);
     goManual();
 
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -321,6 +325,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     let resolve;
     mocks.invoke.mockReturnValue(new Promise((r) => { resolve = r; }));
     render(<GymRegistration onClose={onClose} />);
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -339,6 +344,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     render(<GymRegistration onClose={onClose} />);
     goManual();
 
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -353,6 +359,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     render(<GymRegistration onClose={onClose} />);
     goManual();
 
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -404,6 +411,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<GymRegistration onClose={onClose} />);
     goManual();
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -420,6 +428,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<GymRegistration onClose={onClose} />);
     goManual();
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -809,6 +818,7 @@ describe('GymRegistration — hora de início', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('Hora do treino'), { target: { value: '19:00' } });
 
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -823,6 +833,7 @@ describe('GymRegistration — hora de início', () => {
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-9' }, sets: [] }, error: null });
     render(<GymRegistration onClose={onClose} />);
 
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -1131,11 +1142,21 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     ]);
   });
 
+  it('à mão e vazio, «Analisar treino» está inativo e diz porquê; com a duração, abre (8.ª crítica, P2)', () => {
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [] });
+    render(<GymRegistration onClose={onClose} />);
+    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeDisabled();
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve um exercício, a duração ou uma nota.');
+    escreverDuracao();
+    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeEnabled();
+  });
+
   it('"Treino livre": campos vazios, e gravar risca o item do dia como automático', async () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Treino livre' }));
     expect(screen.getByText(/Treino livre: conto-o como o treino do plano de hoje/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Nome do exercício')).not.toBeInTheDocument();
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
@@ -1146,6 +1167,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
 
   it('sem escolher nada no banner, gravar também conta como automático', async () => {
     render(<GymRegistration onClose={onClose} />);
+    escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
@@ -1433,9 +1455,9 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
      foi», os exercícios e «Como correu» (passo 4). */
   it('#120: os prints são o passo 1, antes de «Que treino foi»', () => {
     render(<GymRegistration onClose={onClose} />);
-    const titulos = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
+    const titulos = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(titulos).toEqual(['Prints da sessão', 'Que treino foi', 'Exercícios', 'Como correu']);
-    const passo = (titulo) => screen.getByRole('heading', { level: 3, name: titulo }).parentElement.textContent;
+    const passo = (titulo) => screen.getByRole('heading', { level: 2, name: titulo }).parentElement.textContent;
     expect(passo('Prints da sessão')).toMatch(/^1/);
     expect(passo('Como correu')).toMatch(/^4/);
   });

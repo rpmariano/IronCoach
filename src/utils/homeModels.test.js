@@ -153,7 +153,7 @@ describe('homeModels — o que o Início mostra (ponto 5)', () => {
     const run = (status, extra = {}) => ({ kind: 'corrida', training_type: 'longo', status, ...extra });
     expect(dayStatus({ dateISO: today, items: [run('pendente')] }, today)).toEqual({ label: 'Plano aceite', tone: 'ok' });
     expect(dayStatus({ dateISO: today, items: [run('concluido')] }, today)).toEqual({ label: 'Concluído', tone: 'ok' });
-    expect(dayStatus({ dateISO: '2026-09-04', items: [run('pendente')] }, today)).toEqual({ label: 'Em atraso', tone: 'warn' });
+    expect(dayStatus({ dateISO: '2026-09-04', items: [run('pendente')] }, today)).toEqual({ label: 'Por registar', tone: 'warn' });
     expect(dayStatus({ dateISO: today, items: [{ kind: 'descanso' }] }, today)).toEqual({ label: 'Descanso', tone: 'neutral' });
     expect(dayStatus({ dateISO: today, items: [run('pendente', { isRace: true })] }, today)).toEqual({ label: 'Prova', tone: 'race' });
   });

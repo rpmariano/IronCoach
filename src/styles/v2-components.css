@@ -258,12 +258,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-rl-meta { display: block; margin-top: 2px; font-size: 13.5px; color: var(--v2-ink2); }
 .v2-rl-tag { font: 700 15px var(--v2-font-num); color: var(--v2-ink2); white-space: nowrap; }
 .v2-rl-it.is-next .v2-rl-dt, .v2-rl-it.is-next .v2-rl-tag { color: var(--race); }
-.v2-rl-act {
-  all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 0 14px;
-  display: inline-flex; align-items: center; border-radius: 6px;
-  background: var(--race); color: var(--race-ink); font: 700 14px var(--v2-font);
-}
-.v2-rl-act:focus-visible { outline: 2px solid var(--v2-ink); outline-offset: 2px; }
+/* O «Registar» da linha: o botão da prova de sempre, o mesmo das linhas do Troféu (8.ª crítica). */
+.v2-btn.v2-rl-act { flex-shrink: 0; padding-inline: 14px; }
 
 /* ── Depois da prova (RaceDoneV2, fase 2) ────────────────────────────────── */
 .v2-res { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 18px 16px; }
@@ -424,6 +420,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 /* O foco do Início v2 (2026-11-25): a prova por registar numa linha; o estado vazio em vez do 0. */
 /* Os conflitos do plano, no topo do Início (3.ª crítica): por cima do herói. */
 .v2-conflict { margin-bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.v2-conflict.is-after { margin-top: 12px; }
 .v2-conflict-t { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-1); }
 .v2-conflict-t .v2-dot { margin: 0; }
 .v2-conflict-m { font-size: 14.5px; line-height: 1.45; color: var(--text-2); }

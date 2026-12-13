@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -303,7 +304,7 @@ export default function RunAgenda({ onClose }) {
         // (revisão de e5b4cea9).
         const fechado = el?.closest?.('details');
         if (fechado && !fechado.open) fechado.open = true;
-        el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        el?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() });
       }
     }, 100);
   }, [raceHubFocus, editingEventId, raceEvents]);
