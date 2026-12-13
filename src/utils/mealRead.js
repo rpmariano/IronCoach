@@ -63,6 +63,21 @@ export function reviewedItemsProblem(items) {
   return bad ? `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` : null;
 }
 
+/** Gramas escritas num alimento: o que está fora do possível, ou null. Em branco é «a Carol estima». */
+export function gramsProblem(grams) {
+  if (grams == null || String(grams).trim() === '') return null;
+  const g = gramsValue(grams);
+  return g == null || g > MAX_ITEM_GRAMS ? `Escreve as gramas entre 1 e ${MAX_ITEM_GRAMS}.` : null;
+}
+
+/** O primeiro alimento escrito com gramas fora do possível: { key, message }, ou null. `saved`: os
+ *  alimentos já gravados, a editar; um valor antigo em que ninguém mexeu não trava. */
+export function writtenItemsProblem(items, saved = []) {
+  const untouched = (it) => saved.some((s) => s.name === it.name && gramsValue(s.grams) === gramsValue(it.grams));
+  const bad = (items || []).find((it) => gramsProblem(it.grams) && !untouched(it));
+  return bad ? { key: bad.key, message: `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` } : null;
+}
+
 /** A frase depois de uma leitura que correu bem. */
 export function mealReadNote(itemsCount, questionsCount) {
   const que = itemsCount === 1 ? 'Li 1 alimento' : `Li ${itemsCount} alimentos`;

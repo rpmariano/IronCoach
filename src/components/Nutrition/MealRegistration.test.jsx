@@ -1166,13 +1166,33 @@ describe('MealRegistration — a despensa ao escrever', () => {
     fireEvent.change(gramas, { target: { value: '0' } });
     fireEvent.keyDown(gramas, { key: 'Enter' });
     const erro = screen.getByTestId('meal-food-error');
-    expect(erro).toHaveTextContent('Indica um valor de gramas válido.');
+    expect(erro).toHaveTextContent('Escreve as gramas entre 1 e 5000.');
     expect(screen.getByTestId('meal-add-food')).toContainElement(erro);
     expect(screen.getByTestId('action-bar')).not.toContainElement(erro);
     expect(gramas).toHaveFocus();
-    expect(gramas).toHaveAccessibleDescription('Indica um valor de gramas válido.');
+    expect(gramas).toHaveAccessibleDescription('Escreve as gramas entre 1 e 5000.');
     fireEvent.change(gramas, { target: { value: '80' } });
     expect(screen.queryByTestId('meal-food-error')).toBeNull();
+  });
+
+  it('99999 g não entra na lista; posto depois na lista, não se grava e o foco vai ao campo (9.ª crítica)', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    const nome = screen.getByLabelText('Nome do alimento a adicionar');
+    const gramas = screen.getByLabelText('Gramas do alimento a adicionar (opcional)');
+    fireEvent.change(nome, { target: { value: 'Arroz' } });
+    fireEvent.change(gramas, { target: { value: '99999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Escreve as gramas entre 1 e 5000.');
+    expect(screen.queryByTestId('meal-items')).toBeNull();
+    fireEvent.change(gramas, { target: { value: '150' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
+    const naLista = screen.getByLabelText('Gramas de Arroz');
+    fireEvent.change(naLista, { target: { value: '99999' } });
+    expect(naLista).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Analisar refeição' }));
+    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Revê as gramas de «Arroz»: entre 1 e 5000 g.');
+    await waitFor(() => expect(naLista).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it('bug #79: sem espaço vazio por baixo; a barra só sai a escrever um alimento; foco nas Observações liberta-a', () => {

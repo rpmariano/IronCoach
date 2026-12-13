@@ -21,7 +21,7 @@ import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { compatibleMealTypes } from '../../utils/nutrition';
 import { foodDefaultGrams, foodKey, habitualsForMealType, isKnownFood, isPantryComplete, markMealTemplateUsed, pantrySuggestions, portionText, templateItems, templatesForMealType, variantsOf } from '../../utils/pantry';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -33,7 +33,7 @@ import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
-import { MEAL_MAX_QUESTIONS, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenSignature } from '../../utils/mealRead';
+import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 
 /* Espelha MEAL_TYPES em supabase/functions/analyze-meal e mealTypeLabel()
    em src/utils/nutrition.js — as duas usam hífen (ex.: "pequeno-almoco"). A
@@ -177,6 +177,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // Refeição" é que UMA ÚNICA chamada estima os valores nutricionais de
   // TODOS os alimentos de uma vez, grava a refeição e gera o comentário do
   // Coach — nada é consultado à IA por cada alimento adicionado.
+  const savedItemsRef = useRef([]); // os alimentos gravados, a editar
   const [manualItems, setManualItems] = useState([]); // [{ key, name, grams, dbId? }]
   const [itemName, setItemName] = useState('');
   const [itemGrams, setItemGrams] = useState('');
@@ -291,6 +292,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     setMealType(persisted?.mealType ?? (meal.meal_type || 'almoco'));
     setNotes(persisted?.notes ?? (meal.notes || ''));
     setManualItems(persisted?.manualItems ?? canonicalItems);
+    savedItemsRef.current = canonicalItems;
     setItemName(persisted?.itemName ?? '');
     setItemGrams(persisted?.itemGrams ?? '');
     // A assinatura de partida compara sempre contra o valor CANÓNICO (do
@@ -542,7 +544,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     if (!name) { setFoodError('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
-    if (trimmedGrams && !(grams > 0)) { setFoodError('Indica um valor de gramas válido.'); itemGramsRef.current?.focus(); return; }
+    const badGrams = gramsProblem(trimmedGrams);
+    if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
 
     setErrorMsg('');
     setFoodError('');
@@ -570,6 +573,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     return variants.length ? { generic, variants } : null;
   };
   const addPantryFood = (food) => {
+    const badGrams = gramsProblem(itemGrams);
+    if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
     const typed = itemGrams.trim() ? Number(itemGrams) : null;
     setFoodError('');
     const grouped = genericOf(food);
@@ -771,6 +776,14 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // alimentos — o mínimo é o mesmo do servidor (analyze-meal/notesItems.ts).
   const notesOnly = notes.trim().length >= 3;
   const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly;
+  // Gramas impossíveis num alimento da lista (o servidor aceita até 5000): diz-se qual e leva-se lá o foco.
+  const blockBadGrams = () => {
+    const problem = writtenItemsProblem(manualItems, savedItemsRef.current);
+    if (!problem) return false;
+    setErrorMsg(problem.message);
+    focusMissingField(`mr-gramas-${problem.key}`);
+    return true;
+  };
   const handleAnalyze = () => {
     if (!canAnalyze || isAnalyzing || reading) return;
     // #106: com fotos por ler, o primeiro passo é lê-las.
@@ -778,7 +791,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     if (readValid) {
       const problem = reviewedItemsProblem(readState.items);
       if (problem) { setErrorMsg(problem); return; }
-    }
+    } else if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
   };
@@ -835,6 +848,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       setErrorMsg('A refeição tem de ter pelo menos um alimento, ou descreve-a nas observações.');
       return;
     }
+    if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(saveEditTask);
   };
@@ -1296,6 +1310,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       <FieldInput
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
+                        id={`mr-gramas-${item.key}`}
+                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
                         onChange={e => { updateManualItem(item.key, { grams: cleanGrams(e.target.value) }); setIsFormDirty(true); }}
@@ -1321,6 +1337,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       <FieldInput
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
+                        id={`mr-gramas-${item.key}`}
+                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
                         value={item.grams ?? ''}
                         placeholder="g"
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
