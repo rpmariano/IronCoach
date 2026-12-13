@@ -59,7 +59,9 @@ describe('Registar sem print · Design v2', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     // 3.ª crítica: em vez de «Analisar corrida» desativado; 4.ª: sem nada escrito, diz o que falta.
     expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
-    expect(screen.getByTestId('v2-runreg-save')).toHaveTextContent('Falta a distância e o tempo');
+    expect(screen.getByTestId('v2-runreg-save')).toHaveTextContent('Guardar corrida');
+    // 8.ª crítica: o motivo por cima do botão, como nos outros registos.
+    expect(screen.getByTestId('v2-runreg-save')).toHaveAccessibleDescription('Falta a distância e o tempo.');
     expect(screen.getByTestId('v2-runreg-save')).toBeDisabled();
     // A frase bate com o botão (3.ª crítica, revisão do 3cdf61e5).
     expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.');
@@ -81,7 +83,8 @@ describe('Registar sem print · Design v2', () => {
   it('à mão, sem distância nem tempo: o botão diz o que falta, desativado, e não grava', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
-    const b = screen.getByRole('button', { name: 'Falta a distância e o tempo' });
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta a distância e o tempo.');
+    const b = screen.getByRole('button', { name: 'Guardar corrida' });
     expect(b).toBeDisabled();
     fireEvent.click(b);
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -92,7 +95,8 @@ describe('Registar sem print · Design v2', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     fireEvent.change(screen.getByLabelText(/Distância/), { target: { value: '8' } });
-    expect(screen.getByRole('button', { name: 'Falta o tempo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar corrida' })).toBeDisabled();
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta o tempo.');
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });

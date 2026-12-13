@@ -56,7 +56,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldSelect, FieldTextarea } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2, isDesignV2 } from '../../utils/designV2';
@@ -2674,14 +2674,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      pelos campos (handleSaveCorrida, com o mesmo guard da distância e do tempo). No passo do print,
      abre o formulário para se ver o que falta. Com print, «Analisar corrida»; na prova, como era. */
   const saveManualV2 = v2 && !runIdToEdit && !isRaceMode && !runPhotos.length;
-  // O que falta, dito no botão (4.ª crítica, P2): «Falta a distância e o tempo», «Falta o tempo».
+  // O que falta (4.ª crítica, P2), dito por cima do botão, como nos outros registos (8.ª crítica, P2).
   const saveMissingLabelV2 = (() => {
     if (!saveManualV2) return null;
     const m = missingCoreV2();
     if (!m) return null;
-    if (/distância e o tempo/.test(m)) return 'Falta a distância e o tempo';
-    if (/distância/.test(m)) return 'Falta a distância';
-    return 'Falta o tempo';
+    if (/distância e o tempo/.test(m)) return 'Falta a distância e o tempo.';
+    if (/distância/.test(m)) return 'Falta a distância.';
+    return 'Falta o tempo.';
   })();
   const handleSaveManualV2 = () => {
     if (isSubmitting || analyzingRun || reading) return;
@@ -2713,18 +2713,20 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     />
   ) : needsRead ? (
     <AwaitingReadAction label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'} />
+  ) : saveManualV2 && saveMissingLabelV2 && !isSubmitting ? (
+    <BlockedAction label="Guardar corrida" reason={saveMissingLabelV2} coach={false} testId="v2-runreg-save" />
   ) : saveManualV2 ? (
     /* Gravar pelos campos não é a Carol a analisar: o botão primário neutro do v2 (4.ª crítica, P1).
-       Com a distância ou o tempo em falta, desativado, e diz o que falta (4.ª crítica, P2). */
+       Com a distância ou o tempo em falta, o botão é o BlockedAction de cima. */
     <button
       type="button"
       className="v2-btn"
       data-testid="v2-runreg-save"
       onClick={handleSaveManualV2}
-      disabled={isSubmitting || analyzingRun || reading || !!saveMissingLabelV2}
+      disabled={isSubmitting || analyzingRun || reading}
       aria-busy={isSubmitting || undefined}
     >
-      {isSubmitting ? 'A guardar…' : (saveMissingLabelV2 || 'Guardar corrida')}
+      {isSubmitting ? 'A guardar…' : 'Guardar corrida'}
     </button>
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.

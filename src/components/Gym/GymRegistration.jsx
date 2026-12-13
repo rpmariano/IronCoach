@@ -31,7 +31,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-components.css';
 import '../../styles/v2-partilhadas.css';
@@ -48,6 +48,8 @@ const GYM_KINDS = [
    20260925162654 — antes a mesma coluna guardava as duas coisas). */
 const CLASS_TYPES = ['HIIT', 'RPM/Cycling', 'Pilates', 'Yoga', 'Body Pump', 'Zumba', 'CrossFit', 'Treino Funcional', 'Natação', 'Outro'];
 
+// O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
+const EMPTY_TEXT = 'Escreve um exercício, a duração ou uma nota.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-gym
 
 /* #125: o que se vê do registo (o exercício aberto e o scroll), guardado à parte do rascunho. */
@@ -853,6 +855,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     />
   ) : needsRead ? (
     <AwaitingReadAction label="Analisar treino" />
+  ) : nothingToSave && !isSaving && !isAnalyzing ? (
+    <BlockedAction label="Analisar treino" reason={EMPTY_TEXT} />
   ) : (
     <CoachAnalyzeButton
       onClick={handleAnalyze}
@@ -995,6 +999,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       confirmation={confirmation}
       primaryAction={primaryAction}
       error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
+      leaveMissing={!isEditing && nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
       <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">

@@ -25,7 +25,7 @@ import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
 
@@ -47,6 +47,8 @@ const BODY_METRICS = [
 
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-body
 const ACCENT = 'var(--body)';
+// O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
+const EMPTY_TEXT = 'Escreve pelo menos um valor, ou junta um print da balança.';
 const TIME_MISSING_TEXT = 'Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.';
 
 // Segmentos "Em jejum" / "Não em jejum" (bug #60): escrevem uma frase fixa no
@@ -336,6 +338,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   };
 
   const hasAnyMetric = BODY_METRICS.some(m => !isBlank(metrics?.[m.key]));
+  const nothingToSave = !isEditing && !photos.length && !hasAnyMetric;
   const onlyDateChanged = analyticalSignature(originalDateRef.current, notes, metrics) === originalSnapshot;
   const needsReanalysis = isEditing
     && originalSnapshot !== null
@@ -528,11 +531,8 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   const handleAnalyze = () => {
     if (isAnalyzing || isSaving || reading) return;
     if (needsRead) { handleRead(); return; }
+    if (nothingToSave) return; // o botão está inativo e diz o que falta
     if (requireAssessmentTime()) return;
-    if (!photos.length && !hasAnyMetric) {
-      setErrorMsg('Junta um print da balança ou escreve pelo menos um valor.');
-      return;
-    }
     if (blockImpossibleMetric()) return;
     setErrorMsg('');
     if (photos.length) analysis.run(analyzePhotosTask);
@@ -556,6 +556,8 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     />
   ) : needsRead ? (
     <AwaitingReadAction label="Analisar avaliação" />
+  ) : nothingToSave && !isSaving && !isAnalyzing ? (
+    <BlockedAction label="Analisar avaliação" reason={EMPTY_TEXT} />
   ) : (
     <CoachAnalyzeButton
       onClick={handleAnalyze}
@@ -591,6 +593,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
 
   return (
     <RegistrationShell
+      leaveMissing={nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}

@@ -1142,6 +1142,15 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     ]);
   });
 
+  it('à mão e vazio, «Analisar treino» está inativo e diz porquê; com a duração, abre (8.ª crítica, P2)', () => {
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [] });
+    render(<GymRegistration onClose={onClose} />);
+    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeDisabled();
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve um exercício, a duração ou uma nota.');
+    escreverDuracao();
+    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeEnabled();
+  });
+
   it('"Treino livre": campos vazios, e gravar risca o item do dia como automático', async () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Treino livre' }));

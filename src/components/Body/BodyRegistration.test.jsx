@@ -101,7 +101,8 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     abrirFormulario();
     setHora();
     fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Junta um print da balança ou escreve pelo menos um valor.');
+    expect(screen.getByRole('button', { name: /Analisar avaliação/i })).toBeDisabled();
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve pelo menos um valor, ou junta um print da balança.');
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });
