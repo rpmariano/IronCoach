@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -132,13 +133,15 @@ const PAGE_TABS = [
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
 const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total' };
-function raceFormErrors(draft, { isCupRound, v2 }) {
+function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const errors = {};
   const distance = parseFormNumber(draft.distance_km);
   if (!isCupRound) {
     if (!draft.date) errors.date = 'Indica a data da prova.';
     if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
     if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
+    // Uma distância já gravada que ninguém mexeu não trava.
+    else if (Number(saved?.distance_km) !== distance && raceDistanceProblem(distance)) errors.distance = raceDistanceProblem(distance);
     if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
   }
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
@@ -155,6 +158,11 @@ function raceFormErrors(draft, { isCupRound, v2 }) {
     else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
     // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
     else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
+    // 100 km em 47:00 (10.ª crítica): o mesmo travão de ritmo impossível da corrida.
+    else if (timeSecs && !errors.distance && !(Number(saved?.distance_km) === distance && Number(saved?.target_time_seconds) === timeSecs)) {
+      const impossible = runTimeProblem({ text: time, distanceKm: distance });
+      if (impossible) { errors.goal = impossible.message; errors.goalSuggestion = impossible.suggestion?.text; }
+    }
   }
   return errors;
 }
@@ -872,7 +880,7 @@ export default function RunAgenda({ onClose }) {
     });
   };
 
-  const allErrors = raceFormErrors(draft, { isCupRound, v2 });
+  const allErrors = raceFormErrors(draft, { isCupRound, v2, saved: editingEventId ? (raceEvents || []).find(e => e.id === editingEventId) : null });
   const fieldError = (key) => (failedFields.includes(key) ? allErrors[key] : null);
   // `extra`: a descrição que o campo já tem quando está bem.
   const errorProps = (key, extra) => ({
@@ -1536,6 +1544,11 @@ export default function RunAgenda({ onClose }) {
                 </div>
               </div>
               {errorText('goal')}
+              {fieldError('goal') && allErrors.goalSuggestion && (
+                <button type="button" className="v2-act is-race" onClick={() => handleTargetTimeChange(allErrors.goalSuggestion)}>
+                  Usar {allErrors.goalSuggestion}
+                </button>
+              )}
               <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois: o outro é calculado a partir da distância escolhida.</p>
 
               {/* Site da prova (opcional) */}
