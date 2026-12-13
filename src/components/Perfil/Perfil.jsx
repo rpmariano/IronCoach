@@ -693,7 +693,7 @@ export default function Perfil() {
     // --focus-ring: anel de teclado na cor do contexto (handoff, "Fidelity").
     // O Perfil é dourado como a prova — a mesma cor do indicador dos
     // separadores e do "Guardar alterações".
-    <div data-screen="perfil" className={`data-form ${GAP} fade-in`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
       {v2 ? (

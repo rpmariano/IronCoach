@@ -91,6 +91,13 @@ describe('8.ª crítica · acessibilidade', () => {
   it('o CSS prende os sr-only à página, a conversa não se desloca ao entrar e os diálogos param com movimento reduzido', () => {
     expect(css('globals.css')).toMatch(/\.tab-swipe-page \{[^}]*position: relative;/);
     expect(css('globals.css')).toMatch(/@keyframes tabEnterFade \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
+    // 9.ª crítica, P2: a barra de guardar e a aba da Carol saltavam 280 ms à entrada destes ecrãs.
+    expect(css('globals.css')).toMatch(/@keyframes fadeIn \{[^}]*opacity:0; \} to \{ opacity:1; \} \}/);
+    expect(css('globals.css')).toMatch(/\.tab-enter > \.fixed \{ animation: tabEnterFade/);
+    const jsx = (f) => readFileSync(resolve(__dirname, '..', f), 'utf8');
+    expect(jsx('Run/RacesScreen.jsx')).toMatch(/tab-enter-fade[^>]*data-testid="races-screen"/);
+    expect(jsx('Calendar/Calendar.jsx')).toMatch(/tab-enter-fade[^>]*data-testid="calendar-screen"/);
+    expect(jsx('Perfil/Perfil.jsx')).toMatch(/data-screen="perfil" className=\{`[^`]*tab-enter-fade/);
     expect(css('v2-partilhadas.css')).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.v2-sh-scrim\.is-dialog, \.v2-sh-dialog \{ transition: none; \}/);
   });
 });

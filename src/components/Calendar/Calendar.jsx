@@ -315,7 +315,7 @@ export default function Calendar() {
   })();
 
   return (
-    <div className="space-y-4 fade-in pb-8">
+    <div className="space-y-4 tab-enter-fade pb-8" data-testid="calendar-screen">
       
       {v2 && (
         <CalendarMonthV2

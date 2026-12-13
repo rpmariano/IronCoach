@@ -409,7 +409,7 @@ export default function DashboardV2({ activeModule }) {
   };
 
   return (
-    <div className="v2-screen v2-evo pb-2" data-testid="evolucao-v2">
+    <div className="v2-screen v2-evo pb-2 tab-enter-fade" data-testid="evolucao-v2">
       {/* Lote 6 (r32 §2): o título do ecrã é o h1, na moldura comum. */}
       <ScreenTitleV2 title="Evolução" testId="evolucao-title" />
       <div className="v2-evo-tabs" role="tablist" aria-label="Área" data-testid="evo-v2-tabs" onKeyDown={onKey}>
