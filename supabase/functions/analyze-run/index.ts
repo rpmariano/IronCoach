@@ -1519,11 +1519,14 @@ export function keepImageOnlyDetails(
   next: Record<string, unknown> | null,
   // Só numa prova que continua a ser prova fica a classificação.
   kind: string | null = null,
+  // Com prints retirados, o que só eles sabiam não fica: a edição não o mostra
+  // e o atleta não tinha onde o corrigir (como em keepSavedDetails).
+  photosRemoved = false,
 ): Record<string, unknown> | null {
   const prev = existing && typeof existing === "object" ? existing as Record<string, unknown> : {};
   const out: Record<string, unknown> = { ...(next || {}) };
   let kept = false;
-  for (const k of [...IMAGE_ONLY_DETAILS, ...(kind === "competicao" ? RACE_CLASSIFICATION_DETAILS : [])]) {
+  for (const k of [...(photosRemoved ? [] : IMAGE_ONLY_DETAILS), ...(kind === "competicao" ? RACE_CLASSIFICATION_DETAILS : [])]) {
     if (out[k] == null && prev[k] != null) {
       out[k] = prev[k];
       kept = true;
@@ -2046,13 +2049,17 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
         const runId = body.run_id;
         const { data: existing, error: fetchError } = await sb
           .from("runs")
-          .select("id, details")
+          .select("id, details, photo_paths")
           .eq("id", runId)
           .eq("user_id", userId)
           .maybeSingle();
         if (fetchError) return jsonResponse({ error: `Falha a procurar corrida: ${fetchError.message}` }, 500);
         if (!existing) return jsonResponse({ error: "Corrida não encontrada" }, 404);
-        const editedDetails = keepImageOnlyDetails(existing.details, details, kind);
+        // Ao retirar todos os prints, a app grava em modo manual e manda
+        // `keep_paths: []`. Sem keep_paths, nenhum saiu. Os photo_paths e os
+        // ficheiros não se tocam aqui: a app limpa-os a seguir.
+        const { dropped } = resolvePhotoPaths(existing.photo_paths, body.keep_paths);
+        const editedDetails = keepImageOnlyDetails(existing.details, details, kind, dropped.length > 0);
 
         const { data: updatedRun, error: updateError } = await sb
           .from("runs")
