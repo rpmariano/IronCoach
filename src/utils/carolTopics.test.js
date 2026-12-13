@@ -1,8 +1,28 @@
 import { describe, it, expect } from 'vitest';
-import { pendingTopicLines, interventionTopicLine } from './carolTopics';
+import { pendingTopicLines, interventionTopicLine, isSafetyIntervention } from './carolTopics';
 import { interventionReasonFor, newCheckinAlarms } from './checkin';
 import { linhaDoTreinoDeHoje } from '../components/Home/carolCardLines';
 import { expectCarolVoice } from '../test/carolVoice';
+
+/* No dia da prova só a dor e a carga grave ficam por cima do herói; na dúvida, sobe (revisão da 9.ª crítica). */
+describe('isSafetyIntervention', () => {
+  const de = (reason, status = 'needed') => isSafetyIntervention({ coach_intervention_status: status, coach_intervention_reason: reason });
+
+  it.each([
+    'Check-in de hoje: dor 7/10.', 'Sentiu dor no tendão', 'Dores no joelho direito durante a corrida', 'O atleta reportou dores fortes',
+    'DORES fortes', 'Possível lesão no gémeo', 'Duas lesões seguidas', 'Pode estar lesionado', 'Lesionou-se no aquecimento',
+    'Diz que lhe dói o pé', 'Doem-lhe as costas', 'O joelho começou a doer', 'Escreveu: «magoei o ombro»', 'Magoou-se na descida',
+    'Ficou dorido do gémeo', 'Suspeita de rutura', 'Queixou-se do joelho', 'Sem dores, mas a coxear',
+    '[carga] Carga de corrida: 30 km nos últimos 7 dias, quando o plano previa 16 km.', '', null,
+  ])('sobe: %s', (reason) => expect(de(reason)).toBe(true));
+
+  it.each([
+    '[objetivos] O atleta acabou de registar uma avaliação corporal e ainda não tem objetivos definidos (os do corpo).',
+    'Falhou dois treinos e dormiu pouco', 'O corredor ficou aquém do ritmo do plano', 'Proteína abaixo do alvo há três dias',
+  ])('fica por baixo: %s', (reason) => expect(de(reason)).toBe(false));
+
+  it('resolvida, não sobe', () => expect(de('Dores fortes', 'resolved')).toBe(false));
+});
 
 /* O popup diz o assunto, na voz dela, sem o motivo técnico (2026-09-23). */
 describe('pendingTopicLines', () => {
