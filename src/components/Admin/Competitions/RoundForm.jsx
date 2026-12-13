@@ -312,7 +312,7 @@ export default function RoundForm({
     setConfirming(true);
     const res = await confirmRoundChange(savedRound.id, preview.patch);
     setConfirming(false);
-    if (!res.ok) { setPreviewError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao gravar.')); return; }
+    if (!res.ok) { setPreviewError(reportServerError(res.error, 'admin_cup_roundform', 'Falha ao guardar.')); return; }
     setSavedRound(res.data);
     setPreview(null);
     onSaved?.(res.data);
@@ -429,7 +429,7 @@ export default function RoundForm({
             </>
           )}
           {!savedRound && (
-            <p className="v2-fol-note">Uma jornada nova ainda não tem inscritos. Grava-se com o resto do formulário.</p>
+            <p className="v2-fol-note">Uma jornada nova ainda não tem inscritos. Guarda-se com o resto do formulário.</p>
           )}
         </div>
 
@@ -575,7 +575,7 @@ export default function RoundForm({
                 Cancelar
               </button>
               <button type="button" className="v2-fol-btn" onClick={handleConfirmDateChange} disabled={confirming}>
-                {confirming ? 'A gravar…' : 'Confirmar e gravar'}
+                {confirming ? 'A guardar…' : 'Confirmar e guardar'}
               </button>
             </div>
           </div>

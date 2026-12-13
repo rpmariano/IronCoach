@@ -64,7 +64,7 @@ describe('Registar sem print · Design v2', () => {
     expect(screen.getByTestId('v2-runreg-save')).toHaveAccessibleDescription('Falta a distância e o tempo.');
     expect(screen.getByTestId('v2-runreg-save')).toBeDisabled();
     // A frase bate com o botão (3.ª crítica, revisão do 3cdf61e5).
-    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.');
+    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.');
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
@@ -119,7 +119,7 @@ describe('Registar sem print · v1 igual', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
     expect(await screen.findByTestId('missing-metrics-bottom-sheet')).toBeInTheDocument();
-    expect(screen.queryByText('Para gravar, faltam a distância e o tempo.')).toBeNull();
+    expect(screen.queryByText('Para guardar, faltam a distância e o tempo.')).toBeNull();
   });
 });
 
@@ -131,7 +131,7 @@ describe('A folha «Métricas em falta»', () => {
     act(() => setDesignV2(true));
     render(<MissingMetricsBottomSheet {...props} missingKeys={['distance_km', 'duration_seconds', 'cadence_spm']} />);
     expect(screen.queryByText('Prosseguir sem estas métricas')).toBeNull();
-    expect(screen.getByTestId('missing-metrics-core')).toHaveTextContent('Sem a distância e o tempo a corrida não se grava.');
+    expect(screen.getByTestId('missing-metrics-core')).toHaveTextContent('Sem a distância e o tempo a corrida não se guarda.');
   });
 
   it('v2, só métricas opcionais: «Prosseguir» em caixa normal, sem caixas aninhadas nem maiúsculas', () => {
@@ -172,7 +172,7 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/ }));
     // Passa o guard: segue para a gravação (ou para a folha das métricas opcionais, como sempre).
     await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
-    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+    expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
   });
 
   it('nos treinos de repetições a distância é opcional: só com o tempo, grava', async () => {
@@ -184,7 +184,7 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     // Passa o guard: segue para a gravação (ou para a folha das métricas opcionais, como sempre).
     await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
-    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+    expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
   });
 
   it('a editar uma corrida que já existe, o guard nunca trava', async () => {
@@ -194,7 +194,7 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
     fireEvent.change(screen.getByLabelText(/Nome da corrida/), { target: { value: 'Corrida antiga, editada' } });
     fireEvent.click(await screen.findByRole('button', { name: /Guardar alterações/ }));
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+    expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
   });
 });
 
@@ -229,7 +229,7 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     expect(within(folha).getByTestId('missing-metrics-core-manual')).toHaveTextContent('À mão: falta a distância e o tempo.');
     expect(within(folha).getByRole('button', { name: /Preencher à mão/ })).toHaveAttribute('aria-describedby', 'missing-metrics-core-manual');
     fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
-    expect(await screen.findByText(/A corrida ficou gravada sem distância e sem tempo/)).toBeInTheDocument();
+    expect(await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
     await waitFor(() => expect(mocks.deleted).toHaveLength(1));
     expect(mocks.deleted[0][0]).toEqual(['id', 'run-vazia']);
@@ -240,10 +240,10 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     const onClose = vi.fn();
     const folha = await chegarAFolha(onClose);
     fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
-    await screen.findByText(/A corrida ficou gravada sem distância e sem tempo/);
+    await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(mocks.deleted).toHaveLength(0);
-    await waitFor(() => expect(screen.queryByText(/A corrida ficou gravada sem distância e sem tempo/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeNull());
   });
 });
 
@@ -278,7 +278,7 @@ describe('Revisão do 85ad7d3c · apagar a corrida vazia como o cartão', () => 
     const onClose = vi.fn();
     const folha = await chegarAFolha(vazia, onClose);
     fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
-    await screen.findByText(/A corrida ficou gravada sem distância e sem tempo/);
+    await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
     await waitFor(() => expect(mocks.deleted).toHaveLength(1));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
@@ -291,7 +291,7 @@ describe('Revisão do 85ad7d3c · apagar a corrida vazia como o cartão', () => 
     const folha = await chegarAFolha(soOficial, vi.fn());
     fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText(/A corrida ficou gravada sem distância e sem tempo/)).toBeNull();
+    expect(screen.queryByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeNull();
     expect(mocks.deleted).toHaveLength(0);
     expect(reload).not.toHaveBeenCalled();
   });

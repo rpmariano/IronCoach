@@ -2,6 +2,7 @@ import React from 'react';
 import { Users } from 'lucide-react';
 import MetricInfo from '../BI/MetricInfo';
 import { plural } from '../BI/period';
+import { formatHoursMinutes } from '../../utils/run';
 import { MIN_CLASSES_FOR_RPE } from '../../store/evolution/views/gym';
 import '../../styles/v2-evo-ginasio.css';
 
@@ -25,13 +26,7 @@ export const NO_DATA = 'Sem dados';
 export function formatDurationMinutes(seconds) {
   // Sem duração não é "0 min" (G7, 2026-10-04): é dado em falta. Em texto, sem travessão (v2).
   if (!seconds) return NO_DATA;
-  const mins = Math.round(seconds / 60);
-  if (mins >= 60) {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  }
-  return `${mins} min`;
+  return formatHoursMinutes(seconds) || '0 min';
 }
 
 /* G7: o total só soma as aulas que têm duração. Nenhuma → «Sem dados»; só parte → o

@@ -189,7 +189,7 @@ export default function MealCardV2({
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleConfirm}
         isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita."
       />
     </article>
   );

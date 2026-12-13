@@ -18,8 +18,9 @@ import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, describeDuration, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
+import { describeDuration } from '../../utils/run';
 import { gymValueProblem, gymIsEmpty, durationUnreadText } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
@@ -731,7 +732,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } catch (err) {
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo. Não fica repetido.');
+      const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
     } finally {
@@ -932,12 +933,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           {unfinishedExercises.length === 1 ? 'Tens um exercício por terminar' : `Tens ${unfinishedExercises.length} exercícios por terminar`}
         </p>
         <p id="gr-unfinished-desc" className="v2-rgym-sheet-d">
-          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres gravar o treino assim?
+          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres guardar o treino assim?
         </p>
         <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={() => { setConfirmUnfinished(false); doAnalyze(); }}
             className="v2-btn v2-rgym-go">
-            Gravar assim
+            Guardar assim
           </button>
           <button type="button" onClick={closeUnfinishedDialog} className="v2-btn is-quiet">
             Cancelar e continuar o treino
@@ -963,10 +964,10 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         </p>
         <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={markAllAndSave} className="v2-btn v2-rgym-go">
-            Marcar todas como feitas e gravar
+            Marcar todas como feitas e guardar
           </button>
           <button type="button" onClick={() => { setConfirmPlanSets(false); doAnalyze(); }} className="v2-btn is-quiet">
-            Gravar só as confirmadas
+            Guardar só as confirmadas
           </button>
           <button type="button" onClick={closePlanSetsDialog} className="v2-act v2-rgym-back">
             Voltar
@@ -1026,7 +1027,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       confirmation={confirmation}
       primaryAction={primaryAction}
       error={{ message: errorMsg, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
-      leaveMissing={!isEditing && nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      leaveMissing={!isEditing && nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
       <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">

@@ -284,7 +284,7 @@ function GerirInscricaoSheet({ view, onClose, onLeft }) {
       bib: bib.trim() || null,
     });
     setAGravar(false);
-    if (!res.ok) { setErro(res.error?.message || 'Não foi possível gravar.'); return; }
+    if (!res.ok) { setErro(res.error?.message || 'Não foi possível guardar.'); return; }
     showToast('Inscrição atualizada.', 'success', { haptic: 'success' });
     onClose();
   };
@@ -477,8 +477,8 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
     });
     if (!res?.ok) {
       showToast(falhadas.size === 1
-        ? 'Uma jornada não gravou. A tua escolha ficou; tenta outra vez.'
-        : `${falhadas.size} jornadas não gravaram. As tuas escolhas ficaram; tenta outra vez.`, 'error');
+        ? 'Uma jornada não ficou guardada. A tua escolha ficou; tenta outra vez.'
+        : `${falhadas.size} jornadas não ficaram guardadas. As tuas escolhas ficaram; tenta outra vez.`, 'error');
       return;
     }
     setConfirmou(true);
@@ -544,7 +544,7 @@ export default function CupTrofeuScreen({ view, onClose, initialMode = null, foc
     const res = await markCupRoundNotAttended(naoFui.id);
     setAMarcarNaoFui(false);
     setNaoFui(null);
-    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível gravar.', 'error'); return; }
+    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível guardar.', 'error'); return; }
     showToast('Ficou como «Não fui».', 'success');
   };
 

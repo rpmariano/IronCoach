@@ -178,7 +178,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
     const title = weekTitle(selWeek, todayISO);
     let text;
     if (selWeek.inProgress) {
-      text = <><b>{title}</b>{` · em curso · ${nDays(selWeek.closedDays)} ${selWeek.closedDays === 1 ? 'fechado' : 'fechados'}${selStats.avg != null ? ` · ${fmtInt(selStats.avg)} ${meta.unit}/dia` : ''}`}</>;
+      text = <><b>{title}</b>{` · em curso · ${nDays(selWeek.closedDays)} ${selWeek.closedDays === 1 ? 'completo' : 'completos'}${selStats.avg != null ? ` · ${fmtInt(selStats.avg)} ${meta.unit}/dia` : ''}`}</>;
     } else if (selStats.avg == null) {
       text = <><b>{title}</b> · sem registos</>;
     } else {
@@ -244,7 +244,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
           note: goal > 0 ? `O objetivo é ${fmtInt(goal)} ${meta.unit} por dia.` : null,
         }}
         value={sum.avg != null ? fmtInt(sum.avg) : null}
-        unit={sum.avg != null ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}` : 'Sem dias fechados com registo'}
+        unit={sum.avg != null ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}` : 'Sem dias completos com registo'}
         delta={cmp ? (
           <DeltaVsPrevious current={cmp.curAvg} previous={cmp.prevAvg} previousLabel={view.compare.label} better="none" unit={meta.unit} />
         ) : view.firstPeriod && !view.period.isCurrent ? <span style={{ color: 'var(--text-3)' }}>Primeiro trimestre</span> : null}
@@ -256,7 +256,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
               ? <LegendItem swatch={swatch.zone()}>Zona do objetivo (90 a 115%)</LegendItem>
               : <LegendItem swatch={swatch.dashLine()}>Objetivo: 90% ou mais</LegendItem>}
             {anyBefore && <LegendItem swatch={swatch.stub()}>Antes do primeiro registo</LegendItem>}
-            {anyProgress && <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: `1px dashed ${color}`, flexShrink: 0 }} />}>Semana em curso, só dias fechados</LegendItem>}
+            {anyProgress && <LegendItem swatch={<span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, border: `1px dashed ${color}`, flexShrink: 0 }} />}>Semana em curso, só dias completos</LegendItem>}
           </>
         )}
       >
@@ -352,7 +352,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
         }}
         hint={`${meta.label} · ${view.label.title}`}
         value={sum.nDays > 0 ? String(sum.daysInGoal) : null}
-        unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias fechados com registo'}
+        unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias completos com registo'}
         delta={cmp ? (
           <DeltaVsPrevious current={cmp.curInPct} previous={cmp.prevInPct} previousLabel={view.compare.label} previousText={countOf(cmp.prevIn, cmp.prevN)} better="up" />
         ) : null}
@@ -365,7 +365,7 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
               if (selStats.below) parts.push(`${selStats.below} abaixo`);
               if (selStats.above) parts.push(`${selStats.above} acima`);
               if (selStats.none) parts.push(`${selStats.none} sem registo`);
-              return parts.length ? ` · ${parts.join(' · ')}` : ' · sem dias fechados';
+              return parts.length ? ` · ${parts.join(' · ')}` : ' · sem dias completos';
             })()}
           </DetailRow>
         ) : null}

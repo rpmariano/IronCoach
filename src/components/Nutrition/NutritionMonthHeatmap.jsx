@@ -104,7 +104,7 @@ export default function NutritionMonthHeatmap({ view, metric, onViewDay, todayIS
           : null,
       }}
       value={sum.nDays > 0 ? String(sum.daysInGoal) : null}
-      unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias fechados com registo'}
+      unit={sum.nDays > 0 ? `de ${sum.nDays} ${sum.nDays === 1 ? 'dia' : 'dias'} no objetivo` : 'Sem dias completos com registo'}
       delta={cmp ? (
         <DeltaVsPrevious
           current={cmp.curInPct}

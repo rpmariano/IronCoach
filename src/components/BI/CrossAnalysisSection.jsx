@@ -137,7 +137,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
       return { enough: true, verdict: { title: 'Boa gestão da carga cruzada', desc: 'O teu volume de ginásio e o esforço nas corridas estão bem equilibrados. Continua assim!', severity: 'success' } };
     }
     const n = recent.length;
-    const semanas = `${n} ${n === 1 ? 'semana fechada' : 'semanas fechadas'}`;
+    const semanas = `${n} ${n === 1 ? 'semana completa' : 'semanas completas'}`;
     const neutral = avgGym === 0
       ? `Nas últimas ${semanas} com RPE registado não houve treino de ginásio com carga, por isso não há cruzamento a fazer.`
       : `Nas últimas ${semanas} com RPE registado, o esforço médio das corridas foi ${fmtDec(avgRPE, 1)} e o ginásio ${fmtDec(Math.round(avgGym), 0).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kg por semana, sem sinal claro de interferência.`;
@@ -201,7 +201,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
         <span className="v2-bi-cross-head">
           <BarChart2 className="v2-bi-cross-ic" size={16} aria-hidden="true" />
           <span className="v2-bi-cross-t">Análise cruzada</span>
-          <span className="v2-bi-cross-s">Interações entre pilares</span>
+          <span className="v2-bi-cross-s">Relações entre áreas</span>
         </span>
         <ChevronDown
           size={18}
@@ -260,8 +260,8 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
                 ) : (
                   <p className="v2-bi-note" data-testid="cross-rpe-calibrating">
                     {closedWeeksWithRpe.length === 0
-                      ? 'Ainda não tenho nenhuma semana fechada com RPE registado.'
-                      : `Só tenho ${closedWeeksWithRpe.length} ${closedWeeksWithRpe.length === 1 ? 'semana fechada' : 'semanas fechadas'} com RPE registado.`}
+                      ? 'Ainda não tenho nenhuma semana completa com RPE registado.'
+                      : `Só tenho ${closedWeeksWithRpe.length} ${closedWeeksWithRpe.length === 1 ? 'semana completa' : 'semanas completas'} com RPE registado.`}
                     {' '}Com {MIN_CLOSED_WEEKS_WITH_RPE} digo-te como o ginásio pesa nas corridas.
                   </p>
                 )}

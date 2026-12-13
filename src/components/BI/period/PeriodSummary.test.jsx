@@ -183,10 +183,10 @@ describe('PeriodSummary', () => {
   });
 
   it('semana a começar: todas as linhas com "ainda sem dias fechados" e 0 dias (mock-up SemanaInicio)', () => {
-    const rows = ROWS.map((r) => ({ ...r, value: null, missingText: 'ainda sem dias fechados' }));
+    const rows = ROWS.map((r) => ({ ...r, value: null, missingText: 'ainda sem dias completos' }));
     render(<PeriodSummary rows={rows} days={0} selectedKey="kcal" onSelect={() => {}} />);
     expect(screen.getByText('Média por dia registado (0 dias)')).toBeInTheDocument();
-    expect(screen.getAllByText('ainda sem dias fechados')).toHaveLength(4);
+    expect(screen.getAllByText('ainda sem dias completos')).toHaveLength(4);
     expect(screen.getAllByTestId('row-value').every((n) => n.textContent === '—')).toBe(true);
   });
 });
@@ -197,7 +197,7 @@ describe('PeriodSummary — barras que se veem', () => {
     render(
       <PeriodSummary
         countLabel="Semanas com 2+ treinos"
-        rows={[{ key: 'forca', label: 'Treinos de força', value: '8 · 1,2/semana', statusText: '6 treinos de força em 5 semanas fechadas', status: 'ok', barPct: 60, count: countOf(2, 5) }]}
+        rows={[{ key: 'forca', label: 'Treinos de força', value: '8 · 1,2/semana', statusText: '6 treinos de força em 5 semanas completas', status: 'ok', barPct: 60, count: countOf(2, 5) }]}
       />,
     );
     const track = screen.getByTestId('row-bar').parentElement;

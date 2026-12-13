@@ -137,7 +137,7 @@ export default function BodyAssessmentCardV2({
         onClose={onCloseDelete}
         onConfirm={onConfirmDelete}
         isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
       />
     </article>
   );

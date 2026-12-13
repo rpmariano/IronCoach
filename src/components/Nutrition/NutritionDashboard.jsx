@@ -58,7 +58,7 @@ export function summaryRowsOf(view, { aComecar = false } = {}) {
     const s = view.summary.byKey[key];
     const goalVal = s.goal ?? Number(view.goalsToday?.[GOAL_KEY[key]]);
     const base = { key, label: meta.label, goal: goalVal > 0 ? `${fmtInt(goalVal)} ${meta.unit}` : undefined, color: macroColor(key) };
-    if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias fechados' };
+    if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias completos' };
     if (s.nDays === 0) return { ...base, value: null, missingText: view.period.isCurrent ? 'ainda sem registos' : 'sem registos' };
     // Só a água tem este mínimo: diz de que dias fala ("2 dias com água — poucos para média").
     if (s.tooFew) return { ...base, value: null, missingText: `${nDays(s.nDays)} com água, ${plural(s.nDays, 'pouco', 'poucos')} para média` };
@@ -435,7 +435,7 @@ export default function NutritionDashboard() {
               values={v.micros.avg}
               coverage={v.micros.coverage}
               coverageKnown={v.micros.coverageKnown}
-              emptyText="Sem refeições registadas nos dias fechados deste período."
+              emptyText="Sem refeições registadas nos dias completos deste período."
             />
           </>
         )}

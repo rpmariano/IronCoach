@@ -84,7 +84,7 @@ describe('RunCard v2 — o cartão plano', () => {
     const onDelete = vi.fn(() => Promise.resolve());
     render(<RunCard run={RUN} onDelete={onDelete} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith('run-1'));

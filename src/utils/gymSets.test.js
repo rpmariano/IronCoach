@@ -1,5 +1,6 @@
+import { describeDuration } from './run';
 import { describe, it, expect } from 'vitest';
-import { parseDurationInput, formatDurationInput, describeDuration, flattenExercises, describeSavedSet, exercisesFromPreview } from './gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, describeSavedSet, exercisesFromPreview } from './gymSets';
 
 describe('parseDurationInput', () => {
   it('lê minutos, mm:ss e hh:mm:ss', () => {

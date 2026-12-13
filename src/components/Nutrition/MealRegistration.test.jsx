@@ -672,7 +672,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('nutricao');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -680,7 +680,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     // Sem limpar o navGuard antes de navegar, este setActiveTab ficava preso
@@ -700,7 +700,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('nutricao');
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     expect(attemptLeave('coach')).toBe(false);
   });
@@ -1539,7 +1539,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(screen.queryByTestId('meal-items')).toBeNull(); // os escritos já vêm na lista lida
     const perguntas = screen.getByTestId('meal-read-questions');
     expect(within(perguntas).getAllByRole('group')).toHaveLength(4);
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Li 2 alimentos. Revê as quantidades e responde ao que souberes antes de gravar.');
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Li 2 alimentos. Revê as quantidades e responde ao que souberes antes de guardar.');
     expect(analyzeBtn()).toBeEnabled();
   });
 
@@ -1633,7 +1633,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
     await readPhotos();
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos. Podes tentar outra vez, ou gravar assim');
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos. Podes tentar outra vez, ou guardar assim');
     expect(screen.queryByTestId('meal-read-items')).toBeNull();
     expect(analyzeBtn()).toBeEnabled();
 

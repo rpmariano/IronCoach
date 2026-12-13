@@ -23,10 +23,10 @@ import BodyAssessmentCard from '../Body/BodyAssessmentCard';
 // (pointer-events-none) e agora está escondido (hideActions) a favor deste,
 // para não haver dois "Eliminar" — um deles sempre inerte.
 const DELETE_CONFIG = {
-  run: { table: 'runs', message: 'Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.', toast: 'Corrida eliminada' },
-  gym: { table: 'workout_sessions', message: 'Tem a certeza que deseja eliminar este treino? Esta ação não pode ser desfeita.', toast: 'Treino eliminado' },
-  meal: { table: 'meals', message: 'Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita.', toast: 'Refeição eliminada' },
-  body: { table: 'body_assessments', message: 'Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita.', toast: 'Avaliação eliminada' },
+  run: { table: 'runs', message: 'Tens a certeza de que queres eliminar esta corrida? Esta ação não pode ser desfeita.', toast: 'Corrida eliminada' },
+  gym: { table: 'workout_sessions', message: 'Tens a certeza de que queres eliminar este treino? Esta ação não pode ser desfeita.', toast: 'Treino eliminado' },
+  meal: { table: 'meals', message: 'Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita.', toast: 'Refeição eliminada' },
+  body: { table: 'body_assessments', message: 'Tens a certeza de que queres eliminar esta avaliação corporal? Esta ação não pode ser desfeita.', toast: 'Avaliação eliminada' },
 };
 
 /** A nota das respostas que não se aplicaram ao gravar (dev-back 33fccf8a). */

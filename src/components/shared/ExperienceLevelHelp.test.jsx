@@ -15,7 +15,7 @@ describe('ExperienceLevelHelp — context="geral" (omissão, Perfil.jsx)', () =>
     // Um card por nível, com os critérios de EXPERIENCE_LEVELS (não a tabela por prova).
     expect(screen.getByText('Iniciante')).toBeInTheDocument();
     expect(screen.getByText('Avançado')).toBeInTheDocument();
-    expect(screen.getByText('15-25 km/semana (ou 1,5-3h)')).toBeInTheDocument();
+    expect(screen.getByText('15-25 km/semana (ou 1,5 a 3 h)')).toBeInTheDocument();
     expect(screen.getByText(/Valores de referência para provas de 10 km a meia maratona/i)).toBeInTheDocument();
     // Não mostra a tabela de prova.
     expect(screen.queryByText('Prep. mínima')).not.toBeInTheDocument();
@@ -98,10 +98,10 @@ describe('ExperienceLevelHelp — context="prova", trail', () => {
 
     // Os pisos de TIME_ON_FEET_FLOORS_PCT / ELEVATION_FLOORS_PCT sobre 4h e 1000 m.
     const iniciante = screen.getByText('Iniciante').closest('tr');
-    expect(within(iniciante).getByText('2h50 a 3h35')).toBeInTheDocument();
+    expect(within(iniciante).getByText('2 h 50 min a 3 h 35 min')).toBeInTheDocument();
     expect(within(iniciante).getByText('300 m a 500 m')).toBeInTheDocument();
     const avancado = screen.getByText('Avançado').closest('tr');
-    expect(within(avancado).getByText('5h35 ou mais')).toBeInTheDocument();
+    expect(within(avancado).getByText('5 h 35 min ou mais')).toBeInTheDocument();
     expect(within(avancado).getByText('1000 m ou mais')).toBeInTheDocument();
 
     const dialogo = screen.getByRole('dialog');

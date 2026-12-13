@@ -954,8 +954,8 @@ export default function Coach() {
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
         showToast(gravadas > 0
-          ? `Gravei ${gravadas} ${gravadas === 1 ? 'parte' : 'partes'} do plano, mas falhou a seguinte. A proposta continua aqui. Tenta outra vez.`
-          : 'Não consegui gravar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+          ? `Guardei ${gravadas} ${gravadas === 1 ? 'parte' : 'partes'} do plano, mas falhou a seguinte. A proposta continua aqui. Tenta outra vez.`
+          : 'Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
         return;
       }
       setPlanChain(null);
@@ -974,7 +974,7 @@ export default function Coach() {
         setPendingTargetsReview({ reason: 'plan_accepted', plan_id: alvo?.id || planId });
       } else if (before.length > 0) {
         // Recusar depois de partes já gravadas: não se diz «Plano recusado».
-        showToast(`Recusei o que faltava, mas ${before.length === 1 ? 'a parte que já tinha gravado fica' : `as ${before.length} partes que já tinha gravado ficam`} no teu plano.`);
+        showToast(`Recusei o que faltava, mas ${before.length === 1 ? 'a parte que já tinha guardado fica' : `as ${before.length} partes que já tinha guardado ficam`} no teu plano.`);
       } else {
         showToast('Plano recusado');
       }
@@ -1011,7 +1011,7 @@ export default function Coach() {
     if (ok) showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
     // Antes, uma falha não dizia nada — a persiana fechava como se tivesse
     // corrido bem. A proposta continua por decidir no botão flutuante.
-    else showToast('Não consegui gravar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+    else showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
     setActiveGoalProposal(null);
     // Aceitar na persiana só grava no perfil — não é uma troca de mensagens,
     // por isso a Carol nunca fica a saber que pode agora avançar com o que

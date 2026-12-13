@@ -651,9 +651,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const distOptional = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
     const noDist = !distOptional && !(parseFloat(String(liveForm.current?.runDistance ?? runDistance).replace(',', '.')) > 0);
     const noTime = !(parseDurationToSeconds(liveForm.current?.runDuration ?? runDuration) > 0) && !(official > 0);
-    if (noDist && noTime) return 'Para gravar, faltam a distância e o tempo.';
-    if (noDist) return 'Para gravar, falta a distância.';
-    if (noTime) return 'Para gravar, falta o tempo.';
+    if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
+    if (noDist) return 'Para guardar, falta a distância.';
+    if (noTime) return 'Para guardar, falta o tempo.';
     return null;
   };
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
@@ -2028,7 +2028,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     if (samePhotos && analysisMatchesRun(created.run)) {
       const payload = plainFieldsPayload(created.run);
       const { error } = await supabase.from('runs').update(payload).eq('id', created.run.id);
-      if (error) throw new Error(error.message || 'Falha a gravar a corrida.');
+      if (error) throw new Error(error.message || 'Falha a guardar a corrida.');
       await finishCreatedRun({ ...created.run, ...payload });
       return;
     }
@@ -2457,7 +2457,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo. Não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
@@ -2795,7 +2795,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
      não ia dar; diz-se o que falta. Com print, gravar é a leitura, e pode trazer o que falta. */
   const leaveMissingV2 = saveManualV2
-    ? (!runName.trim() ? 'Para gravar, falta o nome da corrida.' : missingCoreV2())
+    ? (!runName.trim() ? 'Para guardar, falta o nome da corrida.' : missingCoreV2())
     : null;
   // As etiquetas do v2 (unidades por extenso, vírgula decimal); com o v2 desligado, as de sempre.
   const lbl = (v1Text, v2Text) => (v2 ? v2Text : v1Text);
@@ -2850,7 +2850,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (
     <div className="w-full flex flex-col gap-1.5">
       <p role="status" data-testid="run-already-saved" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
-        A corrida já está gravada. O que juntares atualiza-a.
+        A corrida já está guardada. O que juntares atualiza-a.
       </p>
       {primaryActionRace}
     </div>
@@ -3082,7 +3082,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           {/* Fora da prova o botão é «Guardar corrida» (3.ª crítica): a frase diz as duas vias. */}
           {isRaceMode
             ? 'Para analisar, carrega o print do relógio. Sem print, preenche à mão.'
-            : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.'}
+            : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.'}
         </p>
       )}
       <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => setManualOpenV2(true)}>
@@ -3467,8 +3467,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               )}
             >
               {memoriesFailed?.final
-                ? `A corrida ficou gravada. ${memoriesFailed.text} Troca a imagem e grava outra vez.`
-                : `A corrida ficou gravada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
+                ? `A corrida ficou guardada. ${memoriesFailed.text} Troca a imagem e guarda outra vez.`
+                : `A corrida ficou guardada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
             </Warning>
           )}
         </section>
@@ -4324,7 +4324,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         isDeleting={deletingEmptyRun}
         title="Apagar a corrida?"
         confirmLabel="Eliminar corrida"
-        message="A corrida ficou gravada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
+        message="A corrida ficou guardada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:

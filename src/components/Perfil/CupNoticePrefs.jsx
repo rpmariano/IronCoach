@@ -33,9 +33,9 @@ import { haptic } from '../../utils/haptics';
    useDesignV2), os interruptores do Perfil v2 (.v2-perfil-switch) e o resto em
    .v2-cup-np-* (v2-trofeu.css), só tokens. */
 
-const TEXTO = 'A Carol avisa-te por notificação do que muda nas tuas jornadas. Valem as Notificações da Carol, acima, com a mesma janela e o mesmo máximo por dia, e nunca mais de 3 avisos por jornada, contando a manhã e o balanço da prova. Com um aviso de jornada ligado (mudanças de data, prazo ou classificação), a véspera de uma jornada fica no chat e no cartão do dia, sem notificação; as jornadas a saltar não têm notificações e as de trote só têm a do prazo de inscrição. Cada aviso grava-se ao tocar.';
+const TEXTO = 'A Carol avisa-te por notificação do que muda nas tuas jornadas. Valem as Notificações da Carol, acima, com a mesma janela e o mesmo máximo por dia, e nunca mais de 3 avisos por jornada, contando a manhã e o balanço da prova. Com um aviso de jornada ligado (mudanças de data, prazo ou classificação), a véspera de uma jornada fica no chat e no cartão do dia, sem notificação; as jornadas a saltar não têm notificações e as de trote só têm a do prazo de inscrição. Cada aviso guarda-se ao tocar.';
 
-export const CUP_NOTICE_SAVE_ERROR = 'Não consegui gravar o aviso. Tenta outra vez.';
+export const CUP_NOTICE_SAVE_ERROR = 'Não consegui guardar o aviso. Tenta outra vez.';
 
 function Interruptor({ field, label, hint, checked, disabled, busy, onToggle }) {
   const base = useId();

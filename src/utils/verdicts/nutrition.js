@@ -149,7 +149,7 @@ export function nutritionPeriodVerdict({ summary, isCurrent = true, where = '', 
   if (!summary || n === 0) {
     return past && onde
       ? { text: `${capitalize(onde)} não registaste refeições.`, tone: 'neutral' }
-      : { text: 'Ainda não há refeições registadas nos dias fechados.', tone: 'neutral' };
+      : { text: 'Ainda não há refeições registadas nos dias completos.', tone: 'neutral' };
   }
   if (n < minDays) {
     return {

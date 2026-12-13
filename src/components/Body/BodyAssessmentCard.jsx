@@ -230,7 +230,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
       />
     </div>
   );

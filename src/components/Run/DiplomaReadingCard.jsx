@@ -48,7 +48,7 @@ export function useDiplomaReading() {
   };
   const markApplying = () => setState((prev) => (prev ? { ...prev, applying: true, error: '' } : prev));
   const markApplied = () => setState((prev) => (prev ? { ...prev, status: 'applied', applying: false, error: '' } : prev));
-  const failApply = (message) => setState((prev) => (prev ? { ...prev, applying: false, error: message || 'Não consegui gravar. Tenta outra vez.' } : prev));
+  const failApply = (message) => setState((prev) => (prev ? { ...prev, applying: false, error: message || 'Não consegui guardar. Tenta outra vez.' } : prev));
 
   return { state, ask, clear, markApplying, markApplied, failApply };
 }

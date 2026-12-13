@@ -47,7 +47,7 @@ export default function FeaturesTab({ users = [] }) {
         : '';
       // Uma frase de cada coisa (nota do hook): o que ficou e porquê. Era «Não consegui gravar «X».
       // Não consegui gravar.», e com a rede «Não consegui… Não consegui falar com o servidor…».
-      setError(`«${nome}» ficou como estava. ${motivo || 'Não consegui gravar. Tenta outra vez.'}`);
+      setError(`«${nome}» ficou como estava. ${motivo || 'Não consegui guardar. Tenta outra vez.'}`);
     }
   };
 

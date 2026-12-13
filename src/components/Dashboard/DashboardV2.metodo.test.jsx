@@ -53,7 +53,7 @@ describe('withoutHeroNumber', () => {
 
   it('Ginásio: um inteiro curto só se apanha como contagem («três treinos»), não solto', () => {
     const hero = { n: '3', also: [countPattern(3, 'treino', { fem: false })] };
-    const t = 'Vais ao ginásio o suficiente: 2 sessões de força por semana em 3 das últimas 4 semanas fechadas.';
+    const t = 'Vais ao ginásio o suficiente: 2 sessões de força por semana em 3 das últimas 4 semanas completas.';
     expect(withoutHeroNumber(t, hero)).toBe(t);
     expect(withoutHeroNumber('Fizeste três treinos. O alvo são duas sessões de força.', hero)).toBe('O alvo são duas sessões de força.');
     expect(withoutHeroNumber('Esta semana, 3 treinos.', hero)).toBe('');

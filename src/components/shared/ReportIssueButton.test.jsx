@@ -170,9 +170,9 @@ describe('ReportIssueButton', () => {
     renderButton();
     fireEvent.click(screen.getByLabelText('Reportar um problema'));
 
-    fillTitle('Erro ao gravar treino');
+    fillTitle('Erro ao guardar treino');
     fireEvent.change(screen.getByPlaceholderText(/Descreve o problema/), {
-      target: { value: 'O treino não grava.' },
+      target: { value: 'O treino não guarda.' },
     });
 
     const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' });
@@ -190,8 +190,8 @@ describe('ReportIssueButton', () => {
     await waitFor(() => expect(insertMock).toHaveBeenCalledTimes(1));
     expect(insertMock.mock.calls[0][0]).toEqual(
       expect.objectContaining({
-        title: 'Erro ao gravar treino',
-        description: 'O treino não grava.',
+        title: 'Erro ao guardar treino',
+        description: 'O treino não guarda.',
         attachment_urls: null,
       }),
     );

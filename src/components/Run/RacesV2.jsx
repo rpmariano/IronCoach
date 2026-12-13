@@ -81,12 +81,12 @@ export default function RacesV2() {
     try {
       res = await useAppStore.getState().markCupRoundNotAttended(naoFui.id);
     } catch (err) {
-      res = { ok: false, error: { message: err?.message || 'Não consegui gravar.' } };
+      res = { ok: false, error: { message: err?.message || 'Não consegui guardar.' } };
     }
     setNaoFuiBusy(false);
     setNaoFui(null);
     if (res?.ok) showToast('Marcada como «Não fui».', 'success');
-    else showToast(res?.error?.message || 'Não consegui gravar.', 'error');
+    else showToast(res?.error?.message || 'Não consegui guardar.', 'error');
   };
   // O relógio ao minuto só com prova hoje: depois da partida, ela passa a «Por registar».
   const provaHoje = (raceEvents || []).some((r) => String(r?.date || '').slice(0, 10) === today && r.status !== 'concluida');

@@ -449,7 +449,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       const items = previewItems(res.data);
       if (!items.length) {
         setReadState(null); setReadQs([]); setReadAnswers({});
-        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou grava assim: eu volto a olhar para elas ao gravar.' });
+        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
         setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [] });
@@ -462,7 +462,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       if (seq !== readSeqRef.current) return;
       console.error(err);
       setReadState(null); setReadQs([]); setReadAnswers({});
-      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou gravar assim: eu leio as fotos ao gravar.` });
+      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou guardar assim: eu leio as fotos ao guardar.` });
     } finally {
       if (seq === readSeqRef.current) {
         setReadAttempt({ count, written });
@@ -1037,7 +1037,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
   return (
     <RegistrationShell
-      leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
       icon={Camera}
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}

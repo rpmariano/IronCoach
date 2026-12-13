@@ -82,6 +82,6 @@ export function writtenItemsProblem(items, saved = []) {
 export function mealReadNote(itemsCount, questionsCount) {
   const que = itemsCount === 1 ? 'Li 1 alimento' : `Li ${itemsCount} alimentos`;
   return questionsCount
-    ? `${que}. Revê as quantidades e responde ao que souberes antes de gravar.`
-    : `${que}. Revê as quantidades antes de gravar.`;
+    ? `${que}. Revê as quantidades e responde ao que souberes antes de guardar.`
+    : `${que}. Revê as quantidades antes de guardar.`;
 }

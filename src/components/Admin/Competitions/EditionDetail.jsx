@@ -236,7 +236,7 @@ export default function EditionDetail({ edition, competition, onEditionChanged }
           <div className="v2-fol">
             <p className="v2-fol-p">
               Isto marca a edição como <strong>encerrada</strong>, passa as inscrições ativas a
-              concluídas, grava o resumo da época de cada uma e apaga os dorsais e os dados de
+              concluídas, guarda o resumo da época de cada uma e apaga os dorsais e os dados de
               correspondência com a classificação oficial. Não há volta atrás.
             </p>
             <p className="v2-fol-p">

@@ -21,7 +21,7 @@ export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, 
     >
       <div className="v2-fol">
         <p className="v2-fol-p">
-          {message || 'Tem a certeza que deseja eliminar este registo? Esta ação não pode ser desfeita.'}
+          {message || 'Tens a certeza de que queres eliminar este registo? Esta ação não pode ser desfeita.'}
         </p>
         <div className="v2-fol-actions">
           <button

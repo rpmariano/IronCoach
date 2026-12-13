@@ -120,7 +120,7 @@ beforeEach(() => {
   });
   mocks.updateRound = vi.fn(async (id, patch) => {
     if (patch && ('date' in patch || 'date_status' in patch)) {
-      return { ok: false, error: { message: 'Data e estado da data gravam-se só via confirmRoundChange.' }, unavailable: false };
+      return { ok: false, error: { message: 'Data e estado da data guardam-se só via confirmRoundChange.' }, unavailable: false };
     }
     const row = rounds.find((r) => r.id === id);
     Object.assign(row, patch);
@@ -310,7 +310,7 @@ describe('CompetitionsTab — jornadas', () => {
     expect((await screen.findAllByText('1–19')).length).toBeGreaterThan(0);
     expect(mocks.confirmRoundChange).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText('Confirmar e gravar'));
+    fireEvent.click(screen.getByText('Confirmar e guardar'));
     await waitFor(() => expect(mocks.confirmRoundChange).toHaveBeenCalledWith('r1', { date: '2026-12-06', date_status: 'confirmada' }));
   });
 
@@ -403,7 +403,7 @@ describe('CompetitionsTab — jornadas', () => {
     fireEvent.click(await screen.findByText(/Padroeira/));
     fireEvent.click(await screen.findByText('Apagar jornada'));
     fireEvent.click(await screen.findByText('Marcar como cancelada'));
-    fireEvent.click(await screen.findByText('Confirmar e gravar'));
+    fireEvent.click(await screen.findByText('Confirmar e guardar'));
     await waitFor(() => expect(mocks.confirmRoundChange).toHaveBeenCalledWith('r1', { date_status: 'cancelada' }));
     expect(mocks.deleteRound).not.toHaveBeenCalled();
   });
@@ -589,7 +589,7 @@ describe('CompetitionsTab — Classificação', () => {
     fireEvent.click(await screen.findByTestId('cup-sync-publicar'));
     fireEvent.click(screen.getByTestId('cup-sync-guardar'));
     const dialog = await screen.findByTestId('cup-sync-publicar-dialog');
-    expect(dialog).toHaveTextContent('Publicar grava a linha de cada inscrito com dorsal e mostra-lha. Só com a autorização da DPAF e depois de o ensaio da 33.ª bater certo.');
+    expect(dialog).toHaveTextContent('Publicar guarda a linha de cada inscrito com dorsal e mostra-lha. Só com a autorização da DPAF e depois de o ensaio da 33.ª bater certo.');
     // A marca de "estável" de Observar não conta em Publicar: as jornadas já lidas voltam a ler-se.
     expect(screen.getByTestId('cup-sync-publicar-releitura')).toHaveTextContent('As jornadas já lidas em Observar voltam a ser lidas nas próximas voltas: se a página não mudou, publicam-se logo; se mudou, quando estiver pronta (igual em duas leituras com 6 h).');
     expect(mocks.setEditionSyncMode).toHaveBeenCalledTimes(1);
@@ -606,8 +606,8 @@ describe('CompetitionsTab — Classificação', () => {
     expect(screen.queryByTestId('cup-sync-ler-agora')).not.toBeInTheDocument();
     // O ensaio é a exceção: não grava nada que um atleta leia, corre sem a M2 — e a dica di-lo.
     expect(screen.getByTestId('cup-ensaio-correr')).toBeEnabled();
-    expect(screen.getByTestId('cup-ensaio-dica')).toHaveTextContent('Não grava nada que os atletas vejam (só um registo agregado, para ti) e por isso corre mesmo sem a migração M2.');
-    expect(screen.getByTestId('cup-ensaio-dica')).not.toHaveTextContent('sem gravar nada na base de dados');
+    expect(screen.getByTestId('cup-ensaio-dica')).toHaveTextContent('Não guarda nada que os atletas vejam (só um registo agregado, para ti) e por isso corre mesmo sem a migração M2.');
+    expect(screen.getByTestId('cup-ensaio-dica')).not.toHaveTextContent('sem guardar nada na base de dados');
   });
 
   it('"Ler agora" (a observar) chama a função e mostra o resumo', async () => {

@@ -121,7 +121,7 @@ export async function createRound(editionId, fields) {
  *  à parte e pede sempre a pré-visualização). */
 export async function updateRound(roundId, patch) {
   if (patch && ('date' in patch || 'date_status' in patch)) {
-    return bad({ message: 'Data e estado da data gravam-se só via confirmRoundChange, depois da pré-visualização.' });
+    return bad({ message: 'Data e estado da data guardam-se só via confirmRoundChange, depois da pré-visualização.' });
   }
   const { data, error } = await supabase.from('cup_rounds').update(patch).eq('id', roundId).select().single();
   if (error) return bad(error);

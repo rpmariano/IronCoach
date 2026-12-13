@@ -89,7 +89,7 @@ describe('MealCard — Design v2', () => {
     expect(onEdit).toHaveBeenCalledWith('m1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar refeição' }));
-    expect(screen.getByText('Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(screen.getByText('Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita.')).toBeInTheDocument();
     expect(mocks.del).not.toHaveBeenCalled();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar refeição' }));

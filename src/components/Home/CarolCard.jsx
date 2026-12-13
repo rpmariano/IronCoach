@@ -81,7 +81,7 @@ export function MessageActions({ actions, onOpenRace }) {
     setBusy(a.roundId);
     const res = await useAppStore.getState().markCupEntryDone(a.roundId, true);
     setBusy(null);
-    if (!res?.ok) showToast(res?.error?.message || 'Não foi possível gravar.', 'error');
+    if (!res?.ok) showToast(res?.error?.message || 'Não foi possível guardar.', 'error');
   };
   return (
     <div className="mt-2 flex flex-wrap gap-2">

@@ -175,7 +175,7 @@ describe('O registo à mão · Design v2', () => {
       expect(fn).toBe('analyze-run');
       expect(opts.body.mode).toBe('manual');
     }
-    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+    expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
   });
 
   it('o aviso de saída com campos em falta: diz o que falta, sem «Gravar e sair»; «Sair sem gravar» e «Continuar»', async () => {
@@ -183,9 +183,9 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     const aviso = await screen.findByTestId('unsaved-missing');
-    expect(aviso).toHaveTextContent('Para gravar, falta o tempo.');
-    expect(screen.queryByRole('button', { name: 'Gravar e sair' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sair sem gravar' })).toBeInTheDocument();
+    expect(aviso).toHaveTextContent('Para guardar, falta o tempo.');
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sair sem guardar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
     fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
   });
@@ -416,7 +416,7 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
   });
 });

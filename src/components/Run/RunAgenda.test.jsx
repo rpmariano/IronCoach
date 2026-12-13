@@ -857,7 +857,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     expect(screen.getAllByRole('button', { name: 'Eliminar prova' }).length).toBeGreaterThan(0);
     // E fechar não avisa de alterações por gravar que já não se podem gravar.
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
   });
 
   it('uma prova já concluída abre só com o hub e "Eliminar prova", e descarta um rascunho antigo dos detalhes', () => {
@@ -878,7 +878,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     // O rascunho antigo foi descartado: fechar não avisa, e o localStorage ficou limpo.
     expect(localStorage.getItem('ironcoach:prova-rascunho:race-1')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
   });
 
   it('"Obter informação do site" mantém a edição por gravar em "Detalhes" (e o isDirty)', async () => {
@@ -1219,7 +1219,7 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

@@ -379,7 +379,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
   });
 
   it('mostra o erro da Edge Function e não fecha o formulário', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a gravar avaliação.' });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a guardar avaliação.' });
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
@@ -388,7 +388,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
 
-    await screen.findByText('Falha a gravar avaliação.');
+    await screen.findByText('Falha a guardar avaliação.');
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -561,7 +561,7 @@ describe('BodyRegistration — guarda de navegação com formulário sujo', () =
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('corpo');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -569,7 +569,7 @@ describe('BodyRegistration — guarda de navegação com formulário sujo', () =
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().activeTab).toBe('home');
@@ -586,7 +586,7 @@ describe('BodyRegistration — guarda de navegação com formulário sujo', () =
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('corpo');
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     expect(attemptLeave('coach')).toBe(false);
   });

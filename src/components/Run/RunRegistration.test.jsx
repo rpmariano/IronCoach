@@ -349,7 +349,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.click(within(screen.getByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: 'Fechar' }));
       fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: 'Rodagem do Tejo' } });
       expect(screen.queryByRole('button', { name: /Métricas em falta/ })).toBeNull();
-      expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está gravada.');
+      expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está guardada.');
       fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
 
       await dispensarConfirmacao();
@@ -839,14 +839,14 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
   });
 
   it('mostra o erro da Edge Function e não fecha o formulário', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a gravar corrida.' });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a guardar corrida.' });
     render(<RunRegistration onClose={onClose} />);
     goManual();
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
-    await screen.findByText('Falha a gravar corrida.');
+    await screen.findByText('Falha a guardar corrida.');
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -1461,7 +1461,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('corrida');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -1469,7 +1469,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().activeTab).toBe('home');
@@ -1486,7 +1486,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('corrida');
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     expect(attemptLeave('coach')).toBe(false);
   });
@@ -1993,7 +1993,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
-    expect(await screen.findByText(/A corrida ficou gravada/)).toBeInTheDocument();
+    expect(await screen.findByText(/A corrida ficou guardada/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     // O ecrã não fecha nem leva ninguém a lado nenhum enquanto isto não resolver.
     expect(onClose).not.toHaveBeenCalled();
@@ -2022,7 +2022,7 @@ describe('RunRegistration — modo prova', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
       fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
-      expect(await screen.findByText(/A corrida ficou gravada\. A imagem é demasiado grande para guardar\. Troca a imagem/)).toBeInTheDocument();
+      expect(await screen.findByText(/A corrida ficou guardada\. A imagem é demasiado grande para guardar\. Troca a imagem/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     } finally {

@@ -24,7 +24,7 @@ describe('Admin › Funcionalidades: a falha ao gravar', () => {
   it('sem mensagem do servidor: uma só frase de recurso', async () => {
     falhaCom({ message: null });
     const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent(`«${f.label}» ficou como estava. Não consegui gravar. Tenta outra vez.`);
+    expect(alerta).toHaveTextContent(`«${f.label}» ficou como estava. Não consegui guardar. Tenta outra vez.`);
     semRepetir(alerta.textContent);
   });
 

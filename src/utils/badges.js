@@ -1338,7 +1338,7 @@ function semana100({ semanas }) {
   const comum = {
     key: 'semana_100',
     name: 'Semana 100%',
-    rule: 'Uma semana fechada com pelo menos um treino e tudo o que o plano pedia cumprido: índice de execução 100.',
+    rule: 'Uma semana completa com pelo menos um treino e tudo o que o plano pedia cumprido: índice de execução 100.',
     familia: 'disciplina',
     cor: 'ok',
     glifo: 'check',
@@ -1398,7 +1398,7 @@ function semana100({ semanas }) {
         : 'Semana 100%: por ganhar. Ainda não houve nenhuma semana com plano.',
       linha: melhor
         ? `a melhor: ${labelSemana(melhor.segunda)}, índice ${String(round1(melhor.score)).replace('.', ',')}`
-        : 'ainda sem nenhuma semana com plano fechada',
+        : 'ainda sem nenhuma semana completa com plano',
     }),
     due: [],
   };
@@ -1451,7 +1451,7 @@ function descansoCumprido({ semanas }) {
   const comum = {
     key: 'descanso_cumprido',
     name: 'Descanso cumprido',
-    rule: 'Uma semana fechada com pelo menos um dia de descanso prescrito e nenhum deles trocado por treino.',
+    rule: 'Uma semana completa com pelo menos um dia de descanso prescrito e nenhum deles trocado por treino.',
     familia: 'disciplina',
     cor: 'ok',
     glifo: 'moonrest',
@@ -1514,7 +1514,7 @@ function descansoCumprido({ semanas }) {
         : 'Descanso cumprido: por ganhar. Ainda não houve descanso prescrito.',
       linha: melhor
         ? `a melhor: ${labelSemana(melhor.segunda)}, com ${melhor.counts.descanso_nao_respeitado} ${plural(melhor.counts.descanso_nao_respeitado, 'dia trocado', 'dias trocados')} por treino`
-        : 'ainda sem dias de descanso prescritos numa semana fechada',
+        : 'ainda sem dias de descanso prescritos numa semana completa',
     }),
     due: [],
   };

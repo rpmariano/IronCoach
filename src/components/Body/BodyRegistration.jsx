@@ -518,7 +518,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     } catch (err) {
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo. Não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
     } finally {
@@ -593,7 +593,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
 
   return (
     <RegistrationShell
-      leaveMissing={nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      leaveMissing={nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}

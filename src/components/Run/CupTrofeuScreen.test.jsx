@@ -189,7 +189,7 @@ describe('CupTrofeuScreen', () => {
     fireEvent.click(screen.getByTestId('cup-jornada-r-c4-nao_vou'));
     expect(screen.getByTestId('cup-confirmar')).toHaveTextContent('1 vou, 1 não vou');
     fireEvent.click(screen.getByTestId('cup-confirmar'));
-    expect(await screen.findByText(/Uma jornada não gravou/)).toBeInTheDocument();
+    expect(await screen.findByText(/Uma jornada não ficou guardada/)).toBeInTheDocument();
     // A que falhou continua escolhida e pendente; a que gravou saiu do rascunho.
     expect(screen.getByTestId('cup-jornada-r-c4-nao_vou').querySelector('input')).toBeChecked();
     expect(screen.getByTestId('cup-confirmar')).toHaveTextContent('0 vou, 1 não vou');

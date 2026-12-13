@@ -51,7 +51,7 @@ describe('phaseGuidance — base', () => {
       for (const weeklyVolumeKm of [null, 8, 70]) {
         for (const daysToRace of [18, 9]) {
           const text = phaseGuidance({ ...meia, phaseId, experienceLevel: null, weeklyVolumeKm, daysToRace });
-          expect(text).not.toMatch(/teu nível|2 a 3 km|ainda não há limiar|quatro a seis semanas|12 km|1h30|últimos 10 dias/);
+          expect(text).not.toMatch(/teu nível|2 a 3 km|ainda não há limiar|quatro a seis semanas|12 km|1 h 30 min|últimos 10 dias/);
           expect(text.endsWith(pergunta)).toBe(true);
         }
       }
@@ -96,19 +96,19 @@ describe('phaseGuidance — construção', () => {
 describe('phaseGuidance — pico', () => {
   it('o longo pelo volume do atleta, com o teto do nível', () => {
     expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'medio', weeklyVolumeKm: 40 }))
-      .toBe('No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana, sem passar de 2h30 de corrida. É nesses longos que testas o que vais comer e beber na prova.');
+      .toBe('No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana, sem passar de 2 h 30 min de corrida. É nesses longos que testas o que vais comer e beber na prova.');
     // Com muito volume, manda o teto — em km ou em tempo, o que vier primeiro (Corrida 2.1 #4).
     expect(phaseGuidance({ distanceKm: 10, phaseId: 'peak', experienceLevel: 'basico', weeklyVolumeKm: 70 }))
-      .toBe('No pico, o teu longo mais comprido fica pelos 18 km ou 2h de corrida, o que vier primeiro: é o teto para o teu nível.');
+      .toBe('No pico, o teu longo mais comprido fica pelos 18 km ou 2 h de corrida, o que vier primeiro: é o teto para o teu nível.');
     // Sem volume conhecido, só o teto.
     expect(phaseGuidance({ distanceKm: 10, phaseId: 'peak', experienceLevel: 'medio' }))
-      .toBe('No pico, o teu longo mais comprido não passa dos 25 a 28 km, nem de 2h30 de corrida: o que vier primeiro.');
+      .toBe('No pico, o teu longo mais comprido não passa dos 25 a 28 km, nem de 2 h 30 min de corrida: o que vier primeiro.');
   });
 
   it('o avançado na maratona usa o teto de Pfitzinger; o trail mede-se em tempo', () => {
-    expect(phaseGuidance({ distanceKm: 42.195, phaseId: 'peak', experienceLevel: 'avancado' })).toContain('35 a 38 km, nem de 3h de corrida');
+    expect(phaseGuidance({ distanceKm: 42.195, phaseId: 'peak', experienceLevel: 'avancado' })).toContain('35 a 38 km, nem de 3 h de corrida');
     expect(phaseGuidance({ distanceKm: 30, raceType: 'trail', elevationGainM: 900, phaseId: 'peak', experienceLevel: 'medio' }))
-      .toMatch(/^No pico, o longo mede-se em tempo e não em distância: até 2h30 de corrida, com subida como a da prova\./);
+      .toMatch(/^No pico, o longo mede-se em tempo e não em distância: até 2 h 30 min de corrida, com subida como a da prova\./);
     // Um trail sem D+ registado não presume subida.
     expect(phaseGuidance({ distanceKm: 30, raceType: 'trail', phaseId: 'peak', experienceLevel: 'medio' })).not.toContain('subida');
   });

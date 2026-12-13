@@ -93,13 +93,13 @@ const selectPhoto = async ({ ler = true } = {}) => {
 const escreverDuracao = (value = '45') =>
   fireEvent.change(document.getElementById('gr-duracao-ex-43m'), { target: { value } });
 const gravarSoConfirmadasSeHouver = () => {
-  const b = screen.queryByRole('button', { name: 'Gravar só as confirmadas' });
+  const b = screen.queryByRole('button', { name: 'Guardar só as confirmadas' });
   if (b) fireEvent.click(b);
   gravarAssimSeHouver();
 };
 // #105: com exercícios por terminar, gravar pergunta primeiro.
 const gravarAssimSeHouver = () => {
-  const b = screen.queryByRole('button', { name: 'Gravar assim' });
+  const b = screen.queryByRole('button', { name: 'Guardar assim' });
   if (b) fireEvent.click(b);
 };
 
@@ -340,7 +340,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
   });
 
   it('mostra o erro da Edge Function e não fecha o formulário', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a gravar treino.' });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a guardar treino.' });
     render(<GymRegistration onClose={onClose} />);
     goManual();
 
@@ -348,7 +348,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
-    await screen.findByText('Falha a gravar treino.');
+    await screen.findByText('Falha a guardar treino.');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -670,7 +670,7 @@ describe('GymRegistration — guarda de navegação com formulário sujo', () =>
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('ginasio');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -678,7 +678,7 @@ describe('GymRegistration — guarda de navegação com formulário sujo', () =>
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     // A parte que a correção original esquecia: sem limpar o navGuard antes
@@ -699,7 +699,7 @@ describe('GymRegistration — guarda de navegação com formulário sujo', () =>
     // PremiumModal anima a saída (~400ms) antes de desmontar — o título ainda
     // está no DOM logo a seguir ao clique, só desaparece passado esse tempo.
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     // O formulário continua sujo — uma segunda tentativa de sair tem de voltar a avisar.
     expect(attemptLeave('coach')).toBe(false);
@@ -1299,7 +1299,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     gravarAssimSeHouver();
     expect(screen.getByRole('alertdialog', { name: 'Há séries do plano por confirmar' })).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como feitas e gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como feitas e guardar' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     expect(mocks.invoke.mock.calls[0][1].body.sets.map(r => [r.reps, r.weight])).toEqual([[12, 100], [12, 100], [12, 100]]);
   });
@@ -1429,7 +1429,7 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Gravar assim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar assim' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
   });
 

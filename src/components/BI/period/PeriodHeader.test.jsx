@@ -90,7 +90,7 @@ describe('PeriodHeader', () => {
       return <PeriodNav cal={cal} module="corrida" closedDays={83} dataStartISO="2026-07-13" />;
     }
     render(<Tab />);
-    expect(screen.getByText('desde 13 jul · em curso · 83 dias fechados')).toBeInTheDocument();
+    expect(screen.getByText('desde 13 jul · em curso · 83 dias completos')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/de 365/);
   });
 
@@ -101,7 +101,7 @@ describe('PeriodHeader', () => {
       return <PeriodNav cal={cal} module="corrida" />;
     }
     render(<Tab />);
-    expect(screen.getByText(/desde 13 jul · em curso · 83 dias fechados/)).toBeInTheDocument();
+    expect(screen.getByText(/desde 13 jul · em curso · 83 dias completos/)).toBeInTheDocument();
   });
 
   it('o seletor é o do conjunto fechado: a escolhida marca-se por aria-pressed (lote 7)', () => {

@@ -36,15 +36,6 @@ export function parseDurationInput(val) {
   return secs > 0 ? Math.round(secs) : null;
 }
 
-/** Os segundos lidos, por extenso: «1 h 30 min», «45 min», «1 min 30 s». */
-export function describeDuration(totalSeconds) {
-  if (!(totalSeconds > 0)) return '';
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(' ');
-}
-
 // Inverso de parseDurationInput, para pré-preencher o campo de texto ao
 // editar uma sessão já gravada (duration_seconds vem sempre em segundos).
 export function formatDurationInput(totalSeconds) {
@@ -480,7 +471,7 @@ export function readSummary({ exercises, metrics, skipped }, source) {
         ? 'Não consegui ler exercícios nem métricas nos prints. Tenta outro print, ou escreve-os abaixo.'
         : 'Não percebi exercícios nas observações. Tenta assim: «3x12 extensões 40 kg, 20 min bicicleta».';
   }
-  return `Li ${parts.join(' e ')}. Revê e corrige o que for preciso antes de gravar.`;
+  return `Li ${parts.join(' e ')}. Revê e corrige o que for preciso antes de guardar.`;
 }
 
 /** Uma série gravada, em texto, para o cartão: força "12 reps × 40 kg"; cardio

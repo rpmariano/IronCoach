@@ -235,7 +235,7 @@ export default function RunDashboard({ heroShown = false } = {}) {
   const prevFull = view.prevFull;
 
   /* ── As linhas do resumo (todas só de dias fechados) ── */
-  const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias fechados';
+  const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias completos';
   const rows = [];
   if (heroShown) {
     // O herói diz quantas corridas; a tabela diz em quantos dias.
@@ -281,8 +281,8 @@ export default function RunDashboard({ heroShown = false } = {}) {
       statusText: enough ? `em ${w.weeks} ${plural(w.weeks, 'semana', 'semanas')}` : undefined,
       missingText: noDays ? missingNoDays : (!enough
         ? (w.weeks === 0
-          ? (w.nextCloseISO ? `a 1.ª semana fecha a ${dayLabel(w.nextCloseISO)}` : 'sem semanas fechadas')
-          : `só ${w.weeks} ${plural(w.weeks, 'semana fechada', 'semanas fechadas')}, pouco para média`)
+          ? (w.nextCloseISO ? `a 1.ª semana fecha a ${dayLabel(w.nextCloseISO)}` : 'sem semanas completas')
+          : `só ${w.weeks} ${plural(w.weeks, 'semana completa', 'semanas completas')}, pouco para média`)
         : undefined),
     });
   }
@@ -326,7 +326,7 @@ export default function RunDashboard({ heroShown = false } = {}) {
     }
   }
   if (kind !== 'semana' && view.weekly.weeks >= 1 && !view.beforeData) {
-    notes.push(`A média por semana usa as semanas seg–dom já fechadas que tocam o período (${view.weekly.range}).`);
+    notes.push(`A média por semana usa as semanas completas (seg–dom) que tocam o período (${view.weekly.range}).`);
   }
   notes.push('A carga é a de hoje (últimos 7 dias contra a média semanal dos últimos 28), não a do período.');
 

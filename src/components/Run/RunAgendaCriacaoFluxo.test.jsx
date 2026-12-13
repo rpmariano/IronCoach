@@ -162,7 +162,7 @@ describe('RunAgenda — criar prova com o store real (bug #54)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Voltar/i }));
     await waitFor(() => expect(screen.queryByTestId('race-hub-screen')).toBeNull());
-    expect(screen.queryByText('Tens alterações por gravar')).toBeNull();
+    expect(screen.queryByText('Tens alterações por guardar')).toBeNull();
     expect(useAppStore.getState().editingRaceId).toBeNull();
     expect(useAppStore.getState().openCreationMode).toBeNull();
     expect(useAppStore.getState().raceEvents).toHaveLength(1);

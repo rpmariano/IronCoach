@@ -227,8 +227,8 @@ export function PlanProposalBottomSheet({
                 <b>Parte {partInfo.part} de {partInfo.of}</b>. Recebes o plano {PLAN_PART_DAYS} dias de cada vez.
                 {' '}Esta parte: {formatDayMonth(partInfo.from)} a {formatDayMonth(partInfo.to)}.
                 {' '}{partInfo.last
-                  ? 'É a última: ao aceitar, o plano todo fica gravado.'
-                  : 'Só fica tudo gravado quando aceitares a última; se recusares uma parte, recusas todas e o teu plano atual fica como está.'}
+                  ? 'É a última: ao aceitar, o plano todo fica guardado.'
+                  : 'Só fica tudo guardado quando aceitares a última; se recusares uma parte, recusas todas e o teu plano atual fica como está.'}
               </p>
             )}
 

@@ -2001,7 +2001,7 @@ describe('Coach — "O mapa da época" pedido a partir do Início (coachIntent c
 
   it('cup_updated na resposta do mapa: relê a competição e as provas', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
-      data: { model_message: { id: 'm1', content: 'Gravei a jornada como combinámos.' }, suggestions: [], cup_updated: true },
+      data: { model_message: { id: 'm1', content: 'Guardei a jornada como combinámos.' }, suggestions: [], cup_updated: true },
       error: null,
     });
     useAppStore.setState({ coachIntent: { kind: 'cup_map', signature: SIGNATURE, first: true } });
@@ -2020,7 +2020,7 @@ describe('Coach — "O mapa da época" pedido a partir do Início (coachIntent c
     expect(refreshCupAfterChat).not.toHaveBeenCalled();
 
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
-      data: { model_message: { id: 'm2', content: 'Gravei: jornada 3, vais.' }, suggestions: [], cup_updated: true },
+      data: { model_message: { id: 'm2', content: 'Guardei: jornada 3, vais.' }, suggestions: [], cup_updated: true },
       error: null,
     });
     await waitFor(() => expect(screen.getByRole('button', { name: /Enviar pergunta à Carol/i })).toBeTruthy());
@@ -2595,13 +2595,13 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       await abrir(2);
       await clicar('Aceitar plano');
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
-      expect(await screen.findByText(/Gravei 1 parte do plano, mas falhou a seguinte/)).toBeInTheDocument();
+      expect(await screen.findByText(/Guardei 1 parte do plano, mas falhou a seguinte/)).toBeInTheDocument();
       respondToPlan.mockClear();
       respondToPlan.mockResolvedValue(true);
       await clicar(/Recusar/i);
       await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(1));
       expect(respondToPlan).toHaveBeenCalledWith('p2', false);
-      expect(await screen.findByText(/Recusei o que faltava, mas a parte que já tinha gravado fica no teu plano/)).toBeInTheDocument();
+      expect(await screen.findByText(/Recusei o que faltava, mas a parte que já tinha guardado fica no teu plano/)).toBeInTheDocument();
       expect(screen.queryByText('Plano recusado')).not.toBeInTheDocument();
       await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
       expect(bodies().some((b) => b.message === 'Recusei o plano.')).toBe(false);
@@ -2831,7 +2831,7 @@ describe('Coach — retomar um plano partido (plan_resume)', () => {
    StrictMode — o «Pedir à Carol que explique» (um `say`) ia duas vezes para o chat. */
 describe('Coach — um pedido (coachIntent) trata-se uma vez', () => {
   it('em StrictMode, um `say` vai uma só vez para o chat', async () => {
-    useAppStore.setState({ coachIntent: { kind: 'say', text: 'Explica-me a leitura do gráfico «Volume-carga semanal».' } });
+    useAppStore.setState({ coachIntent: { kind: 'say', text: 'Explica-me a leitura do gráfico «Peso levantado por semana».' } });
     invokeEdgeFunctionWithTimeout.mockResolvedValue({
       data: { model_message: { id: 's1', content: 'Claro.' }, suggestions: [] },
       error: null,
@@ -2847,7 +2847,7 @@ describe('Coach — um pedido (coachIntent) trata-se uma vez', () => {
     await new Promise((r) => setTimeout(r, 50));
     const sends = invokeEdgeFunctionWithTimeout.mock.calls
       .map((c) => { try { return JSON.parse(c[1].body); } catch { return null; } })
-      .filter((b) => b?.message === 'Explica-me a leitura do gráfico «Volume-carga semanal».');
+      .filter((b) => b?.message === 'Explica-me a leitura do gráfico «Peso levantado por semana».');
     expect(sends).toHaveLength(1);
     expect(useAppStore.getState().coachMessages.filter((m) => m.role === 'user' && m.content.startsWith('Explica-me'))).toHaveLength(1);
     expect(useAppStore.getState().coachIntent).toBeNull();

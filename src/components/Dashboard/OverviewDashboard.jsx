@@ -88,7 +88,7 @@ const EA_ORIGIN = {
   estimada: 'massa magra estimada',
   omissao: 'estimativa: sem composição corporal medida',
 };
-const NO_DAYS = 'Ainda sem dias fechados';
+const NO_DAYS = 'Ainda sem dias completos';
 /* R7: a semana vista é anterior ao 1.º registo do módulo — não houve "0", a app
    ainda não era usada. Badge neutro e uma frase que diz quando começam os registos. */
 const BEFORE_DATA = { label: 'Antes do 1.º registo', color: 'neutral' };
@@ -98,9 +98,9 @@ const partialText = (coisa, dataStart) => `Só há ${coisa} registados desde ${d
 /* A nota do fundo diz o que os pilares fazem MESMO: o Corpo conta a pesagem de
    hoje e o ACWR da Corrida é o de hoje (revisão 2026-10-04: a frase genérica
    "hoje não entra nas contas" estava ao lado do número que a desmentia). */
-const TODAY_NOTE = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias fechados. A pesagem de hoje e o ACWR já entram.';
+const TODAY_NOTE = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias completos. A pesagem de hoje e o ACWR já entram.';
 // No v2, sem a sigla (3.ª crítica): a carga de treino.
-const TODAY_NOTE_V2 = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias fechados. A pesagem de hoje e a carga de treino já entram.';
+const TODAY_NOTE_V2 = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias completos. A pesagem de hoje e a carga de treino já entram.';
 
 /* "Semana passada (28 set – 4 out): 24,5 km em 3 corridas · 2 sessões de força ·
    refeições em 5 dias" — o resumo do ecrã "a começar" (R8). Só diz o que houve. */
@@ -518,9 +518,9 @@ function OverviewDashboard({ scrollToTab }) {
       <SmartInsightsBanner data={data} profile={profile} maxItems={3} />
 
       {/* ─── Secção 2: os 4 pilares, por semana de calendário ──────── */}
-      {v2 ? <h2 className="v2-label">Os 4 pilares</h2> : (
+      {v2 ? <h2 className="v2-label">As tuas áreas</h2> : (
       <div className="px-1 mt-2">
-        <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Os 4 pilares</p>
+        <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">As tuas áreas</p>
       </div>
       )}
 

@@ -315,7 +315,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteMeal}
         isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita."
       />
     </div>
   );

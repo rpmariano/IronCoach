@@ -37,13 +37,13 @@ export const isNoRetryError = (err) => !!(err && typeof err === 'object' && (err
 
 /** O servidor respondeu e recusou (data.error, já na voz da Carol): chegou lá, não é para registar aqui. */
 export function saveRefusal(message) {
-  return markLogged(new Error(message || 'Falha a gravar. Tenta novamente.'));
+  return markLogged(new Error(message || 'Falha a guardar. Tenta novamente.'));
 }
 
 /** A frase de uma falha que não traz texto próprio para o atleta: erros de JS e de rede, que em inglês
  *  não dizem nada a quem os lê. As frases da app (em português) passam. */
 const TECHNICAL = /edge function|failed to (send|fetch)|networkerror|network request failed|load failed|non-2xx|typeerror|cannot read|undefined|is not a function|fetch/i;
-export const SAVE_GENERIC_TEXT = 'Não consegui gravar agora. Tenta de novo. Não fica repetido.';
+export const SAVE_GENERIC_TEXT = 'Não consegui guardar agora. Tenta de novo. Não fica repetido.';
 
 export function saveFailureMessage(err, fallback = SAVE_GENERIC_TEXT) {
   const msg = err?.message ? String(err.message) : '';

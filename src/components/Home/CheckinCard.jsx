@@ -194,7 +194,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
 
   const toggleConsent = async (on) => {
     const done = await setCycleConsent(on);
-    if (!done) { showToast('Não consegui gravar a tua escolha. Tenta outra vez.', 'error'); return; }
+    if (!done) { showToast('Não consegui guardar a tua escolha. Tenta outra vez.', 'error'); return; }
     setConsentOpen(false);
     setConfirmRevoke(false);
     if (!on) setValues((s) => ({ ...s, period_today: null }));

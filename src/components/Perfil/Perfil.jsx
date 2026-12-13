@@ -654,7 +654,7 @@ export default function Perfil() {
         if (leavePrompt?.target === 'coach') useAppStore.getState().setCoachIntent(null);
         setLeavePrompt(null);
       }}
-      title="Tens alterações por gravar"
+      title="Tens alterações por guardar"
       message="Se saíres agora, as alterações que fizeste neste separador não ficam guardadas."
     />
   );

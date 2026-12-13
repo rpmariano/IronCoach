@@ -239,7 +239,7 @@ describe('Navegador em curso com o histórico a começar dentro do período (rep
     // (mock-up: «28 set – 4 out · em curso»); fica só o «desde 30 set».
     expect(plain(nav)).toContain('28 set – 4 out · desde 30 set · em curso');
     expect(plain(nav)).not.toContain('6 de 7');
-    expect(plain(nav)).not.toContain('dias fechados');
+    expect(plain(nav)).not.toContain('dias completos');
   });
 
   it('semana em curso com histórico de trás: «28 set – 4 out · em curso», sem o progresso do calendário', () => {
@@ -256,6 +256,6 @@ describe('Navegador em curso com o histórico a começar dentro do período (rep
     render(<NutritionDashboard />);
     const nav = screen.getByTestId('period-navigator');
     expect(plain(nav)).toContain('5 – 11 out · em curso');
-    expect(plain(nav)).not.toContain('ainda sem dias fechados');
+    expect(plain(nav)).not.toContain('ainda sem dias completos');
   });
 });

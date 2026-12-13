@@ -49,8 +49,8 @@ const SPIN = <span className="v2-adm-spin is-current" aria-hidden="true" />;
 
 const SYNC_MODE_OPTIONS = [
   { value: 'desligado', label: 'Desligada', hint: 'O job não lê nada desta edição.' },
-  { value: 'observar', label: 'Observar', hint: 'Lê e valida; grava só o estado e os alertas, nada que os atletas vejam.' },
-  { value: 'publicar', label: 'Publicar', hint: 'Grava a linha de cada inscrito com dorsal e mostra-lha ("És tu?").' },
+  { value: 'observar', label: 'Observar', hint: 'Lê e valida; guarda só o estado e os alertas, nada que os atletas vejam.' },
+  { value: 'publicar', label: 'Publicar', hint: 'Guarda a linha de cada inscrito com dorsal e mostra-lha ("És tu?").' },
 ];
 
 /** Os códigos do job, em português (C.2, B.3 do desenho da Fase 4). */
@@ -351,7 +351,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const res = await setEditionSyncMode(edition.id, mode);
     setSavingMode(false);
     setConfirmPublicar(false);
-    if (!res.ok) { setModeError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao gravar o modo.')); return; }
+    if (!res.ok) { setModeError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao guardar o modo.')); return; }
     onEditionChanged?.({ ...edition, ...res.data });
   };
   const guardarModo = () => {
@@ -367,7 +367,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
     const res = await setEditionNotifications(edition.id, on);
     setSavingAvisos(false);
     setConfirmAvisos(false);
-    if (!res.ok) { setAvisosError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao gravar os avisos.')); return; }
+    if (!res.ok) { setAvisosError(reportServerError(res.error, 'admin_cup_classificationpanel', 'Falha ao guardar os avisos.')); return; }
     onEditionChanged?.({ ...edition, ...res.data });
   };
   const mudarAvisos = (on) => {
@@ -503,7 +503,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
         {!readOnly && !m2Missing && mode !== savedMode && (
           <div>
             <button type="button" className="v2-adm-btn is-primary" onClick={guardarModo} disabled={savingMode} data-testid="cup-sync-guardar">
-              {savingMode ? 'A gravar…' : `Guardar: ${SYNC_MODE_OPTIONS.find((o) => o.value === mode)?.label}`}
+              {savingMode ? 'A guardar…' : `Guardar: ${SYNC_MODE_OPTIONS.find((o) => o.value === mode)?.label}`}
             </button>
           </div>
         )}
@@ -547,7 +547,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             aria-busy={savingAvisos || undefined}
           />
           <span className="v2-adm-t">
-            Enviar os avisos desta edição{savingAvisos ? ' (a gravar…)' : ''}
+            Enviar os avisos desta edição{savingAvisos ? ' (a guardar…)' : ''}
           </span>
         </label>
         {avisosError && <p role="alert" className="v2-adm-err">{avisosError}</p>}
@@ -649,10 +649,10 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
       {/* 8. Ensaio sem gravar */}
       {!readOnly && (
         <section className={cardCls} aria-labelledby="cup-class-ensaio-titulo">
-          <h3 id="cup-class-ensaio-titulo" className={titleCls}>Ensaio sem gravar</h3>
+          <h3 id="cup-class-ensaio-titulo" className={titleCls}>Ensaio sem guardar</h3>
           <p className={noteCls} data-testid="cup-ensaio-dica">
             Lê e valida as páginas de uma época inteira (ex.: a 33.ª) e devolve só números: se o adaptador bate com os
-            totais oficiais, a base dos pontos e se os atletas de fora ocupam lugar. Não grava nada que os atletas vejam
+            totais oficiais, a base dos pontos e se os atletas de fora ocupam lugar. Não guarda nada que os atletas vejam
             (só um registo agregado, para ti) e por isso corre mesmo sem a migração M2.
           </p>
           <label htmlFor="cup-ensaio-jornadas" className="v2-adm-label">Links das provas (um por linha)</label>
@@ -704,7 +704,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             <div className="v2-adm-actions is-fill">
               <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmAvisos(false)} disabled={savingAvisos}>Cancelar</button>
               <button type="button" className="v2-fol-btn" onClick={() => gravarAvisos(true)} disabled={savingAvisos} data-testid="cup-avisos-ligar-confirmar">
-                {savingAvisos ? 'A gravar…' : 'Ligar os avisos'}
+                {savingAvisos ? 'A guardar…' : 'Ligar os avisos'}
               </button>
             </div>
           </div>
@@ -724,7 +724,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
         >
           <div className="v2-fol" data-testid="cup-sync-publicar-dialog">
             <p className="v2-fol-p">
-              Publicar grava a linha de cada inscrito com dorsal e mostra-lha. Só com a autorização da DPAF e depois
+              Publicar guarda a linha de cada inscrito com dorsal e mostra-lha. Só com a autorização da DPAF e depois
               de o ensaio da 33.ª bater certo.
             </p>
             <p className="v2-fol-p" data-testid="cup-sync-publicar-releitura">
@@ -734,7 +734,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             <div className="v2-adm-actions is-fill">
               <button type="button" className="v2-fol-btn is-quiet" onClick={() => setConfirmPublicar(false)} disabled={savingMode}>Cancelar</button>
               <button type="button" className="v2-fol-btn" onClick={gravarModo} disabled={savingMode} data-testid="cup-sync-publicar-confirmar">
-                {savingMode ? 'A gravar…' : 'Passar a Publicar'}
+                {savingMode ? 'A guardar…' : 'Passar a Publicar'}
               </button>
             </div>
           </div>

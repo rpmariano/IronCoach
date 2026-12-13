@@ -758,7 +758,7 @@ export default function RunAgenda({ onClose }) {
         showToast('Informação da prova atualizada.', 'success', { haptic: 'success' });
       } else if (data?.web_info) {
         updateDraft('web_info', data.web_info);
-        showToast('Informação da prova obtida. Grava a prova para a guardar.', 'success');
+        showToast('Informação da prova obtida. Falta guardares a prova.', 'success');
       } else if (data?.message) {
         showToast(data.message, 'error');
       }
@@ -1075,7 +1075,7 @@ export default function RunAgenda({ onClose }) {
       onSaveAndLeave={saveAndLeave}
       onDiscardAndLeave={discardAndLeave}
       onCancel={() => setLeavePrompt(null)}
-      title="Tens alterações por gravar"
+      title="Tens alterações por guardar"
       message="Se saíres agora, as alterações que fizeste nesta prova não ficam guardadas."
     />
   );

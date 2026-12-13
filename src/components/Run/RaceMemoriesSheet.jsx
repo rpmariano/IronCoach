@@ -86,7 +86,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       diplomaReading.markApplied();
     } catch (err) {
       console.warn('Leitura do diploma não aplicada à corrida', err);
-      diplomaReading.failApply(err?.message ? `Não consegui gravar na corrida: ${err.message}` : 'Não consegui gravar na corrida. Tenta outra vez.');
+      diplomaReading.failApply(err?.message ? `Não consegui guardar na corrida: ${err.message}` : 'Não consegui guardar na corrida. Tenta outra vez.');
     }
   };
   const onMedalFile = async (file) => {
@@ -177,7 +177,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
           actions={saveFailed?.final ? null : <WarningAction onClick={save} disabled={saving}>{saving ? 'A guardar…' : 'Tentar de novo'}</WarningAction>}
         >
           {saveFailed?.final
-            ? `${saveFailed.text} Troca a imagem e grava outra vez.`
+            ? `${saveFailed.text} Troca a imagem e guarda outra vez.`
             : 'Não consegui guardar as memórias. Podes tentar outra vez sem perder nada.'}
         </Warning>
       )}

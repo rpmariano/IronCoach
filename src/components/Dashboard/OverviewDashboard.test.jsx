@@ -222,7 +222,7 @@ describe('OverviewDashboard — a semana de calendário, só dias fechados', () 
     expect(nota.textContent).not.toMatch(/toca em Dia/i);
     // a nota não afirma que "hoje não entra nas contas" — o Corpo e o ACWR contam hoje
     expect(nota.textContent).not.toMatch(/não entra nas contas/);
-    expect(nota).toHaveTextContent('corrida, ginásio e nutrição contam só os dias fechados');
+    expect(nota).toHaveTextContent('corrida, ginásio e nutrição contam só os dias completos');
     expect(nota).toHaveTextContent('A pesagem de hoje e o ACWR já entram');
   });
 
@@ -364,8 +364,8 @@ describe('OverviewDashboard — segunda-feira: a semana a começar (R8)', () => 
       'Semana passada (5 – 11 out): 12,0 km em 2 corridas · 1 sessão de força · refeições em 2 dias',
     );
     // os pilares não inventam números: dizem que ainda não há dias fechados
-    expect(within(pilar('Corrida')).getByText('Ainda sem dias fechados')).toBeInTheDocument();
-    expect(within(pilar('Nutrição')).getByText('Ainda sem dias fechados')).toBeInTheDocument();
+    expect(within(pilar('Corrida')).getByText('Ainda sem dias completos')).toBeInTheDocument();
+    expect(within(pilar('Nutrição')).getByText('Ainda sem dias completos')).toBeInTheDocument();
     // "Ver semana passada" navega
     fireEvent.click(screen.getByRole('button', { name: /Ver semana passada/ }));
     expect(screen.getByTestId('period-title')).toHaveTextContent('Semana passada');

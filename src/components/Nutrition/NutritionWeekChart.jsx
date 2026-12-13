@@ -79,7 +79,7 @@ export default function NutritionWeekChart({ view, metric, onViewDay, todayISO }
   const valueTxt = sum.avg != null ? fmtInt(sum.avg) : null;
   const unitTxt = sum.avg != null
     ? `${meta.unit}/dia · média de ${nDays(sum.nDays)}`
-    : sum.tooFew ? `${capitalize(nDays(sum.nDays))}, poucos para média` : 'Sem dias fechados com registo';
+    : sum.tooFew ? `${capitalize(nDays(sum.nDays))}, poucos para média` : 'Sem dias completos com registo';
 
   const selCol = cols.find((c) => c.date === sel);
   let detail = null;

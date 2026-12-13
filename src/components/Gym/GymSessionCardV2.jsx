@@ -175,7 +175,7 @@ export default function GymSessionCardV2({
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteSession}
         isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar este treino? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar este treino? Esta ação não pode ser desfeita."
       />
     </div>
   );

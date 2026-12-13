@@ -63,10 +63,10 @@ export default function MissingMetricsBottomSheet({
     ? 'À mão: falta a distância e o tempo.'
     : missingKeys.includes('distance_km') ? 'À mão: falta a distância.' : 'À mão: falta o tempo.';
   const nucleoMsg = missingKeys.includes('distance_km') && missingKeys.includes('duration_seconds')
-    ? 'Sem a distância e o tempo a corrida não se grava. Junta um print que os mostre ou preenche à mão.'
+    ? 'Sem a distância e o tempo a corrida não se guarda. Junta um print que os mostre ou preenche à mão.'
     : missingKeys.includes('distance_km')
-      ? 'Sem a distância a corrida não se grava. Junta um print que a mostre ou preenche à mão.'
-      : 'Sem o tempo a corrida não se grava. Junta um print que o mostre ou preenche à mão.';
+      ? 'Sem a distância a corrida não se guarda. Junta um print que a mostre ou preenche à mão.'
+      : 'Sem o tempo a corrida não se guarda. Junta um print que o mostre ou preenche à mão.';
 
   return (
     <PremiumModal
