@@ -1159,6 +1159,22 @@ describe('MealRegistration — a despensa ao escrever', () => {
     root.removeAttribute('data-keyboard');
   });
 
+  it('0 g e Enter: o erro aparece junto aos campos (a barra está escondida com o teclado) e sai ao corrigir', () => {
+    render(<MealRegistration onClose={onClose} />);
+    const gramas = screen.getByLabelText('Gramas do alimento a adicionar (opcional)');
+    fireEvent.change(screen.getByLabelText('Nome do alimento a adicionar'), { target: { value: 'Arroz' } });
+    fireEvent.change(gramas, { target: { value: '0' } });
+    fireEvent.keyDown(gramas, { key: 'Enter' });
+    const erro = screen.getByTestId('meal-food-error');
+    expect(erro).toHaveTextContent('Indica um valor de gramas válido.');
+    expect(screen.getByTestId('meal-add-food')).toContainElement(erro);
+    expect(screen.getByTestId('action-bar')).not.toContainElement(erro);
+    expect(gramas).toHaveFocus();
+    expect(gramas).toHaveAccessibleDescription('Indica um valor de gramas válido.');
+    fireEvent.change(gramas, { target: { value: '80' } });
+    expect(screen.queryByTestId('meal-food-error')).toBeNull();
+  });
+
   it('bug #79: sem espaço vazio por baixo; a barra só sai a escrever um alimento; foco nas Observações liberta-a', () => {
     render(<MealRegistration onClose={onClose} />);
     const barra = screen.getByTestId('action-bar');

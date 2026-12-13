@@ -180,8 +180,11 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   const [manualItems, setManualItems] = useState([]); // [{ key, name, grams, dbId? }]
   const [itemName, setItemName] = useState('');
   const [itemGrams, setItemGrams] = useState('');
+  // O erro do alimento a juntar vive junto aos campos dele: com o teclado aberto a barra está escondida.
+  const [foodError, setFoodError] = useState('');
   // O "Escrever" do aviso de falha traz o atleta aqui.
   const itemNameRef = useRef(null);
+  const itemGramsRef = useRef(null);
   /* Bug #64 (2026-10-17): com o teclado aberto, os atalhos, as sugestões e o
      botão de adicionar não cabiam — deixava de se ver o que se escrevia. A
      escrever (foco no bloco), os atalhos e a ajuda escondem-se e o bloco
@@ -536,12 +539,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // ----------------------------------
   const handleAddItem = () => {
     const name = itemName.trim();
-    if (!name) { setErrorMsg('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
+    if (!name) { setFoodError('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
-    if (trimmedGrams && !(grams > 0)) { setErrorMsg('Indica um valor de gramas válido.'); return; }
+    if (trimmedGrams && !(grams > 0)) { setFoodError('Indica um valor de gramas válido.'); itemGramsRef.current?.focus(); return; }
 
     setErrorMsg('');
+    setFoodError('');
     setManualItems(prev => [...prev, { key: `${Date.now()}-${prev.length}`, name, grams }]);
     setIsFormDirty(true);
     setItemName('');
@@ -567,6 +571,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   };
   const addPantryFood = (food) => {
     const typed = itemGrams.trim() ? Number(itemGrams) : null;
+    setFoodError('');
     const grouped = genericOf(food);
     if (grouped) {
       setErrorMsg('');
@@ -1143,16 +1148,19 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 aria-label="Nome do alimento a adicionar"
                 placeholder="Ex.: peito de frango grelhado"
                 value={itemName}
-                onChange={e => { setItemName(e.target.value); setIsFormDirty(true); }}
+                onChange={e => { setItemName(e.target.value); setFoodError(''); setIsFormDirty(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim()) handleAddItem(); } }}
                 className="min-w-0"
               />
               <FieldInput
+                ref={itemGramsRef}
                 type="number" min="1" step="1" inputMode="numeric"
                 aria-label="Gramas do alimento a adicionar (opcional)"
+                aria-invalid={/gramas/.test(foodError) || undefined}
+                aria-describedby={/gramas/.test(foodError) ? 'mr-alimento-erro' : undefined}
                 placeholder="g"
                 value={itemGrams}
-                onChange={e => { setItemGrams(e.target.value); setIsFormDirty(true); }}
+                onChange={e => { setItemGrams(e.target.value); setFoodError(''); setIsFormDirty(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim()) handleAddItem(); } }}
                 className="text-center"
               />
@@ -1170,6 +1178,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 <Plus size={20} aria-hidden="true" />
               </button>
             </div>
+            {foodError && (
+              <p id="mr-alimento-erro" role="alert" data-testid="meal-food-error" className="mt-2 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>{foodError}</p>
+            )}
             {variantPick && (
               <div role="group" aria-label={`Qual era: ${variantPick.food.name}`} data-testid="meal-variant-pick" className="mealreg-variant">
                 <p className="mealreg-variant-t">{variantPick.food.name}: qual era?</p>
