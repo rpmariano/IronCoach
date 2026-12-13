@@ -26,6 +26,7 @@ import { buildPlanDays } from '../Home/WeeklyPlanCard';
 import { planItemTitle, isRacePlanItem, liveItems, trainingItems } from '../../utils/homeModels';
 import { dayStatus } from '../../utils/raceDayPhase';
 import { todayISO } from '../../lib/utils';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import {
   CALENDAR_ALL,
   CALENDAR_FILTER_ALL,
@@ -200,7 +201,7 @@ export default function Calendar() {
     // A página nova começa no topo da lista, não onde estava o botão. O
     // foco vai para o título: na última página o "Seguintes" desativa-se, e
     // com o foco nele o teclado e o leitor de ecrã ficavam sem sítio.
-    raceListRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    raceListRef.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() });
     raceListTitleRef.current?.focus?.({ preventScroll: true });
   };
   // "3 provas por realizar", "1 prova concluída": o título diz o que a lista

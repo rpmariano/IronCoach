@@ -4,6 +4,7 @@ import { pt } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
+import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import { planWeekLabel, noPlanCopy } from './DayPlanCard';
 import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
@@ -224,7 +225,7 @@ export default function PlanoScreen({ onClose }) {
        erradas e a semana acabava fora do sítio. */
     jaRolouRef.current = true;
     const id = requestAnimationFrame(() => {
-      node.scrollIntoView({ block: todayRef.current ? 'center' : 'start', behavior: 'smooth' });
+      node.scrollIntoView({ block: todayRef.current ? 'center' : 'start', behavior: scrollBehavior() });
     });
     return () => cancelAnimationFrame(id);
   }, [currentWeek, weeks, openWeeks]);

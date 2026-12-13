@@ -36,6 +36,9 @@
   font-family: var(--v2-font);
   transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out);
 }
+@media (prefers-reduced-motion: reduce) {
+  .v2-sh-scrim.is-dialog, .v2-sh-dialog { transition: none; }
+}
 .v2-sh-dialog.is-coach { border-color: var(--tint-coach-bd); }
 .v2-sh-dialog-title { font-size: 16px; font-weight: 700; color: var(--v2-ink); }
 
