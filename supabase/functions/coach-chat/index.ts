@@ -557,6 +557,14 @@ export async function pendingProposalKinds(sb: any, userId: string, nowMs = Date
   return { plan: pendingPlan, goals, recentPlan };
 }
 
+/** «Ajustei o plano» sem a ferramenta neste turno pode ser verdade? Sim, com uma
+ *  proposta de antes por decidir, ou com um plano aceite há menos de 48 h — este
+ *  só se o atleta não pediu uma alteração agora (2026-12-13): a resposta a «quero
+ *  antecipar o ginásio para hoje» fala do pedido, não do que ele aceitou ontem. */
+export function changeClaimMayStand(pending: { plan: boolean; recentPlan: boolean }, askedChange: boolean): boolean {
+  return pending.plan || (pending.recentPlan && !askedChange);
+}
+
 /** A correção que vai ao modelo quando disse que enviou sem enviar. */
 export function proposalClaimCorrection(kinds: { plan: boolean; goals: boolean }): string {
   const what = [kinds.plan ? "uma proposta de plano" : null, kinds.goals ? "uma proposta de objetivos" : null].filter(Boolean).join(" e ");
@@ -8236,7 +8244,7 @@ export async function failureReplyFor(res: Response, run: ChatRun): Promise<Resp
   }
 }
 
-async function handler(req: Request): Promise<Response> {
+export async function handler(req: Request): Promise<Response> {
   const run: ChatRun = { sb: null, userId: null, userMsgAt: null };
   const res = await handleChat(req, run);
   return await failureReplyFor(res, run);
@@ -10152,7 +10160,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         const claim = claimedProposals(replyFieldText(extractReplyText(parsedRes)));
         const planToolOn = !planWasProposed && toolNamesSent.includes("propose_training_plan");
         // As isenções de uma alteração que existiu (outra escrita, plano aceite
-        // há pouco) só valem para as frases de alteração: «enviei-te a
+        // há pouco e sem um pedido de alteração neste turno) só valem para as
+        // frases de alteração: «enviei-te a
         // proposta» continua a ser corrigida (seguimento da revisão de 8a5f2044).
         let sentMissing = claim.sent && planToolOn;
         let changeMissing = claim.change && planToolOn && !otherWriteRan();
@@ -10161,7 +10170,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         if (sentMissing || changeMissing || missing.goals) {
           pendingProposals ??= await pendingProposalKinds(sb, userId);
           sentMissing = sentMissing && !pendingProposals.plan;
-          changeMissing = changeMissing && !pendingProposals.plan && !pendingProposals.recentPlan;
+          changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
           missing.goals = missing.goals && !pendingProposals.goals;
         }
         missing.plan = sentMissing || changeMissing;
@@ -10367,7 +10376,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       if (unsent.plan || unsent.change || unsent.goals) {
         pendingProposals ??= await pendingProposalKinds(sb, userId);
         unsent.plan = unsent.plan && !pendingProposals.plan;
-        unsent.change = unsent.change && !pendingProposals.plan && !pendingProposals.recentPlan;
+        unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
         unsent.goals = unsent.goals && !pendingProposals.goals;
       }
       if (unsent.plan || unsent.change || unsent.goals) {

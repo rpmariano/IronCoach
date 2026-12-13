@@ -6879,9 +6879,9 @@ Deno.test("bug #112 (revisão do lote): uma proposta pendente na BD torna a fras
   // …mas só para as frases de alteração: o envio falso (#112) continua a ser corrigido.
   assertStringIncludes(src, "let sentMissing = claim.sent && planToolOn;");
   assertStringIncludes(src, "let changeMissing = claim.change && planToolOn && !otherWriteRan();");
-  assertStringIncludes(src, "changeMissing = changeMissing && !pendingProposals.plan && !pendingProposals.recentPlan;");
+  assertStringIncludes(src, "changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));");
   assertStringIncludes(src, "change: claim.change && !planWasProposed && !otherWriteRan(),");
-  assertStringIncludes(src, "unsent.change = unsent.change && !pendingProposals.plan && !pendingProposals.recentPlan;");
+  assertStringIncludes(src, "unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));");
 });
 
 Deno.test("bug #112: stripProposalClaims tira só a frase da proposta não enviada", () => {
