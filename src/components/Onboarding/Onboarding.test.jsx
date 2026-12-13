@@ -74,7 +74,11 @@ const renderOnboarding = (props = {}) =>
   render(<ToastProvider><Onboarding {...props} /></ToastProvider>);
 
 const passo = () => screen.getByTestId('onboarding').dataset.step;
-const clicar = (nome) => fireEvent.click(screen.getByRole('button', { name: nome }));
+// Sem objetivo escolhido, «Continuar» não avança (10.ª crítica): quem não responde toca em «Saltar».
+const clicar = (nome) => {
+  const semObjetivo = nome === 'Continuar' && passo() === 'objetivo' && !document.querySelector('.v2-arr-opt[aria-pressed="true"]');
+  fireEvent.click(screen.getByRole('button', { name: semObjetivo ? 'Saltar' : nome }));
+};
 
 /* Anda do primeiro ecrã até ao Fecho, sempre pelo botão principal de cada passo. */
 function percorrerTudo() {
@@ -242,6 +246,47 @@ describe('Onboarding — o que fica gravado', () => {
     fireEvent.change(peso, { target: { value: '72.4' } });
     clicar('Continuar');
     expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'objetivo');
+  });
+
+  it('objetivo, semana e prova impossíveis não passam do seu passo, com o erro e o foco no campo (10.ª crítica)', () => {
+    renderOnboarding();
+    const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    const muda = (rotulo, value) => { const el = screen.getByLabelText(rotulo); fireEvent.change(el, { target: { value } }); return el; };
+    clicar('Vamos a isso');
+    continuar();
+    continuar(); // sem objetivo escolhido
+    expect(passo()).toBe('objetivo');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolhe um objetivo, ou toca em «Saltar».');
+    clicar(/Preparar uma prova/);
+    expect(screen.queryByRole('alert')).toBeNull();
+    continuar();
+    const km = muda(/Km por semana/, '9999');
+    const dias = muda(/Dias por semana/, '99');
+    continuar();
+    expect(passo()).toBe('como-corres');
+    expect(km).toHaveFocus();
+    expect(dias).toHaveAccessibleDescription('Escreve um número entre 0 e 7.');
+    muda(/Km por semana/, '40');
+    muda(/Dias por semana/, '4');
+    for (let i = 0; i < 4; i += 1) continuar();
+    expect(passo()).toBe('prova');
+    muda(/Nome da prova/, 'Meia de Lisboa');
+    const data = muda(/Data/, '2020-03-08');
+    muda(/Distância/, '99999');
+    const objetivo = muda(/Objetivo de tempo/, 'banana');
+    continuar();
+    expect(passo()).toBe('prova');
+    expect(data).toHaveFocus();
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(objetivo).toHaveAttribute('aria-invalid', 'true');
+    muda(/Data/, '2099-03-08');
+    muda(/Distância/, '21.1');
+    muda(/Objetivo de tempo/, '1:45:00');
+    continuar();
+    expect(passo()).toBe('fecho');
+    // E do último ecrã volta-se atrás.
+    clicar('Voltar');
+    expect(passo()).toBe('prova');
   });
 
   it('as respostas do passo 2 vão para profiles e o fecho grava onboarding_done', async () => {

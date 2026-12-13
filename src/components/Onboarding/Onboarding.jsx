@@ -15,7 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
-import { profileValueProblems } from '../../utils/plausibleValues';
+import { declaredRaceProblems, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -232,6 +232,8 @@ export default function Onboarding({ reentry = false, onDone }) {
      pré-preenche e abre o formulário para ele completar. */
   const provaCompleta = !!(
     temProva
+    // Um rascunho antigo pode trazer uma prova impossível: essa não se grava.
+    && !Object.keys(declaredRaceProblems(draft)).length
     && draft.race_location.trim()
     && parseDurationToSeconds(draft.race_target_time)
     && (draft.race_type !== 'trail' || Number.isFinite(parseNum(draft.race_elevation_gain_m)))
@@ -350,8 +352,9 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (objetivo) {
       await addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title}: ${objetivo.description.toLowerCase()}.` });
     }
-    const km = parseNum(draft.weekly_km);
-    const dias = parseNum(draft.days_per_week);
+    const mausHabitos = weeklyHabitProblems(draft);
+    const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
+    const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
     if (km || dias) {
       const partes = [km ? `${km} km por semana` : null, dias ? `${dias} dias por semana` : null].filter(Boolean);
       await addCoachNote({ category: 'disponibilidade', note: `No arranque declarou ${partes.join(', ')}.` });
@@ -494,13 +497,22 @@ export default function Onboarding({ reentry = false, onDone }) {
      --dur-tab-content). */
   const [sentido, setSentido] = useState(1);
   const avancar = () => { setSentido(1); setStep((s) => Math.min(LAST_STEP, s + 1)); };
-  // «Quem és»: uma altura ou um peso impossíveis não passam dali; o erro sai ao corrigir.
-  const [mostrarErros, setMostrarErros] = useState(false);
-  const problemasQuemEs = profileValueProblems(draft);
-  const avancarQuemEs = () => {
-    const primeiro = Object.keys(problemasQuemEs)[0];
-    if (!primeiro) { setMostrarErros(false); avancar(); return; }
-    setMostrarErros(true);
+  // Um valor impossível não passa do seu passo (9.ª e 10.ª críticas); o erro sai ao corrigir.
+  const [passoComErros, setPassoComErros] = useState(null);
+  const problemas = (() => {
+    switch (STEP_KEYS[step]) {
+      case 'quem-es': return profileValueProblems(draft);
+      case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
+      case 'como-corres': return weeklyHabitProblems(draft);
+      case 'prova': return declaredRaceProblems(draft);
+      default: return {};
+    }
+  })();
+  const erros = passoComErros === step ? problemas : undefined;
+  const continuar = () => {
+    const primeiro = Object.keys(problemas)[0];
+    if (!primeiro) { setPassoComErros(null); avancar(); return; }
+    setPassoComErros(step);
     document.getElementById(`arr-${primeiro}`)?.focus();
   };
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
@@ -524,16 +536,16 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   /* ── cabeçalho contextual ─────────────────────────────────────────────
      "Voltar" + barra de progresso de 6 segmentos + "n/6", como o mock. O
-     primeiro passo e o fecho não o mostram (também não o mostram no mock);
+     primeiro passo não o mostra, e o fecho mostra só o "Voltar", para corrigir o que o resumo diz;
      na reentrada pelo Perfil, o primeiro passo ganha o "Voltar" à mesma,
      porque aí há mesmo para onde voltar. */
   const mostraProgresso = step > 0 && step < LAST_STEP;
-  const mostraVoltar = mostraProgresso || (step === 0 && reentry);
+  const mostraVoltar = step > 0 || reentry;
 
   const corpo = (() => {
     switch (STEP_KEYS[step]) {
       case 'carol': return <StepCarol />;
-      case 'quem-es': return <StepQuemEs draft={draft} set={set} errors={mostrarErros ? problemasQuemEs : undefined} />;
+      case 'quem-es': return <StepQuemEs draft={draft} set={set} errors={erros} />;
       case 'objetivo': return (
         <>
           {semDadosDeContas && (
@@ -541,14 +553,14 @@ export default function Onboarding({ reentry = false, onDone }) {
               No passo 1 ficaram por preencher a idade, a altura e o peso. Sem eles, as calorias e as zonas de treino não se calculam. Volta atrás, ou preenche-os depois no Perfil.
             </p>
           )}
-          <StepObjetivo draft={draft} set={set} />
+          <StepObjetivo draft={draft} set={set} errors={erros} />
         </>
       );
-      case 'como-corres': return <StepComoCorres draft={draft} set={set} />;
+      case 'como-corres': return <StepComoCorres draft={draft} set={set} errors={erros} />;
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={reactToRace(draft, semanas)} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(declaredRaceProblems(draft)).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
@@ -567,13 +579,13 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'quem-es':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancarQuemEs}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
           </Barra>
         );
       case 'objetivo':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={() => { set('goal', ''); avancar(); }}>Saltar</GhostButton>
           </Barra>
         );
@@ -602,7 +614,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'prova':
         return (
           <Barra style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
-            <PrimaryButton onClick={avancar}>
+            <PrimaryButton onClick={continuar}>
               Continuar
             </PrimaryButton>
             <GhostButton onClick={() => {
@@ -637,7 +649,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       default:
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
           </Barra>
         );
     }

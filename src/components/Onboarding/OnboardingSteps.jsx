@@ -98,9 +98,11 @@ const TONE_CLASS = { race: ' is-race', run: ' is-run' };
 
 /* Opção de escolha única (passos 3 e 4). É um <button> com aria-pressed, não uma <div>, para o
    teclado e o leitor de ecrã o tratarem como o controlo que é. Alvo ≥ 56 px. */
-export function OptionCard({ icon, title, description, selected, tone = 'coach', onClick }) {
+export function OptionCard({ id, icon, title, description, selected, tone = 'coach', onClick, describedBy }) {
   return (
     <button
+      id={id}
+      aria-describedby={describedBy}
       type="button"
       aria-pressed={selected}
       onClick={onClick}
@@ -309,7 +311,7 @@ export const OBJETIVOS = [
   { key: 'regresso', tone: 'coach', icon: <RotateCcw size={20} />, title: 'Voltar depois de uma pausa', description: 'Retomar sem me lesionar' },
 ];
 
-export function StepObjetivo({ draft, set }) {
+export function StepObjetivo({ draft, set, errors = {} }) {
   const nome = firstName(draft.display_name);
   const reacao = reactToGoal(draft);
   return (
@@ -319,9 +321,11 @@ export function StepObjetivo({ draft, set }) {
       </CarolHead>
 
       <div className="v2-arr-opts shrink-0" style={{ marginTop: 22 }}>
-        {OBJETIVOS.map((o) => (
+        {OBJETIVOS.map((o, i) => (
           <OptionCard
             key={o.key}
+            id={i === 0 ? 'arr-goal' : undefined}
+            describedBy={i === 0 && errors.goal ? 'arr-goal-erro' : undefined}
             icon={o.icon}
             tone={o.tone}
             title={o.title}
@@ -331,6 +335,8 @@ export function StepObjetivo({ draft, set }) {
           />
         ))}
       </div>
+
+      {errors.goal && <p id="arr-goal-erro" role="alert" className="v2-arr-err">{errors.goal}</p>}
 
       {/* No mock este passo não tem nota: só aparece quando há uma escolha a que responder. */}
       <CarolReply reaction={reacao} />
@@ -350,7 +356,7 @@ export const TEMPO_A_CORRER = [
   { key: 'avancado', title: 'Mais de três anos', description: 'Trabalho com blocos e cargas mais altas' },
 ];
 
-export function StepComoCorres({ draft, set }) {
+export function StepComoCorres({ draft, set, errors = {} }) {
   const reacao = reactToRunning(draft);
   return (
     <>
@@ -379,6 +385,8 @@ export function StepComoCorres({ draft, set }) {
           label="Km por semana"
           type="number"
           inputMode="numeric"
+          id="arr-weekly_km"
+          error={errors.weekly_km}
           value={draft.weekly_km}
           onChange={(e) => set('weekly_km', e.target.value)}
         />
@@ -388,6 +396,8 @@ export function StepComoCorres({ draft, set }) {
           inputMode="numeric"
           min="0"
           max="7"
+          id="arr-days_per_week"
+          error={errors.days_per_week}
           value={draft.days_per_week}
           onChange={(e) => set('days_per_week', e.target.value)}
         />
@@ -618,7 +628,7 @@ export function StepMemorias({ draft, set }) {
 
 /* ── 7 · A tua prova ─────────────────────────────────────────────────────── */
 
-export function StepProva({ draft, set, carolNote, reaction }) {
+export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
   return (
     <>
       <CarolHead title="Para que dia treinamos?" mood={reaction?.mood}>
@@ -637,6 +647,8 @@ export function StepProva({ draft, set, carolNote, reaction }) {
             label="Data"
             type="date"
             min={todayISO()}
+            id="arr-race_date"
+            error={errors.race_date}
             value={draft.race_date}
             onChange={(e) => set('race_date', e.target.value)}
           />
@@ -646,6 +658,8 @@ export function StepProva({ draft, set, carolNote, reaction }) {
             inputMode="decimal"
             step="0.1"
             suffix="km"
+            id="arr-race_distance_km"
+            error={errors.race_distance_km}
             value={draft.race_distance_km}
             onChange={(e) => set('race_distance_km', e.target.value)}
           />
@@ -664,6 +678,8 @@ export function StepProva({ draft, set, carolNote, reaction }) {
           type="text"
           inputMode="numeric"
           placeholder="Ex.: 1:45:00"
+          id="arr-race_target_time"
+          error={errors.race_target_time}
           value={draft.race_target_time}
           onChange={(e) => set('race_target_time', e.target.value)}
         />
@@ -695,6 +711,8 @@ export function StepProva({ draft, set, carolNote, reaction }) {
             inputMode="numeric"
             step="1"
             suffix="m"
+            id="arr-race_elevation_gain_m"
+            error={errors.race_elevation_gain_m}
             value={draft.race_elevation_gain_m}
             onChange={(e) => set('race_elevation_gain_m', e.target.value)}
           />
