@@ -1156,6 +1156,65 @@ describe('RunRegistration — editar corrida existente', () => {
       expect(body.images).toEqual(['AAA']);
     });
 
+    /* O servidor deixa ganhar o que vai em `typed`: sem ele, mudar 10 para 12 km e juntar um print só de FC
+       perdia os 12 (2026-12-13). */
+    describe('o que o atleta mudou segue em typed', () => {
+      const COMPLETA = {
+        ...COM_PRINTS,
+        details: {
+          cadence_spm: 165, avg_heart_rate_bpm: 150, max_pace_seconds_per_km: 245.6, vo2_max: 48.5,
+          splits: [{ distance_km: 1, time_seconds: 300, elevation_gain_m: 4 }], hr_zones: [{ zone: 2, minutes: 20.5 }],
+        },
+      };
+      const juntarEGuardar = async (mudar) => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [] });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        mudar?.();
+        const input = screen.getByText('Adicionar outro print').closest('label').querySelector('input[type="file"]');
+        await act(async () => {
+          fireEvent.change(input, { target: { files: [new File(['x'], 'fc.jpg', { type: 'image/jpeg' })] } });
+        });
+        await screen.findByAltText('Print 3');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        return mocks.invoke.mock.calls[0][1].body;
+      };
+      const escrever = (id, value) => fireEvent.change(document.getElementById(id), { target: { value } });
+
+      it('só os campos mudados vão, e não só a distância', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-fc-media-bpm', '155'); });
+        expect(body.images).toEqual(['AAA']);
+        expect(body.typed).toEqual({ distance_km: 12, avg_heart_rate_bpm: 155 });
+      });
+
+      it('sem mudar nada, não há typed: nem o ritmo arredondado nem os parciais contam como mudança', async () => {
+        expect(await juntarEGuardar()).not.toHaveProperty('typed');
+      });
+
+      it('escrever e voltar ao valor gravado não conta como mudança', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-distancia', '10'); });
+        expect(body).not.toHaveProperty('typed');
+      });
+
+      it('um campo apagado vai a null, ao lado do que mudou', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-fc-media-bpm', ''); });
+        expect(body.typed).toEqual({ distance_km: 12, avg_heart_rate_bpm: null });
+      });
+
+      it('sem prints novos, a edição continua a ir pelos campos (manual), sem typed', async () => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [] });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        escrever('rr-distancia', '12');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        const { body } = mocks.invoke.mock.calls[0][1];
+        expect(body).toMatchObject({ mode: 'manual', run_id: 'run-9', distance_km: 12, duration_seconds: 3000, cadence_spm: 165 });
+        expect(body).not.toHaveProperty('typed');
+      });
+    });
+
     it('com as signed URLs a falhar, nada se remove: guardar continua pelos campos e não toca nos prints', async () => {
       mocks.signError = { message: 'token expirado' };
       mocks.updates.length = 0;
