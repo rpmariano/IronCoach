@@ -1790,7 +1790,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // corrida deste ecrã (e no rascunho): se o Android matar a app agora,
       // reabrir e gravar outra vez retoma ESTA, não cria uma segunda ligada
       // à mesma prova (revisão pré-deploy de 79c0bf9).
-      adoptCreatedRun(run);
+      // Gravada à mão, continua a sê-lo: o que ele escreveu ganha a um print junto depois.
+      adoptCreatedRun(run, { manual: createdRunRef.current?.manual === true });
       // Uma recusa do bucket (tamanho, tipo) diz-se como é, sem «Tentar de novo» — como no
       // RaceMemoriesSheet: repetir com a mesma imagem dava o mesmo.
       setMemoriesFailed(err?.noRetry ? { text: err.message, final: true } : true);
