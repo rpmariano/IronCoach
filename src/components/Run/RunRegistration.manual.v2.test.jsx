@@ -360,6 +360,34 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
   });
 
+  it('primeira gravação, e a app fecha antes de o item do plano responder: reabrir retoma a mesma corrida', async () => {
+    completar.mockImplementation(() => new Promise(() => {}));
+    mocks.invoke.mockResolvedValue({ data: { run: { ...gravada, distance_km: 10.5 } }, error: null });
+    const { unmount } = render(<RunRegistration onClose={vi.fn()} />);
+    const manual = screen.queryByTestId('v2-reg-manual');
+    if (manual) fireEvent.click(manual);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10.5' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    // Logo que o servidor responde, sem esperar pelo debounce do rascunho.
+    await waitFor(() => expect(completar).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
+    unmount();
+    completar.mockImplementation(async () => true);
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
+    expect(mocks.invoke.mock.calls.slice(1).every(([, o]) => o.body.run_id === 'run-m')).toBe(true);
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'))?.createdRun).toBeUndefined();
+  });
+
+  it('primeira gravação com o item do plano a falhar: a corrida fecha na mesma', async () => {
+    completar.mockRejectedValue(new Error('rede'));
+    await gravarEJuntar();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('juntar um print depois: a distância e o tempo gravados com os alvos do plano vão como escritos', async () => {
     const folha = await gravarEJuntar();
     fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));

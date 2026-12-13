@@ -1166,7 +1166,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // seis imagens em dataUrl estouravam a quota do localStorage, e o que o
   // rascunho tem mesmo de guardar é a PROVA escolhida — sem ela, recarregar
   // a página caía no formulário de competição genérico.
-  usePersistedFormDraft(draftStorageKey, {
+  const runDraft = {
     // A corrida que a análise por foto já gravou (aviso das métricas em
     // falta): sem ela, um rascunho reaberto — o Android mata a app com o
     // seletor de prints aberto — voltava a criar a corrida.
@@ -1184,9 +1184,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     warmupMinutes, recoverySeconds, splits, hrZones,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
+  };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation });
+  usePersistedFormDraft(draftStorageKey, runDraft, { isDirty: isFormDirty && !confirmation });
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
@@ -1664,6 +1665,15 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       : completeMatchingPlanItem(savedRun)
   );
 
+  // A corrida está gravada: o item do plano não a pode impedir de fechar.
+  const completePlanItemSafely = async (run) => {
+    try {
+      await completePlanItemForRun(run);
+    } catch (err) {
+      console.warn('Item do plano não marcado como concluído', err);
+    }
+  };
+
   const persistRaceLinkAndMemories = async () => {
     const store = useAppStore.getState();
     const linked = await linkRunToRace(savedRaceRunRef.current);
@@ -1883,6 +1893,16 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setPendingCreatedRun(run);
   };
 
+  /* O rascunho com a corrida gravada à mão, escrito na hora: o hook grava com espera, e só o que foi
+     mexido. As métricas do formulário são as que acabaram de ir para o servidor. */
+  const writeCreatedRunDraft = (run) => {
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify({
+        ...runDraft, planValues: {}, createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(),
+      }));
+    } catch { /* sem storage: fica o que a próxima gravação do rascunho puser */ }
+  };
+
   /* A corrida deixa de estar "por fechar": sai do ref, do estado e do
      rascunho JÁ. O rascunho grava com espera e só se apaga ao fechar o ecrã
      (depois da confirmação); se a app morresse entretanto, o próximo registo
@@ -1909,12 +1929,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setFinishing(true);
     try {
       upsertRunInStore(run);
-      try {
-        await completePlanItemForRun(run);
-      } catch (err) {
-        // A corrida está gravada: o item do plano não a pode impedir de fechar.
-        console.warn('Item do plano não marcado como concluído', err);
-      }
+      await completePlanItemSafely(run);
       // Só se esquece no fim (finishCreateAndGoToCalendar, finishRaceAndGoToHub): esquecida antes de
       // a rede responder, outro toque gravava uma segunda corrida.
       await finishSavedRun(run, 'Corrida registada');
@@ -2062,11 +2077,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
            2026-09-28, que o plano e o Início davam por fazer. A prova
            fecha o item dela no fim, com a prova (completeRacePlanItem). */
         if (!isRaceMode) {
-          try {
-            await completePlanItemForRun(createdRun);
-          } catch (err) {
-            console.warn('Item do plano não marcado como concluído', err);
-          }
+          await completePlanItemSafely(createdRun);
         }
         sheetFromRef.current = 'photo';
         setMissingKeysList(missing);
@@ -2074,6 +2085,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         return;
       }
 
+      // Fica como a corrida deste ecrã (e no rascunho) até fechar, como na gravação à mão.
+      adoptCreatedRun(createdRun);
       await finishCreatedRun(createdRun);
     }
   };
@@ -2390,7 +2403,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
       newlySavedRun = data.run;
       if (!created) requestId.renew();
-      forgetCreatedRun();
+      /* Gravada: passa a ser a corrida deste ecrã, e vai JÁ para o rascunho. Se a app fechar antes de
+         o resto responder, reabrir retoma esta em vez de gravar outra. Esquece-se no fim
+         (finishCreateAndGoToCalendar, finishRaceAndGoToHub), como no finishCreatedRun. */
+      adoptCreatedRun(newlySavedRun, { manual: true });
+      writeCreatedRunDraft(newlySavedRun);
       upsertRunInStore(newlySavedRun);
 
       // Se esta corrida vem do plano (ou bate com um treino de corrida
@@ -2398,7 +2415,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // que ficou no formulário (runDate), que pode ter sido alterada face
       // ao planned_date; é essa divergência que corrige os objetivos de
       // nutrição dos dois dias (ver specs/plano-de-treino.md §4).
-      await completePlanItemForRun(newlySavedRun);
+      await completePlanItemSafely(newlySavedRun);
 
       await finishSavedRun(newlySavedRun, 'Corrida registada', created ? [] : missing);
     } catch (err) {
