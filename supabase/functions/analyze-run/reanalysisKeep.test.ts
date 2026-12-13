@@ -3,6 +3,7 @@
 // colunas. Aqui corre o handler a sério, com a rede (Supabase e Gemini) de
 // mentira, para ver o que chega ao update e à nota da Carol.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { computeBestPace, type RunForBestPace } from "../_shared/formulas/bestPace.ts";
 
 const URL_BASE = "http://supabase.test";
 const USER = "11111111-1111-1111-1111-111111111111";
@@ -24,7 +25,7 @@ const realServe = Deno.serve;
   handler = h;
   return {};
 };
-const { resolveReanalysisExtraction, extractionFromForm } = await import("./index.ts");
+const { resolveReanalysisExtraction, extractionFromForm, savedSplitsFit } = await import("./index.ts");
 // deno-lint-ignore no-explicit-any
 (Deno as any).serve = realServe;
 
@@ -132,7 +133,8 @@ Deno.test({ name: "retirar um print: a mesma regra — fica o gravado, e a leitu
 } });
 
 // ── Os details, campo a campo (decisão do Rui, 2026-12-13) ────────────────
-const SPLITS_A = [{ distance_km: 1, time_seconds: 300 }, { distance_km: 1, time_seconds: 310 }, { distance_km: 1, time_seconds: 305 }];
+const laps = (n: number, seconds: number) => Array.from({ length: n }, () => ({ distance_km: 1, time_seconds: seconds }));
+const SPLITS_A = laps(10, 300);
 const SPLITS_B = [{ distance_km: 1, time_seconds: 280 }, { distance_km: 1, time_seconds: 290 }];
 const ZONES_A = [{ zone: 1, minutes: 5 }, { zone: 2, minutes: 45 }];
 const FULL = {
@@ -157,7 +159,7 @@ Deno.test({ name: "details: a leitura nova ganha ao gravado, e o typed ganha à 
 Deno.test({ name: "details: parciais e zonas são blocos inteiros — o novo substitui, sem misturar; sem novo, fica o gravado", ...opts, fn: async () => {
   const { patch } = await reanalyse(savedRun({ details: FULL }), { splits: SPLITS_B }, {});
   const d = patch?.details as Json;
-  // Dois parciais lidos, três gravados: o terceiro antigo não sobra.
+  // Dois parciais lidos, dez gravados: os outros oito não sobram.
   assertEquals(d.splits, SPLITS_B);
   assertEquals(d.hr_zones, ZONES_A);
   const typed = await reanalyse(savedRun({ details: FULL }), { splits: SPLITS_B }, { typed: { splits: [{ distance_km: 5, time_seconds: 1500 }] } });
@@ -195,10 +197,95 @@ Deno.test({ name: "details: mudar de tipo não arrasta o que só fazia sentido n
   assertEquals([(same.patch?.details as Json).warmup_minutes, (same.patch?.details as Json).recovery_seconds], [15, 90]);
 } });
 
-Deno.test({ name: "details: com um print retirado, a mesma regra — o que a leitura não traz fica", ...opts, fn: async () => {
-  const saved = savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`], details: FULL });
-  const { patch } = await reanalyse(saved, onlyHr, { images: [], keep_paths: [`${USER}/fc.jpg`] });
-  assertEquals(patch?.details, { ...FULL, ...onlyHr });
+Deno.test({ name: "details: com um print retirado, fica o que a edição mostra; o que ela não mostra só se a leitura o trouxer", ...opts, fn: async () => {
+  const hidden = { temperature_c: 38, regularity_score: 90, recommended_hydration_ml: 900, source_app: "samsung_health" };
+  const saved = savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`], details: { ...FULL, ...hidden } });
+  const drop = { images: [], keep_paths: [`${USER}/fc.jpg`] };
+  const { temperature_c: _t, source_app: _s, ...visible } = FULL;
+  // Os 38 °C do print errado não ficam, nem chegam à Carol; a app fica «desconhecida».
+  const gone = await reanalyse(saved, onlyHr, drop);
+  assertEquals(gone.patch?.details, { ...visible, ...onlyHr, source_app: "desconhecida" });
+  assert(!gone.prompts[1].includes("38 °C"));
+  // Os prints que restam trazem-nos: ficam os deles.
+  const read = await reanalyse(saved, { temperature_c: 21, source_app: "samsung_health" }, drop);
+  assertEquals(read.patch?.details, { ...visible, temperature_c: 21, source_app: "samsung_health" });
+  // Sem print retirado, mantêm-se — e a nota da Carol continua a vê-los.
+  const kept = await reanalyse(saved, onlyHr, {});
+  assertEquals(kept.patch?.details, { ...FULL, ...hidden, ...onlyHr });
+  assertStringIncludes(kept.prompts[1], "38 °C");
+} });
+
+Deno.test({ name: "parciais de outra distância: 21 voltas a 4:00 não ficam numa corrida de 10 km, nem dão um recorde de 5 km", ...opts, fn: async () => {
+  const wrong = savedRun({ photo_paths: [`${USER}/errado.jpg`], distance_km: 21, duration_seconds: 5040, details: { splits: laps(21, 240), calories_kcal: 640 } });
+  const read = { distance_km: 10, duration_seconds: 3300 };
+  // Com o print trocado, e também só com mais um print (sem retirar nenhum).
+  for (const body of [{ keep_paths: [] }, {}]) {
+    const { patch, prompts } = await reanalyse(wrong, read, body);
+    const d = patch?.details as Json;
+    assert(!("splits" in d));
+    assertEquals(d.calories_kcal, 640);
+    assertEquals(computeBestPace([{ date: "2026-12-12", distance_km: 10, duration_seconds: 3300, details: d } as RunForBestPace], 5), null);
+    assert(!prompts[1].includes("4:00"));
+  }
+  // Os parciais que o pedido ou a leitura trazem não passam por esta regra.
+  const typed = await reanalyse(wrong, read, { typed: { splits: laps(2, 330) } });
+  assertEquals((typed.patch?.details as Json).splits, laps(2, 330));
+  // Ao contrário: 5 voltas não servem para os 10 km lidos a seguir.
+  const short = await reanalyse(savedRun({ distance_km: 5, duration_seconds: 1200, details: { splits: laps(5, 240) } }), read, {});
+  assert(!("splits" in (short.patch?.details as Json)));
+  // A mesma distância, por outro print: ficam.
+  const same = await reanalyse(savedRun({ details: { splits: SPLITS_A } }), { distance_km: 10.12 }, {});
+  assertEquals((same.patch?.details as Json).splits, SPLITS_A);
+} });
+
+Deno.test("savedSplitsFit: os formatos reais", () => {
+  const km = (...ds: (number | null)[]) => ds.map((d) => ({ distance_km: d, time_seconds: 300 }));
+  // O último parcial em falta (6 voltas em 7,03 km) e as repetições sem pausas (3,00 de 5,29).
+  assert(savedSplitsFit(laps(6, 300), 7.03, 7.03));
+  assert(savedSplitsFit(km(0.5, 0.5, 0.5, 0.5, 0.5, 0.5), 5.29, 5.29));
+  // A distância oficial escrita por cima da do relógio (21,77 km de voltas).
+  assert(savedSplitsFit([...laps(21, 300), { distance_km: 0.77, time_seconds: 230 }], 21.1, 21.76));
+  // Um «Rest» de 0 km soma zero; um parcial sem distância não se sabe quanto vale.
+  assert(savedSplitsFit(km(1, 0, 1, 0, 1), 3.05, 5));
+  assert(savedSplitsFit(km(1, null, 1), 5, 2));
+  assert(!savedSplitsFit(km(5, null, 5), 5, 10));
+  // Aquém, com a distância mudada: não servem. Sem a distância de antes: ficam.
+  assert(!savedSplitsFit(laps(5, 300), 10, 5));
+  assert(savedSplitsFit(laps(5, 300), 10, null));
+  // Sem como comparar.
+  assert(savedSplitsFit(laps(5, 300), null, 5));
+  assert(savedSplitsFit(km(null, null), 10, 5));
+  assert(savedSplitsFit({ a: 1 }, 10, 5));
+  // Nas bordas da folga: 5 %, e 200 m nas curtas.
+  assert(savedSplitsFit(km(10.5), 10, 10));
+  assert(!savedSplitsFit(km(10.51), 10, 10));
+  assert(savedSplitsFit(km(2.2), 2, 2));
+  assert(!savedSplitsFit(km(2.21), 2, 2));
+});
+
+Deno.test({ name: "details gravados a null ou numa lista: fica só a leitura, na reanálise e no modo manual", ...opts, fn: async () => {
+  for (const details of [null, [1, 2]]) {
+    const re = await reanalyse(savedRun({ details }), onlyHr, {});
+    assertEquals(re.patch?.details, { ...onlyHr, source_app: "desconhecida" });
+    assertEquals([re.patch?.distance_km, re.patch?.duration_seconds], [10, 3000]);
+    const manual = await reanalyse(savedRun({ details }), {}, manualBody({ calories_kcal: 500 }));
+    assertEquals(manual.patch?.details, { calories_kcal: 500 });
+  }
+} });
+
+Deno.test({ name: "apagar a classificação no modo manual: a resposta traz a antiga, e é por a ver diferente que a app a apaga", ...opts, fn: async () => {
+  const race = savedRun({ kind: "competicao", training_type: null, details: { ...OFFICIAL, race_type: "10k" } });
+  const { run } = await reanalyse(race, {}, manualBody({ kind: "competicao", training_type: null, race_type: "10k", official_time_seconds: null, position: null }));
+  // O tempo oficial e a posição vão no pedido: vazios, ficam vazios.
+  const { official_time_seconds: _o, position: _p, ...classification } = OFFICIAL;
+  assertEquals(run.details, { ...classification, race_type: "10k" });
+  // persistRaceResultDetails (RunRegistration.jsx): compara com a resposta, apaga o que veio a null e grava.
+  const cleared = Object.fromEntries(Object.keys(classification).map((k) => [k, null]));
+  const current = run.details as Json;
+  assert(Object.entries(cleared).some(([k, v]) => JSON.stringify(current[k] ?? null) !== JSON.stringify(v)));
+  const after = { ...current };
+  for (const [k, v] of Object.entries(cleared)) if (v === null) delete after[k];
+  assertEquals(after, { race_type: "10k" });
 } });
 
 // Retirar TODOS os prints não passa pela reanálise: a app grava em modo manual

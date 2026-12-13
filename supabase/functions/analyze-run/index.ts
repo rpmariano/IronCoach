@@ -1631,8 +1631,9 @@ export function mergeRunExtraction(read: RunExtraction, typed: RunExtraction | n
  *  só a distância ganha na distância e mantém o tempo gravado.
  *
  *  Retirar um print não muda a regra (decisão do Rui, 2026-12-13): a corrida
- *  não guarda de onde veio cada número, e um valor errado vê-se e corrige-se;
- *  um apagado não se recupera. */
+ *  não guarda de onde veio cada número, e uma distância ou um tempo errados
+ *  veem-se e corrigem-se na edição; um valor apagado não se recupera. O que a
+ *  edição não mostra (IMAGE_ONLY_DETAILS) é a exceção: ver keepSavedDetails. */
 export function resolveReanalysisExtraction(
   read: RunExtraction,
   typed: RunExtraction | null,
@@ -1658,6 +1659,40 @@ const REPEAT_ONLY_DETAILS: ReadonlySet<string> = new Set(["warmup_minutes", "rec
 /* Onde um 0 lido é um valor (um percurso plano), e não «não vi». */
 const ZERO_IS_A_READING: ReadonlySet<string> = new Set(["elevation_gain_m", "elevation_loss_m", "asymmetry_pct"]);
 
+/* A folga entre a soma dos parciais e a distância: 5 %, no mínimo 200 m. Nas
+   corridas gravadas (2026-12-13) a soma nunca passa da distância mais de 10 m;
+   os 5 % deixam passar a distância oficial escrita por cima da do relógio
+   (21,1 km com 21,77 km de parciais). */
+const SPLITS_TOLERANCE = { ratio: 0.05, km: 0.2 };
+
+/** Os parciais gravados servem para a distância com que a corrida fica?
+ *
+ *  - A soma passa da distância (21 parciais de 1 km numa corrida de 10): são de
+ *    outra corrida. Não servem, e davam um recorde falso (computeBestPace).
+ *  - A soma fica aquém: é normal com o último parcial em falta ou nas
+ *    repetições, que não contam as pausas (3,00 de 5,29 km). Só não servem se a
+ *    distância também mudou face à que estava gravada com eles.
+ *  - Sem como comparar, servem: sem distância final, sem nenhum parcial com
+ *    distância, num formato que não é uma lista; e, aquém, quando há um parcial
+ *    com tempo e sem distância ou a corrida não tinha distância. */
+export function savedSplitsFit(splits: unknown, finalKm: number | null, savedKm: unknown): boolean {
+  if (!Array.isArray(splits) || !finalKm || !(finalKm > 0)) return true;
+  let sum = 0;
+  let unknown = false;
+  for (const s of splits as (RunSplit | null)[]) {
+    const km = s?.distance_km;
+    if (typeof km === "number" && Number.isFinite(km) && km >= 0) sum += km;
+    else unknown = true;
+  }
+  if (!(sum > 0)) return true;
+  // Um metro a mais: 2,2 − 2 não dá 0,2 certos em binário.
+  const slack = Math.max(SPLITS_TOLERANCE.km, finalKm * SPLITS_TOLERANCE.ratio) + 0.001;
+  if (sum - finalKm > slack) return false;
+  if (finalKm - sum <= slack || unknown) return true;
+  const before = Number(savedKm);
+  return !(before > 0) || Math.abs(finalKm - before) <= slack;
+}
+
 /** Os `details` de uma reanálise (2026-12-13): `next` é o que o atleta escreveu
  *  e o que os prints trouxeram (detailsFromExtraction); o que nenhum dos dois
  *  trouxe fica como estava gravado, chave a chave. Os parciais e as zonas são
@@ -1668,12 +1703,23 @@ const ZERO_IS_A_READING: ReadonlySet<string> = new Set(["elevation_gain_m", "ele
  *    aquecimento e a recuperação. A disciplina (race_type) já vem resolvida.
  *  - Um 0 escrito é uma escolha: não traz o valor antigo de volta.
  *  - Uma app que a leitura não reconheceu não apaga a que já se sabia.
- *  Vale com ou sem prints retirados, como na distância e no tempo.
+ *  - Os parciais só ficam se servirem para a distância final (savedSplitsFit).
+ *  - Com um print retirado, o que a edição não mostra (IMAGE_ONLY_DETAILS: a
+ *    temperatura, a regularidade, a hidratação e a app) só fica se os prints
+ *    que restam o trouxerem: os 38 °C de um print errado chegavam à Carol e o
+ *    atleta não tinha onde os corrigir. O resto fica, com ou sem retirados.
  *  Nenhuma chave de `details` é calculada a partir de outra: não há derivados a refazer. */
 export function keepSavedDetails(
   next: Record<string, unknown> | null,
   saved: unknown,
-  opts: { kind: string; trainingType: string | null; extraction: RunExtraction; typed: RunExtraction | null },
+  opts: {
+    kind: string;
+    trainingType: string | null;
+    extraction: RunExtraction;
+    typed: RunExtraction | null;
+    savedDistanceKm: unknown;
+    photosRemoved: boolean;
+  },
 ): Record<string, unknown> | null {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return next;
   const out: Record<string, unknown> = { ...(next || {}) };
@@ -1685,6 +1731,8 @@ export function keepSavedDetails(
     if (key === "race_type") continue;
     if (RACE_ONLY_DETAILS.has(key) && opts.kind !== "competicao") continue;
     if (REPEAT_ONLY_DETAILS.has(key) && !repeats) continue;
+    if (opts.photosRemoved && (IMAGE_ONLY_DETAILS as readonly string[]).includes(key)) continue;
+    if (key === "splits" && !savedSplitsFit(value, opts.extraction.distance_km, opts.savedDistanceKm)) continue;
     if (key === "source_app") {
       if (out[key] === undefined || out[key] === FONTE_NAO_RECONHECIDA) out[key] = value;
       continue;
@@ -1862,7 +1910,14 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       const details = keepSavedDetails(
         detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType),
         existing.details,
-        { kind, trainingType: existingTrainingType, extraction: result.extraction, typed: typedRe },
+        {
+          kind,
+          trainingType: existingTrainingType,
+          extraction: result.extraction,
+          typed: typedRe,
+          savedDistanceKm: existing.distance_km,
+          photosRemoved: dropped.length > 0,
+        },
       );
       const patch: Record<string, unknown> = {
         kind,
