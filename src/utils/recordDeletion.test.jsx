@@ -21,6 +21,8 @@ import { useAppStore } from '../store';
 import { ToastProvider, useToast, TOAST_ACTION_MS } from '../components/shared/ToastProvider';
 import { startDailySummaryRefresh } from './dailySummaryRefresh';
 import { todayISO } from '../lib/utils';
+import { hiddenRecords } from './hiddenRecords';
+import { GONE_KEEP_MS } from './recordDeletion';
 import { deleteRecordWithUndo, RECORD_KINDS, __resetDeletionsForTests } from './recordDeletion';
 
 /* Anular depois de eliminar (9.ª crítica): o registo sai da lista logo, e no servidor só quando o
@@ -56,6 +58,17 @@ describe('eliminar com «Anular»', () => {
     await passa(20);
     expect(bd.ops).toEqual([{ table, filters: { id: 'b', user_id: 'u1' } }]);
     expect(lista(kind)).toEqual([A, C]);
+  });
+
+  it('eliminado no servidor: um carregamento atrasado não o traz de volta, e depois sai da memória', async () => {
+    monta();
+    apagar();
+    await passa(TOAST_ACTION_MS + 10);
+    act(() => useAppStore.setState({ runs: [A, B, C] })); // pedido antes da eliminação, chegou depois
+    expect(lista()).toEqual([A, C]);
+    expect(hiddenRecords.size).toBe(1);
+    await passa(GONE_KEEP_MS);
+    expect(hiddenRecords.size).toBe(0);
   });
 
   it('«Anular» repõe o registo no mesmo sítio e nada chega ao servidor', async () => {

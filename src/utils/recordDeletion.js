@@ -15,6 +15,9 @@ export const RECORD_KINDS = {
 };
 
 let watching = false;
+/* Quanto tempo um registo já eliminado ainda se tira das listas: um carregamento pedido antes da
+   eliminação pode chegar depois dela, e trazia-o de volta. Passado isto, sai da memória. */
+export const GONE_KEEP_MS = 60000;
 
 const currentUserId = () => {
   const s = useAppStore.getState();
@@ -108,6 +111,7 @@ async function commit(kind, id, userId, showToast) {
      da Carol o ver sair (utils/dailySummaryRefresh.js). Enquanto esteve só escondido, não mudou nada. */
   entry.gone = true;
   if (currentUserId() === userId) useAppStore.setState({ [list]: [...(useAppStore.getState()[list] || [])] });
+  setTimeout(() => { if (hidden.get(`${kind}:${id}`) === entry) hidden.delete(`${kind}:${id}`); }, GONE_KEEP_MS);
   // Uma corrida ou um treino soltam o item do plano (e a prova) na BD: relê-os.
   if (undoes) await Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
   return true;
