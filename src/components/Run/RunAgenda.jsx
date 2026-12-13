@@ -1515,7 +1515,7 @@ export default function RunAgenda({ onClose }) {
                 {planConflictWarning && (
                   <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
                     O plano em curso prepara {planConflictWarning}. Duas provas principais no
-                    mesmo bloco pedem dois polimentos incompatíveis: depois de gravares, quero falar
+                    mesmo bloco pedem dois polimentos incompatíveis: depois de guardares, quero falar
                     contigo sobre isto.
                   </Warning>
                 )}

@@ -1718,10 +1718,12 @@ export default function Coach() {
   // Depois de uma resposta, no v2: as da fase da prova primeiro, e as do servidor a seguir.
   const shownSuggestions = phaseSuggestions.length && coachSuggestions.length ? mergeSuggestions(phaseSuggestions, coachSuggestions) : coachSuggestions;
 
-  // O botão fica desativado ao enviar e levava o foco com ele: volta à caixa de escrever.
+  // O botão fica desativado ao enviar e levava o foco com ele: volta à caixa de escrever. Só com
+  // fotos, não: ninguém estava a escrever, e o teclado abria por cima da conversa.
   const sendFromButton = () => {
+    const escreveu = !!inputStr.trim();
     handleSend();
-    textareaRef.current?.focus({ preventScroll: true });
+    if (escreveu) textareaRef.current?.focus({ preventScroll: true });
   };
 
   return (

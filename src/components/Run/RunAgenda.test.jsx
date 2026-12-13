@@ -962,6 +962,7 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
     renderAgenda();
     abrirDetalhes();
     expect(screen.getByText(/Vai chocar com o plano/i)).toBeInTheDocument();
+    expect(screen.getByText(/depois de guardares, quero falar/)).toBeInTheDocument();
     expect(screen.getByText(/Outra Prova/i)).toBeInTheDocument();
   });
 

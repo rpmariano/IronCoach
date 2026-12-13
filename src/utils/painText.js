@@ -4,10 +4,10 @@
 
 const SINAIS = [
   'dor(?:es)?', 'dorid[oa]s?', 'dolorid[oa]s?', 'doloros[oa]s?', 'doi', 'doem', 'doer(?:am)?', 'doeu', 'doiam?', 'doendo',
-  'lesao', 'lesoes', 'lesion\\w*', 'mago(?:ei|ou|ad[oa]s?|ar)', 'desconfortos?', 'inchacos?', 'inchad[oa]s?', 'pontadas?', 'fisgadas?',
-  'entorses?', 'contraturas?', 'r[ou]turas?', 'fraturas?', 'tendinites?', 'tendinopatias?', 'fasceites?', 'canelites?',
+  'lesao', 'lesoes', 'lesion\\w*', 'mago(?:ei|ou|ad[oa]s?|ar)', 'desconfortos?', 'incomod\\w*', 'ardor(?:es)?', 'moid[oa]s?', 'inchacos?', 'inchad[oa]s?', 'pontadas?', 'fisgadas?',
+  'entorses?', 'torcid[oa]s?', 'torc(?:i|eu)', 'torcao', 'torcoes', 'contraturas?', 'r[ou]turas?', 'fraturas?', 'tendinites?', 'tendinopatias?', 'fasceites?', 'canelites?',
   'cai?m?bras?', 'inflam\\w*', 'formigueiros?', 'dormenc\\w*', 'dormentes?', 'bolhas?', 'coxe\\w*',
-  'febre\\w*', 'febril', 'gripes?', 'gripad[oa]s?', 'doentes?', 'doencas?', 'tonturas?', 'desmai\\w*',
+  'febre\\w*', 'febril', 'gripes?', 'gripad[oa]s?', 'constipad[oa]s?', 'constipac\\w*', 'doentes?', 'doencas?', 'tonturas?', 'desmai\\w*',
 ].join('|');
 
 /* «Queixa» sozinha não chega («Queixas de fome»), e «queixo» é uma parte da cara: só conta com uma
@@ -21,7 +21,7 @@ const CORPO = [
 const QUEIXA = `queix(?:o(?=-me\\b)|(?!os?\\b)\\w+)[^.;!?\\n]{0,40}?\\b(?:${CORPO})`;
 const FALA_DE_DOR = new RegExp(`\\b(?:${SINAIS}|${QUEIXA})\\b`);
 
-const NOME = '(?:dor(?:es)?|lesao|lesoes|desconfortos?|queixas?|inchacos?|febre|cai?m?bras?|bolhas?|tonturas?|inflamac(?:ao|oes)|formigueiros?)';
+const NOME = '(?:dor(?:es)?|lesao|lesoes|desconfortos?|incomodos?|ardor(?:es)?|queixas?|inchacos?|febre|cai?m?bras?|bolhas?|tonturas?|inflamac(?:ao|oes)|formigueiros?)';
 const NOMES = `(?:qualquer |quaisquer |nenhum(?:a)? )?${NOME}(?: (?:nem|ou) (?:qualquer |de )?${NOME})*`;
 const VERBO = '(?:reportou|relatou|referiu|mencionou|indicou|registou|marcou|apresentou|apresenta|sentiu|sente|senti|teve|tem|tenho|tive|ha|houve)';
 // A negação acaba ali, ou segue para outra coisa. «Sem dores fortes» e «sem dor até ao km 10» não são claras.

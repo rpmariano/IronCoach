@@ -2128,6 +2128,8 @@ describe('Coach — fotos no chat (decisões 16 e 17)', () => {
     expect(body.message).toBe('');
     expect(screen.queryByAltText('Foto 1 por enviar')).toBeNull();
     expect(await screen.findByText(/1 foto enviada/)).toBeInTheDocument();
+    // Só fotos: ninguém estava a escrever, e o foco não abre o teclado.
+    expect(screen.getByPlaceholderText('Escreve a tua pergunta...')).not.toHaveFocus();
   });
 
   it('a foto escolhida não se perde quando o campo é limpo (o files do browser é uma lista viva)', async () => {

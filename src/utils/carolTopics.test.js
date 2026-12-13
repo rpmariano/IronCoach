@@ -15,6 +15,7 @@ describe('isSafetyIntervention', () => {
     'Ficou dorido do gémeo', 'Suspeita de rutura', 'Queixou-se do joelho', 'Sem dores, mas a coxear',
     'Cãibras no gémeo aos 30 km', 'Câimbras à noite', 'Inflamação no tendão', 'Tendão inflamado', 'Tendinite de Aquiles', 'Formigueiro no pé', 'Dormência nos dedos',
     'Bolhas nos dois pés', 'Acordou com febre', 'Está com gripe', 'Ficou doente ontem', 'Queixas musculares nas pernas', 'Queixo-me das costas', 'Queixa de dor no ombro',
+    'O joelho está a incomodar', 'Sente um incómodo na anca', 'Pé torcido', 'Torção no tornozelo', 'Ardor no peito', 'Está constipado', 'Ficou todo moído',
     // A negação não é clara, ou há outra dor na mesma frase.
     'Sem dor no joelho, mas com dor no pé', 'Não corre sem dor', 'Nunca treinou sem dores', 'Sem dor até ao km 12', 'Sem dor no início', 'Sem dores fortes',
     'Não só reportou dores como parou', 'Não disse se tem dores', 'Não reportou dores. Magoou-se depois.', 'Sem melhoras da dor',
@@ -26,7 +27,7 @@ describe('isSafetyIntervention', () => {
     'Falhou dois treinos e dormiu pouco', 'O corredor ficou aquém do ritmo do plano', 'Proteína abaixo do alvo há três dias',
     'Queixas de fome à noite', 'Bateu com o queixo na porta', 'Queixou-se do horário',
     'Correu sem dor', 'Treino feito sem dores.', 'Não reportou dores', 'Falhou dois treinos, não reportou dores e dormiu bem', 'Não teve dor no joelho',
-    'Sem dor nem inchaço; ritmo abaixo do plano', 'Sem febre, dormiu bem',
+    'Sem dor nem inchaço; ritmo abaixo do plano', 'Sem febre, dormiu bem', 'Correu sem incómodos.',
   ])('fica por baixo: %s', (reason) => expect(de(reason)).toBe(false));
 
   it('resolvida, não sobe', () => expect(de('Dores fortes', 'resolved')).toBe(false));
