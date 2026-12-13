@@ -149,7 +149,7 @@ export const ToastProvider = ({ children }) => {
           com a ordem de tabulação. Depois da app, quem navega por teclado
           tinha de percorrer o ecrã inteiro para chegar a um aviso que já não
           sai sozinho (2.ª revisão pré-deploy). */}
-      <div className="toast-container">
+      <div className={`toast-container${visiveis.some((t) => t.action) ? ' has-action' : ''}`}>
         {toasts.length > 2 && (
           /* Acima da pilha, não abaixo: em baixo era o primeiro a sair do
              ecrã quando os avisos se acumulavam. */

@@ -4,6 +4,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-components.css';
 import '../../styles/v2-inicio-semana.css';
 import DayRecordList from '../shared/DayRecordList';
+import { semTravessao } from '../../utils/noDash';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
@@ -132,7 +133,7 @@ const KIND_DOT = { prova: 'var(--v2-week-race)', corrida: 'var(--v2-week-run)', 
 function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
   const prova = isRacePlanItem(item) || item.isRace;
   const exercicios = !prova && item.kind === 'ginasio' ? prescriptionExercises(item.prescription) : [];
-  const nota = !prova && typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim().replace(/\s+—\s+/g, ': ') : null;
+  const nota = !prova && typeof item.notes === 'string' && item.notes.trim() ? semTravessao(item.notes.trim()) : null;
   return (
     <>
       <span className="v2-today-head">
@@ -748,7 +749,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     return diaDaProva ? base : withoutDayLine(base);
   }, [messages, momento, raceVoice, diaDaProva]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
-  const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
+  const carol = doMomento[0]?.text ? semTravessao(doMomento[0].text) : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
 
   /* A véspera com um foco (8.ª crítica, P2): a prova abre o ecrã, o conflito do plano fica logo a
@@ -876,7 +877,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
               <div key={m.key} data-testid="home-v2-carol-more">
                 <p className="v2-say-more">
                   <span className="v2-say-label" style={m.color === 'var(--warn)' ? { color: 'var(--warn)' } : undefined}>{m.label}.</span>{' '}
-                  <MessageText m={{ ...m, text: String(m.text).replace(/\s+—\s+/g, ': ') }} />
+                  <MessageText m={{ ...m, text: semTravessao(String(m.text)) }} />
                 </p>
                 <CarolMessageActions m={semAbrirRepetido(m)} onOpenRace={onOpenRace} />
               </div>

@@ -30,10 +30,10 @@ describe('ConfirmDeleteModal — Design v2', () => {
     render(<ConfirmDeleteModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} message={MSG} />);
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveClass('v2-modal', 'is-dialog');
-    expect(within(dialog).getByText('Confirmar eliminação')).toBeInTheDocument();
+    expect(within(dialog).getByText('Eliminar este registo?')).toBeInTheDocument();
     expect(within(dialog).getByText(MSG)).toBeInTheDocument();
     // Sem a faixa em gradiente: o cabeçalho é o painel.
-    const header = within(dialog).getByText('Confirmar eliminação').closest('[style]').parentElement.closest('[style]');
+    const header = within(dialog).getByText('Eliminar este registo?').closest('[style]').parentElement.closest('[style]');
     expect(header.getAttribute('style')).not.toMatch(/gradient/);
     // Lote 2 (2026-12-07): o botão destrutivo do v2 (o vermelho do tema com a tinta própria).
     expect(within(dialog).getByRole('button', { name: 'Eliminar' })).toHaveClass('v2-fol-btn', 'is-danger');

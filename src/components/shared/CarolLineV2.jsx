@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { semTravessao } from '../../utils/noDash';
 import CoachText from './CoachText';
 
 /* A linha da Carol nos cartões dos registos do Design v2 (uniformização, 2026-11-25): a mesma em
@@ -17,12 +18,11 @@ export const CAROL_LINE_CHARS = 90;
    O esforço percebido…». Na linha, os rótulos (e os títulos ##) saem; os blocos separam-se por espaço. */
 const LABEL_LINE = /^\s*(?:#{1,6}\s+.*|\*\*[^*\n]+\*\*:?)\s*$/;
 export function flattenCarolText(text) {
-  return String(text || '')
+  return semTravessao(String(text || '')
     .split('\n')
     .filter((line) => !LABEL_LINE.test(line))
     .join(' ')
-    .replace(/\*\*/g, '')
-    .replace(/\s+—\s+/g, ': ')
+    .replace(/\*\*/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
 }

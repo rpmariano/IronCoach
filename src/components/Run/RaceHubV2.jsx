@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Info, TrendingUp } from 'lucide-react';
 import '../../styles/v2-components.css';
+import { semTravessao } from '../../utils/noDash';
 import { formatDuration, formatPace } from '../../utils/run';
 import { FUEL_LABEL, renderRacePlanFile, downloadFile, shareOrDownload, canShareFiles } from '../../utils/racePlanImage';
 import { normalizeStartTime } from '../../utils/startTime';
@@ -16,8 +17,6 @@ import { pacingRouteInput } from '../../utils/coursePacing';
    o site) fica recolhido por baixo, nas mesmas secções do hub de sempre. */
 
 const nf1 = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 1 });
-// Sem travessões no texto (direção C): as frases partilhadas com o hub de sempre trazem-nos.
-const semTravessao = (t) => (typeof t === 'string' ? t.replace(/\s+—\s+/g, ': ') : t);
 const kmN = (v) => nf1.format(Math.round(Number(v) * 10) / 10);
 
 function Say({ text, testId }) {
@@ -119,7 +118,7 @@ function PlanTools({ plan, race, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) 
         <p className="v2-sub" data-testid="race-pacing-start-time">Partida às {startTime}</p>
       ) : (
         <div className="v2-plan-row">
-          <p className="v2-sub" data-testid="race-pacing-start-time-missing">Sem hora de partida: marca-a para a Carol planear a véspera.</p>
+          <p className="v2-sub" data-testid="race-pacing-start-time-missing">Sem hora de partida: marca-a para eu planear a véspera.</p>
           {onGoToEdit && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={onGoToEdit}>Marcar a hora</button>}
         </div>
       )}

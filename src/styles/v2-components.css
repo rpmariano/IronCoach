@@ -388,7 +388,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
   text-align: left; text-decoration: none; gap: 6px;
 }
 @layer components {
-  .v2-act { min-height: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; }
+  .v2-act { min-height: 44px; min-width: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; }
 }
 /* Dentro da fala da Carol, o .v2-say button { all: unset } (fora de camadas) apagaria a caixa da
    camada: aqui a caixa repete-se fora dela. */

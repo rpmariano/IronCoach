@@ -93,7 +93,7 @@ export default function RaceAgendaCardV2({
       )}
 
       <div className="v2-card-race-actions v2-rec-actions">
-        <button type="button" className="v2-act is-acc" aria-expanded={tudo} aria-controls={detalhesId} onClick={() => setTudo((t) => !t)} data-testid="race-agenda-v2-more">
+        <button type="button" className="v2-act is-acc" aria-expanded={tudo} aria-controls={tudo ? detalhesId : undefined} onClick={() => setTudo((t) => !t)} data-testid="race-agenda-v2-more">
           {tudo ? 'Ver menos' : 'Ver tudo'}
         </button>
         {/* 4.ª crítica: «Abrir a prova» por extenso (era «Prova»), âmbar, com 44 px de largura no mínimo. */}

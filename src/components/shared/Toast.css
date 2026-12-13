@@ -22,6 +22,13 @@
   overscroll-behavior: contain;
 }
 
+/* Com «Anular» (10.ª crítica): em baixo, por cima da navegação e do «+». Em cima tapava o título do
+   ecrã, que é quem recebe o foco quando o registo desaparece. */
+.toast-container.has-action {
+  top: auto;
+  bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 36px);
+}
+
 /* A pilha em si — o contentor já centra, isto só alinha os avisos entre si. */
 .toast-live {
   display: flex;

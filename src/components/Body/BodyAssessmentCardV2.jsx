@@ -85,7 +85,7 @@ export default function BodyAssessmentCardV2({
           type="button"
           className="v2-act is-acc"
           aria-expanded={detailsOpen}
-          aria-controls={detailsId}
+          aria-controls={detailsOpen ? detailsId : undefined}
           data-testid="v2-card-body-details-toggle"
           onClick={() => setDetailsOpen((o) => !o)}
         >

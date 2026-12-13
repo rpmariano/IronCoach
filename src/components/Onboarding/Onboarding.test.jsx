@@ -220,7 +220,7 @@ describe('Onboarding — os passos guiados', () => {
     expect(screen.getByLabelText(/Nascimento/).tagName).toBe('INPUT');
     expect(screen.getByLabelText(/Altura/).tagName).toBe('INPUT');
     expect(screen.getByLabelText(/Peso atual/).tagName).toBe('INPUT');
-    expect(screen.getByLabelText(/Sexo/).tagName).toBe('SELECT');
+    expect(screen.getByLabelText(/Género/).tagName).toBe('SELECT');
     expect(screen.getByLabelText(/Onde treinas/).tagName).toBe('INPUT');
     expect(screen.getByLabelText(/FC repouso/).tagName).toBe('INPUT');
   });
@@ -297,7 +297,7 @@ describe('Onboarding — o que fica gravado', () => {
     fireEvent.change(screen.getByLabelText(/Nascimento/), { target: { value: '1988-04-14' } });
     fireEvent.change(screen.getByLabelText(/Altura/), { target: { value: '178' } });
     fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '72.4' } });
-    fireEvent.change(screen.getByLabelText(/Sexo/), { target: { value: 'M' } });
+    fireEvent.change(screen.getByLabelText(/Género/), { target: { value: 'M' } });
     fireEvent.change(screen.getByLabelText(/Onde treinas/), { target: { value: 'Lisboa' } });
     fireEvent.change(screen.getByLabelText(/FC repouso/), { target: { value: '54' } });
 
@@ -601,7 +601,7 @@ describe('Onboarding — reentrada pelo Perfil', () => {
     expect(screen.getByLabelText(/Nascimento/)).toHaveValue('1988-04-14');
     expect(screen.getByLabelText(/Altura/)).toHaveValue(178);
     expect(screen.getByLabelText(/Peso atual/)).toHaveValue(72.4);
-    expect(screen.getByLabelText(/Sexo/)).toHaveValue('M');
+    expect(screen.getByLabelText(/Género/)).toHaveValue('M');
 
     clicar('Continuar');
     expect(screen.getByRole('button', { name: /Correr mais rápido/ })).toHaveAttribute('aria-pressed', 'true');

@@ -21,7 +21,7 @@ import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appe
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
-import { gymValueProblem, gymIsEmpty, durationUnreadText } from '../../utils/plausibleValues';
+import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -661,7 +661,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // A duração: o valor lido vai por baixo do campo; o que não se lê diz-se ao sair dele, ou ao guardar.
   const [durationLeft, setDurationLeft] = useState(false);
   const durationRead = parseDurationInput(durationStr);
-  const durationError = durationLeft && durationStr.trim() && durationRead === null ? durationUnreadText(durationStr) : null;
+  // O mesmo cálculo do «Guardar»: também as mais de 24 h se dizem no campo (10.ª crítica).
+  const durationError = durationLeft ? (gymValueProblem({ durationStr }, savedValues())?.message || null) : null;
   const blockImpossibleValue = () => {
     setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
@@ -1119,7 +1120,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         <ChipPicker
           id="gr-grupos-musculares"
           label={kind === 'aula' ? 'Grupos musculares (opcional), podes escolher vários' : 'Grupos musculares, podes escolher vários'}
-          hint={categories.length === 0 ? 'Se não escolheres, a Carol tira-os das observações.' : null}
+          hint={categories.length === 0 ? 'Se não escolheres, tiro-os das observações.' : null}
           options={MUSCLE_GROUPS}
           selected={categories}
           onToggle={(c) => { handleToggleCategory(c); setIsFormDirty(true); }}
@@ -1143,7 +1144,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
           <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
             <div className="min-w-0">
-              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 45 min ou 1h30)</label>
+              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração</label>
               <FieldInput id="gr-duracao-ex-43m"
                 type="text"
                 inputMode="text"
@@ -1151,13 +1152,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 value={durationStr}
                 onChange={e => { setDurationStr(e.target.value); setDurationLeft(false); setIsFormDirty(true); }}
                 onBlur={() => setDurationLeft(true)}
-                placeholder="Ex: 45m"
                 aria-invalid={durationError ? true : undefined}
-                aria-describedby={durationError ? 'gr-duracao-erro' : durationRead ? 'gr-duracao-lida' : undefined}
+                aria-describedby={durationError ? 'gr-duracao-erro' : 'gr-duracao-lida'}
               />
               {durationError
                 ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
-                : durationRead && <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{describeDuration(durationRead)}</p>}
+                : <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{durationRead ? describeDuration(durationRead) : 'Por exemplo, 45 min ou 1h30.'}</p>}
             </div>
             <div className="min-w-0">
               <label htmlFor="gr-calorias-kcal" className="v2-rgym-lbl is-sub">Calorias (kcal)</label>

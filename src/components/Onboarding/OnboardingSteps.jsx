@@ -258,11 +258,11 @@ export function StepQuemEs({ draft, set, errors = {} }) {
             value={draft.weight_kg}
             onChange={(e) => set('weight_kg', e.target.value)}
           />
-          {/* Sexo não está no mock do passo 2, mas as calorias que a nota da Carol aqui em cima
+          {/* O género não está no mock do passo 2, mas as calorias que a nota da Carol aqui em cima
               promete (BMR/TDEE) não se calculam sem ele, e é o único campo do Perfil · Pessoal
               que faltaria a quem só passa pelo arranque. Fica no mesmo formato dos outros. */}
           <Field
-            label="Sexo"
+            label="Género"
             as="select"
             value={draft.gender}
             onChange={(e) => set('gender', e.target.value)}

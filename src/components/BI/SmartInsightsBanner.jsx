@@ -174,6 +174,8 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     return (
       <div className="v2-geral-insights" data-testid="banner-insights-v2">
         {topInsights.map((insight) => <InsightV2 key={insight.id} insight={insight} actions={actions} />)}
+        {/* O que cada resposta faz, à vista (10.ª crítica). */}
+        <p className="v2-geral-insights-help" data-testid="banner-insights-help">«Percebi» tira o aviso de vez. «Agora não» guarda-o até amanhã.</p>
       </div>
     );
   }

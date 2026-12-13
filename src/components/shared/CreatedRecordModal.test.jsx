@@ -195,7 +195,7 @@ describe('CreatedRecordModal', () => {
       // role="dialog" e o mesmo id="modal-title" (PremiumModal), por isso
       // desambigua pelo conteúdo em vez do accessible name computado.
       const dialog = await waitFor(() => {
-        const found = screen.getAllByRole('dialog').find((d) => within(d).queryByText(/Confirmar eliminação/i));
+        const found = screen.getAllByRole('dialog').find((d) => within(d).queryByText(/^Eliminar (avaliação|treino)\?$/i));
         expect(found).toBeTruthy();
         return found;
       });
@@ -203,7 +203,7 @@ describe('CreatedRecordModal', () => {
 
       fireEvent.click(within(dialog).getByRole('button', { name: /Cancelar/i }));
 
-      await waitFor(() => expect(screen.queryByText(/Confirmar eliminação/i)).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText(/^Eliminar (avaliação|treino)\?$/i)).not.toBeInTheDocument());
       expect(supabase.from).not.toHaveBeenCalledWith('body_assessments');
     });
 
@@ -217,7 +217,7 @@ describe('CreatedRecordModal', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /^Eliminar$/i }));
       const dialog = await waitFor(() => {
-        const found = screen.getAllByRole('dialog').find((d) => within(d).queryByText(/Confirmar eliminação/i));
+        const found = screen.getAllByRole('dialog').find((d) => within(d).queryByText(/^Eliminar (avaliação|treino)\?$/i));
         expect(found).toBeTruthy();
         return found;
       });
