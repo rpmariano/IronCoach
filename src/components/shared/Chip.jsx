@@ -32,15 +32,16 @@ export function Chip({
   // Estilo por defeito para estado não ativo
   const inactiveClass = 'bg-[var(--surface-chip)] border-[var(--v2-rule)] text-[var(--v2-ink2)] hover:bg-[var(--surface-glass-hover)] hover:text-[var(--v2-ink)]';
 
-  // Ativo: a tinta da cor (fundo e borda --tint-*-bg/-bd) e o texto na própria cor.
+  // Ativo: a tinta da cor (fundo e borda --tint-*-bg/-bd) e o texto na tinta do tema. Na própria cor,
+  // sobre a tinta dela, ficava entre 3,9 e 4,2:1 (8.ª crítica; o mínimo é 4,5 nos três temas).
   const activeVariants = {
     // 'accent' é o nome histórico da variante por omissão; a cor é a da Carol.
-    accent: 'bg-[var(--tint-coach-bg)] text-[var(--coach)] border-[var(--tint-coach-bd)]',
-    gym: 'bg-[var(--tint-gym-bg)] text-[var(--gym)] border-[var(--tint-gym-bd)]',
-    run: 'bg-[var(--tint-run-bg)] text-[var(--v2-run)] border-[var(--tint-run-bd)]',
-    nutrition: 'bg-[var(--tint-nutrition-bg)] text-[var(--nutrition)] border-[var(--tint-nutrition-bd)]',
-    body: 'bg-[var(--tint-body-bg)] text-[var(--body)] border-[var(--tint-body-bd)]',
-    coach: 'bg-[var(--tint-coach-bg)] text-[var(--coach)] border-[var(--tint-coach-bd)]',
+    accent: 'bg-[var(--tint-coach-bg)] text-[var(--v2-ink)] border-[var(--tint-coach-bd)]',
+    gym: 'bg-[var(--tint-gym-bg)] text-[var(--v2-ink)] border-[var(--tint-gym-bd)]',
+    run: 'bg-[var(--tint-run-bg)] text-[var(--v2-ink)] border-[var(--tint-run-bd)]',
+    nutrition: 'bg-[var(--tint-nutrition-bg)] text-[var(--v2-ink)] border-[var(--tint-nutrition-bd)]',
+    body: 'bg-[var(--tint-body-bg)] text-[var(--v2-ink)] border-[var(--tint-body-bd)]',
+    coach: 'bg-[var(--tint-coach-bg)] text-[var(--v2-ink)] border-[var(--tint-coach-bd)]',
     light: 'bg-[var(--surface-strong)] text-[var(--v2-ink)] border-transparent'
   };
 
