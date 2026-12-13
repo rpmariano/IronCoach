@@ -164,6 +164,13 @@ export function partialDayText(status, iso, today) {
 /** Já partiu e falta registar: a ação é «Registar a prova», não o plano de ritmos. */
 export const raceStarted = (moment) => moment === 'aCorrer' || moment === 'porRegistar';
 
+/** Há o que registar: nunca antes da partida. Sem hora marcada não se sabe quando parte, e no próprio
+ *  dia pode registar-se (a regra do hub, 9.ª crítica; 10.ª: também no cartão das Provas). */
+export function raceRegisterable(race, { runs = [], agora = new Date(), today = null } = {}) {
+  const m = raceMoment(race, { runs, agora, today });
+  return raceStarted(m) || (m === 'antes' && !race.start_time);
+}
+
 /** A prova de hoje já acabou (por registar ou registada)? (4.ª crítica, P2: a semana da prova.) */
 export function raceDoneToday(race, runs, agora = new Date()) {
   if (!race) return false;

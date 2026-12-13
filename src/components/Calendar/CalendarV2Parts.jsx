@@ -55,6 +55,8 @@ export function CalendarMonthV2({
           const porRegistar = dayStr < todayStr ? faltam.filter(passa) : [];
           const noPlano = dayStr >= todayStr ? faltam.filter(passa) : [];
           const marks = [
+            // O que aí vem no plano: oco e ténue, para não se ler como feito nem em falta (10.ª crítica, P2).
+            ...noPlano.map((k) => ({ key: k, planned: true, color: TYPE_COLOR[k] })),
             ...porRegistar.map((k) => ({ key: k, hollow: true, color: TYPE_COLOR[k], label: `${NOME[k]} do plano, por registar` })),
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
             (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
@@ -81,7 +83,7 @@ export function CalendarMonthV2({
             // Com duas provas, o estado de cada uma (aviso do hook de 8b78ed08): «São Silvestre, registada;
             // Milha Noturna, por registar». Com uma, só o «por registar», como antes.
             isRace ? `prova: ${provas.map((p) => `${p.race.name || 'prova'}${p.porRegistar ? ', por registar' : provas.length > 1 && p.state === 'provaRegistada' ? ', registada' : ''}`).join('; ')}` : null,
-            ...marks.map((m) => m.label),
+            ...marks.map((m) => m.label).filter(Boolean),
             noPlano.length ? `no plano: ${noPlano.map((k) => NOME[k]).join(' e ')}` : null,
           ].filter(Boolean).join(', ');
           return (
@@ -100,8 +102,8 @@ export function CalendarMonthV2({
                 {isRace && (raceHollow
                   ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: TYPE_COLOR.prova }} />
                   : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: TYPE_COLOR.prova }} />)}
-                {marks.map((m) => (m.hollow
-                  ? <i key={`${m.key}-oco`} className={`v2-cal-mark is-${m.key} is-hollow`} data-mark={m.key} data-state="por-registar" style={{ borderColor: m.color }} />
+                {marks.map((m) => (m.hollow || m.planned
+                  ? <i key={`${m.key}-${m.planned ? 'plano' : 'oco'}`} className={`v2-cal-mark is-${m.key} is-hollow${m.planned ? ' is-planned' : ''}`} data-mark={m.key} data-state={m.planned ? 'planeado' : 'por-registar'} style={{ borderColor: m.color }} />
                   : <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
                 ))}
               </span>
@@ -120,6 +122,13 @@ export function CalendarMonthV2({
           </button>
         ))}
       </div>
+      {planByDay && filter.type !== 'nutricao' && filter.type !== 'corpo' && (
+        <p className="v2-cal-legend" data-testid="calendar-legend">
+          <span><i className="v2-cal-mark" aria-hidden="true" />feito</span>
+          <span><i className="v2-cal-mark is-hollow" aria-hidden="true" />por registar</span>
+          <span><i className="v2-cal-mark is-hollow is-planned" aria-hidden="true" />no plano</span>
+        </p>
+      )}
       {filter.type === 'prova' && (
         <div role="group" aria-label="Estado das provas" className="v2-cal-filter v2-cal-filter-2">
           {RACE_STATUS_FILTERS.map((s) => (

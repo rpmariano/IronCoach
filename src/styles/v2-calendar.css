@@ -21,6 +21,12 @@
 /* A prova por registar (7.ª crítica, P1): o losango oco, como na faixa do Início. */
 .v2-cal-mark.is-hollow { box-sizing: border-box; width: 7px; height: 7px; border: 1.5px solid; background: transparent; }
 .v2-cal-mark.is-prova.is-hollow { width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
+.v2-cal-mark.is-hollow.is-planned { border-width: 1px; opacity: .75; }
+.v2-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 4px 0; font: 500 12.5px/1.4 var(--v2-font); color: var(--v2-ink2); }
+.v2-cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.v2-cal-legend .v2-cal-mark { background: var(--v2-ink2); }
+.v2-cal-legend .v2-cal-mark.is-hollow { background: transparent; border-color: var(--v2-ink2); }
+.v2-cal-empty .v2-btn { margin-top: 10px; display: block; }
 .v2-cal-day.is-today .v2-cal-n { color: var(--v2-acc); }
 .v2-cal-day.is-today { border-color: var(--v2-acc); }
 .v2-cal-day.is-race .v2-cal-n { color: var(--race); }

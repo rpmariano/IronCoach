@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import RegisterButton from '../shared/RegisterButton';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
@@ -493,13 +494,19 @@ export default function Calendar() {
               <li key={item.id} data-testid="calendar-plan-item">
                 <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--v2-week-gym)' : isRacePlanItem(item) ? 'var(--v2-week-race)' : item.kind === 'corrida' ? 'var(--v2-week-run)' : 'var(--text-3)' }} aria-hidden="true" />
                 <span className="v2-cal-plan-t"><b>{planItemTitle(item)}</b><small>{`No plano${estado ? `, ${estado.toLowerCase()}` : ''}`}</small></span>
-                {registar && <button type="button" className="v2-act is-acc" onClick={() => useAppStore.getState().registerPlanItem(item)} aria-label={`Registar: ${planItemTitle(item)}`}>Registar</button>}
+                {registar && <RegisterButton onClick={() => useAppStore.getState().registerPlanItem(item)} what={planItemTitle(item)} />}
               </li>
             ))}
           </ul>
         )}
         {(isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && v2 && (
-          <p className="v2-cal-empty" data-testid="calendar-v2-empty">{emptyDayMessage(filter)}</p>
+          <div className="v2-cal-empty" data-testid="calendar-v2-empty">
+            <p>{emptyDayMessage(filter)}</p>
+            {/* Um dia vazio que já chegou: a folha do «+», com este dia posto (10.ª crítica, P2). */}
+            {!isRaceList && selectedDayStr <= hojeISO && (
+              <RegisterButton data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
+            )}
+          </div>
         )}
         {(isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && !v2 && (
           <div className="rounded-2xl p-6 bg-[var(--surface-dim)] border border-white/15 border-dashed flex flex-col items-center justify-center text-[var(--text-3)]">

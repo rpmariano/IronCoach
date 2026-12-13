@@ -550,7 +550,7 @@ describe('OverviewDashboard — sem registos: "O que falta para começar" (O7)',
     expect(screen.getByTestId('overview-empty')).toBeInTheDocument();
     expect(screen.getByText('O que falta para começar')).toBeInTheDocument();
     expect(screen.getByText('Perfil preenchido')).toBeInTheDocument();
-    expect(screen.getByText('Marcar uma prova')).toBeInTheDocument();
+    expect(screen.getByText('Marcar prova')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Registar 3 corridas/ })).toHaveTextContent('0 de 3');
     expect(screen.getByRole('button', { name: /Registar 1 semana de refeições/ })).toHaveTextContent('0 de 7');
   });

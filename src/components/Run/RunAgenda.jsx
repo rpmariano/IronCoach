@@ -1220,7 +1220,7 @@ export default function RunAgenda({ onClose }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
-                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">{v2 ? 'Nova prova' : 'Nova Prova'}</h1>
+                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">Marcar prova</h1>
               </div>
               <button
                 onClick={attemptCloseForm}

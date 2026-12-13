@@ -237,7 +237,7 @@ export default function RaceHubV2({
       <div className="v2-enter" data-testid="race-hub-v2-main">
         {/* Na moldura do ecrã (lote 6) o nome já é o título dela: aqui fica só a data e o resto. */}
         <header data-testid="race-hub-header" style={{ padding: framed ? '0 0 10px' : '2px 4px 10px' }}>
-          {!framed && <h1 className="v2-title">{race?.name || 'Nova Prova'}</h1>}
+          {!framed && <h1 className="v2-title">{race?.name || 'Prova'}</h1>}
           <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>, {meta}</p>
         </header>
 

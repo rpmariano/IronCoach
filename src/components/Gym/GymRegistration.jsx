@@ -93,7 +93,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, planItem?.id), [freeDraftKey, planItem?.id]);
 
   // Comum aos dois caminhos
-  const [date, setDate] = useState(planItem?.planned_date || todayISO());
+  const [date, setDate] = useState(planItem?.planned_date || dateIso || todayISO());
   /* Hora de início ('HH:MM', hora local) — opcional e sem valor por omissão:
      inventar "agora" enchia a coluna de horas que ninguém confirmou. É ela
      que deixa a Carol ver um treino tarde a cortar o sono
@@ -310,7 +310,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date) setDate(persisted.date);
+    // O dia escolhido no Calendário ganha ao do rascunho.
+    if (persisted.date && !dateIso) setDate(persisted.date);
     if (persisted.startTime !== undefined) setStartTime(persisted.startTime);
     if (persisted.kind) setKind(persisted.kind);
     if (persisted.categories) setCategories(persisted.categories);

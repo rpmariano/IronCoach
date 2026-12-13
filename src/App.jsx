@@ -571,6 +571,7 @@ export default function App() {
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const openCreationMode = useAppStore((s) => s.openCreationMode);
+  const registerDay = useAppStore((s) => s.registerDay);
   const setOpenCreationMode = useAppStore((s) => s.setOpenCreationMode);
   const editingRaceId = useAppStore((s) => s.editingRaceId);
   const raceFormKey = useAppStore((s) => s.raceFormKey);
@@ -1497,8 +1498,8 @@ export default function App() {
             }} />
           )}
           {/* O { navigating } do useRegistrationExit segue: a sair para outro separador, não se repõe o hub. */}
-          {openCreationMode === 'meal' && <MealRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
-          {openCreationMode === 'assessment' && <BodyRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
+          {openCreationMode === 'meal' && <MealRegistration dateIso={registerDay} onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
+          {openCreationMode === 'assessment' && <BodyRegistration dateIso={registerDay} onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
           {/* `editingRunId` só vem do hub da prova, a reabrir um registo já
               gravado para lhe juntar as memórias (specs/prova-concluida.md
               §4); a criar, é null e isto é o "Nova corrida" de sempre. */}
@@ -1506,10 +1507,11 @@ export default function App() {
             <RunRegistration
               key={editingRunId || 'nova-corrida'}
               runIdToEdit={editingRunId}
+              dateIso={registerDay}
               onClose={(opts) => useAppStore.getState().closeRunRegistration(opts)}
             />
           )}
-          {openCreationMode === 'workout' && <GymRegistration onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
+          {openCreationMode === 'workout' && <GymRegistration dateIso={registerDay} onClose={(opts) => (v2 ? useAppStore.getState().closeCreationV2(opts) : setOpenCreationMode(null))} />}
           {/* O plano dia a dia entra pelo mesmo `openCreationMode` que os
               registos — é o que já faz dele um ecrã de topo (isCreatingOrEditing,
               acima) e dá ao "voltar" do telemóvel a saída certa, sem um

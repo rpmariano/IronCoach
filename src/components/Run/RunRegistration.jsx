@@ -1123,7 +1123,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     }
     if (persisted.runKind) setRunKind(persisted.runKind);
     if (persisted.runTrainingType) setRunTrainingType(persisted.runTrainingType);
-    if (persisted.runDate) setRunDate(persisted.runDate);
+    if (persisted.runDate && !dateIso) setRunDate(persisted.runDate);
     if (persisted.runStartTime !== undefined) setRunStartTime(persisted.runStartTime);
     if (persisted.runName !== undefined) setRunName(persisted.runName);
     if (persisted.shoeId !== undefined) setShoeId(persisted.shoeId);

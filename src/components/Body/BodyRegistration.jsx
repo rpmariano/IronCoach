@@ -152,7 +152,7 @@ function BodySection({ title, optional = false, className = '', children }) {
      volta a ler (reviewed); com prints por ler, a Carol lê-os e o que ele
      escreveu ganha; sem prints, é o registo pelos valores (mode "manual").
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
-export default function BodyRegistration({ onClose, assessmentIdToEdit = null }) {
+export default function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
@@ -168,7 +168,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
 
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate] = useState(dateIso || todayISO());
   /* Hora da avaliação ('HH:MM', hora local; body_assessments.assessment_time)
      — a hora a que a pesagem foi feita, sem valor por omissão e obrigatória
      (2026-10-01): a Carol precisa dela para ler a pesagem. */
@@ -287,7 +287,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date) setDate(persisted.date);
+    if (persisted.date && !dateIso) setDate(persisted.date);
     if (persisted.assessmentTime !== undefined) setAssessmentTime(persisted.assessmentTime);
     if (persisted.notes !== undefined) setNotes(persisted.notes);
     if (persisted.metrics) setMetrics(persisted.metrics);

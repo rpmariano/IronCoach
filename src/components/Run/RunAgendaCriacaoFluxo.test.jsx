@@ -157,7 +157,7 @@ describe('RunAgenda — criar prova com o store real (bug #54)', () => {
     await waitFor(() => expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument());
     // Já não está em modo "criação" (sem rascunho "nova" nem placeholder do formulário de criação).
     expect(useAppStore.getState().editingRaceId).toBe('race-nova');
-    expect(screen.queryByText('Nova Prova')).toBeNull();
+    expect(screen.queryByText('Marcar prova')).toBeNull();
   });
 
   it('gravar e depois voltar/cancelar: sai sem avisos de alterações e a prova continua gravada uma só vez', async () => {

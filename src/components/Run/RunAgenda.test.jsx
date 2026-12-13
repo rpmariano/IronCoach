@@ -1152,7 +1152,7 @@ describe('RunAgenda — prova de uma jornada do Troféu', () => {
 /* O hub é um ecrã normal (pedido 2026-09-27): cabeçalho com "Voltar" e
    "Hub da prova", o conteúdo direto na página — sem o cartão "Editar Prova"
    nem o X de modal. A prova nova continua a ser um registo como os outros:
-   cartão, "Nova Prova", o X e a barra de gravar. */
+   cartão, "Marcar prova", o X e a barra de gravar. */
 describe('RunAgenda — o hub é um ecrã, não um modal', () => {
   beforeEach(() => {
     invokeEdgeFunctionWithTimeout.mockReset();
@@ -1207,11 +1207,11 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));
   });
 
-  it('prova nova: continua a ser um registo, com "Nova Prova", o X e a barra de gravar', () => {
+  it('prova nova: continua a ser um registo, com "Marcar prova", o X e a barra de gravar', () => {
     useAppStore.setState({ editingRaceId: null });
     renderAgenda();
     expect(screen.queryByTestId('race-hub-screen')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Nova Prova' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Marcar prova' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));

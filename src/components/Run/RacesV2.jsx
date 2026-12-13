@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import RegisterButton from '../shared/RegisterButton';
 import '../../styles/v2-components.css';
 import { ChevronRight } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
@@ -139,9 +140,7 @@ export default function RacesV2() {
                 onOpen={openRace}
                 meta={metaOf(race, null)}
                 action={(
-                  <button type="button" className="v2-btn is-race is-sm is-auto v2-rl-act" data-testid={`race-list-registar-${race.id}`} onClick={() => registar(race.id)} aria-label={`Registar ${race.name || 'a prova'}`}>
-                    Registar
-                  </button>
+                  <RegisterButton className="v2-rl-act" data-testid={`race-list-registar-${race.id}`} onClick={() => registar(race.id)} aria-label={`Registar a prova: ${race.name || 'prova'}`} />
                 )}
               />
             ))}

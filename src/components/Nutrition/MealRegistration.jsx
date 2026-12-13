@@ -118,7 +118,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   const restoredForKeyRef = useRef(null);
 
   // Comum aos dois caminhos
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(dateIso || format(new Date(), 'yyyy-MM-dd'));
   /* Hora da refeição ('HH:MM', hora local; meals.meal_time) — a hora a que
      se COMEU, não a de introdução na app (pedido 2026-09-13): numa refeição
      nova é SUGERIDA pelo tipo (almoço → 13:00, dayOrder.mealNominalTime) e
@@ -317,7 +317,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date) setDate(persisted.date);
+    if (persisted.date && !dateIso) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
     if (persisted.notes !== undefined) setNotes(persisted.notes);

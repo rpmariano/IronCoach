@@ -15,7 +15,7 @@ describe('GettingStartedCard', () => {
     render(<GettingStartedCard onAction={onAction} />);
     expect(screen.getByText(/montar o plano até à prova/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Perfil preenchido/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Marcar uma prova/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Marcar prova/ }));
     fireEvent.click(screen.getByRole('button', { name: /Registar 3 corridas/ }));
     fireEvent.click(screen.getByRole('button', { name: /1 semana de refeições/ }));
     expect(onAction.mock.calls.map((c) => c[0])).toEqual(['perfil', 'prova', 'corridas', 'refeicoes']);
@@ -24,7 +24,7 @@ describe('GettingStartedCard', () => {
   it('um passo feito deixa de ser botão', () => {
     useAppStore.setState({ raceEvents: [{ id: 'r1' }] });
     render(<GettingStartedCard onAction={() => {}} />);
-    expect(screen.queryByRole('button', { name: /Marcar uma prova/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Marcar prova/ })).not.toBeInTheDocument();
     expect(screen.getByText('1 de 4')).toBeInTheDocument();
   });
 

@@ -58,7 +58,7 @@ describe('Layout — o separador aceso', () => {
     expect(document.querySelector('[data-vert="dashboard"]')).toHaveAttribute('aria-current', 'page');
   });
 
-  it('v2: a Nova corrida não acende nenhum', () => {
+  it('v2: a Registar corrida não acende nenhum', () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ activeTab: 'home', openCreationMode: 'run', runRacePrefill: null });
     render(<Layout><div /></Layout>);

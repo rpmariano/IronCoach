@@ -943,7 +943,7 @@ export default function RaceHubView({
     <div className="rh-hub-header" data-testid="race-hub-header">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="rh-title">{race?.name || 'Nova Prova'}</h1>
+          <h1 className="rh-title">{race?.name || 'Prova'}</h1>
           <p className="rh-hub-meta" data-testid="race-hub-meta">
             <Calendar size={13} className="text-[var(--race)] inline-block align-[-2px] mr-1" aria-hidden="true" />
             <span data-testid="race-hub-date">{raceDateLine}</span>

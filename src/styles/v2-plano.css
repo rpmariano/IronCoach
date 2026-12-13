@@ -48,6 +48,7 @@
   display: flex; width: fit-content; align-items: center; gap: 6px; margin: -4px 0;
   font-size: 14px; font-weight: 600; color: var(--v2-ink2);
 }
+.v2-plano-reg { margin: 8px 0 4px; white-space: normal; }
 .v2-plano-act:hover { color: var(--v2-ink); }
 .v2-plano-act.is-carol { color: var(--coach); }
 .v2-plano-act.is-fix { color: var(--v2-acc); }

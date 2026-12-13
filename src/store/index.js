@@ -510,8 +510,8 @@ export const useAppStore = create((set, get) => ({
   /* runRegistrationReturn (Design v2) só vale para o registo que o openRaceRun abriu, e esse não
      passa por aqui: qualquer outra abertura ou fecho esquece-o. */
   setOpenCreationMode: (mode) => set((s) => {
-    if (mode === 'race') return { openCreationMode: mode, editingRunId: null, editingRaceId: null, raceFormKey: s.raceFormKey + 1, runRegistrationReturn: null };
-    return mode === 'run' ? { openCreationMode: mode, runRegistrationReturn: null } : { openCreationMode: mode, editingRunId: null, runRegistrationReturn: null };
+    if (mode === 'race') return { registerDay: null, openCreationMode: mode, editingRunId: null, editingRaceId: null, raceFormKey: s.raceFormKey + 1, runRegistrationReturn: null };
+    return mode === 'run' ? { registerDay: null, openCreationMode: mode, runRegistrationReturn: null } : { registerDay: null, openCreationMode: mode, editingRunId: null, runRegistrationReturn: null };
   }),
   // A confirmação de gravação à vista (RecordConfirmation): o registo já
   // está gravado, e o ecrã deixa de contar como aberto para a reposição.
@@ -560,6 +560,7 @@ export const useAppStore = create((set, get) => ({
     // A sair para outro separador (ou para a raiz do ativo), não se repõe o hub: fecha só.
     const ret = registrationReturn(get(), opts);
     set({
+      registerDay: null,
       openCreationMode: ret ? (ret.openCreationMode === 'run' ? null : ret.openCreationMode) : null,
       editingRaceId: ret ? ret.editingRaceId : get().editingRaceId,
       editingRunId: null,
@@ -570,7 +571,12 @@ export const useAppStore = create((set, get) => ({
      hub da prova montado por baixo (antes ficavam os dois: o editingRaceId não se limpava); o hub
      guarda-se como regresso (runRegistrationReturn, o mesmo do openRaceRun, agora para todos os modos)
      e fechar volta a ele. */
-  openRegistrationV2: (mode) => set((s) => ({
+  /* O dia de um registo aberto a partir de um dia vazio do Calendário (10.ª crítica, P2).
+     registerSheetDay: a folha do «+» a abrir com esse dia; registerDay: o dia do registo aberto. */
+  registerSheetDay: null,
+  registerDay: null,
+  openRegistrationV2: (mode, day = null) => set((s) => ({
+    registerDay: day,
     runRegistrationReturn: s.editingRaceId ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
     editingRunId: null,
     editingRaceId: null,
@@ -601,12 +607,14 @@ export const useAppStore = create((set, get) => ({
   /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
   closeCreationV2: (opts) => {
     const ret = registrationReturn(get(), opts);
+    set({ registerDay: null });
     set(ret
       ? { openCreationMode: ret.openCreationMode === 'run' ? null : ret.openCreationMode, editingRaceId: ret.editingRaceId, editingRunId: null, runRegistrationReturn: null }
       : { openCreationMode: null, editingRaceId: null, editingRunId: null, runRegistrationReturn: null });
   },
   /* Design v2: tocar no separador ativo volta à raiz dele (fecha o registo ou o hub por cima). */
   resetToTabRootV2: () => set({
+    registerDay: null,
     openCreationMode: null, editingRaceId: null, editingRunId: null, runRacePrefill: null, runRegistrationReturn: null,
   }),
   // Onboarding (ponto 8 do redesenho 2026-09). No primeiro acesso é App.jsx
