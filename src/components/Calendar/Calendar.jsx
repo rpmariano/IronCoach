@@ -72,7 +72,7 @@ function FilterChip({ label, color, tone, active, onClick, testId }) {
 }
 
 export default function Calendar() {
-  const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRuns, setRaceEvents, setMeals, setBodyAssessments, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
+  const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRaceEvents, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): a grelha e a lista na forma do v2; a lógica é esta.
   const v2 = useDesignV2();
@@ -245,57 +245,6 @@ export default function Calendar() {
     };
   }, [runs, raceEvents, gymSessions, meals, bodyAssessments, filter]);
 
-  /* Apagar a corrida que cumpriu um treino do plano, ou que concluiu uma
-     prova, solta-os na BD (trigger 20260928205037 e seguinte): o treino
-     passa para outro registo desse dia ou volta a pendente, e a prova volta
-     a agendada. O store relê os dois (reloadAfterRunDeleted). */
-  const reloadAfterRunDelete = () => {
-    Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
-  };
-
-  // Delete handlers
-  const handleDeleteRun = async (id) => {
-    const previous = [...runs];
-    setRuns(runs.filter(r => r.id !== id));
-    try {
-      const { error } = await supabase.from('runs').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Corrida eliminada');
-      reloadAfterRunDelete();
-    } catch (err) {
-      showToast('Erro ao eliminar corrida.', 'error');
-      setRuns(previous);
-    }
-  };
-
-  const handleDeleteMeal = async (id) => {
-    const previous = [...meals];
-    setMeals(meals.filter(m => m.id !== id));
-    try {
-      const { error } = await supabase.from('meals').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Refeição eliminada');
-    } catch (err) {
-      showToast('Erro ao eliminar refeição.', 'error');
-      setMeals(previous);
-    }
-  };
-
-  const handleDeleteBody = async (id) => {
-    const previous = [...bodyAssessments];
-    setBodyAssessments(bodyAssessments.filter(a => a.id !== id));
-    try {
-      const { error } = await supabase.from('body_assessments').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Avaliação eliminada');
-    } catch (err) {
-      showToast('Erro ao eliminar avaliação.', 'error');
-      setBodyAssessments(previous);
-    }
-  };
-
-  if (editingRunId) return <RunRegistration onClose={() => setEditingRunId(null)} runIdToEdit={editingRunId} />;
-  if (editingGymId) return <GymRegistration onClose={() => setEditingGymId(null)} sessionIdToEdit={editingGymId} />;
   // raceEvents toggle status and delete are handled inside RaceCard via optimistic updates, 
   // but to keep it simple, we can pass them down.
   const handleToggleRaceStatus = async (ev) => {
@@ -323,6 +272,10 @@ export default function Calendar() {
      corrida ficava órfã e o hub só a encontrava por coincidência de data. */
   const handleRegisterRace = (ev) => useAppStore.getState().openRaceRun(ev.id);
 
+  // As provas canceladas: uma prova do plano num desses dias não fica por registar (dayStatus).
+  // Antes dos returns de baixo: um hook depois deles rebentava ao abrir «Editar» (menos hooks).
+  const canceladas = useMemo(() => (raceEvents || []).filter((r) => r?.status === 'cancelada'), [raceEvents]);
+
   if (editingRunId) return <RunRegistration onClose={() => setEditingRunId(null)} runIdToEdit={editingRunId} />;
   if (editingGymId) return <GymRegistration onClose={() => setEditingGymId(null)} sessionIdToEdit={editingGymId} />;
   if (editingMealId) return <MealRegistration onClose={() => setEditingMealId(null)} mealIdToEdit={editingMealId} />;
@@ -338,8 +291,6 @@ export default function Calendar() {
   const selectedMeals = mealsByDay.get(selectedDayStr) || [];
   const selectedBody = bodyByDay.get(selectedDayStr) || [];
 
-  // As provas canceladas: uma prova do plano num desses dias não fica por registar (dayStatus).
-  const canceladas = useMemo(() => (raceEvents || []).filter((r) => r?.status === 'cancelada'), [raceEvents]);
   // O que o plano tinha neste dia e ficou por registar: a marca oca da grelha, dita por extenso.
   const porRegistarDoPlano = v2 && planByDay?.get(selectedDayStr) && !(raceEvents || []).some((r) => r?.status !== 'cancelada' && r?.date?.slice(0, 10) === selectedDayStr)
     && dayStatus(selectedDayStr, { today: hojeISO, items: planByDay.get(selectedDayStr), raceEvents: canceladas, runs, gym: gymSessions }).state === 'porRegistar'
@@ -584,8 +535,8 @@ export default function Calendar() {
         {!isRaceList && (
           <DayRecordList
             runs={selectedRuns} gym={selectedGym} meals={selectedMeals} body={selectedBody}
-            onEditRun={setEditingRunId} onDeleteRun={handleDeleteRun} onEditGym={setEditingGymId}
-            onEditMeal={setEditingMealId} onDeleteMeal={handleDeleteMeal} onEditBody={setEditingBodyId} onDeleteBody={handleDeleteBody}
+            onEditRun={setEditingRunId} onEditGym={setEditingGymId}
+            onEditMeal={setEditingMealId} onEditBody={setEditingBodyId}
           />
         )}
       </div>

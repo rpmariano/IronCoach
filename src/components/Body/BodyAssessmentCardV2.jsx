@@ -20,7 +20,6 @@ export default function BodyAssessmentCardV2({
   hideActions = false,
   dateLabel,
   coachCommentary,
-  isDeleting,
   showDeleteConfirm,
   onAskDelete,
   onCloseDelete,
@@ -102,10 +101,9 @@ export default function BodyAssessmentCardV2({
             type="button"
             className="v2-act is-danger"
             onClick={onAskDelete}
-            disabled={isDeleting}
             aria-label="Eliminar avaliação"
           >
-            {isDeleting ? 'A eliminar…' : 'Eliminar avaliação'}
+            Eliminar avaliação
           </button>
         )}
       </div>
@@ -136,8 +134,7 @@ export default function BodyAssessmentCardV2({
         isOpen={showDeleteConfirm}
         onClose={onCloseDelete}
         onConfirm={onConfirmDelete}
-        isDeleting={isDeleting}
-        message="Tens a certeza de que queres eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir."
       />
     </article>
   );

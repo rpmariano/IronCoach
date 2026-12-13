@@ -413,6 +413,18 @@ describe('Calendário — apagar uma corrida recarrega o plano e as provas', () 
     mocks.deleted.length = 0;
   });
 
+  it('«Editar» abre o registo sem rebentar (havia um hook depois de um return)', async () => {
+    useAppStore.setState({
+      runs: [{ id: 'run-1', date: iso(HOJE), name: 'Rodagem', kind: 'treino', training_type: 'continuo', distance_km: 5, duration_seconds: 1800 }],
+      gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [], pendingCalendarDate: null,
+    });
+    renderCalendario();
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalhes da corrida/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Editar$/ }));
+    await waitFor(() => expect(screen.queryByTestId('calendar-filter')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Fechar/ })).toBeInTheDocument();
+  });
+
   it('depois de apagar, pede o plano e as provas outra vez', async () => {
     const reloadAfterRunDeleted = vi.fn(() => Promise.resolve());
     const original = useAppStore.getState().reloadAfterRunDeleted;
@@ -427,6 +439,11 @@ describe('Calendário — apagar uma corrida recarrega o plano e as provas', () 
       fireEvent.click(await screen.findByRole('button', { name: /^Eliminar$/ }));
       const popup = await screen.findByRole('dialog');
       fireEvent.click(within(popup).getByRole('button', { name: /Eliminar/ }));
+      // Com «Anular» à vista, o servidor ainda não sabe; tocar no aviso acaba-o e elimina.
+      const aviso = await screen.findByText('Corrida eliminada.');
+      expect(useAppStore.getState().runs).toEqual([]);
+      expect(mocks.deleted).toEqual([]);
+      fireEvent.click(aviso);
       await waitFor(() => expect(mocks.deleted).toEqual(['run-1']));
       await waitFor(() => expect(reloadAfterRunDeleted).toHaveBeenCalledTimes(1));
     } finally {

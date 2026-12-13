@@ -14,6 +14,8 @@ import CreatedRecordModal from './CreatedRecordModal';
    refeição por foto (finishCreateAndGoToCalendar → newlyCreatedRecord →
    este modal), tendo de fechar e reabrir a aplicação. */
 
+const deleteRecordWithUndo = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/recordDeletion', () => ({ deleteRecordWithUndo }));
 vi.mock('../../store', () => {
   const useAppStore = vi.fn();
   // O «Dispensar» lê o store no clique (CarolInterventionActions, #111): o mesmo valor do hook.
@@ -205,13 +207,11 @@ describe('CreatedRecordModal', () => {
       expect(supabase.from).not.toHaveBeenCalledWith('body_assessments');
     });
 
-    it('confirmar a eliminação apaga o registo certo por tipo, recarrega os dados e fecha o modal', async () => {
+    it('confirmar a eliminação passa o registo certo por tipo ao «Anular» e fecha o modal', async () => {
       const clearNewlyCreatedRecord = vi.fn();
-      const loadInitialData = vi.fn(() => Promise.resolve());
       mockStore({
         newlyCreatedRecord: { type: 'gym', record: { id: 'g1', date: '2026-08-24' } },
         clearNewlyCreatedRecord,
-        loadInitialData,
       });
       render(<CreatedRecordModal />);
 
@@ -225,8 +225,8 @@ describe('CreatedRecordModal', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar treino' }));
 
       await waitFor(() => expect(clearNewlyCreatedRecord).toHaveBeenCalled());
-      expect(supabase.from).toHaveBeenCalledWith('workout_sessions');
-      expect(loadInitialData).toHaveBeenCalledWith('user-1');
+      expect(deleteRecordWithUndo).toHaveBeenCalledWith('gym', expect.objectContaining({ id: 'g1' }), expect.any(Function));
+      expect(supabase.from).not.toHaveBeenCalledWith('workout_sessions');
     });
   });
 

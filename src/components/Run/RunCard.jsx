@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -52,10 +53,10 @@ function formatDatePT(isoStr) {
    no --ok, duro no --warn, o máximo no --danger. */
 const EFFORT_COLORS = ['var(--v2-ink2)', 'var(--v2-ink2)', 'var(--v2-ink2)', 'var(--ok)', 'var(--ok)', 'var(--ok)', 'var(--warn)', 'var(--warn)', 'var(--warn)', 'var(--danger)'];
 
-export default function RunCard({ run, onEdit, onDelete, defaultExpanded = false, hideActions = false }) {
+export default function RunCard({ run, onEdit, defaultExpanded = false, hideActions = false }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
 
-  const { profile, loadInitialData, runs, setRuns, raceEvents } = useAppStore();
+  const { runs, setRuns, raceEvents } = useAppStore();
   /* Apagar a última corrida de uma prova concluída põe a prova de volta a
      agendada (trigger de 2026-09-28) — não nas jornadas do Troféu. O aviso
      só o diz quando é mesmo isso que vai acontecer. */
@@ -69,7 +70,6 @@ export default function RunCard({ run, onEdit, onDelete, defaultExpanded = false
   const { showToast } = useToast();
   const [photos, setPhotos] = useState([]);
   const [photosLoading, setPhotosLoading] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isReanalyzing, setIsReanalyzing] = useState(false);
 
@@ -92,26 +92,9 @@ export default function RunCard({ run, onEdit, onDelete, defaultExpanded = false
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     setShowDeleteConfirm(false);
-    setIsDeleting(true);
-    try {
-      if (onDelete) {
-        await onDelete(run.id);
-      } else {
-        const { error } = await supabase.from('runs').delete().eq('id', run.id).eq('user_id', (useAppStore.getState().session?.user?.id || profile?.id));
-        if (error) throw error;
-        if (profile?.id) {
-          await loadInitialData(profile.id);
-        }
-        showToast('Corrida eliminada');
-      }
-    } catch (err) {
-      console.error('Error deleting run:', err);
-      showToast('Erro ao eliminar corrida.', 'error');
-    } finally {
-      setIsDeleting(false);
-    }
+    deleteRecordWithUndo('run', run, showToast);
   };
 
   const handleReanalyze = async () => {
@@ -180,7 +163,6 @@ export default function RunCard({ run, onEdit, onDelete, defaultExpanded = false
       toggleExpand={toggleExpand}
       photos={photos}
       photosLoading={photosLoading}
-      isDeleting={isDeleting}
       isReanalyzing={isReanalyzing}
       handleReanalyze={handleReanalyze}
       handleDelete={handleDelete}

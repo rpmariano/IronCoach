@@ -1,7 +1,9 @@
 /* ── Toast notification system ────────────────────────────────── */
 .toast-container {
   position: fixed;
-  top: env(safe-area-inset-top, 16px);
+  /* Por baixo do cabeçalho da app (16 + 44 + 12 px): em cima tapava o Calendário, a calculadora e o
+     Perfil, e num registo o «Fechar» (9.ª crítica). */
+  top: calc(max(16px, env(safe-area-inset-top, 0px)) + 56px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -10,12 +12,12 @@
   align-items: center;
   gap: 8px;
   pointer-events: none;
-  padding-top: 16px;
+  padding-top: 8px;
   width: 100%;
   max-width: 380px;
   /* Sem temporizador, a pilha só encolhe por ação do atleta: o teto e o
      scroll impedem-na de cobrir o ecrã inteiro se ele a deixar crescer. */
-  max-height: calc(100dvh - 120px);
+  max-height: calc(100dvh - 176px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

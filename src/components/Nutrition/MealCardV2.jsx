@@ -19,7 +19,7 @@ import '../../styles/v2-card-meal.css';
 
 export default function MealCardV2({
   meal, onEdit, defaultExpanded = false, hideActions = false,
-  n, items, formattedDate, openQuestions, isDeleting, onConfirmDelete,
+  n, items, formattedDate, openQuestions, onConfirmDelete,
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [carolOpen, setCarolOpen] = useState(defaultExpanded);
@@ -127,9 +127,8 @@ export default function MealCardV2({
             type="button"
             className="v2-act is-danger"
             onClick={() => setShowDeleteConfirm(true)}
-            disabled={isDeleting}
           >
-            {isDeleting ? 'A eliminar…' : 'Eliminar refeição'}
+            Eliminar refeição
           </button>
         )}
       </div>
@@ -188,8 +187,7 @@ export default function MealCardV2({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleConfirm}
-        isDeleting={isDeleting}
-        message="Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir."
       />
     </article>
   );

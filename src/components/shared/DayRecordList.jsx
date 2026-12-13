@@ -17,15 +17,15 @@ import { orderDayRecords } from '../../utils/dayOrder';
    nada quando o registo não pede intervenção. */
 export default function DayRecordList({
   runs = [], gym = [], meals = [], body = [],
-  onEditRun, onDeleteRun, onEditGym, onEditMeal, onDeleteMeal, onEditBody, onDeleteBody,
+  onEditRun, onEditGym, onEditMeal, onEditBody,
   hideActions = false,
 }) {
   return orderDayRecords({ runs, gym, meals, body }).map(({ kind, item }) => {
     let card;
-    if (kind === 'run') card = <RunCard run={item} onEdit={onEditRun} onDelete={onDeleteRun} hideActions={hideActions} />;
+    if (kind === 'run') card = <RunCard run={item} onEdit={onEditRun} hideActions={hideActions} />;
     else if (kind === 'gym') card = <GymSessionCard session={item} onEdit={onEditGym} hideActions={hideActions} />;
-    else if (kind === 'meal') card = <MealCard meal={item} onEdit={onEditMeal} onDelete={onDeleteMeal} hideActions={hideActions} />;
-    else card = <BodyAssessmentCard assessment={item} onEdit={onEditBody} onDelete={onDeleteBody} hideActions={hideActions} />;
+    else if (kind === 'meal') card = <MealCard meal={item} onEdit={onEditMeal} hideActions={hideActions} />;
+    else card = <BodyAssessmentCard assessment={item} onEdit={onEditBody} hideActions={hideActions} />;
     if (!hideActions) return <React.Fragment key={`${kind}-${item.id}`}>{card}</React.Fragment>;
     return (
       <React.Fragment key={`${kind}-${item.id}`}>

@@ -21,7 +21,7 @@ export default function GymSessionCardV2({
   session, onEdit, hideActions = false, defaultExpanded = false,
   isAula, groupedSets, totalSets, volume, formattedDate, metricChips, coachCommentary,
   photos, photosLoading, loadPhotos,
-  isDeleting, showDeleteConfirm, setShowDeleteConfirm, handleDeleteSession,
+  showDeleteConfirm, setShowDeleteConfirm, handleDeleteSession,
 }) {
   const [detailsOpen, setDetailsOpen] = useState(defaultExpanded);
   const [carolOpen, setCarolOpen] = useState(defaultExpanded);
@@ -106,10 +106,9 @@ export default function GymSessionCardV2({
             type="button"
             className="v2-act is-danger"
             onClick={() => setShowDeleteConfirm(true)}
-            disabled={isDeleting}
             aria-label="Eliminar treino"
           >
-            {isDeleting ? 'A eliminar…' : 'Eliminar treino'}
+            Eliminar treino
           </button>
         )}
       </div>
@@ -174,8 +173,7 @@ export default function GymSessionCardV2({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteSession}
-        isDeleting={isDeleting}
-        message="Tens a certeza de que queres eliminar este treino? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir."
       />
     </div>
   );

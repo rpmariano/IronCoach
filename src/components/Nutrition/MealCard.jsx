@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { ChevronDown, ChevronUp, Sunrise, Coffee, Sun, Cookie, Moon, Utensils, Trash2, MessageSquare, Loader2, Flame, Beef, Wheat, Droplet, Award, PencilLine, HelpCircle } from 'lucide-react';
 import { mealNutrients, itemNutrients, mealTypeLabel } from '../../utils/nutrition';
 import { normalizeStartTime } from '../../utils/startTime';
 import { supabase } from '../../lib/supabase';
-import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import CoachText from '../shared/CoachText';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
@@ -53,8 +53,6 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
   const v2 = useDesignV2();
   const { showToast } = useToast();
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const { profile, loadInitialData } = useAppStore();
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const [photos, setPhotos] = useState([]);
   const [photosLoading, setPhotosLoading] = useState(false);
@@ -91,22 +89,9 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
     }
   };
 
-  const handleDeleteMeal = async () => {
+  const handleDeleteMeal = () => {
     setShowDeleteConfirm(false);
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase.from('meals').delete().eq('id', meal.id).eq('user_id', (useAppStore.getState().session?.user?.id || profile?.id));
-      if (error) throw error;
-      if (profile?.id) {
-        await loadInitialData(profile.id);
-      }
-      showToast('Refeição eliminada');
-    } catch (err) {
-      console.error('Error deleting meal:', err);
-      showToast('Erro ao eliminar refeição.', 'error');
-    } finally {
-      setIsDeleting(false);
-    }
+    deleteRecordWithUndo('meal', meal, showToast);
   };
 
   if (v2) {
@@ -120,7 +105,6 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         items={items}
         formattedDate={formattedDate}
         openQuestions={openQuestions}
-        isDeleting={isDeleting}
         onConfirmDelete={handleDeleteMeal}
       />
     );
@@ -298,10 +282,8 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
               <Button
                 variant="light-danger"
                 onClick={() => setShowDeleteConfirm(true)}
-                disabled={isDeleting}
-                isLoading={isDeleting}
                 className="flex-1 text-xs"
-                icon={!isDeleting && <Trash2 size={14} />}
+                icon={<Trash2 size={14} />}
               >
                 Eliminar refeição
               </Button>
@@ -314,8 +296,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteMeal}
-        isDeleting={isDeleting}
-        message="Tens a certeza de que queres eliminar esta refeição? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir."
       />
     </div>
   );

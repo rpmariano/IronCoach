@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { setDesignV2 } from '../../utils/designV2';
 
 const showToast = vi.fn();
@@ -8,6 +8,8 @@ const loadInitialData = vi.fn(() => Promise.resolve());
 const eqMock = vi.fn(() => { const p = Promise.resolve({ error: null }); p.eq = eqMock; return p; });
 const createSignedUrls = vi.fn(() => Promise.resolve({ data: [{ signedUrl: 'https://x/p1.jpg' }], error: null }));
 
+const deleteRecordWithUndo = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/recordDeletion', () => ({ deleteRecordWithUndo }));
 vi.mock('../../store', () => {
   const state = () => ({
     profile: { id: 'user-1' },
@@ -120,15 +122,11 @@ describe('GymSessionCard no Design v2', () => {
   it('Eliminar pede a mesma confirmação e apaga o treino', async () => {
     render(<GymSessionCard session={session} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar treino' }));
-    expect(screen.getByText('Tens a certeza de que queres eliminar este treino? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(screen.getByText('Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir.')).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar treino' }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Treino eliminado'));
-    expect(supabase.from).toHaveBeenCalledWith('workout_sessions');
-    expect(eqMock).toHaveBeenCalledWith('id', 'g1');
-    // Por defesa, além da RLS: o filtro do dono.
-    expect(eqMock).toHaveBeenCalledWith('user_id', expect.anything());
-    expect(loadInitialData).toHaveBeenCalledWith('user-1');
+    expect(deleteRecordWithUndo).toHaveBeenCalledWith('gym', session, showToast);
+    expect(supabase.from).not.toHaveBeenCalled();
   });
 
   it('hideActions esconde Editar e Eliminar; defaultExpanded abre a análise e os detalhes', async () => {
