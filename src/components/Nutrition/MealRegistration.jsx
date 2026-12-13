@@ -1428,7 +1428,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           <CarolInterventionActions
             record={(meals || []).find(m => m.id === mealIdToEdit)}
             type="meal"
-            onTalked={exit.close}
+            onTalked={() => exit.close({ navigating: true })}
             className="mb-2"
           />
         )}

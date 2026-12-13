@@ -1221,6 +1221,63 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   });
 });
 
+/* Revisão da 9.ª crítica: «Registar» num treino do plano abre ESSE treino, e guardar leva ao Calendário. */
+describe('GymRegistration — «Registar» a partir do plano', () => {
+  const hojeISO = todayISO();
+  const ITEM = { id: 'item-hoje', plan_id: 'p1', planned_date: hojeISO, kind: 'ginasio', status: 'pendente', categories: ['Peito'] };
+  const LIVRE = 'ironcoach:u:user-1:treino-rascunho:nova';
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.invoke.mockReset().mockResolvedValue({ data: { session: { id: 's-nova' }, sets: [] }, error: null });
+    mocks.updatePlanItem.mockReset().mockResolvedValue({ error: null });
+    mocks.updates.length = 0;
+    useAppStore.setState({
+      session: { user: { id: 'user-1' } }, profile: PROFILE, gymSessions: [], exerciseLocker: [],
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: hojeISO }],
+      coachPlanItems: [ITEM], planItemPrefill: ITEM, openCreationMode: 'workout', editingRaceId: null, navGuard: null,
+      activeTab: 'dashboard', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null },
+    });
+  });
+  afterEach(() => { localStorage.clear(); useAppStore.setState({ session: null, openCreationMode: null, runRegistrationReturn: null, planItemPrefill: null, coachPlanItems: [], coachPlans: [], activeTab: 'dashboard', newlyCreatedRecord: null, pendingCalendarDate: null }); });
+
+  it('com um rascunho livre de outro dia: grava a data e o item tocado, e o rascunho fica guardado', async () => {
+    const antigo = JSON.stringify({ name: 'Antigo', date: '2026-01-05', durationStr: '30', planChoice: null });
+    localStorage.setItem(LIVRE, antigo);
+    render(<GymRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+    expect(screen.queryByDisplayValue('Antigo')).toBeNull();
+    escreverDuracao('45');
+    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    gravarAssimSeHouver();
+    await waitFor(() => expect(mocks.updates).toHaveLength(1));
+    expect(mocks.invoke.mock.calls[0][1].body.date).toBe(hojeISO);
+    expect(mocks.updates[0]).toMatchObject({ id: 'item-hoje', payload: { completion_source: 'plano' } });
+    await dispensarConfirmacao();
+    // Guardar leva ao Calendário, com a confirmação; O plano não volta por cima.
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: null, pendingCalendarDate: hojeISO, newlyCreatedRecord: { type: 'gym' } });
+    expect(localStorage.getItem(LIVRE)).toBe(antigo);
+    expect(localStorage.getItem(`${LIVRE}:item-hoje`)).toBeNull();
+  });
+
+  it('o rascunho do mesmo treino retoma-se, na chave dele ou na livre', () => {
+    localStorage.setItem(`${LIVRE}:item-hoje`, JSON.stringify({ name: 'Meio feito', date: hojeISO, planChoice: { id: 'item-hoje', mode: 'plano' } }));
+    const { unmount } = render(<GymRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Meio feito')).toBeInTheDocument();
+    unmount();
+    localStorage.clear();
+    localStorage.setItem(LIVRE, JSON.stringify({ name: 'Escolhido', date: hojeISO, planChoice: { id: 'item-hoje', mode: 'plano' } }));
+    useAppStore.setState({ planItemPrefill: ITEM });
+    render(<GymRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Escolhido')).toBeInTheDocument();
+  });
+
+  it('fechar sem guardar volta a O plano', () => {
+    render(<GymRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+    fireEvent.click(screen.getByRole('button', { name: /^(Fechar|Voltar)/ }));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'plano', activeTab: 'dashboard' });
+  });
+});
+
 describe('GymRegistration — a escolha do plano e a data (revisão pré-deploy)', () => {
   const onClose = vi.fn();
   const hojeISO = todayISO();

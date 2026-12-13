@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi, onTestFinished } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 
 /* O registo de corrida é o maior ecrã da app (formulário único, modo prova,
    aviso das métricas em falta): sob carga — o pre-push corre a suite toda —
@@ -11,7 +11,7 @@ import { useAppStore } from '../../store';
 import RunRegistration from './RunRegistration';
 import { draftMediaStore } from '../../utils/draftMediaPersistence';
 import { fmtDayShort } from '../../utils/body';
-import { todayISO } from '../../lib/utils';
+import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
@@ -1099,6 +1099,68 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
     expect(itens[0].id).toBe('item-especifico');
     // Escolhido no Início: fica marcado como feito pelo plano (F3).
     expect(itens[0].payload.completion_source).toBe('plano');
+  });
+});
+
+/* Revisão da 9.ª crítica: «Registar» num treino do plano abre ESSE treino, e guardar leva ao Calendário. */
+describe('RunRegistration — «Registar» a partir do plano', () => {
+  const hojeISO = todayISO();
+  const ontemISO = addDaysISO(hojeISO, -1);
+  const item = (id, date) => ({ id, plan_id: 'p1', planned_date: date, kind: 'corrida', training_type: 'longo', status: 'pendente' });
+  const LIVRE = 'ironcoach:corrida-rascunho:nova';
+  const data = () => document.querySelector('input[type="date"]').value;
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.invoke.mockReset().mockResolvedValue({ data: { run: { id: 'run-nova' } }, error: null });
+    mocks.updates.length = 0; mocks.inserts.length = 0; mocks.insertResult = null;
+    useAppStore.setState({
+      session: null, profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null,
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: ontemISO, period_end: hojeISO }],
+      coachPlanItems: [item('i-hoje', hojeISO), item('i-ontem', ontemISO)], planItemPrefill: item('i-hoje', hojeISO),
+      openCreationMode: 'run', editingRaceId: null, navGuard: null, activeTab: 'dashboard',
+      runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null },
+    });
+  });
+  afterEach(() => { localStorage.clear(); useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null, planItemPrefill: null, coachPlanItems: [], activeTab: 'dashboard', newlyCreatedRecord: null, pendingCalendarDate: null }); });
+
+  it('o rascunho livre de outro dia não se aplica nem se apaga', async () => {
+    const antigo = JSON.stringify({ runName: 'Antiga', runDate: '2026-01-05', runDistance: '7' });
+    localStorage.setItem(LIVRE, antigo);
+    render(<RunRegistration onClose={() => {}} />);
+    expect(data()).toBe(hojeISO);
+    expect(screen.queryByDisplayValue('Antiga')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await waitFor(() => expect(mocks.updates.filter((u) => u.table === 'coach_plan_items')).toHaveLength(1));
+    expect(mocks.updates.find((u) => u.table === 'coach_plan_items').id).toBe('i-hoje');
+    await dispensarConfirmacao();
+    expect(localStorage.getItem(LIVRE)).toBe(antigo);
+  });
+
+  it('o rascunho do mesmo treino retoma-se; o de outro não', () => {
+    localStorage.setItem(`${LIVRE}:i-hoje`, JSON.stringify({ runName: 'Meio feita', runDate: hojeISO }));
+    const { unmount } = render(<RunRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Meio feita')).toBeInTheDocument();
+    unmount();
+    useAppStore.setState({ planItemPrefill: item('i-ontem', ontemISO) });
+    render(<RunRegistration onClose={() => {}} />);
+    expect(screen.queryByDisplayValue('Meio feita')).toBeNull();
+    expect(data()).toBe(ontemISO);
+  });
+
+  it('o rascunho livre que já tinha escolhido este treino em «Do plano» retoma-se', () => {
+    localStorage.setItem(LIVRE, JSON.stringify({ runName: 'Escolhida', runDate: hojeISO, planChoice: { id: 'i-hoje', mode: 'plano' } }));
+    render(<RunRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Escolhida')).toBeInTheDocument();
+  });
+
+  it('guardar leva ao Calendário, com a confirmação; O plano não volta por cima', async () => {
+    render(<RunRegistration onClose={(o) => useAppStore.getState().closeRunRegistration(o)} />);
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: null, pendingCalendarDate: hojeISO, newlyCreatedRecord: { type: 'run' } });
   });
 });
 

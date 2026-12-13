@@ -42,7 +42,7 @@ import Chip from '../shared/Chip';
 import DurationInput from '../shared/DurationInput';
 import AddButton from '../shared/AddButton';
 import Button from '../shared/Button';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
@@ -376,7 +376,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // corridas diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(runIdToEdit ? `ironcoach:corrida-rascunho:${runIdToEdit}` : 'ironcoach:corrida-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(runIdToEdit ? `ironcoach:corrida-rascunho:${runIdToEdit}` : 'ironcoach:corrida-rascunho:nova', draftUserId);
+  // O treino com que se abriu: escolher outro em «Do plano» não muda de rascunho.
+  const [openedPlanItemId] = useState(planItem?.id || null);
+  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, openedPlanItemId), [freeDraftKey, openedPlanItemId]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -766,7 +769,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     if (offerMore) offeredMoreRef.current = true;
     const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
     setConfirmation({ label, first, action, done: () => {
-      exit.close();
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord) {
@@ -4237,7 +4240,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             <CarolInterventionActions
               record={runs.find(r => r.id === runIdToEdit)}
               type="run"
-              onTalked={exit.close}
+              onTalked={() => exit.close({ navigating: true })}
               className="mb-2"
             />
           )}

@@ -194,6 +194,14 @@ const queryGoalHistory = (userId) => supabase
 const goalsDiffer = (a, b) => GOAL_KEYS.some((k) => (a?.[k] ?? null) !== (b?.[k] ?? null));
 let goalHistoryReloadSeq = 0;
 
+/* Para onde volta um registo ao fechar. A sair para outro separador, a nenhum. Guardado a partir d'O
+   plano, também não: segue para o Calendário, onde está a confirmação com a leitura da Carol, e O plano
+   por cima escondia-a (revisão da 9.ª crítica). O hub da prova fica: é lá que está o balanço dela. */
+const registrationReturn = (s, opts) => {
+  const ret = opts?.navigating ? null : s.runRegistrationReturn;
+  return opts?.saved && ret?.openCreationMode === 'plano' ? null : ret;
+};
+
 // O pedido do resumo diário em curso, se houver — ver loadDailySummary.
 // Fora do estado do store porque não é coisa que a UI leia; é só a trava.
 let dailySummaryInFlight = null;
@@ -550,7 +558,7 @@ export const useAppStore = create((set, get) => ({
      na v1 (sem regresso guardado) fica como sempre: o registo fecha e fica o separador de baixo. */
   closeRunRegistration: (opts) => {
     // A sair para outro separador (ou para a raiz do ativo), não se repõe o hub: fecha só.
-    const ret = opts?.navigating ? null : get().runRegistrationReturn;
+    const ret = registrationReturn(get(), opts);
     set({
       openCreationMode: ret ? (ret.openCreationMode === 'run' ? null : ret.openCreationMode) : null,
       editingRaceId: ret ? ret.editingRaceId : get().editingRaceId,
@@ -592,7 +600,7 @@ export const useAppStore = create((set, get) => ({
   },
   /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
   closeCreationV2: (opts) => {
-    const ret = opts?.navigating ? null : get().runRegistrationReturn;
+    const ret = registrationReturn(get(), opts);
     set(ret
       ? { openCreationMode: ret.openCreationMode === 'run' ? null : ret.openCreationMode, editingRaceId: ret.editingRaceId, editingRunId: null, runRegistrationReturn: null }
       : { openCreationMode: null, editingRaceId: null, editingRunId: null, runRegistrationReturn: null });

@@ -104,6 +104,17 @@ export function restorePersistedFormDraft(key) {
   }
 }
 
+/** A chave do rascunho de um treino novo. Aberto por «Registar» num treino do plano, tem a sua própria
+ *  (`:nova:<item>`): o rascunho do registo livre, de outro dia, não se aplica nem se apaga. Se esse já
+ *  era deste treino (escolhido em «Do plano»), continua-se nele. Calcula-se uma vez, ao abrir. */
+export function planItemDraftKey(freeKey, itemId) {
+  if (!itemId) return freeKey;
+  const own = `${freeKey}:${itemId}`;
+  if (restorePersistedFormDraft(own)) return own;
+  const choice = restorePersistedFormDraft(freeKey)?.planChoice;
+  return choice?.mode === 'plano' && choice.id === itemId ? freeKey : own;
+}
+
 /** Cancela todos os writes de debounce pendentes (logout, troca de conta — draftScope.js): um
  *  rascunho do atleta que saiu não pode voltar a escrever-se depois de limpo. */
 export function cancelAllPendingFormDrafts() {

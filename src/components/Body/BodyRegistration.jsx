@@ -755,7 +755,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
         <CarolInterventionActions
           record={(bodyAssessments || []).find(a => a.id === assessmentIdToEdit)}
           type="body"
-          onTalked={exit.close}
+          onTalked={() => exit.close({ navigating: true })}
           className="mb-2"
         />
       )}

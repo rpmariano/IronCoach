@@ -25,7 +25,7 @@ import { gymValueProblem, gymIsEmpty, durationUnreadText } from '../../utils/pla
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
@@ -76,7 +76,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // treinos diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(sessionIdToEdit ? `ironcoach:treino-rascunho:${sessionIdToEdit}` : 'ironcoach:treino-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(sessionIdToEdit ? `ironcoach:treino-rascunho:${sessionIdToEdit}` : 'ironcoach:treino-rascunho:nova', draftUserId);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -90,6 +90,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     !sessionIdToEdit ? useAppStore.getState().planItemPrefill : null
   );
   const planItem = completingPlanItemRef.current?.kind === 'ginasio' ? completingPlanItemRef.current : null;
+  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, planItem?.id), [freeDraftKey, planItem?.id]);
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(planItem?.planned_date || todayISO());
@@ -208,7 +209,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       if (!(await isFirstInHistory('gym', uid, createdRecord?.id))) first = null;
     }
     setConfirmation({ label, first, done: () => {
-      exit.close();
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord) {
@@ -1244,7 +1245,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <CarolInterventionActions
             record={(gymSessions || []).find(s => s.id === sessionIdToEdit)}
             type="gym"
-            onTalked={exit.close}
+            onTalked={() => exit.close({ navigating: true })}
           />
         )}
       </div>
