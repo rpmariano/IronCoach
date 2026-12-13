@@ -70,6 +70,7 @@ const EMPTY_DRAFT = {
   days_per_week: '',
   dietary_restrictions: [],
   dietary_notes: '',
+  eats_everything: false, // só para o resumo: «Como tudo» foi dito, não se deduz do campo vazio
   coach_notes_list: [],
   carol_push_enabled: true,
   carol_welcome_enabled: true,
@@ -272,7 +273,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     const restricoes = draft.dietary_restrictions || [];
     linhas.push({
       label: 'À mesa',
-      value: restricoes.length ? restricoes.map(dietaryRestrictionLabel).join(', ') : 'Como de tudo',
+      value: restricoes.length
+        ? restricoes.map(dietaryRestrictionLabel).join(', ')
+        // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
+        : draft.dietary_notes?.trim() || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
     });
     const totalMemorias = (draft.coach_notes_list || []).length;
     if (totalMemorias > 0) {
@@ -536,8 +540,8 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); avancar(); }}>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={() => { set('eats_everything', false); avancar(); }}>Continuar</PrimaryButton></div>
+            <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); set('eats_everything', true); avancar(); }}>
               Como tudo
             </GhostButton>
           </Barra>

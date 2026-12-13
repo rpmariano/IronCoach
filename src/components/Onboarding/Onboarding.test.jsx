@@ -95,6 +95,25 @@ beforeEach(() => {
   seedStore();
 });
 
+describe('Onboarding — a dieta no resumo (8.ª crítica)', () => {
+  const ateAoFecho = (naDieta) => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    for (let i = 0; i < 3; i += 1) clicar('Continuar');
+    expect(passo()).toBe('como-comes');
+    clicar(naDieta);
+    for (let i = 0; i < 3; i += 1) clicar('Continuar');
+    expect(passo()).toBe('fecho');
+    return screen.getByText('À mesa').closest('li');
+  };
+  it('seguir sem responder fica por indicar, não «Como de tudo»', () => {
+    expect(ateAoFecho('Continuar')).toHaveTextContent('Por indicar');
+  });
+  it('«Como tudo» foi dito: «Como de tudo»', () => {
+    expect(ateAoFecho('Como tudo')).toHaveTextContent('Como de tudo');
+  });
+});
+
 describe('Onboarding — os passos guiados', () => {
   it('percorre os passos com "Continuar" e volta atrás com "Voltar"', () => {
     renderOnboarding();
