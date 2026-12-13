@@ -615,7 +615,7 @@ export default function Coach() {
       /* O servidor já não vê o assunto (a carga acalmou, ou já não há prova que mande): «Tenta outra
          vez» deixava o aviso preso no Início. A assinatura fica tratada e a frase diz onde está o perfil. */
       if (signature) markLoadTopicHandled(profile?.id, signature);
-      addCoachMessage({ id: (Date.now() + 1).toString(), role: 'assistant', content: LOAD_TOPIC_UNAVAILABLE_TEXT });
+      addCoachMessage({ id: (Date.now() + 1).toString(), role: 'assistant', content: LOAD_TOPIC_UNAVAILABLE_TEXT, notice: true });
     }
     const choice = data?.load_profile_choice;
     if (choice && typeof choice.race_id === 'string') setLoadChoice({ raceId: choice.race_id });
@@ -645,7 +645,7 @@ export default function Coach() {
     if ((data?.cup_map_shown === true || data?.skipped === 'already_sent') && signature) {
       markCupMapDone(signature);
     } else if (data?.skipped && data.reason === 'cup_map_unavailable') {
-      addCoachMessage({ id: (Date.now() + 1).toString(), role: 'assistant', content: COACH_EMPTY_REPLY_TEXT });
+      addCoachMessage({ id: (Date.now() + 1).toString(), role: 'assistant', content: COACH_EMPTY_REPLY_TEXT, notice: true });
       useAppStore.getState().loadCup?.({ force: true })?.catch?.(() => {});
     }
     return data;
@@ -1101,10 +1101,21 @@ export default function Coach() {
     revealRef.current = { ...revealRef.current, [id]: n };
     setReveal(revealRef.current);
   };
+  /* O que o leitor de ecrã ouve (10.ª crítica): só a mensagem que acabou de chegar, inteira e uma vez.
+     Uma região viva na própria conversa lia o histórico ao carregar, e cada bolha aos pedaços. */
+  const [announced, setAnnounced] = useState(null);
+  const announce = (msg) => setAnnounced({ id: msg.id, text: `Carol: ${String(msg.content || '').replace(/[*_#`]+/g, '').replace(/\s+/g, ' ').trim()}` });
+  useEffect(() => {
+    if (!announced) return undefined;
+    // Depois de lida sai, para não se encontrar a mesma frase duas vezes ao percorrer o ecrã.
+    const t = setTimeout(() => setAnnounced(null), 10000);
+    return () => clearTimeout(t);
+  }, [announced]);
   const revealMessage = async (msg) => {
     const chunks = splitIntoBubbles(msg.content);
     if (prefersReducedMotion() || chunks.length === 0) {
       setVisibleChunks(msg.id, chunks.length);
+      announce(msg);
       return;
     }
     setVisibleChunks(msg.id, 0);
@@ -1115,10 +1126,16 @@ export default function Coach() {
       setVisibleChunks(msg.id, i + 1);
     }
     setTypingActive(false);
+    announce(msg);
   };
   useEffect(() => {
     for (const m of coachMessages || []) {
-      if (m.role === 'user' || !m.live || seenIds.current.has(m.id)) continue;
+      if (m.role === 'user' || seenIds.current.has(m.id)) continue;
+      // Os avisos de espera e os erros entram inteiros, sem «a escrever…», mas também se anunciam.
+      if (!m.live) {
+        if (m.transient || m.notice) { seenIds.current.add(m.id); announce(m); }
+        continue;
+      }
       seenIds.current.add(m.id);
       revealQueue.current = revealQueue.current.then(() => revealMessage(m));
     }
@@ -1427,6 +1444,7 @@ export default function Coach() {
       id: messageId || (Date.now() + 1).toString(),
       role: 'assistant',
       content: message || COACH_IMMEDIATE_FAILURE_TEXT,
+      notice: true,
       ...(messageId ? {} : { transient: true }),
       ...(retry || {}),
     });
@@ -1700,8 +1718,17 @@ export default function Coach() {
   // Depois de uma resposta, no v2: as da fase da prova primeiro, e as do servidor a seguir.
   const shownSuggestions = phaseSuggestions.length && coachSuggestions.length ? mergeSuggestions(phaseSuggestions, coachSuggestions) : coachSuggestions;
 
+  // O botão fica desativado ao enviar e levava o foco com ele: volta à caixa de escrever.
+  const sendFromButton = () => {
+    handleSend();
+    textareaRef.current?.focus({ preventScroll: true });
+  };
+
   return (
     <div className="flex flex-col coach-screen tab-enter-fade">
+      <div role="log" aria-live="polite" aria-label="Última mensagem da Carol" className="sr-only" data-testid="coach-live">
+        {announced && <p key={announced.id}>{announced.text}</p>}
+      </div>
       {/* Header section. No v2 (lote 6, r32 §2): a moldura comum, sem o avatar nem a legenda de 11 px. */}
       {v2 ? (
         <div className="shrink-0">
@@ -2019,7 +2046,7 @@ export default function Coach() {
             textareaRef={textareaRef}
             value={inputStr}
             onChange={handleInputChange}
-            onSend={() => handleSend()}
+            onSend={sendFromButton}
           />
         ) : (
         <div className="flex gap-2 items-end">
@@ -2046,7 +2073,7 @@ export default function Coach() {
             style={{ minHeight: '44px' }}
           />
           <button
-            onClick={() => handleSend()}
+            onClick={sendFromButton}
             disabled={(!inputStr.trim() && !photos.length) || coachLoading || photoBusy}
             aria-label="Enviar pergunta à Carol"
             className={`shrink-0 w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center transition active:scale-95 ${
