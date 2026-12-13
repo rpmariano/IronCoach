@@ -151,6 +151,24 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     expect(screen.getByTestId('calendar-plan-pending')).toHaveTextContent('No plano, por registar: Corrida contínua · 8 km.');
   });
 
+  it('uma prova só no plano: o losango oco; cancelada na agenda, nada por registar', () => {
+    const plano = [{ id: 'i3', plan_id: 'p1', planned_date: '2026-12-05', kind: 'corrida', training_type: 'prova', status: 'pendente' }];
+    useAppStore.setState({ coachPlanItems: plano });
+    const { unmount } = renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-05');
+    expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/prova do plano, por registar/));
+    expect(dia.querySelector('[data-mark="prova"]')).toHaveClass('is-hollow');
+    fireEvent.click(dia);
+    expect(screen.getByTestId('calendar-plan-pending')).toBeInTheDocument();
+    unmount();
+    useAppStore.setState({ raceEvents: [{ id: 'rc', name: 'São Silvestre', date: '2026-12-05', distance_km: 10, status: 'cancelada', race_type: 'estrada' }] });
+    renderCalendario();
+    const outra = screen.getByTestId('calendar-day-2026-12-05');
+    expect(outra.getAttribute('aria-label')).not.toMatch(/do plano, por registar/);
+    fireEvent.click(outra);
+    expect(screen.queryByTestId('calendar-plan-pending')).toBeNull();
+  });
+
   it('com a corrida registada, a marca é a da corrida', () => {
     useAppStore.setState({ runs: [{ id: 'r1', user_id: 'user-1', date: '2026-12-07', distance_km: 8, duration_seconds: 2700 }] });
     renderCalendario();

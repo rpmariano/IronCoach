@@ -21,7 +21,7 @@ const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus, allRuns = null, planByDay = null,
+  filter, onChooseType, onChooseRaceStatus, allRuns = null, planByDay = null, canceladas = [],
 }) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
@@ -45,7 +45,7 @@ export function CalendarMonthV2({
              o mesmo estado da faixa do Início (dayStatus). Segue o filtro, como as outras marcas. */
           const doPlano = planByDay?.get(dayStr);
           const estadoPlano = doPlano && !races.length
-            ? dayStatus(dayStr, { today: todayStr, items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: gymByDay.get(dayStr) || [] }) : null;
+            ? dayStatus(dayStr, { today: todayStr, items: doPlano, raceEvents: canceladas, runs: allRuns || runsByDay.get(dayStr) || [], gym: gymByDay.get(dayStr) || [] }) : null;
           const treinoPorRegistar = estadoPlano?.state === 'porRegistar' && TYPE_COLOR[estadoPlano.kind]
             && (filter.type === CALENDAR_ALL || filter.type === estadoPlano.kind) ? estadoPlano.kind : null;
           const marks = [

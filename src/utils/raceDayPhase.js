@@ -106,7 +106,9 @@ export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], 
   // Uma prova que só o plano marca: não há prova para registar, por isso conta o item do plano.
   const provaDoPlano = treinos.find((i) => isRacePlanItem(i) || i.isRace);
   if (provaDoPlano) {
-    const passou = !!today && iso < today;
+    // Cancelada na agenda: o item do plano pode ter ficado pendente, mas não há prova por registar.
+    const cancelada = (raceEvents || []).some((r) => r?.status === 'cancelada' && day(r) === iso);
+    const passou = !!today && iso < today && !cancelada;
     return { kind: 'prova', state: provaDoPlano.status === 'concluido' ? 'feito' : passou ? 'porRegistar' : 'planeado', race: null };
   }
   const corridas = (runs || []).filter((r) => r?.date === iso && !isWalk(r));

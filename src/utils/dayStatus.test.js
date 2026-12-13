@@ -57,6 +57,14 @@ describe('dayStatus', () => {
     expect(st('2026-12-05', { items: [{ ...items[0], status: 'concluido' }] }).state).toBe('feito');
   });
 
+  it('uma prova do plano cancelada na agenda não fica por registar', () => {
+    const items = [{ id: 'p', kind: 'corrida', training_type: 'prova', status: 'pendente' }];
+    const cancelada = prova({ status: 'cancelada' });
+    expect(st('2026-12-05', { items, raceEvents: [cancelada] }).state).toBe('planeado');
+    // A cancelada é só a desse dia.
+    expect(st('2026-12-04', { items, raceEvents: [cancelada] }).state).toBe('porRegistar');
+  });
+
   it('feito pelo plano: todos os treinos do dia concluídos', () => {
     const items = [{ id: 'c', kind: 'corrida', status: 'concluido' }, { id: 'g', kind: 'ginasio', status: 'concluido' }];
     expect(st('2026-12-03', { items })).toMatchObject({ kind: 'corrida', state: 'feito' });
