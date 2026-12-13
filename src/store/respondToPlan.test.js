@@ -128,8 +128,21 @@ describe('respondToPlan — o mesmo objetivo é um ajuste', () => {
     expect(doOriginal.data).toMatchObject({ trimmed_at: null, race_lost_at: null });
     expect('race_id' in doOriginal.data).toBe(false);
     // Aceitar o ajuste conta como a aceitação do plano: as faltas contam-se a partir daqui.
-    expect(Math.abs(Date.now() - Date.parse(doOriginal.data.accepted_at))).toBeLessThan(60000);
+    // E só no fim, com tudo feito (revisão da 10.ª crítica).
+    const aceite = writes.at(-1);
+    expect(aceite).toMatchObject({ table: 'coach_plans', filters: [['id', 'p-antigo']] });
+    expect(Math.abs(Date.now() - Date.parse(aceite.data.accepted_at))).toBeLessThan(60000);
     expect(writes.some((w) => w.data?.status === 'aceite')).toBe(false);
+  });
+});
+
+describe('respondToPlan — um ajuste que falha a meio não conta como aceite', () => {
+  it('se mover os treinos falhar, a data da aceitação do plano fica a que era', async () => {
+    db.plans['p-antigo'] = plano({ id: 'p-antigo', race_id: 'r1' });
+    db.plans['p-novo'] = plano({ id: 'p-novo', period_start: '2026-09-18', race_id: 'r1', supersedes_plan_id: 'p-antigo' });
+    failOn = (table, data) => table === 'coach_plan_items' && 'plan_id' in data;
+    expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(false);
+    expect(writes.some((w) => 'accepted_at' in (w.data || {}))).toBe(false);
   });
 });
 
