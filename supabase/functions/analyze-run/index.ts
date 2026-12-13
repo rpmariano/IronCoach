@@ -1642,6 +1642,56 @@ export function resolveReanalysisExtraction(
   return hasTypedRunValues(typed) ? mergeRunExtraction(base, typed) : base;
 }
 
+/* O que só existe numa prova: o tempo oficial e a posição, e a classificação
+   que a leitura dos prints nunca traz (vem do diploma ou é escrita à mão —
+   RACE_CLASSIFICATION_KEYS em RunRegistration.jsx). */
+const RACE_ONLY_DETAILS: ReadonlySet<string> = new Set([
+  "official_time_seconds", "position", "bib_number", "age_group", "age_group_position",
+  "gender_position", "participants", "gun_time_seconds", "official_splits",
+]);
+/* O que só existe num treino com repetições (REPEAT_TRAINING_TYPES). */
+const REPEAT_ONLY_DETAILS: ReadonlySet<string> = new Set(["warmup_minutes", "recovery_seconds"]);
+/* Onde um 0 lido é um valor (um percurso plano), e não «não vi». */
+const ZERO_IS_A_READING: ReadonlySet<string> = new Set(["elevation_gain_m", "elevation_loss_m", "asymmetry_pct"]);
+
+/** Os `details` de uma reanálise (2026-12-13): `next` é o que o atleta escreveu
+ *  e o que os prints trouxeram (detailsFromExtraction); o que nenhum dos dois
+ *  trouxe fica como estava gravado, chave a chave. Os parciais e as zonas são
+ *  uma chave cada: ou vem o bloco novo inteiro, ou fica o gravado inteiro.
+ *
+ *  - Só fica o que faz sentido no tipo de agora: uma prova que passa a treino
+ *    perde os dados oficiais; um intervalado que passa a contínuo perde o
+ *    aquecimento e a recuperação. A disciplina (race_type) já vem resolvida.
+ *  - Um 0 escrito é uma escolha: não traz o valor antigo de volta.
+ *  - Uma app que a leitura não reconheceu não apaga a que já se sabia.
+ *  - Com um print retirado não fica nada, como na distância e no tempo.
+ *  Nenhuma chave de `details` é calculada a partir de outra: não há derivados a refazer. */
+export function keepSavedDetails(
+  next: Record<string, unknown> | null,
+  saved: unknown,
+  opts: { kind: string; trainingType: string | null; extraction: RunExtraction; typed: RunExtraction | null; dropped: string[] },
+): Record<string, unknown> | null {
+  if (opts.dropped.length || !saved || typeof saved !== "object" || Array.isArray(saved)) return next;
+  const out: Record<string, unknown> = { ...(next || {}) };
+  const repeats = opts.kind === "treino" && !!opts.trainingType && REPEAT_TRAINING_TYPES.has(opts.trainingType);
+  const typed = (opts.typed ?? {}) as Record<string, unknown>;
+  const extraction = opts.extraction as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(saved as Record<string, unknown>)) {
+    if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) continue;
+    if (key === "race_type") continue;
+    if (RACE_ONLY_DETAILS.has(key) && opts.kind !== "competicao") continue;
+    if (REPEAT_ONLY_DETAILS.has(key) && !repeats) continue;
+    if (key === "source_app") {
+      if (out[key] === undefined || out[key] === FONTE_NAO_RECONHECIDA) out[key] = value;
+      continue;
+    }
+    if (out[key] !== undefined) continue;
+    if (typed[key] === 0 || (extraction[key] === 0 && ZERO_IS_A_READING.has(key))) continue;
+    out[key] = value;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** O que só os prints sabem, vindo da pré-leitura (`read_details`), já limpo:
  *  a app (normalizada pelo catálogo), a regularidade, a hidratação e a
  *  temperatura (entre -30 e 55 °C, como na leitura). */
@@ -1804,7 +1854,12 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       const typedRe = body.typed && typeof body.typed === "object" ? cleanTypedArrays(extractionFromForm(body.typed as Record<string, unknown>)) : null;
       result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing, dropped) };
 
-      const details = detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType);
+      // O que nem o atleta nem os prints trouxeram fica como estava gravado.
+      const details = keepSavedDetails(
+        detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType),
+        existing.details,
+        { kind, trainingType: existingTrainingType, extraction: result.extraction, typed: typedRe, dropped },
+      );
       const patch: Record<string, unknown> = {
         kind,
         training_type: existingTrainingType,

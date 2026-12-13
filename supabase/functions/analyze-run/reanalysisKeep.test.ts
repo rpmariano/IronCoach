@@ -124,6 +124,87 @@ Deno.test({ name: "retirar um print: o gravado pode ser dele, por isso não se m
   assertEquals(patch?.photo_paths, [`${USER}/fc.jpg`]);
 } });
 
+// ── Os details, campo a campo (decisão do Rui, 2026-12-13) ────────────────
+const SPLITS_A = [{ distance_km: 1, time_seconds: 300 }, { distance_km: 1, time_seconds: 310 }, { distance_km: 1, time_seconds: 305 }];
+const SPLITS_B = [{ distance_km: 1, time_seconds: 280 }, { distance_km: 1, time_seconds: 290 }];
+const ZONES_A = [{ zone: 1, minutes: 5 }, { zone: 2, minutes: 45 }];
+const FULL = {
+  avg_heart_rate_bpm: 150, max_heart_rate_bpm: 170, calories_kcal: 640, elevation_gain_m: 120, cadence_spm: 168,
+  vo2_max: 47.5, temperature_c: 18, source_app: "samsung_health", splits: SPLITS_A, hr_zones: ZONES_A,
+};
+
+Deno.test({ name: "details: um print só de FC muda a FC e mantém o resto — no update e na nota da Carol", ...opts, fn: async () => {
+  const { patch, prompts } = await reanalyse(savedRun({ details: FULL }), onlyHr, {});
+  // A leitura não reconheceu a app («desconhecida»): fica a que já se sabia.
+  assertEquals(patch?.details, { ...FULL, avg_heart_rate_bpm: 152, max_heart_rate_bpm: 171 });
+  assertStringIncludes(prompts[1], "Desnível: 120m");
+  assertStringIncludes(prompts[1], "Cadência: 168spm");
+  assertStringIncludes(prompts[1], "FC máxima: 171 bpm");
+} });
+
+Deno.test({ name: "details: a leitura nova ganha ao gravado, e o typed ganha à leitura", ...opts, fn: async () => {
+  const { patch } = await reanalyse(savedRun({ details: FULL }), { calories_kcal: 700, cadence_spm: 172, source_app: "samsung_health" }, { typed: { cadence_spm: 175 } });
+  assertEquals(patch?.details, { ...FULL, calories_kcal: 700, cadence_spm: 175 });
+} });
+
+Deno.test({ name: "details: parciais e zonas são blocos inteiros — o novo substitui, sem misturar; sem novo, fica o gravado", ...opts, fn: async () => {
+  const { patch } = await reanalyse(savedRun({ details: FULL }), { splits: SPLITS_B }, {});
+  const d = patch?.details as Json;
+  // Dois parciais lidos, três gravados: o terceiro antigo não sobra.
+  assertEquals(d.splits, SPLITS_B);
+  assertEquals(d.hr_zones, ZONES_A);
+  const typed = await reanalyse(savedRun({ details: FULL }), { splits: SPLITS_B }, { typed: { splits: [{ distance_km: 5, time_seconds: 1500 }] } });
+  assertEquals((typed.patch?.details as Json).splits, [{ distance_km: 5, time_seconds: 1500 }]);
+} });
+
+const OFFICIAL = {
+  official_time_seconds: 2766, position: 212, bib_number: "1234", age_group: "M40", age_group_position: 31,
+  gender_position: 190, participants: 900, gun_time_seconds: 2790, official_splits: [{ km: 5, seconds: 1390 }],
+};
+const raceBody = { kind: "competicao", training_type: null };
+
+Deno.test({ name: "details: os dados oficiais da prova ficam no servidor, e a resposta já os traz (a app não tem o que repor)", ...opts, fn: async () => {
+  const saved = savedRun({ kind: "competicao", training_type: null, details: { ...OFFICIAL, race_type: "10k", calories_kcal: 640 } });
+  const { patch, run } = await reanalyse(saved, onlyHr, raceBody);
+  assertEquals(patch?.details, { ...OFFICIAL, race_type: "10k", calories_kcal: 640, ...onlyHr, source_app: "desconhecida" });
+  // persistRaceResultDetails (RunRegistration.jsx) compara com a corrida devolvida: igual, não escreve.
+  const back = run.details as Json;
+  for (const [k, v] of Object.entries(OFFICIAL)) assertEquals(back[k], v, k);
+  // A disciplina é a do pedido, não a antiga.
+  const changed = await reanalyse(saved, onlyHr, { ...raceBody, race_type: "21k" });
+  assertEquals((changed.patch?.details as Json).race_type, "21k");
+} });
+
+Deno.test({ name: "details: mudar de tipo não arrasta o que só fazia sentido no antigo", ...opts, fn: async () => {
+  const race = savedRun({ kind: "competicao", training_type: null, details: { ...OFFICIAL, race_type: "10k", calories_kcal: 640 } });
+  const toTraining = await reanalyse(race, onlyHr, { kind: "treino", training_type: "continuo" });
+  assertEquals(toTraining.patch?.details, { calories_kcal: 640, ...onlyHr, source_app: "desconhecida" });
+
+  const intervals = savedRun({ training_type: "intervalos", details: { warmup_minutes: 15, recovery_seconds: 90, calories_kcal: 640 } });
+  const toEasy = await reanalyse(intervals, onlyHr, { kind: "treino", training_type: "continuo" });
+  assertEquals(toEasy.patch?.details, { calories_kcal: 640, ...onlyHr, source_app: "desconhecida" });
+  // Sem mudar de tipo, ficam.
+  const same = await reanalyse(intervals, onlyHr, { kind: "treino", training_type: "intervalos" });
+  assertEquals([(same.patch?.details as Json).warmup_minutes, (same.patch?.details as Json).recovery_seconds], [15, 90]);
+} });
+
+Deno.test({ name: "details: com um print retirado não se mantém nada (como antes; por decidir)", ...opts, fn: async () => {
+  const saved = savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`], details: FULL });
+  const { patch } = await reanalyse(saved, onlyHr, { images: [], keep_paths: [`${USER}/fc.jpg`] });
+  assertEquals(patch?.details, { ...onlyHr, source_app: "desconhecida" });
+} });
+
+Deno.test({ name: "details: um campo vazio (null) em typed conta como não escrito; um 0 escrito não traz o antigo de volta", ...opts, fn: async () => {
+  const empty = await reanalyse(savedRun({ details: FULL }), onlyHr, { typed: { calories_kcal: null, cadence_spm: 175 } });
+  assertEquals((empty.patch?.details as Json).calories_kcal, 640);
+  const zero = await reanalyse(savedRun({ details: FULL }), onlyHr, { typed: { elevation_gain_m: 0 } });
+  assert(!("elevation_gain_m" in (zero.patch?.details as Json)));
+  // Um 0 lido vale no desnível (percurso plano), mas não na FC.
+  const read = await reanalyse(savedRun({ details: FULL }), { elevation_gain_m: 0, avg_heart_rate_bpm: 0 }, {});
+  assert(!("elevation_gain_m" in (read.patch?.details as Json)));
+  assertEquals((read.patch?.details as Json).avg_heart_rate_bpm, 150);
+} });
+
 Deno.test("resolveReanalysisExtraction: um 0 lido não apaga o gravado; um gravado inválido não entra", () => {
   const read = (o: Json) => extractionFromForm(o);
   const zero = resolveReanalysisExtraction(read({ distance_km: 0, duration_seconds: 0 }), null, { distance_km: 10, duration_seconds: 3000 }, []);
