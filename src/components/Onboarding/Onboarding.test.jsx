@@ -594,7 +594,6 @@ describe('Onboarding — reentrada pelo Perfil', () => {
     clicar('Continuar'); // como-corres
     clicar('Continuar'); // como-comes
     clicar('Continuar'); // memorias
-    expect(screen.getByRole('button', { name: 'Adicionar à memória' })).toHaveAccessibleDescription('Escreve primeiro a memória.');
     clicar('Continuar'); // alertas -> prova
     expect(screen.getByLabelText(/Nome da prova/)).toHaveValue('Meia de Lisboa');
     expect(screen.getByRole('button', { name: 'Trail' })).toHaveAttribute('aria-pressed', 'true');
@@ -658,6 +657,7 @@ describe('Onboarding — a Carol responde', () => {
     clicar('Continuar'); // como-corres
     clicar('Continuar'); // como-comes
     clicar('Continuar'); // memorias
+    expect(screen.getByRole('button', { name: 'Adicionar à memória' })).toHaveAccessibleDescription('Escreve primeiro a memória.');
     clicar('Continuar'); // alertas
     clicar('Continuar'); // prova
     clicar('Ainda não tenho prova marcada'); // fecho
