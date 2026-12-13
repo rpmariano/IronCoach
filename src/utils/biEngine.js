@@ -467,7 +467,7 @@ export function detectCoachInsights(dataIn, profile) {
     // uma vez (idealmente numa regra única em @formulas).
     const gender = normalizeGender(profile?.gender) || 'M';
 
-    // 0. Adesão ao Plano (Treinos em atraso)
+    // 0. Adesão ao Plano (treinos por registar)
     if (data.coachPlanItems?.length > 0 && data.coachPlans?.length > 0) {
       const now = new Date();
       const todayStr = format(now, 'yyyy-MM-dd');
@@ -491,7 +491,7 @@ export function detectCoachInsights(dataIn, profile) {
         insights.push({
           id: 'low_adherence', severity: 'warning',
           title: 'Baixa adesão ao plano',
-          message: `Tens ${overdueWorkouts.length} treinos em atraso nas últimas 2 semanas. O plano atual pode estar desajustado da tua rotina. Avalia se precisas de reduzir o volume.`,
+          message: `Tens ${overdueWorkouts.length} treinos por registar das últimas 2 semanas. O plano atual pode estar desajustado da tua rotina. Avalia se precisas de reduzir o volume.`,
           metric: 'Treinos pendentes', value: overdueWorkouts.length, threshold: 3, module: 'coach'
         });
       }
