@@ -359,7 +359,17 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     fireEvent.click(within(folha).getByRole('button', { name: /Prosseguir/ }));
     expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
   });
-//B
+
+  it('juntar um print depois: a distância e o tempo gravados com os alvos do plano vão como escritos', async () => {
+    const folha = await gravarEJuntar();
+    fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    expect(mocks.invoke.mock.calls[1][1].body.typed).toMatchObject({ distance_km: 10, duration_seconds: 3000 });
+  });
 });
 
 describe('O registo à mão · v1 igual', () => {

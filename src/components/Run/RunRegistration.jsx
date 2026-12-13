@@ -1131,6 +1131,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
       const run = persisted.createdRun;
       createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
+      planValuesRef.current = {}; // gravados com ela (ver adoptCreatedRun)
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1876,6 +1877,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const shown = new Set([...runPhotos.filter((p) => p.path).map((p) => p.path), ...freshPaths]);
     // `manual`: gravada pelos campos. O que lá está é dele, e ganha à leitura de um print junto depois.
     createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)), manual };
+    // Gravados, os alvos do plano por mexer passam a ser valores dele: sem isto iam como vazios (typed)
+    // e a leitura de um print apagava-os (revisão de 2026-12-13; PRD: o que foi escrito ganha).
+    planValuesRef.current = {};
     setPendingCreatedRun(run);
   };
 
