@@ -302,7 +302,8 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByTestId('v2-runreg-effort')).toBeNull();
     expect(screen.queryByRole('group', { name: /Esforço/ })).toBeNull();
     // Lote 7: os botões do esforço da v1 também dizem se estão escolhidos (o conjunto fechado); nenhum de início.
-    expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
+    // Só o tipo de registo começa escolhido, e diz-se (8.ª crítica).
+    expect([...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)).toEqual(['Treino']);
     expect(screen.queryByTestId('reg-head-sticky')).toBeNull();
     expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();

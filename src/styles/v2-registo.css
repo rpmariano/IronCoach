@@ -67,4 +67,4 @@
 /* Os passos de sempre (RegistrationSection) dentro do ecrã v2: painel plano, raio de 8, sem brilho. */
 .v2-reg .reg-section { background: var(--v2-panel); border-color: transparent; border-radius: var(--v2-radius); box-shadow: none; }
 .v2-reg .reg-section:focus-within { border-color: var(--v2-focus); box-shadow: none; }
-.v2-reg .reg-section h3 { font-family: var(--v2-font); }
+.v2-reg .reg-section h2 { font-family: var(--v2-font); }

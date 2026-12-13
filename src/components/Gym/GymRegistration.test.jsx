@@ -1455,9 +1455,9 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
      foi», os exercícios e «Como correu» (passo 4). */
   it('#120: os prints são o passo 1, antes de «Que treino foi»', () => {
     render(<GymRegistration onClose={onClose} />);
-    const titulos = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
+    const titulos = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(titulos).toEqual(['Prints da sessão', 'Que treino foi', 'Exercícios', 'Como correu']);
-    const passo = (titulo) => screen.getByRole('heading', { level: 3, name: titulo }).parentElement.textContent;
+    const passo = (titulo) => screen.getByRole('heading', { level: 2, name: titulo }).parentElement.textContent;
     expect(passo('Prints da sessão')).toMatch(/^1/);
     expect(passo('Como correu')).toMatch(/^4/);
   });

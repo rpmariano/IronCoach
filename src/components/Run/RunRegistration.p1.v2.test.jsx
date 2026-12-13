@@ -78,7 +78,7 @@ describe('Registar a prova · Design v2 (P1)', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);
     fireEvent.click(screen.getByTestId('v2-reg-manual')); // P2a: o manual abre por «Preencher à mão»
-    const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    const titulos = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
       .filter((t) => /^(A prova|O resultado|Como correu|Memórias|Diploma)$/.test(t));
     expect(titulos).toEqual(['A prova', 'O resultado', 'Como correu', 'Memórias']);
     const raiz = screen.getByTestId('run-race-mode');

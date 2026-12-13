@@ -2999,7 +2999,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const showResult = isRaceMode || runKind === 'competicao';
     return (
       <section className="v2-runreg-confirm" data-testid="v2-reg-confirm" aria-labelledby="v2-reg-confirm-t">
-        <h3 id="v2-reg-confirm-t" className="v2-label v2-runreg-t">Confirma os números</h3>
+        <h2 id="v2-reg-confirm-t" className="v2-label v2-runreg-t">Confirma os números</h2>
         <div className="v2-runreg-big" ref={metricsAnchorRef}>
           <div className="v2-runreg-bigf">
             <label htmlFor="rr-distancia">{isRepeatType ? 'Distância total' : 'Distância'}</label>
@@ -3119,7 +3119,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
     /* Design v2: títulos em texto simples (não a etiqueta em maiúsculas) e secções lisas. */
     const sectionTitle = (text) => (v2
-      ? <h3 className="v2-label v2-runreg-t">{text}</h3>
+      ? <h2 className="v2-label v2-runreg-t">{text}</h2>
       : <SectionLabel tone="race">{text}</SectionLabel>);
 
     const raceStartTimeField = (
@@ -3191,9 +3191,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Trophy size={16} style={{ color: 'var(--race)' }} className="shrink-0" />
-            <h2 className="text-[14px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
+            <h1 className="m-0 text-[14px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
               {runIdToEdit ? 'Editar o registo da prova' : 'Registar a prova'}
-            </h2>
+            </h1>
           </div>
           {closeButton}
         </div>
@@ -3203,7 +3203,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         {!v2 && <SectionLabel tone="race">A prova</SectionLabel>}
         {v2 ? (
           <section className="v2-runreg-sum" data-testid="race-mode-header" aria-labelledby="v2-runreg-prova-t">
-            <h3 id="v2-runreg-prova-t" className="v2-label v2-runreg-t">A prova</h3>
+            <h2 id="v2-runreg-prova-t" className="v2-label v2-runreg-t">A prova</h2>
             <p className="v2-runreg-name">{raceEvent.name}</p>
             <p className="v2-runreg-meta">{[formatDatePTShort(raceEvent.date), raceEvent.location].filter(Boolean).join(' · ')}</p>
             <dl className="v2-runreg-facts">
@@ -3428,13 +3428,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
     const kindSection = (
           <RegistrationSection step={1} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de registo">
               {/* Cor via style, não pela classe: nestes botões o fundo é escuro ou
                   colorido e o texto tem de ficar branco a valer, não o --text-1
                   do resto da app. (O override global que reescrevia text-white
                   saiu no impeccable colorize — ver a tabela em globals.css.) */}
               <Chip
                 active={runKind === 'treino' && !isWalkSelected}
+                aria-pressed={runKind === 'treino' && !isWalkSelected}
                 variant="run"
                 onClick={() => { setRunKind('treino'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
@@ -3444,6 +3445,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </Chip>
               <Chip
                 active={runKind === 'competicao'}
+                aria-pressed={runKind === 'competicao'}
                 variant="run"
                 onClick={() => { setRunKind('competicao'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
@@ -3456,6 +3458,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                   fora da carga de corrida (runKinds.ts). */}
               <Chip
                 active={isWalkSelected}
+                aria-pressed={isWalkSelected}
                 variant="run"
                 onClick={() => { setRunKind('treino'); chooseTrainingType(WALK_TRAINING_TYPE); setIsFormDirty(true); }}
                 className="px-3 py-1.5"

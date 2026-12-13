@@ -6,7 +6,7 @@
 .mealreg .reg-section,
 .mealreg .reg-section--quiet { background: var(--v2-panel); border-color: transparent; border-radius: var(--v2-radius); box-shadow: none; }
 .mealreg .reg-section:focus-within { border-color: var(--v2-focus); box-shadow: none; }
-.mealreg .reg-section h3 { font-family: var(--v2-font); }
+.mealreg .reg-section h2 { font-family: var(--v2-font); }
 
 .mealreg-label { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
 

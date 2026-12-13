@@ -24,7 +24,7 @@ const selectPhoto = async () => {
   await fireEvent.change(input, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
   await screen.findByAltText('Foto da refeição 1');
 };
-const titles = () => [...document.querySelectorAll('h3')].map((h) => h.textContent.trim()).join(' | ');
+const titles = () => [...document.querySelectorAll('h2')].map((h) => h.textContent.trim()).join(' | ');
 
 beforeEach(() => {
   window.localStorage.clear();

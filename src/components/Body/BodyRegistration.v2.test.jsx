@@ -25,7 +25,7 @@ const selectPhoto = async () => {
   await fireEvent.change(input, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
   await screen.findByAltText('Print 1');
 };
-const sectionTitles = () => [...document.querySelectorAll('h3')].map((h) => h.textContent.trim());
+const sectionTitles = () => [...document.querySelectorAll('h2')].map((h) => h.textContent.trim());
 
 beforeEach(() => {
   window.localStorage.clear();

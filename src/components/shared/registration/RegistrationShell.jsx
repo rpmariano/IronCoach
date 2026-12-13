@@ -75,8 +75,8 @@ export default function RegistrationShell({
                 <Icon className="w-5 h-5" style={{ color: acc }} aria-hidden="true" />
               </span>
             )}
-            {/* No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
-            <h2 className="text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h2>
+            {/* O h1 do ecrã (8.ª crítica): um registo tapa o separador. No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
+            <h1 className="m-0 text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
           </div>
           <button
             onClick={exit.requestClose}

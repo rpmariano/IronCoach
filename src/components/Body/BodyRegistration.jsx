@@ -133,7 +133,7 @@ function BodySection({ title, optional = false, className = '', children }) {
   return (
     <section className={`v2-bodyreg-sec ${className}`.trim()}>
       <div className="v2-bodyreg-sec-head">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         {optional && <span className="v2-bodyreg-opt">opcional</span>}
       </div>
       {children}
