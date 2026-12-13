@@ -51,7 +51,7 @@ describe('o conjunto fechado (lote 7)', () => {
   it('a caixa da .v2-act vive na camada components: o w-full e o whitespace-normal de quem chama valem (nota do revisor)', () => {
     const c = css('v2-components.css');
     expect(c).not.toMatch(/\.v2-act[^{]*\{[^}]*all: unset/);
-    expect(c).toMatch(/@layer components \{\s*\.v2-act \{ min-height: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; \}\s*\}/);
+    expect(c).toMatch(/@layer components \{\s*\.v2-act \{ min-height: 44px; min-width: 44px; display: inline-flex; padding: 0 2px; margin: 0; white-space: nowrap; \}\s*\}/);
     // O cancelar da prova (Button ghost com w-full) e as ações longas da Carol.
     expect(readFileSync(resolve(SRC, 'components/Run/RaceHubView.jsx'), 'utf8')).toMatch(/variant="ghost"[^>]*className="[^"]*w-full/);
     const rb = readFileSync(resolve(SRC, 'components/Run/RaceBalanceCard.jsx'), 'utf8');
