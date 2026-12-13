@@ -98,7 +98,8 @@ export const ToastProvider = ({ children }) => {
      ('success' por omissão) pode ser omitido quando só há opções:
      showToast(msg, { type: 'coach', action }). 'coach' é o tom da Carol. `haptic`
      ('success', …) faz vibrar: só nos guardados reais. `onExpire` corre quando o aviso acaba sem a
-     ação ter sido usada (e nunca se a app fechar antes). */
+     ação ter sido usada (e nunca se a app fechar antes). Devolve uma função que tira o aviso sem correr
+     o `onExpire` (a conta mudou: o que ele esperava já não vale). */
   const showToast = useCallback((message, typeOrOptions = 'success', maybeOptions) => {
     const options = typeof typeOrOptions === 'object' && typeOrOptions !== null ? typeOrOptions : (maybeOptions || {});
     const type = typeof typeOrOptions === 'string' ? typeOrOptions : (options.type || 'success');
@@ -116,7 +117,8 @@ export const ToastProvider = ({ children }) => {
     const left = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
     timers.current.set(id, { timer: null, left, since: 0, onExpire: options.onExpire || null, holds: new Set() });
     start(id);
-  }, [start]);
+    return () => dismiss(id, { acted: true });
+  }, [start, dismiss]);
 
   const clearAll = useCallback(() => {
     [...timers.current.keys()].forEach((id) => dismiss(id));
@@ -125,6 +127,17 @@ export const ToastProvider = ({ children }) => {
 
   // Ao fechar a app não corre nenhum onExpire: o que estava à espera fica por fazer.
   useEffect(() => { const all = timers.current; return () => { all.forEach((e) => clearTimeout(e.timer)); all.clear(); }; }, []);
+
+  /* Empurrado para fora da pilha, o aviso desmonta-se sem o rato «sair» dele: sem isto o tempo ficava
+     parado para sempre, e a eliminação que esperava por ele nunca acabava. */
+  useEffect(() => {
+    toasts.slice(0, -TOASTS_VISIVEIS).forEach(({ id }) => {
+      const entry = timers.current.get(id);
+      if (!entry?.holds.size) return;
+      entry.holds.clear();
+      start(id);
+    });
+  }, [toasts, start]);
 
   const visiveis = toasts.slice(-TOASTS_VISIVEIS);
   const escondidos = toasts.length - visiveis.length;

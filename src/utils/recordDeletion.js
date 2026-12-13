@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { useAppStore } from '../store';
 import { rescueFocus } from './usefulFocus';
+import { hiddenRecords as hidden } from './hiddenRecords';
 
 /* Eliminar um registo com «Anular» (9.ª crítica, 2026-12-13). Depois da confirmação o registo sai das
    listas, mas no servidor só se elimina quando o aviso acabar. Se a app fechar antes, o registo fica:
@@ -13,7 +14,6 @@ export const RECORD_KINDS = {
   body: { table: 'body_assessments', list: 'bodyAssessments', done: 'Avaliação eliminada.', what: 'a avaliação' },
 };
 
-const hidden = new Map(); // `${kind}:${id}` -> { kind, record, at }
 let watching = false;
 
 const currentUserId = () => {
@@ -21,27 +21,51 @@ const currentUserId = () => {
   return s.session?.user?.id || s.profile?.id || null;
 };
 
+/* Onde entra um id que saiu: antes do primeiro que o seguia e ainda lá está, ou depois do último que
+   o antecedia. `order` é a lista completa de quando ele saiu, com os outros escondidos nela. */
+function placeOf(ids, id, order) {
+  const at = order.indexOf(id);
+  for (const next of order.slice(at + 1)) if (ids.includes(next)) return ids.indexOf(next);
+  for (const prev of order.slice(0, Math.max(at, 0)).reverse()) if (ids.includes(prev)) return ids.indexOf(prev) + 1;
+  return ids.length;
+}
+
+// Mudou a conta (ou saiu): o que esperava pelo «Anular» era de outra pessoa. Nada se elimina.
+function forgetOtherAccounts() {
+  const uid = currentUserId();
+  for (const [key, entry] of hidden) {
+    if (entry.userId === uid) continue;
+    hidden.delete(key);
+    entry.close?.();
+  }
+}
+
 // Um carregamento a meio trazia o registo de volta: enquanto estiver escondido, sai de cada lista nova.
 function strip() {
   if (!hidden.size) return;
+  forgetOtherAccounts();
   const state = useAppStore.getState();
   const patch = {};
-  for (const [key, entry] of hidden) {
-    const { list } = RECORD_KINDS[entry.kind];
-    const rows = patch[list] || state[list] || [];
-    const at = rows.findIndex((r) => `${entry.kind}:${r.id}` === key);
-    if (at < 0) continue;
-    entry.record = rows[at];
-    entry.at = at;
-    patch[list] = rows.filter((_, i) => i !== at);
+  for (const kind of new Set([...hidden.values()].map((e) => e.kind))) {
+    const { list } = RECORD_KINDS[kind];
+    const rows = state[list] || [];
+    const entries = [...hidden.values()].filter((e) => e.kind === kind);
+    const back = entries.filter((e) => rows.some((r) => r.id === e.record.id));
+    if (!back.length) continue;
+    const order = rows.map((r) => r.id);
+    for (const e of entries) if (!back.includes(e)) order.splice(placeOf(order, e.record.id, e.order), 0, e.record.id);
+    for (const e of back) { e.record = rows.find((r) => r.id === e.record.id); e.order = order; }
+    patch[list] = rows.filter((r) => !hidden.has(`${kind}:${r.id}`));
   }
   if (Object.keys(patch).length) useAppStore.setState(patch);
 }
 
-function hide(kind, record) {
+function hide(kind, record, userId) {
   if (!watching) { useAppStore.subscribe(strip); watching = true; }
-  hidden.set(`${kind}:${record.id}`, { kind, record, at: 0 });
+  const entry = { kind, record, order: [], userId, gone: false, close: null };
+  hidden.set(`${kind}:${record.id}`, entry);
   strip();
+  return entry;
 }
 
 function restore(kind, id) {
@@ -49,30 +73,41 @@ function restore(kind, id) {
   const entry = hidden.get(key);
   if (!entry) return;
   hidden.delete(key);
+  if (entry.userId !== currentUserId()) return; // a lista já é de outra conta
   const { list } = RECORD_KINDS[kind];
   const rows = useAppStore.getState()[list] || [];
   if (rows.some((r) => r.id === id)) return;
-  useAppStore.setState({ [list]: [...rows.slice(0, entry.at), entry.record, ...rows.slice(entry.at)] });
+  const at = placeOf(rows.map((r) => r.id), id, entry.order);
+  useAppStore.setState({ [list]: [...rows.slice(0, at), entry.record, ...rows.slice(at)] });
 }
 
 async function commit(kind, id, userId, showToast) {
-  const { table, undoes, what } = RECORD_KINDS[kind];
+  const { table, list, undoes, what } = RECORD_KINDS[kind];
+  const entry = hidden.get(`${kind}:${id}`);
   // Entrou outra conta entretanto: não se elimina nada, e o registo não volta para a lista dela.
-  if (currentUserId() !== userId) { hidden.delete(`${kind}:${id}`); return false; }
+  if (!entry || currentUserId() !== userId) { hidden.delete(`${kind}:${id}`); return false; }
   try {
     const { error } = await supabase.from(table).delete().eq('id', id).eq('user_id', userId);
     if (error) throw error;
   } catch (err) {
     console.error(`Erro a eliminar (${table}):`, err);
     if (currentUserId() !== userId) { hidden.delete(`${kind}:${id}`); return false; }
-    const record = hidden.get(`${kind}:${id}`)?.record;
     restore(kind, id);
+    const { record } = entry;
     showToast(`Não consegui eliminar ${what}. Voltou para a lista.`, {
       type: 'error',
-      action: { label: 'Tentar de novo', onClick: () => { if (record) { hide(kind, record); commit(kind, id, userId, showToast); } } },
+      action: { label: 'Tentar de novo', onClick: () => {
+        if (currentUserId() !== userId) return;
+        hide(kind, record, userId);
+        commit(kind, id, userId, showToast);
+      } },
     });
     return false;
   }
+  /* Só agora é que o treino saiu mesmo: a lista «muda» (com os mesmos registos) para o resumo do dia
+     da Carol o ver sair (utils/dailySummaryRefresh.js). Enquanto esteve só escondido, não mudou nada. */
+  entry.gone = true;
+  if (currentUserId() === userId) useAppStore.setState({ [list]: [...(useAppStore.getState()[list] || [])] });
   // Uma corrida ou um treino soltam o item do plano (e a prova) na BD: relê-os.
   if (undoes) await Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
   return true;
@@ -81,8 +116,8 @@ async function commit(kind, id, userId, showToast) {
 export function deleteRecordWithUndo(kind, record, showToast) {
   const userId = currentUserId();
   if (!RECORD_KINDS[kind] || !record?.id || !userId) return;
-  hide(kind, record);
-  showToast(RECORD_KINDS[kind].done, {
+  const entry = hide(kind, record, userId);
+  entry.close = showToast(RECORD_KINDS[kind].done, {
     type: 'success',
     action: { label: 'Anular', onClick: () => { restore(kind, record.id); showToast('Anulado.'); } },
     onExpire: () => commit(kind, record.id, userId, showToast),
