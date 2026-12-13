@@ -133,7 +133,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
   const tone = hasEnoughData ? ZONE_TONE[zone] || 'neutral' : 'neutral';
   const base = acwrStatusLabel(zone, hasEnoughData);
   const missing = acwr ? acwrMissingWeeks(acwr) : null;
-  const statusLabel = missing ? `Faltam ${missing} ${missing === 1 ? 'semana' : 'semanas'}` : base.label;
+  const statusLabel = missing ? `Só com mais ${missing} ${missing === 1 ? 'semana' : 'semanas'} de corridas` : base.label;
 
   const loads = useMemo(() => weeklyData.map((d) => (d.acuteLoad === null || d.acuteLoad === undefined ? null : Number(d.acuteLoad))), [weeklyData]);
   const maxLoad = loads.reduce((m, v) => (v !== null && v > m ? v : m), 0);

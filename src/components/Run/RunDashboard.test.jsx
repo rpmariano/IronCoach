@@ -365,7 +365,8 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
     expect(within(linha('Distância')).getByTestId('row-value')).toHaveTextContent('6,0 km');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas do período (a carga e os recordes já o incluem); aparece amanhã.');
     // No topo, antes das contas (9.ª crítica).
-    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Dentro do cartão dos números, e não solta por cima dele (10.ª crítica).
+    expect(screen.getByTestId('period-summary')).toContainElement(screen.getByTestId('today-excluded-note'));
     expect(screen.getByTestId('today-excluded-note')).not.toHaveTextContent('toca em Dia');
   });
 
@@ -510,7 +511,7 @@ describe('R1 — um só ACWR no ecrã', () => {
   it('sem histórico, o KPI diz quantas semanas faltam e o gráfico não finge um número', () => {
     monta({ runs: [corrida({ date: '2026-10-01' })], kind: 'mes' });
     const l = linha('Carga · 7 dias contra 28');
-    expect(l).toHaveTextContent('Faltam 2 semanas');
+    expect(l).toHaveTextContent('Só com mais 2 semanas de corridas');
     expect(within(frame('Carga aguda : crónica')).getByTestId('chart-frame-value')).toHaveTextContent('—');
   });
 

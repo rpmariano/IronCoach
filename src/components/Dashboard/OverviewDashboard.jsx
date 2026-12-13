@@ -99,8 +99,9 @@ const partialText = (coisa, dataStart) => `Só há ${coisa} registados desde ${d
    hoje e o ACWR da Corrida é o de hoje (revisão 2026-10-04: a frase genérica
    "hoje não entra nas contas" estava ao lado do número que a desmentia). */
 const TODAY_NOTE = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias completos. A pesagem de hoje e o ACWR já entram.';
-// No v2, sem a sigla (3.ª crítica): a carga de treino.
-const TODAY_NOTE_V2 = 'Hoje ainda não acabou: corrida, ginásio e nutrição contam só os dias completos. A pesagem de hoje e a carga de treino já entram.';
+/* No v2 diz-se em cada cartão, junto do número que hoje não mexe (10.ª crítica, P2), e não numa nota
+   por cima de todos. A pesagem e a carga já contam hoje: não levam nada. */
+const WITHOUT_TODAY = 'Sem contar hoje, que ainda não acabou';
 
 /* "Semana passada (28 set – 4 out): 24,5 km em 3 corridas · 2 sessões de força ·
    refeições em 5 dias" — o resumo do ecrã "a começar" (R8). Só diz o que houve. */
@@ -132,7 +133,10 @@ function pillarsOf(view, v2 = false) {
   {
     const missing = r.acwr.missing;
     // Numa semana passada o ACWR é o do FIM dessa semana: "faltavam", não "faltam".
-    let badge = missing
+    // No v2, em linguagem de corredor (10.ª crítica): «Carga: faltam 2 semanas» não dizia de quê.
+    let badge = missing && v2
+      ? { label: r.acwr.atWeekEnd ? 'Carga: era cedo' : 'Carga: ainda é cedo', color: 'neutral' }
+      : missing
       ? { label: `${sigla}: ${r.acwr.atWeekEnd ? 'faltavam' : 'faltam'} ${missing} ${missing === 1 ? 'semana' : 'semanas'}`, color: 'neutral' }
       : { label: cargaLabel(sigla, r.acwr.label), color: ACWR_COLOR[r.acwr.tone] };
     const lines = [];
@@ -143,10 +147,14 @@ function pillarsOf(view, v2 = false) {
       lines.push(r.count > 0 ? `${r.count} ${plural(r.count, 'corrida', 'corridas')} ${semana}` : `Sem corridas ${semana}`);
       if (r.partial && !isCurrent) lines.push(partialText('corridas', r.dataStart));
     }
-    if (r.hasHistory && !r.beforeData && r.acwr.atWeekEnd) lines.push(v2 ? 'Carga no fim dessa semana' : 'ACWR no fim dessa semana');
+    if (v2 && missing && r.hasHistory && !r.beforeData) {
+      const semanas = `${missing} ${missing === 1 ? 'semana' : 'semanas'}`;
+      lines.push(r.acwr.atWeekEnd ? `Faltavam corridas em mais ${semanas} para saber a carga` : `Corre em mais ${semanas} para saberes se a carga está certa`);
+    } else if (r.hasHistory && !r.beforeData && r.acwr.atWeekEnd) lines.push(v2 ? 'Carga no fim dessa semana' : 'ACWR no fim dessa semana');
     // Caminhadas à parte (2026-10-05): não contam para os km nem para a carga.
     if (r.walks) lines.push(`${r.walks.count} ${plural(r.walks.count, 'caminhada', 'caminhadas')} · ${dec(r.walks.km, 1)} km (à parte)`);
     const shows = r.hasHistory && closed && !r.beforeData;
+    if (v2 && shows && isCurrent) lines.unshift(WITHOUT_TODAY);
     run = {
       kpi: shows ? (r.km > 0 ? dec(r.km, 1) : '0') : '—',
       kpiUnit: shows ? `km ${isCurrent ? 'esta semana' : 'na semana'}` : '',
@@ -179,6 +187,7 @@ function pillarsOf(view, v2 = false) {
     }
     let badge = { label: 'Sem dados', color: 'neutral' };
     const gShows = g.hasHistory && closed && !g.beforeData;
+    if (v2 && gShows && isCurrent) lines.unshift(WITHOUT_TODAY);
     if (g.beforeData) badge = BEFORE_DATA;
     else if (gShows) {
       if (g.strength >= g.target) badge = { label: 'Alvo cumprido', color: 'green' };
@@ -260,6 +269,7 @@ function pillarsOf(view, v2 = false) {
         spoken: `${dir.direction === 'flat' ? 'Igual' : dir.direction === 'up' ? 'Subiu' : 'Desceu'} face ${n.delta.label}, que teve ${prevText} dias com as calorias no objetivo`,
       };
     }
+    if (v2 && kpi !== '—' && isCurrent) lines.unshift(WITHOUT_TODAY);
     nutri = { kpi, kpiUnit, badge, delta: nDelta, subtitle: lines };
   }
 
@@ -496,8 +506,7 @@ function OverviewDashboard({ scrollToTab }) {
   return (
     <div className={v2 ? "v2-geral fade-in pb-8 pt-2" : "space-y-4 fade-in pb-8 pt-2"}>
       {/* ─── Secção 1: Visão Estratégica ──────────────── */}
-      {/* No v2, maiúsculas à portuguesa (3.ª crítica). */}
-      {v2 ? <h2 className="v2-label">Visão estratégica</h2> : (
+      {v2 ? <h2 className="v2-label">Como estás para correr</h2> : (
       <div className="px-1">
         <p className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-widest mb-2">Visão Estratégica</p>
       </div>
@@ -543,7 +552,7 @@ function OverviewDashboard({ scrollToTab }) {
 
       {/* R2: hoje ainda não acabou. O Geral não tem vista "Dia" (sem "toca em Dia")
           e o Corpo e o ACWR contam hoje: o texto diz o que cada pilar faz de facto. */}
-      <TodayExcludedNote period={view.period} text={v2 ? TODAY_NOTE_V2 : TODAY_NOTE} />
+      {!v2 && <TodayExcludedNote period={view.period} text={TODAY_NOTE} style={{ padding: '0 12px', textAlign: 'center' }} />}
 
       {view.earlyState === 'a_comecar' && view.period.isCurrent && (
         <EarlyPeriodState

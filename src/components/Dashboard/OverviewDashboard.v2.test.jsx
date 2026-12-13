@@ -83,9 +83,22 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
     const { container } = renderOverview();
     const titles = [...container.querySelectorAll('h2.v2-label')].map((h) => h.textContent);
     // Maiúsculas à portuguesa (3.ª crítica, 2026-11-30).
-    expect(titles).toEqual(expect.arrayContaining(['Visão estratégica', 'As tuas áreas']));
+    expect(titles).toEqual(expect.arrayContaining(['Como estás para correr', 'As tuas áreas']));
     expect(container.querySelector('.uppercase.tracking-widest')).toBeNull();
     expect(container.firstChild).toHaveClass('v2-geral');
+  });
+
+  // 10.ª crítica, P2: o que hoje não conta diz-se no cartão do número, e a carga em linguagem de corredor.
+  it('hoje por contar diz-se em cada área afetada, sem nota solta, e a carga não fica «faltam 2 semanas»', () => {
+    on();
+    renderOverview();
+    expect(screen.queryByTestId('today-excluded-note')).toBeNull();
+    const corrida = screen.getAllByTestId('pillar-card-v2').find((c) => /Corrida/.test(c.textContent));
+    expect(corrida).toHaveTextContent('Sem contar hoje, que ainda não acabou');
+    expect(corrida).toHaveTextContent('Carga: ainda é cedo');
+    expect(corrida).toHaveTextContent(/Corre em mais \d semanas? para saberes se a carga está certa/);
+    const corpo = screen.getAllByTestId('pillar-card-v2').find((c) => /Corpo/.test(c.textContent));
+    expect(corpo).not.toHaveTextContent('Sem contar hoje');
   });
 
   it('o período e os pilares da semana são planos: sem vidro, sem sombra, sem pílulas', () => {

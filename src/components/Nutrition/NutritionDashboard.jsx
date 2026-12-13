@@ -338,8 +338,7 @@ export default function NutritionDashboard() {
       <EnteredProviders entered={entered}>
         <div className="v2-evo-nutri space-y-3 fade-in pb-20">
           {header}
-          <TodayExcludedNote period={v.period} hasDayView />
-          <PeriodSummary navigator={nav} rows={rows} days={0} module="nutricao" />
+          <PeriodSummary todayNote={<TodayExcludedNote period={v.period} hasDayView />} navigator={nav} rows={rows} days={0} module="nutricao" />
           <EarlyPeriodState
             state="a_comecar"
             kind={kind}
@@ -388,8 +387,8 @@ export default function NutritionDashboard() {
     <EnteredProviders entered={entered}>
       <div className="v2-evo-nutri space-y-3 fade-in pb-20">
         {header}
-        <TodayExcludedNote period={v.period} hasDayView />
         <PeriodSummary
+          todayNote={<TodayExcludedNote period={v.period} hasDayView />}
           navigator={nav}
           // "Só 3 dias fechados em outubro" — ou, com o 1.º registo a meio do
           // período, "Só 2 dias fechados desde 30 set" (os de antes não contam).

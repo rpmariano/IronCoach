@@ -78,7 +78,8 @@ describe('o seletor e o navegador (R1)', () => {
     monta({ sessions: SETEMBRO, kind: 'mes', offset: 0 });
     const nota = screen.getByTestId('today-excluded-note');
     // No topo, antes das contas (9.ª crítica).
-    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Dentro do cartão dos números, e não solta por cima dele (10.ª crítica).
+    expect(screen.getByTestId('period-summary')).toContainElement(screen.getByTestId('today-excluded-note'));
     expect(nota).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas.');
     expect(nota).not.toHaveTextContent(/toca em Dia/);
   });
