@@ -14,6 +14,7 @@ import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
+import { useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -193,6 +194,7 @@ export default function RunAgenda({ onClose }) {
 
   const editingEventId = editingRaceId;
   const isFormOpen = true;
+  useFocusTitleOnOpen();
   const [activePage, setActivePage] = useState('hub'); // 'hub' | 'details'
   // O Design v2 (utils/designV2.js): o cabeçalho do hub com o seletor plano de dois.
   const v2 = useDesignV2();
@@ -1210,7 +1212,7 @@ export default function RunAgenda({ onClose }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
-                <h2 className="text-sm font-semibold text-[var(--text-1)]">{v2 ? 'Nova prova' : 'Nova Prova'}</h2>
+                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">{v2 ? 'Nova prova' : 'Nova Prova'}</h1>
               </div>
               <button
                 onClick={attemptCloseForm}

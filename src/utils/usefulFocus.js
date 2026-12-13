@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 /* Para onde vai o foco quando o sítio onde estava desaparece (um aviso que fecha, um cartão que se
    elimina): o de antes, se ainda existir; senão o título do ecrã. Nunca o topo da página. */
 export function focusUseful(preferred = null) {
@@ -10,6 +12,19 @@ export function focusUseful(preferred = null) {
   if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
   title.style.outline = 'none';
   title.focus({ preventScroll: true });
+}
+
+/** Ao abrir um ecrã de registo, o foco vai para o título dele (menores da 9.ª crítica): pelo «+», ficava
+ *  no «+» da barra, por baixo do formulário. Um campo já focado, ou um diálogo aberto, fica como está. */
+export function useFocusTitleOnOpen() {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const at = document.activeElement;
+      if (document.querySelector('[role="dialog"]') || at?.matches?.('input, textarea, select')) return;
+      focusUseful();
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 }
 
 /** Só se o foco se perdeu (caiu no body). */

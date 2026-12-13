@@ -1175,6 +1175,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 type="text"
                 enterKeyHint="done"
                 aria-label="Nome do alimento a adicionar"
+                aria-invalid={/nome/.test(foodError) || undefined}
+                aria-describedby={/nome/.test(foodError) ? 'mr-alimento-erro' : undefined}
                 placeholder="Ex.: peito de frango grelhado"
                 value={itemName}
                 onChange={e => { setItemName(e.target.value); setFoodError(''); setIsFormDirty(true); }}
@@ -1190,7 +1192,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 placeholder="g"
                 value={itemGrams}
                 onChange={e => { setItemGrams(e.target.value); setFoodError(''); setIsFormDirty(true); }}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim()) handleAddItem(); } }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim() || itemGrams.trim()) handleAddItem(); } }}
                 className="text-center"
               />
               <button
@@ -1202,11 +1204,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleAddItem}
                 disabled={!itemName.trim()}
+                aria-describedby={itemName.trim() ? undefined : 'mr-adicionar-motivo'}
                 className="v2-btn is-sm is-sq"
               >
                 <Plus size={20} aria-hidden="true" />
               </button>
             </div>
+            {!itemName.trim() && <span id="mr-adicionar-motivo" className="sr-only">Escreve primeiro o nome do alimento.</span>}
             {foodError && (
               <p id="mr-alimento-erro" role="alert" data-testid="meal-food-error" className="mt-2 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>{foodError}</p>
             )}

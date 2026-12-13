@@ -1211,7 +1211,7 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     useAppStore.setState({ editingRaceId: null });
     renderAgenda();
     expect(screen.queryByTestId('race-hub-screen')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Nova Prova' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Nova Prova' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));

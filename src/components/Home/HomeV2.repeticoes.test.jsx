@@ -73,12 +73,14 @@ describe('Início sem treino no plano', () => {
     expect(carol?.textContent || '').not.toMatch(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
   });
 
-  // Revisão de e5b4cea9: com outro dia escolhido o «Hoje» não aparece, e a Carol volta a dizer o dia.
-  it('com outro dia escolhido na faixa, a Carol diz o que é hoje', async () => {
+  // 9.ª crítica: a fala da Carol está por cima da faixa e não muda com o dia escolhido. Aparecer só com
+  // outro dia (e5b4cea9) empurrava a faixa debaixo do dedo.
+  it('com outro dia escolhido na faixa, a fala da Carol fica como estava', async () => {
     await renderHome();
     await screen.findByTestId('home-v2-today');
+    const antes = screen.queryByTestId('home-v2-carol')?.textContent;
     fireEvent.click(screen.getAllByTestId('home-v2-week-day').find((b) => b.getAttribute('aria-label').startsWith('sexta')));
     await waitFor(() => expect(screen.queryByTestId('home-v2-today')).toBeNull());
-    expect(screen.getByTestId('home-v2-carol')).toHaveTextContent(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
+    expect(screen.queryByTestId('home-v2-carol')?.textContent).toBe(antes);
   });
 });

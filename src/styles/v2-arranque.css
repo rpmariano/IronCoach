@@ -84,6 +84,7 @@
 .v2-arr-who { flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
 .v2-arr-who > span { font-size: 15px; font-weight: 600; color: var(--v2-carol); }
 .v2-arr-h { flex-shrink: 0; margin: 14px 0 0; font: 800 30px/1.08 var(--v2-font-num); color: var(--v2-ink); text-wrap: balance; }
+.v2-arr-h:focus { outline: none; }
 .v2-arr-h.is-center { text-align: center; }
 .v2-arr-why { flex-shrink: 0; margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--v2-ink2); }
 .v2-arr-why.is-center { text-align: center; }

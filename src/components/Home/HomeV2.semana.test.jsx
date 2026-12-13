@@ -414,15 +414,19 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     expect(screen.getByTestId('home-v2')).not.toHaveTextContent('Corrida Cancelada');
   });
 
-  // Revisão pré-deploy de 8b78ed08: o check-in sobe só em hoje; com outro dia escolhido na faixa, fica
-  // no fundo (o lugar de sempre), depois do dia escolhido.
-  it('sem ação no dia, o check-in sobe; escolhido outro dia, volta ao fundo', async () => {
+  // Menores da 9.ª crítica: a faixa não se mexe ao tocar num dia. Está por cima do dia escolhido, e o que
+  // está por cima dela (o check-in, as linhas por registar, a Carol) não muda com ele.
+  it('escolher um dia não muda nada por cima da faixa', async () => {
     vi.setSystemTime(new Date(2026, 11, 8, 9, 0));
     await renderHome();
     const depoisDoDia = () => !!(screen.getByTestId('home-v2-day-title').compareDocumentPosition(screen.getByTestId('home-v2-checkin')) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(depoisDoDia()).toBe(false);
+    const faixa = screen.getByTestId('home-v2-weeknav');
+    expect(faixa.compareDocumentPosition(screen.getByTestId('home-v2-day-title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const porCima = () => [...faixa.parentElement.children].slice(0, [...faixa.parentElement.children].indexOf(faixa)).map((el) => el.textContent);
+    const antes = porCima();
     fireEvent.click(dias()[0]);
     expect(screen.getAllByTestId('home-v2-checkin')).toHaveLength(1);
-    expect(depoisDoDia()).toBe(true);
+    expect(porCima()).toEqual(antes);
   });
 });

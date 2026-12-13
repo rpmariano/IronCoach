@@ -96,7 +96,7 @@ describe('RaceHubView — Design v2', () => {
     // A frase inteira do objetivo ambicioso num ⓘ, recolhida.
     const why = screen.getByTestId('race-pacing-ambitious');
     expect(why).not.toBeVisible();
-    const i = screen.getByRole('button', { name: 'Porque decide ao km' });
+    const i = screen.getByRole('button', { name: /^Porque é que a prova se decide ao km \d/ });
     fireEvent.click(i);
     expect(i).toHaveAttribute('aria-expanded', 'true');
     expect(why).toBeVisible();

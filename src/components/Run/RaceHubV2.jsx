@@ -223,7 +223,7 @@ export default function RaceHubV2({
       type="button"
       className="v2-info"
       data-testid="race-pacing-ambitious-toggle"
-      aria-label="Porque decide ao km"
+      aria-label={plan?.decisionKm ? `Porque é que a prova se decide ao km ${kmN(plan.decisionKm)}` : 'Porque é que o objetivo é ambicioso'}
       aria-expanded={showWhy}
       aria-controls="race-pacing-ambitious"
       onClick={() => setShowWhy((v) => !v)}

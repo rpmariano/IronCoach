@@ -149,6 +149,21 @@ describe('Onboarding — os passos guiados', () => {
     expect(passo()).toBe('fecho');
   });
 
+  it('um h1 por ecrã, com o foco nele ao mudar de passo; «Quem és» em branco avisa no passo seguinte', () => {
+    renderOnboarding();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    clicar('Vamos a isso');
+    expect(screen.getByRole('heading', { level: 1, name: 'Diz-me quem és.' })).toHaveFocus();
+    clicar('Continuar');
+    expect(passo()).toBe('objetivo');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(screen.getByTestId('arr-aviso-vazio')).toHaveTextContent('ficaram por preencher a idade, a altura e o peso');
+    clicar('Voltar');
+    fireEvent.change(document.getElementById('arr-height_cm'), { target: { value: '178' } });
+    clicar('Continuar');
+    expect(screen.queryByTestId('arr-aviso-vazio')).toBeNull();
+  });
+
   it('"Voltar" recua um passo de cada vez', () => {
     renderOnboarding();
     clicar('Vamos a isso');
@@ -645,7 +660,7 @@ describe('Onboarding — a Carol responde', () => {
     clicar('Continuar'); // alertas
     clicar('Continuar'); // prova
     clicar('Ainda não tenho prova marcada'); // fecho
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Está feito, Rui.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Está feito, Rui.');
   });
 
   it('a nota do passo passa a ser a resposta dela à escolha', () => {

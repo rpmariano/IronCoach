@@ -219,6 +219,8 @@ describe('OverviewDashboard — a semana de calendário, só dias fechados', () 
     expect(within(c).getByText('8,0')).toBeInTheDocument();
     expect(within(c).getByText('1 corrida esta semana')).toBeInTheDocument();
     const nota = screen.getByTestId('today-excluded-note');
+    // No topo, antes das contas (9.ª crítica).
+    expect(nota.previousElementSibling).toHaveAttribute('aria-label', 'Período');
     expect(nota.textContent).not.toMatch(/toca em Dia/i);
     // a nota não afirma que "hoje não entra nas contas" — o Corpo e o ACWR contam hoje
     expect(nota.textContent).not.toMatch(/não entra nas contas/);
@@ -232,6 +234,8 @@ describe('OverviewDashboard — a semana de calendário, só dias fechados', () 
     expect(within(pilar('Corpo')).getByText('kg · hoje')).toBeInTheDocument();
     expect(within(pilar('Corpo')).getByText(/1 avaliação esta semana/)).toBeInTheDocument();
     const nota = screen.getByTestId('today-excluded-note');
+    // No topo, antes das contas (9.ª crítica).
+    expect(nota.previousElementSibling).toHaveAttribute('aria-label', 'Período');
     expect(nota).toHaveTextContent('A pesagem de hoje');
     expect(nota.textContent).not.toMatch(/não entra nas contas/);
   });

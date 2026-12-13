@@ -281,6 +281,7 @@ export default function GymDashboard() {
     return (
       <div className="v2-evo-gym fade-in">
         <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
+        {today}
         <PeriodSummary
           module="ginasio"
           navigator={navigator}
@@ -298,7 +299,6 @@ export default function GymDashboard() {
           previousSummary={prevPeriodSummary}
           {...(view.fallbacks?.data?.type === 'kind' ? fallbackAction(view.fallbacks.data, cal) : {})}
         />
-        {today}
       </div>
     );
   }
@@ -339,6 +339,7 @@ export default function GymDashboard() {
   return (
     <div className="v2-evo-gym fade-in">
       <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
+      {today}
 
       <PeriodSummary
         module="ginasio"
@@ -416,7 +417,6 @@ export default function GymDashboard() {
         </>
       )}
 
-      {today}
     </div>
   );
 }

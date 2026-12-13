@@ -291,6 +291,19 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it('gramas sem nome: o erro fica ligado ao campo do nome, com o foco nele; e o «+» desativado diz porquê', () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    const nome = screen.getByLabelText('Nome do alimento a adicionar');
+    const gramas = screen.getByLabelText(/^Gramas do alimento a adicionar/);
+    expect(screen.getByRole('button', { name: 'Adicionar alimento' })).toHaveAccessibleDescription('Escreve primeiro o nome do alimento.');
+    fireEvent.change(gramas, { target: { value: '100' } });
+    fireEvent.keyDown(gramas, { key: 'Enter' });
+    expect(nome).toHaveFocus();
+    expect(nome).toHaveAttribute('aria-invalid', 'true');
+    expect(nome).toHaveAccessibleDescription('Escreve o nome do alimento.');
+    expect(gramas).not.toHaveAttribute('aria-invalid');
+  });
+
   it('permite adicionar um alimento sem indicar as gramas — o Coach estima a porção', async () => {
     const finalMeal = { id: 'meal-9', meal_items: [{ id: 'item-9' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: finalMeal }, error: null });

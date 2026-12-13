@@ -69,6 +69,8 @@ export function V2ComposerRow({
   textareaRef, value, onChange, onSend,
 }) {
   const empty = !value.trim() && !photosCount;
+  // Porque não dá para enviar, para o leitor de ecrã (menores da 9.ª crítica).
+  const motivo = coachLoading ? 'Espera pela resposta da Carol.' : photoBusy ? 'A foto ainda está a ser preparada.' : empty ? 'Escreve uma mensagem ou junta uma foto.' : null;
   return (
     <div className="v2-chat-composer">
       {photosCount < MAX_CHAT_PHOTOS && (
@@ -92,10 +94,12 @@ export function V2ComposerRow({
         onClick={onSend}
         disabled={empty || coachLoading || photoBusy}
         aria-label="Enviar pergunta à Carol"
+        aria-describedby={motivo ? 'coach-enviar-motivo' : undefined}
         className="v2-chat-send"
       >
         {coachLoading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Send className="w-5 h-5" aria-hidden="true" />}
       </button>
+      {motivo && <span id="coach-enviar-motivo" className="sr-only">{motivo}</span>}
     </div>
   );
 }

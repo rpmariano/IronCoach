@@ -47,6 +47,8 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     expect(within(b).queryByTestId('rep-unit-toggle')).toBeNull();
 
     const mais = within(b).getByRole('button', { name: 'Mais opções, Gémeos na máquina' });
+    // Fechado, não aponta para um menu que não existe (9.ª crítica).
+    expect(mais).not.toHaveAttribute('aria-controls');
     expect(mais).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(mais);
     expect(mais).toHaveAttribute('aria-expanded', 'true');

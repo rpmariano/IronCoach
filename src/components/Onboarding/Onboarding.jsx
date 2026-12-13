@@ -503,6 +503,19 @@ export default function Onboarding({ reentry = false, onDone }) {
     setMostrarErros(true);
     document.getElementById(`arr-${primeiro}`)?.focus();
   };
+  /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
+     topo da página, e o leitor de ecrã não dizia que o passo mudou. */
+  const passoAnterior = useRef(step);
+  useEffect(() => {
+    if (passoAnterior.current === step) return;
+    passoAnterior.current = step;
+    const h1 = scrollRef.current?.querySelector('h1');
+    if (!h1) return;
+    h1.setAttribute('tabindex', '-1');
+    h1.focus({ preventScroll: true });
+  }, [step]);
+  // «Quem és» sem nada do que entra nas contas: diz-se no passo seguinte o que fica por calcular, sem travar ninguém.
+  const semDadosDeContas = !['birth_date', 'height_cm', 'weight_kg'].some((k) => String(draft[k] ?? '').trim());
   const recuar = () => {
     if (step === 0) { onDone?.(); return; }
     setSentido(-1);
@@ -521,7 +534,16 @@ export default function Onboarding({ reentry = false, onDone }) {
     switch (STEP_KEYS[step]) {
       case 'carol': return <StepCarol />;
       case 'quem-es': return <StepQuemEs draft={draft} set={set} errors={mostrarErros ? problemasQuemEs : undefined} />;
-      case 'objetivo': return <StepObjetivo draft={draft} set={set} />;
+      case 'objetivo': return (
+        <>
+          {semDadosDeContas && (
+            <p role="status" data-testid="arr-aviso-vazio" className="v2-arr-why" style={{ margin: '0 0 16px' }}>
+              No passo 1 ficaram por preencher a idade, a altura e o peso. Sem eles, as calorias e as zonas de treino não se calculam. Volta atrás, ou preenche-os depois no Perfil.
+            </p>
+          )}
+          <StepObjetivo draft={draft} set={set} />
+        </>
+      );
       case 'como-corres': return <StepComoCorres draft={draft} set={set} />;
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;

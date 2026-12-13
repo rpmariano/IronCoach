@@ -41,14 +41,14 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(screen.getByTestId('body-reg-shot')).toBeInTheDocument();
     expect(screen.getByText('Prints da balança')).toBeInTheDocument();
     expect(screen.queryByText('Quando')).toBeNull();
-    expect(screen.queryByText('As medidas')).toBeNull();
+    expect(screen.queryByText('Outras medidas')).toBeNull();
     // Sem prints, o «Analisar» da barra não grava uma avaliação vazia.
     expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
     expect(screen.queryByTestId('body-reg-manual')).toBeNull();
     expect(screen.queryByTestId('body-reg-shot')).toBeNull();
-    expect(sectionTitles()).toEqual(['Prints da balança', 'Quando', 'As medidas', 'Condições e observações']);
+    expect(sectionTitles()).toEqual(['Prints da balança', 'Peso', 'Quando', 'Outras medidas', 'Condições e observações']);
     // Vazio, o botão está inativo e diz porquê; com um valor, abre (8.ª crítica, P2).
     expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve pelo menos um valor');
@@ -59,7 +59,7 @@ describe('Corpo v2 — começa pelo print', () => {
   it('juntar um print na área tracejada abre o formulário com o «Ler os prints e preencher»', async () => {
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
-    expect(screen.getByText('As medidas')).toBeInTheDocument();
+    expect(screen.getByText('Outras medidas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe('Corpo v2 — começa pelo print', () => {
     render(<BodyRegistration onClose={() => {}} assessmentIdToEdit="a-1" />);
     expect(screen.queryByTestId('body-reg-manual')).toBeNull();
     expect(screen.queryByText('Prints da balança')).toBeNull();
-    expect(sectionTitles()).toEqual(['Quando', 'As medidas', 'Condições e observações']);
+    expect(sectionTitles()).toEqual(['Peso', 'Quando', 'Outras medidas', 'Condições e observações']);
   });
 
   it('secções planas: sem círculos numerados e os números em .v2-num', () => {
@@ -94,7 +94,7 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(document.querySelector('.reg-section')).toBeNull();
     expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
     expect(screen.getByLabelText('Peso (kg)')).toHaveClass('v2-num');
-    expect(document.querySelectorAll('.v2-bodyreg-sec')).toHaveLength(4);
+    expect(document.querySelectorAll('.v2-bodyreg-sec')).toHaveLength(5);
   });
 });
 

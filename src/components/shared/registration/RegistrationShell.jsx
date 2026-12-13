@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
+import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
@@ -73,6 +74,7 @@ export default function RegistrationShell({
   // O botão que gravava desativa-se enquanto espera e perde o foco: se a gravação falha, o foco vai
   // para a frase dela em vez de recomeçar no topo da página.
   const barRef = useRef(null);
+  useFocusTitleOnOpen();
   useEffect(() => {
     if (!error?.message || isSaving || errorField) return;
     const at = document.activeElement;

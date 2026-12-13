@@ -541,6 +541,10 @@ function OverviewDashboard({ scrollToTab }) {
         <PeriodNav cal={cal} module="hub" />
       </section>
 
+      {/* R2: hoje ainda não acabou. O Geral não tem vista "Dia" (sem "toca em Dia")
+          e o Corpo e o ACWR contam hoje: o texto diz o que cada pilar faz de facto. */}
+      <TodayExcludedNote period={view.period} text={v2 ? TODAY_NOTE_V2 : TODAY_NOTE} />
+
       {view.earlyState === 'a_comecar' && view.period.isCurrent && (
         <EarlyPeriodState
           state="a_comecar"
@@ -594,9 +598,6 @@ function OverviewDashboard({ scrollToTab }) {
         />
       </div>
 
-      {/* R2: hoje ainda não acabou. O Geral não tem vista "Dia" (sem "toca em Dia")
-          e o Corpo e o ACWR contam hoje: o texto diz o que cada pilar faz de facto. */}
-      <TodayExcludedNote period={view.period} text={v2 ? TODAY_NOTE_V2 : TODAY_NOTE} />
       {view.nutrition.approxGoals && view.nutrition.enough && (
         <p
           data-testid="approx-goals-note"

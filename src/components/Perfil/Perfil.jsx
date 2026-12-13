@@ -827,9 +827,8 @@ export default function Perfil() {
                 className={v2 ? 'v2-perfil-link' : 'w-full min-h-[44px] flex items-center justify-between gap-2 bg-[var(--surface-soft)] border border-[var(--border-glass)] rounded-xl px-3 py-2.5 text-left hover:bg-[var(--surface-glass)] transition'}
               >
                 <span className="text-[11px] text-[var(--text-3)]">
-                  Restrições alimentares e alergias agora vivem na aba{' '}
-                  <span className="font-semibold" style={{ color: 'var(--mod-coach-to)' }}>Carol</span>
-                  , junto da Memória da Carol.
+                  As restrições alimentares e as alergias estão na aba{' '}
+                  <span className="font-semibold" style={{ color: 'var(--mod-coach-to)' }}>Carol</span>, com a Memória da Carol.
                 </span>
                 <ChevronRight size={14} className="text-[var(--text-3)] shrink-0" />
               </button>

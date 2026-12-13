@@ -657,7 +657,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A prova de hoje que já passou e falta registar (dayStatus): com o «Hoje» à vista, o «Registar» é
      dele e a linha «Falta registar» dessa prova sai (7.ª crítica, P1). */
   const estadoHoje = statusOf(today, hoje);
-  const hojeLevaRegistar = !diaDaProva && !foraDeHoje && !semPlano && estadoHoje.state === 'provaPorRegistar';
+  const hojeLevaRegistar = !diaDaProva && !semPlano && estadoHoje.state === 'provaPorRegistar';
   const semPlanoAcao = () => {
     if (semPlano?.raceId) { onOpenRace(semPlano.raceId); return; }
     const st = useAppStore.getState();
@@ -729,7 +729,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      fala da Carol não repete a ação. */
   const heroAbreAProva = !!race;
   // Só no próprio dia (revisão pré-deploy de 8b78ed08): com outro dia escolhido na faixa, não há check-in.
-  const checkinEmCima = !diaDaProva && !action && !foraDeHoje;
+  const checkinEmCima = !diaDaProva && !action;
   const semAbrirRepetido = (m) => (heroAbreAProva ? withoutOpenRaceAction(m, race.id) : m);
   // No dia da prova, a única ação é a da fase: «Abrir o plano da prova» antes da partida, «Registar a
   // prova» depois. Registada, a ação seria «Abrir a prova», que o herói já faz.
@@ -746,8 +746,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      faixa (aí o bloco é desse dia, e só a Carol diz o que é hoje; revisão de e5b4cea9). */
   const doMomento = useMemo(() => {
     const base = withRaceVoice(carolMessagesForMoment(messages, momento), raceVoice);
-    return diaDaProva || foraDeHoje ? base : withoutDayLine(base);
-  }, [messages, momento, raceVoice, diaDaProva, foraDeHoje]);
+    return diaDaProva ? base : withoutDayLine(base);
+  }, [messages, momento, raceVoice, diaDaProva]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
@@ -912,6 +912,19 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </button>
       )}
 
+      {/* A faixa por cima do dia escolhido (menores da 9.ª crítica): o dia muda de altura, e com ela por
+          baixo os botões fugiam do dedo ao tocar num dia. O que está por cima não depende do dia. */}
+      <WeekStrip
+        weeks={semanasFaixa}
+        today={today}
+        selected={diaEscolhido}
+        onSelect={(iso) => setDiaEscolhido(iso)}
+        statusOf={statusOf}
+        title={weekTitle(semanaOffset, segundaVista)}
+        onPrev={() => setSemanaOffset((o) => o - 1)}
+        onNext={() => setSemanaOffset((o) => o + 1)}
+      />
+
       <div className="v2-label-row">
         <h2 className="v2-label" data-testid="home-v2-day-title">{dayTitle(diaEscolhido, today)}</h2>
         {(foraDeHoje || semanaOffset !== 0) && (
@@ -957,17 +970,6 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       )}
       </>
       )}
-
-      <WeekStrip
-        weeks={semanasFaixa}
-        today={today}
-        selected={diaEscolhido}
-        onSelect={(iso) => setDiaEscolhido(iso)}
-        statusOf={statusOf}
-        title={weekTitle(semanaOffset, segundaVista)}
-        onPrev={() => setSemanaOffset((o) => o - 1)}
-        onNext={() => setSemanaOffset((o) => o + 1)}
-      />
 
       <h2 className="v2-label">Nutrição de hoje</h2>
       {kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (

@@ -338,6 +338,7 @@ export default function NutritionDashboard() {
       <EnteredProviders entered={entered}>
         <div className="v2-evo-nutri space-y-3 fade-in pb-20">
           {header}
+          <TodayExcludedNote period={v.period} hasDayView />
           <PeriodSummary navigator={nav} rows={rows} days={0} module="nutricao" />
           <EarlyPeriodState
             state="a_comecar"
@@ -355,7 +356,6 @@ export default function NutritionDashboard() {
             onViewPrevious={v.firstPeriod ? undefined : cal.prev}
             previousSummary={previousSummaryText(v, { withKind: true })}
           />
-          <TodayExcludedNote period={v.period} hasDayView />
         </div>
       </EnteredProviders>
     );
@@ -388,6 +388,7 @@ export default function NutritionDashboard() {
     <EnteredProviders entered={entered}>
       <div className="v2-evo-nutri space-y-3 fade-in pb-20">
         {header}
+        <TodayExcludedNote period={v.period} hasDayView />
         <PeriodSummary
           navigator={nav}
           // "Só 3 dias fechados em outubro" — ou, com o 1.º registo a meio do
@@ -439,8 +440,6 @@ export default function NutritionDashboard() {
             />
           </>
         )}
-
-        <TodayExcludedNote period={v.period} hasDayView />
       </div>
     </EnteredProviders>
   );
