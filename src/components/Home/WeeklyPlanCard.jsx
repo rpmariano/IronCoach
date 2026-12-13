@@ -354,7 +354,7 @@ export function PlanDayCard({
               <h4 className="wpc-day-title">
                 Dia {dayNumber} <span className="wpc-day-date">{dayLabel}</span>
                 {isToday && <span className="wpc-today-tag">Hoje</span>}
-                {isOverdue && <span className="wpc-overdue-tag"><Clock size={9} style={{ marginRight: 3, verticalAlign: '-1px' }} />Em atraso</span>}
+                {isOverdue && <span className="wpc-overdue-tag"><Clock size={9} style={{ marginRight: 3, verticalAlign: '-1px' }} />Por registar</span>}
               </h4>
               <p className="wpc-day-summary">{summary}</p>
             </div>

@@ -50,6 +50,7 @@
 }
 .v2-plano-act:hover { color: var(--v2-ink); }
 .v2-plano-act.is-carol { color: var(--coach); }
+.v2-plano-act.is-fix { color: var(--v2-acc); }
 .v2-plano-act .v2-plano-meal-ic { color: var(--nutrition); }
 .v2-plano-act:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: 4px; }
 

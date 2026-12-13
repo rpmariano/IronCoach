@@ -110,7 +110,7 @@ describe('Início v2 — a faixa da semana', () => {
     expect(feito).toHaveAttribute('data-kind', 'corrida');
     expect(feito.style.background).toBe('var(--v2-week-run)');
     expect(feito.querySelector('svg')).not.toBeNull();
-    expect(dias()[3].querySelector('.v2-dot').style.background).toBe('var(--v2-week-gym)');
+    expect(dias()[3].querySelector('.v2-week-hollow-dot').style.borderColor).toBe('var(--v2-week-gym)');
     expect(dias()[3].querySelector('.v2-week-done')).toBeNull();
   });
 
@@ -140,7 +140,10 @@ describe('Início v2 — a faixa da semana', () => {
     expect(screen.queryByTestId('home-v2-today')).toBeNull();
     // Quinta: o ginásio ficou por fazer.
     fireEvent.click(dias()[3]);
-    expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Falhado');
+    expect(screen.getByTestId('home-v2-day-state')).toHaveTextContent('Por registar');
+    // A faixa diz o mesmo, com marca própria (8.ª crítica, P2).
+    expect(dias()[3]).toHaveAccessibleName(/ginásio, por registar/);
+    expect(dias()[3].querySelector('.v2-week-hollow-dot[data-kind="ginasio"]')).toBeTruthy();
     fireEvent.click(screen.getByTestId('home-v2-day-calendar'));
     expect(setPendingCalendarDate).toHaveBeenCalledWith('2026-12-03');
     expect(setActiveTab).toHaveBeenCalledWith('calendario');

@@ -19,7 +19,8 @@
 .v2-cal-mark { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .v2-cal-mark.is-prova { border-radius: 1px; transform: rotate(45deg); }
 /* A prova por registar (7.ª crítica, P1): o losango oco, como na faixa do Início. */
-.v2-cal-mark.is-prova.is-hollow { box-sizing: border-box; border: 1.5px solid; background: transparent; }
+.v2-cal-mark.is-hollow { box-sizing: border-box; width: 7px; height: 7px; border: 1.5px solid; background: transparent; }
+.v2-cal-mark.is-prova.is-hollow { width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
 .v2-cal-day.is-today .v2-cal-n { color: var(--v2-acc); }
 .v2-cal-day.is-today { border-color: var(--v2-acc); }
 .v2-cal-day.is-race .v2-cal-n { color: var(--race); }
@@ -37,6 +38,7 @@
 .v2-cal-chip[aria-pressed="true"] { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
 
 /* O título da lista do dia e o dia vazio. */
+.v2-cal-pending { margin: 0 4px; font: 500 15px/1.4 var(--v2-font); color: var(--v2-ink2); }
 .v2-cal-list-title { margin: 0; font: 700 20px/1.1 var(--v2-font-num); color: var(--v2-ink); text-transform: none; letter-spacing: 0; }
 .v2-cal-empty { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 16px; font-size: 14px; color: var(--v2-ink2); }
 .v2-cal-pager button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 0 10px; border-radius: 6px; color: var(--v2-ink2); font: 500 14px var(--v2-font); }

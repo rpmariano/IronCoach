@@ -40,7 +40,7 @@ describe('dayStatus', () => {
     const runs = [{ id: 'r', date: '2026-12-03', distance_km: 6, duration_seconds: 2000 }];
     expect(st('2026-12-03', { items, runs })).toEqual({ kind: 'corrida', state: 'feito', race: null });
     expect(st('2026-12-03', { items, gym: [{ id: 's', date: '2026-12-03' }] })).toEqual({ kind: 'ginasio', state: 'feito', race: null });
-    expect(st('2026-12-03', { items })).toEqual({ kind: 'ginasio', state: 'planeado', race: null });
+    expect(st('2026-12-03', { items })).toEqual({ kind: 'ginasio', state: 'porRegistar', race: null });
   });
 
   it('uma caminhada não é corrida feita; sem nada, descanso ou livre', () => {
@@ -52,7 +52,9 @@ describe('dayStatus', () => {
   it('feito pelo plano: todos os treinos do dia concluídos', () => {
     const items = [{ id: 'c', kind: 'corrida', status: 'concluido' }, { id: 'g', kind: 'ginasio', status: 'concluido' }];
     expect(st('2026-12-03', { items })).toMatchObject({ kind: 'corrida', state: 'feito' });
-    expect(st('2026-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] }).state).toBe('planeado');
+    // Num dia que já passou, o que ficou sem registo diz-se, com o tipo dele (8.ª crítica, P2).
+    expect(st('2026-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] })).toMatchObject({ kind: 'ginasio', state: 'porRegistar' });
+    expect(st('2099-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] }).state).toBe('planeado');
   });
 });
 

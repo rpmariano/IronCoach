@@ -21,6 +21,10 @@ import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { scrollToTop } from '../../utils/scrollToTop';
 import { useDesignV2 } from '../../utils/designV2';
 import { CalendarMonthV2 } from './CalendarV2Parts';
+import { buildPlanDays } from '../Home/WeeklyPlanCard';
+import { planItemTitle, isRacePlanItem, liveItems, trainingItems } from '../../utils/homeModels';
+import { dayStatus } from '../../utils/raceDayPhase';
+import { todayISO } from '../../lib/utils';
 import {
   CALENDAR_ALL,
   CALENDAR_FILTER_ALL,
@@ -66,7 +70,7 @@ function FilterChip({ label, color, tone, active, onClick, testId }) {
 }
 
 export default function Calendar() {
-  const { runs, raceEvents, gymSessions, meals, bodyAssessments, setRuns, setRaceEvents, setMeals, setBodyAssessments, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
+  const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRuns, setRaceEvents, setMeals, setBodyAssessments, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): a grelha e a lista na forma do v2; a lógica é esta.
   const v2 = useDesignV2();
@@ -209,6 +213,17 @@ export default function Calendar() {
 
   // A grelha e a lista do dia leem os mesmos registos já filtrados: um dia
   // só se acende com o que o filtro deixa ver.
+  /* Os treinos do plano aceite, por dia do mês que se vê (8.ª crítica, P2): só para marcar os que
+     passaram sem registo, com o mesmo estado da faixa do Início (dayStatus). */
+  const hojeISO = todayISO();
+  const planByDay = useMemo(() => {
+    const aceites = (coachPlans || []).filter((p) => p?.status === 'aceite');
+    if (!aceites.length || !daysInMonth.length) return null;
+    const ids = new Set(aceites.map((p) => p.id));
+    const items = (coachPlanItems || []).filter((i) => ids.has(i?.plan_id));
+    return new Map(buildPlanDays(items, isoDay(daysInMonth[0]), daysInMonth.length, { plans: aceites, today: hojeISO }).map((d) => [d.dateISO, d.items]));
+  }, [coachPlans, coachPlanItems, daysInMonth, hojeISO]);
+
   const { runsByDay, racesByDay, gymByDay, mealsByDay, bodyByDay } = useMemo(() => {
     const visible = filterCalendarRecords({ runs, raceEvents, gymSessions, meals, bodyAssessments }, filter);
     const groupBy = (rows) => {
@@ -316,6 +331,11 @@ export default function Calendar() {
   const selectedMeals = mealsByDay.get(selectedDayStr) || [];
   const selectedBody = bodyByDay.get(selectedDayStr) || [];
 
+  // O que o plano tinha neste dia e ficou por registar: a marca oca da grelha, dita por extenso.
+  const porRegistarDoPlano = v2 && planByDay?.get(selectedDayStr) && !(raceEvents || []).some((r) => r?.status !== 'cancelada' && r?.date?.slice(0, 10) === selectedDayStr)
+    && dayStatus(selectedDayStr, { today: hojeISO, items: planByDay.get(selectedDayStr), runs, gym: gymSessions }).state === 'porRegistar'
+    ? trainingItems(liveItems(planByDay.get(selectedDayStr))).filter((i) => i.status === 'pendente' && !isRacePlanItem(i) && (filter.type === CALENDAR_ALL || filter.type === i.kind)) : [];
+
   const hasRecords = selectedRuns.length > 0 || selectedRaces.length > 0 || selectedGym.length > 0 || selectedMeals.length > 0 || selectedBody.length > 0;
 
   return (
@@ -333,6 +353,7 @@ export default function Calendar() {
           racesByDay={racesByDay}
           runsByDay={runsByDay}
           allRuns={runs}
+          planByDay={planByDay}
           gymByDay={gymByDay}
           mealsByDay={mealsByDay}
           bodyByDay={bodyByDay}
@@ -488,6 +509,9 @@ export default function Calendar() {
           )}
         </div>
 
+        {!isRaceList && porRegistarDoPlano.length > 0 && (
+          <p className="v2-cal-pending" data-testid="calendar-plan-pending">{`No plano, por registar: ${porRegistarDoPlano.map((i) => planItemTitle(i)).join(' e ')}.`}</p>
+        )}
         {(isRaceList ? racePageInfo.total === 0 : !hasRecords) && v2 && (
           <p className="v2-cal-empty" data-testid="calendar-v2-empty">{emptyDayMessage(filter)}</p>
         )}

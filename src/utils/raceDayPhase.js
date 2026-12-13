@@ -82,7 +82,8 @@ export function raceOfDay(raceEvents, dateISO) {
  *
  *  Devolve `{ kind, state, race }`:
  *  · kind: 'prova', 'corrida', 'ginasio', 'descanso' ou 'livre';
- *  · state: 'planeado', 'feito', 'provaPorRegistar' ou 'provaRegistada';
+ *  · state: 'planeado', 'feito', 'porRegistar' (um treino do plano num dia que já passou, sem registo;
+ *    8.ª crítica, P2), 'provaPorRegistar' ou 'provaRegistada';
  *  · race: a prova da agenda desse dia, ou null.
  *
  *  As regras:
@@ -112,6 +113,9 @@ export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], 
     : treinos.some((i) => i.kind === 'ginasio') ? 'ginasio'
       : vivos.length ? 'descanso' : 'livre';
   const feito = treinos.length > 0 && treinos.every((i) => i.status === 'concluido');
+  // Um dia que passou com um treino pendente: o tipo é o desse treino, não o de outro já feito.
+  const pendente = !feito && !!today && iso < today ? treinos.filter((i) => i.status === 'pendente') : [];
+  if (pendente.length) return { kind: pendente.some((i) => i.kind === 'corrida') ? 'corrida' : pendente[0].kind, state: 'porRegistar', race: null };
   return { kind, state: feito ? 'feito' : 'planeado', race: null };
 }
 
