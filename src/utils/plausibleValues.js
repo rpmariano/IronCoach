@@ -1,7 +1,7 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
 import { formatPaceKm, parseDurationToSeconds } from './run';
 import { todayISO } from '../lib/utils';
-import { parseDurationInput } from './gymSets';
+import { formatDurationInput, parseDurationInput } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
@@ -141,21 +141,33 @@ export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
 /** A frase de uma distância de prova impossível, ou null (vazia também é null). */
 export const raceDistanceProblem = (km) => outside(km, RACE_KM_LIMITS, 'km');
 
-/** A prova do arranque, que é toda opcional: só o que foi escrito e não serve. */
-export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO()) {
+/** O objetivo de tempo como se grava: «1h45» e «50 min» passam a «1:45:00» e «50:00». O resto fica igual. */
+export function goalTimeText(goal) {
+  const time = String(goal ?? '').trim();
+  const secs = /[hm]/i.test(time) ? parseDurationInput(time) : null;
+  return secs ? formatDurationInput(secs) : time;
+}
+
+/** O problema do objetivo de tempo da prova do arranque, ou null: { message, suggestion }, como no formulário da prova. */
+export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }) {
+  const time = goalTimeText(goal);
+  if (!time) return null;
+  if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
+    return { message: 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.', suggestion: null };
+  }
+  if (raceDistanceProblem(km)) return null;
+  return runTimeProblem({ text: time.includes(':') ? time : `${time}:00`, distanceKm: readNumber(km) });
+}
+
+/** A prova do arranque, que é toda opcional: só o que foi escrito e não serve.
+ *  `goalUntouched`: o objetivo é o que já está gravado nessa prova, e ninguém lhe mexeu: não trava. */
+export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO(), { goalUntouched = false } = {}) {
   const out = {};
   if (date && date < today) out.race_date = 'Esta data já passou. Escolhe a data da prova.';
   const badKm = raceDistanceProblem(km);
   if (badKm) out.race_distance_km = badKm;
-  const time = String(goal ?? '').trim();
-  if (time) {
-    if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
-      out.race_target_time = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
-    } else if (!badKm) {
-      const bad = runTimeProblem({ text: time.includes(':') ? time : `${time}:00`, distanceKm: readNumber(km) });
-      if (bad) out.race_target_time = bad.message;
-    }
-  }
+  const badGoal = goalUntouched ? null : raceGoalProblem({ race_distance_km: km, race_target_time: goal });
+  if (badGoal) out.race_target_time = badGoal.message;
   const badClimb = type === 'trail' && outside(climb, RACE_ELEVATION_LIMITS, 'm');
   if (badClimb) out.race_elevation_gain_m = badClimb;
   return out;

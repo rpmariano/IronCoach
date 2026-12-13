@@ -289,6 +289,58 @@ describe('Onboarding — o que fica gravado', () => {
     expect(passo()).toBe('prova');
   });
 
+  describe('o objetivo de tempo da prova (revisão da 10.ª crítica)', () => {
+    const ateAProva = () => {
+      renderOnboarding();
+      clicar('Vamos a isso');
+      for (let i = 0; i < 6; i += 1) clicar('Continuar');
+      expect(passo()).toBe('prova');
+    };
+    const muda = (rotulo, value) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    const meia = (objetivo) => {
+      muda(/Nome da prova/, 'Meia de Lisboa'); muda(/Data/, '2099-03-08'); muda(/Distância/, '21.1'); muda(/Local/, 'Lisboa');
+      muda(/Objetivo de tempo/, objetivo);
+    };
+
+    it('«1h45» é aceite e grava-se 1:45:00', async () => {
+      ateAProva();
+      meia('1h45');
+      clicar('Continuar');
+      expect(passo()).toBe('fecho');
+      clicar('Ver o Início primeiro');
+      await waitFor(() => expect(raceInserts).toHaveLength(1));
+      expect(raceInserts[0]).toMatchObject({ target_time: '1:45:00', target_time_seconds: 6300 });
+    });
+
+    it('«1:45» numa meia oferece «Usar 1:45:00», e depois segue', () => {
+      ateAProva();
+      meia('1:45');
+      clicar('Continuar');
+      expect(passo()).toBe('prova');
+      fireEvent.click(screen.getByRole('button', { name: 'Usar 1:45:00' }));
+      expect(screen.getByLabelText(/Objetivo de tempo/)).toHaveValue('1:45:00');
+      expect(screen.getByLabelText(/Objetivo de tempo/)).toHaveFocus();
+      expect(screen.queryByRole('alert')).toBeNull();
+      clicar('Continuar');
+      expect(passo()).toBe('fecho');
+    });
+
+    it('um objetivo já gravado em que ninguém mexeu não trava nem abre o formulário; mexido, trava', async () => {
+      useAppStore.setState({ raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: '2099-03-08', distance_km: 21.1, race_type: 'estrada', location: 'Lisboa', target_time: 'sub 2h' }] });
+      ateAProva();
+      muda(/Objetivo de tempo/, 'sub 2');
+      clicar('Continuar');
+      expect(passo()).toBe('prova');
+      muda(/Objetivo de tempo/, 'sub 2h');
+      clicar('Continuar');
+      expect(passo()).toBe('fecho');
+      clicar('Ver o Início primeiro');
+      await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+      expect(raceInserts).toHaveLength(0);
+      expect(useAppStore.getState().openCreationMode).toBeNull();
+    });
+  });
+
   it('as respostas do passo 2 vão para profiles e o fecho grava onboarding_done', async () => {
     renderOnboarding();
     clicar('Vamos a isso');

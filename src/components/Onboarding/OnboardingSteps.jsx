@@ -11,6 +11,7 @@ import { DIETARY_RESTRICTIONS, toggleRestriction, normalizeRestrictions } from '
 import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
+import { raceGoalProblem } from '../../utils/plausibleValues';
 import { FieldInput } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -629,6 +630,8 @@ export function StepMemorias({ draft, set }) {
 /* ── 7 · A tua prova ─────────────────────────────────────────────────────── */
 
 export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
+  // Com o erro à vista, o tempo que faltava completar («1:45» numa meia é 1:45:00), como no formulário da prova.
+  const sugestaoObjetivo = errors.race_target_time ? raceGoalProblem(draft)?.suggestion?.text || null : null;
   return (
     <>
       <CarolHead title="Para que dia treinamos?" mood={reaction?.mood}>
@@ -676,13 +679,22 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
         <Field
           label="Objetivo de tempo"
           type="text"
-          inputMode="numeric"
+          inputMode="text"
           placeholder="Ex.: 1:45:00"
           id="arr-race_target_time"
           error={errors.race_target_time}
           value={draft.race_target_time}
           onChange={(e) => set('race_target_time', e.target.value)}
         />
+        {sugestaoObjetivo && (
+          <button
+            type="button"
+            className="v2-act is-race"
+            onClick={() => { set('race_target_time', sugestaoObjetivo); document.getElementById('arr-race_target_time')?.focus(); }}
+          >
+            Usar {sugestaoObjetivo}
+          </button>
+        )}
         <div>
           <FieldLabel>Terreno</FieldLabel>
           <div className="v2-arr-chips">

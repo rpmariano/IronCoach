@@ -15,7 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
-import { declaredRaceProblems, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
+import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -227,15 +227,22 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   const semanas = weeksUntil(draft.race_date);
   const temProva = !!(draft.race_name.trim() && draft.race_date && parseNum(draft.race_distance_km));
+  // A mesma prova já gravada (nome e data), e o objetivo dela, se ninguém lhe mexeu: não trava nem se regrava.
+  const provaExistente = (raceEvents || []).find((e) => (
+    String(e?.name || '').trim().toLowerCase() === draft.race_name.trim().toLowerCase()
+    && String(e?.date || '').slice(0, 10) === draft.race_date
+  )) || null;
+  const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
+  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado });
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
      formulário. Faltando alguma coisa, cai-se no comportamento antigo:
      pré-preenche e abre o formulário para ele completar. */
   const provaCompleta = !!(
     temProva
     // Um rascunho antigo pode trazer uma prova impossível: essa não se grava.
-    && !Object.keys(declaredRaceProblems(draft)).length
+    && !Object.keys(problemasDaProva).length
     && draft.race_location.trim()
-    && parseDurationToSeconds(draft.race_target_time)
+    && (objetivoIntocado || parseDurationToSeconds(goalTimeText(draft.race_target_time)))
     && (draft.race_type !== 'trail' || Number.isFinite(parseNum(draft.race_elevation_gain_m)))
   );
 
@@ -383,19 +390,17 @@ export default function Onboarding({ reentry = false, onDone }) {
   const gravarProva = useCallback(async () => {
     const userId = profile?.id;
     const distancia = parseNum(draft.race_distance_km);
-    const tempoSegundos = parseDurationToSeconds(draft.race_target_time);
-    if (!userId || !distancia || !tempoSegundos) return false;
+    const objetivo = goalTimeText(draft.race_target_time);
+    const tempoSegundos = parseDurationToSeconds(objetivo);
+    if (!userId || !distancia) return false;
     /* Reabrir o arranque pelo Perfil (reentry) restaura o rascunho com os
        campos da prova ainda preenchidos — sem esta verificação, terminá-lo
        outra vez inseria uma segunda prova igual, e o atleta nem via o
        formulário para dar por isso. O par nome+data chega: é o que ele
        reconheceria como "a mesma prova". */
     const nome = draft.race_name.trim();
-    const jaExiste = (raceEvents || []).some((e) => (
-      String(e?.name || '').trim().toLowerCase() === nome.toLowerCase()
-      && String(e?.date || '').slice(0, 10) === draft.race_date
-    ));
-    if (jaExiste) return true;
+    if (provaExistente) return true;
+    if (!tempoSegundos) return false;
     try {
       const payload = {
         user_id: userId,
@@ -404,7 +409,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         location: draft.race_location.trim(),
         race_type: draft.race_type,
         distance_km: distancia,
-        target_time: draft.race_target_time.trim(),
+        target_time: objetivo,
         target_time_seconds: tempoSegundos,
         target_pace_seconds_per_km: Math.round(tempoSegundos / distancia),
         // Sem nível declarado fica null: 'iniciante' aqui tornava impossível
@@ -436,7 +441,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, raceEvents]);
+  }, [profile, draft, raceEvents, provaExistente]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
@@ -481,7 +486,7 @@ export default function Onboarding({ reentry = false, onDone }) {
           distance_km: String(parseNum(draft.race_distance_km)),
           race_type: draft.race_type,
           location: draft.race_location.trim(),
-          target_time: draft.race_target_time.trim(),
+          target_time: goalTimeText(draft.race_target_time),
           ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
             ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
             : {}),
@@ -504,7 +509,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'quem-es': return profileValueProblems(draft);
       case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
       case 'como-corres': return weeklyHabitProblems(draft);
-      case 'prova': return declaredRaceProblems(draft);
+      case 'prova': return problemasDaProva;
       default: return {};
     }
   })();
@@ -560,7 +565,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(declaredRaceProblems(draft)).length ? null : reactToRace(draft, semanas)} errors={erros} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
