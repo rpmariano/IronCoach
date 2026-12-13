@@ -42,6 +42,7 @@ import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 import { profileValueProblems } from '../../utils/plausibleValues';
+import { refocusIfLost } from '../../utils/usefulFocus';
 import { focusMissingField } from '../shared/registration/RegistrationShell';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
@@ -514,6 +515,7 @@ export default function Perfil() {
     } catch (err) {
       console.error('Error saving profile:', err);
       showToast('Erro ao guardar o perfil.', 'error');
+      refocusIfLost('perfil-guardar');
       return false;
     } finally {
       setIsSaving(false);
@@ -664,6 +666,7 @@ export default function Perfil() {
   const saveHint = v2 && !isDirty && !isSaving ? 'Sem alterações para guardar' : null;
   const saveButtonEl = (
     <Button
+      id="perfil-guardar"
       variant="module"
       // Sem moduleColor, "module" (Button.jsx) fica só com text-white
       // shadow-sm — sem fundo nenhum, por isso "Guardar alterações"

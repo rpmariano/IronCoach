@@ -15,7 +15,7 @@ import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
-import { useFocusTitleOnOpen } from '../../utils/usefulFocus';
+import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -1056,6 +1056,7 @@ export default function RunAgenda({ onClose }) {
     } catch (err) {
       console.error('Error saving race event:', err);
       showToast('Erro ao guardar prova.', 'error');
+      refocusIfLost('ra-guardar');
       return false;
     } finally {
       setIsSubmitting(false);
@@ -1157,6 +1158,7 @@ export default function RunAgenda({ onClose }) {
   const raceSaveHint = v2 && !isSubmitting && semAlteracoes ? 'Sem alterações para guardar' : null;
   const raceSaveButton = (
     <Button
+      id="ra-guardar"
       variant="module"
       moduleColor="var(--mod-prova)"
       onClick={handleSaveForm}

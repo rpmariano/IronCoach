@@ -32,3 +32,9 @@ export function rescueFocus(preferred = null) {
   const at = typeof document === 'undefined' ? null : document.activeElement;
   if (!at || at === document.body) focusUseful(preferred);
 }
+
+/** Um botão que se desativa enquanto grava perde o foco. Se a gravação falhou, o foco volta a ele em
+ *  vez de recomeçar no topo da página (10.ª crítica, P2). Com o foco noutro sítio, fica onde está. */
+export function refocusIfLost(id) {
+  setTimeout(() => rescueFocus(document.getElementById(id)), 0);
+}

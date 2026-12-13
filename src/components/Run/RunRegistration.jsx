@@ -25,6 +25,8 @@ import { formatDatePTShort } from '../../utils/racePlanEngine';
 import { achievementsForRace } from '../../utils/achievements';
 import { isFeatureOn, useFeature } from '../../utils/features';
 import { raceResultSeconds, gpsMatchesOfficialDistance, raceTargetSeconds, racePredictionSeconds } from '../../utils/raceOutcome';
+import { format, parseISO } from 'date-fns';
+import { pt } from 'date-fns/locale';
 import { todayISO } from '../../lib/utils';
 import MissingMetricsBottomSheet from './MissingMetricsBottomSheet';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
@@ -102,8 +104,20 @@ const DEFAULT_WALK_NAME_V1 = 'Caminhada de Hoje';
    rascunho de antes pode trazer o outro). */
 const defaultRunName = () => (isDesignV2() ? 'Corrida de hoje' : DEFAULT_RUN_NAME_V1);
 const defaultWalkName = () => (isDesignV2() ? 'Caminhada de hoje' : DEFAULT_WALK_NAME_V1);
-const isDefaultRunName = (n) => n === DEFAULT_RUN_NAME_V1 || n === 'Corrida de hoje';
-const isDefaultWalkName = (n) => n === DEFAULT_WALK_NAME_V1 || n === 'Caminhada de hoje';
+/* «de hoje» só quando é hoje (10.ª crítica, P2): de outro dia, a data. Uma prova fora da agenda fica
+   «Prova»: o servidor conhece esse nome como «sem nome próprio» (nomeProprio). */
+const DATED_NAME = /^(Corrida|Caminhada) de \d{1,2} de [a-zç]+$/;
+const isDefaultRunName = (n) => n === DEFAULT_RUN_NAME_V1 || n === 'Corrida de hoje' || (DATED_NAME.test(n) && n.startsWith('Corrida'));
+const isDefaultWalkName = (n) => n === DEFAULT_WALK_NAME_V1 || n === 'Caminhada de hoje' || (DATED_NAME.test(n) && n.startsWith('Caminhada'));
+const defaultNameFor = (dateISO, { walk = false, race = false } = {}) => {
+  const base = walk ? defaultWalkName() : defaultRunName();
+  if (!isDesignV2() || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO || '') || dateISO === todayISO()) return base;
+  if (race) return 'Prova';
+  return `${walk ? 'Caminhada' : 'Corrida'} de ${format(parseISO(dateISO), "d 'de' MMMM", { locale: pt })}`;
+};
+/** O nome de um registo que vem do plano: o título do plano. */
+const planRunName = (item) => item?.title || (isDesignV2() ? planItemTitle(item) : '')
+  || (item?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName());
 /* Design v2: depois de registar a prova, o que acontece a seguir (na confirmação). */
 const RACE_NEXT_STEP_V2 = 'A Carol analisa a prova e escreve o balanço.';
 
@@ -239,7 +253,7 @@ const RASCUNHO_SEM_ASSINATURA = '__rascunho-sem-assinatura__';
 function planRunPrefill(item) {
   return {
     trainingType: item?.training_type || 'continuo',
-    name: item?.title || (item?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName()),
+    name: planRunName(item),
     distance: item?.target_distance_km ? String(item.target_distance_km) : '',
     duration: item?.target_duration ? formatDuration(item.target_duration) : '',
     elevation: item?.elevation_gain_m ? String(item.elevation_gain_m) : '',
@@ -400,8 +414,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const [runStartTime, setRunStartTime] = useState(
     startTimeInputValue(initialRace?.start_time || planItem?.start_time)
   );
-  const [runName, setRunName] = useState(initialRace?.name || planItem?.title
-    || (planItem?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName()));
+  const [runName, setRunName] = useState(initialRace?.name || (planItem ? planRunName(planItem) : defaultNameFor(runDate)));
   // Par usado nesta corrida — é daqui que sai o acumulado de km do armário
   // (Perfil → Equipamento). Fica fora da analyticalSignature de propósito:
   // trocar o par não muda a análise do Coach, por isso não deve custar uma
@@ -830,6 +843,21 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Limpa o item do plano do store assim que foi consumido para os estados
   // iniciais acima — nunca deve reaparecer numa próxima abertura "Nova Corrida".
+  // Os chips e o esforço não passam pelo onChange da moldura: o erro de gravação antigo sai na mesma.
+  useEffect(() => { if (failedSave) setErrorMsg((m) => (m === failedSave.message ? '' : m)); }, [runKind, runTrainingType, runEffortRpe, runDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // O nome por omissão acompanha o dia escolhido; um nome escrito pelo atleta (ou gravado) não muda.
+  const runNameWasRaceRef = useRef(false);
+  useEffect(() => {
+    if (runIdToEdit) return;
+    const race = runKind === 'competicao';
+    setRunName((n) => {
+      if (!(isDefaultRunName(n) || isDefaultWalkName(n) || (n === 'Prova' && runNameWasRaceRef.current))) return n;
+      return defaultNameFor(runDate, { walk: isDefaultWalkName(n), race });
+    });
+    runNameWasRaceRef.current = race;
+  }, [runDate, runKind]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => { if (fieldErrorV2) setFieldErrorV2(null); }, [runName, runDistance, runDuration, officialTime, runTrainingType, completedRaceType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -2756,6 +2784,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   };
   const handleChangeRunPlan = () => {
     if (planChoice?.mode === 'plano') {
+      const doPlano = planRunName(completingPlanItemRef.current);
+      setRunName((n) => (n === doPlano ? defaultNameFor(runDate) : n));
       completingPlanItemRef.current = null;
       // O que o plano pôs e ninguém mexeu sai com ele.
       const now = liveForm.current;
@@ -2871,8 +2901,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setRunTrainingType(next);
     const toWalk = next === WALK_TRAINING_TYPE;
     setRunName((name) => {
-      if (toWalk && isDefaultRunName(name)) return defaultWalkName();
-      if (!toWalk && isDefaultWalkName(name)) return defaultRunName();
+      if (toWalk && isDefaultRunName(name)) return defaultNameFor(runDate, { walk: true });
+      if (!toWalk && isDefaultWalkName(name)) return defaultNameFor(runDate);
       return name;
     });
   };

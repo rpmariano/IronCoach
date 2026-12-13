@@ -55,11 +55,11 @@ describe('Refeição v2 — começa pelas fotos', () => {
     expect(t.indexOf('O que comeste')).toBeLessThan(t.indexOf('Observações'));
   });
 
-  it('sem os círculos numerados: as secções não têm passo', () => {
+  // 10.ª crítica, P2: os passos numerados são os mesmos dos quatro registos.
+  it('os passos numerados e «opcional», como na Corrida e no Ginásio', () => {
     render(<MealRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('meal-reg-manual'));
-    expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
-    expect(document.querySelector('.reg-section .v2-regsh-step')).toBeNull();
+    expect([...document.querySelectorAll('.v2-regsh-step')].map((n) => n.textContent)).toEqual(['1', '2', '3', '4']);
   });
 
   it('com uma foto por ler, continua no passo das fotos, com «Ler e preencher»', async () => {

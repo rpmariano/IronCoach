@@ -49,7 +49,8 @@ export default function RegistrationShell({
   stickyHeader = false, leaveMissing = null,
   /* `field`: o id do campo que o causou, que se marca sozinho (FieldErrorContext); `fieldErrorId`: a
      frase dele, se não for a da barra. `onClear`: corrigido o campo (ou, sem campo, ao mexer no
-     formulário), a frase sai da barra. Uma gravação que falhou (onRetry) fica até se voltar a tentar. */
+     formulário), a frase sai da barra. Também a de uma gravação que falhou (10.ª crítica): mudado o
+     formulário, a frase e o «Tentar de novo» são de outros valores; o botão de gravar continua lá. */
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
   error = null,
@@ -68,7 +69,7 @@ export default function RegistrationShell({
   const errorId = error?.fieldErrorId || REG_ERROR_ID;
   const fieldError = useMemo(() => (errorField ? { field: errorField, errorId } : null), [errorField, errorId]);
   const clearOnChange = (e) => {
-    if (!error?.message || !error.onClear || error.onRetry) return;
+    if (!error?.message || !error.onClear) return;
     if (!errorField || e.target.id === errorField) error.onClear();
   };
   // O botão que gravava desativa-se enquanto espera e perde o foco: se a gravação falha, o foco vai
@@ -99,7 +100,7 @@ export default function RegistrationShell({
               </span>
             )}
             {/* O h1 do ecrã (8.ª crítica): um registo tapa o separador. No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
-            <h1 className="m-0 text-lg font-bold text-[var(--text-1)] truncate">{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
+            <h1 className={isDesignV2() ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)] truncate'}>{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
           </div>
           <button
             onClick={exit.requestClose}

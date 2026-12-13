@@ -554,6 +554,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     setIsFormDirty(true);
     setItemName('');
     setItemGrams('');
+    // Com o nome vazio o «+» desativa-se e perdia o foco (pelo teclado): volta ao nome, para o próximo.
+    if (addBlockRef.current?.contains(document.activeElement)) itemNameRef.current?.focus();
   };
 
   /* Um alimento da despensa: entra com o nome dela e a porção habitual (ou
@@ -954,6 +956,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      a área tracejada grande com «Tirar foto» e «Da galeria»; com fotos, as miniaturas e o «Ler e
      preencher» (#106). Escondidas a editar: editar é pelos alimentos e observações, sem foto nova
      (mesmo padrão da Corrida). */
+  // A editar não há fotos: os passos recuam um, como no Ginásio.
+  const stepOf = (n) => (isEditing ? n - 1 : n);
   const photoInputs = (
     <div className="mealreg-pick">
       <label className="mealreg-pick-btn">
@@ -969,7 +973,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     </div>
   );
   const photosSection = isEditing ? null : (
-    <RegistrationSection title="Fotos da refeição" optional>
+    <RegistrationSection step={1} title="Fotos da refeição" optional done={photos.length > 0}>
       <div data-testid="meal-photos" className="mealreg-photos">
         {photos.length === 0 ? (
           <div className="mealreg-shot" data-testid="meal-reg-shot">
@@ -1065,8 +1069,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         )}
         {planBanner}
         {!shotStage && (<>
-        {/* QUE REFEIÇÃO: data, hora e tipo. Secções planas v2, sem números. */}
-        <RegistrationSection title="Que refeição">
+        {/* QUE REFEIÇÃO: data, hora e tipo. Os passos numerados são os dos quatro registos. */}
+        <RegistrationSection step={stepOf(2)} title="Que refeição" done={isFormDirty && !!date && !!mealType}>
         {/* Data · Hora — como na corrida e no ginásio. A hora ordena o dia
             no Calendário e diz à Carol a que horas se comeu. */}
         <div className="grid grid-cols-2 gap-2">
@@ -1116,7 +1120,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
         {/* O QUE COMESTE: os alimentos escritos (as fotos vêm à cabeça; as
             observações sozinhas também chegam para analisar, mais abaixo). */}
-        <RegistrationSection title="O que comeste">
+        <RegistrationSection step={stepOf(3)} title="O que comeste" done={manualItems.length > 0 || (readValid && readState.items.length > 0)}>
         {/* ALIMENTOS ESCRITOS — sozinhos, ou a completar as fotos (bug #47).
             Também a editar: como guardar passa pelo Coach quando os alimentos
             mudam, os valores de um alimento novo são estimados na mesma
@@ -1388,7 +1392,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         </RegistrationSection>
 
         {/* OBSERVAÇÕES, opcionais. */}
-        <RegistrationSection title="Observações" optional>
+        <RegistrationSection step={stepOf(4)} title="Observações" optional done={!!notes.trim()}>
         <div>
           <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: "Big Mac", "bife frito em azeite"</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"
