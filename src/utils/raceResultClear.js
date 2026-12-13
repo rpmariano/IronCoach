@@ -122,21 +122,12 @@ function applyLocally(race, deleteRuns, ids, keepPatch, userId) {
   }
 }
 
-// Eliminar a prova inteira. A corrida ligada fica (FK SET NULL) — como treino.
-export async function deleteRaceEvent({ raceId, userId }) {
-  if (!raceId || !userId) return { ok: false, message: 'Sem sessão.' };
-  if (!isDemo(userId)) {
-    const { error } = await supabase.from('race_events').delete().eq('id', raceId).eq('user_id', userId);
-    if (error) {
-      console.error('[eliminar prova]', error);
-      return { ok: false, message: 'Não consegui eliminar a prova. Tenta outra vez.' };
-    }
-  }
+/* Eliminar a prova inteira faz-se com «Anular» (utils/recordDeletion.js, kind 'race'). Isto é o que
+   muda neste dispositivo quando ela sai mesmo: a corrida ligada fica (FK SET NULL), como treino. */
+export function forgetRaceLocally(raceId) {
   const now = useAppStore.getState();
-  now.setRaceEvents((now.raceEvents || []).filter((e) => e.id !== raceId));
   if (typeof now.setRuns === 'function' && (now.runs || []).some((r) => r.race_id === raceId)) {
     now.setRuns((now.runs || []).map((r) => (r.race_id === raceId ? { ...r, race_id: null } : r)));
   }
   dropBalanceCache(raceId);
-  return { ok: true };
 }

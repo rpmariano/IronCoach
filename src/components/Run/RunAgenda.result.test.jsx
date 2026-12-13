@@ -71,8 +71,9 @@ describe('RunAgenda — «Eliminar prova» numa prova concluída', () => {
     fireEvent.click(within(aviso).getByRole('button', { name: 'Eliminar prova' }));
 
     await waitFor(() => expect(useAppStore.getState().raceEvents).toEqual([]));
-    expect(mocks.ops).toEqual([{ table: 'race_events', kind: 'delete', patch: null, filters: { id: 'race-1', user_id: 'user-1' } }]);
-    expect(useAppStore.getState().runs[0].race_id).toBeNull();
+    // Com «Anular» (10.ª crítica): no servidor só no fim do aviso (utils/recordDeletion.test.jsx).
+    expect(mocks.ops).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Anular' })).toBeInTheDocument();
     expect(useAppStore.getState().editingRaceId).toBeNull();
     expect(onClose).toHaveBeenCalled();
   });

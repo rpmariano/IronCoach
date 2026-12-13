@@ -11,3 +11,8 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
 });
+
+// Um registo eliminado num teste ficava escondido no seguinte (utils/recordDeletion.js guarda-o um minuto).
+import { hiddenRecords } from './utils/hiddenRecords';
+import { afterEach as depoisDeCada } from 'vitest';
+depoisDeCada(() => hiddenRecords.clear());

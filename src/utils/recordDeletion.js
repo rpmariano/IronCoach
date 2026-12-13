@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { useAppStore } from '../store';
 import { rescueFocus } from './usefulFocus';
+import { forgetRaceLocally } from './raceResultClear';
 import { hiddenRecords as hidden } from './hiddenRecords';
 
 /* Eliminar um registo com «Anular» (9.ª crítica, 2026-12-13). Depois da confirmação o registo sai das
@@ -12,6 +13,10 @@ export const RECORD_KINDS = {
   gym: { table: 'workout_sessions', list: 'gymSessions', done: 'Treino eliminado.', what: 'o treino', undoes: true },
   meal: { table: 'meals', list: 'meals', done: 'Refeição eliminada.', what: 'a refeição' },
   body: { table: 'body_assessments', list: 'bodyAssessments', done: 'Avaliação eliminada.', what: 'a avaliação' },
+  /* A prova (10.ª crítica, P2). Enquanto espera pelo «Anular» nada muda no servidor, por isso o que
+     depende dela também não: o resultado, as memórias e o mural vivem na linha dela; a corrida, o plano
+     e as medalhas só a largam (FK SET NULL e triggers) quando a eliminação corre, no fim do aviso. */
+  race: { table: 'race_events', list: 'raceEvents', done: 'Prova eliminada.', what: 'a prova', undoes: true, after: forgetRaceLocally },
 };
 
 let watching = false;
@@ -85,12 +90,13 @@ function restore(kind, id) {
 }
 
 async function commit(kind, id, userId, showToast) {
-  const { table, list, undoes, what } = RECORD_KINDS[kind];
+  const { table, list, undoes, what, after } = RECORD_KINDS[kind];
   const entry = hidden.get(`${kind}:${id}`);
   // Entrou outra conta entretanto: não se elimina nada, e o registo não volta para a lista dela.
   if (!entry || currentUserId() !== userId) { hidden.delete(`${kind}:${id}`); return false; }
   try {
-    const { error } = await supabase.from(table).delete().eq('id', id).eq('user_id', userId);
+    // Em demo não há servidor: sai só daqui.
+    const { error } = userId === 'demo-user' ? {} : await supabase.from(table).delete().eq('id', id).eq('user_id', userId);
     if (error) throw error;
   } catch (err) {
     console.error(`Erro a eliminar (${table}):`, err);
@@ -113,7 +119,8 @@ async function commit(kind, id, userId, showToast) {
   if (currentUserId() === userId) useAppStore.setState({ [list]: [...(useAppStore.getState()[list] || [])] });
   setTimeout(() => { if (hidden.get(`${kind}:${id}`) === entry) hidden.delete(`${kind}:${id}`); }, GONE_KEEP_MS);
   // Uma corrida ou um treino soltam o item do plano (e a prova) na BD: relê-os.
-  if (undoes) await Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
+  after?.(id);
+  if (undoes && userId !== 'demo-user') await Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
   return true;
 }
 

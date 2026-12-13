@@ -104,16 +104,18 @@ describe('Calendário — eliminar prova', () => {
     expect(useAppStore.getState().raceEvents).toHaveLength(1);
   });
 
-  it('só apaga depois de confirmar — e o delete leva o user_id', async () => {
+  it('só sai depois de confirmar, com «Anular», que a traz de volta', async () => {
     renderCalendario();
     abrirCartao();
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar prova' }));
     const popup = await screen.findByRole('dialog');
 
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar prova' }));
-    await waitFor(() => expect(mocks.deleted).toEqual(['race-1']));
-    expect(mocks.ops[0]).toMatchObject({ table: 'race_events', kind: 'delete', filters: { id: 'race-1', user_id: 'user-1' } });
-    expect(useAppStore.getState().raceEvents).toHaveLength(0);
+    await waitFor(() => expect(useAppStore.getState().raceEvents).toHaveLength(0));
+    expect(mocks.deleted).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(useAppStore.getState().raceEvents).toHaveLength(1);
+    expect(mocks.deleted).toEqual([]);
   });
 
   describe('prova com resultado (concluída, com a corrida ligada)', () => {
@@ -132,11 +134,10 @@ describe('Calendário — eliminar prova', () => {
       expect(mocks.ops).toEqual([]);
 
       fireEvent.click(within(aviso).getByRole('button', { name: 'Eliminar prova' }));
-      await waitFor(() => expect(mocks.deleted).toEqual(['race-1']));
-      expect(mocks.ops[0]).toMatchObject({ table: 'race_events', kind: 'delete', filters: { id: 'race-1', user_id: 'user-1' } });
-      expect(useAppStore.getState().raceEvents).toHaveLength(0);
-      // A corrida fica, sem a ligação (como a FK SET NULL faz na BD).
-      expect(useAppStore.getState().runs).toEqual([{ ...CORRIDA, race_id: null }]);
+      await waitFor(() => expect(useAppStore.getState().raceEvents).toHaveLength(0));
+      // Até o aviso acabar, a corrida e a ligação ficam: o «Anular» repõe tudo.
+      expect(mocks.ops).toEqual([]);
+      expect(useAppStore.getState().runs).toEqual([CORRIDA]);
     });
   });
 });

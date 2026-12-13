@@ -60,6 +60,23 @@ describe('eliminar com «Anular»', () => {
     expect(lista(kind)).toEqual([A, C]);
   });
 
+  // 10.ª crítica, P2: a prova também. Nada do que depende dela muda enquanto houver «Anular».
+  it('a prova: a corrida só a larga quando ela sai mesmo, e relê-se o plano; com «Anular» fica ligada', async () => {
+    const corrida = { id: 'r1', race_id: 'b' };
+    useAppStore.setState({ runs: [corrida] });
+    monta('race');
+    apagar();
+    expect(useAppStore.getState().runs).toEqual([corrida]);
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(lista('race')).toEqual([A, B, C]);
+    await passa(TOAST_ACTION_MS * 2);
+    expect(useAppStore.getState().runs).toEqual([corrida]);
+    apagar();
+    await passa(TOAST_ACTION_MS + 10);
+    expect(useAppStore.getState().runs).toEqual([{ id: 'r1', race_id: null }]);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('eliminado no servidor: um carregamento atrasado não o traz de volta, e depois sai da memória', async () => {
     monta();
     apagar();

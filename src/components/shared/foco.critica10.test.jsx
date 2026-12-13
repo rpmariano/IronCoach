@@ -59,6 +59,7 @@ describe('o foco depois de falhar', () => {
     useAppStore.setState({ raceEvents: [r], editingRaceId: 'r1' });
     render(<ToastProvider><RunAgenda onClose={() => {}} /></ToastProvider>);
     fireEvent.change(screen.getByDisplayValue('Corrida do Tejo'), { target: { value: 'Corrida do Douro' } });
+    await waitFor(() => expect(document.activeElement.tagName).toBe('H1')); // o foco ao abrir
     const guardar = document.getElementById('ra-guardar');
     tocarEPerderOFoco(guardar);
     await screen.findByText('Erro ao guardar prova.');
