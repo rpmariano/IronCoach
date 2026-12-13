@@ -51,6 +51,23 @@ describe('Ginásio · valores fora do possível', () => {
     await waitFor(() => expect(screen.queryByTestId('save-error-line')).toBeNull());
   });
 
+  it('a duração diz o valor lido; o que não se lê trava, com o erro no campo', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
+    const campo = document.getElementById('gr-duracao-ex-43m');
+    await waitFor(() => expect(campo).toHaveValue('45:00'));
+    fireEvent.change(campo, { target: { value: '1h30' } });
+    expect(screen.getByTestId('gr-duracao-lida')).toHaveTextContent('1 h 30 min');
+    expect(campo).toHaveAccessibleDescription('1 h 30 min');
+    fireEvent.change(campo, { target: { value: 'uma hora' } });
+    expect(screen.queryByTestId('gr-duracao-erro')).toBeNull(); // ainda a escrever
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    expect(await screen.findByTestId('gr-duracao-erro')).toHaveTextContent('não percebi «uma hora»');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(campo).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it('a criar, escolher e tirar o esforço deixa o treino vazio: não há o que guardar', () => {
     useAppStore.setState({ gymSessions: [] });
     render(<GymRegistration onClose={vi.fn()} />);

@@ -8,15 +8,41 @@ import { isMeasurableGoal } from '@formulas/goalCheck.ts';
    o que a analyze-gym grava — workout_session_sets e exercises_meta.
    Registo unificado (specs/plano-registo-plano-coach.md §2.2, F1). */
 
+/* A duração escrita, em segundos, ou null se não se lê (ou é zero). Aceita «45», «45 min», «1h»,
+   «1h30», «1 h 30 min», «1,5 h», «45:30» (minutos e segundos) e «1:05:10». Tem de se ler tudo: o que
+   sobra não se ignora, senão «1h30m» dava 1 minuto (9.ª crítica). «1:30» continua a ser 1 min 30 s,
+   como as sessões gravadas o mostram ao editar; o campo diz o valor lido (describeDuration). */
 export function parseDurationInput(val) {
-  val = val.trim().toLowerCase();
-  if (!val) return null;
-  if (val.endsWith('m')) return parseInt(val) * 60;
-  const parts = val.split(':').map(Number);
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  if (!isNaN(parts[0])) return parts[0] * 60;
-  return null;
+  const s = String(val ?? '').trim().toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  if (!s) return null;
+  let secs = null;
+  const clock = s.match(/^(?:(\d+):([0-5]?\d)|(\d+)):([0-5]?\d)$/);
+  if (clock) {
+    const [, h, m, onlyM, sec] = clock;
+    secs = Number(h || 0) * 3600 + Number(m ?? onlyM) * 60 + Number(sec);
+  } else {
+    const N = '(\\d+(?:\\.\\d+)?)';
+    const H = `${N}\\s*(?:h|hr|hrs|hora|horas)\\.?`;
+    const M = `${N}\\s*(?:m|min|mins|minuto|minutos)\\.?`;
+    const S = `${N}\\s*(?:s|seg|segs|segundo|segundos)\\.?`;
+    // Depois das horas, um número sozinho são minutos («1h30»); depois dos minutos, segundos.
+    const words = s.match(new RegExp(`^(?:${H})?\\s*(?:e\\s+)?(?:${M})?\\s*(?:e\\s+)?(?:${S})?$`));
+    const hm = s.match(new RegExp(`^${H}\\s*(?:e\\s+)?${N}$`));
+    const plain = s.match(new RegExp(`^${N}$`));
+    if (plain) secs = Number(plain[1]) * 60;
+    else if (hm) secs = Number(hm[1]) * 3600 + Number(hm[2]) * 60;
+    else if (words) secs = Number(words[1] || 0) * 3600 + Number(words[2] || 0) * 60 + Number(words[3] || 0);
+  }
+  return secs > 0 ? Math.round(secs) : null;
+}
+
+/** Os segundos lidos, por extenso: «1 h 30 min», «45 min», «1 min 30 s». */
+export function describeDuration(totalSeconds) {
+  if (!(totalSeconds > 0)) return '';
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(' ');
 }
 
 // Inverso de parseDurationInput, para pré-preencher o campo de texto ao

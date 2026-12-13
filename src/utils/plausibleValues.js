@@ -98,6 +98,10 @@ const GYM_METRICS = [
   { key: 'calories', id: 'gr-calorias-kcal', label: 'Calorias', unit: 'kcal', min: 0, max: 10000 },
 ];
 
+const DURATION_FIELD = 'gr-duracao-ex-43m';
+/** Uma duração que não se lê não se guarda em branco: diz-se como escrevê-la. */
+export const durationUnreadText = (text) => `Duração: não percebi «${String(text).trim()}». Escreve, por exemplo, 45 min ou 1h30.`;
+
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }.
@@ -123,8 +127,11 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
     }
   }
   const secs = parseDurationInput(String(durationStr || ''));
+  if (secs === null && String(durationStr ?? '').trim()) {
+    return { field: DURATION_FIELD, message: durationUnreadText(durationStr) };
+  }
   if (Number.isFinite(secs) && secs > 86400 && secs !== readNumber(saved?.durationSeconds)) {
-    return { field: 'gr-duracao-ex-43m', message: 'Duração: mais de 24 horas. Confirma o valor.' };
+    return { field: DURATION_FIELD, message: 'Duração: mais de 24 horas. Confirma o valor.' };
   }
   for (const m of GYM_METRICS) {
     const v = readNumber({ avgHr, maxHr, calories }[m.key]);

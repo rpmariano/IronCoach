@@ -18,9 +18,9 @@ import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, describeDuration, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
-import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
+import { gymValueProblem, gymIsEmpty, durationUnreadText } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -655,7 +655,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       avgHr: session.avg_hr, maxHr: session.max_hr, calories: session.calories_kcal,
     } : null;
   };
+  // A duração: o valor lido vai por baixo do campo; o que não se lê diz-se ao sair dele, ou ao guardar.
+  const [durationLeft, setDurationLeft] = useState(false);
+  const durationRead = parseDurationInput(durationStr);
+  const durationError = durationLeft && durationStr.trim() && durationRead === null ? durationUnreadText(durationStr) : null;
   const blockImpossibleValue = () => {
+    setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
@@ -1132,15 +1137,21 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
           <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
             <div className="min-w-0">
-              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 43m)</label>
+              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 45 min ou 1h30)</label>
               <FieldInput id="gr-duracao-ex-43m"
                 type="text"
                 inputMode="text"
                 className="v2-num"
                 value={durationStr}
-                onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
+                onChange={e => { setDurationStr(e.target.value); setDurationLeft(false); setIsFormDirty(true); }}
+                onBlur={() => setDurationLeft(true)}
                 placeholder="Ex: 45m"
+                aria-invalid={durationError ? true : undefined}
+                aria-describedby={durationError ? 'gr-duracao-erro' : durationRead ? 'gr-duracao-lida' : undefined}
               />
+              {durationError
+                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
+                : durationRead && <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{describeDuration(durationRead)}</p>}
             </div>
             <div className="min-w-0">
               <label htmlFor="gr-calorias-kcal" className="v2-rgym-lbl is-sub">Calorias (kcal)</label>
