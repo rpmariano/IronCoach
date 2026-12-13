@@ -56,6 +56,14 @@ describe('CheckinCard', () => {
     await waitFor(() => expect(saveDailyCheckin).toHaveBeenCalledTimes(1));
   };
 
+  it('cada escala diz o que é o 1 e o que é o 5, antes de escolher', () => {
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    expect(screen.getByTestId('checkin-ends-sleep')).toHaveTextContent('1 péssimo5 ótimo');
+    expect(screen.getByTestId('checkin-ends-energy')).toHaveTextContent('1 sem energia5 cheio');
+    expect(screen.getByTestId('checkin-ends-stress')).toHaveTextContent('1 calmo5 muito tenso');
+  });
+
   it('o aviso da conversa só sai quando o check-in a abriu', async () => {
     saveDailyCheckin.mockResolvedValue({ ok: true, alarms: [{ code: 'G2' }], opened: true });
     await guardarComDor();

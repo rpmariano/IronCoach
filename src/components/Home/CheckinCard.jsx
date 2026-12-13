@@ -136,6 +136,12 @@ function ScaleRow({ field, label, value, onChange }) {
           );
         })}
       </div>
+      {/* O que é o 1 e o que é o 5 (9.ª crítica, P2): no stress, 5 é o pior; no sono, o melhor. Para o
+          leitor de ecrã, cada botão já diz a palavra. */}
+      <div className="flex justify-between gap-2 mt-1 text-[12px]" style={{ color: 'var(--text-3)' }} aria-hidden="true" data-testid={`checkin-ends-${field}`}>
+        <span>{`1 ${scaleLabel(field, 1).toLowerCase()}`}</span>
+        <span>{`5 ${scaleLabel(field, 5).toLowerCase()}`}</span>
+      </div>
     </fieldset>
   );
 }
