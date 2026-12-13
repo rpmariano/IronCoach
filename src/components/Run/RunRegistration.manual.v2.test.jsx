@@ -370,7 +370,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
     // Logo que o servidor responde, sem esperar pelo debounce do rascunho.
     await waitFor(() => expect(completar).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
     unmount();
     completar.mockImplementation(async () => true);
     render(<RunRegistration onClose={vi.fn()} />);
@@ -379,7 +379,14 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
     expect(mocks.invoke.mock.calls.slice(1).every(([, o]) => o.body.run_id === 'run-m')).toBe(true);
     expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
-    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'))?.createdRun).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))?.createdRun).toBeUndefined();
+  });
+
+  it('gravada e por fechar, o «+» sem o treino do plano também a retoma, sem uma segunda corrida', async () => {
+    localStorage.setItem('ironcoach:corrida-rascunho:nova:i1', JSON.stringify({ runDate: todayISO(), runDistance: '10', createdRun: gravada, createdManual: true }));
+    useAppStore.setState({ planItemPrefill: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
   });
 
   it('primeira gravação com o item do plano a falhar: a corrida fecha na mesma', async () => {
