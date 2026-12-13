@@ -110,9 +110,51 @@ function useEnterExit(onClose, closeMs) {
   return { visible, requestClose };
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/* De onde cada diálogo aberto veio. Um diálogo que fecha outro (a persiana que abre a seguinte) perde
+   o botão de origem com ele: volta-se então à origem do primeiro. */
+const openedFrom = new WeakMap();
+
+/* O foco (9.ª crítica), o padrão do PremiumModal: ao abrir entra na caixa, que se anuncia pelo título
+   (não num botão: num diálogo de eliminar, um Enter apagava logo), a não ser que um campo lá dentro já
+   o tenha pedido; o Tab fica preso enquanto este é o de cima da pilha; ao fechar volta a quem o abriu,
+   se ninguém entretanto o levou para outro lado. */
+function useDialogFocus(panelRef, requestClose) {
+  // Lido no primeiro render: um campo com autoFocus já tem o foco quando os efeitos correm.
+  const [opener] = useState(() => (typeof document !== 'undefined' ? document.activeElement : null));
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return undefined;
+    const origins = [opener];
+    const parent = opener?.closest?.('[role="dialog"]');
+    if (parent) origins.push(...(openedFrom.get(parent) || []));
+    openedFrom.set(panel, origins);
+    if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    const onKey = (e) => {
+      if (e.key !== 'Tab' || !isTopOfCloseStack(requestClose)) return;
+      const list = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden], [inert]'));
+      if (!list.length) { e.preventDefault(); panel.focus(); return; }
+      const at = document.activeElement;
+      const edge = e.shiftKey ? list[0] : list[list.length - 1];
+      if (at !== edge && at !== panel && panel.contains(at)) return;
+      if (at === panel && !e.shiftKey) return; // da caixa, o Tab segue para o primeiro
+      e.preventDefault();
+      (e.shiftKey ? list[list.length - 1] : list[0]).focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const at = document.activeElement;
+      if (at && at !== document.body && !panel.contains(at)) return;
+      origins.find((el) => el && el !== document.body && document.contains(el))?.focus?.({ preventScroll: true });
+    };
+  }, [panelRef, requestClose, opener]);
+}
+
 export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId }) {
   const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS);
   const panelRef = useRef(null);
+  useDialogFocus(panelRef, requestClose);
   const bodyRef = useRef(null);
   const [dragY, setDragY] = useState(0);
   // O nome do diálogo aponta para o título que se vê: com um título em JSX, o aria-label
@@ -167,6 +209,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={title ? titleId : eyebrow ? eyebrowId : undefined}
         data-testid={testId}
         className="v2-sh-sheet fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
@@ -194,6 +237,8 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
 
 export function Dialog({ title, tone = 'coach', onClose, children, actions, header, testId }) {
   const { visible, requestClose } = useEnterExit(onClose, DIALOG_MS);
+  const panelRef = useRef(null);
+  useDialogFocus(panelRef, requestClose);
   return portal(
     <>
       <div
@@ -203,8 +248,10 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
         style={{ opacity: visible ? 1 : 0 }}
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={typeof title === 'string' ? title : undefined}
         data-testid={testId}
         className={`v2-sh-dialog${tone === 'coach' ? ' is-coach' : ''} fixed z-[70] left-1/2 top-1/2 w-[calc(100%-32px)] max-w-[calc(28rem-32px)] flex flex-col gap-3.5`}

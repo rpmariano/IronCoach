@@ -26,6 +26,8 @@
   color: var(--v2-ink2);
 }
 .v2-sh-close:hover { background: var(--surface-glass-hover); color: var(--v2-ink); }
+/* O foco na própria caixa, ao abrir, não leva o contorno global. */
+.v2-sh-sheet:focus, .v2-sh-sheet:focus-visible, .v2-sh-dialog:focus, .v2-sh-dialog:focus-visible { outline: none; }
 .v2-sh-close:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-sh-dialog {
   background: var(--v2-panel);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Sheet, useEscapeClose, closeTopOverlay } from './Sheet';
+import { Sheet, Dialog, useEscapeClose, closeTopOverlay } from './Sheet';
 
 /* Achado 2026-09-15: duas persianas empilhadas (ex.: a lista de registos de
    um medalhão aberta por cima da persiana do medalhão) tinham CADA UMA o
@@ -66,6 +66,75 @@ describe('closeTopOverlay — a ordem da pilha não muda com re-renders', () => 
 
   it('sem nada aberto, devolve false', () => {
     expect(closeTopOverlay()).toBe(false);
+  });
+});
+
+/* 9.ª crítica: o foco ficava atrás da persiana, e o Tab passeava pela app tapada. */
+describe.each([['Sheet', Sheet], ['Dialog', Dialog]])('%s — o foco', (_, Box) => {
+  const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey });
+  function Ecra({ aberto, segundo, children = <><button type="button">Um</button><button type="button">Dois</button></> }) {
+    return (
+      <>
+        <button type="button">Abrir</button>
+        {aberto && <Box title="A" testId="a" onClose={() => {}}>{children}</Box>}
+        {segundo && <Box title="B" testId="b" onClose={() => {}}><button type="button">Três</button></Box>}
+      </>
+    );
+  }
+
+  it('entra na caixa ao abrir, o Tab dá a volta lá dentro, e volta ao botão ao fechar', () => {
+    const { getByText, getByTestId, getByLabelText, rerender } = render(<Ecra />);
+    getByText('Abrir').focus();
+    rerender(<Ecra aberto />);
+    expect(getByTestId('a')).toHaveFocus();
+    tab(true);
+    expect(getByText('Dois')).toHaveFocus();
+    tab();
+    expect(getByLabelText('Fechar')).toHaveFocus();
+    rerender(<Ecra />);
+    expect(getByText('Abrir')).toHaveFocus();
+  });
+
+  it('um campo com autoFocus fica com ele, e ao fechar volta ao botão na mesma', () => {
+    const campo = <input aria-label="Nome" autoFocus />;
+    const { getByText, getByLabelText, rerender } = render(<Ecra />);
+    getByText('Abrir').focus();
+    rerender(<Ecra aberto>{campo}</Ecra>);
+    expect(getByLabelText('Nome')).toHaveFocus();
+    rerender(<Ecra />);
+    expect(getByText('Abrir')).toHaveFocus();
+  });
+
+  it('com dois abertos só o de cima prende o Tab, e fechar devolve o foco ao de baixo', () => {
+    const { getByText, getByTestId, rerender } = render(<Ecra />);
+    getByText('Abrir').focus();
+    rerender(<Ecra aberto />);
+    getByText('Dois').focus();
+    rerender(<Ecra aberto segundo />);
+    expect(getByTestId('b')).toHaveFocus();
+    getByText('Três').focus();
+    tab();
+    expect(getByTestId('b')).toContainElement(document.activeElement);
+    rerender(<Ecra aberto />);
+    expect(getByText('Dois')).toHaveFocus();
+  });
+
+  it('um que troca com outro: ao fechar o segundo, volta ao botão que abriu o primeiro', () => {
+    const { getByText, getByTestId, rerender } = render(<Ecra />);
+    getByText('Abrir').focus();
+    rerender(<Ecra aberto />);
+    getByText('Dois').focus();
+    rerender(<Ecra segundo />);
+    expect(getByTestId('b')).toHaveFocus();
+    rerender(<Ecra />);
+    expect(getByText('Abrir')).toHaveFocus();
+  });
+
+  it('se quem fechou levou o foco para outro sítio, não o tira de lá', () => {
+    const { getByText, rerender } = render(<><Ecra aberto /><button type="button">Outro</button></>);
+    getByText('Outro').focus();
+    rerender(<><Ecra /><button type="button">Outro</button></>);
+    expect(getByText('Outro')).toHaveFocus();
   });
 });
 
