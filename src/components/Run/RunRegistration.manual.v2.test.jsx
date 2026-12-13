@@ -218,6 +218,16 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
     expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
   });
 
+  it('«25:99» não é um tempo: diz-se no campo e não se grava (10.ª crítica)', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '5' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '25:99' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('25:99 não é um tempo: os minutos e os segundos vão até 59.');
+    expect(screen.queryByRole('button', { name: /^Usar/ })).toBeNull();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('o ritmo aparece assim que há distância e tempo', () => {
     aMao();
     expect(screen.queryByTestId('v2-reg-pace')).not.toBeInTheDocument();

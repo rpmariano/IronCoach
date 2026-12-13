@@ -34,7 +34,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { runTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, runTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -353,6 +353,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Number(t) === secs)) return null;
       return runTimeProblem({ text, distanceKm });
     }
+    const clock = clockProblem(text);
+    if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;
   };
