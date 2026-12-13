@@ -3,7 +3,7 @@ import { parseDurationToSeconds, findRaceRun } from './run';
 import { lisbonParts } from './carolWelcome';
 import { addDaysISO } from '../lib/utils';
 import { liveItems, trainingItems, isRacePlanItem } from './homeModels';
-import { isWalk } from '@formulas/runKinds.ts';
+import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
 
 /* A régua do tempo da prova de hoje, sem React nem o biEngine: a fala da Carol (raceDayVoice.js), as
    leituras (biEngine.js) e o cartão da prontidão (RaceReadinessCard.jsx) leem daqui o mesmo «já
@@ -76,6 +76,28 @@ export function raceOfDay(raceEvents, dateISO) {
   return pickRaceOfDay(doDia, dateISO) || doDia[0];
 }
 
+/** Os treinos do plano deste dia ainda sem registo (9.ª crítica, P2): pendentes, sem a prova, e sem um
+ *  registo do mesmo tipo nesse dia (cada registo serve um só treino; uma caminhada só serve outra). É a
+ *  mesma lista na faixa, no «Hoje», n'O plano e no Calendário, e é ela que leva o «Registar». */
+export function openPlanItems(iso, { items = [], runs = [], gym = [] } = {}) {
+  const treinos = trainingItems(liveItems(items)).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
+  const ligados = new Set(treinos.flatMap((i) => [i.completed_run_id, i.completed_session_id]).filter(Boolean));
+  const doDia = (rows) => (rows || []).filter((r) => r?.date === iso && !ligados.has(r.id));
+  const livres = {
+    corrida: doDia(runs).filter((r) => !isWalk(r)).length,
+    caminhada: doDia(runs).filter((r) => isWalk(r)).length,
+    ginasio: doDia(gym).length,
+  };
+  // Sem ligação guardada, um treino feito também gasta o registo do tipo dele.
+  const tipo = (i) => (i.kind === 'corrida' && isWalkPlanItem(i) ? 'caminhada' : i.kind);
+  treinos.forEach((i) => { if (i.status === 'concluido' && !i.completed_run_id && !i.completed_session_id && livres[tipo(i)] > 0) livres[tipo(i)] -= 1; });
+  return treinos.filter((i) => {
+    if (i.status !== 'pendente') return false;
+    if (livres[tipo(i)] > 0) { livres[tipo(i)] -= 1; return false; }
+    return true;
+  });
+}
+
 /** O estado de um dia (7.ª crítica, P1): o mesmo na faixa da semana, no dia escolhido do Início, no
  *  Calendário e nas Provas. A faixa dizia «prova, feito» com qualquer corrida do dia e as Provas
  *  «Por registar»; e a faixa mostrava o plano onde o Calendário mostrava os registos.
@@ -83,15 +105,16 @@ export function raceOfDay(raceEvents, dateISO) {
  *  Devolve `{ kind, state, race }`:
  *  · kind: 'prova', 'corrida', 'ginasio', 'descanso' ou 'livre';
  *  · state: 'planeado', 'feito', 'porRegistar' (um treino do plano num dia que já passou, sem registo;
- *    8.ª crítica, P2), 'provaPorRegistar' ou 'provaRegistada';
+ *    8.ª crítica, P2), 'parcial' (um feito e outro por registar; 9.ª crítica, P2: com `done`, `total` e
+ *    `open`, os que faltam), 'provaPorRegistar' ou 'provaRegistada';
  *  · race: a prova da agenda desse dia, ou null.
  *
  *  As regras:
  *  · Num dia de prova, o estado é o da prova (raceMoment): registada com a corrida ligada (ou
  *    concluída); por registar depois da meta prevista ou num dia que passou; antes disso, planeada.
  *    Uma corrida qualquer desse dia não a regista: o losango fica oco, nunca «feito».
- *  · O que foi feito ganha sobre o planeado (a regra da faixa e do Calendário): um dia com uma
- *    corrida registada é de corrida, mesmo que o plano dissesse ginásio, e está feito. Uma caminhada
+ *  · O que foi feito dá o tipo ao dia (a regra da faixa e do Calendário): um dia com uma corrida
+ *    registada é de corrida. Só está feito quando não falta nenhum treino do plano: senão é parcial. Uma caminhada
  *    não conta como corrida (isWalk, como no Calendário).
  *  · Sem registos, o tipo é o do plano, e está feito quando todos os treinos do plano estão. */
 export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], gym = [], agora = new Date() } = {}) {
@@ -112,16 +135,30 @@ export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], 
     return { kind: 'prova', state: provaDoPlano.status === 'concluido' ? 'feito' : passou ? 'porRegistar' : 'planeado', race: null };
   }
   const corridas = (runs || []).filter((r) => r?.date === iso && !isWalk(r));
+  const ginasio = (gym || []).some((g) => g?.date === iso);
+  const abertos = openPlanItems(iso, { items, runs, gym });
+  const feitos = treinos.length - abertos.length;
+  if (abertos.length && (corridas.length || ginasio || feitos > 0)) {
+    const doneKind = corridas.length ? 'corrida' : ginasio ? 'ginasio' : treinos.find((i) => !abertos.includes(i)).kind;
+    const done = Math.max(1, feitos);
+    return { kind: doneKind, state: 'parcial', race: null, done, total: done + abertos.length, open: abertos };
+  }
   if (corridas.length) return { kind: 'corrida', state: 'feito', race: null };
-  if ((gym || []).some((g) => g?.date === iso)) return { kind: 'ginasio', state: 'feito', race: null };
+  if (ginasio) return { kind: 'ginasio', state: 'feito', race: null };
   const kind = treinos.some((i) => i.kind === 'corrida') ? 'corrida'
     : treinos.some((i) => i.kind === 'ginasio') ? 'ginasio'
       : vivos.length ? 'descanso' : 'livre';
-  const feito = treinos.length > 0 && treinos.every((i) => i.status === 'concluido');
+  const feito = treinos.length > 0 && !abertos.length;
   // Um dia que passou com um treino pendente: o tipo é o desse treino, não o de outro já feito.
-  const pendente = !feito && !!today && iso < today ? treinos.filter((i) => i.status === 'pendente') : [];
+  const pendente = !!today && iso < today ? abertos : [];
   if (pendente.length) return { kind: pendente.some((i) => i.kind === 'corrida') ? 'corrida' : pendente[0].kind, state: 'porRegistar', race: null };
   return { kind, state: feito ? 'feito' : 'planeado', race: null };
+}
+
+/** O que falta num dia parcial, por extenso: «ginásio por registar» (ou «por fazer», hoje e depois). */
+export function partialDayText(status, iso, today) {
+  const nomes = [...new Set(status.open.map((i) => (i.kind === 'ginasio' ? 'ginásio' : isWalkPlanItem(i) ? 'caminhada' : 'corrida')))];
+  return `${status.done} de ${status.total} feitos, ${nomes.join(' e ')} ${iso < today ? 'por registar' : 'por fazer'}`;
 }
 
 /** Já partiu e falta registar: a ação é «Registar a prova», não o plano de ritmos. */

@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { useAppStore } from '../../store';
+import { setDesignV2 } from '../../utils/designV2';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import PlanoScreen, { convitePlanear, pedidoPlanear, propostaNoChat } from './PlanoScreen';
 import { expectCarolVoice } from '../../test/carolVoice';
@@ -150,6 +151,27 @@ describe('PlanoScreen', () => {
     const diaFeito = screen.getByTestId(`plano-dia-${outroDia}`);
     expect(diaFeito).toHaveTextContent('Regenerativo · 6 km');
     expect(diaFeito).toHaveTextContent('Feito');
+  });
+
+  // 9.ª crítica, P2: o mesmo estado da faixa e do Calendário, e o «Registar» em cada treino por registar.
+  it('um feito e outro por registar: «1 de 2 feitos» e o «Registar» só do que falta, que volta ao plano', () => {
+    setDesignV2(true);
+    const ontem = addDaysISO(today, -1);
+    setup({
+      coachPlans: [{ ...plan, period_start: addDaysISO(today, -7), period_end: addDaysISO(today, 7) }],
+      coachPlanItems: [{ ...feito, planned_date: ontem, status: 'pendente' }, { id: 'g1', plan_id: 'p1', planned_date: ontem, kind: 'ginasio', categories: ['Pernas'], status: 'pendente' }],
+      runs: [{ id: 'r1', date: ontem, distance_km: 6 }], gymSessions: [], openCreationMode: 'plano',
+    });
+    abrirSemanaDe(ontem);
+    const dia = screen.getByTestId(`plano-dia-${ontem}`);
+    expect(dia).toHaveTextContent('1 de 2 feitos');
+    expect(screen.getByTestId(`plano-semana-${weekStartOf(ontem)}`)).toHaveTextContent('1/2 feitos');
+    expect(screen.queryByTestId('plano-registar-i1')).toBeNull();
+    fireEvent.click(screen.getByTestId('plano-registar-g1'));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'workout', planItemPrefill: { id: 'g1' } });
+    useAppStore.getState().closeCreationV2();
+    expect(useAppStore.getState().openCreationMode).toBe('plano');
+    useAppStore.setState({ openCreationMode: null, planItemPrefill: null, runs: [] });
   });
 
   it('as refeições sugeridas abrem a persiana DESSE dia', () => {

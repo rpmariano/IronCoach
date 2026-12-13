@@ -99,7 +99,8 @@ describe('Início — Design v2', () => {
     expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
     fireEvent.click(screen.getByTestId('home-v2-today'));
     expect(setPlanItemPrefill).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
-    expect(setOpenCreationMode).toHaveBeenCalledWith('run');
+    expect(useAppStore.getState().openCreationMode).toBe('run');
+    useAppStore.setState({ openCreationMode: null });
   });
 
   it('dia de ginásio: os exercícios do plano em «Hoje» e «Começar o treino»', async () => {
@@ -119,7 +120,8 @@ describe('Início — Design v2', () => {
     expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar o treino');
     fireEvent.click(screen.getByTestId('home-v2-action'));
     expect(setPlanItemPrefill).toHaveBeenCalledWith(expect.objectContaining({ id: 'g1' }));
-    expect(setOpenCreationMode).toHaveBeenCalledWith('workout');
+    expect(useAppStore.getState().openCreationMode).toBe('workout');
+    useAppStore.setState({ openCreationMode: null });
   });
 
   it('dia de descanso com prova marcada: sem botão no fundo, o herói abre a prova', async () => {

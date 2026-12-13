@@ -38,7 +38,12 @@
 .v2-cal-chip[aria-pressed="true"] { background: var(--v2-rule); color: var(--v2-ink); font-weight: 600; }
 
 /* O título da lista do dia e o dia vazio. */
-.v2-cal-pending { margin: 0 4px; font: 500 15px/1.4 var(--v2-font); color: var(--v2-ink2); }
+.v2-cal-plan { list-style: none; margin: 0; padding: 0 16px; background: var(--v2-panel); border-radius: var(--v2-radius); }
+.v2-cal-plan li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; }
+.v2-cal-plan li + li { border-top: 1px solid var(--v2-rule); }
+.v2-cal-plan-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v2-cal-plan-t b { font: 600 15px/1.35 var(--v2-font); color: var(--v2-ink); }
+.v2-cal-plan-t small { font: 500 13px/1.35 var(--v2-font); color: var(--v2-ink2); }
 .v2-cal-list-title { margin: 0; font: 700 20px/1.1 var(--v2-font-num); color: var(--v2-ink); text-transform: none; letter-spacing: 0; }
 .v2-cal-empty { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 16px; font-size: 14px; color: var(--v2-ink2); }
 .v2-cal-pager button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 0 10px; border-radius: 6px; color: var(--v2-ink2); font: 500 14px var(--v2-font); }

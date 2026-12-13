@@ -565,6 +565,26 @@ export const useAppStore = create((set, get) => ({
     // «Nova prova» remonta o formulário de raiz (o mesmo do setOpenCreationMode('race')).
     ...(mode === 'race' ? { raceFormKey: s.raceFormKey + 1 } : {}),
   })),
+  /* «Registar» num treino do plano (9.ª crítica, P2): o registo abre com a data e o item já ligados, por
+     cima do ecrã onde se está (Início, O plano, Calendário), e ao fechar volta-se a ele. Com um
+     formulário por guardar à frente (navGuard), segue o caminho que pergunta. */
+  registerPlanItem: (item) => {
+    if (!item) return false;
+    const run = item.kind === 'corrida';
+    const mode = run ? 'run' : 'workout';
+    get().setPlanItemPrefill(item);
+    if (isDesignV2() && !get().navGuard) {
+      const s = get();
+      set({
+        runRegistrationReturn: s.openCreationMode || s.editingRaceId ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
+        editingRunId: null, editingRaceId: null, openCreationMode: mode,
+      });
+      return true;
+    }
+    if (!get().setActiveTab(run ? 'corrida' : 'ginasio')) { get().setPlanItemPrefill(null); return false; }
+    get().setOpenCreationMode(mode);
+    return true;
+  },
   /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
   closeCreationV2: (opts) => {
     const ret = opts?.navigating ? null : get().runRegistrationReturn;

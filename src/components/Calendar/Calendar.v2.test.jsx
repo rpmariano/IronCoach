@@ -148,7 +148,36 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     expect(dia.querySelector('[data-mark="corrida"]')).toHaveClass('is-hollow');
     expect(screen.getByTestId('calendar-day-2026-12-11').getAttribute('aria-label')).not.toMatch(/por registar/);
     fireEvent.click(dia);
-    expect(screen.getByTestId('calendar-plan-pending')).toHaveTextContent('No plano, por registar: Corrida contínua · 8 km.');
+    expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('Corrida contínua · 8 kmNo plano, por registar');
+    expect(screen.queryByTestId('calendar-v2-empty')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Registar: Corrida contínua · 8 km' }));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'run', planItemPrefill: { id: 'i1', planned_date: '2026-12-07' } });
+    act(() => useAppStore.setState({ openCreationMode: null, planItemPrefill: null }));
+  });
+
+  // 9.ª crítica, P2: um dia futuro com treino dizia «Sem registos neste dia».
+  it('um dia que ainda vem mostra o treino do plano, sem «Registar»', () => {
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-11');
+    expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/no plano: corrida/));
+    fireEvent.click(dia);
+    expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('No plano, por fazer');
+    expect(screen.queryByRole('button', { name: /^Registar/ })).toBeNull();
+    expect(screen.queryByTestId('calendar-v2-empty')).toBeNull();
+  });
+
+  it('um feito e outro por registar: a marca dos dois, e o que falta com «Registar»', () => {
+    useAppStore.setState((s) => ({
+      runs: [{ id: 'r1', user_id: 'user-1', date: '2026-12-07', distance_km: 8, duration_seconds: 2700 }],
+      coachPlanItems: [...s.coachPlanItems, { id: 'i9', plan_id: 'p1', planned_date: '2026-12-07', kind: 'ginasio', categories: ['Pernas'], status: 'pendente' }],
+    }));
+    renderCalendario();
+    const dia = screen.getByTestId('calendar-day-2026-12-07');
+    expect(dia.querySelector('[data-mark="corrida"]')).not.toHaveClass('is-hollow');
+    expect(dia.querySelector('[data-mark="ginasio"]')).toHaveClass('is-hollow');
+    fireEvent.click(dia);
+    expect(screen.getAllByTestId('calendar-plan-item')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Registar: Pernas' })).toBeInTheDocument();
   });
 
   it('uma prova só no plano: o losango oco; cancelada na agenda, nada por registar', () => {
@@ -159,14 +188,14 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/prova do plano, por registar/));
     expect(dia.querySelector('[data-mark="prova"]')).toHaveClass('is-hollow');
     fireEvent.click(dia);
-    expect(screen.getByTestId('calendar-plan-pending')).toBeInTheDocument();
+    expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('por registar');
     unmount();
     useAppStore.setState({ raceEvents: [{ id: 'rc', name: 'São Silvestre', date: '2026-12-05', distance_km: 10, status: 'cancelada', race_type: 'estrada' }] });
     renderCalendario();
     const outra = screen.getByTestId('calendar-day-2026-12-05');
     expect(outra.getAttribute('aria-label')).not.toMatch(/do plano, por registar/);
     fireEvent.click(outra);
-    expect(screen.queryByTestId('calendar-plan-pending')).toBeNull();
+    expect(screen.queryByTestId('calendar-plan-item')).toBeNull();
   });
 
   it('com a corrida registada, a marca é a da corrida', () => {
