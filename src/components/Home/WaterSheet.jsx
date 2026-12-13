@@ -4,6 +4,7 @@ import { useAppStore } from '../../store';
 import { lisbonTodayISO } from '../../lib/utils';
 import { Sheet } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import '../../styles/v2-agua.css';
 
 /* Registar água — vive no FAB desde o redesenho 2026-09 (auditoria, achado
@@ -26,10 +27,11 @@ export const WATER_GOAL_MOMENT_MS = 2600;
 const litres = (ml) => (Math.round((ml / 1000) * 10) / 10).toFixed(1).replace('.', ',');
 
 export default function WaterSheet() {
-  const { waterSheetOpen, setWaterSheetOpen, waterLogs, profile, addWaterLog, snoozeWaterReminder } = useAppStore();
+  const { waterSheetOpen, setWaterSheetOpen, waterLogs, profile, addWaterLog, removeWaterLog, snoozeWaterReminder } = useAppStore();
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
-  const [reached, setReached] = useState(false);
+  // O copo que passou a meta (a linha gravada), para se poder anular ali mesmo.
+  const [reached, setReached] = useState(null);
   const today = lisbonTodayISO();
   const total = useMemo(() => (waterLogs || []).filter((w) => w.date === today).reduce((s, w) => s + (w.amount_ml || 0), 0), [waterLogs, today]);
   const goal = Number(profile?.water_goal_ml) || 2000;
@@ -37,7 +39,7 @@ export default function WaterSheet() {
 
   if (!waterSheetOpen) return null;
   const close = () => {
-    setReached(false);
+    setReached(null);
     setWaterSheetOpen(false);
   };
 
@@ -50,14 +52,30 @@ export default function WaterSheet() {
     if (row) {
       // O copo que passa a meta: o momento, em vez do aviso.
       if (before < goal && before + ml >= goal) {
-        setReached(true);
+        setReached(row);
         return;
       }
-      showToast(`+${ml} ml de água`);
+      showUndoToast(showToast, `+${ml} ml de água`, () => removeWaterLog(row.id));
       close();
     } else {
       showToast('Não consegui registar a água. Tenta outra vez.', 'error');
     }
+  };
+
+  const anularMeta = async () => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await removeWaterLog(reached.id);
+    setBusy(false);
+    if (ok) setReached(null);
+    else showToast('Não consegui anular. Tenta outra vez.', 'error');
+  };
+  const silenciar = async () => {
+    if (!(await snoozeWaterReminder(profile.id, 'today'))) {
+      showToast('Não consegui silenciar os lembretes. Tenta outra vez.', 'error');
+      return;
+    }
+    showUndoToast(showToast, 'Lembretes de água silenciados por hoje.', () => snoozeWaterReminder(profile.id, 'off'));
   };
 
   /* Design v2 (2026-12-07): a folha plana (v2-agua.css), o total em .v2-num, a linha lisa na cor
@@ -89,6 +107,7 @@ export default function WaterSheet() {
       </div>
 
       {reached ? (
+        <>
         <button
           type="button"
           data-testid="water-goal-reached"
@@ -101,6 +120,8 @@ export default function WaterSheet() {
             <span className="v2-agua-goal-s">{litres(total)} L. O resto do dia é só manter.</span>
           </span>
         </button>
+        <button type="button" disabled={busy} onClick={anularMeta} className="v2-agua-quiet">Anular este copo</button>
+        </>
       ) : (
       <div className="v2-agua-amounts">
         {AMOUNTS.map((ml) => (
@@ -113,7 +134,7 @@ export default function WaterSheet() {
       <button
         type="button"
         disabled={mutedToday || !profile?.id}
-        onClick={async () => { await snoozeWaterReminder(profile.id, 'today'); showToast('Lembretes de água silenciados por hoje.'); }}
+        onClick={silenciar}
         className="v2-agua-quiet"
       >
         <BellOff size={16} aria-hidden="true" /> {mutedToday ? 'Lembretes silenciados hoje' : 'Silenciar lembretes hoje'}

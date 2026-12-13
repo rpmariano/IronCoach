@@ -71,6 +71,12 @@ describe('o treino no dia da prova sai com um toque', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
     await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
     expect(cancelPlanItem).toHaveBeenCalledWith('i18');
+    // Desfaz-se no aviso (8.ª crítica, P2).
+    const restorePlanItem = vi.fn(async () => true);
+    useAppStore.setState({ restorePlanItem });
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(restorePlanItem).toHaveBeenCalledWith('i18');
     expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
   });
 

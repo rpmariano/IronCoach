@@ -1387,6 +1387,17 @@ export const useAppStore = create((set, get) => ({
     return true;
   },
 
+  /* Desfaz o cancelPlanItem (o «Anular» do aviso). Só um item que ainda esteja cancelado, e com a
+     linha de volta, como ao cancelar. */
+  restorePlanItem: async (itemId) => {
+    const { data, error } = await supabase.from('coach_plan_items').update({ status: 'pendente' }).eq('id', itemId).eq('status', 'cancelado').select('id');
+    if (error || !Array.isArray(data) || data.length === 0) { console.error('Error restoring plan item:', error || itemId); return false; }
+    set((state) => ({
+      coachPlanItems: state.coachPlanItems.map(i => i.id === itemId ? { ...i, status: 'pendente' } : i),
+    }));
+    return true;
+  },
+
   // Resumo diário do Coach — 1x por dia, cacheado no servidor
   // (coach_daily_summary). Não refaz o pedido se já houver um resumo de HOJE
   // em memória, a não ser que force=true (botão "Atualizar" do card) ou
@@ -1459,6 +1470,13 @@ export const useAppStore = create((set, get) => ({
   },
 
   // Hydration Actions
+  /* Tira um copo registado há instantes (o «Anular» do aviso da água). */
+  removeWaterLog: async (id) => {
+    const { data, error } = await supabase.from('water_logs').delete().eq('id', id).select('id');
+    if (error || !Array.isArray(data) || data.length === 0) { console.error('Error removing water log:', error || id); return false; }
+    set((state) => ({ waterLogs: state.waterLogs.filter((w) => w.id !== id) }));
+    return true;
+  },
   addWaterLog: async (amount, userId) => {
     try {
       const now = new Date();
@@ -1530,12 +1548,14 @@ export const useAppStore = create((set, get) => ({
     return true;
   },
 
+  // scope: 'next' (o próximo lembrete), 'today' (hoje) ou 'off' (volta a lembrar: o «Anular»).
   snoozeWaterReminder: async (userId, scope = 'next') => {
     try {
       // lisbon time helper
       const lisbonDateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' }); 
       const updates = scope === 'next'
         ? { water_last_activity_at: new Date().toISOString() }
+        : scope === 'off' ? { water_reminder_muted_date: null }
         : { water_reminder_muted_date: lisbonDateStr };
         
       const { error } = await supabase.from('profiles').update(updates).eq('id', userId);

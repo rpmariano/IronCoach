@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from 'lucide-react';
@@ -298,15 +299,20 @@ export default function Calendar() {
   // but to keep it simple, we can pass them down.
   const handleToggleRaceStatus = async (ev) => {
     const newStatus = ev.status === 'concluida' ? 'agendada' : 'concluida';
-    setRaceEvents(raceEvents.map(e => e.id === ev.id ? { ...e, status: newStatus } : e));
-    try {
-      const { error } = await supabase.from('race_events').update({ status: newStatus }).eq('id', ev.id);
-      if (error) throw error;
-      showToast('Estado da prova atualizado', { haptic: 'success' });
-    } catch (err) {
-      console.error(err);
-      setRaceEvents(raceEvents);
-    }
+    // Sobre a lista do momento (o «Anular» corre segundos depois deste render).
+    const gravar = async (status) => {
+      const pintar = (s) => setRaceEvents((useAppStore.getState().raceEvents || []).map(e => e.id === ev.id ? { ...e, status: s } : e));
+      const antes = (useAppStore.getState().raceEvents || []).find(e => e.id === ev.id)?.status ?? ev.status;
+      pintar(status);
+      const { error } = await supabase.from('race_events').update({ status }).eq('id', ev.id);
+      if (!error) return true;
+      console.error(error);
+      pintar(antes);
+      return false;
+    };
+    if (await gravar(newStatus)) {
+      showUndoToast(showToast, newStatus === 'concluida' ? 'Prova marcada como concluída.' : 'A prova voltou a agendada.', () => gravar(ev.status || 'agendada'), { haptic: 'success' });
+    } else showToast('Não consegui mudar o estado da prova. Tenta outra vez.', 'error');
   };
 
   /* Registar a prova abre o registo de corrida em MODO PROVA, pelo store
