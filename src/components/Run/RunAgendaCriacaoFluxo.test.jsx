@@ -35,12 +35,19 @@ function AppLike() {
 }
 
 function preencher() {
-  fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+  abrirDetalhes();
   fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
+  fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
   fireEvent.change(screen.getByPlaceholderText('Ex.: Lisboa'), { target: { value: 'Porto' } });
   const nivel = screen.getAllByRole('combobox').find((s) => s.value === '');
   fireEvent.change(nivel, { target: { value: 'medio' } });
   fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '1:00:00' } });
+}
+
+/* Uma prova nova só tem os Detalhes (9.ª crítica, P2); a editar, há o separador. */
+function abrirDetalhes() {
+  if (useAppStore.getState().editingRaceId) fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+  else expect(screen.queryByRole('tab')).toBeNull();
 }
 
 /* Bug de produção (2026-10-26): no hub de uma prova, «+» → «Nova prova» ficava no hub dela. O
@@ -72,7 +79,7 @@ describe('RunAgenda — «Nova prova» a partir do hub de outra prova', () => {
     act(() => { useAppStore.getState().setOpenCreationMode('race'); });
     expect(useAppStore.getState().editingRaceId).toBeNull();
     expect(screen.queryByTestId('race-hub-screen')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+    abrirDetalhes();
     expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa')).toHaveValue('');
     preencher();
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
@@ -85,7 +92,7 @@ describe('RunAgenda — «Nova prova» a partir do hub de outra prova', () => {
 
   it('com alterações por guardar na A, o aviso continua a travar o «Nova prova»', async () => {
     render(<AppLike />);
-    fireEvent.click(screen.getByRole('tab', { name: /^Detalhes da prova$/i }));
+    abrirDetalhes();
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Meia de Cascais 2' } });
     // O mesmo caminho do «+» no Layout: setActiveTab passa pelo navGuard antes de abrir a nova.
     const seguiu = useAppStore.getState().setActiveTab('calendario');
@@ -129,7 +136,7 @@ describe('RunAgenda — criar prova com o store real (bug #54)', () => {
       render(<AppLike />);
       preencher();
       const carrossel = document.querySelector('.tab-swipe-page').parentElement;
-      expect(carrossel.scrollLeft).toBe(400);
+      carrossel.scrollLeft = 400; // o carrossel a meio quando a prova se guarda
       fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
       fireEvent.click(await screen.findByTestId('record-confirmation-close'));
       await waitFor(() => expect(screen.getByTestId('race-hub-screen')).toBeInTheDocument());

@@ -6,7 +6,6 @@ import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import UnsavedChangesModal from '../shared/UnsavedChangesModal';
-import PremiumModal from '../shared/PremiumModal';
 import useCarouselActiveHeight from '../../utils/useCarouselActiveHeight';
 import Button from '../shared/Button';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
@@ -84,8 +83,9 @@ function normalizeTargetTimeValue(val) {
   return secs ? formatDuration(secs) : str;
 }
 
+// A data começa vazia (9.ª crítica, P2): com a de hoje, uma prova guardava-se no dia errado sem aviso.
 const EMPTY_DRAFT = {
-  date: todayISO(),
+  date: '',
   // Hora de partida ('HH:MM', hora local) — opcional, mas é ela que deixa a
   // Carol planear a véspera e a manhã com horas em vez de em abstrato
   // (specs/plano-de-prova.md, "A véspera e a hora").
@@ -126,6 +126,37 @@ const PAGE_TABS = [
   { key: 'hub', label: 'Treino e Evolução', icon: <Sparkles size={14} />, tone: 'race' },
   { key: 'details', label: 'Detalhes da prova', icon: <Sliders size={14} />, tone: 'race' },
 ];
+
+/* O que falta ou está mal, por campo e tudo de uma vez (9.ª crítica, P2): era um modal «Dados
+   Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
+   Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
+const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total' };
+function raceFormErrors(draft, { isCupRound, v2 }) {
+  const errors = {};
+  const distance = parseFormNumber(draft.distance_km);
+  if (!isCupRound) {
+    if (!draft.date) errors.date = 'Indica a data da prova.';
+    if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
+    if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
+    if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
+  }
+  if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
+  if (draft.race_type === 'trail') {
+    const elevation = parseFormNumber(draft.elevation_gain_m);
+    if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
+  }
+  const time = draft.target_time?.trim();
+  const pace = draft.target_pace?.trim();
+  const timeSecs = parseDurationToSeconds(time);
+  const paceSecs = parsePaceToSeconds(pace);
+  if (!(isCupRound && !time && !pace)) {
+    if (time && !TARGET_TIME_FORMAT_RE.test(time)) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
+    // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
+    else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
+  }
+  return errors;
+}
 
 // O vidro âmbar do cartão do formulário da prova.
 const PROVA_CARD_BG = {
@@ -190,7 +221,8 @@ export default function RunAgenda({ onClose }) {
   // array que nunca mais volta a coincidir — nunca engole, por engano, uma
   // alteração vinda de fora.
   const localRaceEventsWriteRef = useRef(null);
-  const [validationError, setValidationError] = useState(null);
+  // Os campos que falharam ao guardar: o erro fica à vista até o campo ficar bem.
+  const [failedFields, setFailedFields] = useState([]);
   // Categoria (tipo+distância+D+) associada ao nível ATUALMENTE em
   // draft.experience_level — atualiza-se sempre que o próprio atleta o
   // escolhe/confirma. Compara-se contra a categoria corrente para saber se
@@ -248,11 +280,12 @@ export default function RunAgenda({ onClose }) {
   const pageRefs = useRef([]);
 
   const handlePageIndexChange = useCallback((idx) => {
-    const next = PAGE_KEYS[idx];
+    // Uma prova nova só tem os Detalhes: o índice do carrossel não é o das duas páginas.
+    const next = editingEventId ? PAGE_KEYS[idx] : null;
     if (next && next !== activePage) {
       setActivePage(next);
     }
-  }, [activePage]);
+  }, [activePage, editingEventId]);
 
   const { handleScroll, handleTouchMove, scrollTo } = useCarouselHaptics(
     scrollRef,
@@ -512,9 +545,6 @@ export default function RunAgenda({ onClose }) {
       // vale tanto para elas como para as escritas à mão.
       setIsDirty(!!persisted || !!prefill);
       setActivePage('details');
-      setTimeout(() => {
-        scrollToRef.current(1, true);
-      }, 0);
     }
   }, [editingEventId, raceEvents, draftStorageKey]);
 
@@ -840,47 +870,35 @@ export default function RunAgenda({ onClose }) {
     });
   };
 
+  const allErrors = raceFormErrors(draft, { isCupRound, v2 });
+  const fieldError = (key) => (failedFields.includes(key) ? allErrors[key] : null);
+  // `extra`: a descrição que o campo já tem quando está bem.
+  const errorProps = (key, extra) => ({
+    'aria-invalid': fieldError(key) ? true : undefined,
+    'aria-describedby': [fieldError(key) && `ra-erro-${key}`, extra].filter(Boolean).join(' ') || undefined,
+  });
+  const errorText = (key) => fieldError(key) && (
+    <p id={`ra-erro-${key}`} data-testid={`ra-erro-${key}`} className="text-[13px] mt-1.5" style={{ color: 'var(--danger)' }}>{fieldError(key)}</p>
+  );
+
   // Devolve true/false para quem chama (o aviso de saída) saber se pode
   // prosseguir para o destino pendente.
   const handleSaveForm = async () => {
-    if (!draft.name.trim()) { setValidationError('Indica o nome da prova.'); return false; }
-    if (!draft.location.trim()) { setValidationError('Indica o local da prova.'); return false; }
-
-    const distanceKm = parseFloat((draft.distance_km ?? '').toString().replace(',', '.'));
-    if (!distanceKm || distanceKm <= 0) {
-      setValidationError(v2 ? 'Escolhe a distância da prova: é o que permite à Carol calcular o ritmo-alvo e a afinação.' : 'Escolhe a distância da prova: é o que permite ao coach calcular ritmo-alvo e taper.');
+    const falhas = Object.keys(FIELD_IDS).filter((k) => allErrors[k]);
+    setFailedFields(falhas);
+    if (falhas.length) {
+      // Os campos estão nos Detalhes, e o aviso de saída tapava-os.
+      setLeavePrompt(null);
+      if (editingEventId && activePage !== 'details') { setActivePage('details'); scrollTo(PAGE_KEYS.indexOf('details')); }
+      setTimeout(() => document.getElementById(FIELD_IDS[falhas[0]])?.focus(), 0);
       return false;
     }
 
-    // Autodeclarado, não herdado do Perfil: é a peça que permite a um atleta
-    // avançado em estrada marcar-se como iniciante na primeira prova de trail.
-    if (!draft.experience_level && !isCupRound) {
-      setValidationError(v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.');
-      return false;
-    }
-
+    const distanceKm = parseFormNumber(draft.distance_km);
     const targetTimeSecs = parseDurationToSeconds(draft.target_time);
     const targetPaceSecs = parsePaceToSeconds(draft.target_pace);
-    // Numa jornada, o objetivo é opcional — mas se o atleta escrever um, vale
-    // a mesma validação.
     const semObjetivoNaJornada = isCupRound && !draft.target_time?.trim() && !draft.target_pace?.trim();
-    if (!semObjetivoNaJornada && (!targetTimeSecs || !targetPaceSecs)) {
-      setValidationError('Indica o objetivo de tempo total ou o ritmo-alvo: o outro campo é calculado automaticamente a partir dele.');
-      return false;
-    }
-    if (draft.target_time?.trim() && !TARGET_TIME_FORMAT_RE.test(draft.target_time.trim())) {
-      setValidationError('O objetivo de tempo total tem de estar no formato mm:ss ou h:mm:ss (ex.: 50:00 ou 1:45:00).');
-      return false;
-    }
-
-    let elevationGainM = null;
-    if (draft.race_type === 'trail') {
-      elevationGainM = parseFloat((draft.elevation_gain_m ?? '').toString().replace(',', '.'));
-      if (!Number.isFinite(elevationGainM) || elevationGainM < 0) {
-        setValidationError('Indica a subida total desta prova de trail, em metros.');
-        return false;
-      }
-    }
+    const elevationGainM = draft.race_type === 'trail' ? parseFormNumber(draft.elevation_gain_m) : null;
 
     setIsSubmitting(true);
 
@@ -1080,36 +1098,6 @@ export default function RunAgenda({ onClose }) {
     />
   );
 
-  const validationModal = validationError && (
-    <PremiumModal
-      isOpen={!!validationError}
-      onClose={() => setValidationError(null)}
-      title="Dados Incompletos"
-      subtitle="Por favor, corrige os seguintes erros:"
-      icon={AlertTriangle}
-      theme="warning"
-      variant="dialog"
-    >
-      <div className="p-6 space-y-6">
-        <p className="text-sm text-[var(--text-3)] leading-relaxed text-center">
-          {validationError}
-        </p>
-        <div className="flex justify-center">
-          {/* "Percebi" (era "Entendido", 2026-10-05): o mesmo nome do botão que
-              fecha um aviso informativo nos cartões da Carol (convenção única). */}
-          <Button
-            variant="module"
-            moduleColor="var(--mod-prova)"
-            onClick={() => { setValidationError(null) }}
-            className="w-full"
-          >
-            Percebi
-          </Button>
-        </div>
-      </div>
-    </PremiumModal>
-  );
-
   if (!isFormOpen) return null;
 
   /* O hub de uma prova já gravada é um ecrã como os outros (pedido
@@ -1127,8 +1115,9 @@ export default function RunAgenda({ onClose }) {
      registos. */
   const showSaveBar = !detailsLocked && (!isHubScreen || activePage === 'details' || isDirty);
 
-  // Prova concluída: só há o hub, e um subnav com uma página não faz sentido.
-  const subnav = !detailsLocked && (v2 ? (
+  // Prova concluída: só há o hub; prova nova: só há os Detalhes (9.ª crítica, P2: o «Treino e
+  // Evolução» de uma prova por gravar era um hub vazio). Um subnav com uma página não faz sentido.
+  const subnav = isHubScreen && !detailsLocked && (v2 ? (
     <SegmentedV2
       items={PAGE_TABS}
       label="Páginas da prova"
@@ -1152,20 +1141,16 @@ export default function RunAgenda({ onClose }) {
     />
   ));
 
-  /* Só no Design v2 (a v1 fica como era): o motivo de um «Guardar prova» desativado. A submeter não
-     precisa (o botão já mostra o spinner). O nome em falta vê-se por baixo do botão; «sem alterações»
-     é o estado de repouso e fica só para o leitor de ecrã (aria-describedby). */
-  const raceSaveHint = !v2 || isSubmitting ? null
-    : !draft.name.trim() ? 'Falta o nome da prova'
-    : !isDirty ? 'Sem alterações para guardar'
-    : null;
-  const raceSaveHintShown = v2 && !isSubmitting && !draft.name.trim();
+  /* Só no Design v2: sem alterações, o motivo do botão desativado é para o leitor de ecrã. O que falta
+     preencher não desativa o botão: diz-se junto de cada campo, ao guardar. */
+  const semAlteracoes = isHubScreen && !isDirty;
+  const raceSaveHint = v2 && !isSubmitting && semAlteracoes ? 'Sem alterações para guardar' : null;
   const raceSaveButton = (
     <Button
       variant="module"
       moduleColor="var(--mod-prova)"
       onClick={handleSaveForm}
-      disabled={isSubmitting || !draft.name.trim() || !isDirty}
+      disabled={isSubmitting || semAlteracoes}
       aria-describedby={raceSaveHint ? 'race-save-hint' : undefined}
       type="button"
       className="w-full text-xs"
@@ -1181,10 +1166,9 @@ export default function RunAgenda({ onClose }) {
     <div
       className="w-full max-w-lg mx-auto fade-in"
       data-testid={isHubScreen ? 'race-hub-screen' : undefined}
-      style={{ '--focus-ring': 'var(--mod-prova)', paddingBottom: showSaveBar ? (raceSaveHintShown ? `calc(${ACTION_BAR_SCROLL_PAD} + 22px)` : ACTION_BAR_SCROLL_PAD) : undefined }}
+      style={{ '--focus-ring': 'var(--mod-prova)', paddingBottom: showSaveBar ? ACTION_BAR_SCROLL_PAD : undefined }}
     >
       {leaveModal}
-      {validationModal}
       {confirmation && <RecordConfirmation label={confirmation.label} onDone={confirmation.done} />}
       <RaceRemoveDialog
         isOpen={showDeleteConfirm && !!editingRace}
@@ -1253,6 +1237,7 @@ export default function RunAgenda({ onClose }) {
           >
             {/* ─── PÁGINA 1: TREINO E EVOLUÇÃO (AAA) ────────────────────────────── */}
             {/* As páginas escondidas fora do Tab (6.ª crítica, P2: o Tab chegava a «Eliminar prova»). */}
+            {isHubScreen && (
             <div ref={(el) => { pageRefs.current[0] = el; }} className="tab-swipe-page space-y-4" {...(detailsLocked ? {} : tabPanelProps(PROVA_TABS, 'hub', activePage !== 'details'))}>
               <RaceHubView
                 race={draft}
@@ -1296,13 +1281,14 @@ export default function RunAgenda({ onClose }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* ─── PÁGINA 2: DETALHES DA PROVA (não existe com a prova concluída) ──
                 No hub, o formulário vive num cartão (DetailsFrame): é a única
                 página que é um formulário. Na prova nova o cartão já é o ecrã
                 inteiro, e a página fica sem moldura própria. */}
             {!detailsLocked && (
-            <div ref={(el) => { pageRefs.current[1] = el; }} className="tab-swipe-page" {...tabPanelProps(PROVA_TABS, 'details', activePage === 'details')}>
+            <div ref={(el) => { pageRefs.current[1] = el; }} className="tab-swipe-page" {...(isHubScreen ? tabPanelProps(PROVA_TABS, 'details', activePage === 'details') : {})}>
             <DetailsFrame card={isHubScreen} v2={v2}>
               {/* 1.1 Data · 1.2 Hora de partida — a hora fica ao lado da data
                   porque é a mesma pergunta ("quando é?"), e é opcional: a
@@ -1315,10 +1301,11 @@ export default function RunAgenda({ onClose }) {
                     type="date"
                     value={draft.date}
                     readOnly={isCupRound}
-                    aria-describedby={isCupRound ? 'ra-jornada-organizador' : undefined}
+                    {...errorProps('date', isCupRound ? 'ra-jornada-organizador' : undefined)}
                     onChange={e => { if (!isCupRound) updateDraft('date', e.target.value) }}
                     className={isCupRound ? 'opacity-70' : ''}
                   />
+                  {errorText('date')}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida</label>
@@ -1345,10 +1332,11 @@ export default function RunAgenda({ onClose }) {
                   placeholder="Ex.: Lisboa"
                   value={draft.location}
                   readOnly={isCupRound}
-                  aria-describedby={isCupRound ? 'ra-jornada-organizador' : undefined}
+                  {...errorProps('location', isCupRound ? 'ra-jornada-organizador' : undefined)}
                   onChange={e => { if (!isCupRound) updateDraft('location', e.target.value) }}
                   className={isCupRound ? 'opacity-70' : ''}
                 />
+                {errorText('location')}
               </div>
 
               {/* 2.1 Nome da prova · 2.2 Tipo (Estrada/Trail) */}
@@ -1356,12 +1344,14 @@ export default function RunAgenda({ onClose }) {
                 <div className="min-w-0">
                   <label htmlFor="ra-nome-da-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Nome da prova <span className="text-[var(--danger)]">*</span></label>
                   <FieldInput id="ra-nome-da-prova"
+                    {...errorProps('name')}
                     type="text"
                     maxLength={120}
                     placeholder="Ex.: Meia Maratona de Lisboa"
                     value={draft.name}
                     onChange={e => { updateDraft('name', e.target.value) }}
                   />
+                  {errorText('name')}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-tipo" className="text-[11px] text-[var(--text-3)] mb-1 block">Tipo <span className="text-[var(--danger)]">*</span></label>
@@ -1396,10 +1386,11 @@ export default function RunAgenda({ onClose }) {
                     placeholder="Ex.: 10"
                     value={draft.distance_km}
                     readOnly={isCupRound}
-                    aria-describedby={isCupRound ? 'ra-jornada-organizador' : undefined}
+                    {...errorProps('distance', isCupRound ? 'ra-jornada-organizador' : undefined)}
                     onChange={e => { if (!isCupRound) updateDistance(e.target.value) }}
                     className={isCupRound ? 'opacity-70' : ''}
                   />
+                  {errorText('distance')}
                   <datalist id="ra-distancia-atalhos">
                     {RACE_DISTANCE_OPTIONS.map(opt => (
                       <option key={opt.km} value={opt.km}>{opt.label}</option>
@@ -1424,6 +1415,7 @@ export default function RunAgenda({ onClose }) {
                   <div className="min-w-0">
                     <label htmlFor="ra-d-desnivel-m" className="text-[11px] text-[var(--text-3)] mb-1 block">Subida total (m) <span className="text-[var(--danger)]">*</span></label>
                     <FieldInput id="ra-d-desnivel-m"
+                      {...errorProps('elevation')}
                       type="number"
                       min="0"
                       step="1"
@@ -1432,6 +1424,7 @@ export default function RunAgenda({ onClose }) {
                       value={draft.elevation_gain_m}
                       onChange={e => { updateElevation(e.target.value) }}
                     />
+                    {errorText('elevation')}
                   </div>
                 )}
               </div>
@@ -1449,12 +1442,14 @@ export default function RunAgenda({ onClose }) {
               >
                 <FieldSelect
                   id="ra-nivel-para-esta-prova"
+                  {...errorProps('level')}
                   value={draft.experience_level}
                   onChange={e => handleChooseExperienceLevel(e.target.value)}
                 >
                   <option value="">Escolhe...</option>
                   {EXPERIENCE_LEVELS.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
                 </FieldSelect>
+                {errorText('level')}
                 <p className="text-[11px] text-[var(--text-3)] mt-1">
                   {draft.experience_level
                     ? experienceLevelDescription(draft.experience_level)
@@ -1519,6 +1514,7 @@ export default function RunAgenda({ onClose }) {
                 <div className="min-w-0">
                   <label htmlFor="ra-objetivo-tempo-total" className="text-[11px] text-[var(--text-3)] mb-1 block">Objetivo tempo total <span className="text-[var(--danger)]">*</span></label>
                   <DurationInput id="ra-objetivo-tempo-total"
+                    {...errorProps('goal')}
                     placeholder="Ex.: 1:45:00"
                     value={draft.target_time}
                     onChange={handleTargetTimeChange}
@@ -1528,6 +1524,7 @@ export default function RunAgenda({ onClose }) {
                 <div className="min-w-0">
                   <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'} <span className="text-[var(--danger)]">*</span></label>
                   <FieldInput id="ra-objetivo-pace"
+                    {...errorProps('goal')}
                     type="text"
                     maxLength={20}
                     placeholder="Ex.: 5:20 /km"
@@ -1536,6 +1533,7 @@ export default function RunAgenda({ onClose }) {
                   />
                 </div>
               </div>
+              {errorText('goal')}
               <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois: o outro é calculado a partir da distância escolhida.</p>
 
               {/* Site da prova (opcional) */}
@@ -1661,7 +1659,7 @@ export default function RunAgenda({ onClose }) {
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
             {raceSaveButton}
-            {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className={raceSaveHintShown ? 'text-[12px] leading-snug text-center text-[var(--text-3)] m-0' : 'sr-only'}>{raceSaveHint}</p>}
+            {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>
         ) : raceSaveButton}
       </ActionBar>
