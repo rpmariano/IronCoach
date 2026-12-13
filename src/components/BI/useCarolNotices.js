@@ -298,6 +298,7 @@ export default function useCarolNotices() {
   } else if (loadTopic) {
     alerts.push({
       id: 'carga',
+      state: loadTopic.state,
       key: loadTopic.signature,
       severity: 'warning',
       title: LOAD_TOPIC_TITLE,

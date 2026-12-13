@@ -32,6 +32,7 @@ import { isQuotaNoticeActive } from '../../utils/quotaNotice';
 import { todaysCheckin } from '../../utils/checkin';
 import { checkinReply } from '../../utils/checkinReply';
 import { checkinDay } from '../../utils/carolWelcome';
+import { isSafetyIntervention } from '../../utils/carolTopics';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { haptic } from '../../utils/haptics';
 
@@ -524,8 +525,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const conflitos = (notices?.alerts || []).filter((a) => a?.id === 'plano' || a?.id === 'conflito-provas');
   /* A segurança no dia da prova (revisão de b2a904c3): uma dor acima do limiar no check-in de hoje
      sobe ao topo, com os assuntos dela (a intervenção da dor, se o servidor a abriu); sem esse
-     assunto, o aviso da dor com a resposta dela ao check-in. Primeiro a segurança, depois o plano. */
-  const assuntos = diaDaProva ? (notices?.alerts || []).filter((a) => a?.id === 'assuntos') : [];
+     assunto, o aviso da dor com a resposta dela ao check-in. 9.ª crítica, P2: por cima do herói só a
+     dor e a carga grave; os outros assuntos e os conflitos do plano ficam por baixo da prova. */
+  const assuntosDoDia = diaDaProva ? (notices?.alerts || []).filter((a) => a?.id === 'assuntos') : [];
+  const assuntos = isSafetyIntervention(profile) ? assuntosDoDia : [];
+  // A carga acima do limite; «corres menos do que a prova pede» (volume) não é para hoje.
+  const cargaGrave = diaDaProva ? (notices?.alerts || []).filter((a) => a?.id === 'carga' && a.state !== 'volume') : [];
   const checkinHoje = todaysCheckin(dailyCheckins, today);
   const dorAlta = diaDaProva && (Number(checkinHoje?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const dorTexto = dorAlta && !assuntos.length
@@ -534,9 +539,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const avisosDoTopo = [
     ...(dorTexto ? [{ id: 'dor', title: 'A dor que marcaste hoje', message: dorTexto, onTalk: () => setActiveTab?.('coach') }] : []),
     ...assuntos,
-    ...conflitos,
+    ...cargaGrave,
+    ...(diaDaProva ? [] : conflitos),
   ];
-  const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert' };
+  const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...conflitos] : [];
+  const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert', carga: 'home-v2-load-alert' };
   const { consertando, consertar } = usePlanFix();
   /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
      os assuntos fora do dia da prova) ocupa o lugar da linha da Carol, com a ação dele. No dia da
@@ -749,8 +756,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      seguir, e o administrativo (o que falta registar, «O que falta para começar») desce para o fim.
      Nos outros dias, os conflitos continuam por cima do herói. */
   const vespera = momento === 'vespera';
-  const avisosNoTopo = avisosDoTopo.map((a) => (
-    <div key={a.id} className={`v2-panel v2-conflict${vespera ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
+  const avisoPlano = (a, depois) => (
+    <div key={a.id} className={`v2-panel v2-conflict${depois ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
       <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
       <span className="v2-conflict-m">{a.message}</span>
       {(a.fixes || []).map((f) => (
@@ -760,7 +767,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       ))}
       {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
     </div>
-  ));
+  );
+  const avisosNoTopo = avisosDoTopo.map((a) => avisoPlano(a, vespera));
   // As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela.
   const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
     <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
@@ -830,7 +838,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
 
-      {!vespera && linhasPorRegistar}
+      {!vespera && !diaDaProva && linhasPorRegistar}
 
       {/* O que o cartão da prova de sempre diz além da próxima prova: a prova concluída do dia a
           seguir e a jornada do Troféu (RaceCard only="extras", a mesma lógica e o mesmo
@@ -887,6 +895,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           </div>
         </div>
       )}
+
+      {/* No dia da prova, o que não é segurança vem depois da prova (9.ª crítica, P2). */}
+      {avisosDaProvaEmBaixo.map((a) => avisoPlano(a, true))}
+      {diaDaProva && linhasPorRegistar}
 
       {/* No dia da prova sai só a pergunta; o check-in já feito fica, com a resposta dela. */}
       {diaDaProva && checkinFeito && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}

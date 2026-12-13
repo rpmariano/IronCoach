@@ -256,6 +256,14 @@ export function interventionTopicLine({
   return 'Há um registo teu que quero ver contigo.';
 }
 
+/** A intervenção por resolver é de dor ou de carga grave? No dia da prova só essas ficam por cima do
+ *  herói (9.ª crítica, P2); as outras (objetivos, plano, propostas) descem. */
+export function isSafetyIntervention(profile) {
+  if (!INTERVENCAO_PENDENTE.includes(profile?.coach_intervention_status)) return false;
+  const reason = profile?.coach_intervention_reason || '';
+  return /(?<!\p{L})dor(?!\p{L})/iu.test(reason) || !!runLoadInterventionKind(reason) || isLoadProfileRevertIntervention(reason);
+}
+
 /**
  * Uma frase por assunto por resolver, pela ordem em que interessam.
  *

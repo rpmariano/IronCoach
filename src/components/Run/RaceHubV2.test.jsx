@@ -163,17 +163,21 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.queryByTestId('race-forecast-set-target')).toBeNull();
   });
 
-  it('dia: «Registar a prova» a âmbar logo a seguir ao herói, os troços e a frase da Carol do dia', async () => {
+  it('dia, antes da hora de partida: os troços e a frase da Carol do dia, sem «Registar a prova»', async () => {
     // Antes da partida (às 23:59, para o relógio real estar sempre antes dela).
     render(<RaceHubView race={race(0, { start_time: '23:59' })} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
     expect(screen.getByTestId('race-hub-prerace')).toHaveAttribute('data-moment', 'dia');
-    const registar = screen.getByTestId('race-hub-register');
-    expect(registar).toHaveClass('is-race');
-    expect(!!(screen.getByTestId('race-hub-v2-hero').compareDocumentPosition(registar) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.queryByTestId('race-hub-register')).toBeNull();
     expect(screen.getAllByTestId('race-hub-v2-split').length).toBeGreaterThan(3);
     expect(screen.getByTestId('race-hub-day-line').textContent).toMatch(/^Carol\. .*prova/i);
     expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/—/);
+  });
+
+  it('dia, sem hora marcada: «Registar a prova» a âmbar', async () => {
+    render(<RaceHubView race={race(0, { start_time: null })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-register')).toHaveClass('is-race');
   });
 
   /* 6.ª crítica, P1: às 10:33 de uma prova das 09:00 o hub abria com «Parte a 5:09 /km e decide ao

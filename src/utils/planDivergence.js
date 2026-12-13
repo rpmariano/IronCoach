@@ -356,12 +356,14 @@ export function detectPlanDivergence({
     ...(runs || []).map((r) => dayOf(r?.date)),
     ...(gymSessions || []).map((g) => dayOf(g?.date)),
   ].filter(Boolean));
+  // O dia de uma prova não é uma sessão falhada (9.ª crítica, P2): correu-se a prova, ou falta registá-la.
+  const raceDays = new Set((raceEvents || []).filter((r) => r && r.status !== 'cancelada').map((r) => dayOf(r.date)).filter(Boolean));
   const missed = items
     .filter((i) => (i.kind === 'corrida' || i.kind === 'ginasio') && i.status === 'pendente' && !isRacePlanItem(i))
     .filter((i) => {
       const d = dayOf(i.planned_date);
       const rewrite = rewriteByPlan.get(i.plan_id);
-      return d >= from && d < today && !doneDays.has(d) && (!rewrite || d >= rewrite);
+      return d >= from && d < today && !doneDays.has(d) && !raceDays.has(d) && (!rewrite || d >= rewrite);
     })
     .sort((a, b) => dayOf(a.planned_date).localeCompare(dayOf(b.planned_date)));
 

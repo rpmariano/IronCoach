@@ -275,7 +275,9 @@ export default function RaceHubV2({
 
         {leitura && moment !== 'longe' && !partiu && <Say text={leitura} testId="race-hub-plan-reading" />}
 
-        {moment === 'dia' && canRegister && !partiu && (
+        {/* Com hora marcada, só depois da partida (9.ª crítica, P2: às 7h não há nada para registar); sem
+            hora, não se sabe quando parte, e fica. */}
+        {moment === 'dia' && canRegister && !partiu && !(race?.start_time && racePhase === 'antes') && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>
         )}
 

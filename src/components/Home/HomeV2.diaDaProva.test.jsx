@@ -54,13 +54,14 @@ describe('Início v2 no dia da prova, às 22:35', () => {
     expect(screen.getByTestId('home-v2').textContent).not.toMatch(/Já cortaste a meta|Parte com calma|Hoje, o que conta é a prova/);
   });
 
-  it('um treino de 18 km no plano no dia da prova: o aviso no topo, por cima do herói', async () => {
+  it('um treino de 18 km no plano no dia da prova: o aviso por baixo do herói e da ação (9.ª crítica, P2)', async () => {
     useAppStore.setState(PLANO_18);
     renderHome();
     const aviso = await screen.findByTestId('home-v2-plan-conflict');
     expect(aviso).toHaveTextContent('O plano precisa de um ajuste');
     expect(aviso).toHaveTextContent(/18 km/);
-    expect(aviso.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('home-v2-hero').previousElementSibling.tagName).toBe('H1');
+    expect(screen.getByTestId('home-v2-action').compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -98,9 +99,10 @@ describe('Início v2 no dia da prova, só a prova (distill)', () => {
     expect(linha).toHaveTextContent('Falta registar: Trail dos Moinhos');
     expect(linha.querySelector('.v2-dot').getAttribute('style')).not.toMatch(/--race/);
     expect(linha.querySelector('button')).not.toHaveClass('is-race');
+    expect(screen.getByTestId('home-v2-carol').compareDocumentPosition(linha) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('o conflito do plano continua no topo', async () => {
+  it('o conflito do plano continua no ecrã', async () => {
     useAppStore.setState(PLANO_18);
     renderHome();
     expect(await screen.findByTestId('home-v2-plan-conflict')).toBeInTheDocument();
@@ -158,15 +160,30 @@ describe('Início v2 no dia da prova: a segurança (revisão de b2a904c3)', () =
     const dor = await screen.findByTestId('home-v2-pain-alert');
     expect(dor).toHaveTextContent('A dor que marcaste hoje');
     expect(dor).toHaveTextContent(/Uma dor de 8 \(joelho\)/);
-    // Primeiro a segurança, depois o plano, e tudo por cima do herói.
+    // A segurança por cima do herói; o plano por baixo (9.ª crítica, P2).
     const conflito = screen.getByTestId('home-v2-plan-conflict');
     expect(dor.compareDocumentPosition(conflito) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(conflito.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dor.compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('home-v2-hero').compareDocumentPosition(conflito) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // O check-in já feito continua, com a resposta dela; a pergunta não.
     expect(screen.getByTestId('home-v2-checkin')).toBeInTheDocument();
     expect(screen.getByTestId('checkin-card-done')).toBeInTheDocument();
     expect(screen.getByTestId('checkin-reply')).toHaveAttribute('data-tone', 'warn');
     expect(screen.queryByText('Como acordaste hoje?')).toBeNull();
+  });
+
+  it('um assunto dela: o da dor fica por cima do herói, o dos objetivos desce', async () => {
+    const comMotivo = (coach_intervention_reason) => useAppStore.setState((s) => ({ profile: { ...s.profile, coach_intervention_status: 'needed', coach_intervention_reason } }));
+    const antesDoHeroi = () => !!(screen.getByTestId('home-v2-topics-alert').compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    comMotivo('Dor 7/10 (joelho) na última corrida.');
+    const { unmount } = renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(antesDoHeroi()).toBe(true);
+    unmount();
+    comMotivo('Registo com valores por confirmar.');
+    renderHome();
+    await screen.findByTestId('home-v2-carol');
+    expect(antesDoHeroi()).toBe(false);
   });
 
   it('dor baixa: sem aviso no topo; o check-in feito fica', async () => {
