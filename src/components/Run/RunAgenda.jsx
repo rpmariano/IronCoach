@@ -142,7 +142,7 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
     if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
     // Uma distância já gravada que ninguém mexeu não trava.
     else if (Number(saved?.distance_km) !== distance && raceDistanceProblem(distance)) errors.distance = raceDistanceProblem(distance);
-    if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
+    if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: uso-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
   }
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
@@ -1515,8 +1515,8 @@ export default function RunAgenda({ onClose }) {
                 {planConflictWarning && (
                   <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
                     O plano em curso prepara {planConflictWarning}. Duas provas principais no
-                    mesmo bloco pedem dois polimentos incompatíveis: a Carol vai querer falar
-                    contigo sobre isto depois de gravares.
+                    mesmo bloco pedem dois polimentos incompatíveis: depois de gravares, quero falar
+                    contigo sobre isto.
                   </Warning>
                 )}
               </div>

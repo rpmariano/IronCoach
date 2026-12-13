@@ -114,7 +114,7 @@ describe('Registar a prova · Design v2 (P1)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
     const confirmacao = await screen.findByTestId('record-confirmation');
     expect(confirmacao).toHaveAttribute('data-tone', 'race');
-    expect(confirmacao).toHaveTextContent('Meia de Lisboa concluída · 1:53:42. A Carol analisa a prova e escreve o balanço.');
+    expect(confirmacao).toHaveTextContent('Meia de Lisboa concluída · 1:53:42. A seguir analiso a prova e escrevo o balanço.');
   });
 
   it('na corrida normal, o v2 não leva o invólucro âmbar', () => {

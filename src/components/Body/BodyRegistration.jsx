@@ -50,7 +50,7 @@ const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-body
 const ACCENT = 'var(--body)';
 // O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
 const EMPTY_TEXT = 'Escreve pelo menos um valor, ou junta um print da balança.';
-const TIME_MISSING_TEXT = 'Indica a hora da avaliação: a Carol precisa dela para ler a pesagem.';
+const TIME_MISSING_TEXT = 'Indica a hora da avaliação: preciso dela para ler a pesagem.';
 
 // Segmentos "Em jejum" / "Não em jejum" (bug #60): escrevem uma frase fixa no
 // início das observações — é por aí que a analyze-body já sabe do jejum

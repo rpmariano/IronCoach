@@ -312,7 +312,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
 
     expect(screen.getByText('1 fatia de fiambre')).toBeInTheDocument();
-    expect(screen.getByText('Porção estimada pela Carol')).toBeInTheDocument();
+    expect(screen.getByText('eu estimo a porção')).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
@@ -1069,7 +1069,7 @@ describe('MealRegistration — a despensa ao escrever', () => {
     fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'iog nat' } });
     fireEvent.click(screen.getByRole('option', { name: /Iogurte natural/ }));
     expect(screen.getByLabelText('Gramas de Iogurte natural')).toHaveValue('125');
-    expect(screen.getByText('já conhecido · a Carol completa os micronutrientes')).toBeInTheDocument();
+    expect(screen.getByText('já conhecido · eu completo os micronutrientes')).toBeInTheDocument();
   });
 
   it('as gramas já escritas ganham à porção habitual', () => {
@@ -1231,11 +1231,11 @@ describe('MealRegistration — a despensa ao escrever', () => {
     useAppStore.setState({ mealTemplates: [{ id: 't1', name: 'Pequeno-almoço de treino', items: [{ name: 'Aveia em flocos', grams: 50 }], times_used: 1 }] });
     render(<MealRegistration onClose={onClose} />);
     expect(screen.getByTestId('meal-templates')).toBeInTheDocument();
-    expect(screen.getByText(/Sem gramas indicadas, a Carol estima/)).toBeInTheDocument();
+    expect(screen.getByText(/Sem gramas indicadas, estimo/)).toBeInTheDocument();
     const nome = screen.getByLabelText('Nome do alimento a adicionar');
     fireEvent.focus(nome);
     expect(screen.queryByTestId('meal-templates')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Sem gramas indicadas, a Carol estima/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sem gramas indicadas, estimo/)).not.toBeInTheDocument();
     fireEvent.change(nome, { target: { value: 'banana' } });
     fireEvent.keyDown(nome, { key: 'Enter' });
     expect(within(screen.getByTestId('meal-items')).getByText('banana')).toBeInTheDocument();
@@ -1396,7 +1396,7 @@ describe('MealRegistration — a refeição sugerida no plano', () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1', meal_items: [] } }, error: null });
     render(<MealRegistration onClose={onClose} />);
     const region = screen.getByRole('region', { name: 'Refeição do plano' });
-    expect(within(region).getByText(/A Carol sugeriu esta refeição para hoje/)).toBeInTheDocument();
+    expect(within(region).getByText(/Sugeri-te esta refeição para hoje/)).toBeInTheDocument();
     fireEvent.click(within(region).getByRole('button', { name: /^Usar a sugestão/ }));
     expect(within(region).getByText(/A usar a sugestão/)).toBeInTheDocument();
     const notes = screen.getByPlaceholderText(/Detalhes que mudam os valores/);

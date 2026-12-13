@@ -119,7 +119,7 @@ const defaultNameFor = (dateISO, { walk = false, race = false } = {}) => {
 const planRunName = (item) => item?.title || (isDesignV2() ? planItemTitle(item) : '')
   || (item?.training_type === WALK_TRAINING_TYPE ? defaultWalkName() : defaultRunName());
 /* Design v2: depois de registar a prova, o que acontece a seguir (na confirmação). */
-const RACE_NEXT_STEP_V2 = 'A Carol analisa a prova e escreve o balanço.';
+const RACE_NEXT_STEP_V2 = 'A seguir analiso a prova e escrevo o balanço.';
 
 const RUN_REPEAT_TRAINING_TYPES = new Set(['intervalos', 'subidas']);
 
@@ -3610,7 +3610,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
             {isWalkSelected ? (
               <p data-testid="nota-caminhada" className="text-[11px] text-[var(--text-3)]">
-                Uma caminhada fica à parte das corridas: não conta para os km, o pace nem a carga de corrida. A Carol olha para ela como recuperação.
+                Uma caminhada fica à parte das corridas: não conta para os km, o pace nem a carga de corrida. Olho para ela como recuperação.
               </p>
             ) : runKind === 'treino' ? (
               <div>
