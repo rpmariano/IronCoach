@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
@@ -46,5 +46,20 @@ describe('Ginásio · valores fora do possível', () => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByTestId('save-error-line')).toHaveTextContent('FC média: 26 bpm está fora do possível.');
     expect(mocks.invoke).not.toHaveBeenCalled();
+    // Corrigido, o aviso sai logo.
+    fireEvent.change(FC(), { target: { value: '126' } });
+    await waitFor(() => expect(screen.queryByTestId('save-error-line')).toBeNull());
+  });
+
+  it('a criar, escolher e tirar o esforço deixa o treino vazio: não há o que guardar', () => {
+    useAppStore.setState({ gymSessions: [] });
+    render(<GymRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
+    const sete = within(screen.getByTestId('gr-effort')).getByText('7');
+    const razao = screen.getByTestId('reg-blocked-reason').textContent;
+    fireEvent.click(sete);
+    expect(screen.queryByTestId('reg-blocked-reason')).toBeNull();
+    fireEvent.click(sete);
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent(razao);
   });
 });

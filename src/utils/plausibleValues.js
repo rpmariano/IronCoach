@@ -140,5 +140,6 @@ export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], k
   const filled = (v) => String(v ?? '').trim() !== '';
   if (exercises.some((ex) => filled(ex.name))) return false;
   if (kind === 'aula' ? classTypes.length : categories.length) return false;
-  return ![durationStr, calories, avgHr, maxHr, exertion, name, notes].some(filled);
+  // O esforço vai de 1 a 10: um 0 (de um rascunho antigo) é «sem esforço».
+  return !(Number(exertion) > 0) && ![durationStr, calories, avgHr, maxHr, name, notes].some(filled);
 }

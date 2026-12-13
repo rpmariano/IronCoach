@@ -659,10 +659,21 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
+    blockedMsgRef.current = problem.message;
     if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
     if (problem.field) focusMissingField(problem.field);
     return true;
   };
+  // Corrigido o valor, o aviso dele sai logo, sem esperar por outro «Guardar».
+  const blockedMsgRef = useRef(null);
+  useEffect(() => {
+    const blocked = blockedMsgRef.current;
+    if (!blocked) return;
+    if (gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues())?.message === blocked) return;
+    blockedMsgRef.current = null;
+    setErrorMsg((msg) => (msg === blocked ? '' : msg));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercises, durationStr, avgHr, maxHr, calories]);
   const nothingToSave = !photos.length && gymIsEmpty({ exercises, categories, classTypes, kind, durationStr, calories, avgHr, maxHr, exertion, name, notes });
 
   // ----------------------------------
@@ -1181,7 +1192,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 type="button"
                 className="v2-num"
                 aria-pressed={exertion == i + 1}
-                onClick={() => { setExertion(exertion == i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
+                onClick={() => { setExertion(exertion == i + 1 ? '' : i + 1); setIsFormDirty(true); }}
               >
                 {i + 1}
               </button>

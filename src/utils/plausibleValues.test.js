@@ -91,6 +91,8 @@ describe('gymIsEmpty', () => {
   it('só a data e o tipo de sessão não são um treino', () => {
     expect(gymIsEmpty({ kind: 'forca' })).toBe(true);
     expect(gymIsEmpty({ kind: 'forca', exercises: [{ name: ' ' }] })).toBe(true);
+    expect(gymIsEmpty({ kind: 'forca', exertion: 0 })).toBe(true);
+    expect(gymIsEmpty({ kind: 'forca', exertion: 7 })).toBe(false);
   });
   it('uma coisa chega: um exercício, um grupo, a aula, uma métrica ou uma nota', () => {
     expect(gymIsEmpty({ exercises: [{ name: 'Supino' }] })).toBe(false);
