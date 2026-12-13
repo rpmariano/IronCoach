@@ -364,6 +364,8 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
     expect(within(linha('Corridas')).getByTestId('row-value')).toHaveTextContent('1');
     expect(within(linha('Distância')).getByTestId('row-value')).toHaveTextContent('6,0 km');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas do período (a carga e os recordes já o incluem); aparece amanhã.');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('today-excluded-note')).not.toHaveTextContent('toca em Dia');
   });
 

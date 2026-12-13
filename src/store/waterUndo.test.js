@@ -25,7 +25,7 @@ vi.mock('../lib/supabase', () => ({
         select: () => q,
         eq: (c, v) => { filtros.push([c, v]); return q; },
         single: async () => correr(),
-        maybeSingle: async () => { if (db.lento) await new Promise((ok) => { setTimeout(ok, 15); }); const r = correr(); return { ...r, data: r.data[0] || null }; },
+        maybeSingle: async () => { const r = correr(); if (db.lento) await new Promise((ok) => { setTimeout(ok, 15); }); return { ...r, data: r.data[0] || null }; },
         then: (res, rej) => Promise.resolve().then(correr).then(res, rej),
       };
       return q;

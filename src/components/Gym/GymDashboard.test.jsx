@@ -77,6 +77,8 @@ describe('o seletor e o navegador (R1)', () => {
   it('a nota de hoje não manda tocar em Dia (o Ginásio não tem Dia)', () => {
     monta({ sessions: SETEMBRO, kind: 'mes', offset: 0 });
     const nota = screen.getByTestId('today-excluded-note');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(nota).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas.');
     expect(nota).not.toHaveTextContent(/toca em Dia/);
   });
