@@ -68,7 +68,8 @@ Deno.test("cleanTypedArrays: negativos fora; distância e duração só acima de
 Deno.test("handler: preview com run_id não cai na reanálise; a reanálise aceita o escrito (ligações no código)", async () => {
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertStringIncludes(src, 'body.mode !== "manual" && body.mode !== "preview") {');
-  assertStringIncludes(src, "if (hasTypedRunValues(typedRe)) result = { ...result, extraction: mergeRunExtraction(result.extraction, typedRe) };");
+  // E os totais gravados ficam quando a leitura não os traz (reanalysisKeep.test.ts).
+  assertStringIncludes(src, "result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing, dropped) };");
 });
 
 Deno.test("cleanTypedArrays: tempo oficial e posição a zero não apagam a leitura", () => {

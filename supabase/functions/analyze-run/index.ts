@@ -1613,6 +1613,35 @@ export function mergeRunExtraction(read: RunExtraction, typed: RunExtraction | n
   return out as RunExtraction;
 }
 
+/** A extração final de uma reanálise, por ordem de quem ganha: o que o atleta
+ *  escreveu (`typed`), o que os prints trouxeram, e, só para a distância e o
+ *  tempo, o que já estava gravado (2026-12-13). Sem isto, juntar um print só
+ *  de FC apagava os 10 km e os 50:00 de uma corrida já registada: a leitura
+ *  vinha sem eles e o update gravava null. Campo a campo: uma leitura que traz
+ *  só a distância ganha na distância e mantém o tempo gravado.
+ *
+ *  Com um print RETIRADO (`dropped`) não se mantém nada: o que está gravado
+ *  pode ter vindo desse print errado, e a corrida não guarda de onde veio cada
+ *  número. Fica como antes — vale o que os prints que ficaram disserem. */
+export function resolveReanalysisExtraction(
+  read: RunExtraction,
+  typed: RunExtraction | null,
+  saved: { distance_km?: unknown; duration_seconds?: unknown },
+  dropped: string[],
+): RunExtraction {
+  const positive = (v: unknown): number | null => {
+    const n = typeof v === "string" ? Number(v) : v;
+    return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
+  };
+  // Um 0 lido é o mesmo que não ler: não apaga o que lá está.
+  const base: RunExtraction = dropped.length ? read : {
+    ...read,
+    distance_km: positive(read.distance_km) ?? positive(saved.distance_km),
+    duration_seconds: positive(read.duration_seconds) ?? positive(saved.duration_seconds),
+  };
+  return hasTypedRunValues(typed) ? mergeRunExtraction(base, typed) : base;
+}
+
 /** O que só os prints sabem, vindo da pré-leitura (`read_details`), já limpo:
  *  a app (normalizada pelo catálogo), a regularidade, a hidratação e a
  *  temperatura (entre -30 e 55 °C, como na leitura). */
@@ -1710,7 +1739,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       const runId = body.run_id;
       const { data: existing, error: fetchError } = await sb
         .from("runs")
-        .select("id, photo_paths, kind, training_type, details")
+        .select("id, photo_paths, kind, training_type, details, distance_km, duration_seconds")
         .eq("id", runId)
         .eq("user_id", userId)
         .maybeSingle();
@@ -1769,9 +1798,11 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       }
 
       // O que o atleta escreveu depois de a corrida estar gravada (registo
-      // unificado): ganha à releitura, como no registo com prints.
+      // unificado): ganha à releitura, como no registo com prints. E a distância
+      // e o tempo gravados ficam quando a leitura não os traz: daqui para baixo
+      // (details, o update e a nota da Carol) lê-se só result.extraction.
       const typedRe = body.typed && typeof body.typed === "object" ? cleanTypedArrays(extractionFromForm(body.typed as Record<string, unknown>)) : null;
-      if (hasTypedRunValues(typedRe)) result = { ...result, extraction: mergeRunExtraction(result.extraction, typedRe) };
+      result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing, dropped) };
 
       const details = detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType);
       const patch: Record<string, unknown> = {
