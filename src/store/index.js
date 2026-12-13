@@ -1271,6 +1271,9 @@ export const useAppStore = create((set, get) => ({
           summary: finalSummary,
           trimmed_at: null,
           race_lost_at: null,
+          // Aceitar o ajuste é aceitar o plano outra vez: os treinos da proposta que já tinham passado
+          // não são faltas (utils/missedTrainings.js).
+          accepted_at: new Date().toISOString(),
         }).eq('id', targetPlanId);
         if (limitsErr) { console.error('Error updating original plan limits:', limitsErr); return false; }
 

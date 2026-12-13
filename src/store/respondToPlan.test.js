@@ -127,6 +127,8 @@ describe('respondToPlan — o mesmo objetivo é um ajuste', () => {
     // M-2: race_lost_at também se limpa, não só trimmed_at.
     expect(doOriginal.data).toMatchObject({ trimmed_at: null, race_lost_at: null });
     expect('race_id' in doOriginal.data).toBe(false);
+    // Aceitar o ajuste conta como a aceitação do plano: as faltas contam-se a partir daqui.
+    expect(Math.abs(Date.now() - Date.parse(doOriginal.data.accepted_at))).toBeLessThan(60000);
     expect(writes.some((w) => w.data?.status === 'aceite')).toBe(false);
   });
 });
