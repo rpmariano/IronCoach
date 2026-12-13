@@ -5,6 +5,10 @@ import { weekDoneLine, weekDoneMomentKey, wasWeekCelebrated, markWeekCelebrated 
 import useMomentOnce from '../../utils/useMomentOnce';
 import '../../styles/v2-inicio-pecas.css';
 
+// O nome do dia para o leitor de ecrã: a letra («S») não diz se é segunda, sexta ou sábado.
+const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const diaLongo = (iso) => DIAS_LONGOS[new Date(`${iso}T00:00:00Z`).getUTCDay()];
+
 /* A semana cumprida (weekDone.js), por cima de "O que faço hoje": a frase
    dela e os sete dias da semana do plano, com os treinos feitos marcados.
 
@@ -42,7 +46,7 @@ export default function WeekDoneRibbon({ done }) {
       </p>
       <ol aria-label={`Os sete dias da semana ${done.week}`} className="v2-inp-week-days">
         {done.days.map((d, i) => (
-          <li key={d.dateISO} aria-label={`${d.initial}: ${d.state === 'done' ? 'treino feito' : 'descanso'}`}>
+          <li key={d.dateISO} aria-label={`${diaLongo(d.dateISO)}${d.isToday ? ', hoje' : ''}: ${d.state === 'done' ? 'treino feito' : 'descanso'}`}>
             <span
               aria-hidden="true"
               className={`v2-inp-week-dot${d.state === 'done' ? ' is-done' : ''}${d.isToday ? ' is-today' : ''}${celebrate && d.state === 'done' ? ' week-done-dot' : ''}`}

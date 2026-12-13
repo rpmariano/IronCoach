@@ -558,7 +558,7 @@ export default function RunDashboard({ heroShown = false } = {}) {
                 ? <p data-testid="semanas-parciais" style={{ margin: 0 }}>As semanas com menos de 7 dias estão só parcialmente dentro do período. O total é a soma das barras.</p>
                 : undefined}
             >
-              <Bar data={chartData} options={chartOptions} updateMode="period" />
+              <Bar data={chartData} options={chartOptions} updateMode="period" aria-label={`${bars.unit === 'day' ? 'Distância por dia' : 'Distância por semana'}: ${fmtNumber(bars.total, 1)} km em ${corridas(cur.count)}, no máximo ${fmtNumber(bars.max, 1)} km.`} />
             </ChartFrame>
           )}
 
