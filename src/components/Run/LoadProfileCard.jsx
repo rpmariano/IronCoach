@@ -62,7 +62,7 @@ export function useLoadState() {
   );
 }
 
-const SAVE_ERROR = 'Não consegui gravar a escolha. Tenta de novo.';
+const SAVE_ERROR = 'Não consegui guardar a escolha. Tenta de novo.';
 
 function ProfileOptions({ state, busy, onChoose }) {
   const texts = conflictOptionTexts(state);

@@ -6,6 +6,8 @@ import { setDesignV2 } from '../../utils/designV2';
 import RunCard from './RunCard';
 
 const signed = vi.fn(() => Promise.resolve({ data: [{ signedUrl: 'https://x.test/p1.jpg' }], error: null }));
+const deleteRecordWithUndo = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/recordDeletion', () => ({ deleteRecordWithUndo }));
 vi.mock('../../lib/supabase', () => ({
   supabase: { storage: { from: () => ({ createSignedUrls: (...a) => signed(...a) }) } },
   invokeEdgeFunctionWithTimeout: vi.fn(),
@@ -80,14 +82,13 @@ describe('RunCard v2 — o cartão plano', () => {
     expect(onEdit).toHaveBeenCalledWith('run-1');
   });
 
-  it('Eliminar abre o aviso de sempre e confirma com onDelete', async () => {
-    const onDelete = vi.fn(() => Promise.resolve());
-    render(<RunCard run={RUN} onDelete={onDelete} />);
+  it('Eliminar abre o aviso de sempre e confirma com «Anular» (recordDeletion)', async () => {
+    render(<RunCard run={RUN} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.')).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
-    await waitFor(() => expect(onDelete).toHaveBeenCalledWith('run-1'));
+    await waitFor(() => expect(deleteRecordWithUndo).toHaveBeenCalledWith('run', RUN, expect.any(Function)));
   });
 
   it('hideActions esconde Editar e Eliminar; defaultExpanded abre a análise e os detalhes', () => {
@@ -118,7 +119,7 @@ describe('RunCard v2 — o cartão plano', () => {
     const PROVA = { id: 'race-1', name: 'Meia de Lisboa', status: 'concluida' };
     const DA_PROVA = { ...RUN, kind: 'competicao', race_id: 'race-1' };
     useAppStore.setState({ runs: [DA_PROVA], raceEvents: [PROVA] });
-    render(<RunCard run={DA_PROVA} onDelete={() => {}} />);
+    render(<RunCard run={DA_PROVA} />);
     expect(screen.getByText('Prova')).toHaveClass('is-race');
     expect(screen.getByTestId('run-card-v2-race')).toHaveTextContent('Meia de Lisboa');
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));

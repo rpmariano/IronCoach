@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { normalizeStartTime } from '../../utils/startTime';
 import { ChevronDown, ChevronUp, ScanLine, Trash2, MessageSquare, Scale, Droplet, Activity, Award, PencilLine } from 'lucide-react';
 import { BODY_METRICS } from '../../utils/body';
-import { supabase } from '../../lib/supabase';
-import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { getBodyIcon } from '../../utils/bodyIcons';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
@@ -21,30 +20,15 @@ import BodyAssessmentCardV2 from './BodyAssessmentCardV2';
 export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded = false, hideActions = false }) {
   const v2 = useDesignV2();
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const { profile, loadInitialData } = useAppStore();
   const { showToast } = useToast();
-  const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const dateParts = assessment.date ? assessment.date.split('-') : [];
   const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : assessment.date;
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     setShowDeleteConfirm(false);
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase.from('body_assessments').delete().eq('id', assessment.id).eq('user_id', (useAppStore.getState().session?.user?.id || profile?.id));
-      if (error) throw error;
-      if (profile?.id) {
-        await loadInitialData(profile.id);
-      }
-      showToast('Avaliação eliminada');
-    } catch (err) {
-      console.error('Error deleting assessment:', err);
-      showToast('Erro ao eliminar avaliação.', 'error');
-    } finally {
-      setIsDeleting(false);
-    }
+    deleteRecordWithUndo('body', assessment, showToast);
   };
 
   const coachCommentary = assessment.ai_summary;
@@ -59,7 +43,6 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         hideActions={hideActions}
         dateLabel={[formattedDate, normalizeStartTime(assessment.assessment_time)].filter(Boolean).join(' · ')}
         coachCommentary={coachCommentary}
-        isDeleting={isDeleting}
         showDeleteConfirm={showDeleteConfirm}
         onAskDelete={() => setShowDeleteConfirm(true)}
         onCloseDelete={() => setShowDeleteConfirm(false)}
@@ -213,10 +196,8 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
               <Button
                 variant="light-danger"
                 onClick={() => setShowDeleteConfirm(true)}
-                disabled={isDeleting}
-                isLoading={isDeleting}
                 className="flex-1 text-xs"
-                icon={!isDeleting && <Trash2 size={14} />}
+                icon={<Trash2 size={14} />}
               >
                 Eliminar avaliação
               </Button>
@@ -229,8 +210,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        isDeleting={isDeleting}
-        message="Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita."
+        message="Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir."
       />
     </div>
   );

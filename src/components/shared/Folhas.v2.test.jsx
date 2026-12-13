@@ -50,8 +50,8 @@ describe('UnsavedChangesModal no v2', () => {
     const onDiscard = vi.fn();
     const onCancel = vi.fn();
     render(<UnsavedChangesModal isOpen onSaveAndLeave={onSave} onDiscardAndLeave={onDiscard} onCancel={onCancel} />);
-    const gravar = screen.getByRole('button', { name: 'Gravar e sair' });
-    const sair = screen.getByRole('button', { name: 'Sair sem gravar' });
+    const gravar = screen.getByRole('button', { name: 'Guardar e sair' });
+    const sair = screen.getByRole('button', { name: 'Sair sem guardar' });
     expect(gravar).toHaveClass('v2-fol-btn');
     expect(gravar).not.toHaveClass('is-quiet');
     expect(sair).toHaveClass('v2-fol-btn', 'is-danger-quiet');
@@ -62,16 +62,16 @@ describe('UnsavedChangesModal no v2', () => {
   });
 
   it('com o que falta: sem «Gravar e sair», diz o que falta e fica «Continuar»', () => {
-    render(<UnsavedChangesModal isOpen missing="Para gravar, falta o tempo." onSaveAndLeave={vi.fn()} onDiscardAndLeave={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Gravar e sair' })).toBeNull();
-    expect(screen.getByTestId('unsaved-missing')).toHaveTextContent('Para gravar, falta o tempo.');
+    render(<UnsavedChangesModal isOpen missing="Para guardar, falta o tempo." onSaveAndLeave={vi.fn()} onDiscardAndLeave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+    expect(screen.getByTestId('unsaved-missing')).toHaveTextContent('Para guardar, falta o tempo.');
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 
   it('a gravar, o primário diz que está a guardar e os três ficam parados', () => {
     render(<UnsavedChangesModal isOpen isSaving onSaveAndLeave={vi.fn()} onDiscardAndLeave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'A guardar…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sair sem gravar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sair sem guardar' })).toBeDisabled();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dayStatus, raceRegistered, findScheduledRace } from './raceDayPhase';
+import { dayStatus, openPlanItems, partialDayText, raceRegistered, findScheduledRace } from './raceDayPhase';
 import { heroRaceOf } from './homeV2Focus';
 
 /* O estado de um dia (7.ª crítica, P1): o mesmo na faixa do Início, no dia escolhido, no Calendário
@@ -35,10 +35,12 @@ describe('dayStatus', () => {
     expect(st('2026-12-05', { raceEvents: [prova({ status: 'cancelada' })] }).kind).toBe('livre');
   });
 
-  it('o que foi feito ganha ao planeado: o plano dizia ginásio, a corrida registada manda', () => {
+  it('um feito e outro por registar é parcial; com o registo do mesmo tipo, está feito', () => {
     const items = [{ id: 'g', kind: 'ginasio', status: 'pendente' }];
     const runs = [{ id: 'r', date: '2026-12-03', distance_km: 6, duration_seconds: 2000 }];
-    expect(st('2026-12-03', { items, runs })).toEqual({ kind: 'corrida', state: 'feito', race: null });
+    expect(st('2026-12-03', { items, runs })).toEqual({ kind: 'corrida', state: 'parcial', race: null, done: 1, total: 2, open: items });
+    expect(partialDayText(st('2026-12-03', { items, runs }), '2026-12-03', TODAY)).toBe('1 de 2 feitos, ginásio por registar');
+    expect(partialDayText(st('2026-12-03', { items, runs }), '2026-12-03', '2026-12-03')).toBe('1 de 2 feitos, ginásio por fazer');
     expect(st('2026-12-03', { items, gym: [{ id: 's', date: '2026-12-03' }] })).toEqual({ kind: 'ginasio', state: 'feito', race: null });
     expect(st('2026-12-03', { items })).toEqual({ kind: 'ginasio', state: 'porRegistar', race: null });
   });
@@ -57,12 +59,33 @@ describe('dayStatus', () => {
     expect(st('2026-12-05', { items: [{ ...items[0], status: 'concluido' }] }).state).toBe('feito');
   });
 
+  it('uma prova do plano cancelada na agenda não fica por registar', () => {
+    const items = [{ id: 'p', kind: 'corrida', training_type: 'prova', status: 'pendente' }];
+    const cancelada = prova({ status: 'cancelada' });
+    expect(st('2026-12-05', { items, raceEvents: [cancelada] }).state).toBe('planeado');
+    // A cancelada é só a desse dia.
+    expect(st('2026-12-04', { items, raceEvents: [cancelada] }).state).toBe('porRegistar');
+  });
+
+  it('openPlanItems: cada registo serve um só treino, e uma caminhada não serve uma corrida', () => {
+    const D = '2026-12-03';
+    const c = (id, over = {}) => ({ id, kind: 'corrida', training_type: 'continuo', status: 'pendente', ...over });
+    const run = (id, over = {}) => ({ id, date: D, distance_km: 6, ...over });
+    const ids = (ctx) => openPlanItems(D, ctx).map((i) => i.id);
+    expect(ids({ items: [c('1'), c('2')], runs: [run('a')] })).toEqual(['2']);
+    expect(ids({ items: [c('1')], runs: [run('w', { training_type: 'caminhada' })] })).toEqual(['1']);
+    // A corrida que já fechou um treino não fecha o outro, com ou sem a ligação guardada.
+    expect(ids({ items: [c('1', { status: 'concluido', completed_run_id: 'a' }), c('2')], runs: [run('a')] })).toEqual(['2']);
+    expect(ids({ items: [c('1', { status: 'concluido' }), c('2')], runs: [run('a')] })).toEqual(['2']);
+    expect(ids({ items: [c('p', { training_type: 'prova' }), c('x', { status: 'cancelado' })] })).toEqual([]);
+  });
+
   it('feito pelo plano: todos os treinos do dia concluídos', () => {
     const items = [{ id: 'c', kind: 'corrida', status: 'concluido' }, { id: 'g', kind: 'ginasio', status: 'concluido' }];
     expect(st('2026-12-03', { items })).toMatchObject({ kind: 'corrida', state: 'feito' });
     // Num dia que já passou, o que ficou sem registo diz-se, com o tipo dele (8.ª crítica, P2).
-    expect(st('2026-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] })).toMatchObject({ kind: 'ginasio', state: 'porRegistar' });
-    expect(st('2099-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] }).state).toBe('planeado');
+    expect(st('2026-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] })).toMatchObject({ kind: 'corrida', state: 'parcial', done: 1, total: 2 });
+    expect(st('2099-12-03', { items: [items[0], { ...items[1], status: 'pendente' }] }).state).toBe('parcial');
   });
 });
 

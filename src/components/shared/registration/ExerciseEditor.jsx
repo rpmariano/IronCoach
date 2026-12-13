@@ -547,7 +547,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                       ref={(el) => { if (el) menuBtnRefs.current.set(ex.key, el); else menuBtnRefs.current.delete(ex.key); }}
                       aria-label={`Mais opções, ${label(ex)}`}
                       aria-expanded={menuOpen}
-                      aria-controls={menuId}
+                      aria-controls={menuOpen ? menuId : undefined}
                       onClick={() => setMenuKey(menuOpen ? null : ex.key)}
                       className="tap-44 shrink-0 v2-exed-more"
                     >

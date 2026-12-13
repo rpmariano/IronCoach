@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi, onTestFinished } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 
 /* O registo de corrida é o maior ecrã da app (formulário único, modo prova,
    aviso das métricas em falta): sob carga — o pre-push corre a suite toda —
@@ -11,7 +11,7 @@ import { useAppStore } from '../../store';
 import RunRegistration from './RunRegistration';
 import { draftMediaStore } from '../../utils/draftMediaPersistence';
 import { fmtDayShort } from '../../utils/body';
-import { todayISO } from '../../lib/utils';
+import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
@@ -349,7 +349,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.click(within(screen.getByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: 'Fechar' }));
       fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: 'Rodagem do Tejo' } });
       expect(screen.queryByRole('button', { name: /Métricas em falta/ })).toBeNull();
-      expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está gravada.');
+      expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está guardada.');
       fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
 
       await dispensarConfirmacao();
@@ -381,6 +381,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await chegarAoAviso();
       // O rascunho grava com espera: aqui simula-se que já a tinha guardado.
       localStorage.setItem('ironcoach:corrida-rascunho:nova', JSON.stringify({ createdRun: gravada, runName: 'Corrida de Hoje' }));
+      const escritas = vi.spyOn(Storage.prototype, 'setItem');
       fireEvent.click(screen.getByRole('button', { name: /Prosseguir sem estas métricas/i }));
       // Ao fechar a corrida, antes de o ecrã fechar. Enquanto a rede não responde ela fica no
       // rascunho: esquecê-la aí deixava um segundo toque gravar outra (revisão de 2026-12-13).
@@ -388,6 +389,11 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
         const draft = JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'));
         expect(draft?.createdRun).toBeUndefined();
       });
+      // Só a corrida saiu: o resto do rascunho sobreviveu. Vê-se nas escritas, porque com a confirmação
+      // à vista o rascunho inteiro apaga-se logo a seguir.
+      const semCorrida = escritas.mock.calls.filter(([k]) => k === 'ironcoach:corrida-rascunho:nova').map(([, v]) => JSON.parse(v)).filter((d) => !('createdRun' in d));
+      escritas.mockRestore();
+      expect(semCorrida.at(-1)?.runName).toBe('Corrida de Hoje');
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -839,14 +845,14 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
   });
 
   it('mostra o erro da Edge Function e não fecha o formulário', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a gravar corrida.' });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Falha a guardar corrida.' });
     render(<RunRegistration onClose={onClose} />);
     goManual();
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
-    await screen.findByText('Falha a gravar corrida.');
+    await screen.findByText('Falha a guardar corrida.');
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -1096,6 +1102,68 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
   });
 });
 
+/* Revisão da 9.ª crítica: «Registar» num treino do plano abre ESSE treino, e guardar leva ao Calendário. */
+describe('RunRegistration — «Registar» a partir do plano', () => {
+  const hojeISO = todayISO();
+  const ontemISO = addDaysISO(hojeISO, -1);
+  const item = (id, date) => ({ id, plan_id: 'p1', planned_date: date, kind: 'corrida', training_type: 'longo', status: 'pendente' });
+  const LIVRE = 'ironcoach:corrida-rascunho:nova';
+  const data = () => document.querySelector('input[type="date"]').value;
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.invoke.mockReset().mockResolvedValue({ data: { run: { id: 'run-nova' } }, error: null });
+    mocks.updates.length = 0; mocks.inserts.length = 0; mocks.insertResult = null;
+    useAppStore.setState({
+      session: null, profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null,
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: ontemISO, period_end: hojeISO }],
+      coachPlanItems: [item('i-hoje', hojeISO), item('i-ontem', ontemISO)], planItemPrefill: item('i-hoje', hojeISO),
+      openCreationMode: 'run', editingRaceId: null, navGuard: null, activeTab: 'dashboard',
+      runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null },
+    });
+  });
+  afterEach(() => { localStorage.clear(); useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null, planItemPrefill: null, coachPlanItems: [], activeTab: 'dashboard', newlyCreatedRecord: null, pendingCalendarDate: null }); });
+
+  it('o rascunho livre de outro dia não se aplica nem se apaga', async () => {
+    const antigo = JSON.stringify({ runName: 'Antiga', runDate: '2026-01-05', runDistance: '7' });
+    localStorage.setItem(LIVRE, antigo);
+    render(<RunRegistration onClose={() => {}} />);
+    expect(data()).toBe(hojeISO);
+    expect(screen.queryByDisplayValue('Antiga')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await waitFor(() => expect(mocks.updates.filter((u) => u.table === 'coach_plan_items')).toHaveLength(1));
+    expect(mocks.updates.find((u) => u.table === 'coach_plan_items').id).toBe('i-hoje');
+    await dispensarConfirmacao();
+    expect(localStorage.getItem(LIVRE)).toBe(antigo);
+  });
+
+  it('o rascunho do mesmo treino retoma-se; o de outro não', () => {
+    localStorage.setItem(`${LIVRE}:i-hoje`, JSON.stringify({ runName: 'Meio feita', runDate: hojeISO }));
+    const { unmount } = render(<RunRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Meio feita')).toBeInTheDocument();
+    unmount();
+    useAppStore.setState({ planItemPrefill: item('i-ontem', ontemISO) });
+    render(<RunRegistration onClose={() => {}} />);
+    expect(screen.queryByDisplayValue('Meio feita')).toBeNull();
+    expect(data()).toBe(ontemISO);
+  });
+
+  it('o rascunho livre que já tinha escolhido este treino em «Do plano» retoma-se', () => {
+    localStorage.setItem(LIVRE, JSON.stringify({ runName: 'Escolhida', runDate: hojeISO, planChoice: { id: 'i-hoje', mode: 'plano' } }));
+    render(<RunRegistration onClose={() => {}} />);
+    expect(screen.getByDisplayValue('Escolhida')).toBeInTheDocument();
+  });
+
+  it('guardar leva ao Calendário, com a confirmação; O plano não volta por cima', async () => {
+    render(<RunRegistration onClose={(o) => useAppStore.getState().closeRunRegistration(o)} />);
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: null, pendingCalendarDate: hojeISO, newlyCreatedRecord: { type: 'run' } });
+  });
+});
+
 /* Editar: distância, duração, RPE, tipo e métricas são dados ANALÍTICOS —
    mudá-los regenera a análise do Coach. Mudar só a data ou o nome é um
    update direto, sem custo de API. Antes desta iteração editar nunca passava
@@ -1156,6 +1224,66 @@ describe('RunRegistration — editar corrida existente', () => {
       expect(body.images).toEqual(['AAA']);
     });
 
+    /* O servidor deixa ganhar o que vai em `typed`: sem ele, mudar 10 para 12 km e juntar um print só de FC
+       perdia os 12 (2026-12-13). */
+    describe('o que o atleta mudou segue em typed', () => {
+      const COMPLETA = {
+        ...COM_PRINTS,
+        details: {
+          cadence_spm: 165, avg_heart_rate_bpm: 150, max_pace_seconds_per_km: 245.6, vo2_max: 48.5,
+          splits: [{ distance_km: 1, time_seconds: 300, elevation_gain_m: 4 }], hr_zones: [{ zone: 2, minutes: 20.5 }],
+        },
+      };
+      const juntarEGuardar = async (mudar) => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [] });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        mudar?.();
+        const input = screen.getByText('Adicionar outro print').closest('label').querySelector('input[type="file"]');
+        await act(async () => {
+          fireEvent.change(input, { target: { files: [new File(['x'], 'fc.jpg', { type: 'image/jpeg' })] } });
+        });
+        await screen.findByAltText('Print 3');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        return mocks.invoke.mock.calls[0][1].body;
+      };
+      const escrever = (id, value) => fireEvent.change(document.getElementById(id), { target: { value } });
+
+      it('só os campos mudados vão, e não só a distância', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-fc-media-bpm', '155'); });
+        expect(body.images).toEqual(['AAA']);
+        expect(body.typed).toEqual({ distance_km: 12, avg_heart_rate_bpm: 155 });
+      });
+
+      it('sem mudar nada, não há typed: nem o ritmo arredondado nem os parciais contam como mudança', async () => {
+        expect(await juntarEGuardar()).not.toHaveProperty('typed');
+      });
+
+      it('escrever e voltar ao valor gravado não conta como mudança', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-distancia', '10'); });
+        expect(body).not.toHaveProperty('typed');
+      });
+
+      it('um campo apagado vai a null, ao lado do que mudou', async () => {
+        const body = await juntarEGuardar(() => { escrever('rr-distancia', '12'); escrever('rr-fc-media-bpm', ''); });
+        expect(body.typed).toEqual({ distance_km: 12, avg_heart_rate_bpm: null });
+      });
+
+      it('sem prints novos, a edição continua a ir pelos campos (manual), sem typed', async () => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [] });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        escrever('rr-distancia', '12');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        const { body } = mocks.invoke.mock.calls[0][1];
+        expect(body).toMatchObject({ mode: 'manual', run_id: 'run-9', distance_km: 12, duration_seconds: 3000, cadence_spm: 165 });
+        expect(body).not.toHaveProperty('typed');
+        expect(body).not.toHaveProperty('keep_paths');
+      });
+    });
+
     it('com as signed URLs a falhar, nada se remove: guardar continua pelos campos e não toca nos prints', async () => {
       mocks.signError = { message: 'token expirado' };
       mocks.updates.length = 0;
@@ -1198,6 +1326,7 @@ describe('RunRegistration — editar corrida existente', () => {
       fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('manual');
+      expect(mocks.invoke.mock.calls[0][1].body.keep_paths).toEqual([]);
       await waitFor(() => expect(mocks.updates.some(u => u.table === 'runs' && Array.isArray(u.payload.photo_paths) && u.payload.photo_paths.length === 0)).toBe(true));
       expect(mocks.removed).toEqual(['user-1/a.jpg', 'user-1/b.jpg']);
     });
@@ -1402,7 +1531,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('corrida');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -1410,7 +1539,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().activeTab).toBe('home');
@@ -1427,7 +1556,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('corrida');
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     expect(attemptLeave('coach')).toBe(false);
   });
@@ -1934,7 +2063,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
-    expect(await screen.findByText(/A corrida ficou gravada/)).toBeInTheDocument();
+    expect(await screen.findByText(/A corrida ficou guardada/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     // O ecrã não fecha nem leva ninguém a lado nenhum enquanto isto não resolver.
     expect(onClose).not.toHaveBeenCalled();
@@ -1963,7 +2092,7 @@ describe('RunRegistration — modo prova', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
       fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
-      expect(await screen.findByText(/A corrida ficou gravada\. A imagem é demasiado grande para guardar\. Troca a imagem/)).toBeInTheDocument();
+      expect(await screen.findByText(/A corrida ficou guardada\. A imagem é demasiado grande para guardar\. Troca a imagem/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
       expect(onClose).not.toHaveBeenCalled();
     } finally {
@@ -2426,6 +2555,17 @@ describe('RunRegistration — Caminhada', () => {
     expect(body.kind).toBe('treino');
     expect(body.training_type).toBe('caminhada');
     expect(body.name).toBe('Caminhada de Hoje');
+  });
+
+  it('Caminhada, Prova e Treino: fica em Treino, e a Prova não leva o nome da caminhada (9.ª crítica)', async () => {
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/ }));
+    expect(screen.queryByDisplayValue('Caminhada de Hoje')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Treino$/ }));
+    expect(screen.getByRole('button', { name: /^Treino$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Caminhada' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByDisplayValue('Corrida de Hoje')).toBeInTheDocument();
   });
 
   it('voltar a "Treino" repõe um tipo de corrida (contínuo) e o nome por omissão', async () => {

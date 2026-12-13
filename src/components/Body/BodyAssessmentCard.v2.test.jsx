@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { setDesignV2 } from '../../utils/designV2';
 import BodyAssessmentCard from './BodyAssessmentCard';
 
@@ -14,6 +14,8 @@ const eqMock = vi.fn(() => { const p = Promise.resolve({ error: null }); p.eq = 
 const deleteMock = vi.fn(() => ({ eq: eqMock }));
 const fromMock = vi.fn(() => ({ delete: deleteMock }));
 
+const deleteRecordWithUndo = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/recordDeletion', () => ({ deleteRecordWithUndo }));
 vi.mock('../../store', () => {
   const useAppStore = () => ({ profile: { id: 'u1' }, loadInitialData });
   useAppStore.getState = () => useAppStore();
@@ -96,16 +98,12 @@ describe('BodyAssessmentCard · Design v2', () => {
   it('Eliminar abre a mesma confirmação e apaga como antes', async () => {
     render(<BodyAssessmentCard assessment={A} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar avaliação' }));
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir.')).toBeInTheDocument();
     expect(fromMock).not.toHaveBeenCalled();
     // O botão do diálogo diz o que apaga (lote 2): o mesmo nome do do cartão, por isso procura-se no diálogo.
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar avaliação' }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Avaliação eliminada'));
-    expect(fromMock).toHaveBeenCalledWith('body_assessments');
-    expect(eqMock).toHaveBeenCalledWith('id', 'b1');
-    // Por defesa, além da RLS: o filtro do dono.
-    expect(eqMock).toHaveBeenCalledWith('user_id', expect.anything());
-    expect(loadInitialData).toHaveBeenCalledWith('u1');
+    expect(deleteRecordWithUndo).toHaveBeenCalledWith('body', A, showToast);
+    expect(fromMock).not.toHaveBeenCalled();
   });
 
   it('hideActions esconde Editar, Eliminar e a intervenção da Carol', () => {

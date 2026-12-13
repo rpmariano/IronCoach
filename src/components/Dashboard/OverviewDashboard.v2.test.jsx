@@ -83,7 +83,7 @@ describe('OverviewDashboard v2 — títulos em texto simples e secções planas'
     const { container } = renderOverview();
     const titles = [...container.querySelectorAll('h2.v2-label')].map((h) => h.textContent);
     // Maiúsculas à portuguesa (3.ª crítica, 2026-11-30).
-    expect(titles).toEqual(expect.arrayContaining(['Visão estratégica', 'Os 4 pilares']));
+    expect(titles).toEqual(expect.arrayContaining(['Visão estratégica', 'As tuas áreas']));
     expect(container.querySelector('.uppercase.tracking-widest')).toBeNull();
     expect(container.firstChild).toHaveClass('v2-geral');
   });

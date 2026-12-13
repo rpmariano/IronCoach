@@ -42,7 +42,7 @@ import Chip from '../shared/Chip';
 import DurationInput from '../shared/DurationInput';
 import AddButton from '../shared/AddButton';
 import Button from '../shared/Button';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
@@ -246,6 +246,41 @@ function planRunPrefill(item) {
   };
 }
 
+/* As métricas de uma corrida gravada, como os campos do formulário as mostram. A edição abre com elas,
+   e é com elas que se vê o que o atleta mudou (editedTypedFields). */
+const runFormValues = (r) => {
+  const d = r.details || {};
+  return {
+    runDistance: r.distance_km || '',
+    runDuration: r.duration_seconds ? formatDuration(r.duration_seconds) : '',
+    elevationGain: d.elevation_gain_m || '',
+    cadence: d.cadence_spm || '',
+    maxCadence: d.max_cadence_spm || '',
+    calories: d.calories_kcal || '',
+    vo2Max: d.vo2_max || '',
+    avgHeartRate: d.avg_heart_rate_bpm || '',
+    maxHeartRate: d.max_heart_rate_bpm || '',
+    sweatLossMl: d.sweat_loss_ml || '',
+    totalSteps: d.total_steps || '',
+    maxPace: d.max_pace_seconds_per_km ? formatPace(d.max_pace_seconds_per_km) : '',
+    elevationLoss: d.elevation_loss_m || '',
+    aerobicThreshold: d.aerobic_threshold_bpm || '',
+    anaerobicThreshold: d.anaerobic_threshold_bpm || '',
+    hrRecovery: d.hr_recovery_bpm || '',
+    groundContactTime: d.ground_contact_time_ms || '',
+    flightTime: d.flight_time_ms || '',
+    verticalOscillation: d.vertical_oscillation_cm || '',
+    asymmetryPct: d.asymmetry_pct || '',
+    legStiffness: d.leg_stiffness_kn_m || '',
+    warmupMinutes: d.warmup_minutes || '',
+    recoverySeconds: d.recovery_seconds || '',
+    officialTime: d.official_time_seconds ? formatDuration(d.official_time_seconds) : '',
+    position: d.position || '',
+    splits: d.splits ? d.splits.map(s => ({ distance_km: s.distance_km || '', minutes: s.time_seconds ? formatDuration(s.time_seconds) : '' })) : [],
+    hrZones: d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [],
+  };
+};
+
 export default function RunRegistration({ onClose, dateIso = null, runIdToEdit = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
@@ -341,7 +376,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // corridas diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(runIdToEdit ? `ironcoach:corrida-rascunho:${runIdToEdit}` : 'ironcoach:corrida-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(runIdToEdit ? `ironcoach:corrida-rascunho:${runIdToEdit}` : 'ironcoach:corrida-rascunho:nova', draftUserId);
+  // O treino com que se abriu: escolher outro em «Do plano» não muda de rascunho.
+  const [openedPlanItemId] = useState(planItem?.id || null);
+  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, openedPlanItemId), [freeDraftKey, openedPlanItemId]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -603,7 +641,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   };
   // O erro junto ao campo some-se quando ele muda (o atleta já está a corrigir).
   const renderFieldErrorV2 = (fields) => (v2 && fieldErrorV2 && fields.includes(fieldErrorV2.field) ? (
-    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--warn-soft, var(--warn))' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
+    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--danger)' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
       {fieldErrorV2.msg}
     </p>
   ) : null);
@@ -616,9 +654,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const distOptional = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
     const noDist = !distOptional && !(parseFloat(String(liveForm.current?.runDistance ?? runDistance).replace(',', '.')) > 0);
     const noTime = !(parseDurationToSeconds(liveForm.current?.runDuration ?? runDuration) > 0) && !(official > 0);
-    if (noDist && noTime) return 'Para gravar, faltam a distância e o tempo.';
-    if (noDist) return 'Para gravar, falta a distância.';
-    if (noTime) return 'Para gravar, falta o tempo.';
+    if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
+    if (noDist) return 'Para guardar, falta a distância.';
+    if (noTime) return 'Para guardar, falta o tempo.';
     return null;
   };
   const [originalSnapshot, setOriginalSnapshot] = useState(null);
@@ -731,7 +769,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     if (offerMore) offeredMoreRef.current = true;
     const action = offerMore ? { label: 'Juntar mais dados', onClick: () => addMoreToSavedRun(createdRecord, missing) } : null;
     setConfirmation({ label, first, action, done: () => {
-      exit.close();
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord) {
@@ -918,8 +956,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         restoredForKeyRef.current = draftStorageKey;
 
         const d = r.details || {};
-        const canonicalSplits = d.splits ? d.splits.map(s => ({ distance_km: s.distance_km || '', minutes: s.time_seconds ? formatDuration(s.time_seconds) : '' })) : [];
-        const canonicalHrZones = d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [];
+        const saved = runFormValues(r);
 
         setRunKind(persisted?.runKind ?? (r.kind || 'treino'));
         setRunTrainingType(persisted?.runTrainingType ?? (r.training_type || 'continuo'));
@@ -927,8 +964,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         // A BD devolve 'HH:MM:SS'; o input só fala 'HH:MM' (ver startTime.js).
         setRunStartTime(persisted?.runStartTime ?? startTimeInputValue(r.start_time));
         setRunName(persisted?.runName ?? (r.name || ''));
-        setRunDistance(persisted?.runDistance ?? (r.distance_km || ''));
-        setRunDuration(persisted?.runDuration ?? (r.duration_seconds ? formatDuration(r.duration_seconds) : ''));
+        setRunDistance(persisted?.runDistance ?? saved.runDistance);
+        setRunDuration(persisted?.runDuration ?? saved.runDuration);
         setRunEffortRpe(persisted?.runEffortRpe ?? (r.effort_rpe || 0));
         setRunNotes(persisted?.runNotes ?? (r.notes || ''));
         setShoeId(persisted?.shoeId ?? (r.shoe_id || null));
@@ -937,34 +974,34 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
            formulário a muda. */
         setRunSourceApp(d.source_app || null);
 
-        setElevationGain(persisted?.elevationGain ?? (d.elevation_gain_m || ''));
-        setCadence(persisted?.cadence ?? (d.cadence_spm || ''));
-        setMaxCadence(persisted?.maxCadence ?? (d.max_cadence_spm || ''));
-        setCalories(persisted?.calories ?? (d.calories_kcal || ''));
-        setVo2Max(persisted?.vo2Max ?? (d.vo2_max || ''));
-        setAvgHeartRate(persisted?.avgHeartRate ?? (d.avg_heart_rate_bpm || ''));
-        setMaxHeartRate(persisted?.maxHeartRate ?? (d.max_heart_rate_bpm || ''));
+        setElevationGain(persisted?.elevationGain ?? saved.elevationGain);
+        setCadence(persisted?.cadence ?? saved.cadence);
+        setMaxCadence(persisted?.maxCadence ?? saved.maxCadence);
+        setCalories(persisted?.calories ?? saved.calories);
+        setVo2Max(persisted?.vo2Max ?? saved.vo2Max);
+        setAvgHeartRate(persisted?.avgHeartRate ?? saved.avgHeartRate);
+        setMaxHeartRate(persisted?.maxHeartRate ?? saved.maxHeartRate);
 
-        setSweatLossMl(persisted?.sweatLossMl ?? (d.sweat_loss_ml || ''));
-        setTotalSteps(persisted?.totalSteps ?? (d.total_steps || ''));
-        setMaxPace(persisted?.maxPace ?? (d.max_pace_seconds_per_km ? formatPace(d.max_pace_seconds_per_km) : ''));
-        setElevationLoss(persisted?.elevationLoss ?? (d.elevation_loss_m || ''));
-        setAerobicThreshold(persisted?.aerobicThreshold ?? (d.aerobic_threshold_bpm || ''));
-        setAnaerobicThreshold(persisted?.anaerobicThreshold ?? (d.anaerobic_threshold_bpm || ''));
-        setHrRecovery(persisted?.hrRecovery ?? (d.hr_recovery_bpm || ''));
-        setGroundContactTime(persisted?.groundContactTime ?? (d.ground_contact_time_ms || ''));
-        setFlightTime(persisted?.flightTime ?? (d.flight_time_ms || ''));
-        setVerticalOscillation(persisted?.verticalOscillation ?? (d.vertical_oscillation_cm || ''));
-        setAsymmetryPct(persisted?.asymmetryPct ?? (d.asymmetry_pct || ''));
-        setLegStiffness(persisted?.legStiffness ?? (d.leg_stiffness_kn_m || ''));
+        setSweatLossMl(persisted?.sweatLossMl ?? saved.sweatLossMl);
+        setTotalSteps(persisted?.totalSteps ?? saved.totalSteps);
+        setMaxPace(persisted?.maxPace ?? saved.maxPace);
+        setElevationLoss(persisted?.elevationLoss ?? saved.elevationLoss);
+        setAerobicThreshold(persisted?.aerobicThreshold ?? saved.aerobicThreshold);
+        setAnaerobicThreshold(persisted?.anaerobicThreshold ?? saved.anaerobicThreshold);
+        setHrRecovery(persisted?.hrRecovery ?? saved.hrRecovery);
+        setGroundContactTime(persisted?.groundContactTime ?? saved.groundContactTime);
+        setFlightTime(persisted?.flightTime ?? saved.flightTime);
+        setVerticalOscillation(persisted?.verticalOscillation ?? saved.verticalOscillation);
+        setAsymmetryPct(persisted?.asymmetryPct ?? saved.asymmetryPct);
+        setLegStiffness(persisted?.legStiffness ?? saved.legStiffness);
 
-        setWarmupMinutes(persisted?.warmupMinutes ?? (d.warmup_minutes || ''));
-        setRecoverySeconds(persisted?.recoverySeconds ?? (d.recovery_seconds || ''));
-        setSplits(persisted?.splits ?? canonicalSplits);
-        setHrZones(persisted?.hrZones ?? canonicalHrZones);
+        setWarmupMinutes(persisted?.warmupMinutes ?? saved.warmupMinutes);
+        setRecoverySeconds(persisted?.recoverySeconds ?? saved.recoverySeconds);
+        setSplits(persisted?.splits ?? saved.splits);
+        setHrZones(persisted?.hrZones ?? saved.hrZones);
 
-        setOfficialTime(persisted?.officialTime ?? (d.official_time_seconds ? formatDuration(d.official_time_seconds) : ''));
-        setPosition(persisted?.position ?? (d.position || ''));
+        setOfficialTime(persisted?.officialTime ?? saved.officialTime);
+        setPosition(persisted?.position ?? saved.position);
         setBibNumber(persisted?.bibNumber ?? (d.bib_number != null ? String(d.bib_number) : ''));
         setAgeGroup(persisted?.ageGroup ?? (d.age_group || ''));
         setAgeGroupPosition(persisted?.ageGroupPosition ?? (d.age_group_position || ''));
@@ -1166,7 +1203,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // seis imagens em dataUrl estouravam a quota do localStorage, e o que o
   // rascunho tem mesmo de guardar é a PROVA escolhida — sem ela, recarregar
   // a página caía no formulário de competição genérico.
-  usePersistedFormDraft(draftStorageKey, {
+  const runDraft = {
     // A corrida que a análise por foto já gravou (aviso das métricas em
     // falta): sem ela, um rascunho reaberto — o Android mata a app com o
     // seletor de prints aberto — voltava a criar a corrida.
@@ -1184,9 +1221,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     warmupMinutes, recoverySeconds, splits, hrZones,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
+  };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation });
+  usePersistedFormDraft(draftStorageKey, runDraft, { isDirty: isFormDirty && !confirmation });
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
@@ -1289,7 +1327,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
      `mode`, a analyze-run lê o conjunto final — os que ficaram (keep_paths)
      e os novos (images) — e regrava distância, duração e métricas a partir
      deles. O que não vem da imagem (nome, data, RPE, sapatilhas, notas) vai
-     junto para não se perder. */
+     junto para não se perder, e o que ele mudou nas métricas vai em `typed`. */
   const reanalysisBody = () => ({
     run_id: runIdToEdit,
     keep_paths: keptPhotoPaths,
@@ -1305,6 +1343,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     effort_rpe: runEffortRpe || null,
     shoe_id: shoeId,
     notes: runNotes.trim() ? runNotes.trim() : null,
+    ...editedTypedFields(),
   });
 
   // ----------------------------------
@@ -1664,6 +1703,15 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       : completeMatchingPlanItem(savedRun)
   );
 
+  // A corrida está gravada: o item do plano não a pode impedir de fechar.
+  const completePlanItemSafely = async (run) => {
+    try {
+      await completePlanItemForRun(run);
+    } catch (err) {
+      console.warn('Item do plano não marcado como concluído', err);
+    }
+  };
+
   const persistRaceLinkAndMemories = async () => {
     const store = useAppStore.getState();
     const linked = await linkRunToRace(savedRaceRunRef.current);
@@ -1780,7 +1828,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // corrida deste ecrã (e no rascunho): se o Android matar a app agora,
       // reabrir e gravar outra vez retoma ESTA, não cria uma segunda ligada
       // à mesma prova (revisão pré-deploy de 79c0bf9).
-      adoptCreatedRun(run);
+      // Gravada à mão, continua a sê-lo: o que ele escreveu ganha a um print junto depois.
+      adoptCreatedRun(run, { manual: createdRunRef.current?.manual === true });
       // Uma recusa do bucket (tamanho, tipo) diz-se como é, sem «Tentar de novo» — como no
       // RaceMemoriesSheet: repetir com a mesma imagem dava o mesmo.
       setMemoriesFailed(err?.noRetry ? { text: err.message, final: true } : true);
@@ -1883,6 +1932,16 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setPendingCreatedRun(run);
   };
 
+  /* O rascunho com a corrida gravada à mão, escrito na hora: o hook grava com espera, e só o que foi
+     mexido. As métricas do formulário são as que acabaram de ir para o servidor. */
+  const writeCreatedRunDraft = (run) => {
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify({
+        ...runDraft, planValues: {}, createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(),
+      }));
+    } catch { /* sem storage: fica o que a próxima gravação do rascunho puser */ }
+  };
+
   /* A corrida deixa de estar "por fechar": sai do ref, do estado e do
      rascunho JÁ. O rascunho grava com espera e só se apaga ao fechar o ecrã
      (depois da confirmação); se a app morresse entretanto, o próximo registo
@@ -1909,12 +1968,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     setFinishing(true);
     try {
       upsertRunInStore(run);
-      try {
-        await completePlanItemForRun(run);
-      } catch (err) {
-        // A corrida está gravada: o item do plano não a pode impedir de fechar.
-        console.warn('Item do plano não marcado como concluído', err);
-      }
+      await completePlanItemSafely(run);
       // Só se esquece no fim (finishCreateAndGoToCalendar, finishRaceAndGoToHub): esquecida antes de
       // a rede responder, outro toque gravava uma segunda corrida.
       await finishSavedRun(run, 'Corrida registada');
@@ -1977,7 +2031,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     if (samePhotos && analysisMatchesRun(created.run)) {
       const payload = plainFieldsPayload(created.run);
       const { error } = await supabase.from('runs').update(payload).eq('id', created.run.id);
-      if (error) throw new Error(error.message || 'Falha a gravar a corrida.');
+      if (error) throw new Error(error.message || 'Falha a guardar a corrida.');
       await finishCreatedRun({ ...created.run, ...payload });
       return;
     }
@@ -2062,11 +2116,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
            2026-09-28, que o plano e o Início davam por fazer. A prova
            fecha o item dela no fim, com a prova (completeRacePlanItem). */
         if (!isRaceMode) {
-          try {
-            await completePlanItemForRun(createdRun);
-          } catch (err) {
-            console.warn('Item do plano não marcado como concluído', err);
-          }
+          await completePlanItemSafely(createdRun);
         }
         sheetFromRef.current = 'photo';
         setMissingKeysList(missing);
@@ -2074,6 +2124,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         return;
       }
 
+      // Fica como a corrida deste ecrã (e no rascunho) até fechar, como na gravação à mão.
+      adoptCreatedRun(createdRun);
       await finishCreatedRun(createdRun);
     }
   };
@@ -2269,6 +2321,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             body: photosChanged && runPhotos.length > 0 ? reanalysisBody() : {
               mode: 'manual',
               run_id: runIdToEdit,
+              // Todos os prints retirados: o servidor larga o que só eles sabiam e a app não mostra (a temperatura).
+              ...(photosChanged && runPhotos.length === 0 && originalPhotoPathsRef.current.length ? { keep_paths: [] } : {}),
               date: runDate,
               kind: runKind,
               name: runName.trim(),
@@ -2390,7 +2444,11 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
       newlySavedRun = data.run;
       if (!created) requestId.renew();
-      forgetCreatedRun();
+      /* Gravada: passa a ser a corrida deste ecrã, e vai JÁ para o rascunho. Se a app fechar antes de
+         o resto responder, reabrir retoma esta em vez de gravar outra. Esquece-se no fim
+         (finishCreateAndGoToCalendar, finishRaceAndGoToHub), como no finishCreatedRun. */
+      adoptCreatedRun(newlySavedRun, { manual: true });
+      writeCreatedRunDraft(newlySavedRun);
       upsertRunInStore(newlySavedRun);
 
       // Se esta corrida vem do plano (ou bate com um treino de corrida
@@ -2398,13 +2456,13 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // que ficou no formulário (runDate), que pode ter sido alterada face
       // ao planned_date; é essa divergência que corrige os objetivos de
       // nutrição dos dois dias (ver specs/plano-de-treino.md §4).
-      await completePlanItemForRun(newlySavedRun);
+      await completePlanItemSafely(newlySavedRun);
 
       await finishSavedRun(newlySavedRun, 'Corrida registada', created ? [] : missing);
     } catch (err) {
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a corrida agora. Tenta de novo. Não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
@@ -2570,46 +2628,66 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const needsRead = !runIdToEdit && !createdRunRef.current
     && printsNeedRead({ photosCount: runPhotos.length, readCount: readState?.count ?? null, attemptedCount: readAttempt });
 
-  /** O que o atleta escreveu, na forma do modo manual — sem os alvos do plano por mexer. */
-  const typedFormFields = () => {
-    const own = (key, value) => (isOpenForRead(key, value) ? '' : value);
-    const distVal = parseFloat(own('runDistance', runDistance));
-    const parsedSplits = splits
+  /** Os campos do formulário (os de runFormValues) na forma do modo manual e do `typed`. */
+  const typedFrom = (v) => {
+    const distVal = parseFloat(v.runDistance);
+    const parsedSplits = v.splits
       .map((x) => ({ distance_km: parseFloat(x.distance_km) || null, time_seconds: parseDurationToSeconds(x.minutes) }))
       .filter((x) => x.distance_km || x.time_seconds);
-    const parsedHrZones = hrZones
+    const parsedHrZones = v.hrZones
       .map((z) => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
       .filter((z) => z.zone && z.minutes);
-    const official = own('officialTime', officialTime);
+    const official = v.officialTime;
     return {
       distance_km: !isNaN(distVal) ? distVal : null,
-      duration_seconds: parseDurationToSeconds(own('runDuration', runDuration)) || null,
-      elevation_gain_m: parseInt(own('elevationGain', elevationGain)) || null,
-      cadence_spm: parseInt(cadence) || null,
-      max_cadence_spm: parseInt(maxCadence) || null,
-      calories_kcal: parseInt(calories) || null,
-      vo2_max: parseFloat(vo2Max) || null,
-      avg_heart_rate_bpm: parseInt(avgHeartRate) || null,
-      max_heart_rate_bpm: parseInt(maxHeartRate) || null,
+      duration_seconds: parseDurationToSeconds(v.runDuration) || null,
+      elevation_gain_m: parseInt(v.elevationGain) || null,
+      cadence_spm: parseInt(v.cadence) || null,
+      max_cadence_spm: parseInt(v.maxCadence) || null,
+      calories_kcal: parseInt(v.calories) || null,
+      vo2_max: parseFloat(v.vo2Max) || null,
+      avg_heart_rate_bpm: parseInt(v.avgHeartRate) || null,
+      max_heart_rate_bpm: parseInt(v.maxHeartRate) || null,
       hr_zones: parsedHrZones.length ? parsedHrZones : null,
-      warmup_minutes: warmupMinutes ? parseInt(warmupMinutes) : null,
-      recovery_seconds: recoverySeconds ? parseInt(recoverySeconds) : null,
+      warmup_minutes: v.warmupMinutes ? parseInt(v.warmupMinutes) : null,
+      recovery_seconds: v.recoverySeconds ? parseInt(v.recoverySeconds) : null,
       splits: parsedSplits.length ? parsedSplits : null,
       official_time_seconds: official ? parseDurationToSeconds(official) : null,
-      position: position ? parseInt(position) : null,
-      sweat_loss_ml: parseInt(sweatLossMl) || null,
-      total_steps: parseInt(totalSteps) || null,
-      max_pace_seconds_per_km: parsePaceToSeconds(maxPace) || null,
-      elevation_loss_m: parseInt(elevationLoss) || null,
-      aerobic_threshold_bpm: parseInt(aerobicThreshold) || null,
-      anaerobic_threshold_bpm: parseInt(anaerobicThreshold) || null,
-      hr_recovery_bpm: parseInt(hrRecovery) || null,
-      ground_contact_time_ms: parseInt(groundContactTime) || null,
-      flight_time_ms: parseInt(flightTime) || null,
-      vertical_oscillation_cm: parseFloat(verticalOscillation) || null,
-      asymmetry_pct: parseFloat(asymmetryPct) || null,
-      leg_stiffness_kn_m: parseFloat(legStiffness) || null,
+      position: v.position ? parseInt(v.position) : null,
+      sweat_loss_ml: parseInt(v.sweatLossMl) || null,
+      total_steps: parseInt(v.totalSteps) || null,
+      max_pace_seconds_per_km: parsePaceToSeconds(v.maxPace) || null,
+      elevation_loss_m: parseInt(v.elevationLoss) || null,
+      aerobic_threshold_bpm: parseInt(v.aerobicThreshold) || null,
+      anaerobic_threshold_bpm: parseInt(v.anaerobicThreshold) || null,
+      hr_recovery_bpm: parseInt(v.hrRecovery) || null,
+      ground_contact_time_ms: parseInt(v.groundContactTime) || null,
+      flight_time_ms: parseInt(v.flightTime) || null,
+      vertical_oscillation_cm: parseFloat(v.verticalOscillation) || null,
+      asymmetry_pct: parseFloat(v.asymmetryPct) || null,
+      leg_stiffness_kn_m: parseFloat(v.legStiffness) || null,
     };
+  };
+  /** O que o atleta escreveu, sem os alvos do plano por mexer. */
+  const typedFormFields = () => {
+    const form = liveForm.current;
+    const own = (key) => (isOpenForRead(key, form[key]) ? '' : form[key]);
+    return typedFrom({
+      ...form, runDistance: own('runDistance'), runDuration: own('runDuration'),
+      elevationGain: own('elevationGain'), officialTime: own('officialTime'),
+    });
+  };
+  /* A editar com prints novos ou removidos: só o que o atleta mudou nesta edição vai como escrito e
+     ganha à leitura. O que não mexeu não vai, para a leitura nova o poder corrigir. O gravado passa
+     pelo formulário antes de se comparar, senão um arredondamento (o ritmo) contava como mudança.
+     Um campo apagado vai a null, que o servidor trata como «não escrito». */
+  const editedTypedFields = () => {
+    const run = runs.find((r) => r.id === runIdToEdit);
+    if (!run) return {};
+    const before = typedFrom(runFormValues(run));
+    const now = typedFormFields();
+    const changed = Object.entries(now).filter(([k, val]) => JSON.stringify(val) !== JSON.stringify(before[k]));
+    return changed.some(([, val]) => val !== null) ? { typed: Object.fromEntries(changed) } : {};
   };
 
   /* As MÉTRICAS do formulário e as de uma corrida gravada, na régua da edição
@@ -2722,7 +2800,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /* O aviso de saída (3.ª crítica): sem imagem, se falta o essencial para gravar, «Gravar e sair»
      não ia dar; diz-se o que falta. Com print, gravar é a leitura, e pode trazer o que falta. */
   const leaveMissingV2 = saveManualV2
-    ? (!runName.trim() ? 'Para gravar, falta o nome da corrida.' : missingCoreV2())
+    ? (!runName.trim() ? 'Para guardar, falta o nome da corrida.' : missingCoreV2())
     : null;
   // As etiquetas do v2 (unidades por extenso, vírgula decimal); com o v2 desligado, as de sempre.
   const lbl = (v1Text, v2Text) => (v2 ? v2Text : v1Text);
@@ -2777,7 +2855,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (
     <div className="w-full flex flex-col gap-1.5">
       <p role="status" data-testid="run-already-saved" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
-        A corrida já está gravada. O que juntares atualiza-a.
+        A corrida já está guardada. O que juntares atualiza-a.
       </p>
       {primaryActionRace}
     </div>
@@ -3009,7 +3087,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           {/* Fora da prova o botão é «Guardar corrida» (3.ª crítica): a frase diz as duas vias. */}
           {isRaceMode
             ? 'Para analisar, carrega o print do relógio. Sem print, preenche à mão.'
-            : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e grava.'}
+            : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.'}
         </p>
       )}
       <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => setManualOpenV2(true)}>
@@ -3394,8 +3472,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               )}
             >
               {memoriesFailed?.final
-                ? `A corrida ficou gravada. ${memoriesFailed.text} Troca a imagem e grava outra vez.`
-                : `A corrida ficou gravada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
+                ? `A corrida ficou guardada. ${memoriesFailed.text} Troca a imagem e guarda outra vez.`
+                : `A corrida ficou guardada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
             </Warning>
           )}
         </section>
@@ -3465,7 +3543,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 active={runKind === 'treino' && !isWalkSelected}
                 aria-pressed={runKind === 'treino' && !isWalkSelected}
                 variant="run"
-                onClick={() => { setRunKind('treino'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
+                // Pelo tipo e não por isWalkSelected: vindo de «Prova», a caminhada de antes ainda lá podia estar.
+                onClick={() => { setRunKind('treino'); if (runTrainingType === WALK_TRAINING_TYPE) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >
@@ -3475,7 +3554,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 active={runKind === 'competicao'}
                 aria-pressed={runKind === 'competicao'}
                 variant="run"
-                onClick={() => { setRunKind('competicao'); setIsFormDirty(true); }}
+                onClick={() => { setRunKind('competicao'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >
@@ -3607,7 +3686,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           /* Os números: os prints (opcionais) e logo a seguir os campos,
               sempre à vista — "Ler os prints" enche os que estiverem vazios.
               No v2 os prints saem daqui: vão para o topo do ecrã. */
-          <RegistrationSection step={2} title="Os números" done={Boolean(runDistance && runDuration)}>
+          <RegistrationSection step={2} title="Os números" done={Number(runDistance) > 0 && parseDurationToSeconds(runDuration) > 0 && !raceTimeBlock()}>
             {showToggle && !v2 && renderPhotoBlock()}
             {renderEditPhotos(false)}
             {renderCoreMetrics(false)}
@@ -4161,7 +4240,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             <CarolInterventionActions
               record={runs.find(r => r.id === runIdToEdit)}
               type="run"
-              onTalked={exit.close}
+              onTalked={() => exit.close({ navigating: true })}
               className="mb-2"
             />
           )}
@@ -4192,7 +4271,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       isSaving={isSubmitting || finishing || analyzingRun}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
+      error={{ message: errorMsg, field: fieldErrorV2?.field, fieldErrorId: 'rr-v2-erro', onClear: () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}
       overlays={(
         <>
       {/* Modal Bottom Sheet para métricas em falta */}
@@ -4250,7 +4329,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         isDeleting={deletingEmptyRun}
         title="Apagar a corrida?"
         confirmLabel="Eliminar corrida"
-        message="A corrida ficou gravada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
+        message="A corrida ficou guardada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:

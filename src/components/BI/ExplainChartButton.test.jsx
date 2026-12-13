@@ -47,13 +47,13 @@ describe('ExplainChartButton', () => {
   });
 
   it('abre o chat da Carol com o pedido feito (coachIntent say)', () => {
-    render(<ExplainChartButton explain={{ title: 'Volume-carga semanal', series: [{ label: 'Volume-carga', unit: 'kg', values: [5000, 6000], decimals: 0 }] }} />);
-    const btn = screen.getByRole('button', { name: 'Pedir à Carol que explique o gráfico «Volume-carga semanal»' });
+    render(<ExplainChartButton explain={{ title: 'Peso levantado por semana', series: [{ label: 'Peso levantado', unit: 'kg', values: [5000, 6000], decimals: 0 }] }} />);
+    const btn = screen.getByRole('button', { name: 'Pedir à Carol que explique o gráfico «Peso levantado por semana»' });
     expect(btn).toHaveTextContent('Pedir à Carol que explique');
     expect(btn).toHaveClass('v2-btn', 'is-quiet', 'is-sm'); // 44 px (lote 7)
     fireEvent.click(btn);
     const { setCoachIntent, setActiveTab } = useAppStore.getState();
-    expect(setCoachIntent).toHaveBeenCalledWith({ kind: 'say', text: expect.stringContaining('«Volume-carga semanal»') });
+    expect(setCoachIntent).toHaveBeenCalledWith({ kind: 'say', text: expect.stringContaining('«Peso levantado por semana»') });
     expect(setCoachIntent.mock.calls[0][0].text).toMatch(/de 5\s000 para 6\s000 kg/);
     expect(setActiveTab).toHaveBeenCalledWith('coach');
   });

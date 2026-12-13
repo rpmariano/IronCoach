@@ -364,6 +364,8 @@ describe('hoje conta (plano §3 Corpo: R2 só se aplica a médias)', () => {
   it('a nota do fundo diz que hoje conta, só no período em curso', () => {
     monta();
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('No Corpo, hoje conta');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('num período passado não há nota de hoje', () => {

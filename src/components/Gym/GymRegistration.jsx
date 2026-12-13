@@ -20,11 +20,12 @@ import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
-import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
+import { describeDuration } from '../../utils/run';
+import { gymValueProblem, gymIsEmpty, durationUnreadText } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
@@ -75,7 +76,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // treinos diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(sessionIdToEdit ? `ironcoach:treino-rascunho:${sessionIdToEdit}` : 'ironcoach:treino-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(sessionIdToEdit ? `ironcoach:treino-rascunho:${sessionIdToEdit}` : 'ironcoach:treino-rascunho:nova', draftUserId);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -89,6 +90,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     !sessionIdToEdit ? useAppStore.getState().planItemPrefill : null
   );
   const planItem = completingPlanItemRef.current?.kind === 'ginasio' ? completingPlanItemRef.current : null;
+  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, planItem?.id), [freeDraftKey, planItem?.id]);
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(planItem?.planned_date || todayISO());
@@ -207,7 +209,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       if (!(await isFirstInHistory('gym', uid, createdRecord?.id))) first = null;
     }
     setConfirmation({ label, first, done: () => {
-      exit.close();
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord) {
@@ -655,10 +657,16 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       avgHr: session.avg_hr, maxHr: session.max_hr, calories: session.calories_kcal,
     } : null;
   };
+  // A duração: o valor lido vai por baixo do campo; o que não se lê diz-se ao sair dele, ou ao guardar.
+  const [durationLeft, setDurationLeft] = useState(false);
+  const durationRead = parseDurationInput(durationStr);
+  const durationError = durationLeft && durationStr.trim() && durationRead === null ? durationUnreadText(durationStr) : null;
   const blockImpossibleValue = () => {
+    setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
+    setBlockedField(problem.field || null);
     blockedMsgRef.current = problem.message;
     if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
     if (problem.field) focusMissingField(problem.field);
@@ -666,11 +674,13 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   };
   // Corrigido o valor, o aviso dele sai logo, sem esperar por outro «Guardar».
   const blockedMsgRef = useRef(null);
+  const [blockedField, setBlockedField] = useState(null);
   useEffect(() => {
     const blocked = blockedMsgRef.current;
     if (!blocked) return;
     if (gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues())?.message === blocked) return;
     blockedMsgRef.current = null;
+    setBlockedField(null);
     setErrorMsg((msg) => (msg === blocked ? '' : msg));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercises, durationStr, avgHr, maxHr, calories]);
@@ -723,7 +733,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } catch (err) {
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar o treino agora. Tenta de novo. Não fica repetido.');
+      const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
     } finally {
@@ -924,12 +934,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           {unfinishedExercises.length === 1 ? 'Tens um exercício por terminar' : `Tens ${unfinishedExercises.length} exercícios por terminar`}
         </p>
         <p id="gr-unfinished-desc" className="v2-rgym-sheet-d">
-          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres gravar o treino assim?
+          {unfinishedExercises.map(ex => ex.name.trim()).join(', ')}: há séries sem ✓. Queres guardar o treino assim?
         </p>
         <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={() => { setConfirmUnfinished(false); doAnalyze(); }}
             className="v2-btn v2-rgym-go">
-            Gravar assim
+            Guardar assim
           </button>
           <button type="button" onClick={closeUnfinishedDialog} className="v2-btn is-quiet">
             Cancelar e continuar o treino
@@ -955,10 +965,10 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         </p>
         <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={markAllAndSave} className="v2-btn v2-rgym-go">
-            Marcar todas como feitas e gravar
+            Marcar todas como feitas e guardar
           </button>
           <button type="button" onClick={() => { setConfirmPlanSets(false); doAnalyze(); }} className="v2-btn is-quiet">
-            Gravar só as confirmadas
+            Guardar só as confirmadas
           </button>
           <button type="button" onClick={closePlanSetsDialog} className="v2-act v2-rgym-back">
             Voltar
@@ -1017,8 +1027,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       isSaving={isSaving}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
-      leaveMissing={!isEditing && nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      error={{ message: errorMsg, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
+      leaveMissing={!isEditing && nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
       <div className="v2-screen v2-reg v2-rgym" data-testid="gym-registration-v2">
@@ -1115,7 +1125,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         />
       </RegistrationSection>
 
-      <RegistrationSection step={stepOf(3)} title="Exercícios" done={exercises.length > 0} className="[&>*]:mb-0!">
+      <RegistrationSection step={stepOf(3)} title="Exercícios" done={exercises.some((ex) => (ex.name || '').trim()) && !gymValueProblem({ exercises }, savedValues())} className="[&>*]:mb-0!">
         <ExerciseEditor
           exercises={exercises}
           onChange={(next) => { setExercises(next); setIsFormDirty(true); }}
@@ -1132,15 +1142,21 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
           <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
             <div className="min-w-0">
-              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 43m)</label>
+              <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração (por exemplo, 45 min ou 1h30)</label>
               <FieldInput id="gr-duracao-ex-43m"
                 type="text"
                 inputMode="text"
                 className="v2-num"
                 value={durationStr}
-                onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
+                onChange={e => { setDurationStr(e.target.value); setDurationLeft(false); setIsFormDirty(true); }}
+                onBlur={() => setDurationLeft(true)}
                 placeholder="Ex: 45m"
+                aria-invalid={durationError ? true : undefined}
+                aria-describedby={durationError ? 'gr-duracao-erro' : durationRead ? 'gr-duracao-lida' : undefined}
               />
+              {durationError
+                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
+                : durationRead && <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{describeDuration(durationRead)}</p>}
             </div>
             <div className="min-w-0">
               <label htmlFor="gr-calorias-kcal" className="v2-rgym-lbl is-sub">Calorias (kcal)</label>
@@ -1229,7 +1245,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           <CarolInterventionActions
             record={(gymSessions || []).find(s => s.id === sessionIdToEdit)}
             type="gym"
-            onTalked={exit.close}
+            onTalked={() => exit.close({ navigating: true })}
           />
         )}
       </div>

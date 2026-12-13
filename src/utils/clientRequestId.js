@@ -40,9 +40,9 @@ export function upsertById(list, row) {
 
 /** A mensagem de uma gravação que falhou: num timeout ou numa falha de rede o registo pode já ter
  *  ficado gravado no servidor — e tentar outra vez já não o repete. */
-export const SAVE_RETRY_SAFE_TEXT = 'A ligação falhou ou demorou demasiado. Pode já ter ficado gravado. Tentar outra vez não o repete.';
+export const SAVE_RETRY_SAFE_TEXT = 'A ligação falhou ou demorou demasiado. Pode já ter ficado guardado. Tentar outra vez não o repete.';
 /** #116: a falha de rede (FunctionsFetchError) diz-se como tal — não como uma demora. */
-export const SAVE_NETWORK_TEXT = 'A ligação falhou. Pode já ter ficado gravado. Tentar de novo não o repete.';
+export const SAVE_NETWORK_TEXT = 'A ligação falhou. Pode já ter ficado guardado. Tentar de novo não o repete.';
 /** #119: uma LEITURA de prints que falhou (mode 'preview'). Não grava nada, por isso não há «pode já
  *  ter ficado gravado». Nunca o texto da supabase-js em inglês («Failed to send a request to the Edge
  *  Function», «Edge Function returned a non-2xx status code»): só o que o servidor escreveu. */
@@ -65,6 +65,6 @@ export function saveErrorText(res) {
   /* #116: só o texto que o servidor escreveu para o atleta (serverText). Sem ele, o error é o da
      supabase-js, em inglês («Edge Function returned a non-2xx status code») — um 502/546 do gateway
      — e o atleta via «Edge Function». O servidor não gravou (ou gravou e a idempotência apanha). */
-  if (res && 'serverText' in res) return res.serverText || 'Não consegui gravar agora. Tenta de novo. Não fica repetido.';
-  return res?.error || 'Falha a gravar. Tenta novamente.';
+  if (res && 'serverText' in res) return res.serverText || 'Não consegui guardar agora. Tenta de novo. Não fica repetido.';
+  return res?.error || 'Falha a guardar. Tenta novamente.';
 }

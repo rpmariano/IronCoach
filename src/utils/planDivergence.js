@@ -15,7 +15,7 @@
    4. sessoes_falhadas        — duas ou mais sessões pendentes que já
                                 passaram e não têm registo nenhum, planeadas
                                 DEPOIS da última reescrita do plano (ver
-                                lastRewriteDay, abaixo). A frase diz também
+                                lastRewriteDay, missedTrainings.js). A frase diz também
                                 as corridas (ou o ginásio) que viu a um ou
                                 dois dias delas, e pergunta se trocou os dias.
 
@@ -32,6 +32,7 @@ import { todayISO } from '../lib/utils';
 import { formatDayMonth, isRacePlanItem } from './homeModels';
 import { treinoFalado } from '../components/Home/carolCardLines';
 import { PRE_RACE_HARD_RUN_TYPES, PRE_RACE_EASY_DAYS } from '@formulas/vocabulary.ts';
+import { missedTrainings } from './missedTrainings';
 import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
 
 /** Trabalho duro que não tem lugar nos dois dias antes de uma prova — a
@@ -177,25 +178,6 @@ export function divergenceTextV2(reasons = []) {
 function raceLabelAAbrir(race) {
   const s = raceLabel(race);
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-/** O dia em que a Carol reescreveu este plano pela última vez: o dia do item
- *  mais recente (created_at). Ajustar um plano aceite não cria um plano novo
- *  — os itens novos passam para o original (respondToPlan, caso A) e os dias
- *  passados ficam como estavam, "pendente". Sem isto, duas sessões falhadas
- *  antes do ajuste continuavam a chamar pela Carol depois de ela as ter
- *  tido à frente e ajustado o plano por causa delas (relatado 2026-09-13).
- *  null quando os itens não trazem created_at (dados antigos, demo). */
-function lastRewriteDay(items) {
-  let last = null;
-  for (const i of items) {
-    if (!i?.created_at) continue;
-    const d = new Date(i.created_at);
-    if (Number.isNaN(d.getTime())) continue;
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (!last || day > last) last = day;
-  }
-  return last;
 }
 
 /**
@@ -348,22 +330,7 @@ export function detectPlanDivergence({
   //    a Carol já as viu quando o ajustou. A prova do plano não é uma
   //    sessão: uma prova passada por registar é para registar (o cartão da
   //    prova pede-o), não para reorganizar — e a frase fala de treinos.
-  const from = addDays(today, -MISSED_LOOKBACK_DAYS);
-  const rewriteByPlan = new Map(
-    [...planIds].map((id) => [id, lastRewriteDay(items.filter((i) => i.plan_id === id))]),
-  );
-  const doneDays = new Set([
-    ...(runs || []).map((r) => dayOf(r?.date)),
-    ...(gymSessions || []).map((g) => dayOf(g?.date)),
-  ].filter(Boolean));
-  const missed = items
-    .filter((i) => (i.kind === 'corrida' || i.kind === 'ginasio') && i.status === 'pendente' && !isRacePlanItem(i))
-    .filter((i) => {
-      const d = dayOf(i.planned_date);
-      const rewrite = rewriteByPlan.get(i.plan_id);
-      return d >= from && d < today && !doneDays.has(d) && (!rewrite || d >= rewrite);
-    })
-    .sort((a, b) => dayOf(a.planned_date).localeCompare(dayOf(b.planned_date)));
+  const missed = missedTrainings({ coachPlans, coachPlanItems, raceEvents, runs, gymSessions, today, lookbackDays: MISSED_LOOKBACK_DAYS });
 
   if (missed.length >= MISSED_MIN) {
     const dates = missed.map((i) => dayOf(i.planned_date));

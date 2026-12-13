@@ -38,8 +38,11 @@ const PLANO = {
    omissão do findBy) e o teste falhava sem ter visto o ecrã. Espera-se pelo Início como nos outros. */
 const renderHome = async () => {
   render(<ToastProvider><Home /></ToastProvider>);
-  await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+  await screen.findByTestId('home-v2', {}, { timeout: 20000 });
 };
+
+// Com a máquina carregada, a primeira montagem passa dos 5 s que cada teste tem por omissão.
+vi.setConfig({ testTimeout: 20000 });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

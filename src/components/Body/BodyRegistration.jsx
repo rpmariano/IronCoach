@@ -518,7 +518,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     } catch (err) {
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
-      const message = saveFailureMessage(err, 'Não consegui gravar a avaliação agora. Tenta de novo. Não fica repetida.');
+      const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
     } finally {
@@ -591,9 +591,29 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
     <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez</>
   ) : null;
 
+  const metricField = (m) => (
+    <label key={m.key} className="block min-w-0">
+      <span className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</span>
+      <FieldInput
+        type="number"
+        inputMode="decimal"
+        id={`br-${m.key}`}
+        step={m.dec > 0 ? '0.1' : '1'}
+        aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
+        aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
+        className="v2-bodyreg-field v2-num"
+        value={metrics[m.key] ?? ''}
+        onChange={e => {
+          handleMetricChange(m.key, e.target.value);
+          if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
+        }}
+      />
+    </label>
+  );
+
   return (
     <RegistrationShell
-      leaveMissing={nothingToSave ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      leaveMissing={nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
@@ -652,6 +672,9 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
       )}
 
       {!shotStage && (<>
+      {/* O peso primeiro (menores da 9.ª crítica): é o que quase todas as pesagens têm. */}
+      <BodySection title="Peso">{metricField(BODY_METRICS[0])}</BodySection>
+
       {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
       <BodySection title="Quando">
         <div className="grid grid-cols-2 gap-2">
@@ -685,28 +708,9 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
         </div>
       </BodySection>
 
-      {/* Os valores. */}
-      <BodySection title="As medidas">
+      <BodySection title="Outras medidas" optional>
         <div className="grid grid-cols-2 gap-2">
-          {BODY_METRICS.map(m => (
-            <label key={m.key} className="block min-w-0">
-              <span className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</span>
-              <FieldInput
-                type="number"
-                inputMode="decimal"
-                id={`br-${m.key}`}
-                step={m.dec > 0 ? '0.1' : '1'}
-                aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
-                aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
-                className="v2-bodyreg-field v2-num"
-                value={metrics[m.key] ?? ''}
-                onChange={e => {
-                  handleMetricChange(m.key, e.target.value);
-                  if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
-                }}
-              />
-            </label>
-          ))}
+          {BODY_METRICS.slice(1).map(metricField)}
         </div>
       </BodySection>
 
@@ -751,7 +755,7 @@ export default function BodyRegistration({ onClose, assessmentIdToEdit = null })
         <CarolInterventionActions
           record={(bodyAssessments || []).find(a => a.id === assessmentIdToEdit)}
           type="body"
-          onTalked={exit.close}
+          onTalked={() => exit.close({ navigating: true })}
           className="mb-2"
         />
       )}

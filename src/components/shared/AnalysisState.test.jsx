@@ -90,7 +90,7 @@ describe('AnalysisFailure — a causa, dita por ela', () => {
     expect(classifyAnalysisFailure('qualquer coisa', false)).toBe('offline');
     expect(classifyAnalysisFailure('Timeout na análise.')).toBe('timeout');
     // #116: a ligação que falhou com o telemóvel «com rede» é «A ligação falhou», não «sem rede» nem uma demora.
-    expect(classifyAnalysisFailure('A ligação falhou. Pode já ter ficado gravado — tentar de novo não o repete.')).toBe('network');
+    expect(classifyAnalysisFailure('A ligação falhou. Pode já ter ficado guardado — tentar de novo não o repete.')).toBe('network');
     expect(classifyAnalysisFailure('Failed to send a request to the Edge Function')).toBe('network');
     expect(classifyAnalysisFailure('Edge Function returned 401')).toBe('session');
     expect(classifyAnalysisFailure('Falha na análise.')).toBe('other');
@@ -150,7 +150,7 @@ describe('AnalysisFailure — quota do dia (429)', () => {
 describe('revisão pré-master de 2026-09-19', () => {
   it('a "sessão" do ginásio não é uma sessão expirada', () => {
     expect(classifyAnalysisFailure('Máximo de 4 imagens por sessão')).toBe('other');
-    expect(classifyAnalysisFailure('Falha a gravar sessão: erro')).toBe('other');
+    expect(classifyAnalysisFailure('Falha a guardar sessão: erro')).toBe('other');
     expect(classifyAnalysisFailure('Invalid JWT')).toBe('session');
   });
 });

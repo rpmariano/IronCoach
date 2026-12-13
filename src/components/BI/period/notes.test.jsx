@@ -5,7 +5,7 @@ import TodayExcludedNote from './TodayExcludedNote';
 import MinDataNote, { minDataText } from './MinDataNote';
 import DeltaVsPrevious, { deltaDirection, deltaColor } from './DeltaVsPrevious';
 import { calendarPeriod, periodLabel } from '@formulas/calendarPeriod.ts';
-import { closedCoverageLabel } from './periodText';
+import { closedCoverageLabel, completeDaysText } from './periodText';
 
 describe('TodayExcludedNote (R2)', () => {
   it('texto do mock-up com Dia', () => {
@@ -31,12 +31,12 @@ describe('TodayExcludedNote (R2)', () => {
 describe('MinDataNote (R6)', () => {
   it('frase do mock-up a partir das peças', () => {
     render(<MinDataNote what="Comer para treinar" min={7} kind="mes" />);
-    expect(screen.getByText('Comer para treinar aparece a partir de 7 dias fechados neste mês.')).toBeInTheDocument();
+    expect(screen.getByText('Comer para treinar aparece a partir de 7 dias completos neste mês.')).toBeInTheDocument();
   });
 
   it('trimestre, singular e unidade própria', () => {
-    expect(minDataText({ what: 'Comer para treinar', min: 14, kind: 'trimestre' })).toBe('Comer para treinar aparece a partir de 14 dias fechados neste trimestre.');
-    expect(minDataText({ what: 'A tendência', min: 1, kind: 'semana' })).toBe('A tendência aparece a partir de 1 dia fechado nesta semana.');
+    expect(minDataText({ what: 'Comer para treinar', min: 14, kind: 'trimestre' })).toBe('Comer para treinar aparece a partir de 14 dias completos neste trimestre.');
+    expect(minDataText({ what: 'A tendência', min: 1, kind: 'semana' })).toBe('A tendência aparece a partir de 1 dia completo nesta semana.');
     expect(minDataText({ what: 'O ritmo', min: 3, one: 'corrida com tempo', many: 'corridas com tempo', scope: 'no período' }))
       .toBe('O ritmo aparece a partir de 3 corridas com tempo no período.');
   });
@@ -111,17 +111,17 @@ describe('closedCoverageLabel — uma só definição de "dias fechados"', () =>
 
   it('histórico a começar DENTRO do ano em curso: "desde …" e os dias fechados desde o 1.º registo', () => {
     const base = periodLabel(ano, today, { dataStartISO: '2026-07-13' });
-    expect(base.coverage).toBe('desde 13 jul · em curso · 83 dias fechados');
+    expect(completeDaysText(base.coverage)).toBe('desde 13 jul · em curso · 83 dias completos');
     const l = closedCoverageLabel(base, { period: ano, closedDays: 83, dataStartISO: '2026-07-13', todayISO: today });
-    expect(l.coverage).toBe('desde 13 jul · em curso · 83 dias fechados');
+    expect(l.coverage).toBe('desde 13 jul · em curso · 83 dias completos');
     expect(l.title).toBe(base.title);
   });
 
   it('1 dia fechado no singular e 0 dias sem número', () => {
     const l1 = closedCoverageLabel(periodLabel(ano, today), { period: ano, closedDays: 1, dataStartISO: '2026-10-02', todayISO: today });
-    expect(l1.coverage).toBe('desde 2 out · em curso · 1 dia fechado');
+    expect(l1.coverage).toBe('desde 2 out · em curso · 1 dia completo');
     const l0 = closedCoverageLabel(periodLabel(ano, today), { period: ano, closedDays: 0, dataStartISO: '2026-10-04', todayISO: today });
-    expect(l0.coverage).toBe('desde 4 out · em curso · ainda sem dias fechados');
+    expect(l0.coverage).toBe('desde 4 out · em curso · ainda sem dias completos');
   });
 
   it('histórico que já vinha de trás, antes do período, ou sem contagem: devolve o rótulo igual', () => {
@@ -135,7 +135,7 @@ describe('closedCoverageLabel — uma só definição de "dias fechados"', () =>
   it('período passado com "desde": acrescenta os dias; se já traz "com registo" (Nutrição) não toca', () => {
     const set = calendarPeriod('mes', today, -1);
     const l = closedCoverageLabel(periodLabel(set, today, { dataStartISO: '2026-09-20' }), { period: set, closedDays: 11, dataStartISO: '2026-09-20', todayISO: today });
-    expect(l.coverage).toBe('desde 20 set · 11 dias fechados');
+    expect(l.coverage).toBe('desde 20 set · 11 dias completos');
     const withReg = periodLabel(set, today, { dataStartISO: '2026-09-20', daysWithData: 9 });
     expect(closedCoverageLabel(withReg, { period: set, closedDays: 11, dataStartISO: '2026-09-20', todayISO: today })).toBe(withReg);
   });

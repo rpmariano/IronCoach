@@ -125,13 +125,13 @@ export function closedCoverageLabel(label, { period, closedDays, dataStartISO, t
   const desde = `desde ${shortDayText(ds, todayISO)}`;
   if (period.isCurrent) {
     const n = Math.max(0, closedDays);
-    const prog = n === 0 ? 'ainda sem dias fechados' : `${nDays(n)} ${plural(n, 'fechado', 'fechados')}`;
+    const prog = n === 0 ? 'ainda sem dias completos' : `${nDays(n)} ${plural(n, 'completo', 'completos')}`;
     return { ...label, coverage: `${desde} · em curso · ${prog}` };
   }
   if (label.coverage && /com registo/.test(label.coverage)) return label;
   // Período passado: «213 dias» sem dizer de quê era ambíguo (revisão 2026-10-04).
   const n = Math.max(0, closedDays);
-  return { ...label, coverage: `${desde} · ${nDays(n)} ${plural(n, 'fechado', 'fechados')}` };
+  return { ...label, coverage: `${desde} · ${nDays(n)} ${plural(n, 'completo', 'completos')}` };
 }
 
 /**
@@ -143,7 +143,7 @@ export function closedCoverageLabel(label, { period, closedDays, dataStartISO, t
  * `cal` é o resultado de useCalendarPeriod(tab); `count` substitui os dias
  * fechados (ex.: sessões de força) com `one`/`many` para o nome.
  */
-export function earlyVerdict(cal, { count, one = 'dia fechado', many = 'dias fechados', where, extra } = {}) {
+export function earlyVerdict(cal, { count, one = 'dia completo', many = 'dias completos', where, extra } = {}) {
   const n = count ?? cal?.period?.closedDays ?? 0;
   const onde = where ?? whereOf(cal?.kind || cal?.period?.kind, cal?.label?.title, cal?.period?.isCurrent ?? true);
   /* 2026-10-05 (limiares, M2): `extra` diz ONDE estão os dados ("Em setembro
@@ -297,3 +297,7 @@ export function fallbackAction(fb, cal) {
   } else onAction = () => cal.setKind(fb.kind);
   return { actionLabel: fb.label, onAction };
 }
+
+/* O rótulo do calendário vem das fórmulas partilhadas com o servidor (calendarPeriod.ts), que ainda
+   dizem «dias fechados»: no ecrã diz-se «dias completos», como no resto da app. */
+export const completeDaysText = (s) => (typeof s === 'string' ? s.replace(/\bfechad([oa]s?)\b/g, 'complet$1') : s);

@@ -6,7 +6,7 @@ import { isWalk } from '@formulas/runKinds.ts';
 import '../../styles/v2-calendar.css';
 import { CALENDAR_ALL, CALENDAR_RECORD_TYPES, RACE_STATUS_FILTERS } from '../../utils/calendarFilter';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
-import { dayStatus } from '../../utils/raceDayPhase';
+import { dayStatus, openPlanItems } from '../../utils/raceDayPhase';
 
 /* O Calendário no Design v2 (direção C · Painel, pedido do Rui, 25/11; utils/designV2.js). Só a
    forma: o Calendar.jsx continua a decidir tudo (o mês, o dia escolhido, os registos de cada dia, o
@@ -18,10 +18,12 @@ const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
    cores por módulo, uma na faixa e outra aqui). Uma cor por módulo nos dois (v2.css, --v2-week-*). */
 const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)', nutricao: 'var(--nutrition)', corpo: 'var(--body)', prova: 'var(--v2-week-race)' };
 
+const NOME = { corrida: 'corrida', ginasio: 'ginásio', prova: 'prova' };
+
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus, allRuns = null, planByDay = null,
+  filter, onChooseType, onChooseRaceStatus, allRuns = null, allGym = null, planByDay = null, canceladas = [],
 }) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
@@ -45,11 +47,15 @@ export function CalendarMonthV2({
              o mesmo estado da faixa do Início (dayStatus). Segue o filtro, como as outras marcas. */
           const doPlano = planByDay?.get(dayStr);
           const estadoPlano = doPlano && !races.length
-            ? dayStatus(dayStr, { today: todayStr, items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: gymByDay.get(dayStr) || [] }) : null;
-          const treinoPorRegistar = estadoPlano?.state === 'porRegistar' && TYPE_COLOR[estadoPlano.kind]
-            && (filter.type === CALENDAR_ALL || filter.type === estadoPlano.kind) ? estadoPlano.kind : null;
+            ? dayStatus(dayStr, { today: todayStr, items: doPlano, raceEvents: canceladas, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }) : null;
+          const passa = (k) => TYPE_COLOR[k] && (filter.type === CALENDAR_ALL || filter.type === k);
+          // Num dia parcial, o que falta leva a marca dele ao lado do que se fez (9.ª crítica, P2).
+          const faltam = !estadoPlano ? [] : estadoPlano.state === 'porRegistar' && estadoPlano.kind === 'prova' ? ['prova']
+            : [...new Set(openPlanItems(dayStr, { items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }).map((i) => i.kind))];
+          const porRegistar = dayStr < todayStr ? faltam.filter(passa) : [];
+          const noPlano = dayStr >= todayStr ? faltam.filter(passa) : [];
           const marks = [
-            treinoPorRegistar && { key: treinoPorRegistar, hollow: true, color: TYPE_COLOR[treinoPorRegistar], label: `${{ ginasio: 'ginásio', prova: 'prova' }[treinoPorRegistar] || 'corrida'} do plano, por registar` },
+            ...porRegistar.map((k) => ({ key: k, hollow: true, color: TYPE_COLOR[k], label: `${NOME[k]} do plano, por registar` })),
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
             (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
             (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: 'var(--nutrition)', label: 'refeições' },
@@ -76,6 +82,7 @@ export function CalendarMonthV2({
             // Milha Noturna, por registar». Com uma, só o «por registar», como antes.
             isRace ? `prova: ${provas.map((p) => `${p.race.name || 'prova'}${p.porRegistar ? ', por registar' : provas.length > 1 && p.state === 'provaRegistada' ? ', registada' : ''}`).join('; ')}` : null,
             ...marks.map((m) => m.label),
+            noPlano.length ? `no plano: ${noPlano.map((k) => NOME[k]).join(' e ')}` : null,
           ].filter(Boolean).join(', ');
           return (
             <button

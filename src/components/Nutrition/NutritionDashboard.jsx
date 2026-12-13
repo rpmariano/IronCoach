@@ -58,7 +58,7 @@ export function summaryRowsOf(view, { aComecar = false } = {}) {
     const s = view.summary.byKey[key];
     const goalVal = s.goal ?? Number(view.goalsToday?.[GOAL_KEY[key]]);
     const base = { key, label: meta.label, goal: goalVal > 0 ? `${fmtInt(goalVal)} ${meta.unit}` : undefined, color: macroColor(key) };
-    if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias fechados' };
+    if (aComecar) return { ...base, value: null, missingText: 'ainda sem dias completos' };
     if (s.nDays === 0) return { ...base, value: null, missingText: view.period.isCurrent ? 'ainda sem registos' : 'sem registos' };
     // Só a água tem este mínimo: diz de que dias fala ("2 dias com água — poucos para média").
     if (s.tooFew) return { ...base, value: null, missingText: `${nDays(s.nDays)} com água, ${plural(s.nDays, 'pouco', 'poucos')} para média` };
@@ -338,6 +338,7 @@ export default function NutritionDashboard() {
       <EnteredProviders entered={entered}>
         <div className="v2-evo-nutri space-y-3 fade-in pb-20">
           {header}
+          <TodayExcludedNote period={v.period} hasDayView />
           <PeriodSummary navigator={nav} rows={rows} days={0} module="nutricao" />
           <EarlyPeriodState
             state="a_comecar"
@@ -355,7 +356,6 @@ export default function NutritionDashboard() {
             onViewPrevious={v.firstPeriod ? undefined : cal.prev}
             previousSummary={previousSummaryText(v, { withKind: true })}
           />
-          <TodayExcludedNote period={v.period} hasDayView />
         </div>
       </EnteredProviders>
     );
@@ -388,6 +388,7 @@ export default function NutritionDashboard() {
     <EnteredProviders entered={entered}>
       <div className="v2-evo-nutri space-y-3 fade-in pb-20">
         {header}
+        <TodayExcludedNote period={v.period} hasDayView />
         <PeriodSummary
           navigator={nav}
           // "Só 3 dias fechados em outubro" — ou, com o 1.º registo a meio do
@@ -435,12 +436,10 @@ export default function NutritionDashboard() {
               values={v.micros.avg}
               coverage={v.micros.coverage}
               coverageKnown={v.micros.coverageKnown}
-              emptyText="Sem refeições registadas nos dias fechados deste período."
+              emptyText="Sem refeições registadas nos dias completos deste período."
             />
           </>
         )}
-
-        <TodayExcludedNote period={v.period} hasDayView />
       </div>
     </EnteredProviders>
   );

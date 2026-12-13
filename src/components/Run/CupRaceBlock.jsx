@@ -95,14 +95,14 @@ export default function CupRaceBlock({ race }) {
     setConfirmarNaoVou(false);
     fecharHub();
     const res = await setCupParticipation(round.id, { decision: 'nao_vou', decision_source: 'atleta' });
-    showToast(res?.ok ? `A ${which} ficou como «Não vou».` : (res?.error?.message || 'Não foi possível gravar.'), res?.ok ? 'success' : 'error');
+    showToast(res?.ok ? `A ${which} ficou como «Não vou».` : (res?.error?.message || 'Não foi possível guardar.'), res?.ok ? 'success' : 'error');
   };
 
   const naoFui = async () => {
     setConfirmarNaoFui(false);
     fecharHub();
     const res = await markCupRoundNotAttended(round.id);
-    showToast(res?.ok ? 'Ficou como «Não fui».' : (res?.error?.message || 'Não foi possível gravar.'), res?.ok ? 'success' : 'error');
+    showToast(res?.ok ? 'Ficou como «Não fui».' : (res?.error?.message || 'Não foi possível guardar.'), res?.ok ? 'success' : 'error');
   };
 
   const oficiais = resultadoOficialPartes(round.result, { escalao: true });

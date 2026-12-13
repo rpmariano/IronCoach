@@ -61,7 +61,7 @@ export default function RacesScreen() {
   }, [cupScreenRequest, cupEnrolled, cupRead, userId, clearCupScreenRequest]);
 
   return (
-    <div className="flex flex-col gap-2 fade-in pb-2" data-testid="races-screen">
+    <div className="flex flex-col gap-2 tab-enter-fade pb-2" data-testid="races-screen">
       <Suspense fallback={null}><RacesV2 /></Suspense>
 
       {/* O cartão do Troféu vive no FIM do ecrã (§4.1) — depois de tudo o

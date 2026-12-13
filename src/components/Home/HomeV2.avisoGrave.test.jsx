@@ -129,6 +129,20 @@ describe('o aviso grave no lugar da linha da Carol', () => {
     expect(onDismiss).toHaveBeenCalled();
   });
 
+  it('no dia da prova: a carga acima do limite fica por cima do herói; a falta de volume não aparece', async () => {
+    const carga = (state) => (n) => ({ ...n, alerts: [{ id: 'carga', state, severity: 'warning', title: 'A tua carga de corrida', message: 'Uma frase.', onTalk: vi.fn() }] });
+    trocar = carga('volume');
+    useAppStore.setState({ raceEvents: [{ ...PROVA, date: today }] });
+    act(() => setDesignV2(true));
+    const { unmount } = render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2');
+    expect(screen.queryByTestId('home-v2-load-alert')).toBeNull();
+    unmount();
+    trocar = carga('carga');
+    await renderHome();
+    expect(screen.getByTestId('home-v2-load-alert').compareDocumentPosition(screen.getByTestId('home-v2-hero')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('um aviso de informação não tira o lugar à Carol', async () => {
     trocar = (n) => ({ ...n, alerts: [{ id: 'balanco', severity: 'info', title: 'O balanço da prova', message: 'Tenho o balanço.', onTalk: vi.fn() }] });
     useAppStore.setState({ raceEvents: [PROVA] });

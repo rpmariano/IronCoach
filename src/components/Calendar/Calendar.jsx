@@ -23,8 +23,9 @@ import { scrollToTop } from '../../utils/scrollToTop';
 import { useDesignV2 } from '../../utils/designV2';
 import { CalendarMonthV2 } from './CalendarV2Parts';
 import { buildPlanDays } from '../Home/WeeklyPlanCard';
-import { planItemTitle, isRacePlanItem, liveItems, trainingItems } from '../../utils/homeModels';
-import { dayStatus } from '../../utils/raceDayPhase';
+import { planItemTitle, isRacePlanItem, liveItems } from '../../utils/homeModels';
+import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
+import { openPlanItems } from '../../utils/raceDayPhase';
 import { todayISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import {
@@ -72,7 +73,7 @@ function FilterChip({ label, color, tone, active, onClick, testId }) {
 }
 
 export default function Calendar() {
-  const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRuns, setRaceEvents, setMeals, setBodyAssessments, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
+  const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRaceEvents, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): a grelha e a lista na forma do v2; a lógica é esta.
   const v2 = useDesignV2();
@@ -245,57 +246,6 @@ export default function Calendar() {
     };
   }, [runs, raceEvents, gymSessions, meals, bodyAssessments, filter]);
 
-  /* Apagar a corrida que cumpriu um treino do plano, ou que concluiu uma
-     prova, solta-os na BD (trigger 20260928205037 e seguinte): o treino
-     passa para outro registo desse dia ou volta a pendente, e a prova volta
-     a agendada. O store relê os dois (reloadAfterRunDeleted). */
-  const reloadAfterRunDelete = () => {
-    Promise.resolve(useAppStore.getState().reloadAfterRunDeleted?.()).catch(() => {});
-  };
-
-  // Delete handlers
-  const handleDeleteRun = async (id) => {
-    const previous = [...runs];
-    setRuns(runs.filter(r => r.id !== id));
-    try {
-      const { error } = await supabase.from('runs').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Corrida eliminada');
-      reloadAfterRunDelete();
-    } catch (err) {
-      showToast('Erro ao eliminar corrida.', 'error');
-      setRuns(previous);
-    }
-  };
-
-  const handleDeleteMeal = async (id) => {
-    const previous = [...meals];
-    setMeals(meals.filter(m => m.id !== id));
-    try {
-      const { error } = await supabase.from('meals').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Refeição eliminada');
-    } catch (err) {
-      showToast('Erro ao eliminar refeição.', 'error');
-      setMeals(previous);
-    }
-  };
-
-  const handleDeleteBody = async (id) => {
-    const previous = [...bodyAssessments];
-    setBodyAssessments(bodyAssessments.filter(a => a.id !== id));
-    try {
-      const { error } = await supabase.from('body_assessments').delete().eq('id', id).eq('user_id', useAppStore.getState().session?.user?.id || useAppStore.getState().profile?.id);
-      if (error) throw error;
-      showToast('Avaliação eliminada');
-    } catch (err) {
-      showToast('Erro ao eliminar avaliação.', 'error');
-      setBodyAssessments(previous);
-    }
-  };
-
-  if (editingRunId) return <RunRegistration onClose={() => setEditingRunId(null)} runIdToEdit={editingRunId} />;
-  if (editingGymId) return <GymRegistration onClose={() => setEditingGymId(null)} sessionIdToEdit={editingGymId} />;
   // raceEvents toggle status and delete are handled inside RaceCard via optimistic updates, 
   // but to keep it simple, we can pass them down.
   const handleToggleRaceStatus = async (ev) => {
@@ -323,6 +273,10 @@ export default function Calendar() {
      corrida ficava órfã e o hub só a encontrava por coincidência de data. */
   const handleRegisterRace = (ev) => useAppStore.getState().openRaceRun(ev.id);
 
+  // As provas canceladas: uma prova do plano num desses dias não fica por registar (dayStatus).
+  // Antes dos returns de baixo: um hook depois deles rebentava ao abrir «Editar» (menos hooks).
+  const canceladas = useMemo(() => (raceEvents || []).filter((r) => r?.status === 'cancelada'), [raceEvents]);
+
   if (editingRunId) return <RunRegistration onClose={() => setEditingRunId(null)} runIdToEdit={editingRunId} />;
   if (editingGymId) return <GymRegistration onClose={() => setEditingGymId(null)} sessionIdToEdit={editingGymId} />;
   if (editingMealId) return <MealRegistration onClose={() => setEditingMealId(null)} mealIdToEdit={editingMealId} />;
@@ -338,15 +292,30 @@ export default function Calendar() {
   const selectedMeals = mealsByDay.get(selectedDayStr) || [];
   const selectedBody = bodyByDay.get(selectedDayStr) || [];
 
-  // O que o plano tinha neste dia e ficou por registar: a marca oca da grelha, dita por extenso.
-  const porRegistarDoPlano = v2 && planByDay?.get(selectedDayStr) && !(raceEvents || []).some((r) => r?.status !== 'cancelada' && r?.date?.slice(0, 10) === selectedDayStr)
-    && dayStatus(selectedDayStr, { today: hojeISO, items: planByDay.get(selectedDayStr), runs, gym: gymSessions }).state === 'porRegistar'
-    ? trainingItems(liveItems(planByDay.get(selectedDayStr))).filter((i) => i.status === 'pendente' && (filter.type === CALENDAR_ALL || filter.type === (isRacePlanItem(i) ? 'prova' : i.kind))) : [];
-
   const hasRecords = selectedRuns.length > 0 || selectedRaces.length > 0 || selectedGym.length > 0 || selectedMeals.length > 0 || selectedBody.length > 0;
 
+  /* O que o plano diz deste dia (9.ª crítica, P2: um dia com treino marcado dizia «Sem registos neste
+     dia»): os treinos sem registo, com o estado e o «Registar», e o que se fez noutro dia. O que já
+     tem registo é o cartão dele, por baixo. O mesmo estado da faixa do Início e d'O plano. */
+  const planoDoDia = (() => {
+    const items = v2 ? planByDay?.get(selectedDayStr) : null;
+    if (!items) return [];
+    const provaNaAgenda = (raceEvents || []).some((r) => r?.date?.slice(0, 10) === selectedDayStr);
+    const abertos = openPlanItems(selectedDayStr, { items, runs, gym: gymSessions });
+    const temRegisto = (kind) => (kind === 'corrida' ? runs : gymSessions || [])?.some((r) => r?.date === selectedDayStr);
+    const passou = selectedDayStr < hojeISO;
+    return liveItems(items).filter((i) => i.status !== 'cancelado').map((item) => {
+      const prova = isRacePlanItem(item) || !!item.isRace;
+      if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
+      if (prova && provaNaAgenda) return null;
+      if (item.kind === 'descanso') return isMealOnlyItem(item) || hasRecords || passou ? null : { item, estado: null };
+      if (abertos.includes(item) || (prova && item.status === 'pendente')) return { item, estado: passou ? 'Por registar' : 'Por fazer', registar: !prova && selectedDayStr <= hojeISO };
+      return temRegisto(item.kind) ? null : { item, estado: 'Feito' };
+    }).filter(Boolean);
+  })();
+
   return (
-    <div className="space-y-4 fade-in pb-8">
+    <div className="space-y-4 tab-enter-fade pb-8" data-testid="calendar-screen">
       
       {v2 && (
         <CalendarMonthV2
@@ -360,7 +329,9 @@ export default function Calendar() {
           racesByDay={racesByDay}
           runsByDay={runsByDay}
           allRuns={runs}
+          allGym={gymSessions}
           planByDay={planByDay}
+          canceladas={canceladas}
           gymByDay={gymByDay}
           mealsByDay={mealsByDay}
           bodyByDay={bodyByDay}
@@ -516,13 +487,21 @@ export default function Calendar() {
           )}
         </div>
 
-        {!isRaceList && porRegistarDoPlano.length > 0 && (
-          <p className="v2-cal-pending" data-testid="calendar-plan-pending">{`No plano, por registar: ${porRegistarDoPlano.map((i) => planItemTitle(i)).join(' e ')}.`}</p>
+        {!isRaceList && planoDoDia.length > 0 && (
+          <ul className="v2-cal-plan" data-testid="calendar-plan" aria-label="No plano">
+            {planoDoDia.map(({ item, estado, registar }) => (
+              <li key={item.id} data-testid="calendar-plan-item">
+                <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--v2-week-gym)' : isRacePlanItem(item) ? 'var(--v2-week-race)' : item.kind === 'corrida' ? 'var(--v2-week-run)' : 'var(--text-3)' }} aria-hidden="true" />
+                <span className="v2-cal-plan-t"><b>{planItemTitle(item)}</b><small>{`No plano${estado ? `, ${estado.toLowerCase()}` : ''}`}</small></span>
+                {registar && <button type="button" className="v2-act is-acc" onClick={() => useAppStore.getState().registerPlanItem(item)} aria-label={`Registar: ${planItemTitle(item)}`}>Registar</button>}
+              </li>
+            ))}
+          </ul>
         )}
-        {(isRaceList ? racePageInfo.total === 0 : !hasRecords) && v2 && (
+        {(isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && v2 && (
           <p className="v2-cal-empty" data-testid="calendar-v2-empty">{emptyDayMessage(filter)}</p>
         )}
-        {(isRaceList ? racePageInfo.total === 0 : !hasRecords) && !v2 && (
+        {(isRaceList ? racePageInfo.total === 0 : !hasRecords && !planoDoDia.length) && !v2 && (
           <div className="rounded-2xl p-6 bg-[var(--surface-dim)] border border-white/15 border-dashed flex flex-col items-center justify-center text-[var(--text-3)]">
             <CalendarIcon size={24} className="opacity-40 mb-2" />
             <p className="text-[11px]">{emptyDayMessage(filter)}</p>
@@ -581,8 +560,8 @@ export default function Calendar() {
         {!isRaceList && (
           <DayRecordList
             runs={selectedRuns} gym={selectedGym} meals={selectedMeals} body={selectedBody}
-            onEditRun={setEditingRunId} onDeleteRun={handleDeleteRun} onEditGym={setEditingGymId}
-            onEditMeal={setEditingMealId} onDeleteMeal={handleDeleteMeal} onEditBody={setEditingBodyId} onDeleteBody={handleDeleteBody}
+            onEditRun={setEditingRunId} onEditGym={setEditingGymId}
+            onEditMeal={setEditingMealId} onEditBody={setEditingBodyId}
           />
         )}
       </div>

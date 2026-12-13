@@ -113,6 +113,8 @@ describe('NutritionDashboard — Semana (mock-up "Semana · esta semana")', () =
     expect(within(foot).getByTestId('delta-vs-previous')).toHaveTextContent('▼ 1 face a 21 – 26 set');
     expect(foot).toHaveTextContent('Objetivos aproximados: a app só guarda as mudanças de objetivos desde 3 out.');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas. Para veres o dia de hoje, toca em Dia.');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('barras por dia: 7 dias do calendário, hoje "até agora" sem estado, sem registo sem barra (N3)', () => {
@@ -191,7 +193,7 @@ describe('NutritionDashboard — Semana a começar (mock-up "Semana · segunda-f
   it('sem dias fechados: linhas a "—", o que já se comeu hoje e a semana passada (R8)', () => {
     render(<NutritionDashboard />);
     expect(within(summary()).getByTestId('summary-columns')).toHaveTextContent('Média por dia registado (0 dias)');
-    expect(within(summary()).getAllByText('ainda sem dias fechados')).toHaveLength(5);
+    expect(within(summary()).getAllByText('ainda sem dias completos')).toHaveLength(5);
     const early = screen.getByTestId('early-a-comecar');
     expect(within(early).getByRole('heading', { name: 'A semana começou hoje' })).toBeInTheDocument();
     expect(early).toHaveTextContent('Os dias contam quando acabarem. Hoje já vais em 640 kcal.');
@@ -266,8 +268,8 @@ describe('NutritionDashboard — Mês (mock-ups "setembro, fechado" e "outubro, 
   it('mês em curso com 3 dias: "ainda é cedo", o resumo de setembro e "Ver setembro" (R6)', () => {
     usePeriodStore.getState().setPeriod('nutricao', 'mes', 0);
     render(<NutritionDashboard />);
-    expect(summary()).toHaveTextContent('em curso · 3 de 31 dias fechados');
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.');
+    expect(summary()).toHaveTextContent('em curso · 3 de 31 dias completos');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias completos em outubro. Ainda é cedo para conclusões.');
     expect(within(summary()).getByTestId('summary-footer')).toHaveTextContent(/setembro: 2 \d{3} kcal\/dia · calorias e proteína no objetivo em \d de 10 dias/);
     expect(screen.getByTestId('min-data-note')).toHaveTextContent('Comer para treinar aparece a partir de 7 dias com refeições neste mês, em setembro há 10:');
     // Hoje no mapa: sem estado, abre o dia.
@@ -393,9 +395,9 @@ describe('NutritionDashboard — Trimestre (mock-ups "jul – set, fechado" e "o
   it('trimestre em curso com 3 dias: cedo, sem padrão por dia da semana, sem comer para treinar', () => {
     usePeriodStore.getState().setPeriod('nutricao', 'trimestre', 0);
     render(<NutritionDashboard />);
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias fechados neste trimestre. Ainda é cedo para conclusões.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 3 dias completos neste trimestre. Ainda é cedo para conclusões.');
     expect(within(summary()).getByRole('button', { name: /Ver jul – set/ })).toBeInTheDocument();
-    expect(within(screen.getByTestId('nutrition-quarter-weeks')).getByTestId('quarter-week-detail')).toHaveTextContent('1 – 4 out · em curso · 3 dias fechados');
+    expect(within(screen.getByTestId('nutrition-quarter-weeks')).getByTestId('quarter-week-detail')).toHaveTextContent('1 – 4 out · em curso · 3 dias completos');
     // O botão de ação vive dentro da nota: compara-se só o <p> (o texto) e o botão à parte.
     const notes = screen.getAllByTestId('min-data-note');
     expect(notes.map((n) => n.querySelector('p').textContent)).toEqual([
@@ -453,7 +455,7 @@ describe('NutritionDashboard — 1.º registo a meio do período (R6/R7)', () =>
   it('1.ª refeição na sexta: "Só 2 dias fechados desde 2 out", e comer para treinar diz que não chega', () => {
     setData({ meals: [meal('2026-10-02', 2040, 125, 255, 74), meal('2026-10-03', 2550, 128, 320, 78)] });
     render(<NutritionDashboard />);
-    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 2 dias fechados desde 2 out. Ainda é cedo para conclusões.');
+    expect(within(summary()).getByTestId('verdict-line')).toHaveTextContent('Só 2 dias completos desde 2 out. Ainda é cedo para conclusões.');
     expect(screen.getByTestId('min-data-note')).toHaveTextContent(
       'Comer para treinar precisa de 4 dias com refeições: nesta semana só há 3 dias desde o primeiro registo.',
     );

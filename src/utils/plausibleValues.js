@@ -41,6 +41,8 @@ export function runTimeProblem({ text, distanceKm }) {
 }
 
 /* ── A avaliação corporal ───────────────────────────────────────────── */
+/** A altura, em cm: só no perfil (o arranque). */
+export const HEIGHT_LIMITS = [90, 250];
 export const BODY_LIMITS = {
   weight_kg: [20, 350],
   bmi: [8, 90],
@@ -85,6 +87,19 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
   return null;
 }
 
+/** A altura e o peso do arranque: { height_cm?, weight_kg? }, com a frase de cada um que não serve. */
+export function profileValueProblems({ height_cm: height, weight_kg: weight }) {
+  const out = {};
+  const check = (key, raw, [min, max], unit) => {
+    if (String(raw ?? '').trim() === '') return;
+    const v = readNumber(raw);
+    if (v === null || v < min || v > max) out[key] = `Escreve um valor entre ${min} e ${max} ${unit}.`;
+  };
+  check('height_cm', height, HEIGHT_LIMITS, 'cm');
+  check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
+  return out;
+}
+
 /* ── O treino de ginásio ──────────────────────────────────────────────
    O recorde do agachamento com equipamento anda pelos 595 kg; nas máquinas de pernas (prensa,
    gémeos, trenó) há cargas reais bem acima disso. */
@@ -97,6 +112,10 @@ const GYM_METRICS = [
   { key: 'maxHr', id: 'gr-fc-maxima-bpm', label: 'FC máxima', unit: 'bpm', min: 30, max: 240 },
   { key: 'calories', id: 'gr-calorias-kcal', label: 'Calorias', unit: 'kcal', min: 0, max: 10000 },
 ];
+
+const DURATION_FIELD = 'gr-duracao-ex-43m';
+/** Uma duração que não se lê não se guarda em branco: diz-se como escrevê-la. */
+export const durationUnreadText = (text) => `Duração: não percebi «${String(text).trim()}». Escreve, por exemplo, 45 min ou 1h30.`;
 
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -123,8 +142,11 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
     }
   }
   const secs = parseDurationInput(String(durationStr || ''));
+  if (secs === null && String(durationStr ?? '').trim()) {
+    return { field: DURATION_FIELD, message: durationUnreadText(durationStr) };
+  }
   if (Number.isFinite(secs) && secs > 86400 && secs !== readNumber(saved?.durationSeconds)) {
-    return { field: 'gr-duracao-ex-43m', message: 'Duração: mais de 24 horas. Confirma o valor.' };
+    return { field: DURATION_FIELD, message: 'Duração: mais de 24 horas. Confirma o valor.' };
   }
   for (const m of GYM_METRICS) {
     const v = readNumber({ avgHr, maxHr, calories }[m.key]);

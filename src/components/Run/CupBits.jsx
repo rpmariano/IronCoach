@@ -35,7 +35,7 @@ export function CupPrevisao({ label, className = '' }) {
   return (
     <span
       className={`v2-cup-prev ${className}`.trim()}
-      title="Previsão calculada pelo teu treino, não fica gravada"
+      title="Previsão calculada pelo teu treino, não fica guardada"
       data-testid="cup-previsao"
     >
       <Calculator size={13} aria-hidden="true" />

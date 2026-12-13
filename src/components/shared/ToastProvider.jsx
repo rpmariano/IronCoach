@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import './Toast.css';
 import { haptic } from '../../utils/haptics';
+import { focusUseful } from '../../utils/usefulFocus';
 
 const ToastContext = createContext({
   showToast: (message, type = 'success') => {}
@@ -27,6 +28,8 @@ export const TOAST_MS = { success: 3000, error: 6000, warning: 6000, info: 6000,
 /* Um aviso com ação fica mais tempo (2026-10-05): o atleta tem de ler, decidir
    e acertar num botão — 3 s não chegam, e a ação perdia-se a meio do gesto. */
 export const TOAST_ACTION_MS = 8000;
+/* Ao largar um aviso que parou o tempo, fica pelo menos isto: dá para voltar lá. */
+export const RESUME_MIN_MS = 2000;
 
 /* Os avisos curtos da app — "+250 ml de água", "Guardado", "Não consegui
    registar". São 84 sítios a chamar `showToast`.
@@ -38,18 +41,65 @@ export const TOAST_ACTION_MS = 8000;
    fechá-lo antes do tempo, e "Limpar tudo" aparece se se empilharem. */
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+  /* id -> { timer, left, since, onExpire, holds }. `left` é o tempo que falta: com o foco, o rato ou o
+     dedo em cima de um aviso o tempo para (9.ª crítica), e continua de onde ficou. */
   const timers = useRef(new Map());
+  const cameFrom = useRef(null); // quem tinha o foco antes de ele entrar nos avisos
 
-  const dismiss = useCallback((id) => {
-    clearTimeout(timers.current.get(id));
+  const dismiss = useCallback((id, { acted = false } = {}) => {
+    const entry = timers.current.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
     timers.current.delete(id);
+    const node = document.querySelector(`[data-toast-id="${id}"]`);
+    const hadFocus = !!node?.contains(document.activeElement);
     setToasts((prev) => prev.filter((t) => t.id !== id));
+    // O aviso leva o botão com ele: o foco volta a quem o tinha, ou ao título do ecrã.
+    if (hadFocus) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) focusUseful(cameFrom.current); }, 0);
+    // Acabou sem a ação (o tempo, um toque no texto, «Limpar tudo»): o que esperava por isso segue.
+    if (!acted) entry.onExpire?.();
   }, []);
+
+  const start = useCallback((id) => {
+    const entry = timers.current.get(id);
+    if (!entry || entry.holds.size || entry.timer) return;
+    entry.since = Date.now();
+    entry.timer = setTimeout(() => dismiss(id), entry.left);
+  }, [dismiss]);
+  const hold = useCallback((id, why) => {
+    const entry = timers.current.get(id);
+    if (!entry) return;
+    entry.holds.add(why);
+    if (!entry.timer) return;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    entry.left = Math.max(entry.left - (Date.now() - entry.since), RESUME_MIN_MS);
+  }, []);
+  const release = useCallback((id, why) => {
+    const entry = timers.current.get(id);
+    if (!entry?.holds.delete(why)) return;
+    start(id);
+  }, [start]);
+  const holdProps = (id) => ({
+    'data-toast-id': id,
+    onMouseEnter: () => hold(id, 'rato'),
+    onMouseLeave: () => release(id, 'rato'),
+    onTouchStart: () => hold(id, 'dedo'),
+    onTouchEnd: () => release(id, 'dedo'),
+    onTouchCancel: () => release(id, 'dedo'),
+    onFocus: (e) => {
+      if (e.relatedTarget && !e.relatedTarget.closest?.('.toast-container')) cameFrom.current = e.relatedTarget;
+      hold(id, 'foco');
+    },
+    onBlur: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) release(id, 'foco'); },
+  });
 
   /* showToast(mensagem, tipo?, { action: { label, onClick } }?). O tipo
      ('success' por omissão) pode ser omitido quando só há opções:
      showToast(msg, { type: 'coach', action }). 'coach' é o tom da Carol. `haptic`
-     ('success', …) faz vibrar: só nos guardados reais. */
+     ('success', …) faz vibrar: só nos guardados reais. `onExpire` corre quando o aviso acaba sem a
+     ação ter sido usada (e nunca se a app fechar antes). Devolve uma função que tira o aviso sem correr
+     o `onExpire` (a conta mudou: o que ele esperava já não vale). */
   const showToast = useCallback((message, typeOrOptions = 'success', maybeOptions) => {
     const options = typeof typeOrOptions === 'object' && typeOrOptions !== null ? typeOrOptions : (maybeOptions || {});
     const type = typeof typeOrOptions === 'string' ? typeOrOptions : (options.type || 'success');
@@ -64,17 +114,30 @@ export const ToastProvider = ({ children }) => {
        sempre ('warn'). */
     if (options.haptic) haptic(options.haptic);
     else if (type === 'error') haptic('warn');
-    const ms = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
-    timers.current.set(id, setTimeout(() => dismiss(id), ms));
-  }, [dismiss]);
+    const left = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
+    timers.current.set(id, { timer: null, left, since: 0, onExpire: options.onExpire || null, holds: new Set() });
+    start(id);
+    return () => dismiss(id, { acted: true });
+  }, [start, dismiss]);
 
   const clearAll = useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current.clear();
-    setToasts([]);
-  }, []);
+    [...timers.current.keys()].forEach((id) => dismiss(id));
+    focusUseful(cameFrom.current);
+  }, [dismiss]);
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // Ao fechar a app não corre nenhum onExpire: o que estava à espera fica por fazer.
+  useEffect(() => { const all = timers.current; return () => { all.forEach((e) => clearTimeout(e.timer)); all.clear(); }; }, []);
+
+  /* Empurrado para fora da pilha, o aviso desmonta-se sem o rato «sair» dele: sem isto o tempo ficava
+     parado para sempre, e a eliminação que esperava por ele nunca acabava. */
+  useEffect(() => {
+    toasts.slice(0, -TOASTS_VISIVEIS).forEach(({ id }) => {
+      const entry = timers.current.get(id);
+      if (!entry?.holds.size) return;
+      entry.holds.clear();
+      start(id);
+    });
+  }, [toasts, start]);
 
   const visiveis = toasts.slice(-TOASTS_VISIVEIS);
   const escondidos = toasts.length - visiveis.length;
@@ -114,7 +177,7 @@ export const ToastProvider = ({ children }) => {
             /* Com ação, o aviso já não pode ser um único botão (botão dentro
                de botão é HTML inválido e o leitor de ecrã perde-se): o texto
                dispensa, a ação executa e dispensa. */
-            <div key={t.id} className={`toast toast-${t.type} toast-has-action`} data-testid="toast">
+            <div key={t.id} className={`toast toast-${t.type} toast-has-action`} data-testid="toast" {...holdProps(t.id)}>
               <button type="button" className="toast-text toast-dismiss" onClick={() => dismiss(t.id)} aria-label={`${t.message}, dispensar`}>
                 {t.message}
               </button>
@@ -122,7 +185,7 @@ export const ToastProvider = ({ children }) => {
                 type="button"
                 className="toast-action"
                 data-testid="toast-action"
-                onClick={() => { dismiss(t.id); t.action.onClick(); }}
+                onClick={() => { dismiss(t.id, { acted: true }); t.action.onClick(); }}
               >
                 {t.action.label}
               </button>
@@ -133,6 +196,7 @@ export const ToastProvider = ({ children }) => {
               type="button"
               className={`toast toast-${t.type}`}
               data-testid="toast"
+              {...holdProps(t.id)}
               onClick={() => dismiss(t.id)}
             >
               <span className="toast-text">{t.message}</span>

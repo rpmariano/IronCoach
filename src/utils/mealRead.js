@@ -53,20 +53,35 @@ export function reviewedItemsPayload(items) {
   }));
 }
 
-/** O que impede gravar os alimentos revistos, ou null: lista vazia, ou gramas fora de 0 < g ≤ 5000. */
+/** O que impede gravar os alimentos revistos, { key?, message } ou null: lista vazia, ou gramas fora de 0 < g ≤ 5000. */
 export function reviewedItemsProblem(items) {
-  if (!items?.length) return 'A refeição tem de ter pelo menos um alimento. Volta a ler as fotos ou escreve-os.';
+  if (!items?.length) return { message: 'A refeição tem de ter pelo menos um alimento. Volta a ler as fotos ou escreve-os.' };
   const bad = items.find((it) => {
     const g = gramsValue(it.quantity_grams);
     return g == null || g > MAX_ITEM_GRAMS;
   });
-  return bad ? `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` : null;
+  return bad ? { key: bad.key, message: `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` } : null;
+}
+
+/** Gramas escritas num alimento: o que está fora do possível, ou null. Em branco é «a Carol estima». */
+export function gramsProblem(grams) {
+  if (grams == null || String(grams).trim() === '') return null;
+  const g = gramsValue(grams);
+  return g == null || g > MAX_ITEM_GRAMS ? `Escreve as gramas entre 1 e ${MAX_ITEM_GRAMS}.` : null;
+}
+
+/** O primeiro alimento escrito com gramas fora do possível: { key, message }, ou null. `saved`: os
+ *  alimentos já gravados, a editar; um valor antigo em que ninguém mexeu não trava. */
+export function writtenItemsProblem(items, saved = []) {
+  const untouched = (it) => saved.some((s) => s.name === it.name && gramsValue(s.grams) === gramsValue(it.grams));
+  const bad = (items || []).find((it) => gramsProblem(it.grams) && !untouched(it));
+  return bad ? { key: bad.key, message: `Revê as gramas de «${bad.name}»: entre 1 e ${MAX_ITEM_GRAMS} g.` } : null;
 }
 
 /** A frase depois de uma leitura que correu bem. */
 export function mealReadNote(itemsCount, questionsCount) {
   const que = itemsCount === 1 ? 'Li 1 alimento' : `Li ${itemsCount} alimentos`;
   return questionsCount
-    ? `${que}. Revê as quantidades e responde ao que souberes antes de gravar.`
-    : `${que}. Revê as quantidades antes de gravar.`;
+    ? `${que}. Revê as quantidades e responde ao que souberes antes de guardar.`
+    : `${que}. Revê as quantidades antes de guardar.`;
 }

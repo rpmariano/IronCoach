@@ -77,6 +77,8 @@ describe('o seletor e o navegador (R1)', () => {
   it('a nota de hoje não manda tocar em Dia (o Ginásio não tem Dia)', () => {
     monta({ sessions: SETEMBRO, kind: 'mes', offset: 0 });
     const nota = screen.getByTestId('today-excluded-note');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(nota).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas.');
     expect(nota).not.toHaveTextContent(/toca em Dia/);
   });
@@ -96,12 +98,12 @@ describe('KPIs (G2): treinos de força com "/semana (semanas fechadas)"', () => 
     expect(within(l).getByTestId('row-value')).toHaveTextContent('6 · 1/semana');
     // As semanas com 2+ treinos vão no texto da linha, não numa contagem empilhada por baixo
     // (como as Corridas).
-    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^4 em 4 semanas fechadas · 2 com 2\+ treinos$/);
+    expect(within(l).getByTestId('row-status')).toHaveTextContent(/^4 em 4 semanas completas · 2 com 2\+ treinos$/);
     expect(within(l).queryByText('2 de 4')).not.toBeInTheDocument();
-    expect(screen.getByText(/As contas por semana usam as semanas seg–dom já fechadas que tocam o período \(31 ago – 27 set\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/As contas por semana usam as semanas completas \(seg–dom\) que tocam o período \(31 ago – 27 set\)\./)).toBeInTheDocument();
     // Sem a coluna da contagem: o cabeçalho só diz o período.
     expect(screen.queryByText('Semanas com 2+ treinos')).not.toBeInTheDocument();
-    expect(screen.getByText('No período (30 dias fechados)')).toBeInTheDocument();
+    expect(screen.getByText('No período (30 dias completos)')).toBeInTheDocument();
     expect(screen.queryByText('Vol. Carga')).not.toBeInTheDocument();
   });
 
@@ -166,10 +168,10 @@ describe('▲/▼ contra o período anterior (R5)', () => {
 describe('G3/G4: volume-carga semanal', () => {
   it('semanas de calendário com zeros e a em curso, número grande = última fechada', () => {
     monta({ sessions: SETEMBRO.map((s) => ({ ...s, workout_session_sets: sets(2, 100, 10) })) });
-    const f = frame('Volume-carga semanal');
+    const f = frame('Peso levantado por semana');
     expect(f).toBeTruthy();
     expect(within(f).getByText('kg · semana de 21 set')).toBeInTheDocument();
-    const { data } = h.barProps.find((p) => p.data.datasets[0].label === 'Volume-carga');
+    const { data } = h.barProps.find((p) => p.data.datasets[0].label === 'Peso levantado');
     expect(data.labels).toEqual(['31 ago', '7 set', '14 set', '21 set', '28 set']);
     expect(data.datasets[0].data).toEqual([0, 4000, 0, 4000, 4000]);
     // Setembro é um período passado: sem semana em curso; a de 28 set (que
@@ -195,7 +197,7 @@ describe('G1: séries por músculo, em séries/semana', () => {
     monta({ sessions: sess, kind: 'semana', offset: -1 });
     const f = frame('Séries por músculo');
     expect(within(f).getByText('séries/semana em Costas')).toBeInTheDocument();
-    expect(within(f).getByText('1 semana fechada')).toBeInTheDocument();
+    expect(within(f).getByText('1 semana completa')).toBeInTheDocument();
     expect(screen.queryByText(/séries.* em Peito/)).not.toBeInTheDocument();
     expect(within(f).getByText(/1 sessão com vários grupos não entra/)).toBeInTheDocument();
   });
@@ -216,7 +218,7 @@ describe('G1: séries por músculo, em séries/semana', () => {
   it('a semana em curso: "aparece quando a semana acabar", sem pedir semanas fechadas a quem vê uma semana', () => {
     monta({ sessions: SETEMBRO, kind: 'semana', offset: 0 });
     expect(screen.getByText(/Séries por músculo: aparece quando a semana acabar/)).toBeInTheDocument();
-    expect(screen.queryByText(/preciso de pelo menos 1 semana fechada/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/preciso de pelo menos 1 semana completa/)).not.toBeInTheDocument();
   });
 
   it('o valor grande não leva ",0" num número redondo', () => {
@@ -269,7 +271,7 @@ describe('D5: progressão por exercício', () => {
     monta({ sessions: [...sess, forca('2026-10-01', { workout_session_sets: sets(3, 80, 8) })], kind: 'mes', offset: 0 });
     expect(screen.queryByTestId('progressao')).not.toBeInTheDocument();
     // G4 (2026-10-05): já não promete "a partir de 4 dias" — diz o que a comparação pede.
-    expect(screen.getByText(/Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias fechados\./)).toBeInTheDocument();
+    expect(screen.getByText(/Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias completos\./)).toBeInTheDocument();
   });
 });
 
@@ -306,13 +308,13 @@ describe('Aulas e modalidades (G6, G7)', () => {
 
   it('G7: com duração só em parte das aulas, avisa "em N de M aulas"', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08', { duration_seconds: 3600 }), aula('2026-09-09')] });
-    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1h');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1 h');
     expect(screen.getByText('em 1 de 2 aulas')).toBeInTheDocument();
   });
 
   it('G7: com duração em todas as aulas, não há aviso', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08', { duration_seconds: 1800 }), aula('2026-09-09', { duration_seconds: 1800 })] });
-    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1h');
+    expect(screen.getByText('Tempo total').previousSibling).toHaveTextContent('1 h');
     expect(screen.queryByText(/em \d+ de \d+ aulas/)).not.toBeInTheDocument();
   });
 
@@ -344,7 +346,7 @@ describe('estados: a começar, cedo, vazio (R6, R7, R8)', () => {
 
   it('o mês em curso com 3 dias fechados: "Só 3 dias fechados em outubro"', () => {
     monta({ sessions: SETEMBRO, kind: 'mes', offset: 0 });
-    expect(screen.getByText('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 3 dias completos em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
     expect(screen.getByText(/setembro: 6 treinos de força/)).toBeInTheDocument();
   });
 
@@ -402,9 +404,9 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     vi.setSystemTime(new Date(2026, 9, 5, 12, 0, 0));
     monta({ sessions: REGULAR, kind: 'mes', offset: 0 });
     const resumo = screen.getByTestId('period-summary');
-    expect(resumo).toHaveTextContent('Só 1 semana fechada em outubro, ainda é cedo para conclusões.');
+    expect(resumo).toHaveTextContent('Só 1 semana completa em outubro, ainda é cedo para conclusões.');
     expect(resumo).toHaveTextContent(/Em setembro: \d+ de \d+ semanas com 2\+ treinos de força\./);
-    expect(resumo).toHaveTextContent('As contas por semana usam as semanas seg–dom já fechadas que tocam o período (28 set – 4 out).');
+    expect(resumo).toHaveTextContent('As contas por semana usam as semanas completas (seg–dom) que tocam o período (28 set – 4 out).');
   });
 
   it('G2: a 12 out o mês já tem 2 semanas fechadas e avalia a frequência (mínimo do mês: 2)', () => {
@@ -412,13 +414,13 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     vi.setSystemTime(new Date(2026, 9, 12, 12, 0, 0));
     monta({ sessions: [...REGULAR, forca('2026-10-06'), forca('2026-10-08')], kind: 'mes', offset: 0 });
     expect(screen.getByTestId('period-summary')).not.toHaveTextContent(/ainda é cedo/);
-    expect(within(linha('Treinos de força')).getByText(/em 2 semanas fechadas/)).toBeInTheDocument();
+    expect(within(linha('Treinos de força')).getByText(/em 2 semanas completas/)).toBeInTheDocument();
   });
 
   it('G7: séries por músculo sem semana fechada: diz quando fecha a 1.ª e leva a setembro', () => {
     monta({ sessions: REGULAR, kind: 'mes', offset: 0 }); // hoje 4 out: a semana de 28 set fecha a 4 out
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Séries por músculo'));
-    expect(nota).toHaveTextContent('Séries por músculo: a 1.ª semana fechada em outubro acaba a 4 out. Em setembro já tem.');
+    expect(nota).toHaveTextContent('Séries por músculo: a 1.ª semana completa em outubro acaba a 4 out. Em setembro já tem.');
     const botao = within(nota).getByRole('button', { name: 'Ver setembro' });
     expect(botao).toHaveClass('v2-btn', 'is-sm'); // 44 px (lote 7)
     act(() => { fireEvent.click(botao); });
@@ -436,7 +438,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const ex = (date, w) => forca(date, { workout_session_sets: sets(2, w, 10, 'Agachamento') });
     monta({ sessions: [ex('2026-07-06', 60), ex('2026-07-20', 60), ex('2026-08-05', 70), ex('2026-08-20', 70), ex('2026-09-02', 80), ex('2026-09-20', 80), ex('2026-10-01', 90)], kind: 'mes', offset: 0 });
     const nota = screen.getAllByTestId('min-data-note').find((n) => n.textContent.includes('Progressão por exercício'));
-    expect(nota).toHaveTextContent('Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias fechados. Em setembro já tem a sua.');
+    expect(nota).toHaveTextContent('Progressão por exercício: compara cada exercício com o período anterior, em outubro ainda só há 3 dias completos. Em setembro já tem a sua.');
     act(() => { fireEvent.click(within(nota).getByRole('button', { name: 'Ver setembro' })); });
     expect(usePeriodStore.getState().tabs.ginasio).toEqual({ kind: 'mes', offset: -1 });
   });
@@ -467,7 +469,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
 
   it('G1: um mês fechado com o 1.º registo nos últimos dias não está "cedo"', () => {
     monta({ sessions: [forca('2026-09-29'), forca('2026-09-30')], kind: 'mes', offset: -1 });
-    expect(screen.queryByText(/Só 2 dias fechados em setembro/)).toBeNull();
+    expect(screen.queryByText(/Só 2 dias completos em setembro/)).toBeNull();
     expect(screen.queryByText(/Progressão por exercício: compara cada exercício/)).toBeNull();
   });
 });

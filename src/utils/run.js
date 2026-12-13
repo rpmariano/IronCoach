@@ -212,7 +212,7 @@ export function describeRaceTimes(details) {
 export function formatTargetTimeLabel(targetTime) {
   const str = (targetTime || '').toString().trim();
   if (!str) return str;
-  return str.includes(':') ? str : `${str}min`;
+  return str.includes(':') ? str : `${str} min`;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,12 +257,18 @@ export function formatPaceKm(secondsPerKm) {
   return `${formatPace(n)} /km`;
 }
 
-/** "3h20", "3h", "45min" — a duração curta das tabelas de nível. */
+/** Os segundos por extenso: «1 h 30 min», «45 min», «1 min 30 s». O formato de uma duração em texto, em
+ *  toda a app (9.ª crítica); o tempo de um cronómetro (uma prova, uma corrida) é h:mm:ss, formatDuration. */
+export function describeDuration(totalSeconds) {
+  if (!(totalSeconds > 0)) return '';
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(' ');
+}
+
+/** O mesmo, ao minuto («3 h 20 min»), ou null sem duração. */
 export function formatHoursMinutes(totalSeconds) {
   if (!totalSeconds || totalSeconds <= 0) return null;
-  const totalMinutes = Math.round(totalSeconds / 60);
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  if (h > 0) return `${h}h${m > 0 ? String(m).padStart(2, '0') : ''}`;
-  return `${m}min`;
+  return describeDuration(Math.round(totalSeconds / 60) * 60) || '0 min';
 }

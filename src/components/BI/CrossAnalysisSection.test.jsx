@@ -129,7 +129,7 @@ describe('CrossAnalysisSection — Impacto do Ginásio na Corrida (O6)', () => {
     const c = chart('Impacto do ginásio na corrida');
     expect(c).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Boa [Gg]estão|Continua assim|Interferência/);
-    expect(screen.getByTestId('cross-rpe-calibrating').textContent).toMatch(/Só tenho 2 semanas fechadas com RPE registado/);
+    expect(screen.getByTestId('cross-rpe-calibrating').textContent).toMatch(/Só tenho 2 semanas completas com RPE registado/);
   });
 
   it('semanas sem RPE são buracos (null) no gráfico, nunca 0 nem 5', () => {
@@ -194,7 +194,7 @@ describe('CrossAnalysisSection — ≥3 semanas fechadas mas sem veredicto (revi
     expect(screen.queryByTestId('cross-rpe-calibrating')).toBeNull();
     expect(document.body.textContent).not.toMatch(/Só tenho|Boa [Gg]estão|Interferência/);
     const nota = screen.getByTestId('cross-rpe-neutral').textContent;
-    expect(nota).toMatch(/Nas últimas 3 semanas fechadas com RPE registado/);
+    expect(nota).toMatch(/Nas últimas 3 semanas completas com RPE registado/);
     expect(nota).toMatch(/esforço médio das corridas foi 6,5/);
     expect(nota).toMatch(/ginásio 1\u00a0000 kg por semana/);
     expect(nota).toMatch(/sem sinal claro de interferência/);

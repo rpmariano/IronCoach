@@ -40,7 +40,7 @@ export const gymMinClosedWeeks = (kind) => GYM_MIN_CLOSED_WEEKS_BY_KIND[kind] ??
 export const GYM_FREQ_OK = 1.7;
 
 const plural = (n, one, many) => (Number(n) === 1 ? one : many);
-const semanasFechadas = (n) => `${n} ${plural(n, 'semana fechada', 'semanas fechadas')}`;
+const semanasFechadas = (n) => `${n} ${plural(n, 'semana completa', 'semanas completas')}`;
 
 /** Estado de uma frequência por semana, para a cor da linha do resumo. */
 export function gymFrequencyStatus(perWeek) {
@@ -142,7 +142,7 @@ export function gymVerdict({
     return {
       // "Só 0 semanas fechadas" lê-se mal: sem nenhuma, diz-se que ainda não há.
       text: (weeks === 0
-        ? `Ainda não há semanas fechadas ${scope}, ainda é cedo para conclusões.`
+        ? `Ainda não há semanas completas ${scope}, ainda é cedo para conclusões.`
         : `Só ${semanasFechadas(weeks)} ${scope}, ainda é cedo para conclusões.`)
         // M2: onde estão os dados (o botão "Ver setembro ›" está no ecrã).
         + (earlyHint ? ` ${earlyHint}` : ''),
@@ -163,7 +163,7 @@ export function gymVerdict({
       ? (n === 0 ? ' segura o volume de corrida' : ` não ${n === 1 ? 'segura' : 'seguram'} o volume de corrida`)
       : '';
     return {
-      text: `Vais ao ginásio a menos para isto contar. ${quantas} de força em ${spellFem(weeks)} semanas fechadas${sustenta}; o alvo são duas por semana.`,
+      text: `Vais ao ginásio a menos para isto contar. ${quantas} de força em ${spellFem(weeks)} semanas completas${sustenta}; o alvo são duas por semana.`,
       tone: 'warn',
     };
   }
@@ -183,7 +183,7 @@ export function gymVerdict({
     const c = countFem(perWeek);
     const vezes = c === 'uma' ? 'uma vez' : `${c} vezes`;
     return {
-      text: `Vais ${vezes} por semana em média, em ${spellFem(weeks)} semanas fechadas${runs ? ', pouco para aguentares o volume de corrida' : ''}. O alvo são duas.`,
+      text: `Vais ${vezes} por semana em média, em ${spellFem(weeks)} semanas completas${runs ? ', pouco para aguentares o volume de corrida' : ''}. O alvo são duas.`,
       tone: 'warn',
     };
   }
@@ -198,7 +198,7 @@ export function gymVerdict({
 
   // 5. Duas por semana, carga estável.
   return {
-    text: `Vais ao ginásio o suficiente: ${fmtNumber(perWeek, Number.isInteger(perWeek) ? 0 : 1)} sessões de força por semana em ${spellFem(weeks)} semanas fechadas.`,
+    text: `Vais ao ginásio o suficiente: ${fmtNumber(perWeek, Number.isInteger(perWeek) ? 0 : 1)} sessões de força por semana em ${spellFem(weeks)} semanas completas.`,
     tone: 'ok',
   };
 }

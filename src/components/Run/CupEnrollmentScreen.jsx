@@ -157,7 +157,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
       if (precisaGenero) patch.gender = draft.gender;
       if (precisaNascimento) patch.birth_date = draft.birthDate;
       const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id);
-      if (error) { setErro('Não foi possível gravar o género/nascimento. Tenta outra vez.'); return; }
+      if (error) { setErro('Não foi possível guardar o género/nascimento. Tenta outra vez.'); return; }
       setProfile({ ...profile, ...patch });
     }
     setStepIndex((i) => i + 1);
@@ -337,7 +337,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
             <h2 className="v2-cup-label">Género e nascimento</h2>
             <p className="v2-cup-p" style={{ margin: '0 2px' }}>
               Sem isto não é possível inscrever-te: é o que dá o teu escalão em cada jornada. Nunca se assume o
-              género (fica gravado no Perfil, não só aqui).
+              género (fica guardado no Perfil, não só aqui).
             </p>
             {precisaGenero && (
               <div className="v2-cup-sec is-list v2-cup-choices">

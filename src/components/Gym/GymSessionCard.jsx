@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { supabase } from '../../lib/supabase';
-import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { sessionVolumeKg } from '../../utils/biEngine';
 import { formatDuration } from '../../utils/run';
@@ -12,9 +12,7 @@ import GymSessionCardV2 from './GymSessionCardV2';
    Editar aqui à mão deixava a "Análise do Coach" a descrever um treino que
    já não existe. Mesmo padrão da Nutrição (ver MealCard.jsx e PRD 3.2). */
 export default function GymSessionCard({ session, onEdit, defaultExpanded = false, hideActions = false }) {
-  const { profile, loadInitialData } = useAppStore();
   const { showToast } = useToast();
-  const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [photos, setPhotos] = useState([]);
@@ -55,20 +53,9 @@ export default function GymSessionCard({ session, onEdit, defaultExpanded = fals
     }
   };
 
-  const handleDeleteSession = async () => {
+  const handleDeleteSession = () => {
     setShowDeleteConfirm(false);
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase.from('workout_sessions').delete().eq('id', session.id).eq('user_id', (useAppStore.getState().session?.user?.id || profile?.id));
-      if (error) throw error;
-      if (profile?.id) await loadInitialData(profile.id);
-      showToast('Treino eliminado');
-    } catch (e) {
-      console.error(e);
-      showToast('Erro ao eliminar treino.', 'error');
-    } finally {
-      setIsDeleting(false);
-    }
+    deleteRecordWithUndo('gym', session, showToast);
   };
 
   // As métricas com dados, numa linha («45:00 · 320 kcal · …»).
@@ -98,7 +85,6 @@ export default function GymSessionCard({ session, onEdit, defaultExpanded = fals
       photos={photos}
       photosLoading={photosLoading}
       loadPhotos={loadPhotos}
-      isDeleting={isDeleting}
       showDeleteConfirm={showDeleteConfirm}
       setShowDeleteConfirm={setShowDeleteConfirm}
       handleDeleteSession={handleDeleteSession}

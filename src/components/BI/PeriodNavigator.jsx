@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { completeDaysText } from './period/periodText';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-bi.css';
 
@@ -39,12 +40,12 @@ export default function PeriodNavigator({
   // vive no resumo (um só sítio a dizê-la) e a linha não parte em duas a 390 px.
   // Revisão 2026-10-04: antes juntava sempre a cobertura inteira.
   const rangeStatus = [label?.range, label?.status].filter(Boolean).join(' · ');
-  const coverage = label?.coverage;
+  const coverage = completeDaysText(label?.coverage);
   let subtitle;
   if (kind === 'dia') subtitle = rangeStatus;
   else if (kind === 'semana') {
     const parts = coverage ? coverage.split(' · ') : [];
-    const isProgress = (s) => /dias? fechados?$/.test(s);
+    const isProgress = (s) => /dias? completos?$/.test(s);
     const kept = parts.filter((s) => s !== label?.status && !isProgress(s));
     const since = kept.filter((s) => /^desde /.test(s));
     const rest = kept.filter((s) => !/^desde /.test(s));

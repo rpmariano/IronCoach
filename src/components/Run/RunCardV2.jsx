@@ -17,7 +17,7 @@ import '../../styles/v2-card-run.css';
 export default function RunCardV2({
   run, onEdit, hideActions, defaultExpanded,
   expanded, toggleExpand, photos, photosLoading,
-  isDeleting, isReanalyzing, handleReanalyze, handleDelete,
+  isReanalyzing, handleReanalyze, handleDelete,
   showDeleteConfirm, setShowDeleteConfirm, raceThatReverts, raceEvents,
   kindLabel, dateLine, durStr, paceVal, coachCommentary,
   details, hrZones, splits, chips, effortColors,
@@ -93,8 +93,8 @@ export default function RunCardV2({
           </button>
         )}
         {!hideActions && (
-          <button type="button" className="v2-act is-danger" onClick={() => setShowDeleteConfirm(true)} disabled={isDeleting}>
-            {isDeleting ? 'A eliminar…' : 'Eliminar'}
+          <button type="button" className="v2-act is-danger" onClick={() => setShowDeleteConfirm(true)}>
+            Eliminar
           </button>
         )}
       </div>
@@ -214,10 +214,9 @@ export default function RunCardV2({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        isDeleting={isDeleting}
         message={raceThatReverts
-          ? `Tem a certeza que deseja eliminar esta corrida? É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Esta ação não pode ser desfeita.`
-          : 'Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.'}
+          ? `Tens a certeza de que queres eliminar esta corrida? É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Podes anular logo a seguir.`
+          : 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.'}
       />
     </article>
   );

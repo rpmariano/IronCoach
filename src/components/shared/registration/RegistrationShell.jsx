@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
+import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
+import { FieldErrorContext } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
@@ -45,6 +47,9 @@ export default function RegistrationShell({
   // Opcionais, só quem os pede (a Corrida no v2, 3.ª crítica): o cabeçalho fixo com o scroll, e o
   // que falta para gravar — com ele, o aviso de saída não oferece «Gravar e sair».
   stickyHeader = false, leaveMissing = null,
+  /* `field`: o id do campo que o causou, que se marca sozinho (FieldErrorContext); `fieldErrorId`: a
+     frase dele, se não for a da barra. `onClear`: corrigido o campo (ou, sem campo, ao mexer no
+     formulário), a frase sai da barra. Uma gravação que falhou (onRetry) fica até se voltar a tentar. */
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
   error = null,
@@ -59,10 +64,28 @@ export default function RegistrationShell({
     if (error?.message && exit.showUnsaved) exit.cancelLeave();
     if (error?.message || !exit.showUnsaved) setLeaveTry(false);
   }, [leaveTry, isSaving, error?.message, exit]);
+  const errorField = error?.field || null;
+  const errorId = error?.fieldErrorId || REG_ERROR_ID;
+  const fieldError = useMemo(() => (errorField ? { field: errorField, errorId } : null), [errorField, errorId]);
+  const clearOnChange = (e) => {
+    if (!error?.message || !error.onClear || error.onRetry) return;
+    if (!errorField || e.target.id === errorField) error.onClear();
+  };
+  // O botão que gravava desativa-se enquanto espera e perde o foco: se a gravação falha, o foco vai
+  // para a frase dela em vez de recomeçar no topo da página.
+  const barRef = useRef(null);
+  useFocusTitleOnOpen();
+  useEffect(() => {
+    if (!error?.message || isSaving || errorField) return;
+    const at = document.activeElement;
+    if (at && at !== document.body) return;
+    barRef.current?.focus({ preventScroll: true });
+  }, [error?.message, isSaving, errorField]);
   return (
-    // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
-    // `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css).
-    <div className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
+    <FieldErrorContext.Provider value={fieldError}>
+    {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
+        `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
+    <div onChangeCapture={clearOnChange} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -111,7 +134,7 @@ export default function RegistrationShell({
 
       <ActionBar className={actionBarClassName || undefined}>
         {error?.message ? (
-          <div className="w-full flex flex-col gap-2.5">
+          <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
             <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} onRetry={error.onRetry || null} retrying={!!error.retrying} />
             {primaryAction}
           </div>
@@ -120,5 +143,6 @@ export default function RegistrationShell({
 
       {overlays}
     </div>
+    </FieldErrorContext.Provider>
   );
 }

@@ -223,7 +223,7 @@ export default function RaceHubV2({
       type="button"
       className="v2-info"
       data-testid="race-pacing-ambitious-toggle"
-      aria-label="Porque decide ao km"
+      aria-label={plan?.decisionKm ? `Porque é que a prova se decide ao km ${kmN(plan.decisionKm)}` : 'Porque é que o objetivo é ambicioso'}
       aria-expanded={showWhy}
       aria-controls="race-pacing-ambitious"
       onClick={() => setShowWhy((v) => !v)}
@@ -275,7 +275,9 @@ export default function RaceHubV2({
 
         {leitura && moment !== 'longe' && !partiu && <Say text={leitura} testId="race-hub-plan-reading" />}
 
-        {moment === 'dia' && canRegister && !partiu && (
+        {/* Com hora marcada, só depois da partida (9.ª crítica, P2: às 7h não há nada para registar); sem
+            hora, não se sabe quando parte, e fica. */}
+        {moment === 'dia' && canRegister && !partiu && !(race?.start_time && racePhase === 'antes') && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>
         )}
 

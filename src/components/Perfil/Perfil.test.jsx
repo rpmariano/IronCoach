@@ -176,7 +176,7 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
 
     expect(permitido).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('perfil');
-    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por gravar');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
   });
 
   it('deixa navegar sem alterações pendentes', () => {
@@ -195,7 +195,7 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     sujarCalorias('2222');
     act(() => { useAppStore.getState().setActiveTab('ginasio'); });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(useAppStore.getState().activeTab).toBe('ginasio');
     // Afirmar sobre o que está no ecrã, não sobre o store: o descartar nunca
@@ -233,7 +233,7 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     // rascunho sujo já dispara o aviso, que é o comportamento a garantir.
     fireEvent.click(screen.getByRole('tab', { name: /Pessoal/ }));
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por gravar');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
   });
 
   // Regressão do bug-005: "Gravar e sair" ao trocar de separador deixava o
@@ -248,9 +248,9 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     sujarCalorias('2222');
 
     fireEvent.click(screen.getByRole('tab', { name: /Pessoal/ }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por gravar');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gravar e sair' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
 
     // Com a suite toda a correr, gravar passava o 1 s por omissão do waitFor
     // (timeout aleatório, 2026-10-17); sozinho passava sempre.
@@ -412,6 +412,23 @@ describe('Perfil — Altura (height_cm) sem pontuação', () => {
     // Como falha, o botão continua ativo (isDirty=true) e não há chamadas ao Supabase
     await waitFor(() => expect(saveBtn).not.toBeDisabled());
     expect(mocks.updates.length).toBe(0);
+  });
+
+  it('uma altura impossível fica com o erro no campo; um valor antigo em que ninguém mexeu não trava', async () => {
+    useAppStore.setState({ profile: { ...PROFILE, height_cm: 1800 } });
+    render(<Perfil />);
+    const altura = document.getElementById('perfil-altura');
+    fireEvent.change(altura, { target: { value: '1750' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    await waitFor(() => expect(altura).toHaveFocus());
+    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
+    expect(altura).toHaveAttribute('aria-invalid', 'true');
+    expect(mocks.updates.length).toBe(0);
+    fireEvent.change(altura, { target: { value: '1800' } });
+    expect(altura).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(document.getElementById('perfil-nome'), { target: { value: 'Rui' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    await waitFor(() => expect(mocks.updates.length).toBe(1));
   });
 
   it('um valor inteiro (175) passa na validação e é gravado', async () => {

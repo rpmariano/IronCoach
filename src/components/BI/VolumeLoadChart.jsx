@@ -125,7 +125,7 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
       labels: weeklyData.map(d => d.weekLabel),
       datasets: [
         {
-          label: 'Volume-carga',
+          label: 'Peso levantado',
           data: values,
           backgroundColor: weeklyData.map((d) => (open(d)
             ? gym(0.12)
@@ -183,33 +183,33 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
       }
     : undefined;
 
-  const legend = [{ label: 'Volume-carga semanal', color: 'var(--gym)' }];
+  const legend = [{ label: 'Peso levantado por semana', color: 'var(--gym)' }];
   if (hasInProgress) legend.push({ label: 'Semana em curso (fora da média)', color: 'color-mix(in srgb, var(--gym) 45%, transparent)' });
   if (hasCut) legend.push({ label: 'Semana cortada pelo fim do período (fora da média)', color: 'color-mix(in srgb, var(--gym) 45%, transparent)' });
-  if (avg4w !== null) legend.push({ label: `Média 4 semanas fechadas · ${fmtNumber(avg4w, 0)} kg`, color: chartInk(0.45), shape: 'dash' });
+  if (avg4w !== null) legend.push({ label: `Média 4 semanas completas · ${fmtNumber(avg4w, 0)} kg`, color: chartInk(0.45), shape: 'dash' });
 
   const notes = [];
   if (hasZeroWeek) notes.push('As semanas sem treino contam 0 kg.');
-  if (hasInProgress) notes.push('A semana em curso (só os dias fechados) fica fora da média e da comparação.');
+  if (hasInProgress) notes.push('A semana em curso (só os dias completos) fica fora da média e da comparação.');
 
   if (hasCut) notes.push('A última semana continua depois do fim do período: só conta até lá e fica fora da média e da comparação.');
 
   return (
     <ChartFrame
       className={className}
-      label="Volume-carga semanal"
-      info={<MetricInfo text="O Volume-Carga é o total de séries × repetições × carga de todos os exercícios da semana (seg–dom). Serve para ver se treinas mais ou menos de uma semana para a outra, não para comparar exercícios: agachamento e curl contam ambos em kg. Para a evolução de cada exercício, vê a Progressão por exercício." />}
+      label="Peso levantado por semana"
+      info={<MetricInfo text="O peso levantado é o total de séries × repetições × carga de todos os exercícios da semana (seg–dom). Serve para ver se treinas mais ou menos de uma semana para a outra, não para comparar exercícios: agachamento e curl contam ambos em kg. Para a evolução de cada exercício, vê a Progressão por exercício." />}
       hint={hint}
       ready={ready}
       value={last ? fmtNumber(last.volumeLoad, 0) : '—'}
-      unit={last ? `kg · semana de ${last.weekLabel}` : 'ainda sem semana fechada'}
+      unit={last ? `kg · semana de ${last.weekLabel}` : 'ainda sem semana completa'}
       valueColor="var(--text-1)"
       delta={delta}
       axis={maxVal > 0 ? { min: '0 kg', max: `${fmtNumber(maxVal, 0)} kg` } : undefined}
       explain={values.length ? {
-        title: 'Volume-carga semanal',
+        title: 'Peso levantado por semana',
         period: hint || `semanas de ${weeklyData[0].weekLabel} a ${weeklyData[weeklyData.length - 1].weekLabel}`,
-        series: [{ label: 'Volume-carga', unit: 'kg', values, decimals: 0 }],
+        series: [{ label: 'Peso levantado', unit: 'kg', values, decimals: 0 }],
       } : undefined}
       legend={legend}
       height={208}

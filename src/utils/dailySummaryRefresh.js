@@ -11,10 +11,15 @@
    registo e a reanálise com mais prints) juntam-se num só pedido — cada um é
    uma chamada paga ao modelo.
 
+   Eliminar com «Anular» (9.ª crítica): enquanto o registo está só escondido, o servidor ainda o
+   conta, e um resumo pedido nessa altura guardava-o. Conta como presente até a eliminação acabar;
+   aí sim, sai. «Anular» não muda nada, e não pede nada.
+
    A primeira lista que chega para cada sessão é o ponto de partida, não uma
    novidade: sem isto, cada arranque da app regenerava o resumo. */
 
 import { todayISO, addDaysISO } from '../lib/utils';
+import { hiddenRecords } from './hiddenRecords';
 
 const WINDOW_DAYS = 7;
 
@@ -32,6 +37,9 @@ function trainingKeys({ runs, gymSessions }) {
   }
   return keys;
 }
+
+const hiddenOf = (key) => hiddenRecords.get(key.split(':', 2).join(':'));
+const waiting = (kind) => [...hiddenRecords.values()].filter((e) => e.kind === kind && !e.gone).map((e) => e.record);
 
 /** Houve mudança num treino dos últimos 7 dias entre `before` e `after`? */
 export function recentTrainingChanged(before, after, today = todayISO()) {
@@ -60,11 +68,15 @@ export function startDailySummaryRefresh(store, { delayMs = 3000, today = todayI
     // conta anterior) não é ponto de partida nem novidade.
     if (state.trainingLoadedFor !== uid) return;
     if (known !== null && prev && state.runs === prev.runs && state.gymSessions === prev.gymSessions) return;
-    const keys = trainingKeys(state);
+    const keys = trainingKeys({
+      runs: [...(state.runs || []), ...waiting('run')],
+      gymSessions: [...(state.gymSessions || []), ...waiting('gym')],
+    });
     // Uma recarga falhada (a rede a acordar no regresso à app) põe as listas
     // vazias: não são treinos apagados, e a recarga seguinte traz tudo de
     // volta — cada passagem pedia um resumo novo ao modelo, em vão.
-    if (keys.size === 0 && known?.size) return;
+    // Só o que o atleta eliminou (hiddenRecords) é que saiu mesmo.
+    if (!state.runs?.length && !state.gymSessions?.length && known && [...known.keys()].some((k) => !hiddenOf(k))) return;
     if (known === null) {
       known = keys;
       return;

@@ -328,7 +328,7 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
     expect(within(resumo).getByText('outubro 2026')).toBeInTheDocument();
     // O 1.º registo é 2 out (dentro do mês): o navegador diz os dias fechados DESDE
     // ele — os que a vista conta —, não os "3 de 31" do calendário.
-    expect(within(resumo).getByText('desde 2 out · em curso · 2 dias fechados')).toBeInTheDocument();
+    expect(within(resumo).getByText('desde 2 out · em curso · 2 dias completos')).toBeInTheDocument();
   });
 
   it('uma só definição de dias fechados: o Ano em curso diz "desde 13 jul · … 83 dias fechados" uma vez, não 276 de 365 e depois 83', () => {
@@ -338,22 +338,22 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
       kind: 'ano',
     });
     const resumo = screen.getByTestId('period-summary');
-    expect(within(resumo).getByText('desde 13 jul · em curso · 83 dias fechados')).toBeInTheDocument();
+    expect(within(resumo).getByText('desde 13 jul · em curso · 83 dias completos')).toBeInTheDocument();
     expect(resumo.textContent).not.toMatch(/276/);
     expect(resumo.textContent).not.toMatch(/de 365/);
     // O cabeçalho do bloco de KPIs deixou de repetir a contagem.
     expect(within(resumo).getByTestId('summary-columns')).toHaveTextContent('No período');
     expect(within(resumo).getByTestId('summary-columns')).not.toHaveTextContent('fechados');
-    expect(resumo.textContent.match(/dias fechados/g)).toHaveLength(1);
+    expect(resumo.textContent.match(/dias completos/g)).toHaveLength(1);
     // Nem o gráfico a repete: "km no período".
     expect(frame('Distância por semana')).toHaveTextContent('km no período');
-    expect(frame('Distância por semana')).not.toHaveTextContent('dias fechados');
+    expect(frame('Distância por semana')).not.toHaveTextContent('dias completos');
   });
 
   it('Trimestre em curso com histórico anterior ao trimestre: o rótulo do calendário fica ("N de M dias fechados")', () => {
     monta({ runs: [corrida({ id: 'a', date: '2026-07-01' }), corrida({ id: 'b', date: '2026-09-12' })], kind: 'trimestre' });
     // out – dez: 3 de 92 dias fechados e o 1.º registo é de antes → nada a corrigir.
-    expect(within(screen.getByTestId('period-summary')).getByText('em curso · 3 de 92 dias fechados')).toBeInTheDocument();
+    expect(within(screen.getByTestId('period-summary')).getByText('em curso · 3 de 92 dias completos')).toBeInTheDocument();
   });
 
   it('hoje não entra: a corrida de hoje (4 out) fica de fora dos números e a nota diz "aparece amanhã"', () => {
@@ -364,6 +364,8 @@ describe('R1 (fase 5) — períodos de calendário, só dias fechados', () => {
     expect(within(linha('Corridas')).getByTestId('row-value')).toHaveTextContent('1');
     expect(within(linha('Distância')).getByTestId('row-value')).toHaveTextContent('6,0 km');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas do período (a carga e os recordes já o incluem); aparece amanhã.');
+    // No topo, antes das contas (9.ª crítica).
+    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('today-excluded-note')).not.toHaveTextContent('toca em Dia');
   });
 
@@ -532,7 +534,7 @@ describe('R6/R7/R8 — a começar, cedo e vazio', () => {
     });
     expect(screen.getByTestId('early-a-comecar')).toHaveTextContent('A semana começou hoje');
     expect(within(linha('Distância')).getByTestId('row-value')).toHaveTextContent('—');
-    expect(linha('Distância')).toHaveTextContent('ainda sem dias fechados');
+    expect(linha('Distância')).toHaveTextContent('ainda sem dias completos');
     expect(screen.getByTestId('early-a-comecar')).toHaveTextContent('Semana passada (28 set – 4 out): 2 corridas · 18,0 km');
     expect(screen.getByRole('button', { name: 'Ver semana passada' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ver hoje' })).toBeNull();
@@ -543,7 +545,7 @@ describe('R6/R7/R8 — a começar, cedo e vazio', () => {
 
   it('mês com 3 dias fechados: "Só 3 dias fechados em outubro. Ainda é cedo para conclusões."', () => {
     monta({ runs: [corrida({ id: 'x', date: '2026-09-01' }), corrida({ date: '2026-10-02' })], kind: 'mes' });
-    expect(screen.getByText('Só 3 dias fechados em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 3 dias completos em outubro. Ainda é cedo para conclusões.')).toBeInTheDocument();
     expect(screen.queryByTestId('run-deltas')).toBeNull();
     // o anterior em linha simples, não ▲/▼
     expect(screen.getByTestId('period-summary')).toHaveTextContent('setembro: 1 corrida · 10,0 km');
@@ -699,7 +701,7 @@ describe('revisão da Corrida (2026-10-04) — janelas, rótulos e contradiçõe
     h.today = '2026-10-07';
     vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
     monta({ runs: [corrida({ id: 'a', date: '2026-10-06' })], kind: 'semana' });
-    expect(screen.getByText('Só 1 dia fechado nesta semana (desde o 1.º registo). Ainda é cedo para conclusões.')).toBeInTheDocument();
+    expect(screen.getByText('Só 1 dia completo nesta semana (desde o 1.º registo). Ainda é cedo para conclusões.')).toBeInTheDocument();
   });
 
   it('período fechado com poucos dias não diz "cedo para conclusões"', () => {
@@ -793,7 +795,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     const l = linha('Média por semana');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('8,0 km');
     expect(within(l).getByText('em 2 semanas')).toBeInTheDocument();
-    expect(screen.getByText(/A média por semana usa as semanas seg–dom já fechadas que tocam o período \(28 set – 11 out\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/A média por semana usa as semanas completas \(seg–dom\) que tocam o período \(28 set – 11 out\)\./)).toBeInTheDocument();
   });
 
   it('R4: antes de a 1.ª semana fechar diz quando fecha', () => {

@@ -256,6 +256,26 @@ export function interventionTopicLine({
   return 'Há um registo teu que quero ver contigo.';
 }
 
+/* O motivo é texto livre da Carol (corrida, ginásio, refeição) ou do check-in, e a origem gravada em
+   coach_interventions não diz que é uma dor: lê-se o texto, sem acentos. Na dúvida, sobe: «sem dores»
+   também conta, porque esconder uma dor no dia da prova é o erro que custa. */
+const FALA_DE_DOR = new RegExp(`\\b(?:${[
+  'dor(?:es)?', 'dorid[oa]s?', 'dolorid[oa]s?', 'doloros[oa]s?', 'doi', 'doem', 'doer(?:am)?', 'doeu', 'doia(?:m)?', 'doendo',
+  'lesao', 'lesoes', 'lesion\\w*', 'mago(?:ei|ou|ad[oa]s?|ar(?:-se)?)', 'desconforto', 'inchaco', 'inchad[oa]s?', 'pontadas?', 'fisgadas?',
+  'entorses?', 'contraturas?', 'r[ou]turas?', 'fraturas?', 'tendinites?', 'tendinopatias?', 'fasceites?', 'canelites?',
+  'tonturas?', 'desmai\\w*', 'queix\\w*',
+].join('|')})\\b`, 'i');
+const falaDeDor = (texto) => FALA_DE_DOR.test(String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+
+/** A intervenção por resolver é de dor ou de carga grave? No dia da prova só essas ficam por cima do
+ *  herói (9.ª crítica, P2); as outras (objetivos, plano, propostas) descem. */
+export function isSafetyIntervention(profile) {
+  if (!INTERVENCAO_PENDENTE.includes(profile?.coach_intervention_status)) return false;
+  const reason = profile?.coach_intervention_reason || '';
+  if (!reason.trim()) return true; // aberta sem dizer porquê: na dúvida, sobe
+  return falaDeDor(reason) || !!runLoadInterventionKind(reason) || isLoadProfileRevertIntervention(reason);
+}
+
 /**
  * Uma frase por assunto por resolver, pela ordem em que interessam.
  *

@@ -149,6 +149,21 @@ describe('Onboarding — os passos guiados', () => {
     expect(passo()).toBe('fecho');
   });
 
+  it('um h1 por ecrã, com o foco nele ao mudar de passo; «Quem és» em branco avisa no passo seguinte', () => {
+    renderOnboarding();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    clicar('Vamos a isso');
+    expect(screen.getByRole('heading', { level: 1, name: 'Diz-me quem és.' })).toHaveFocus();
+    clicar('Continuar');
+    expect(passo()).toBe('objetivo');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(screen.getByTestId('arr-aviso-vazio')).toHaveTextContent('ficaram por preencher a idade, a altura e o peso');
+    clicar('Voltar');
+    fireEvent.change(document.getElementById('arr-height_cm'), { target: { value: '178' } });
+    clicar('Continuar');
+    expect(screen.queryByTestId('arr-aviso-vazio')).toBeNull();
+  });
+
   it('"Voltar" recua um passo de cada vez', () => {
     renderOnboarding();
     clicar('Vamos a isso');
@@ -208,6 +223,27 @@ describe('Onboarding — os passos guiados', () => {
 });
 
 describe('Onboarding — o que fica gravado', () => {
+  it('uma altura ou um peso impossíveis não passam do passo 2, com o erro no campo (9.ª crítica)', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    const altura = screen.getByLabelText(/Altura/);
+    const peso = screen.getByLabelText(/Peso atual/);
+    fireEvent.change(altura, { target: { value: '1780' } });
+    fireEvent.change(peso, { target: { value: '724' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    clicar('Continuar');
+    expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'quem-es');
+    expect(altura).toHaveFocus();
+    expect(altura).toHaveAttribute('aria-invalid', 'true');
+    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
+    expect(peso).toHaveAccessibleDescription('Escreve um valor entre 20 e 350 kg.');
+    fireEvent.change(altura, { target: { value: '178' } });
+    expect(altura).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(peso, { target: { value: '72.4' } });
+    clicar('Continuar');
+    expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'objetivo');
+  });
+
   it('as respostas do passo 2 vão para profiles e o fecho grava onboarding_done', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
@@ -621,10 +657,11 @@ describe('Onboarding — a Carol responde', () => {
     clicar('Continuar'); // como-corres
     clicar('Continuar'); // como-comes
     clicar('Continuar'); // memorias
+    expect(screen.getByRole('button', { name: 'Adicionar à memória' })).toHaveAccessibleDescription('Escreve primeiro a memória.');
     clicar('Continuar'); // alertas
     clicar('Continuar'); // prova
     clicar('Ainda não tenho prova marcada'); // fecho
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Está feito, Rui.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Está feito, Rui.');
   });
 
   it('a nota do passo passa a ser a resposta dela à escolha', () => {

@@ -269,7 +269,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
             )}
             {editing && (
               <p className="v2-dsp-note">
-                Um valor que mudes passa a ser o que a Carol usa. As refeições já gravadas não mudam.
+                Um valor que mudes passa a ser o que a Carol usa. As refeições já guardadas não mudam.
               </p>
             )}
           </>

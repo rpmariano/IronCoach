@@ -32,7 +32,14 @@ describe('withoutDayLine', () => {
 });
 
 const DIA = '2026-12-09';
-const renderHome = () => render(<ToastProvider><Home /></ToastProvider>);
+// O limite do teste tem de caber a espera do renderHome (por omissão são 5 s).
+vi.setConfig({ testTimeout: 20000 });
+/* O Início carrega peças à parte: com a máquina carregada passa de 1 s (o tempo por omissão do findBy).
+   Espera-se por ele como no HomeV2.plano.test. */
+const renderHome = async () => {
+  render(<ToastProvider><Home /></ToastProvider>);
+  await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+};
 beforeAll(async () => { await import('./HomeV2'); }, 30000);
 
 describe('Início sem treino no plano', () => {
@@ -60,18 +67,20 @@ describe('Início sem treino no plano', () => {
   });
 
   it('o «Hoje» diz «Sem treino no plano» e a Carol não o repete', async () => {
-    renderHome();
+    await renderHome();
     expect(await screen.findByTestId('home-v2-today')).toHaveTextContent('Sem treino no plano');
     const carol = screen.queryByTestId('home-v2-carol');
     expect(carol?.textContent || '').not.toMatch(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
   });
 
-  // Revisão de e5b4cea9: com outro dia escolhido o «Hoje» não aparece, e a Carol volta a dizer o dia.
-  it('com outro dia escolhido na faixa, a Carol diz o que é hoje', async () => {
-    renderHome();
+  // 9.ª crítica: a fala da Carol está por cima da faixa e não muda com o dia escolhido. Aparecer só com
+  // outro dia (e5b4cea9) empurrava a faixa debaixo do dedo.
+  it('com outro dia escolhido na faixa, a fala da Carol fica como estava', async () => {
+    await renderHome();
     await screen.findByTestId('home-v2-today');
+    const antes = screen.queryByTestId('home-v2-carol')?.textContent;
     fireEvent.click(screen.getAllByTestId('home-v2-week-day').find((b) => b.getAttribute('aria-label').startsWith('sexta')));
     await waitFor(() => expect(screen.queryByTestId('home-v2-today')).toBeNull());
-    expect(screen.getByTestId('home-v2-carol')).toHaveTextContent(/não há treino no plano|não pede treino hoje|não tens treino no plano/);
+    expect(screen.queryByTestId('home-v2-carol')?.textContent).toBe(antes);
   });
 });

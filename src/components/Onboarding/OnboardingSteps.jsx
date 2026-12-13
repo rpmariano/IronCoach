@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import {
   Eye, PenLine, Clock, Trophy, TrendingUp, Heart, RotateCcw,
@@ -35,7 +35,7 @@ export function CarolHead({ title, children, mood = 'neutral' }) {
         <CoachAvatar size={30} mood={mood} />
         <span>Carol</span>
       </div>
-      <h2 className="v2-arr-h">{title}</h2>
+      <h1 className="v2-arr-h">{title}</h1>
       <p className="v2-arr-why">{children}</p>
     </>
   );
@@ -65,17 +65,22 @@ function FieldLabel({ children }) {
 /* Campo real: <input>/<select>/<textarea>, nunca uma <div> a fazer de campo (auditoria UX/UI,
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
-export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, ...rest }) {
+export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error = null, ...rest }) {
+  const errorId = useId();
   const El = as;
   const multiline = as === 'textarea';
   return (
-    <label className={`v2-arr-field${narrow ? ' is-narrow' : ''} ${className}`.trim()} style={style}>
+    // O erro fica fora do <label>: lá dentro entrava no nome do campo.
+    <div className={`v2-arr-field${narrow ? ' is-narrow' : ''} ${className}`.trim()} style={style}>
+    <label style={{ display: 'block' }}>
       {label && <FieldLabel>{label}</FieldLabel>}
       <span className="v2-arr-field-wrap" style={{ display: 'block' }}>
         <El
           {...rest}
           rows={multiline ? 3 : undefined}
           className={`v2-arr-ctl${suffix ? ' has-suffix' : ''}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
         {suffix && (
           <span aria-hidden="true" className="v2-arr-suffix">
@@ -84,6 +89,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
         )}
       </span>
     </label>
+    {error && <p id={errorId} role="alert" className="v2-arr-err">{error}</p>}
+    </div>
   );
 }
 
@@ -175,9 +182,9 @@ export function StepCarol() {
       <div className="v2-arr-face">
         <CoachAvatar size={76} />
       </div>
-      <h2 className="v2-arr-h is-center" style={{ marginTop: 22 }}>
+      <h1 className="v2-arr-h is-center" style={{ marginTop: 22 }}>
         Olá. Sou a Carol,<br />a tua treinadora.
-      </h2>
+      </h1>
       <p className="v2-arr-why is-center">
         Acompanho-te do primeiro treino até à linha de meta. Escrevo o plano, ajusto-o quando a semana corre mal, e digo-te o que comer para o aguentar.
       </p>
@@ -203,7 +210,7 @@ export function StepCarol() {
 
 /* ── 2 · Quem és ─────────────────────────────────────────────────────────── */
 
-export function StepQuemEs({ draft, set }) {
+export function StepQuemEs({ draft, set, errors = {} }) {
   return (
     <>
       <CarolHead title="Diz-me quem és.">
@@ -231,6 +238,8 @@ export function StepQuemEs({ draft, set }) {
             inputMode="numeric"
             suffix="cm"
             narrow
+            id="arr-height_cm"
+            error={errors.height_cm}
             value={draft.height_cm}
             onChange={(e) => set('height_cm', e.target.value)}
           />
@@ -242,6 +251,8 @@ export function StepQuemEs({ draft, set }) {
             inputMode="decimal"
             step="0.1"
             suffix="kg"
+            id="arr-weight_kg"
+            error={errors.weight_kg}
             value={draft.weight_kg}
             onChange={(e) => set('weight_kg', e.target.value)}
           />
@@ -562,9 +573,10 @@ export function StepMemorias({ draft, set }) {
             value={textoNota}
             onChange={(e) => setTextoNota(e.target.value)}
           />
-          <button type="submit" className="v2-btn is-quiet" disabled={!textoNota.trim()}>
+          <button type="submit" className="v2-btn is-quiet" disabled={!textoNota.trim()} aria-describedby={textoNota.trim() ? undefined : 'arr-memoria-motivo'}>
             <Plus size={16} aria-hidden="true" /> Adicionar à memória
           </button>
+          {!textoNota.trim() && <span id="arr-memoria-motivo" className="sr-only">Escreve primeiro a memória.</span>}
         </form>
       </div>
 
@@ -823,9 +835,9 @@ export function StepFecho({ titulo, resumo, semanas, raceName }) {
           </span>
         </span>
       </div>
-      <h2 className="v2-arr-h is-center" style={{ marginTop: 20 }}>
+      <h1 className="v2-arr-h is-center" style={{ marginTop: 20 }}>
         {titulo}
-      </h2>
+      </h1>
 
       {raceName && <RaceWeeks semanas={semanas} raceName={raceName} />}
 

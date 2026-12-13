@@ -155,8 +155,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-sp-more { margin: 0 0 8px 70px; font-size: 13px; line-height: 1.4; color: var(--v2-ink2); }
 .v2-sp-wrap.is-up .v2-pace { color: var(--v2-ink); }
 .v2-sp-up { display: inline-block; margin-left: 4px; vertical-align: -1px; color: var(--v2-ink2); }
-.v2-info { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -6px -6px 2px; vertical-align: middle; color: var(--v2-ink2); position: relative; }
-.v2-info::after { content: ''; position: absolute; inset: -8px; }
+.v2-info { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -14px -14px -8px; vertical-align: middle; color: var(--v2-ink2); position: relative; }
 .v2-info:focus-visible { outline: 2px solid var(--v2-focus); border-radius: 50%; }
 .v2-info[aria-expanded="true"] { color: var(--v2-acc); }
 .v2-hero-why { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }

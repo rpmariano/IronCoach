@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import CarolQuestions, { openCarolQuestions } from '../Nutrition/CarolQuestions';
 import CoachAvatar from '../Coach/CoachAvatar';
 import PremiumModal from './PremiumModal';
@@ -22,11 +23,11 @@ import BodyAssessmentCard from '../Body/BodyAssessmentCard';
 // tem o seu próprio botão de eliminar, mas aqui é só pré-visualização
 // (pointer-events-none) e agora está escondido (hideActions) a favor deste,
 // para não haver dois "Eliminar" — um deles sempre inerte.
-const DELETE_CONFIG = {
-  run: { table: 'runs', message: 'Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.', toast: 'Corrida eliminada' },
-  gym: { table: 'workout_sessions', message: 'Tem a certeza que deseja eliminar este treino? Esta ação não pode ser desfeita.', toast: 'Treino eliminado' },
-  meal: { table: 'meals', message: 'Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita.', toast: 'Refeição eliminada' },
-  body: { table: 'body_assessments', message: 'Tem a certeza que deseja eliminar esta avaliação corporal? Esta ação não pode ser desfeita.', toast: 'Avaliação eliminada' },
+const DELETE_MESSAGE = {
+  run: 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.',
+  gym: 'Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir.',
+  meal: 'Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir.',
+  body: 'Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir.',
 };
 
 /** A nota das respostas que não se aplicaram ao gravar (dev-back 33fccf8a). */
@@ -43,7 +44,6 @@ export default function CreatedRecordModal() {
     setNewlyCreatedRecord,
     profile,
     setProfile,
-    loadInitialData,
   } = useAppStore();
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): as mensagens em linhas planas e o «Eliminar» discreto; os
@@ -51,7 +51,6 @@ export default function CreatedRecordModal() {
   const v2 = useDesignV2();
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   // "Agora não" nas perguntas da Carol: fecha o bloco aqui; as perguntas
   // ficam no cartão da refeição (2026-10-05).
   const [questionsLater, setQuestionsLater] = useState(false);
@@ -109,25 +108,11 @@ export default function CreatedRecordModal() {
     clearNewlyCreatedRecord();
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     setShowDeleteConfirm(false);
-    const config = DELETE_CONFIG[type];
-    if (!config || !record?.id) return;
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase.from(config.table).delete().eq('id', record.id);
-      if (error) throw error;
-      if (profile?.id) {
-        await loadInitialData(profile.id);
-      }
-      showToast(config.toast);
-      clearNewlyCreatedRecord();
-    } catch (err) {
-      console.error('Error deleting record:', err);
-      showToast('Erro ao eliminar registo.', 'error');
-    } finally {
-      setIsDeleting(false);
-    }
+    if (!DELETE_MESSAGE[type] || !record?.id) return;
+    clearNewlyCreatedRecord();
+    deleteRecordWithUndo(type, record, showToast);
   };
 
   return (
@@ -238,8 +223,7 @@ export default function CreatedRecordModal() {
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        isDeleting={isDeleting}
-        message={DELETE_CONFIG[type]?.message}
+        message={DELETE_MESSAGE[type]}
       />
     </PremiumModal>
   );

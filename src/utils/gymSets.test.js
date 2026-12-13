@@ -1,3 +1,4 @@
+import { describeDuration } from './run';
 import { describe, it, expect } from 'vitest';
 import { parseDurationInput, formatDurationInput, flattenExercises, describeSavedSet, exercisesFromPreview } from './gymSets';
 
@@ -11,6 +12,22 @@ describe('parseDurationInput', () => {
   it('vazio ou lixo dá null', () => {
     expect(parseDurationInput('  ')).toBeNull();
     expect(parseDurationInput('abc')).toBeNull();
+  });
+});
+
+describe('parseDurationInput · horas e minutos (9.ª crítica)', () => {
+  it.each([
+    ['45 min', 2700], ['45min', 2700], ['1h', 3600], ['1h30', 5400], ['1h30m', 5400], ['1 h 30 min', 5400],
+    ['1 hora e 30 minutos', 5400], ['1,5 h', 5400], ['1m30s', 90], ['90', 5400], ['1:30', 90],
+  ])('«%s»', (text, secs) => expect(parseDurationInput(text)).toBe(secs));
+  it.each(['1h30x', 'uma hora', '45 kg', '1:75', '45:', '-45', '0', '1h 2h', 'h'])('«%s» não se lê', (text) => expect(parseDurationInput(text)).toBeNull());
+  it('o que uma sessão gravada mostra ao editar lê-se igual', () => {
+    for (const s of [45, 90, 2730, 3600, 3910, 90000]) expect(parseDurationInput(formatDurationInput(s))).toBe(s);
+  });
+  it('o valor lido, por extenso', () => {
+    expect(describeDuration(5400)).toBe('1 h 30 min');
+    expect(describeDuration(90)).toBe('1 min 30 s');
+    expect(describeDuration(null)).toBe('');
   });
 });
 

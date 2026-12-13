@@ -42,7 +42,7 @@ function firstNameOf(name) {
 export default function Home() {
   const {
     profile, meals, waterLogs, raceEvents, coachPlans, coachPlanItems, runs, gymSessions, bodyAssessments,
-    setActiveTab, setPlanItemPrefill, setEditingRaceId, setOpenCreationMode,
+    setActiveTab, setEditingRaceId, setOpenCreationMode,
     dailySummary, logImpression, setCoachIntent,
   } = useAppStore();
 
@@ -132,10 +132,7 @@ export default function Home() {
   // por cima de uma navegação que não aconteceu deixava um formulário sujo
   // sem aviso por baixo de outro (achado do grafo, 2026-09-17).
   const handleCompleteItem = (item) => {
-    setPlanItemPrefill(item);
-    const isRun = item.kind === 'corrida';
-    if (!setActiveTab(isRun ? 'corrida' : 'ginasio')) { setPlanItemPrefill(null); return; }
-    setOpenCreationMode(isRun ? 'run' : 'workout');
+    useAppStore.getState().registerPlanItem(item);
   };
 
   const createRace = () => setOpenCreationMode('race');

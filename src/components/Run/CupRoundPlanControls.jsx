@@ -92,7 +92,7 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
     const res = await setCupRoundIntent(round.id, intent);
     setBusy(null);
     if (!res?.ok) {
-      showToast(res?.error?.message || 'Não foi possível gravar o papel.', 'error');
+      showToast(res?.error?.message || 'Não foi possível guardar o papel.', 'error');
       // O "Guardar" estava a gravar (desativado): o foco volta ao grupo.
       grupoRef.current?.querySelector('input:checked')?.focus();
       return;
@@ -124,7 +124,7 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
     onLeave?.();
     const res = await setCupRoundIntent(round.id, 'saltar');
     if (!onLeave) { setBusy(null); setConfirmarSaltar(false); }
-    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível gravar.', 'error'); return; }
+    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível guardar.', 'error'); return; }
     showToast(`A ${which} ficou como «Não vou».`, 'success');
   };
 
@@ -132,7 +132,7 @@ export default function CupRoundPlanControls({ view, round, canLeave, onLeave })
     setBusy('inscricao');
     const res = await markCupEntryDone(round.id, done);
     setBusy(null);
-    if (!res?.ok) showToast(res?.error?.message || 'Não foi possível gravar.', 'error');
+    if (!res?.ok) showToast(res?.error?.message || 'Não foi possível guardar.', 'error');
   };
 
   // O prazo, calculado agora (o relógio real, não o dia da vista).

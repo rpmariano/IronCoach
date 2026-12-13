@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import MealCard from './MealCard';
@@ -89,14 +89,13 @@ describe('MealCard — Design v2', () => {
     expect(onEdit).toHaveBeenCalledWith('m1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar refeição' }));
-    expect(screen.getByText('Tem a certeza que deseja eliminar esta refeição? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(screen.getByText('Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir.')).toBeInTheDocument();
     expect(mocks.del).not.toHaveBeenCalled();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar refeição' }));
-    await waitFor(() => expect(mocks.del).toHaveBeenCalledWith('meals', 'id', 'm1'));
-    // Por defesa, além da RLS: o filtro do dono.
-    expect(mocks.del).toHaveBeenCalledWith('meals', 'user_id', expect.anything());
-    await waitFor(() => expect(useAppStore.getState().loadInitialData).toHaveBeenCalledWith('u1'));
+    // Sai da lista já; no servidor só quando o aviso com «Anular» acabar (recordDeletion.test.jsx).
+    expect(useAppStore.getState().meals).toEqual([]);
+    expect(mocks.del).not.toHaveBeenCalled();
   });
 
   it('hideActions esconde Editar, Eliminar, as perguntas e guardar; defaultExpanded abre a análise toda', () => {

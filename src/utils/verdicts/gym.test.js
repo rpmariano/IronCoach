@@ -47,13 +47,13 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
     const v = gymVerdict(mes({ kind: 'trimestre', isCurrent: true, scope: 'neste trimestre', periodStrength: 3, closedWeeks: 1, strengthInWeeks: 2, weeklyLoads: [5000] }));
     expect(v.tone).toBe('neutral');
     expect(v.early).toBe(true);
-    expect(v.text).toBe('Só 1 semana fechada neste trimestre, ainda é cedo para conclusões.');
+    expect(v.text).toBe('Só 1 semana completa neste trimestre, ainda é cedo para conclusões.');
   });
 
   it('num trimestre, com 2 semanas fechadas continua a ser cedo, com o plural certo', () => {
     const v = gymVerdict(mes({ kind: 'trimestre', scope: 'em jul – set 2026', closedWeeks: 2, strengthInWeeks: 1, weeklyLoads: [100, 0] }));
     expect(v.early).toBe(true);
-    expect(v.text).toBe('Só 2 semanas fechadas em jul – set 2026, ainda é cedo para conclusões.');
+    expect(v.text).toBe('Só 2 semanas completas em jul – set 2026, ainda é cedo para conclusões.');
     expectCarolVoice(v.text);
   });
 
@@ -65,12 +65,12 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
     expect(gymVerdict(mes({ closedWeeks: 1, strengthInWeeks: 2, weeklyLoads: [100] })).early).toBe(true);
     const dois = gymVerdict(mes({ closedWeeks: 2, strengthInWeeks: 4, weeklyLoads: [100, 100] }));
     expect(dois.early).toBeUndefined();
-    expect(dois.text).toContain('sessões de força por semana em duas semanas fechadas');
+    expect(dois.text).toContain('sessões de força por semana em duas semanas completas');
   });
 
   it('M2: o "cedo" junta onde estão os dados, quando a vista os dá', () => {
     const v = gymVerdict(mes({ closedWeeks: 1, strengthInWeeks: 2, weeklyLoads: [100], earlyHint: 'Em setembro: 3 de 4 semanas com 2+ treinos de força.' }));
-    expect(v.text).toBe('Só 1 semana fechada em setembro, ainda é cedo para conclusões. Em setembro: 3 de 4 semanas com 2+ treinos de força.');
+    expect(v.text).toBe('Só 1 semana completa em setembro, ainda é cedo para conclusões. Em setembro: 3 de 4 semanas com 2+ treinos de força.');
     expect(v.early).toBe(true);
   });
 
@@ -79,7 +79,7 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
     const v = gymVerdict(mes({ periodStrength: 5, strengthInWeeks: 2 }));
     expect(v.tone).toBe('warn');
     expect(v.text).toContain('Vais ao ginásio a menos');
-    expect(v.text).toContain('2 sessões de força em quatro semanas fechadas');
+    expect(v.text).toContain('2 sessões de força em quatro semanas completas');
     expect(v.text).not.toContain('corrida');
     expectCarolVoice(v.text);
   });
@@ -87,7 +87,7 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
   it('as sessões fora das semanas fechadas (dias soltos do período) não entram na média', () => {
     // 8 sessões nos dias fechados, mas só 2 nas semanas inteiras.
     const v = gymVerdict(mes({ periodStrength: 8, strengthInWeeks: 2 }));
-    expect(v.text).toContain('2 sessões de força em quatro semanas fechadas');
+    expect(v.text).toContain('2 sessões de força em quatro semanas completas');
   });
 
   it('só aulas: não é "ginásio a menos", é que não há carga de força para analisar', () => {
@@ -105,7 +105,7 @@ describe('G2: semanas fechadas, não as semanas nominais do filtro', () => {
 
   it('nenhuma sessão nas semanas fechadas, com corrida: diz-o sem dupla negação', () => {
     const v = gymVerdict(mes({ periodStrength: 1, strengthInWeeks: 0, runCount: 5 }));
-    expect(v.text).toContain('Nenhuma sessão de força em quatro semanas fechadas segura o volume de corrida');
+    expect(v.text).toContain('Nenhuma sessão de força em quatro semanas completas segura o volume de corrida');
     expectCarolVoice(v.text);
   });
 });
@@ -131,13 +131,13 @@ describe('bem e mal, com semanas fechadas', () => {
     const v = gymVerdict(mes({ periodStrength: 4, strengthInWeeks: 4, weeklyLoads: [4000, 4000, 4000, 4000] }));
     expect(v.tone).toBe('warn');
     expect(v.text).toContain('O alvo são duas');
-    expect(v.text).toContain('uma vez por semana em média, em quatro semanas fechadas');
+    expect(v.text).toContain('uma vez por semana em média, em quatro semanas completas');
   });
 
   it('a carga estável com duas por semana: o suficiente, com as semanas à vista', () => {
     const v = gymVerdict(mes({ weeklyLoads: [8000, 8000, 8000, 8000] }));
     expect(v.tone).toBe('ok');
-    expect(v.text).toBe('Vais ao ginásio o suficiente: 2 sessões de força por semana em quatro semanas fechadas.');
+    expect(v.text).toBe('Vais ao ginásio o suficiente: 2 sessões de força por semana em quatro semanas completas.');
     expectCarolVoice(v.text);
   });
 
@@ -149,7 +149,7 @@ describe('bem e mal, com semanas fechadas', () => {
     it('1,5 por semana diz 1,5, não "uma"', () => {
       const v = gymVerdict(umaEMeia);
       expect(v.tone).toBe('warn');
-      expect(v.text).toBe('Vais 1,5 vezes por semana em média, em quatro semanas fechadas. O alvo são duas.');
+      expect(v.text).toBe('Vais 1,5 vezes por semana em média, em quatro semanas completas. O alvo são duas.');
       expectCarolVoice(v.text);
     });
 
@@ -163,7 +163,7 @@ describe('bem e mal, com semanas fechadas', () => {
       expect(gymVerdict(mes({ strengthInWeeks: 2 })).text).not.toContain('corrida');
       expect(gymVerdict(mes({ strengthInWeeks: 2, runCount: 5 })).text).toContain('não seguram o volume de corrida');
       expect(gymVerdict(mes({ strengthInWeeks: 1, periodStrength: 1, runCount: 5 })).text)
-        .toContain('1 sessão de força em quatro semanas fechadas não segura o volume de corrida');
+        .toContain('1 sessão de força em quatro semanas completas não segura o volume de corrida');
     });
 
     it('2,5 por semana com carga a subir diz 2,5, não "três"', () => {

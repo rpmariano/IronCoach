@@ -11,7 +11,7 @@ export function UnsavedChangesModal({
   onSaveAndLeave,
   onDiscardAndLeave,
   onCancel,
-  title = "Tens alterações por gravar",
+  title = "Tens alterações por guardar",
   message = "Se saíres agora, as alterações que fizeste não ficam guardadas.",
   // O que falta para gravar (ex.: «Para gravar, falta o tempo.»). Com ele não há «Gravar e sair»:
   // gravar não ia dar; diz-se o que falta, e fica «Sair sem gravar» e «Continuar».
@@ -42,7 +42,7 @@ export function UnsavedChangesModal({
               aria-busy={isSaving ? 'true' : undefined}
               className="v2-fol-btn"
             >
-              {isSaving ? 'A guardar…' : 'Gravar e sair'}
+              {isSaving ? 'A guardar…' : 'Guardar e sair'}
             </button>
           )}
 
@@ -52,7 +52,7 @@ export function UnsavedChangesModal({
             disabled={isSaving}
             className="v2-fol-btn is-danger-quiet"
           >
-            Sair sem gravar
+            Sair sem guardar
           </button>
 
           <button

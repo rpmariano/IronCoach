@@ -21,7 +21,7 @@ import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { compatibleMealTypes } from '../../utils/nutrition';
 import { foodDefaultGrams, foodKey, habitualsForMealType, isKnownFood, isPantryComplete, markMealTemplateUsed, pantrySuggestions, portionText, templateItems, templatesForMealType, variantsOf } from '../../utils/pantry';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import RegistrationShell from '../shared/registration/RegistrationShell';
+import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -33,7 +33,7 @@ import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
-import { MEAL_MAX_QUESTIONS, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenSignature } from '../../utils/mealRead';
+import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 
 /* Espelha MEAL_TYPES em supabase/functions/analyze-meal e mealTypeLabel()
    em src/utils/nutrition.js — as duas usam hífen (ex.: "pequeno-almoco"). A
@@ -141,6 +141,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      café com açúcar, o molho) ou a quantidade que se sabe. Basta uma das
      duas coisas para analisar. */
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorField, setErrorField] = useState(null); // o campo de que fala o errorMsg
 
   // Foto (IA)
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
@@ -177,6 +178,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // Refeição" é que UMA ÚNICA chamada estima os valores nutricionais de
   // TODOS os alimentos de uma vez, grava a refeição e gera o comentário do
   // Coach — nada é consultado à IA por cada alimento adicionado.
+  const savedItemsRef = useRef([]); // os alimentos gravados, a editar
   const [manualItems, setManualItems] = useState([]); // [{ key, name, grams, dbId? }]
   const [itemName, setItemName] = useState('');
   const [itemGrams, setItemGrams] = useState('');
@@ -291,6 +293,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     setMealType(persisted?.mealType ?? (meal.meal_type || 'almoco'));
     setNotes(persisted?.notes ?? (meal.notes || ''));
     setManualItems(persisted?.manualItems ?? canonicalItems);
+    savedItemsRef.current = canonicalItems;
     setItemName(persisted?.itemName ?? '');
     setItemGrams(persisted?.itemGrams ?? '');
     // A assinatura de partida compara sempre contra o valor CANÓNICO (do
@@ -446,7 +449,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       const items = previewItems(res.data);
       if (!items.length) {
         setReadState(null); setReadQs([]); setReadAnswers({});
-        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou grava assim: eu volto a olhar para elas ao gravar.' });
+        setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
         setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [] });
@@ -459,7 +462,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       if (seq !== readSeqRef.current) return;
       console.error(err);
       setReadState(null); setReadQs([]); setReadAnswers({});
-      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou gravar assim: eu leio as fotos ao gravar.` });
+      setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou guardar assim: eu leio as fotos ao guardar.` });
     } finally {
       if (seq === readSeqRef.current) {
         setReadAttempt({ count, written });
@@ -542,7 +545,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     if (!name) { setFoodError('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
-    if (trimmedGrams && !(grams > 0)) { setFoodError('Indica um valor de gramas válido.'); itemGramsRef.current?.focus(); return; }
+    const badGrams = gramsProblem(trimmedGrams);
+    if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
 
     setErrorMsg('');
     setFoodError('');
@@ -570,6 +574,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     return variants.length ? { generic, variants } : null;
   };
   const addPantryFood = (food) => {
+    const badGrams = gramsProblem(itemGrams);
+    if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
     const typed = itemGrams.trim() ? Number(itemGrams) : null;
     setFoodError('');
     const grouped = genericOf(food);
@@ -737,6 +743,17 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     });
   };
 
+  // O «+» e os atalhos desativam-se ou saem ao juntar, e o foco caía no topo da página: vai para o
+  // alimento que entrou (sem abrir o teclado). Ao tirar um, para o que fica no lugar dele.
+  const itemCount = useRef(0);
+  useEffect(() => {
+    const before = itemCount.current;
+    itemCount.current = manualItems.length;
+    if (!isFormDirty || before === manualItems.length || !manualItems.length) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.getElementById(`mr-item-${manualItems[manualItems.length - 1].key}`)?.focus({ preventScroll: true });
+  }, [manualItems, isFormDirty]);
+
   const handleRemoveManualItem = (key) => {
     setManualItems(prev => prev.filter(i => i.key !== key));
     setIsFormDirty(true);
@@ -771,14 +788,25 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // alimentos — o mínimo é o mesmo do servidor (analyze-meal/notesItems.ts).
   const notesOnly = notes.trim().length >= 3;
   const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly;
+  // Gramas impossíveis num alimento da lista (o servidor aceita até 5000): diz-se qual e leva-se lá o foco.
+  const failGrams = (problem) => {
+    setErrorMsg(problem.message);
+    setErrorField(problem.key ? `mr-gramas-${problem.key}` : null);
+    if (problem.key) focusMissingField(`mr-gramas-${problem.key}`);
+  };
+  const blockBadGrams = () => {
+    const problem = writtenItemsProblem(manualItems, savedItemsRef.current);
+    if (problem) failGrams(problem);
+    return !!problem;
+  };
   const handleAnalyze = () => {
     if (!canAnalyze || isAnalyzing || reading) return;
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
       const problem = reviewedItemsProblem(readState.items);
-      if (problem) { setErrorMsg(problem); return; }
-    }
+      if (problem) { failGrams(problem); return; }
+    } else if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
   };
@@ -835,6 +863,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       setErrorMsg('A refeição tem de ter pelo menos um alimento, ou descreve-a nas observações.');
       return;
     }
+    if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(saveEditTask);
   };
@@ -1008,7 +1037,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
   return (
     <RegistrationShell
-      leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para gravar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
+      leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
       icon={Camera}
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
@@ -1019,7 +1048,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
-      error={{ message: errorMsg }}
+      error={{ message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
@@ -1146,6 +1175,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 type="text"
                 enterKeyHint="done"
                 aria-label="Nome do alimento a adicionar"
+                aria-invalid={/nome/.test(foodError) || undefined}
+                aria-describedby={/nome/.test(foodError) ? 'mr-alimento-erro' : undefined}
                 placeholder="Ex.: peito de frango grelhado"
                 value={itemName}
                 onChange={e => { setItemName(e.target.value); setFoodError(''); setIsFormDirty(true); }}
@@ -1161,7 +1192,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 placeholder="g"
                 value={itemGrams}
                 onChange={e => { setItemGrams(e.target.value); setFoodError(''); setIsFormDirty(true); }}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim()) handleAddItem(); } }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim() || itemGrams.trim()) handleAddItem(); } }}
                 className="text-center"
               />
               <button
@@ -1173,11 +1204,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleAddItem}
                 disabled={!itemName.trim()}
+                aria-describedby={itemName.trim() ? undefined : 'mr-adicionar-motivo'}
                 className="v2-btn is-sm is-sq"
               >
                 <Plus size={20} aria-hidden="true" />
               </button>
             </div>
+            {!itemName.trim() && <span id="mr-adicionar-motivo" className="sr-only">Escreve primeiro o nome do alimento.</span>}
             {foodError && (
               <p id="mr-alimento-erro" role="alert" data-testid="meal-food-error" className="mt-2 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>{foodError}</p>
             )}
@@ -1240,7 +1273,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                   <label className="flex items-center gap-1 shrink-0">
                     <FieldInput
                       type="text" inputMode="decimal"
+                      id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
+                      aria-invalid={gramsProblem(item.quantity_grams) ? true : undefined}
                       value={item.quantity_grams ?? ''}
                       placeholder="g"
                       onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
@@ -1283,7 +1318,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
               {[...manualItems].reverse().map(item => (
-                <div key={item.key} className="mealreg-row">
+                <div key={item.key} id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
                   {isEditing ? (
                     <>
                       <FieldInput
@@ -1296,6 +1331,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       <FieldInput
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
+                        id={`mr-gramas-${item.key}`}
+                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
                         onChange={e => { updateManualItem(item.key, { grams: cleanGrams(e.target.value) }); setIsFormDirty(true); }}
@@ -1321,6 +1358,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       <FieldInput
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
+                        id={`mr-gramas-${item.key}`}
+                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
                         value={item.grams ?? ''}
                         placeholder="g"
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
@@ -1389,7 +1428,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
           <CarolInterventionActions
             record={(meals || []).find(m => m.id === mealIdToEdit)}
             type="meal"
-            onTalked={exit.close}
+            onTalked={() => exit.close({ navigating: true })}
             className="mb-2"
           />
         )}

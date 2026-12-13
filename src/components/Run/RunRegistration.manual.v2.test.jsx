@@ -175,7 +175,7 @@ describe('O registo à mão · Design v2', () => {
       expect(fn).toBe('analyze-run');
       expect(opts.body.mode).toBe('manual');
     }
-    expect(screen.queryByText(/Para gravar, falta/)).toBeNull();
+    expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
   });
 
   it('o aviso de saída com campos em falta: diz o que falta, sem «Gravar e sair»; «Sair sem gravar» e «Continuar»', async () => {
@@ -183,9 +183,9 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     const aviso = await screen.findByTestId('unsaved-missing');
-    expect(aviso).toHaveTextContent('Para gravar, falta o tempo.');
-    expect(screen.queryByRole('button', { name: 'Gravar e sair' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sair sem gravar' })).toBeInTheDocument();
+    expect(aviso).toHaveTextContent('Para guardar, falta o tempo.');
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sair sem guardar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
     fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
   });
@@ -360,6 +360,41 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
   });
 
+  it('primeira gravação, e a app fecha antes de o item do plano responder: reabrir retoma a mesma corrida', async () => {
+    completar.mockImplementation(() => new Promise(() => {}));
+    mocks.invoke.mockResolvedValue({ data: { run: { ...gravada, distance_km: 10.5 } }, error: null });
+    const { unmount } = render(<RunRegistration onClose={vi.fn()} />);
+    const manual = screen.queryByTestId('v2-reg-manual');
+    if (manual) fireEvent.click(manual);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10.5' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    // Logo que o servidor responde, sem esperar pelo debounce do rascunho.
+    await waitFor(() => expect(completar).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
+    unmount();
+    completar.mockImplementation(async () => true);
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
+    expect(mocks.invoke.mock.calls.slice(1).every(([, o]) => o.body.run_id === 'run-m')).toBe(true);
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))?.createdRun).toBeUndefined();
+  });
+
+  it('gravada e por fechar, o «+» sem o treino do plano também a retoma, sem uma segunda corrida', async () => {
+    localStorage.setItem('ironcoach:corrida-rascunho:nova:i1', JSON.stringify({ runDate: todayISO(), runDistance: '10', createdRun: gravada, createdManual: true }));
+    useAppStore.setState({ planItemPrefill: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    expect(await screen.findByTestId('run-already-saved')).toBeInTheDocument();
+  });
+
+  it('primeira gravação com o item do plano a falhar: a corrida fecha na mesma', async () => {
+    completar.mockRejectedValue(new Error('rede'));
+    await gravarEJuntar();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('juntar um print depois: a distância e o tempo gravados com os alvos do plano vão como escritos', async () => {
     const folha = await gravarEJuntar();
     fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
@@ -388,7 +423,7 @@ describe('O registo à mão · v1 igual', () => {
     expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(await screen.findByRole('button', { name: 'Gravar e sair' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
   });
 });

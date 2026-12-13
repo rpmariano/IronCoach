@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { completeDaysText } from '../BI/period/periodText';
 import { useAppStore, sliceReady } from '../../store';
 import { useShallow } from 'zustand/react/shallow';
 import { Dumbbell } from 'lucide-react';
@@ -129,7 +130,7 @@ export default function GymDashboard() {
         >
           Ainda não há treinos. Regista um treino para veres a tua evolução aqui.
         </EmptyModuleState>
-        <EmptyChartFrame label="Volume-carga semanal" unit="kg na última semana fechada" height={192} />
+        <EmptyChartFrame label="Peso levantado por semana" unit="kg na última semana completa" height={192} />
       </div>
     );
   }
@@ -139,7 +140,7 @@ export default function GymDashboard() {
   const prevFull = view.prevFull;
 
   /* ── As linhas do resumo (todas só de dias fechados) ── */
-  const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias fechados';
+  const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias completos';
   const rows = [];
 
   if (isWeek) {
@@ -179,7 +180,7 @@ export default function GymDashboard() {
          segunda coluna por baixo do número (como as Corridas). */
       statusText: noDays ? undefined : w.count >= 1
         ? `${w.strength !== cur.strength ? `${w.strength} em ${semanasFechadas(w.count)}` : `em ${semanasFechadas(w.count)}`} · ${w.onTarget} com ${GYM_TARGET_PER_WEEK}+ treinos`
-        : 'sem semanas fechadas ainda',
+        : 'sem semanas completas ainda',
       barPct: !noDays && enough ? Math.min(100, (perWeek / GYM_TARGET_PER_WEEK) * 100) : undefined,
     });
   }
@@ -194,7 +195,7 @@ export default function GymDashboard() {
     });
   }
 
-  const averageLabel = noDays ? (view.beforeData ? 'No período' : 'No período (0 dias fechados)') : `No período (${diasFechados(closedN)})`;
+  const averageLabel = noDays ? (view.beforeData ? 'No período' : 'No período (0 dias completos)') : `No período (${diasFechados(closedN)})`;
 
   /* ── O veredicto: "cedo" substitui só o que fala do período (neutro). ── */
   /* Em "cedo" o veredicto neutro dá lugar à frase de "ainda é cedo". Um veredicto
@@ -217,11 +218,11 @@ export default function GymDashboard() {
      (G2/G7): as semanas são as seg–dom FECHADAS que tocam o período — a que cruza
      a fronteira (28 set – 4 out) conta para os dois meses — e a nota diz quais. */
   if (!isWeek && !view.beforeData) {
-    notes.push(`As contas por semana usam as semanas seg–dom já fechadas que tocam o período${w.range ? ` (${w.range})` : ''}.`);
+    notes.push(`As contas por semana usam as semanas completas (seg–dom) que tocam o período${w.range ? ` (${w.range})` : ''}.`);
   }
 
   // R7: o anterior que começou antes do 1.º registo diz-o ("desde 25 ago").
-  const prevSince = view.prevLabel?.coverage ? ` (${view.prevLabel.coverage})` : '';
+  const prevSince = view.prevLabel?.coverage ? ` (${completeDaysText(view.prevLabel.coverage)})` : '';
   const prevSummaryText = prevFull
     ? `${prevName}${prevSince}: ${prevFull.total > 0 ? `${treinosForca(prevFull.strength)}${prevFull.classes > 0 ? ` · ${aulasN(prevFull.classes)}` : ''}` : 'sem treinos'}`
     : null;
@@ -269,7 +270,7 @@ export default function GymDashboard() {
     ? `Os dias contam quando acabarem. Hoje já registaste ${view.todaySessions.strength > 0 ? treinosForca(view.todaySessions.strength) : aulasN(view.todaySessions.classes)}.`
     : 'Os dias contam quando acabarem.';
   const prevPeriodSummary = prevFull
-    ? `${cap(view.prevLabel.title)} (${view.prevLabel.range}${view.prevLabel.coverage ? `, ${view.prevLabel.coverage}` : ''}): ${prevFull.total > 0 ? `${treinosForca(prevFull.strength)}${prevFull.classes > 0 ? ` · ${aulasN(prevFull.classes)}` : ''}` : 'sem treinos'}`
+    ? `${cap(view.prevLabel.title)} (${view.prevLabel.range}${view.prevLabel.coverage ? `, ${completeDaysText(view.prevLabel.coverage)}` : ''}): ${prevFull.total > 0 ? `${treinosForca(prevFull.strength)}${prevFull.classes > 0 ? ` · ${aulasN(prevFull.classes)}` : ''}` : 'sem treinos'}`
     : undefined;
 
   const navigator = <PeriodNav cal={cal} module="ginasio" />;
@@ -280,6 +281,7 @@ export default function GymDashboard() {
     return (
       <div className="v2-evo-gym fade-in">
         <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
+        {today}
         <PeriodSummary
           module="ginasio"
           navigator={navigator}
@@ -297,7 +299,6 @@ export default function GymDashboard() {
           previousSummary={prevPeriodSummary}
           {...(view.fallbacks?.data?.type === 'kind' ? fallbackAction(view.fallbacks.data, cal) : {})}
         />
-        {today}
       </div>
     );
   }
@@ -338,6 +339,7 @@ export default function GymDashboard() {
   return (
     <div className="v2-evo-gym fade-in">
       <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
+      {today}
 
       <PeriodSummary
         module="ginasio"
@@ -405,7 +407,7 @@ export default function GymDashboard() {
                 : muscle.weeks === 0
                 // G7 (2026-10-05): conta as semanas fechadas que tocam o período e diz
                 // quando fecha a 1.ª; a semana passada (28 set – 4 out) já contava.
-                ? `Séries por músculo: ${w.nextCloseISO ? `a 1.ª semana fechada ${scope} acaba a ${dayLabel(w.nextCloseISO)}` : `preciso de pelo menos 1 semana fechada (seg–dom) ${scope}`}.${muscleFb ? ` ${cap(muscleFb.where)} já tem.` : ''}${multiNote ? ` ${multiNote}` : ''}`
+                ? `Séries por músculo: ${w.nextCloseISO ? `a 1.ª semana completa ${scope} acaba a ${dayLabel(w.nextCloseISO)}` : `preciso de pelo menos 1 semana completa (seg–dom) ${scope}`}.${muscleFb ? ` ${cap(muscleFb.where)} já tem.` : ''}${multiNote ? ` ${multiNote}` : ''}`
                 : `Séries por músculo: sem grupos para mostrar em ${semanasFechadas(muscle.weeks)}.${multiNote ? ` ${multiNote}` : ''}`}
               {...fallbackAction(muscleFb, cal)}
             />
@@ -415,7 +417,6 @@ export default function GymDashboard() {
         </>
       )}
 
-      {today}
     </div>
   );
 }

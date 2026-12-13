@@ -88,7 +88,7 @@ describe('Refeição v2 — começa pelas fotos', () => {
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'Não consegui ler as fotos.', serverText: 'Não consegui ler as fotos.', status: 502 });
     fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText('Que refeição');
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/gravar assim/);
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/guardar assim/);
     expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeEnabled();
   });
 

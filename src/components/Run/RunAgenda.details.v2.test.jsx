@@ -170,17 +170,19 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     expect(guardar).toHaveAttribute('aria-describedby', 'race-save-hint');
   });
 
-  it('v2: sem o nome, o motivo vê-se; com uma alteração válida, sai', () => {
+  it('v2: sem o nome, o botão guarda e diz o que falta junto do campo; corrigido, o erro sai', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
     abrirDetalhes();
     const nome = screen.getByDisplayValue('Corrida do Tejo');
     fireEvent.change(nome, { target: { value: '' } });
-    const hint = screen.getByTestId('race-save-hint');
-    expect(hint).toHaveTextContent('Falta o nome da prova');
-    expect(hint).not.toHaveClass('sr-only');
+    const guardar = screen.getByRole('button', { name: /Guardar prova/ });
+    expect(guardar).toBeEnabled();
+    fireEvent.click(guardar);
+    expect(screen.getByTestId('ra-erro-name')).toHaveTextContent('Indica o nome da prova.');
+    expect(nome).toHaveAttribute('aria-invalid', 'true');
     fireEvent.change(nome, { target: { value: 'Corrida do Tejo 2' } });
-    expect(screen.queryByTestId('race-save-hint')).toBeNull();
-    expect(screen.getByRole('button', { name: /Guardar prova/ })).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('ra-erro-name')).toBeNull();
+    expect(guardar).not.toHaveAttribute('aria-describedby');
   });
 });

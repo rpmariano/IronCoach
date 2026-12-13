@@ -318,23 +318,28 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     expect(screen.queryByTestId('home-v2-day-race-register')).toBeNull();
   });
 
-  it('o que foi feito ganha ao plano: com o ginásio no plano e uma corrida registada, o dia é corrida, feito (como no Calendário)', async () => {
+  it('com o ginásio no plano por fazer e uma corrida registada, o dia é parcial (como no Calendário)', async () => {
     // O plano tem ginásio hoje (i5); a corrida registada hoje manda.
     useAppStore.setState({ runs: [CORRIDA, { id: 'r3', date: '2026-12-10', distance_km: 6, duration_seconds: 2000 }] });
     await renderHome();
-    expect(dias()[3]).toHaveAttribute('aria-label', 'quinta, hoje: corrida, feito');
+    expect(dias()[3]).toHaveAttribute('aria-label', 'quinta, hoje: 1 de 2 feitos, ginásio por fazer');
   });
 
-  /* A regra decidida (revisão da 7.ª crítica): o feito ganha, mesmo com o treino do plano ainda
-     pendente. Um dia que passou com ginásio no plano (pendente) e uma corrida registada é «corrida,
-     feito» na faixa, como no Calendário; o item do plano não muda. */
-  it('dia passado: ginásio do plano pendente e uma corrida registada dão «corrida, feito»', async () => {
+  /* 9.ª crítica, P2: um feito e outro por registar é um dia parcial, com o «Registar» do que falta. (Na
+     7.ª o feito ganhava ao pendente, e a faixa dizia «feito» onde O plano dizia «por registar».) */
+  it('dia passado: ginásio do plano pendente e uma corrida registada dão um dia parcial, com «Registar»', async () => {
     useAppStore.setState({
       runs: [CORRIDA, { id: 'r4', date: '2026-12-09', distance_km: 7, duration_seconds: 2400 }],
       coachPlanItems: PLANO.coachPlanItems.map((i) => (i.id === 'i4' ? { id: 'i4', plan_id: 'p1', planned_date: '2026-12-09', kind: 'ginasio', status: 'pendente' } : i)),
     });
     await renderHome();
-    expect(dias()[2]).toHaveAttribute('aria-label', 'quarta: corrida, feito');
+    expect(dias()[2]).toHaveAttribute('aria-label', 'quarta: 1 de 2 feitos, ginásio por registar');
+    expect(dias()[2].querySelector('[data-state="parcial"]')).toBeTruthy();
+    expect(dias()[2]).toHaveTextContent('1 de 2');
+    fireEvent.click(dias()[2]);
+    fireEvent.click(screen.getByTestId('home-v2-day-register'));
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'workout', planItemPrefill: { id: 'i4', planned_date: '2026-12-09' } });
+    useAppStore.setState({ openCreationMode: null, planItemPrefill: null });
     expect(useAppStore.getState().coachPlanItems.find((i) => i.id === 'i4').status).toBe('pendente');
   });
 
@@ -409,15 +414,19 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     expect(screen.getByTestId('home-v2')).not.toHaveTextContent('Corrida Cancelada');
   });
 
-  // Revisão pré-deploy de 8b78ed08: o check-in sobe só em hoje; com outro dia escolhido na faixa, fica
-  // no fundo (o lugar de sempre), depois do dia escolhido.
-  it('sem ação no dia, o check-in sobe; escolhido outro dia, volta ao fundo', async () => {
+  // Menores da 9.ª crítica: a faixa não se mexe ao tocar num dia. Está por cima do dia escolhido, e o que
+  // está por cima dela (o check-in, as linhas por registar, a Carol) não muda com ele.
+  it('escolher um dia não muda nada por cima da faixa', async () => {
     vi.setSystemTime(new Date(2026, 11, 8, 9, 0));
     await renderHome();
     const depoisDoDia = () => !!(screen.getByTestId('home-v2-day-title').compareDocumentPosition(screen.getByTestId('home-v2-checkin')) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(depoisDoDia()).toBe(false);
+    const faixa = screen.getByTestId('home-v2-weeknav');
+    expect(faixa.compareDocumentPosition(screen.getByTestId('home-v2-day-title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const porCima = () => [...faixa.parentElement.children].slice(0, [...faixa.parentElement.children].indexOf(faixa)).map((el) => el.textContent);
+    const antes = porCima();
     fireEvent.click(dias()[0]);
     expect(screen.getAllByTestId('home-v2-checkin')).toHaveLength(1);
-    expect(depoisDoDia()).toBe(true);
+    expect(porCima()).toEqual(antes);
   });
 });

@@ -31,7 +31,7 @@
 .cw-contour { stroke: var(--cw-acc); }
 .cw-arc { stroke: var(--v2-ink2); stroke-opacity: .3; }
 .cw-arc-done { stroke: var(--cw-acc); stroke-opacity: .6; }
-.cw-arc-label { fill: var(--v2-ink2); font: 600 11px var(--v2-font-num); }
+.cw-arc-label { fill: var(--v2-ink2); font: 600 12px var(--v2-font-num); }
 .cw-sun-glow { fill: var(--race); fill-opacity: .16; }
 .cw-sun { fill: var(--race); }
 .cw-moon-glow { fill: var(--v2-ink2); fill-opacity: .12; }

@@ -50,7 +50,7 @@ describe('CreatedRecordModal — Design v2', () => {
     act(() => setDesignV2(true));
     render(<CreatedRecordModal />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(screen.getByText(/Tem a certeza que deseja eliminar esta corrida\?/)).toBeInTheDocument();
+    expect(screen.getByText(/Tens a certeza de que queres eliminar esta corrida\?/)).toBeInTheDocument();
   });
 
   it('desligado: a faixa de sempre', () => {

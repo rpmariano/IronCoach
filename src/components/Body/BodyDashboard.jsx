@@ -264,6 +264,7 @@ export default function BodyDashboard() {
     return (
       <div className="v2-evo-corpo">
         {header}
+        {todayNote}
         <PeriodSummary
           navigator={nav}
           verdict={v.verdict}
@@ -284,7 +285,6 @@ export default function BodyDashboard() {
           onViewPrevious={v.previousSummary ? cal.prev : undefined}
           previousSummary={bodyPreviousSummary(v, today)}
         />
-        {todayNote}
       </div>
     );
   }
@@ -328,6 +328,7 @@ export default function BodyDashboard() {
   return (
     <div className="v2-evo-corpo">
       {header}
+      {todayNote}
       <PeriodSummary
         navigator={nav}
         verdict={v.verdict}
@@ -361,7 +362,6 @@ export default function BodyDashboard() {
         </>
       )}
 
-      {todayNote}
     </div>
   );
 }

@@ -111,18 +111,18 @@ describe('RunCard — eliminar a corrida de uma prova', () => {
   it('com outra corrida ligada à prova, o aviso de sempre', async () => {
     useAppStore.setState({ runs: [DA_PROVA, { ...DA_PROVA, id: 'run-2' }], raceEvents: [PROVA] });
     await abrirAviso(DA_PROVA);
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.')).toBeInTheDocument();
   });
 
   it('numa jornada do Troféu, o aviso de sempre (a jornada não volta atrás)', async () => {
     useAppStore.setState({ runs: [DA_PROVA], raceEvents: [{ ...PROVA, cup_round_id: 'r-1' }] });
     await abrirAviso(DA_PROVA);
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.')).toBeInTheDocument();
   });
 
   it('numa corrida sem prova, o aviso de sempre', async () => {
     await abrirAviso(RUN);
-    expect(await screen.findByText('Tem a certeza que deseja eliminar esta corrida? Esta ação não pode ser desfeita.')).toBeInTheDocument();
+    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.')).toBeInTheDocument();
   });
 });
 

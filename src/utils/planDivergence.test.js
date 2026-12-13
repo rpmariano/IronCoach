@@ -324,6 +324,13 @@ describe('detectPlanDivergence — as sessões falhadas, ditas por quem viu o ca
     expect(keys(r)).not.toContain('sessoes_falhadas');
   });
 
+  it('um treino no dia de uma prova da agenda não é uma sessão falhada; com a prova cancelada, é', () => {
+    const coachPlanItems = [item({ id: 'a', planned_date: '2026-09-09' }), item({ id: 'b', planned_date: '2026-09-11' })];
+    expect(keys(detect({ coachPlanItems }))).toContain('sessoes_falhadas');
+    expect(keys(detect({ coachPlanItems, raceEvents: [race({ date: '2026-09-11' })] }))).not.toContain('sessoes_falhadas');
+    expect(keys(detect({ coachPlanItems, raceEvents: [race({ date: '2026-09-11', status: 'cancelada' })] }))).toContain('sessoes_falhadas');
+  });
+
   it('cabe nos 200 caracteres que o coach-chat aceita por motivo, e fala na voz dela', () => {
     const items = ['2026-09-06', '2026-09-08', '2026-09-10', '2026-09-12'].map((d, k) => item({ id: `i${k}`, planned_date: d }));
     const r = detect({ coachPlanItems: items, runs: [corrida('a', '2026-09-07'), corrida('b', '2026-09-09'), corrida('c', '2026-09-11')] });

@@ -130,7 +130,7 @@ describe('VolumeLoadChart — texto (G3/G4, D5)', () => {
   it('com 4 semanas fechadas a legenda traz a média, e as semanas vazias contam 0 kg', () => {
     const fechadas = [semana('31 ago', 0), semana('7 set', 4000), semana('14 set', 0), semana('21 set', 6000)];
     render(<VolumeLoadChart weeklyData={fechadas} />);
-    expect(screen.getByText(/Média 4 semanas fechadas · 2\s500 kg/)).toBeInTheDocument();
+    expect(screen.getByText(/Média 4 semanas completas · 2\s500 kg/)).toBeInTheDocument();
     expect(screen.getByTestId('volume-notas')).toHaveTextContent('As semanas sem treino contam 0 kg.');
   });
 
@@ -165,7 +165,7 @@ describe('VolumeLoadChart — texto (G3/G4, D5)', () => {
 
   it('sem semana fechada: "—" e não um número de outra semana', () => {
     render(<VolumeLoadChart weeklyData={[semana('28 set', 2000, { inProgress: true })]} />);
-    expect(screen.getByText('ainda sem semana fechada')).toBeInTheDocument();
+    expect(screen.getByText('ainda sem semana completa')).toBeInTheDocument();
   });
 
   it('o ACWR do ginásio saiu do ecrã (D5)', () => {

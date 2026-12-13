@@ -9,7 +9,7 @@ import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import { planWeekLabel, noPlanCopy } from './DayPlanCard';
 import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
-import { dayStatus as estadoDoDia } from '../../utils/raceDayPhase';
+import { dayStatus as estadoDoDia, openPlanItems } from '../../utils/raceDayPhase';
 import { dayOfRaceFixLabel } from '../../utils/planDivergence';
 import usePlanFix from './usePlanFix';
 import MealSheet from './MealSheet';
@@ -45,19 +45,24 @@ function shortWeekday(dateISO) {
 /* O estado do dia em uma palavra, como o mock. `dayStatus` dá o tom certo
    (é o mesmo que colore a data no cartão de hoje); aqui só se traduz para
    a etiqueta curta da lista, e um dia sem nada a dizer não leva nenhuma. */
-function dayPill(day, today, prova = null) {
+function dayPill(day, today, estado) {
   /* A prova da agenda nesse dia, com ou sem item no plano (8.ª crítica, P2): o estado é o da faixa do
      Início e do Calendário. */
-  if (prova?.race) {
-    if (prova.state === 'provaRegistada') return { text: 'Registada', color: 'var(--ok)' };
-    if (prova.state === 'provaPorRegistar') return { text: 'Por registar', color: 'var(--race)' };
+  if (estado.race) {
+    if (estado.state === 'provaRegistada') return { text: 'Registada', color: 'var(--ok)' };
+    if (estado.state === 'provaPorRegistar') return { text: 'Por registar', color: 'var(--race)' };
     return { text: 'Prova', color: 'var(--race)' };
   }
   const status = dayStatus(day, today);
+  // O resto do estado é o da faixa e do Calendário (9.ª crítica, P2: um só estado do dia).
+  if (estado.state === 'porRegistar') return { text: 'Por registar', color: estado.kind === 'prova' ? 'var(--race)' : 'var(--warn)' };
+  if (estado.state === 'parcial') return { text: `${estado.done} de ${estado.total} feitos`, color: day.dateISO < today ? 'var(--warn)' : 'var(--text-1)' };
   if (status.tone === 'race') return { text: 'Prova', color: 'var(--race)' };
+  if (estado.state === 'feito') {
+    const extra = !treinosPorContar(day).length; // um treino fora do plano, num dia sem treino
+    return { text: extra ? (estado.kind === 'ginasio' ? 'Ginásio feito' : 'Corrida feita') : 'Feito', color: 'var(--ok)' };
+  }
   if (day.dateISO === today) return { text: 'Hoje', color: 'var(--text-1)' };
-  if (status.label === 'Concluído') return { text: 'Feito', color: 'var(--ok)' };
-  if (status.label === 'Por registar') return { text: 'Por registar', color: 'var(--warn)' };
   if (status.label === 'Cancelado') return { text: 'Cancelado', color: 'var(--danger)' };
   return null;
 }
@@ -73,17 +78,23 @@ const treinosVivos = (d) => trainingItems(liveItems(d.items));
    treino vivo (revisão de 2026-09-26). */
 const treinosPorContar = (d) => treinosVivos(d).filter((i) => i.status !== 'cancelado');
 
+/* Os feitos, com a régua do estado do dia: concluídos, ou com o registo desse dia (openPlanItems). */
+const feitosDoDia = (d, { runs, gym }) => {
+  const abertos = openPlanItems(d.dateISO, { items: d.items, runs, gym });
+  return treinosPorContar(d).filter((i) => i.status === 'concluido' || (!isRacePlanItem(i) && !i.isRace && !abertos.includes(i)));
+};
+
 /* O resumo que fica no cabeçalho da semana fechada — é o que torna o
    colapso honesto: sem ele, fechar uma semana esconde informação em vez de
    a arrumar. "2/4" são as sessões dadas; uma semana sem nenhum treino
    planeado diz-se pelo nome, para não se confundir com "0/0 feitos". E a
    semana que ainda está por escrever (as tranches do plano de uma prova)
    diz isso, e não "Sem treinos", que soava a semana de folga decidida. */
-function weekSummary(week) {
+function weekSummary(week, registos) {
   const days = week?.days || [];
   const items = days.flatMap(treinosPorContar);
   if (items.length === 0) return days.some((d) => d.porPlanear) ? 'Por planear' : 'Sem treinos';
-  const done = items.filter((i) => i.status === 'concluido').length;
+  const done = days.reduce((n, d) => n + feitosDoDia(d, registos).length, 0);
   return `${done}/${items.length} feitos`;
 }
 
@@ -265,7 +276,7 @@ export default function PlanoScreen({ onClose }) {
      crítica, P2: «0 km esta semana» com a semana corrida fora do plano). */
   const summary = useMemo(() => {
     const items = (currentWeek?.days || []).flatMap(treinosPorContar);
-    const done = items.filter((i) => i.status === 'concluido');
+    const done = (currentWeek?.days || []).flatMap((d) => feitosDoDia(d, { runs, gym: gymSessions }));
     const km = done.reduce((s, i) => {
       // Km de corrida: as caminhadas do plano contam como treino feito, não como km (2026-10-05).
       if (isWalkPlanItem(i)) return s;
@@ -274,7 +285,7 @@ export default function PlanoScreen({ onClose }) {
       return s + (dist > 0 ? dist : (Number(i.target_distance_km) || 0));
     }, 0);
     return { done: done.length, total: items.length, km: Math.round(km) };
-  }, [currentWeek, runs]);
+  }, [currentWeek, runs, gymSessions]);
 
   /* A prova a que este plano leva: a do race_id do plano aceite (pedido
      2026-09-26). Era a primeira prova da agenda que caía dentro da janela —
@@ -373,7 +384,7 @@ export default function PlanoScreen({ onClose }) {
               className={`v2-plano-week${isCurrent ? ' is-current' : ''}`}
             >
               <span className="v2-plano-week-l">{label}</span>
-              <span className="v2-plano-week-s">{weekSummary(w)}</span>
+              <span className="v2-plano-week-s">{weekSummary(w, { runs, gym: gymSessions })}</span>
               {isOpen
                 ? <ChevronUp size={18} aria-hidden="true" />
                 : <ChevronDown size={18} aria-hidden="true" />}
@@ -385,6 +396,7 @@ export default function PlanoScreen({ onClose }) {
               /* No dia da prova, a linha é a da prova; o treino que o plano ainda tem lá diz-se a
                  seguir, com o conserto do Início (8.ª crítica, P2: só se lia «Rodagem · 18 km»). */
               const treinosNaProva = prova ? treinosPorContar(d).filter((it) => !isRacePlanItem(it) && !it.isRace) : [];
+              const abertos = d.dateISO <= today ? openPlanItems(d.dateISO, { items: d.items, runs, gym: gymSessions }) : [];
               const meals = mealsForDay(d.items);
               const unplanned = isUnplannedDay(d.items);
               const convite = convites.get(d.dateISO);
@@ -444,6 +456,11 @@ export default function PlanoScreen({ onClose }) {
                     ))}
                     {notes.map((it) => (
                       <p key={it.id} className="v2-plano-note">{it.notes.trim()}</p>
+                    ))}
+                    {abertos.map((it) => (
+                      <button key={`reg-${it.id}`} type="button" data-testid={`plano-registar-${it.id}`} onClick={() => useAppStore.getState().registerPlanItem(it)} aria-label={`Registar: ${planItemTitle(it)}`} className="v2-plano-act is-fix">
+                        {abertos.length > 1 ? `Registar ${planItemTitle(it)}` : 'Registar'}
+                      </button>
                     ))}
                     {meals && (
                       <button type="button" data-testid={`plano-refeicoes-${d.dateISO}`} onClick={() => setMealDay({ dateISO: d.dateISO, items: d.items })} className="v2-plano-act">

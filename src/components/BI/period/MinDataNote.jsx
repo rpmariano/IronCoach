@@ -24,7 +24,7 @@ import { plural, scopeOf } from './periodText';
  *               vazio quando o Ano já tinha tudo. Botão de ≥44 px na cor do
  *               módulo (`module`), por baixo da nota dentro da nota.
  */
-export function minDataText({ what, min, one = 'dia fechado', many = 'dias fechados', kind, scope }) {
+export function minDataText({ what, min, one = 'dia completo', many = 'dias completos', kind, scope }) {
   const onde = scope ?? (kind ? scopeOf(kind) : '');
   return `${what} aparece a partir de ${min} ${plural(min, one, many)}${onde ? ` ${onde}` : ''}.`;
 }

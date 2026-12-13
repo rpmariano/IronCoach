@@ -11,7 +11,7 @@ vi.mock('../../store', () => ({ useAppStore: vi.fn() }));
 vi.mock('./Competitions', () => ({ default: () => null }));
 
 const REPORT = {
-  id: 'b1', title: 'Não grava', description: 'O treino não grava.', status: 'open', created_at: '2026-11-14T10:00:00Z',
+  id: 'b1', title: 'Não guarda', description: 'O treino não guarda.', status: 'open', created_at: '2026-11-14T10:00:00Z',
   attachment_urls: ['u1/1-a.jpg', 'u1/2-b.mp4'],
 };
 

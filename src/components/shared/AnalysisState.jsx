@@ -285,6 +285,12 @@ export function AnalysisFailure({
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
+    // O botão que lançou a análise desativou-se e perdeu o foco: vem para o aviso, não para o topo.
+    if (el && (!document.activeElement || document.activeElement === document.body)) {
+      el.tabIndex = -1;
+      el.style.outline = 'none';
+      el.focus({ preventScroll: true });
+    }
   }, []);
   return (
     <Warning

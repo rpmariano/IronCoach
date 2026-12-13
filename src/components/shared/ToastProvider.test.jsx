@@ -1,5 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ToastProvider, useToast, TOASTS_VISIVEIS, TOAST_MS, TOAST_ACTION_MS } from './ToastProvider';
 
@@ -146,6 +148,48 @@ describe('ToastProvider', () => {
       disparar();
       expect(screen.getByTestId('toast')).toHaveClass('toast-error');
       expect(screen.queryByTestId('toast-action')).not.toBeInTheDocument();
+    });
+  });
+
+  // 9.ª crítica, P2: o tempo para com o foco ou o toque em cima, e o foco volta a um sítio útil.
+  describe('parar e voltar', () => {
+    const passa = (ms) => act(() => { vi.advanceTimersByTime(ms); });
+    it.each([['foco', 'focus', 'blur'], ['rato', 'mouseEnter', 'mouseLeave'], ['dedo', 'touchStart', 'touchEnd']])('com o %s em cima o tempo para; ao largar, continua', (_, entra, sai) => {
+      vi.useFakeTimers();
+      montar({ tipo: 'error' });
+      disparar();
+      passa(1000);
+      fireEvent[entra](screen.getByTestId('toast'));
+      passa(60000);
+      expect(screen.getByTestId('toast')).toBeInTheDocument();
+      fireEvent[sai](screen.getByTestId('toast'));
+      passa(TOAST_MS.error - 1001);
+      expect(screen.getByTestId('toast')).toBeInTheDocument();
+      passa(1);
+      expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    });
+
+    it('ao fechar com o foco nele, o foco volta ao botão de onde veio', async () => {
+      montar();
+      disparar();
+      const origem = screen.getByRole('button', { name: 'disparar' });
+      act(() => origem.focus());
+      act(() => screen.getByTestId('toast').focus());
+      fireEvent.click(screen.getByTestId('toast'));
+      await waitFor(() => expect(origem).toHaveFocus());
+    });
+
+    it('sem botão para onde voltar, o foco vai para o título do ecrã', async () => {
+      render(<main><h1>Corrida</h1><ToastProvider><Disparador /></ToastProvider></main>);
+      disparar();
+      act(() => screen.getByTestId('toast').focus());
+      fireEvent.click(screen.getByTestId('toast'));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Corrida' })).toHaveFocus());
+    });
+
+    it('a pilha começa por baixo dos botões do cabeçalho', () => {
+      const css = readFileSync(resolve(__dirname, 'Toast.css'), 'utf8');
+      expect(css).toMatch(/\.toast-container \{[^}]*top: calc\(max\(16px, env\(safe-area-inset-top, 0px\)\) \+ 56px\)/);
     });
   });
 });

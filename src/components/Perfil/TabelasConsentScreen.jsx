@@ -99,7 +99,7 @@ export default function TabelasConsentScreen({ onClose }) {
       await setLeaderboardDisplayName(shortDisplayName(profile?.display_name));
     }
     setAGravar(null);
-    if (!ok) { showToast('Não foi possível gravar a tua decisão. Tenta outra vez.', 'error'); return; }
+    if (!ok) { showToast('Não foi possível guardar a tua decisão. Tenta outra vez.', 'error'); return; }
     if (kind === 'stats_pool' && !on) showToast('Saíste da média. Deixas de contar a partir da próxima distribuição.', 'success');
     if (kind === 'leaderboard' && !on) showToast('O teu nome saiu das tabelas.', 'success');
   };

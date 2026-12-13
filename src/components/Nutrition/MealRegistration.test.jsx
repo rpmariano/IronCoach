@@ -291,6 +291,19 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it('gramas sem nome: o erro fica ligado ao campo do nome, com o foco nele; e o «+» desativado diz porquê', () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    const nome = screen.getByLabelText('Nome do alimento a adicionar');
+    const gramas = screen.getByLabelText(/^Gramas do alimento a adicionar/);
+    expect(screen.getByRole('button', { name: 'Adicionar alimento' })).toHaveAccessibleDescription('Escreve primeiro o nome do alimento.');
+    fireEvent.change(gramas, { target: { value: '100' } });
+    fireEvent.keyDown(gramas, { key: 'Enter' });
+    expect(nome).toHaveFocus();
+    expect(nome).toHaveAttribute('aria-invalid', 'true');
+    expect(nome).toHaveAccessibleDescription('Escreve o nome do alimento.');
+    expect(gramas).not.toHaveAttribute('aria-invalid');
+  });
+
   it('permite adicionar um alimento sem indicar as gramas — o Coach estima a porção', async () => {
     const finalMeal = { id: 'meal-9', meal_items: [{ id: 'item-9' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: finalMeal }, error: null });
@@ -672,7 +685,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
 
     expect(navigated).toBe(false);
     expect(useAppStore.getState().activeTab).toBe('nutricao');
-    expect(screen.getByText('Tens alterações por gravar')).toBeInTheDocument();
+    expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
   });
 
   it('"Sair sem gravar" descarta o formulário E completa a navegação pendente', () => {
@@ -680,7 +693,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem gravar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     // Sem limpar o navGuard antes de navegar, este setActiveTab ficava preso
@@ -700,7 +713,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('nutricao');
     await waitFor(() => {
-      expect(screen.queryByText('Tens alterações por gravar')).not.toBeInTheDocument();
+      expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
     });
     expect(attemptLeave('coach')).toBe(false);
   });
@@ -1166,13 +1179,36 @@ describe('MealRegistration — a despensa ao escrever', () => {
     fireEvent.change(gramas, { target: { value: '0' } });
     fireEvent.keyDown(gramas, { key: 'Enter' });
     const erro = screen.getByTestId('meal-food-error');
-    expect(erro).toHaveTextContent('Indica um valor de gramas válido.');
+    expect(erro).toHaveTextContent('Escreve as gramas entre 1 e 5000.');
     expect(screen.getByTestId('meal-add-food')).toContainElement(erro);
     expect(screen.getByTestId('action-bar')).not.toContainElement(erro);
     expect(gramas).toHaveFocus();
-    expect(gramas).toHaveAccessibleDescription('Indica um valor de gramas válido.');
+    expect(gramas).toHaveAccessibleDescription('Escreve as gramas entre 1 e 5000.');
     fireEvent.change(gramas, { target: { value: '80' } });
     expect(screen.queryByTestId('meal-food-error')).toBeNull();
+  });
+
+  it('99999 g não entra na lista; posto depois na lista, não se grava e o foco vai ao campo (9.ª crítica)', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    const nome = screen.getByLabelText('Nome do alimento a adicionar');
+    const gramas = screen.getByLabelText('Gramas do alimento a adicionar (opcional)');
+    fireEvent.change(nome, { target: { value: 'Arroz' } });
+    fireEvent.change(gramas, { target: { value: '99999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Escreve as gramas entre 1 e 5000.');
+    expect(screen.queryByTestId('meal-items')).toBeNull();
+    fireEvent.change(gramas, { target: { value: '150' } });
+    document.activeElement.blur(); // sem um campo com o foco, como depois de fechar o teclado
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
+    const naLista = screen.getByLabelText('Gramas de Arroz');
+    // O foco não cai no topo da página: vai para o alimento que entrou.
+    expect(screen.getByRole('group', { name: 'Arroz' })).toHaveFocus();
+    fireEvent.change(naLista, { target: { value: '99999' } });
+    expect(naLista).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Analisar refeição' }));
+    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Revê as gramas de «Arroz»: entre 1 e 5000 g.');
+    await waitFor(() => expect(naLista).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it('bug #79: sem espaço vazio por baixo; a barra só sai a escrever um alimento; foco nas Observações liberta-a', () => {
@@ -1516,7 +1552,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(screen.queryByTestId('meal-items')).toBeNull(); // os escritos já vêm na lista lida
     const perguntas = screen.getByTestId('meal-read-questions');
     expect(within(perguntas).getAllByRole('group')).toHaveLength(4);
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Li 2 alimentos. Revê as quantidades e responde ao que souberes antes de gravar.');
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Li 2 alimentos. Revê as quantidades e responde ao que souberes antes de guardar.');
     expect(analyzeBtn()).toBeEnabled();
   });
 
@@ -1610,7 +1646,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
     await readPhotos();
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos. Podes tentar outra vez, ou gravar assim');
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos. Podes tentar outra vez, ou guardar assim');
     expect(screen.queryByTestId('meal-read-items')).toBeNull();
     expect(analyzeBtn()).toBeEnabled();
 

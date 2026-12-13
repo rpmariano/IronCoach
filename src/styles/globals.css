@@ -293,7 +293,9 @@ body {
 
 /* ===== Animações ===== */
 .fade-in { animation: fadeIn .25s ease-out; }
-@keyframes fadeIn { from { opacity:0; transform:translateY(4px);} to {opacity:1; transform:translateY(0);} }
+/* Só opacidade: um transform no ecrã passa a ser a referência dos elementos fixos lá dentro (a barra de
+   guardar, a aba da Carol), que saltavam à entrada (9.ª crítica, P2). */
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
 
 /* "O conteúdo segue a pílula" — ponto 4 do handoff, animação 8 de
    `IronCoach - Animacoes.dc.html`. O painel do separador que fica ativo entra
@@ -312,8 +314,9 @@ body {
    escrever ficava a meio (8.ª crítica). Com muitas, cresce e rola como antes. */
 .coach-screen { min-height: calc(100dvh - var(--header-h) - var(--deletion-banner-h, 0px) - var(--scroll-pad-bottom)); }
 /* A conversa da Carol entra só com opacidade: um transform no ecrã passava a ser a referência dos
-   elementos fixos lá dentro (o botão das propostas), que saltavam durante a entrada (8.ª crítica). */
-.tab-enter-fade, .tab-enter > .tab-enter-fade { animation: tabEnterFade var(--dur-tab-content) var(--ease-out); }
+   elementos fixos lá dentro (o botão das propostas), que saltavam durante a entrada (8.ª crítica).
+   Também nas Provas, no Calendário, no Perfil e na Evolução, e num elemento fixo solto (9.ª crítica). */
+.tab-enter-fade, .tab-enter > .tab-enter-fade, .tab-enter > .fixed { animation: tabEnterFade var(--dur-tab-content) var(--ease-out); }
 @keyframes tabEnterFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tabEnter {
   from { transform: translateX(var(--tab-enter-from, 14px)); opacity: 0; }
@@ -805,8 +808,8 @@ html[data-page-hidden] .logo-loader-aura { animation-play-state: paused; }
   border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
 }
-:is(.reg-form, .data-form) input[aria-invalid="true"],
-:is(.reg-form, .data-form) textarea[aria-invalid="true"] { border-color: var(--danger); }
+/* !important: os :not() do poço, lá em cima, pesavam mais e o contorno nunca se via (9.ª crítica). */
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger) !important; }
 :is(.reg-form, .data-form) input:disabled,
 :is(.reg-form, .data-form) select:disabled,
 :is(.reg-form, .data-form) textarea:disabled { opacity: .55; box-shadow: none; }

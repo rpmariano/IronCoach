@@ -17,7 +17,7 @@ vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 vi.mock('../../lib/image', () => ({ compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }) }));
 
-const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ ops: [], invoke: vi.fn(), falhaLigar: false }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table) => {
@@ -28,8 +28,9 @@ vi.mock('../../lib/supabase', () => ({
         insert: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
         select: () => q,
         eq: (col, val) => { op.filters[col] = val; return q; },
+        single: () => q,
         maybeSingle: () => { mocks.ops.push(op); return Promise.resolve({ data: { id: op.filters.id }, error: null }); },
-        then: (res, rej) => { mocks.ops.push(op); return Promise.resolve({ data: [], error: null }).then(res, rej); },
+        then: (res, rej) => { mocks.ops.push(op); return Promise.resolve(mocks.falhaLigar && op.patch?.race_id ? { data: null, error: new Error('rede') } : { data: [], error: null }).then(res, rej); },
       };
       return q;
     },
@@ -95,6 +96,31 @@ describe('Registo da prova — tempo impossível', () => {
     fireEvent.change(duracao, { target: { value: '124' } });
     fireEvent.blur(duracao);
     expect(screen.getByTestId('rr-duracao-erro')).toHaveTextContent('1:24 parece minutos — querias dizer 1:24:00?');
+  });
+});
+
+describe('Registo da prova — a ligação falha depois de gravar à mão', () => {
+  afterEach(() => { mocks.falhaLigar = false; });
+  it('a corrida continua a ser dos campos: um print junto depois não lhe ganha', async () => {
+    mocks.invoke.mockReset();
+    mocks.falhaLigar = true;
+    localStorage.clear();
+    useAppStore.setState({
+      profile: PROFILE, session: { user: { id: 'user-1' } }, runs: [], shoes: [], coachPlans: [], coachPlanItems: [],
+      raceEvents: [PROVA], runRacePrefill: { raceId: 'race-1' },
+    });
+    const gravada = { ...CORRIDA, race_id: null, details: { official_time_seconds: 3400 }, distance_km: 10, duration_seconds: 3400, photo_paths: [] };
+    mocks.invoke.mockResolvedValue({ data: { run: gravada }, error: null });
+    renderReg();
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '56:40' } });
+    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir/ }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(mocks.ops.some((o) => o.patch?.race_id)).toBe(true));
+    await screen.findByRole('button', { name: /Tentar de novo/ });
+    const rascunho = () => JSON.parse(localStorage.getItem('ironcoach:u:user-1:corrida-rascunho:nova'));
+    await new Promise((r) => { setTimeout(r, 800); });
+    expect(rascunho()).toMatchObject({ createdRun: { id: 'run-1' }, createdManual: true });
   });
 });
 

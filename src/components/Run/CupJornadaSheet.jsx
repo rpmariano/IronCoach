@@ -92,7 +92,7 @@ export default function CupJornadaSheet({ view, round, onClose, onRegistar, onNa
     setAGravar(true);
     const res = await setCupParticipation(round.id, { decision: escolha, decision_source: 'atleta' });
     setAGravar(false);
-    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível gravar.', 'error'); return; }
+    if (!res?.ok) { showToast(res?.error?.message || 'Não foi possível guardar.', 'error'); return; }
     if (res.collided) { showToast('Ficou por decidir: é o dia de uma prova principal.', 'info'); return; }
     showToast('Decisão guardada.', 'success', { haptic: 'success' });
   };

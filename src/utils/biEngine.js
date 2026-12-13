@@ -13,6 +13,7 @@ import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 import { formatDistanceKm } from './paceMath';
 import { parseDurationToSeconds } from './run';
 import { withoutRaceDoneToday } from './raceDayPhase';
+import { missedTrainings } from './missedTrainings';
 import { todayISO } from '../lib/utils';
 // mealNutrients removido daqui — as duas únicas chamadas migraram para
 // @formulas/macroAdherence.ts e @formulas/energyAvailabilityWindow.ts (Fase E).
@@ -469,23 +470,9 @@ export function detectCoachInsights(dataIn, profile) {
 
     // 0. Adesão ao Plano (treinos por registar)
     if (data.coachPlanItems?.length > 0 && data.coachPlans?.length > 0) {
-      const now = new Date();
-      const todayStr = format(now, 'yyyy-MM-dd');
-      const past14DaysStr = format(subDays(now, 14), 'yyyy-MM-dd');
-      
-      const activePlanIds = data.coachPlans.filter(p => p.status === 'ativo').map(p => p.id);
-
-      const overdueWorkouts = data.coachPlanItems.filter(i => {
-        if (!activePlanIds.includes(i.plan_id)) return false;
-        if (i.kind === 'descanso' || i.status !== 'pendente') return false;
-        if (i.planned_date >= todayStr || i.planned_date < past14DaysStr) return false;
-        
-        // Verifica se o atleta registou algum treino nesse dia independentemente do plano
-        const hasRun = allRuns.some(r => format(parseISO(r.date), 'yyyy-MM-dd') === i.planned_date);
-        const hasGym = (data.gymSessions || []).some(s => format(parseISO(s.date), 'yyyy-MM-dd') === i.planned_date);
-        
-        return !hasRun && !hasGym;
-      });
+      // Os mesmos treinos falhados do ajuste do plano (missedTrainings.js). Aqui o estado procurado era
+      // 'ativo', que a base de dados não tem: o aviso nunca aparecia (2026-12-13).
+      const overdueWorkouts = missedTrainings({ ...data, runs: allRuns, lookbackDays: 14 });
 
       if (overdueWorkouts.length >= 3) {
         insights.push({

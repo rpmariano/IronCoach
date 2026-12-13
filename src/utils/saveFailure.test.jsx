@@ -77,7 +77,7 @@ describe('saveFailure', () => {
   it('o atleta nunca lê «Edge Function» nem um erro de JS em inglês; as frases da app passam', () => {
     expect(saveFailureMessage(new Error('Failed to send a request to the Edge Function'))).toBe(SAVE_GENERIC_TEXT);
     expect(saveFailureMessage(new TypeError('x is not a function'))).toBe(SAVE_GENERIC_TEXT);
-    expect(saveFailureMessage({ message: 'TypeError: Failed to fetch' }, 'Não gravei.')).toBe('Não gravei.');
+    expect(saveFailureMessage({ message: 'TypeError: Failed to fetch' }, 'Não guardei.')).toBe('Não guardei.');
     expect(saveFailureMessage(new Error('A refeição tem de ter um alimento.'))).toBe('A refeição tem de ter um alimento.');
     expect(saveFailureMessage(saveRefusal('Não percebi o print.'))).toBe('Não percebi o print.');
   });
@@ -120,7 +120,7 @@ describe('pendingLogs', () => {
 describe('SaveErrorLine', () => {
   it('com onRetry, «Tentar de novo» repete; sem ele, só a linha', () => {
     const onRetry = vi.fn();
-    const { rerender } = render(<SaveErrorLine message="Não consegui gravar." onRetry={onRetry} />);
+    const { rerender } = render(<SaveErrorLine message="Não consegui guardar." onRetry={onRetry} />);
     fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     rerender(<SaveErrorLine message="Escreve o nome." />);

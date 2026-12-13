@@ -41,6 +41,8 @@ import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
+import { profileValueProblems } from '../../utils/plausibleValues';
+import { focusMissingField } from '../shared/registration/RegistrationShell';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
 const PERFIL_TABS = 'perfil-tab';
@@ -208,6 +210,7 @@ export default function Perfil() {
      altera — water_last_activity_at (cron dos lembretes e registo de água) e
      water_reminder_muted_date — com valores que o rascunho tinha em cache. */
   const dirtyKeys = useRef(new Set());
+  const [bodyErrors, setBodyErrors] = useState({}); // { height_cm?, weight_kg? }
 
   // Separadores também se deslizam, como um carrossel (mesmo mecanismo do
   // Dashboard — ver esse ficheiro). Trocar de sub-tab a deslizar passa pela
@@ -466,13 +469,22 @@ export default function Perfil() {
         }
       }
 
-      if ('height_cm' in updates && updates.height_cm !== null) {
-        const hVal = updates.height_cm;
-        if (!Number.isInteger(hVal)) {
-          showToast('A altura deve ser um número inteiro em centímetros (ex.: 175).', 'error');
-          setIsSaving(false);
-          return false;
-        }
+      /* A altura e o peso com os limites do arranque (9.ª crítica), com o erro no campo. Aqui só chega
+         o que mudou: um valor antigo em que ninguém mexeu não trava. */
+      const problems = profileValueProblems({
+        height_cm: updates.height_cm === profile?.height_cm ? null : updates.height_cm,
+        weight_kg: updates.weight_kg === profile?.weight_kg ? null : updates.weight_kg,
+      });
+      if (!problems.height_cm && updates.height_cm != null && !Number.isInteger(updates.height_cm)) {
+        problems.height_cm = 'Escreve a altura em centímetros, sem casas decimais (por exemplo, 175).';
+      }
+      const firstBad = Object.keys(problems)[0];
+      if (firstBad) {
+        setBodyErrors(problems);
+        setLeavePrompt(null); // «Guardar e sair»: o aviso tapava o campo
+        focusMissingField(firstBad === 'height_cm' ? 'perfil-altura' : 'perfil-peso');
+        setIsSaving(false);
+        return false;
       }
 
       /* Ativar agora começa a contagem a partir deste momento, não do último
@@ -642,7 +654,7 @@ export default function Perfil() {
         if (leavePrompt?.target === 'coach') useAppStore.getState().setCoachIntent(null);
         setLeavePrompt(null);
       }}
-      title="Tens alterações por gravar"
+      title="Tens alterações por guardar"
       message="Se saíres agora, as alterações que fizeste neste separador não ficam guardadas."
     />
   );
@@ -681,7 +693,7 @@ export default function Perfil() {
     // --focus-ring: anel de teclado na cor do contexto (handoff, "Fidelity").
     // O Perfil é dourado como a prova — a mesma cor do indicador dos
     // separadores e do "Guardar alterações".
-    <div data-screen="perfil" className={`data-form ${GAP} fade-in`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
       {v2 ? (
@@ -771,13 +783,17 @@ export default function Perfil() {
               <div className="grid grid-cols-2 gap-3">
                 <div className={FIELD}>
                   <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
-                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm || ''} onChange={e => updateDraft('height_cm', parseFloat(e.target.value) || null)}
-                     />
+                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm || ''} onChange={e => { setBodyErrors({}); updateDraft('height_cm', parseFloat(e.target.value) || null); }}
+                    aria-invalid={bodyErrors.height_cm ? true : undefined}
+                    aria-describedby={bodyErrors.height_cm ? 'perfil-altura-erro' : undefined} />
+                  {bodyErrors.height_cm && <p id="perfil-altura-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{bodyErrors.height_cm}</p>}
                 </div>
                 <div className={FIELD}>
                   <label htmlFor="perfil-peso" className={LBL}>Peso atual (kg)</label>
-                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg || ''} onChange={e => updateDraft('weight_kg', parseFloat(e.target.value) || null)}
-                     />
+                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg || ''} onChange={e => { setBodyErrors({}); updateDraft('weight_kg', parseFloat(e.target.value) || null); }}
+                    aria-invalid={bodyErrors.weight_kg ? true : undefined}
+                    aria-describedby={bodyErrors.weight_kg ? 'perfil-peso-erro' : undefined} />
+                  {bodyErrors.weight_kg && <p id="perfil-peso-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{bodyErrors.weight_kg}</p>}
                 </div>
               </div>
               <p className="text-[11px] text-[var(--text-3)] -mt-1">
@@ -811,9 +827,8 @@ export default function Perfil() {
                 className={v2 ? 'v2-perfil-link' : 'w-full min-h-[44px] flex items-center justify-between gap-2 bg-[var(--surface-soft)] border border-[var(--border-glass)] rounded-xl px-3 py-2.5 text-left hover:bg-[var(--surface-glass)] transition'}
               >
                 <span className="text-[11px] text-[var(--text-3)]">
-                  Restrições alimentares e alergias agora vivem na aba{' '}
-                  <span className="font-semibold" style={{ color: 'var(--mod-coach-to)' }}>Carol</span>
-                  , junto da Memória da Carol.
+                  As restrições alimentares e as alergias estão na aba{' '}
+                  <span className="font-semibold" style={{ color: 'var(--mod-coach-to)' }}>Carol</span>, com a Memória da Carol.
                 </span>
                 <ChevronRight size={14} className="text-[var(--text-3)] shrink-0" />
               </button>

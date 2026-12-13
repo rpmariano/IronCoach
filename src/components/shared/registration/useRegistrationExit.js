@@ -49,7 +49,9 @@ export default function useRegistrationExit({ isDirty, onClose, draftKey }) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty]);
 
-  const close = () => {
+  /* `saved`: fecha-se porque se guardou (quem fecha decide se ainda repõe o ecrã de origem).
+     `navigating`: já se mudou de separador (falar com a Carol), e o ecrã de origem tapava-o. */
+  const close = ({ saved = false, navigating = false } = {}) => {
     autoCloseRef.current = true;
     const target = pendingNavTarget.current;
     pendingNavTarget.current = null;
@@ -62,7 +64,7 @@ export default function useRegistrationExit({ isDirty, onClose, draftKey }) {
       } catch { /* sem storage */ }
     }
     // Com um destino pendente (troca de separador), fecha sem repor o ecrã de origem (Design v2).
-    onClose?.(target ? { navigating: true } : undefined);
+    onClose?.(target || navigating ? { navigating: true } : saved ? { saved: true } : undefined);
     if (target) {
       setNavGuard(null);
       useAppStore.getState().setActiveTab(target);
