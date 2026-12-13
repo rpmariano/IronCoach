@@ -1506,14 +1506,24 @@ function shoeId(body: Record<string, unknown>): string | null {
 // A temperatura do relógio (5.6) também só vem dos prints.
 const IMAGE_ONLY_DETAILS = ["source_app", "regularity_score", "recommended_hydration_ml", "temperature_c"] as const;
 
+/* A classificação da prova: vem do diploma ou é escrita à mão, e nem os prints
+   nem o pedido manual a trazem (RACE_CLASSIFICATION_KEYS em
+   RunRegistration.jsx). A app grava-a a seguir (persistRaceResultDetails), mas
+   o servidor não a pode apagar entretanto: se a app fechasse, perdia-se. */
+const RACE_CLASSIFICATION_DETAILS = [
+  "bib_number", "age_group", "age_group_position", "gender_position", "participants", "gun_time_seconds", "official_splits",
+] as const;
+
 export function keepImageOnlyDetails(
   existing: unknown,
   next: Record<string, unknown> | null,
+  // Só numa prova que continua a ser prova fica a classificação.
+  kind: string | null = null,
 ): Record<string, unknown> | null {
   const prev = existing && typeof existing === "object" ? existing as Record<string, unknown> : {};
   const out: Record<string, unknown> = { ...(next || {}) };
   let kept = false;
-  for (const k of IMAGE_ONLY_DETAILS) {
+  for (const k of [...IMAGE_ONLY_DETAILS, ...(kind === "competicao" ? RACE_CLASSIFICATION_DETAILS : [])]) {
     if (out[k] == null && prev[k] != null) {
       out[k] = prev[k];
       kept = true;
@@ -1620,26 +1630,118 @@ export function mergeRunExtraction(read: RunExtraction, typed: RunExtraction | n
  *  vinha sem eles e o update gravava null. Campo a campo: uma leitura que traz
  *  só a distância ganha na distância e mantém o tempo gravado.
  *
- *  Com um print RETIRADO (`dropped`) não se mantém nada: o que está gravado
- *  pode ter vindo desse print errado, e a corrida não guarda de onde veio cada
- *  número. Fica como antes — vale o que os prints que ficaram disserem. */
+ *  Retirar um print não muda a regra (decisão do Rui, 2026-12-13): a corrida
+ *  não guarda de onde veio cada número, e uma distância ou um tempo errados
+ *  veem-se e corrigem-se na edição; um valor apagado não se recupera. O que a
+ *  edição não mostra (IMAGE_ONLY_DETAILS) é a exceção: ver keepSavedDetails. */
 export function resolveReanalysisExtraction(
   read: RunExtraction,
   typed: RunExtraction | null,
   saved: { distance_km?: unknown; duration_seconds?: unknown },
-  dropped: string[],
 ): RunExtraction {
   const positive = (v: unknown): number | null => {
     const n = typeof v === "string" ? Number(v) : v;
     return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
   };
   // Um 0 lido é o mesmo que não ler: não apaga o que lá está.
-  const base: RunExtraction = dropped.length ? read : {
+  const base: RunExtraction = {
     ...read,
     distance_km: positive(read.distance_km) ?? positive(saved.distance_km),
     duration_seconds: positive(read.duration_seconds) ?? positive(saved.duration_seconds),
   };
   return hasTypedRunValues(typed) ? mergeRunExtraction(base, typed) : base;
+}
+
+/* O que só existe numa prova: o tempo oficial, a posição e a classificação. */
+const RACE_ONLY_DETAILS: ReadonlySet<string> = new Set(["official_time_seconds", "position", ...RACE_CLASSIFICATION_DETAILS]);
+/* O que só existe num treino com repetições (REPEAT_TRAINING_TYPES). */
+const REPEAT_ONLY_DETAILS: ReadonlySet<string> = new Set(["warmup_minutes", "recovery_seconds"]);
+/* Onde um 0 lido é um valor (um percurso plano), e não «não vi». */
+const ZERO_IS_A_READING: ReadonlySet<string> = new Set(["elevation_gain_m", "elevation_loss_m", "asymmetry_pct"]);
+
+/* A folga entre a soma dos parciais e a distância: 5 %, no mínimo 200 m. Nas
+   corridas gravadas (2026-12-13) a soma nunca passa da distância mais de 10 m;
+   os 5 % deixam passar a distância oficial escrita por cima da do relógio
+   (21,1 km com 21,77 km de parciais). */
+const SPLITS_TOLERANCE = { ratio: 0.05, km: 0.2 };
+
+/** Os parciais gravados servem para a distância com que a corrida fica?
+ *
+ *  - A soma passa da distância (21 parciais de 1 km numa corrida de 10): são de
+ *    outra corrida. Não servem, e davam um recorde falso (computeBestPace).
+ *  - A soma fica aquém: é normal com o último parcial em falta ou nas
+ *    repetições, que não contam as pausas (3,00 de 5,29 km). Só não servem se a
+ *    distância também mudou face à que estava gravada com eles.
+ *  - Sem como comparar, servem: sem distância final, sem nenhum parcial com
+ *    distância, num formato que não é uma lista; e, aquém, quando há um parcial
+ *    com tempo e sem distância ou a corrida não tinha distância. */
+export function savedSplitsFit(splits: unknown, finalKm: number | null, savedKm: unknown): boolean {
+  if (!Array.isArray(splits) || !finalKm || !(finalKm > 0)) return true;
+  let sum = 0;
+  let unknown = false;
+  for (const s of splits as (RunSplit | null)[]) {
+    const km = s?.distance_km;
+    if (typeof km === "number" && Number.isFinite(km) && km >= 0) sum += km;
+    else unknown = true;
+  }
+  if (!(sum > 0)) return true;
+  // Um metro a mais: 2,2 − 2 não dá 0,2 certos em binário.
+  const slack = Math.max(SPLITS_TOLERANCE.km, finalKm * SPLITS_TOLERANCE.ratio) + 0.001;
+  if (sum - finalKm > slack) return false;
+  if (finalKm - sum <= slack || unknown) return true;
+  const before = Number(savedKm);
+  return !(before > 0) || Math.abs(finalKm - before) <= slack;
+}
+
+/** Os `details` de uma reanálise (2026-12-13): `next` é o que o atleta escreveu
+ *  e o que os prints trouxeram (detailsFromExtraction); o que nenhum dos dois
+ *  trouxe fica como estava gravado, chave a chave. Os parciais e as zonas são
+ *  uma chave cada: ou vem o bloco novo inteiro, ou fica o gravado inteiro.
+ *
+ *  - Só fica o que faz sentido no tipo de agora: uma prova que passa a treino
+ *    perde os dados oficiais; um intervalado que passa a contínuo perde o
+ *    aquecimento e a recuperação. A disciplina (race_type) já vem resolvida.
+ *  - Um 0 escrito é uma escolha: não traz o valor antigo de volta.
+ *  - Uma app que a leitura não reconheceu não apaga a que já se sabia.
+ *  - Os parciais só ficam se servirem para a distância final (savedSplitsFit).
+ *  - Com um print retirado, o que a edição não mostra (IMAGE_ONLY_DETAILS: a
+ *    temperatura, a regularidade, a hidratação e a app) só fica se os prints
+ *    que restam o trouxerem: os 38 °C de um print errado chegavam à Carol e o
+ *    atleta não tinha onde os corrigir. O resto fica, com ou sem retirados.
+ *  Nenhuma chave de `details` é calculada a partir de outra: não há derivados a refazer. */
+export function keepSavedDetails(
+  next: Record<string, unknown> | null,
+  saved: unknown,
+  opts: {
+    kind: string;
+    trainingType: string | null;
+    extraction: RunExtraction;
+    typed: RunExtraction | null;
+    savedDistanceKm: unknown;
+    photosRemoved: boolean;
+  },
+): Record<string, unknown> | null {
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return next;
+  const out: Record<string, unknown> = { ...(next || {}) };
+  const repeats = opts.kind === "treino" && !!opts.trainingType && REPEAT_TRAINING_TYPES.has(opts.trainingType);
+  const typed = (opts.typed ?? {}) as Record<string, unknown>;
+  const extraction = opts.extraction as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(saved as Record<string, unknown>)) {
+    if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) continue;
+    if (key === "race_type") continue;
+    if (RACE_ONLY_DETAILS.has(key) && opts.kind !== "competicao") continue;
+    if (REPEAT_ONLY_DETAILS.has(key) && !repeats) continue;
+    if (opts.photosRemoved && (IMAGE_ONLY_DETAILS as readonly string[]).includes(key)) continue;
+    if (key === "splits" && !savedSplitsFit(value, opts.extraction.distance_km, opts.savedDistanceKm)) continue;
+    if (key === "source_app") {
+      if (out[key] === undefined || out[key] === FONTE_NAO_RECONHECIDA) out[key] = value;
+      continue;
+    }
+    if (out[key] !== undefined) continue;
+    if (typed[key] === 0 || (extraction[key] === 0 && ZERO_IS_A_READING.has(key))) continue;
+    out[key] = value;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** O que só os prints sabem, vindo da pré-leitura (`read_details`), já limpo:
@@ -1802,9 +1904,21 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       // e o tempo gravados ficam quando a leitura não os traz: daqui para baixo
       // (details, o update e a nota da Carol) lê-se só result.extraction.
       const typedRe = body.typed && typeof body.typed === "object" ? cleanTypedArrays(extractionFromForm(body.typed as Record<string, unknown>)) : null;
-      result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing, dropped) };
+      result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing) };
 
-      const details = detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType);
+      // O que nem o atleta nem os prints trouxeram fica como estava gravado.
+      const details = keepSavedDetails(
+        detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType),
+        existing.details,
+        {
+          kind,
+          trainingType: existingTrainingType,
+          extraction: result.extraction,
+          typed: typedRe,
+          savedDistanceKm: existing.distance_km,
+          photosRemoved: dropped.length > 0,
+        },
+      );
       const patch: Record<string, unknown> = {
         kind,
         training_type: existingTrainingType,
@@ -1938,7 +2052,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
           .maybeSingle();
         if (fetchError) return jsonResponse({ error: `Falha a procurar corrida: ${fetchError.message}` }, 500);
         if (!existing) return jsonResponse({ error: "Corrida não encontrada" }, 404);
-        const editedDetails = keepImageOnlyDetails(existing.details, details);
+        const editedDetails = keepImageOnlyDetails(existing.details, details, kind);
 
         const { data: updatedRun, error: updateError } = await sb
           .from("runs")
