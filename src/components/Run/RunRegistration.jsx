@@ -3538,7 +3538,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 active={runKind === 'treino' && !isWalkSelected}
                 aria-pressed={runKind === 'treino' && !isWalkSelected}
                 variant="run"
-                onClick={() => { setRunKind('treino'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
+                // Pelo tipo e não por isWalkSelected: vindo de «Prova», a caminhada de antes ainda lá podia estar.
+                onClick={() => { setRunKind('treino'); if (runTrainingType === WALK_TRAINING_TYPE) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >
@@ -3548,7 +3549,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 active={runKind === 'competicao'}
                 aria-pressed={runKind === 'competicao'}
                 variant="run"
-                onClick={() => { setRunKind('competicao'); setIsFormDirty(true); }}
+                onClick={() => { setRunKind('competicao'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >

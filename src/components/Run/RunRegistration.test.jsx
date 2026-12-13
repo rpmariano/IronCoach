@@ -2487,6 +2487,17 @@ describe('RunRegistration — Caminhada', () => {
     expect(body.name).toBe('Caminhada de Hoje');
   });
 
+  it('Caminhada, Prova e Treino: fica em Treino, e a Prova não leva o nome da caminhada (9.ª crítica)', async () => {
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/ }));
+    expect(screen.queryByDisplayValue('Caminhada de Hoje')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Treino$/ }));
+    expect(screen.getByRole('button', { name: /^Treino$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Caminhada' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByDisplayValue('Corrida de Hoje')).toBeInTheDocument();
+  });
+
   it('voltar a "Treino" repõe um tipo de corrida (contínuo) e o nome por omissão', async () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
