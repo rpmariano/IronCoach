@@ -195,7 +195,7 @@ export function StepCarol() {
       </div>
 
       <CarolNote style={{ marginTop: 24 }}>
-        Para começar preciso de te conhecer. São seis perguntas, dois minutos. Explico sempre porque pergunto.
+        Para começar preciso de te conhecer. São sete passos, dois minutos. Explico sempre porque pergunto.
       </CarolNote>
     </>
   );

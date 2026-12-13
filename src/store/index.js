@@ -197,6 +197,8 @@ let goalHistoryReloadSeq = 0;
 // O pedido do resumo diário em curso, se houver — ver loadDailySummary.
 // Fora do estado do store porque não é coisa que a UI leia; é só a trava.
 let dailySummaryInFlight = null;
+// Cada copo de água desta sessão: a atividade que pôs no perfil e a de antes, para o «Anular».
+const waterActivityByLog = new Map();
 
 // ── As impressões que já contam como vistas ou dispensadas (ação 5.1) ────
 /* Os últimos 14 dias de coach_impressions, pela data de Lisboa que
@@ -1475,6 +1477,18 @@ export const useAppStore = create((set, get) => ({
     const { data, error } = await supabase.from('water_logs').delete().eq('id', id).select('id');
     if (error || !Array.isArray(data) || data.length === 0) { console.error('Error removing water log:', error || id); return false; }
     set((state) => ({ waterLogs: state.waterLogs.filter((w) => w.id !== id) }));
+    /* O copo adiou o lembrete seguinte: sem ele, a última atividade volta a ser a de antes. Só se
+       ainda for a deste copo (um copo ou um lembrete mais recente não se apaga). Sem esperar: o copo
+       já saiu. */
+    const activity = waterActivityByLog.get(id);
+    waterActivityByLog.delete(id);
+    activity?.then(async (a) => {
+      if (!a) return;
+      const { data: back, error: backError } = await supabase.from('profiles')
+        .update({ water_last_activity_at: a.before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
+      if (backError) { console.error('Error restoring water activity:', backError); return; }
+      if (back?.length) set((state) => ({ profile: { ...state.profile, water_last_activity_at: a.before } }));
+    }).catch((err) => console.error('Error restoring water activity:', err));
     return true;
   },
   addWaterLog: async (amount, userId) => {
@@ -1496,11 +1510,20 @@ export const useAppStore = create((set, get) => ({
       set(state => ({ waterLogs: [data, ...state.waterLogs] }));
       
       // Update profile last activity (fire and forget to not block UI)
-      supabase.from('profiles').update({ water_last_activity_at: now.toISOString() }).eq('id', userId).then(({error: err}) => {
-        if(!err) {
-          set(state => ({ profile: { ...state.profile, water_last_activity_at: now.toISOString() } }));
-        }
-      });
+      const at = now.toISOString();
+      const local = get().profile?.water_last_activity_at ?? null;
+      waterActivityByLog.set(data.id, (async () => {
+        // A de antes lê-se da BD: o cron dos lembretes também a escreve, e a do store pode ser velha.
+        let before = local;
+        try {
+          const { data: row, error: readError } = await supabase.from('profiles').select('water_last_activity_at').eq('id', userId).maybeSingle();
+          if (!readError && row) before = row.water_last_activity_at ?? null;
+        } catch { /* fica a do store */ }
+        const { error: err } = await supabase.from('profiles').update({ water_last_activity_at: at }).eq('id', userId);
+        if (err) return null;
+        set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
+        return { userId, at, before };
+      })().catch((e) => { console.error('Error updating water activity:', e); return null; }));
       return data;
     } catch (err) {
       console.error('Error in addWaterLog:', err);

@@ -98,31 +98,37 @@ const GYM_METRICS = [
   { key: 'calories', id: 'gr-calorias-kcal', label: 'Calorias', unit: 'kcal', min: 0, max: 10000 },
 ];
 
-/** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }. */
-export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr, calories }) {
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }.
+ *  `saved`: o treino já gravado, a editar ({ exercises, durationSeconds, avgHr, maxHr, calories }); um
+ *  valor antigo que ninguém mexeu não trava, como na corrida e no corpo. */
+export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr, calories }, saved = null) {
   for (const ex of exercises) {
     const name = (ex.name || '').trim();
     if (!name || ex.type === 'cardio') continue;
+    const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
+    const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
     const maxKg = LEG_MACHINE.test(name) ? MAX_LEG_MACHINE_KG : MAX_LOAD_KG;
     for (const [i, s] of (ex.sets || []).entries()) {
       const kg = readNumber(s.weight);
       const reps = readNumber(s.reps);
-      if (kg !== null && (kg < 0 || kg > maxKg)) {
+      if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
         return { exerciseKey: ex.key, field: `gs-kg-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(kg)} kg está fora do possível. Confirma a carga.` };
       }
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
-      if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS))) {
+      if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
         return { exerciseKey: ex.key, field: `gs-reps-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições está fora do possível. Confirma o valor.` };
       }
     }
   }
   const secs = parseDurationInput(String(durationStr || ''));
-  if (Number.isFinite(secs) && secs > 86400) {
+  if (Number.isFinite(secs) && secs > 86400 && secs !== readNumber(saved?.durationSeconds)) {
     return { field: 'gr-duracao-ex-43m', message: 'Duração: mais de 24 horas. Confirma o valor.' };
   }
   for (const m of GYM_METRICS) {
     const v = readNumber({ avgHr, maxHr, calories }[m.key]);
-    if (v !== null && (v < m.min || v > m.max)) {
+    if (v !== null && (v < m.min || v > m.max) && v !== readNumber(saved?.[m.key])) {
       return { field: m.id, message: `${m.label}: ${fmt(v)} ${m.unit} está fora do possível. Confirma o valor.` };
     }
   }
@@ -134,5 +140,6 @@ export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], k
   const filled = (v) => String(v ?? '').trim() !== '';
   if (exercises.some((ex) => filled(ex.name))) return false;
   if (kind === 'aula' ? classTypes.length : categories.length) return false;
-  return ![durationStr, calories, avgHr, maxHr, exertion, name, notes].some(filled);
+  // O esforço vai de 1 a 10: um 0 (de um rascunho antigo) é «sem esforço».
+  return !(Number(exertion) > 0) && ![durationStr, calories, avgHr, maxHr, name, notes].some(filled);
 }

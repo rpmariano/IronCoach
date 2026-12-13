@@ -341,7 +341,7 @@ export default function Calendar() {
   // O que o plano tinha neste dia e ficou por registar: a marca oca da grelha, dita por extenso.
   const porRegistarDoPlano = v2 && planByDay?.get(selectedDayStr) && !(raceEvents || []).some((r) => r?.status !== 'cancelada' && r?.date?.slice(0, 10) === selectedDayStr)
     && dayStatus(selectedDayStr, { today: hojeISO, items: planByDay.get(selectedDayStr), runs, gym: gymSessions }).state === 'porRegistar'
-    ? trainingItems(liveItems(planByDay.get(selectedDayStr))).filter((i) => i.status === 'pendente' && !isRacePlanItem(i) && (filter.type === CALENDAR_ALL || filter.type === i.kind)) : [];
+    ? trainingItems(liveItems(planByDay.get(selectedDayStr))).filter((i) => i.status === 'pendente' && (filter.type === CALENDAR_ALL || filter.type === (isRacePlanItem(i) ? 'prova' : i.kind))) : [];
 
   const hasRecords = selectedRuns.length > 0 || selectedRaces.length > 0 || selectedGym.length > 0 || selectedMeals.length > 0 || selectedBody.length > 0;
 

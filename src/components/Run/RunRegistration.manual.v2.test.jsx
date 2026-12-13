@@ -293,6 +293,85 @@ describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
   });
 });
 
+describe('O registo à mão · uma corrida do plano já gravada (revisão de 2026-12-13)', () => {
+  const ITEM = { id: 'i1', plan_id: 'p1', kind: 'corrida', training_type: 'continuo', planned_date: todayISO(), status: 'pendente', target_distance_km: 10, target_duration: 3000 };
+  const gravada = {
+    id: 'run-m', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: [],
+  };
+  const original = useAppStore.getState().completePlanItem;
+  let completar;
+  beforeEach(() => {
+    act(() => setDesignV2(true));
+    completar = vi.fn(async () => true);
+    useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [ITEM], planItemPrefill: ITEM, completePlanItem: completar });
+  });
+  afterEach(() => useAppStore.setState({ coachPlans: [], coachPlanItems: [], planItemPrefill: null, completePlanItem: original }));
+
+  // Grava com os alvos do plano por mexer, e abre a folha do «Juntar mais dados».
+  const gravarEJuntar = async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    const manual = screen.queryByTestId('v2-reg-manual');
+    if (manual) fireEvent.click(manual);
+    expect(document.getElementById('rr-distancia')).toHaveValue(10);
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Juntar mais dados' }));
+    return screen.findByTestId('missing-metrics-bottom-sheet');
+  };
+  const redePendurada = () => {
+    let soltar;
+    completar.mockImplementation(() => new Promise((r) => { soltar = () => r(true); }));
+    mocks.invoke.mockResolvedValue({ data: { run: { ...gravada, id: 'run-2' } }, error: null });
+    return () => act(async () => { soltar(); });
+  };
+
+  it('dois toques em «Guardar corrida» com a rede pendurada: uma só corrida', async () => {
+    const folha = await gravarEJuntar();
+    fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
+    const soltar = redePendurada();
+    const botao = await screen.findByTestId('v2-runreg-save');
+    // No mesmo gesto, antes de o ecrã redesenhar: a guarda é síncrona.
+    act(() => { botao.click(); botao.click(); });
+    expect(screen.getByTestId('v2-runreg-save')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    await soltar();
+    expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(completar).toHaveBeenCalledTimes(2); // ao gravar e ao fechar
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+  });
+
+  it('«Prosseguir» e logo «Guardar corrida» com a rede pendurada: uma só corrida', async () => {
+    const folha = await gravarEJuntar();
+    const soltar = redePendurada();
+    fireEvent.click(within(folha).getByRole('button', { name: /Prosseguir/ }));
+    fireEvent.click(await screen.findByTestId('v2-runreg-save'));
+    await soltar();
+    expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
+  });
+
+  it('se o item do plano falhar, a corrida fecha na mesma', async () => {
+    const folha = await gravarEJuntar();
+    completar.mockRejectedValue(new Error('rede'));
+    fireEvent.click(within(folha).getByRole('button', { name: /Prosseguir/ }));
+    expect(await screen.findByTestId('record-confirmation')).toBeInTheDocument();
+  });
+
+  it('juntar um print depois: a distância e o tempo gravados com os alvos do plano vão como escritos', async () => {
+    const folha = await gravarEJuntar();
+    fireEvent.click(within(folha).getByRole('button', { name: /Mais prints/ }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    expect(mocks.invoke.mock.calls[1][1].body.typed).toMatchObject({ distance_km: 10, duration_seconds: 3000 });
+  });
+});
+
 describe('O registo à mão · v1 igual', () => {
   beforeEach(() => act(() => setDesignV2(false)));
 

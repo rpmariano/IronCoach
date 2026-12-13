@@ -547,6 +547,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const [createdFormSigForDraft, setCreatedFormSigForDraft] = useState(null);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /* Uma gravação ou um fecho de cada vez. O ref é a guarda síncrona: um segundo toque antes de a rede
+     responder não pode gravar outra corrida (revisão de 2026-12-13). `finishing` é só para o botão. */
+  const savingRef = useRef(false);
+  const [finishing, setFinishing] = useState(false);
   /* Bug #49: a gravação escrita (ou a edição que reanalisa) também espera
      pela Carol — 'manual' | 'foto' (a reanálise de prints trocados) | null.
      Decide-se no handleSubmit, que é onde se sabe se vai haver chamada. */
@@ -702,6 +706,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   };
 
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada', missing = []) => {
+    // Fechada: deixa de ser a corrida deste ecrã. Antes de apagar o rascunho, e antes da confirmação.
+    forgetCreatedRun();
     const hadPendingNav = exit.hasPendingNav();
     // O primeiro registo deste tipo, ou um recorde de treino (ritmo aos
     // 5/10/21 km, a corrida mais longa): a Carol diz o que ele quer dizer
@@ -1125,6 +1131,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
       const run = persisted.createdRun;
       createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
+      planValuesRef.current = {}; // gravados com ela (ver adoptCreatedRun)
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1806,7 +1813,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // gravar a mesma corrida de formas diferentes (uma comprimida e analisada
   // pela IA, outra crua e sem análise nenhuma).
   const handleAnalyzeRun = async () => {
-    if (!runPhotos.length || analyzingRun) return;
+    if (!runPhotos.length || analyzingRun || savingRef.current) return;
 
     if (!runName.trim()) {
       failValidation('Preenche o nome da corrida.');
@@ -1870,6 +1877,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const shown = new Set([...runPhotos.filter((p) => p.path).map((p) => p.path), ...freshPaths]);
     // `manual`: gravada pelos campos. O que lá está é dele, e ganha à leitura de um print junto depois.
     createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)), manual };
+    // Gravados, os alvos do plano por mexer passam a ser valores dele: sem isto iam como vazios (typed)
+    // e a leitura de um print apagava-os (revisão de 2026-12-13; PRD: o que foi escrito ganha).
+    planValuesRef.current = {};
     setPendingCreatedRun(run);
   };
 
@@ -1894,10 +1904,24 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // O fecho da corrida criada pela análise por foto (logo, ou depois do
   // aviso das métricas em falta).
   const finishCreatedRun = async (run) => {
-    forgetCreatedRun();
-    upsertRunInStore(run);
-    await completePlanItemForRun(run);
-    await finishSavedRun(run, 'Corrida registada');
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setFinishing(true);
+    try {
+      upsertRunInStore(run);
+      try {
+        await completePlanItemForRun(run);
+      } catch (err) {
+        // A corrida está gravada: o item do plano não a pode impedir de fechar.
+        console.warn('Item do plano não marcado como concluído', err);
+      }
+      // Só se esquece no fim (finishCreateAndGoToCalendar, finishRaceAndGoToHub): esquecida antes de
+      // a rede responder, outro toque gravava uma segunda corrida.
+      await finishSavedRun(run, 'Corrida registada');
+    } finally {
+      savingRef.current = false;
+      setFinishing(false);
+    }
   };
 
   /* O formulário ainda diz o mesmo que a corrida gravada, no que não vem da
@@ -2113,6 +2137,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Callback ao decidir prosseguir no Bottom Sheet sem adicionar mais métricas
   const handleProceedAnyway = async () => {
+    if (savingRef.current) return;
     setShowMissingMetricsSheet(false);
     setUserBypassedMissingSheet(true);
     // Vindo do formulário (o aviso também aparece aí), o que o atleta
@@ -2150,6 +2175,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const handleSaveCorrida = async (forceBypassMissing = false, forceReanalyze = false) => {
     const isBypass = forceBypassMissing === true;
     const isForceReanalyze = forceReanalyze === true;
+    if (savingRef.current) return;
 
     if (!runName.trim()) {
       failValidation('Preenche o nome da corrida.');
@@ -2214,6 +2240,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       return;
     }
 
+    savingRef.current = true;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -2381,6 +2408,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
+      savingRef.current = false;
       setIsSubmitting(false);
       setSavingWithCarol(null);
     }
@@ -2609,7 +2637,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
        métricas mudadas no formulário gravam-se por ele; prints novos (ou
        data, notas, tipo mudados) reanalisam; sem mudanças fecha como estava. */
   const handleAnalyze = () => {
-    if (isSubmitting || analyzingRun || reading) return;
+    if (savingRef.current || isSubmitting || analyzingRun || reading) return;
     if (needsRead) { handleReadRunPrints(); return; }
     const fresh = runPhotos.some((p) => p.base64);
     const created = createdRunRef.current;
@@ -2684,7 +2712,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     return 'Falta o tempo.';
   })();
   const handleSaveManualV2 = () => {
-    if (isSubmitting || analyzingRun || reading) return;
+    if (savingRef.current || isSubmitting || analyzingRun || reading) return;
     if (v2Stage === 'shot') setManualOpenV2(true);
     // Já gravada e sem nada de novo: fecha, sem a voltar a analisar.
     const created = createdRunRef.current;
@@ -2723,18 +2751,18 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       className="v2-btn"
       data-testid="v2-runreg-save"
       onClick={handleSaveManualV2}
-      disabled={isSubmitting || analyzingRun || reading}
-      aria-busy={isSubmitting || undefined}
+      disabled={isSubmitting || finishing || analyzingRun || reading}
+      aria-busy={isSubmitting || finishing || undefined}
     >
-      {isSubmitting ? 'A guardar…' : 'Guardar corrida'}
+      {isSubmitting || finishing ? 'A guardar…' : 'Guardar corrida'}
     </button>
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
     // No modo prova o botão nomeia o que está mesmo a acontecer.
     <CoachAnalyzeButton
       onClick={handleAnalyze}
-      disabled={isSubmitting || analyzingRun || reading || shotWithoutPhotoV2}
-      busy={isSubmitting || analyzingRun}
+      disabled={isSubmitting || finishing || analyzingRun || reading || shotWithoutPhotoV2}
+      busy={isSubmitting || finishing || analyzingRun}
       label={isRaceMode ? 'Registar a prova' : 'Analisar corrida'}
       aria-describedby={shotWithoutPhotoV2 ? 'v2-reg-shot-hint' : undefined}
     />
@@ -4161,7 +4189,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
         handleAnalyze();
       }}
-      isSaving={isSubmitting || analyzingRun}
+      isSaving={isSubmitting || finishing || analyzingRun}
       confirmation={confirmation}
       primaryAction={primaryAction}
       error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSubmitting }}

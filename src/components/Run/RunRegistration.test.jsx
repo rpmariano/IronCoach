@@ -382,13 +382,11 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       // O rascunho grava com espera: aqui simula-se que já a tinha guardado.
       localStorage.setItem('ironcoach:corrida-rascunho:nova', JSON.stringify({ createdRun: gravada, runName: 'Corrida de Hoje' }));
       fireEvent.click(screen.getByRole('button', { name: /Prosseguir sem estas métricas/i }));
-      // Logo ao fechar a corrida — antes da confirmação e de o ecrã fechar
-      // (que apaga o rascunho inteiro): o resto do rascunho fica, sem ela.
+      // Ao fechar a corrida, antes de o ecrã fechar. Enquanto a rede não responde ela fica no
+      // rascunho: esquecê-la aí deixava um segundo toque gravar outra (revisão de 2026-12-13).
       await waitFor(() => {
         const draft = JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'));
-        expect(draft).not.toBeNull();
-        expect(draft.runName).toBe('Corrida de Hoje');
-        expect(draft.createdRun).toBeUndefined();
+        expect(draft?.createdRun).toBeUndefined();
       });
       expect(onClose).not.toHaveBeenCalled();
     });
