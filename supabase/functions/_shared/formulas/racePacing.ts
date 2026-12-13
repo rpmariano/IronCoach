@@ -168,9 +168,8 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
         instruction = "Aguentar: aqui custa, o ritmo é para manter.";
       } else if (km === decisionKm) {
         label = "decidir"; delta = 0;
-        instruction = ambitious
-          ? "Ponto de decisão: se te sentes bem, é aqui que vais ao objetivo; se não, mantém."
-          : "Ponto de decisão: se te sentes bem, acelera a partir daqui; se não, mantém o ritmo.";
+        // A mesma frase com objetivo ambicioso: aqui ele já não se alcança (decisão do Rui, 8.ª crítica, 2026-12-13).
+        instruction = "Ponto de decisão: se te sentes bem, acelera a partir daqui; se não, mantém o ritmo.";
       } else if (km < finalFrom) {
         label = "acelerar"; delta = PUSH_DELTA;
         instruction = "Se decidiste acelerar, é este o ritmo; senão, o ritmo alvo.";

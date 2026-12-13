@@ -49,7 +49,7 @@ Deno.test("objetivo ambicioso (>3% abaixo da previsão): o plano monta-se na pre
   assertEquals(plan.basis, "previsao");
   assertEquals(plan.basePaceSecPerKm, Math.round(6810 / 21.1));
   assertStringIncludes(plan.notes[0], "mais de 3% abaixo");
-  assertStringIncludes(plan.rows.find((r) => r.label === "decidir")!.instruction, "vais ao objetivo");
+  assertStringIncludes(plan.rows.find((r) => r.label === "decidir")!.instruction, "acelera a partir daqui");
   assertEquals(AMBITIOUS_RATIO, 0.03);
 });
 
