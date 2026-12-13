@@ -1,0 +1,50 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useAppStore } from '../../store';
+import GymRegistration from './GymRegistration';
+import { todayISO } from '../../lib/utils';
+
+/* Os valores impossíveis no registo de ginásio (revisão de 2026-12-13). */
+vi.setConfig({ testTimeout: 15000 });
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), invoke: vi.fn() }));
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: () => ({ update: (p) => { mocks.update(p); return { eq: () => Promise.resolve({ error: null }) }; } }),
+    storage: { from: () => ({ createSignedUrls: () => Promise.resolve({ data: [], error: null }) }) },
+  },
+  invokeEdgeFunctionWithTimeout: (...a) => mocks.invoke(...a),
+}));
+
+const ANTIGO = {
+  id: 's1', date: todayISO(), name: 'Treino', kind: 'forca', categories: ['Peito'], class_types: [], avg_hr: 25, max_hr: 250,
+  calories_kcal: 300, duration_seconds: 2700, exertion: null, notes: null, photo_paths: [], workout_session_sets: [],
+};
+const FC = () => document.getElementById('gr-fc-media-bpm');
+
+describe('Ginásio · valores fora do possível', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    mocks.update.mockReset();
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: { id: 'user-1' }, gymSessions: [ANTIGO], exerciseLocker: [], planItemPrefill: null, coachPlans: [], coachPlanItems: [], loadInitialData: vi.fn(async () => {}) });
+  });
+
+  it('um treino antigo com a FC fora dos limites deixa mudar o nome', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
+    fireEvent.change(await screen.findByDisplayValue('Treino'), { target: { value: 'Peito' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ name: 'Peito' })));
+    expect(screen.queryByTestId('save-error-line')).toBeNull();
+  });
+
+  it('a FC mudada para outro valor impossível continua a travar', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
+    await waitFor(() => expect(FC()).toHaveValue(25));
+    fireEvent.change(FC(), { target: { value: '26' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent('FC média: 26 bpm está fora do possível.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});

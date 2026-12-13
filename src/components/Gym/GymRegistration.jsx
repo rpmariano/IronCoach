@@ -647,8 +647,16 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // Um valor impossível (uma carga com um zero a mais) não se grava: diz-se qual é, abre-se o
   // exercício onde está e leva-se o foco até ele.
   const [openRequest, setOpenRequest] = useState(null);
+  // A editar, o que já estava gravado e ninguém mexeu não trava (um treino antigo com um valor estranho).
+  const savedValues = () => {
+    const session = isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit) : null;
+    return session ? {
+      exercises: exercisesFromSession(session), durationSeconds: session.duration_seconds,
+      avgHr: session.avg_hr, maxHr: session.max_hr, calories: session.calories_kcal,
+    } : null;
+  };
   const blockImpossibleValue = () => {
-    const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories });
+    const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
     if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });

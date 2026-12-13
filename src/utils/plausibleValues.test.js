@@ -73,6 +73,20 @@ describe('gymValueProblem', () => {
   });
 });
 
+describe('gymValueProblem · a editar', () => {
+  const saved = { avgHr: 25, maxHr: 250, calories: 12000, durationSeconds: 90000, exercises: supino('800') };
+  const form = { avgHr: '25', maxHr: 250, calories: '12000', durationStr: '25:00:00', exercises: supino('800') };
+  it('os valores antigos em que ninguém mexeu não travam', () => {
+    expect(gymValueProblem(form)).not.toBeNull();
+    expect(gymValueProblem(form, saved)).toBeNull();
+  });
+  it('um valor mudado volta a ser verificado', () => {
+    expect(gymValueProblem({ ...form, avgHr: '26' }, saved).field).toBe('gr-fc-media-bpm');
+    expect(gymValueProblem({ ...form, exercises: supino('900') }, saved).field).toBe('gs-kg-s1');
+    expect(gymValueProblem({ ...form, exercises: supino('800', 1, 'Remada') }, saved).exerciseKey).toBe('e1');
+  });
+});
+
 describe('gymIsEmpty', () => {
   it('só a data e o tipo de sessão não são um treino', () => {
     expect(gymIsEmpty({ kind: 'forca' })).toBe(true);
