@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -13,7 +13,7 @@ import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
 import Chip from '../shared/Chip';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
@@ -159,7 +159,10 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   // avaliações diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(assessmentIdToEdit ? `ironcoach:avaliacao-rascunho:${assessmentIdToEdit}` : 'ironcoach:avaliacao-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(assessmentIdToEdit ? `ironcoach:avaliacao-rascunho:${assessmentIdToEdit}` : 'ironcoach:avaliacao-rascunho:nova', draftUserId);
+  // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
+  const [openedDay] = useState(assessmentIdToEdit ? null : dateIso);
+  const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
 
@@ -289,8 +292,10 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date && !dateIso) setDate(persisted.date);
-    if (persisted.assessmentTime && !dateIso) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
+    if (persisted.date) setDate(persisted.date);
+    if (persisted.assessmentTime) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
+    // A hora de agora só serve à pesagem de hoje: um rascunho de outro dia sem hora fica por preencher.
+    else if (persisted.date && persisted.date !== todayISO()) setAssessmentTime('');
     if (persisted.notes !== undefined) setNotes(persisted.notes);
     if (persisted.metrics) setMetrics(persisted.metrics);
     if (persisted.readState) setReadState(persisted.readState);
@@ -319,6 +324,8 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     setBadMetric(problem);
     if (!problem) return false;
     setErrorMsg(problem.message);
+    // As «Outras medidas» podem estar fechadas: abrem-se, para o foco ter onde chegar.
+    if (OTHER_METRICS.some((m) => m.key === problem.key)) setOthersOpen(true);
     focusMissingField(`br-${problem.key}`);
     return true;
   };

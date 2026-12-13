@@ -123,6 +123,16 @@ export function planItemDraftKey(freeKey, itemId) {
   return choice?.mode === 'plano' && choice.id === itemId ? freeKey : own;
 }
 
+/** A chave do rascunho de um registo aberto para um dia escolhido («Registar neste dia», no Calendário):
+ *  a mesma regra dos treinos do plano. Cada dia tem a sua (`:nova:dia-<data>`), e o rascunho livre, de
+ *  outro dia, não se aplica nem se apaga. Se esse já era desse dia, continua-se nele. */
+export function dayDraftKey(freeKey, day) {
+  const own = `${freeKey}:dia-${day}`;
+  if (restorePersistedFormDraft(own)) return own;
+  const free = restorePersistedFormDraft(freeKey);
+  return free && (free.date || free.runDate) === day ? freeKey : own;
+}
+
 /** Cancela todos os writes de debounce pendentes (logout, troca de conta — draftScope.js): um
  *  rascunho do atleta que saiu não pode voltar a escrever-se depois de limpo. */
 export function cancelAllPendingFormDrafts() {

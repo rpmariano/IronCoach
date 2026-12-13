@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useFeature } from '../../utils/features';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
@@ -14,7 +14,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-mealreg.css';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { mealNominalTime } from '../../utils/dayOrder';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
@@ -111,7 +111,10 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // refeições diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(mealIdToEdit ? `ironcoach:refeicao-rascunho:${mealIdToEdit}` : 'ironcoach:refeicao-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(mealIdToEdit ? `ironcoach:refeicao-rascunho:${mealIdToEdit}` : 'ironcoach:refeicao-rascunho:nova', draftUserId);
+  // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
+  const [openedDay] = useState(mealIdToEdit ? null : dateIso);
+  const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -317,7 +320,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date && !dateIso) setDate(persisted.date);
+    if (persisted.date) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
     if (persisted.notes !== undefined) setNotes(persisted.notes);

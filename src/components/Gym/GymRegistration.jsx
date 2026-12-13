@@ -25,7 +25,7 @@ import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
@@ -90,7 +90,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     !sessionIdToEdit ? useAppStore.getState().planItemPrefill : null
   );
   const planItem = completingPlanItemRef.current?.kind === 'ginasio' ? completingPlanItemRef.current : null;
-  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, planItem?.id), [freeDraftKey, planItem?.id]);
+  // Aberto num dia escolhido (Calendário), o rascunho também é desse dia.
+  const [openedDay] = useState(sessionIdToEdit ? null : dateIso);
+  const draftStorageKey = useMemo(
+    () => (openedDay && !planItem?.id ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, planItem?.id)),
+    [freeDraftKey, openedDay, planItem?.id],
+  );
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(planItem?.planned_date || dateIso || todayISO());
@@ -311,7 +316,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
     // O dia escolhido no Calendário ganha ao do rascunho.
-    if (persisted.date && !dateIso) setDate(persisted.date);
+    if (persisted.date) setDate(persisted.date);
     if (persisted.startTime !== undefined) setStartTime(persisted.startTime);
     if (persisted.kind) setKind(persisted.kind);
     if (persisted.categories) setCategories(persisted.categories);

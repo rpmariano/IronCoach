@@ -44,7 +44,7 @@ import Chip from '../shared/Chip';
 import DurationInput from '../shared/DurationInput';
 import AddButton from '../shared/AddButton';
 import Button from '../shared/Button';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, planItemDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
@@ -395,7 +395,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const freeDraftKey = scopedDraftKey(runIdToEdit ? `ironcoach:corrida-rascunho:${runIdToEdit}` : 'ironcoach:corrida-rascunho:nova', draftUserId);
   // O treino com que se abriu: escolher outro em «Do plano» não muda de rascunho.
   const [openedPlanItemId] = useState(planItem?.id || null);
-  const draftStorageKey = useMemo(() => planItemDraftKey(freeDraftKey, openedPlanItemId), [freeDraftKey, openedPlanItemId]);
+  // Aberta num dia escolhido (Calendário), o rascunho também é desse dia.
+  const [openedDay] = useState(runIdToEdit ? null : dateIso);
+  const draftStorageKey = useMemo(
+    () => (openedDay && !openedPlanItemId ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, openedPlanItemId)),
+    [freeDraftKey, openedDay, openedPlanItemId],
+  );
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -1151,7 +1156,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     }
     if (persisted.runKind) setRunKind(persisted.runKind);
     if (persisted.runTrainingType) setRunTrainingType(persisted.runTrainingType);
-    if (persisted.runDate && !dateIso) setRunDate(persisted.runDate);
+    if (persisted.runDate) setRunDate(persisted.runDate);
     if (persisted.runStartTime !== undefined) setRunStartTime(persisted.runStartTime);
     if (persisted.runName !== undefined) setRunName(persisted.runName);
     if (persisted.shoeId !== undefined) setShoeId(persisted.shoeId);
