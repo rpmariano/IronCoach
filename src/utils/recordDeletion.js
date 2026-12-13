@@ -16,8 +16,17 @@ export const RECORD_KINDS = {
   /* A prova (10.ª crítica, P2). Enquanto espera pelo «Anular» nada muda no servidor, por isso o que
      depende dela também não: o resultado, as memórias e o mural vivem na linha dela; a corrida, o plano
      e as medalhas só a largam (FK SET NULL e triggers) quando a eliminação corre, no fim do aviso. */
-  race: { table: 'race_events', list: 'raceEvents', done: 'Prova eliminada.', what: 'a prova', undoes: true, after: forgetRaceLocally },
+  race: { table: 'race_events', list: 'raceEvents', done: 'Prova eliminada.', what: 'a prova', undoes: true, after: forgetRace },
 };
+
+/* A prova saiu: as corridas dela soltam-se, e também as escondidas à espera do «Anular», que ao voltar
+   traziam o race_id de uma prova que já não existe. */
+function forgetRace(raceId) {
+  forgetRaceLocally(raceId);
+  for (const e of hidden.values()) {
+    if (e.kind === 'run' && e.record?.race_id === raceId) e.record = { ...e.record, race_id: null };
+  }
+}
 
 let watching = false;
 /* Quanto tempo um registo já eliminado ainda se tira das listas: um carregamento pedido antes da

@@ -41,6 +41,7 @@ const lista = (kind = 'run') => useAppStore.getState()[RECORD_KINDS[kind].list];
 const passa = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
 describe('eliminar com «Anular»', () => {
+  let anular;
   const reload = vi.fn(() => Promise.resolve());
   beforeEach(() => {
     vi.useFakeTimers(); bd.ops.length = 0; bd.error = null; reload.mockClear(); __resetDeletionsForTests();
@@ -75,6 +76,18 @@ describe('eliminar com «Anular»', () => {
     await passa(TOAST_ACTION_MS + 10);
     expect(useAppStore.getState().runs).toEqual([{ id: 'r1', race_id: null }]);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a prova saiu com a corrida dela escondida: «Anular» na corrida traz-a solta, sem a prova que já não existe', async () => {
+    monta('race');
+    useAppStore.setState({ runs: [{ id: 'r1', race_id: 'b' }] });
+    apagar();
+    await passa(TOAST_ACTION_MS - 1000);
+    act(() => deleteRecordWithUndo('run', { id: 'r1', race_id: 'b' }, vi.fn((_, o) => { anular = o?.action?.onClick || anular; })));
+    await passa(1100);
+    expect(bd.ops.map((o) => o.table)).toEqual(['race_events']);
+    act(() => anular());
+    expect(useAppStore.getState().runs).toEqual([{ id: 'r1', race_id: null }]);
   });
 
   it('eliminado no servidor: um carregamento atrasado não o traz de volta, e depois sai da memória', async () => {

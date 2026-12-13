@@ -10,7 +10,7 @@ import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import { planWeekLabel, noPlanCopy } from './DayPlanCard';
 import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
-import { dayStatus as estadoDoDia, openPlanItems } from '../../utils/raceDayPhase';
+import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
 import { dayOfRaceFixLabel } from '../../utils/planDivergence';
 import usePlanFix from './usePlanFix';
 import MealSheet from './MealSheet';
@@ -463,8 +463,8 @@ export default function PlanoScreen({ onClose }) {
                         {abertos.length > 1 ? `Registar ${planItemTitle(it)}` : 'Registar'}
                       </RegisterButton>
                     ))}
-                    {/* A prova por registar tem a mesma ação do Início, das Provas e do Calendário. */}
-                    {prova && estado.state === 'provaPorRegistar' && (
+                    {/* A prova regista-se aqui com a regra das Provas e do Calendário: da partida em diante. */}
+                    {prova && raceRegisterable(prova, { runs, today }) && (
                       <RegisterButton className="v2-plano-reg" data-testid={`plano-registar-prova-${prova.id}`} onClick={() => useAppStore.getState().openRaceRun(prova.id)} aria-label={`Registar a prova: ${prova.name || 'prova'}`} />
                     )}
                     {meals && (
