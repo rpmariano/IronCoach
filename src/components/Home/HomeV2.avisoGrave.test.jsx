@@ -74,6 +74,20 @@ describe('o treino no dia da prova sai com um toque', () => {
     expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
   });
 
+  /* 8.ª crítica, P2: a véspera abre na prova; o conflito logo a seguir; o que falta registar no fim. */
+  it('na véspera: o herói primeiro, depois o conflito, e só no fim o que falta registar', async () => {
+    const ANTIGA = { id: 'r0', date: addDaysISO(today, -3), name: 'Milha Noturna', status: 'agendada', distance_km: 1.6 };
+    useAppStore.setState({ raceEvents: [ANTIGA, PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM] });
+    await renderHome();
+    const antes = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heroi = screen.getByTestId('home-v2-hero');
+    const conflito = screen.getByTestId('home-v2-plan-conflict');
+    const porRegistar = screen.getByTestId('home-v2-pending-race');
+    expect(antes(heroi, conflito)).toBe(true);
+    expect(antes(conflito, screen.getByTestId('home-v2-checkin'))).toBe(true);
+    expect(antes(screen.getByTestId('home-v2-week'), porRegistar)).toBe(true);
+  });
+
   it('com um motivo que só a conversa resolve (a prova fora do plano), o botão fica e a conversa também', async () => {
     useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [RODAGEM], cancelPlanItem: vi.fn(async () => true) });
     await renderHome();

@@ -424,6 +424,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 /* O foco do Início v2 (2026-11-25): a prova por registar numa linha; o estado vazio em vez do 0. */
 /* Os conflitos do plano, no topo do Início (3.ª crítica): por cima do herói. */
 .v2-conflict { margin-bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.v2-conflict.is-after { margin-top: 12px; }
 .v2-conflict-t { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-1); }
 .v2-conflict-t .v2-dot { margin: 0; }
 .v2-conflict-m { font-size: 14.5px; line-height: 1.45; color: var(--text-2); }

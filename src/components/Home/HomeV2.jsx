@@ -726,23 +726,36 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
 
+  /* A véspera com um foco (8.ª crítica, P2): a prova abre o ecrã, o conflito do plano fica logo a
+     seguir, e o administrativo (o que falta registar, «O que falta para começar») desce para o fim.
+     Nos outros dias, os conflitos continuam por cima do herói. */
+  const vespera = momento === 'vespera';
+  const avisosNoTopo = avisosDoTopo.map((a) => (
+    <div key={a.id} className={`v2-panel v2-conflict${vespera ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
+      <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
+      <span className="v2-conflict-m">{a.message}</span>
+      {(a.fixes || []).map((f) => (
+        <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
+          {consertando === f.itemId ? 'A mudar o plano…' : f.label}
+        </button>
+      ))}
+      {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
+    </div>
+  ));
+  // As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela.
+  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
+    <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
+      <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
+      <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`}>Registar</button>
+    </div>
+  ));
+
   return (
     <div className="v2-screen v2-enter pb-2" data-testid="home-v2">
       {/* Um h1 por ecrã (2.ª crítica): o Início não tem título à vista, o herói é o número; para o
           leitor de ecrã, o nome do ecrã. A marca do cabeçalho já não é h1 no v2. */}
       <h1 className="sr-only">Início</h1>
-      {avisosDoTopo.map((a) => (
-        <div key={a.id} className="v2-panel v2-conflict" role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
-          <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
-          <span className="v2-conflict-m">{a.message}</span>
-          {(a.fixes || []).map((f) => (
-            <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
-              {consertando === f.itemId ? 'A mudar o plano…' : f.label}
-            </button>
-          ))}
-          {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
-        </div>
-      ))}
+      {!vespera && avisosNoTopo}
       {race ? (
         /* O herói de uma prova é tocável e abre o hub (6.ª crítica, P1: «Abrir a prova» estava no
            último bloco, a 1483 de 1702 px na véspera). */
@@ -786,6 +799,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </section>
       )}
 
+      {/* Na véspera o conflito do plano vem logo a seguir ao herói (8.ª crítica, P2). */}
+      {vespera && avisosNoTopo}
       {/* A ação do dia logo a seguir ao herói (6.ª crítica, P1), não no fundo do ecrã. */}
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
@@ -796,13 +811,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
 
-      {/* As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela. */}
-      {porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
-        <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
-          <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
-          <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`}>Registar</button>
-        </div>
-      ))}
+      {!vespera && linhasPorRegistar}
 
       {/* O que o cartão da prova de sempre diz além da próxima prova: a prova concluída do dia a
           seguir e a jornada do Troféu (RaceCard only="extras", a mesma lógica e o mesmo
@@ -963,10 +972,12 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
 
       {/* O que falta para começar (só enquanto falta alguma coisa: o próprio cartão decide). Depois
           do dia: o que interessa primeiro é o treino de hoje. */}
-      {onGettingStarted && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
+      {onGettingStarted && !vespera && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
 
       {/* O check-in diário (como te sentes hoje): o mesmo cartão, com os tokens do v2. */}
       {!checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
+      {vespera && linhasPorRegistar}
+      {vespera && onGettingStarted && <div className="v2-embed"><GettingStartedCard onAction={onGettingStarted} /></div>}
       </>
       )}
     </div>
