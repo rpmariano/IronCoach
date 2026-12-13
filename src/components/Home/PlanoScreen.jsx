@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import RegisterButton from '../shared/RegisterButton';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, ChevronUp, MessageCircle, Utensils } from 'lucide-react';
@@ -458,10 +459,14 @@ export default function PlanoScreen({ onClose }) {
                       <p key={it.id} className="v2-plano-note">{it.notes.trim()}</p>
                     ))}
                     {abertos.map((it) => (
-                      <button key={`reg-${it.id}`} type="button" data-testid={`plano-registar-${it.id}`} onClick={() => useAppStore.getState().registerPlanItem(it)} aria-label={`Registar: ${planItemTitle(it)}`} className="v2-plano-act is-fix">
+                      <RegisterButton key={`reg-${it.id}`} className="v2-plano-reg" data-testid={`plano-registar-${it.id}`} onClick={() => useAppStore.getState().registerPlanItem(it)} what={planItemTitle(it)}>
                         {abertos.length > 1 ? `Registar ${planItemTitle(it)}` : 'Registar'}
-                      </button>
+                      </RegisterButton>
                     ))}
+                    {/* A prova por registar tem a mesma ação do Início, das Provas e do Calendário. */}
+                    {prova && estado.state === 'provaPorRegistar' && (
+                      <RegisterButton className="v2-plano-reg" data-testid={`plano-registar-prova-${prova.id}`} onClick={() => useAppStore.getState().openRaceRun(prova.id)} aria-label={`Registar a prova: ${prova.name || 'prova'}`} />
+                    )}
                     {meals && (
                       <button type="button" data-testid={`plano-refeicoes-${d.dateISO}`} onClick={() => setMealDay({ dateISO: d.dateISO, items: d.items })} className="v2-plano-act">
                         <Utensils size={16} className="v2-plano-meal-ic" aria-hidden="true" />

@@ -8,6 +8,8 @@
 .v2-regsh-hint { margin: 6px 0 0; padding: 0 2px; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
 
 /* O cabeçalho do registo: o ícone na cor do módulo, sem lavagem; o fechar, um quadrado de 44 px. */
+/* O título do ecrã, maior do que o texto dos campos (10.ª crítica, P2). */
+.v2-regsh-title { margin: 0; font: 700 24px/1.15 var(--v2-font-num); color: var(--v2-ink); }
 .v2-regsh-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; }
 .v2-regsh-close {
   display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0;

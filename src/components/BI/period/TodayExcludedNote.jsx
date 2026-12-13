@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * TodayExcludedNote — a nota do topo dos ecrãs de período em curso (R2,
+ * TodayExcludedNote — a nota do resumo de um período em curso, dentro do cartão dos números (R2,
  * 2026-10-04; erros N1, N3, O1; no fundo lia-se depois das contas, 9.ª crítica): hoje ainda está a meio, por isso não entra
  * nas médias nem nos totais. Sem esta frase, um atleta que almoçou e abre a
  * semana veria médias que "não batem" com o que comeu hoje.
@@ -28,12 +28,10 @@ export default function TodayExcludedNote({ period, hasDayView = true, text, cla
       data-testid="today-excluded-note"
       className={className}
       style={{
-        margin: 0,
-        padding: '0 12px',
-        textAlign: 'center',
-        fontSize: 'var(--text-xs)',
+        margin: '12px 0 0',
+        fontSize: 13,
         lineHeight: 'var(--leading-normal)',
-        color: 'var(--text-3)',
+        color: 'var(--v2-ink2)',
         ...style,
       }}
     >

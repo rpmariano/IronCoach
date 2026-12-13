@@ -91,7 +91,7 @@ export default function GymSessionCardV2({
           type="button"
           className="v2-act is-acc"
           aria-expanded={detailsOpen}
-          aria-controls={detailsId}
+          aria-controls={detailsOpen ? detailsId : undefined}
           onClick={() => setDetailsOpen((o) => !o)}
         >
           {detailsOpen ? 'Ver menos' : 'Ver tudo'}

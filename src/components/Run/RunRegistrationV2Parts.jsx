@@ -86,7 +86,7 @@ export function RunReadOutV2({ rows }) {
   if (!rows?.length) return null;
   return (
     <section aria-labelledby="v2-reg-read-t" data-testid="v2-reg-read">
-      <h3 id="v2-reg-read-t" className="v2-label">A Carol leu isto do print</h3>
+      <h3 id="v2-reg-read-t" className="v2-label">Li isto do print</h3>
       <dl className="v2-reg-read">
         {rows.map((r) => (
           <div key={r.key} className="v2-reg-fld" data-testid={`v2-reg-fld-${r.key}`}>

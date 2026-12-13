@@ -35,6 +35,7 @@ export const CAROL_SECONDARY_CLASS = 'v2-btn is-quiet is-sm flex-1';
 export const CAROL_SECONDARY_STYLE = Object.freeze({});
 
 export const SNOOZE_ARIA = 'Agora não, volta amanhã, se ainda se aplicar';
+export const UNDERSTOOD_ARIA = 'Percebi, tirar este aviso de vez';
 export const DISMISS_ARIA = 'Dispensar este aviso';
 
 /** O botão primário da Carol, sozinho (para os ecrãs que só têm este). */
@@ -76,7 +77,7 @@ export default function CarolActions({ talk, understood, snooze, dismiss, severi
               type="button"
               data-testid={understood.testId}
               onClick={understood.onClick}
-              aria-label={understood.ariaLabel}
+              aria-label={understood.ariaLabel || (understood.label ? undefined : UNDERSTOOD_ARIA)}
               className={CAROL_SECONDARY_CLASS}
               style={{ background: t.btnBg, color: t.btnColor, borderColor: 'transparent' }}
             >

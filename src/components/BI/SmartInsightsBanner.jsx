@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { detectCoachInsights } from '../../utils/biEngine';
+import { withoutCoveredAdherence } from '../../utils/planDivergence';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
@@ -145,7 +146,7 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const insights = useMemo(() => {
     // Retorna todos os insights cruzados (RED-S, ACWR, etc) ordenados por severidade,
     // filtrando aqueles já percebidos, postos de lado hoje ou visíveis noutros painéis.
-    const list = detectCoachInsights(data, profile).filter(
+    const list = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id, today).filter(
       i => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }) && !excludeIds.includes(i.id)
     );
     // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
@@ -173,6 +174,8 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
     return (
       <div className="v2-geral-insights" data-testid="banner-insights-v2">
         {topInsights.map((insight) => <InsightV2 key={insight.id} insight={insight} actions={actions} />)}
+        {/* O que cada resposta faz, à vista (10.ª crítica). */}
+        <p className="v2-geral-insights-help" data-testid="banner-insights-help">«Percebi» tira o aviso de vez. «Agora não» guarda-o até amanhã.</p>
       </div>
     );
   }

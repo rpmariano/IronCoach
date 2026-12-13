@@ -281,8 +281,8 @@ export default function GymDashboard() {
     return (
       <div className="v2-evo-gym fade-in">
         <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
-        {today}
         <PeriodSummary
+          todayNote={today}
           module="ginasio"
           navigator={navigator}
           rows={rows}
@@ -339,9 +339,9 @@ export default function GymDashboard() {
   return (
     <div className="v2-evo-gym fade-in">
       <PeriodHeader tab="ginasio" options={GINASIO} cal={cal} navigator="none" />
-      {today}
 
       <PeriodSummary
+        todayNote={today}
         module="ginasio"
         navigator={navigator}
         verdict={verdict}

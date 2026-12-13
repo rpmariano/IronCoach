@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -14,7 +15,7 @@ import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
-import { useFocusTitleOnOpen } from '../../utils/usefulFocus';
+import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -132,14 +133,16 @@ const PAGE_TABS = [
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
 const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total' };
-function raceFormErrors(draft, { isCupRound, v2 }) {
+function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const errors = {};
   const distance = parseFormNumber(draft.distance_km);
   if (!isCupRound) {
     if (!draft.date) errors.date = 'Indica a data da prova.';
     if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
     if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
-    if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: a Carol usa-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
+    // Uma distância já gravada que ninguém mexeu não trava.
+    else if (Number(saved?.distance_km) !== distance && raceDistanceProblem(distance)) errors.distance = raceDistanceProblem(distance);
+    if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: uso-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
   }
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
@@ -155,6 +158,11 @@ function raceFormErrors(draft, { isCupRound, v2 }) {
     else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
     // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
     else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
+    // 100 km em 47:00 (10.ª crítica): o mesmo travão de ritmo impossível da corrida.
+    else if (timeSecs && !errors.distance && !(Number(saved?.distance_km) === distance && Number(saved?.target_time_seconds) === timeSecs)) {
+      const impossible = runTimeProblem({ text: time, distanceKm: distance });
+      if (impossible) { errors.goal = impossible.message; errors.goalSuggestion = impossible.suggestion?.text; }
+    }
   }
   return errors;
 }
@@ -872,7 +880,7 @@ export default function RunAgenda({ onClose }) {
     });
   };
 
-  const allErrors = raceFormErrors(draft, { isCupRound, v2 });
+  const allErrors = raceFormErrors(draft, { isCupRound, v2, saved: editingEventId ? (raceEvents || []).find(e => e.id === editingEventId) : null });
   const fieldError = (key) => (failedFields.includes(key) ? allErrors[key] : null);
   // `extra`: a descrição que o campo já tem quando está bem.
   const errorProps = (key, extra) => ({
@@ -1048,6 +1056,7 @@ export default function RunAgenda({ onClose }) {
     } catch (err) {
       console.error('Error saving race event:', err);
       showToast('Erro ao guardar prova.', 'error');
+      refocusIfLost('ra-guardar');
       return false;
     } finally {
       setIsSubmitting(false);
@@ -1149,6 +1158,7 @@ export default function RunAgenda({ onClose }) {
   const raceSaveHint = v2 && !isSubmitting && semAlteracoes ? 'Sem alterações para guardar' : null;
   const raceSaveButton = (
     <Button
+      id="ra-guardar"
       variant="module"
       moduleColor="var(--mod-prova)"
       onClick={handleSaveForm}
@@ -1212,7 +1222,7 @@ export default function RunAgenda({ onClose }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
-                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">{v2 ? 'Nova prova' : 'Nova Prova'}</h1>
+                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">Marcar prova</h1>
               </div>
               <button
                 onClick={attemptCloseForm}
@@ -1505,8 +1515,8 @@ export default function RunAgenda({ onClose }) {
                 {planConflictWarning && (
                   <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
                     O plano em curso prepara {planConflictWarning}. Duas provas principais no
-                    mesmo bloco pedem dois polimentos incompatíveis: a Carol vai querer falar
-                    contigo sobre isto depois de gravares.
+                    mesmo bloco pedem dois polimentos incompatíveis: depois de gravares, quero falar
+                    contigo sobre isto.
                   </Warning>
                 )}
               </div>
@@ -1536,6 +1546,11 @@ export default function RunAgenda({ onClose }) {
                 </div>
               </div>
               {errorText('goal')}
+              {fieldError('goal') && allErrors.goalSuggestion && (
+                <button type="button" className="v2-act is-race" onClick={() => handleTargetTimeChange(allErrors.goalSuggestion)}>
+                  Usar {allErrors.goalSuggestion}
+                </button>
+              )}
               <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois: o outro é calculado a partir da distância escolhida.</p>
 
               {/* Site da prova (opcional) */}

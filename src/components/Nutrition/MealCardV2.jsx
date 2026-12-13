@@ -113,7 +113,7 @@ export default function MealCardV2({
           type="button"
           className="v2-act is-acc"
           aria-expanded={expanded}
-          aria-controls={`meal-v2-more-${id}`}
+          aria-controls={expanded ? `meal-v2-more-${id}` : undefined}
           data-testid="meal-card-v2-more"
           onClick={() => setExpanded((e) => !e)}
         >

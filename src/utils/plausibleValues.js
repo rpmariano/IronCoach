@@ -1,5 +1,6 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
-import { formatPaceKm } from './run';
+import { formatPaceKm, parseDurationToSeconds } from './run';
+import { todayISO } from '../lib/utils';
 import { parseDurationInput } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
@@ -18,10 +19,22 @@ const SLOWEST_SUGGESTION_S_PER_KM = 1200; // 20 min/km: o mesmo teto da sugestã
 
 const plausiblePace = (secs, km) => secs / km >= WORLD_RECORD_PACE_FLOOR_S_PER_KM && secs / km <= SLOWEST_SUGGESTION_S_PER_KM;
 
+/** «25:99» e «1:00:99» não são tempos: os segundos, e os minutos depois das horas, vão até 59.
+ *  Minutos sem horas podem passar («75:00» é 1:15:00). A frase, ou null. */
+export function clockProblem(text) {
+  const clean = String(text ?? '').trim();
+  if (!/^\d+(:\d{1,2}){1,2}$/.test(clean)) return null;
+  const parts = clean.split(':').map(Number);
+  if (parts.slice(1).every((n) => n <= 59)) return null;
+  return { message: `${clean} não é um tempo: os minutos e os segundos vão até 59.`, suggestion: null };
+}
+
 /** O problema de um tempo numa corrida qualquer, ou null: { message, suggestion: { seconds, text } | null }. */
 export function runTimeProblem({ text, distanceKm }) {
   const km = Number(distanceKm);
   const clean = String(text ?? '').trim();
+  const clock = clockProblem(clean);
+  if (clock) return clock;
   const secs = parseClock(clean);
   if (!secs || !(km > 0)) return null;
   if (km < SHORT_KM && secs / km >= SPRINT_FLOOR_S_PER_KM) return null;
@@ -97,6 +110,54 @@ export function profileValueProblems({ height_cm: height, weight_kg: weight }) {
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
+  return out;
+}
+
+/* ── O que o atleta declara: a semana típica e a prova ──────────────────
+   10.ª crítica: 9999 km por semana, 99 dias, uma prova em 2020 e 99999 km passavam no arranque. */
+export const WEEKLY_KM_LIMITS = [0, 400];
+export const DAYS_PER_WEEK_LIMITS = [0, 7];
+// Dos 100 m às provas de vários dias.
+export const RACE_KM_LIMITS = [0.1, 1000];
+const RACE_ELEVATION_LIMITS = [0, 30000];
+
+const outside = (raw, [min, max], unit, { whole = false } = {}) => {
+  if (String(raw ?? '').trim() === '') return null;
+  const v = readNumber(raw);
+  if (v !== null && v >= min && v <= max && (!whole || Number.isInteger(v))) return null;
+  return `Escreve um ${whole ? 'número' : 'valor'} entre ${fmt(min)} e ${fmt(max)}${unit ? ` ${unit}` : ''}.`;
+};
+
+/** Os km e os dias por semana do arranque: { weekly_km?, days_per_week? }, com a frase de cada um. */
+export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
+  const out = {};
+  const badKm = outside(km, WEEKLY_KM_LIMITS, 'km');
+  const badDays = outside(days, DAYS_PER_WEEK_LIMITS, '', { whole: true });
+  if (badKm) out.weekly_km = badKm;
+  if (badDays) out.days_per_week = badDays;
+  return out;
+}
+
+/** A frase de uma distância de prova impossível, ou null (vazia também é null). */
+export const raceDistanceProblem = (km) => outside(km, RACE_KM_LIMITS, 'km');
+
+/** A prova do arranque, que é toda opcional: só o que foi escrito e não serve. */
+export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO()) {
+  const out = {};
+  if (date && date < today) out.race_date = 'Esta data já passou. Escolhe a data da prova.';
+  const badKm = raceDistanceProblem(km);
+  if (badKm) out.race_distance_km = badKm;
+  const time = String(goal ?? '').trim();
+  if (time) {
+    if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
+      out.race_target_time = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    } else if (!badKm) {
+      const bad = runTimeProblem({ text: time.includes(':') ? time : `${time}:00`, distanceKm: readNumber(km) });
+      if (bad) out.race_target_time = bad.message;
+    }
+  }
+  const badClimb = type === 'trail' && outside(climb, RACE_ELEVATION_LIMITS, 'm');
+  if (badClimb) out.race_elevation_gain_m = badClimb;
   return out;
 }
 

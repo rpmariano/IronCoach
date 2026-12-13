@@ -242,7 +242,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       renderAgenda();
 
       fireEvent.click(screen.getAllByRole('button', { name: /^Eliminar prova$/i })[0]);
-      expect(screen.getByTestId('race-remove-race')).toHaveTextContent('Isto não se desfaz.');
+      expect(screen.getByTestId('race-remove-race')).toHaveTextContent('Podes anular logo a seguir.');
 
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Cancelar$/i }));
       await waitFor(() => {
@@ -252,9 +252,6 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     });
 
     it('a EDITAR: confirmar no popup elimina a prova, atualiza o store e fecha o formulário', async () => {
-      const filtros = {};
-      const q = { delete: () => q, eq: (col, val) => { filtros[col] = val; return q; }, then: (res) => Promise.resolve({ error: null }).then(res) };
-      vi.spyOn(supabase, 'from').mockReturnValue(q);
       const onClose = vi.fn();
       useAppStore.setState({ editingRaceId: 'race-1' });
       render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
@@ -265,8 +262,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       await waitFor(() => {
         expect(useAppStore.getState().raceEvents).toEqual([]);
       });
-      // O delete leva o user_id, por defesa (além da RLS).
-      expect(filtros).toEqual({ id: 'race-1', user_id: 'user-1' });
+      // Fechado o hub, o aviso fica com o «Anular» (10.ª crítica, P2).
+      expect(screen.getByRole('button', { name: 'Anular' })).toBeInTheDocument();
       expect(useAppStore.getState().editingRaceId).toBeNull();
       expect(onClose).toHaveBeenCalled();
     });
@@ -934,7 +931,7 @@ describe('RunAgenda — eliminar a prova-objetivo de um plano', () => {
   it('sem plano vinculado, o aviso de sempre', () => {
     useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra', period_start: todayISO(), period_end: EXISTING_RACE.date }] });
     abrirEliminar();
-    expect(screen.getByTestId('race-remove-race')).toHaveTextContent('Isto não se desfaz.');
+    expect(screen.getByTestId('race-remove-race')).toHaveTextContent('Podes anular logo a seguir.');
     expect(screen.queryByText(/é o objetivo do teu plano/i)).not.toBeInTheDocument();
   });
 });
@@ -1152,7 +1149,7 @@ describe('RunAgenda — prova de uma jornada do Troféu', () => {
 /* O hub é um ecrã normal (pedido 2026-09-27): cabeçalho com "Voltar" e
    "Hub da prova", o conteúdo direto na página — sem o cartão "Editar Prova"
    nem o X de modal. A prova nova continua a ser um registo como os outros:
-   cartão, "Nova Prova", o X e a barra de gravar. */
+   cartão, "Marcar prova", o X e a barra de gravar. */
 describe('RunAgenda — o hub é um ecrã, não um modal', () => {
   beforeEach(() => {
     invokeEdgeFunctionWithTimeout.mockReset();
@@ -1207,11 +1204,11 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));
   });
 
-  it('prova nova: continua a ser um registo, com "Nova Prova", o X e a barra de gravar', () => {
+  it('prova nova: continua a ser um registo, com "Marcar prova", o X e a barra de gravar', () => {
     useAppStore.setState({ editingRaceId: null });
     renderAgenda();
     expect(screen.queryByTestId('race-hub-screen')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Nova Prova' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Marcar prova' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
     expect(screen.getByTestId('action-bar')).toContainElement(screen.getByRole('button', { name: /Guardar prova/i }));

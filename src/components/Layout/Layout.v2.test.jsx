@@ -22,7 +22,7 @@ describe('Layout — o menu do «+» no v2', () => {
     render(<Layout><div /></Layout>);
     fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
-    expect(screen.getByText('Nova corrida')).toBeInTheDocument();
+    expect(screen.getByText('Registar corrida')).toBeInTheDocument();
   });
 
   it('ligado: uma folha com as linhas pela ordem pedida, e cada uma abre o seu registo', () => {
@@ -35,9 +35,9 @@ describe('Layout — o menu do «+» no v2', () => {
     const sheet = screen.getByTestId('fab-sheet-v2');
     expect(sheet).toHaveAttribute('role', 'dialog');
     const linhas = within(sheet).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Fechar').map((b) => b.textContent);
-    expect(linhas.slice(0, 5)).toEqual(['Nova corrida', 'Registar refeição', 'Novo treino', 'Nova avaliação', 'Nova prova']);
-    fireEvent.click(within(sheet).getByText('Nova corrida'));
-    expect(openRegistrationV2).toHaveBeenCalledWith('run');
+    expect(linhas.slice(0, 5)).toEqual(['Registar corrida', 'Registar refeição', 'Registar treino', 'Registar avaliação', 'Marcar prova']);
+    fireEvent.click(within(sheet).getByText('Registar corrida'));
+    expect(openRegistrationV2).toHaveBeenCalledWith('run', null);
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
   });
 

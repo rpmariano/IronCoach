@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { detectCoachInsights } from './biEngine';
+import { detectPlanDivergence } from './planDivergence';
 import { dayStatus, raceOfDay } from './raceDayPhase';
 import { buildPlanDays } from '../components/Home/WeeklyPlanCard';
 
@@ -47,6 +48,20 @@ describe('o aviso da adesão ao plano', () => {
     expect(aviso({ runs: [{ id: 'c', date: '2026-12-08', distance_km: 5 }] })).toBeUndefined();
     const reescrito = [...TRES, item('2026-12-20', { created_at: '2026-12-07T10:00:00Z' })];
     expect(aviso({ coachPlanItems: reescrito })).toBeUndefined();
+  });
+
+  // A proposta tem 5 dias, o plano começa há 4 e foi aceite hoje: nenhum desses treinos é uma falta.
+  it('um plano aceite hoje não traz faltas dos dias em que ainda era proposta, nem na adesão nem no ajuste', () => {
+    const coachPlanItems = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'].map((d) => item(d, { created_at: '2026-12-08T10:00:00Z' }));
+    const com = (accepted_at) => ({ coachPlans: [plano('aceite', { accepted_at })], coachPlanItems });
+    const falhadas = (d) => detectPlanDivergence({ ...d, today: TODAY }).reasons.filter((r) => r.key === 'sessoes_falhadas').length;
+    expect(aviso(com('2026-12-13T09:00:00Z'))).toBeUndefined();
+    expect(falhadas(com('2026-12-13T09:00:00Z'))).toBe(0);
+    // Aceite no dia 10: contam desse dia em diante, com ele.
+    expect(aviso(com('2026-12-10T12:00:00Z')).value).toBe(3);
+    expect(falhadas(com('2026-12-10T12:00:00Z'))).toBe(1);
+    // Um plano antigo, sem a data gravada: fica a regra da reescrita.
+    expect(aviso(com(null)).value).toBe(4);
   });
 
   it('o número é o dos dias «por registar» do Início no mesmo cenário', () => {

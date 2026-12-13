@@ -70,6 +70,18 @@ describe('Ginásio · valores fora do possível', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
+  it('mais de 24 h: o erro fica no campo, e é ele que o campo descreve; a etiqueta é só «Duração»', async () => {
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
+    const campo = screen.getByLabelText('Duração');
+    await waitFor(() => expect(campo).toHaveValue('45:00'));
+    fireEvent.change(campo, { target: { value: '' } });
+    expect(campo).toHaveAccessibleDescription('Por exemplo, 45 min ou 1h30.');
+    fireEvent.change(campo, { target: { value: '30h' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    await waitFor(() => expect(campo).toHaveAccessibleDescription('Duração: mais de 24 horas. Confirma o valor.'));
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('a criar, escolher e tirar o esforço deixa o treino vazio: não há o que guardar', () => {
     useAppStore.setState({ gymSessions: [] });
     render(<GymRegistration onClose={vi.fn()} />);

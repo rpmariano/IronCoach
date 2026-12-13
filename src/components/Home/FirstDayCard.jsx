@@ -16,7 +16,7 @@ import '../../styles/v2-inicio-pecas.css';
    bolhas do chat; com movimento reduzido aparecem de uma vez. */
 
 const ACAO = {
-  race: { label: 'Marcar a prova', Icon: Flag, tone: 'race' },
+  race: { label: 'Marcar prova', Icon: Flag, tone: 'race' },
   run: { label: 'Registar uma corrida', Icon: Footprints, tone: 'coach' },
   meal: { label: 'Registar uma refeição', Icon: Camera, tone: 'coach' },
   // O balão da convenção única dos botões da Carol (2026-10-05; era a faísca).
@@ -35,7 +35,7 @@ export default function FirstDayCard({ firstName, goal = null, facts = [], vida 
   // "Marcar prova eu mesmo" tinha género (revisão de 2026-09-26; backlog,
   // FirstDayCard.jsx:30): uma atleta diria "eu mesma".
   const secundaria = ask.primary === 'talk'
-    ? { label: 'Marcar a prova à mão', onClick: onCreateRace }
+    ? { label: 'Marcar prova à mão', onClick: onCreateRace }
     : { label: 'Falar com a Carol', onClick: onTalk, Icon: MessageCircle };
 
   /* Em v2 (lote 3, 2026-12-07): um painel plano (--v2-panel, raio 8), sem a caixa ciano com

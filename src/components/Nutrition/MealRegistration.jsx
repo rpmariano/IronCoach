@@ -118,7 +118,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   const restoredForKeyRef = useRef(null);
 
   // Comum aos dois caminhos
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(dateIso || format(new Date(), 'yyyy-MM-dd'));
   /* Hora da refeição ('HH:MM', hora local; meals.meal_time) — a hora a que
      se COMEU, não a de introdução na app (pedido 2026-09-13): numa refeição
      nova é SUGERIDA pelo tipo (almoço → 13:00, dayOrder.mealNominalTime) e
@@ -317,7 +317,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date) setDate(persisted.date);
+    if (persisted.date && !dateIso) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
     if (persisted.notes !== undefined) setNotes(persisted.notes);
@@ -554,6 +554,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     setIsFormDirty(true);
     setItemName('');
     setItemGrams('');
+    // Com o nome vazio o «+» desativa-se e perdia o foco (pelo teclado): volta ao nome, para o próximo.
+    if (addBlockRef.current?.contains(document.activeElement)) itemNameRef.current?.focus();
   };
 
   /* Um alimento da despensa: entra com o nome dela e a porção habitual (ou
@@ -608,7 +610,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      verdade sobre cada um. */
   const knownFoodNote = (name) => {
     const food = (pantryFoods || []).find((f) => f.name_key === foodKey(name));
-    return isPantryComplete(food) ? 'já conhecido, não é analisado' : 'já conhecido · a Carol completa os micronutrientes';
+    return isPantryComplete(food) ? 'já conhecido, não é analisado' : 'já conhecido · eu completo os micronutrientes';
   };
   const suggestions = pantrySuggestions(itemName, pantryFoods);
   /* Bug #75: a porção que se mostra é a que vai entrar — o peso habitual
@@ -954,6 +956,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
      a área tracejada grande com «Tirar foto» e «Da galeria»; com fotos, as miniaturas e o «Ler e
      preencher» (#106). Escondidas a editar: editar é pelos alimentos e observações, sem foto nova
      (mesmo padrão da Corrida). */
+  // A editar não há fotos: os passos recuam um, como no Ginásio.
+  const stepOf = (n) => (isEditing ? n - 1 : n);
   const photoInputs = (
     <div className="mealreg-pick">
       <label className="mealreg-pick-btn">
@@ -969,7 +973,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     </div>
   );
   const photosSection = isEditing ? null : (
-    <RegistrationSection title="Fotos da refeição" optional>
+    <RegistrationSection step={1} title="Fotos da refeição" optional done={photos.length > 0}>
       <div data-testid="meal-photos" className="mealreg-photos">
         {photos.length === 0 ? (
           <div className="mealreg-shot" data-testid="meal-reg-shot">
@@ -1025,8 +1029,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             accent="var(--mod-nutricao-to)"
             labels={{
               region: 'Refeição do plano',
-              single: (day) => `A Carol sugeriu esta refeição para ${day}.`,
-              multi: (day) => `A Carol sugeriu estas refeições para ${day}. Qual vais registar?`,
+              single: (day) => `Sugeri-te esta refeição para ${day}.`,
+              multi: (day) => `Sugeri-te estas refeições para ${day}. Qual vais registar?`,
               use: 'Usar a sugestão',
               free: 'Comi outra coisa',
               chosen: 'A usar a sugestão',
@@ -1065,8 +1069,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         )}
         {planBanner}
         {!shotStage && (<>
-        {/* QUE REFEIÇÃO: data, hora e tipo. Secções planas v2, sem números. */}
-        <RegistrationSection title="Que refeição">
+        {/* QUE REFEIÇÃO: data, hora e tipo. Os passos numerados são os dos quatro registos. */}
+        <RegistrationSection step={stepOf(2)} title="Que refeição" done={isFormDirty && !!date && !!mealType}>
         {/* Data · Hora — como na corrida e no ginásio. A hora ordena o dia
             no Calendário e diz à Carol a que horas se comeu. */}
         <div className="grid grid-cols-2 gap-2">
@@ -1116,7 +1120,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
         {/* O QUE COMESTE: os alimentos escritos (as fotos vêm à cabeça; as
             observações sozinhas também chegam para analisar, mais abaixo). */}
-        <RegistrationSection title="O que comeste">
+        <RegistrationSection step={stepOf(3)} title="O que comeste" done={manualItems.length > 0 || (readValid && readState.items.length > 0)}>
         {/* ALIMENTOS ESCRITOS — sozinhos, ou a completar as fotos (bug #47).
             Também a editar: como guardar passa pelo Coach quando os alimentos
             mudam, os valores de um alimento novo são estimados na mesma
@@ -1254,7 +1258,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               <p className="text-[11px] text-[var(--text-3)] mt-2 px-1">
                 {photos.length > 0
                   ? 'Junta o que a foto não mostra, ou a quantidade que sabes (ex.: "café com açúcar", "arroz" com 150 g). Se o alimento também estiver na foto, conta o que escreveste.'
-                  : 'Sem gramas indicadas, a Carol estima a porção típica pela descrição do alimento (ex.: "1 fatia de fiambre") e pelas observações abaixo.'}
+                  : 'Sem gramas indicadas, estimo a porção típica pela descrição do alimento (ex.: "1 fatia de fiambre") e pelas observações abaixo.'}
               </p>
             )}
           </div>
@@ -1346,7 +1350,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       <p className="text-[11px] text-[var(--text-3)]">
                         {isKnownFood(item.name, pantryFoods)
                           ? knownFoodNote(item.name)
-                          : (item.grams != null && item.grams !== '' ? 'a Carol estima os valores' : 'Porção estimada pela Carol')}
+                          : (item.grams != null && item.grams !== '' ? 'eu estimo os valores' : 'eu estimo a porção')}
                       </p>
                     </div>
                   )}
@@ -1388,7 +1392,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         </RegistrationSection>
 
         {/* OBSERVAÇÕES, opcionais. */}
-        <RegistrationSection title="Observações" optional>
+        <RegistrationSection step={stepOf(4)} title="Observações" optional done={!!notes.trim()}>
         <div>
           <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: "Big Mac", "bife frito em azeite"</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"

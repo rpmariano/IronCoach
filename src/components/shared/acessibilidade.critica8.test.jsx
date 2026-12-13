@@ -34,14 +34,15 @@ describe('9.ª crítica · o erro de um registo', () => {
     expect(onClear).toHaveBeenCalled();
   });
 
-  it('uma gravação que falhou leva o foco à frase dela, e fica até se tentar outra vez', () => {
+  it('uma gravação que falhou leva o foco à frase dela, e sai quando se mexe no formulário (10.ª crítica)', () => {
     const onClear = vi.fn();
     const { rerender } = render(<Registo error={{ message: '' }} />);
     expect(document.body).toHaveFocus();
     rerender(<Registo error={{ message: 'Não deu para guardar.', onRetry: () => {}, onClear }} />);
     expect(document.activeElement).toContainElement(screen.getByRole('alert'));
-    fireEvent.change(screen.getByLabelText('A'), { target: { value: '1' } });
     expect(onClear).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: '1' } });
+    expect(onClear).toHaveBeenCalled();
   });
 
   it('o contorno vermelho ganha ao do poço', () => {

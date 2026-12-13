@@ -4,6 +4,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../styles/v2-components.css';
 import '../../styles/v2-inicio-semana.css';
 import DayRecordList from '../shared/DayRecordList';
+import { semTravessao } from '../../utils/noDash';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
@@ -20,6 +21,7 @@ import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRac
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { dayStatus, raceOfDay, openPlanItems, partialDayText } from '../../utils/raceDayPhase';
 import { useCupListing } from '../../utils/useCup';
+import RegisterButton from '../shared/RegisterButton';
 import CheckinCard from './CheckinCard';
 import GettingStartedCard from './GettingStartedCard';
 import { useCoachDailyMessages, MessageAction, MessageActions, MessageText } from './CarolCard';
@@ -131,7 +133,7 @@ const KIND_DOT = { prova: 'var(--v2-week-race)', corrida: 'var(--v2-week-run)', 
 function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
   const prova = isRacePlanItem(item) || item.isRace;
   const exercicios = !prova && item.kind === 'ginasio' ? prescriptionExercises(item.prescription) : [];
-  const nota = !prova && typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim().replace(/\s+—\s+/g, ': ') : null;
+  const nota = !prova && typeof item.notes === 'string' && item.notes.trim() ? semTravessao(item.notes.trim()) : null;
   return (
     <>
       <span className="v2-today-head">
@@ -186,7 +188,7 @@ function TodayBlock({ items, open = null, raceName, onStart, doneMoment = false,
           <button type="button" className="v2-act is-acc" data-testid="home-v2-mark-race" onClick={onMarkRace}>Marcar nas Provas</button>
         )}
         {prova && raceToRegister && onRegisterRace && (
-          <button type="button" className="v2-act is-acc" data-testid="home-v2-today-register" onClick={() => onRegisterRace(raceToRegister.id)} aria-label={`Registar a prova: ${raceToRegister.name || 'prova de hoje'}`}>Registar</button>
+          <RegisterButton data-testid="home-v2-today-register" onClick={() => onRegisterRace(raceToRegister.id)} aria-label={`Registar a prova: ${raceToRegister.name || 'prova de hoje'}`} />
         )}
       </div>
     );
@@ -209,7 +211,7 @@ function TodayBlock({ items, open = null, raceName, onStart, doneMoment = false,
         ) : (
           <button key={item.id} type="button" className="v2-panel v2-today v2-today-btn" data-testid="home-v2-today" onClick={() => onStart(item)} aria-label={`${titulo}, por fazer. Começar a registar`}>
             {detalhe}
-            <span className="v2-act is-acc" aria-hidden="true">Registar</span>
+            <RegisterButton as="span" />
           </button>
         );
       })}
@@ -220,7 +222,7 @@ function TodayBlock({ items, open = null, raceName, onStart, doneMoment = false,
         <div className="v2-panel v2-today" data-testid="home-v2-today-race">
           <b className="v2-today-t">{`Prova${raceToRegister.name ? `: ${raceToRegister.name}` : ''}`}</b>
           <span className="v2-today-s">A prova de hoje já passou. Falta registá-la.</span>
-          <button type="button" className="v2-act is-acc" data-testid="home-v2-today-register" onClick={() => onRegisterRace(raceToRegister.id)} aria-label={`Registar a prova: ${raceToRegister.name || 'prova de hoje'}`}>Registar</button>
+          <RegisterButton data-testid="home-v2-today-register" onClick={() => onRegisterRace(raceToRegister.id)} aria-label={`Registar a prova: ${raceToRegister.name || 'prova de hoje'}`} />
         </div>
       )}
     </div>
@@ -432,7 +434,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
     <span className={`v2-today-state${status.state === 'provaRegistada' ? ' is-done' : ''}`} data-testid="home-v2-day-race-state">{estadoProva}</span>
   );
   const registarProva = race && status?.state === 'provaPorRegistar' && onRegisterRace && (
-    <button type="button" className="v2-act is-acc" data-testid="home-v2-day-race-register" onClick={() => onRegisterRace(race.id)} aria-label={`Registar a prova: ${race.name || 'prova'}`}>Registar</button>
+    <RegisterButton data-testid="home-v2-day-race-register" onClick={() => onRegisterRace(race.id)} aria-label={`Registar a prova: ${race.name || 'prova'}`} />
   );
   return (
     <div className="v2-otherday" data-testid="home-v2-day">
@@ -462,7 +464,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
                 />
                 {prova && registarProva}
                 {aberto && passado && onRegisterItem && (
-                  <button type="button" className="v2-act is-acc" data-testid="home-v2-day-register" onClick={() => onRegisterItem(item)} aria-label={`Registar: ${planItemTitle(item, raceName)}`}>Registar</button>
+                  <RegisterButton data-testid="home-v2-day-register" onClick={() => onRegisterItem(item)} what={planItemTitle(item, raceName)} />
                 )}
               </div>
             );
@@ -713,18 +715,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     onCreateRace();
   } : null;
 
-  /* A ação principal é a do dia: registar a prova (no dia dela, ou por registar), começar o treino
-     de hoje. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
+  /* A ação principal é a do dia: começar o treino de hoje. No dia da prova é a da fase (raceDayAction,
+     em baixo): nunca «Registar a prova» antes da partida. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
      P1): a prova abre-se no próprio herói, e o check-in é o cartão dele (eram dois «check-in»). */
-  const raceToRegister = race && raceDateISO === today;
-  const action = raceToRegister
-    // O botão diz qual prova regista: a do herói (é a mesma, sempre).
-    ? { label: `Registar a prova: ${race.name}`, cls: 'is-race', onClick: () => onRegisterRace(race.id) }
+  const action = diaDaProva
+    ? null
     : pendenteHoje
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
       : race || !checkinFeito
         ? null
-        : { label: 'Marcar uma prova', cls: 'is-quiet', onClick: onCreateRace };
+        : { label: 'Marcar prova', cls: 'is-quiet', onClick: onCreateRace };
   /* Um só «Abrir a prova» (5.ª e 6.ª críticas): o herói de uma prova é tocável e abre-a, por isso a
      fala da Carol não repete a ação. */
   const heroAbreAProva = !!race;
@@ -749,7 +749,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     return diaDaProva ? base : withoutDayLine(base);
   }, [messages, momento, raceVoice, diaDaProva]);
   // Sem travessões no texto (direção C): as frases do cartão da Carol trazem-nos.
-  const carol = doMomento[0]?.text ? doMomento[0].text.replace(/\s+—\s+/g, ': ') : null;
+  const carol = doMomento[0]?.text ? semTravessao(doMomento[0].text) : null;
   const carolLonga = !!carol && (carol.length > 140 || doMomento.length > 1);
 
   /* A véspera com um foco (8.ª crítica, P2): a prova abre o ecrã, o conflito do plano fica logo a
@@ -773,7 +773,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
     <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
       <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
-      <button type="button" className="v2-act is-acc" onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`}>Registar</button>
+      <RegisterButton onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`} />
     </div>
   ));
 
@@ -832,7 +832,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
-      {!diaDaProva && action && (
+      {action && (
         <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
       )}
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
@@ -850,7 +850,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       )}
 
       {/* O marco da contagem (100, 50, 30, 14, 7, 3 dias), como no cartão da prova de sempre. */}
-      {race && raceModel.model && !raceToRegister && (
+      {race && raceModel.model && raceDateISO !== today && (
         <div className="v2-embed v2-milestone">
           <RaceMilestoneLine key={`${race.id}-${raceModel.model.days}`} raceId={race.id} days={raceModel.model.days} prioridade={race.race_priority} flags={raceModel.flags} comPlano={raceModel.comPlano} comCorridas={raceModel.comCorridas} />
         </div>
@@ -877,7 +877,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
               <div key={m.key} data-testid="home-v2-carol-more">
                 <p className="v2-say-more">
                   <span className="v2-say-label" style={m.color === 'var(--warn)' ? { color: 'var(--warn)' } : undefined}>{m.label}.</span>{' '}
-                  <MessageText m={{ ...m, text: String(m.text).replace(/\s+—\s+/g, ': ') }} />
+                  <MessageText m={{ ...m, text: semTravessao(String(m.text)) }} />
                 </p>
                 <CarolMessageActions m={semAbrirRepetido(m)} onOpenRace={onOpenRace} />
               </div>

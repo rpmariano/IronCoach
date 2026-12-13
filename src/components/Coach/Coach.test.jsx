@@ -1,11 +1,14 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within, configure } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout, supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
 import { readRaceBalanceCache } from '../../utils/coachProactive';
 import Coach, { LOAD_TOPIC_UNAVAILABLE_TEXT, COACH_ASYNC_FALLBACK_TEXT, COACH_EMPTY_REPLY_TEXT, COACH_IMMEDIATE_FAILURE_TEXT, COACH_INITIATED_FALLBACK_TEXT, COACH_INITIATED_NETWORK_TEXT, COACH_INITIATED_LATER_TEXT } from './Coach';
+// A região viva (só para o leitor de ecrã) repete a última mensagem: estes testes leem a conversa.
+configure({ defaultIgnore: 'script, style, [role="log"] *' });
+
 // Dia LOCAL (yyyy-mm-dd), como o todayISO() da app: em UTC, entre as 00:00 e
 // a 01:00 de verão o "há 5 dias" passava a 6 e o teste falhava só a essa hora.
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -317,6 +320,11 @@ describe('Coach — resposta assíncrona quando o pedido síncrono falha', () =>
       await Promise.resolve();
     });
     expect(screen.getByTestId('coach-waiting-message')).toBeInTheDocument();
+    // Para o leitor de ecrã: o aviso de espera anuncia-se, e o foco fica na caixa de escrever.
+    const viva = screen.getByRole('log');
+    expect(viva).toHaveAttribute('aria-live', 'polite');
+    expect(viva.textContent).toContain(screen.getByTestId('coach-waiting-message').textContent.slice(0, 25));
+    expect(screen.getByPlaceholderText('Escreve a tua pergunta...')).toHaveFocus();
 
     // 1ª sondagem (POLL_INTERVAL_MS = 4000ms): ainda vazio.
     await act(async () => {
@@ -332,6 +340,7 @@ describe('Coach — resposta assíncrona quando o pedido síncrono falha', () =>
 
     expect(screen.queryByTestId('coach-waiting-message')).not.toBeInTheDocument();
     expect(screen.getByText(/Resposta real do coach\./i)).toBeInTheDocument();
+    expect(viva.textContent).toBe('Carol: Resposta real do coach.');
     expect(useAppStore.getState().coachLoading).toBe(false);
     // O botão só fica ativo com texto por enviar — testa o destravar do
     // campo (coachLoading) escrevendo de novo, não o estado "sem texto".

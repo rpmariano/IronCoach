@@ -218,6 +218,8 @@ export default function PeriodSummary({
   notes = [],
   module = 'nutricao',
   ariaLabel = 'Resumo do período',
+  // O que hoje não entra nas contas, por cima dos números a que se refere (10.ª crítica, P2): era uma nota solta.
+  todayNote = null,
   children,
   className = '',
   style,
@@ -271,6 +273,7 @@ export default function PeriodSummary({
       {navigator}
       {verdict?.text && <VerdictLine text={verdict.text} tone={verdict.tone} style={{ marginTop: 12 }} />}
 
+      {todayNote}
       {rows.length > 0 && (
         <>
           {(leftHeader || countLabel) && (

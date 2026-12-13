@@ -218,6 +218,16 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
     expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
   });
 
+  it('«25:99» não é um tempo: diz-se no campo e não se grava (10.ª crítica)', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '5' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '25:99' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('25:99 não é um tempo: os minutos e os segundos vão até 59.');
+    expect(screen.queryByRole('button', { name: /^Usar/ })).toBeNull();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('o ritmo aparece assim que há distância e tempo', () => {
     aMao();
     expect(screen.queryByTestId('v2-reg-pace')).not.toBeInTheDocument();
@@ -296,7 +306,7 @@ describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
 describe('O registo à mão · uma corrida do plano já gravada (revisão de 2026-12-13)', () => {
   const ITEM = { id: 'i1', plan_id: 'p1', kind: 'corrida', training_type: 'continuo', planned_date: todayISO(), status: 'pendente', target_distance_km: 10, target_duration: 3000 };
   const gravada = {
-    id: 'run-m', name: 'Corrida de hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+    id: 'run-m', name: 'Corrida contínua · 10 km', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
     distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: [],
   };
   const original = useAppStore.getState().completePlanItem;
@@ -471,6 +481,33 @@ describe('O registo à mão · os menores da 4.ª crítica', () => {
     act(() => setDesignV2(false));
     render(<RunRegistration onClose={vi.fn()} />);
     expect(screen.getByLabelText(/Nome da corrida/)).toHaveValue('Corrida de Hoje');
+  });
+});
+
+/* 10.ª crítica, P2: um treino de outro dia chamava-se «Corrida de hoje». */
+describe('O registo à mão · o nome de um treino de outro dia', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  afterEach(() => useAppStore.setState({ planItemPrefill: null }));
+  const nome = () => screen.getByLabelText(/Nome da corrida/);
+
+  it('de outro dia leva a data, e acompanha-a; um nome escrito não muda', () => {
+    aMao();
+    const data = document.querySelector('input[type="date"]');
+    fireEvent.change(data, { target: { value: '2026-03-03' } });
+    expect(nome()).toHaveValue('Corrida de 3 de março');
+    fireEvent.change(data, { target: { value: todayISO() } });
+    expect(nome()).toHaveValue('Corrida de hoje');
+    fireEvent.change(nome(), { target: { value: 'Voltinha do bairro' } });
+    fireEvent.change(data, { target: { value: '2026-03-03' } });
+    expect(nome()).toHaveValue('Voltinha do bairro');
+  });
+
+  it('vindo do plano, o título do plano', () => {
+    useAppStore.setState({ planItemPrefill: { id: 'i9', plan_id: 'p1', planned_date: '2026-03-03', kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' } });
+    render(<RunRegistration onClose={vi.fn()} />);
+    const mao = screen.queryByRole('button', { name: /Preencher à mão/ });
+    if (mao) fireEvent.click(mao);
+    expect(nome()).toHaveValue('Corrida contínua · 8 km');
   });
 });
 

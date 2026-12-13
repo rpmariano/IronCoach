@@ -347,6 +347,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+    fireEvent.click(screen.getByTestId('body-reg-others'));
     fireEvent.change(screen.getByLabelText('Gordura corporal (%)'), { target: { value: '18.2' } });
 
     setHora();
@@ -696,6 +697,7 @@ describe('BodyRegistration — hora da avaliação', () => {
   it('sem hora não analisa e diz porquê', async () => {
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
+    setHora('');
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
 
@@ -725,11 +727,17 @@ describe('BodyRegistration — hora da avaliação', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it('vazia por omissão; a escrita grava-se em body_assessments.assessment_time a seguir à análise', async () => {
+  it('a de hoje abre com a hora atual, a de outro dia por preencher; a escrita grava-se em body_assessments.assessment_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1', date: '2026-09-13' } }, error: null });
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
-    expect(screen.getByLabelText('Hora da avaliação (obrigatória)')).toHaveValue('');
+    const hora = screen.getByLabelText('Hora da avaliação (obrigatória)');
+    expect(hora.value).toMatch(/^\d{2}:\d{2}$/);
+    const data = screen.getByLabelText('Data da avaliação');
+    const hoje = data.value;
+    fireEvent.change(data, { target: { value: '2026-01-02' } });
+    expect(hora).toHaveValue('');
+    fireEvent.change(data, { target: { value: hoje } });
 
     setHora();
 

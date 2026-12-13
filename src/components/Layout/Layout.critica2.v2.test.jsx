@@ -27,11 +27,11 @@ afterEach(() => act(() => setDesignV2(false)));
 const abrirNovaCorrida = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
   const folha = screen.queryByTestId('fab-sheet-v2');
-  fireEvent.click(folha ? within(folha).getByText('Nova corrida') : screen.getByText('Nova corrida'));
+  fireEvent.click(folha ? within(folha).getByText('Registar corrida') : screen.getByText('Registar corrida'));
 };
 
 describe('O + e o separador', () => {
-  it('v2: abre a Nova corrida por cima, sem trocar de separador; fechar volta a ele', () => {
+  it('v2: abre a Registar corrida por cima, sem trocar de separador; fechar volta a ele', () => {
     act(() => setDesignV2(true));
     render(<Layout><div /></Layout>);
     abrirNovaCorrida();
@@ -252,7 +252,7 @@ describe('O + dentro do hub da prova · exclusivo', () => {
   };
   const noHub = () => useAppStore.setState({ editingRaceId: 'race-9', openCreationMode: 'race' });
 
-  for (const [texto, modo] of [['Nova corrida', 'run'], ['Registar refeição', 'meal'], ['Novo treino', 'workout'], ['Nova avaliação', 'assessment']]) {
+  for (const [texto, modo] of [['Registar corrida', 'run'], ['Registar refeição', 'meal'], ['Registar treino', 'workout'], ['Registar avaliação', 'assessment']]) {
     it(`v2: «${texto}» a partir do hub esconde o hub, e fechar volta a ele`, () => {
       act(() => setDesignV2(true));
       noHub();
@@ -271,12 +271,12 @@ describe('O + dentro do hub da prova · exclusivo', () => {
     });
   }
 
-  it('v2: «Nova prova» a partir do hub abre o formulário em branco; fechar volta ao hub', () => {
+  it('v2: «Marcar prova» a partir do hub abre o formulário em branco; fechar volta ao hub', () => {
     act(() => setDesignV2(true));
     noHub();
     const key = useAppStore.getState().raceFormKey;
     render(<Layout><div /></Layout>);
-    abrir('Nova prova');
+    abrir('Marcar prova');
     let s = useAppStore.getState();
     expect(s.openCreationMode).toBe('race');
     expect(s.editingRaceId).toBeNull();
@@ -311,7 +311,7 @@ describe('O regresso ao hub · a sair para outro separador e o voltar', () => {
   it('os onClose de refeição, avaliação, treino e do hub passam o { navigating } ao closeCreationV2', () => {
     const src = app();
     for (const comp of ['MealRegistration', 'BodyRegistration', 'GymRegistration']) {
-      expect(src).toMatch(new RegExp(`<${comp} onClose=\\{\\(opts\\) => \\(v2 \\? useAppStore\\.getState\\(\\)\\.closeCreationV2\\(opts\\)`));
+      expect(src).toMatch(new RegExp(`<${comp} dateIso=\\{registerDay\\} onClose=\\{\\(opts\\) => \\(v2 \\? useAppStore\\.getState\\(\\)\\.closeCreationV2\\(opts\\)`));
     }
     expect(src).toMatch(/<RunAgenda key=\{raceFormKey\} onClose=\{\(opts\) => \{\s*if \(v2\) \{ useAppStore\.getState\(\)\.closeCreationV2\(opts\); return; \}/);
   });

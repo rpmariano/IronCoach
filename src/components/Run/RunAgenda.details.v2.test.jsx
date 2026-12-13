@@ -170,6 +170,31 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     expect(guardar).toHaveAttribute('aria-describedby', 'race-save-hint');
   });
 
+  it('100 km em 47:00 não se guarda, e 99999 km dá o erro na distância (10.ª crítica)', () => {
+    act(() => { setDesignV2(true); });
+    renderAgenda();
+    abrirDetalhes();
+    const distancia = document.getElementById('ra-distancia');
+    const tempo = document.getElementById('ra-objetivo-tempo-total');
+    const guardar = () => fireEvent.click(screen.getByRole('button', { name: /Guardar prova/ }));
+    fireEvent.change(tempo, { target: { value: '47:00' } });
+    fireEvent.change(distancia, { target: { value: '100' } });
+    fireEvent.change(tempo, { target: { value: '47:00' } });
+    guardar();
+    expect(screen.getByTestId('ra-erro-goal')).toHaveTextContent('47:00 em 100 km dá 0:28 /km.');
+    expect(screen.queryByTestId('ra-erro-distance')).toBeNull();
+    // 10 km em 1:05: o provável é 1:05:00, a um toque.
+    fireEvent.change(distancia, { target: { value: '10' } });
+    fireEvent.change(tempo, { target: { value: '1:05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Usar 1:05:00' }));
+    expect(tempo).toHaveValue('1:05:00');
+    expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
+    fireEvent.change(distancia, { target: { value: '99999' } });
+    guardar();
+    expect(screen.getByTestId('ra-erro-distance')).toHaveTextContent('Escreve um valor entre 0,1 e 1000 km.');
+    expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
+  });
+
   it('v2: sem o nome, o botão guarda e diz o que falta junto do campo; corrigido, o erro sai', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();

@@ -467,8 +467,8 @@ export default function RunDashboard({ heroShown = false } = {}) {
     return (
       <div className="v2-evo-run fade-in">
         <PeriodHeader tab="corrida" options={CORRIDA} cal={cal} navigator="none" />
-        {today}
         <PeriodSummary
+          todayNote={today}
           module="corrida"
           navigator={navigator}
           rows={rows}
@@ -500,9 +500,9 @@ export default function RunDashboard({ heroShown = false } = {}) {
   return (
     <div className="v2-evo-run fade-in">
       <PeriodHeader tab="corrida" options={CORRIDA} cal={cal} navigator="none" />
-      {today}
 
       <PeriodSummary
+        todayNote={today}
         module="corrida"
         navigator={navigator}
         verdict={verdict}

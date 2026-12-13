@@ -115,7 +115,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
   it('prints opcionais, exercícios e métricas à vista ao mesmo tempo — sem "Foto | Manual"', () => {
     render(<GymRegistration onClose={onClose} />);
     expect(screen.getByText('Prints da app de treino (opcional)')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ex: 45m')).toBeInTheDocument();
+    expect(screen.getByLabelText('Duração')).toBeInTheDocument();
     expect(screen.getByText('Exercícios e séries')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
@@ -203,7 +203,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Supino' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '8' } });
-    fireEvent.change(screen.getByPlaceholderText('Ex: 45m'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
 
@@ -287,7 +287,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-2' } }, error: null });
     render(<GymRegistration onClose={onClose} />);
     goManual();
-    fireEvent.change(screen.getByPlaceholderText('Ex: 45m'), { target: { value: '50:00' } });
+    fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '50:00' } });
     fireEvent.click(screen.getByRole('button', { name: '7' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
@@ -921,10 +921,10 @@ describe('GymRegistration — aula: modalidade e grupos musculares à parte', ()
 
   it('sem grupos musculares escolhidos, avisa que a Carol os tira das observações', () => {
     render(<GymRegistration onClose={onClose} />);
-    expect(screen.getByText('Se não escolheres, a Carol tira-os das observações.')).toBeInTheDocument();
+    expect(screen.getByText('Se não escolheres, tiro-os das observações.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Peito' }));
     expect(screen.getByRole('button', { name: 'Peito' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByText('Se não escolheres, a Carol tira-os das observações.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Se não escolheres, tiro-os das observações.')).not.toBeInTheDocument();
   });
 
   it('editar uma aula antiga (modalidade já em class_types) mantém-na e manda os grupos vazios para a Carol os inferir', async () => {
@@ -1103,7 +1103,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     const feitas = screen.getAllByTestId('serie-feita');
     expect(feitas).toHaveLength(3);
     feitas.forEach(r => expect(r).toHaveTextContent('12 reps × 40 kg'));
-    expect(screen.getByPlaceholderText('Ex: 45m')).toHaveValue('45');
+    expect(screen.getByLabelText('Duração')).toHaveValue('45');
   });
 
   it('séries do plano por confirmar não se gravam como feitas; só as confirmadas contam', async () => {
@@ -1216,7 +1216,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     useAppStore.setState({ coachPlanItems: [{ ...ITEM, prescription: null }] });
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
-    expect(screen.getByPlaceholderText('Ex: 45m')).toHaveValue('45');
+    expect(screen.getByLabelText('Duração')).toHaveValue('45');
     expect(screen.queryByLabelText('Nome do exercício')).not.toBeInTheDocument();
   });
 });
@@ -1632,7 +1632,7 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     useAppStore.setState({ profile: PROFILE, gymSessions: [] });
   });
   const preencherEGravar = () => {
-    fireEvent.change(screen.getByPlaceholderText('Ex: 45m'), { target: { value: '50:00' } });
+    fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '50:00' } });
     fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
     gravarAssimSeHouver();
   };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
+import { clockProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
 
 const LABELS = [
   { key: 'weight_kg', label: 'Peso', unit: 'kg' },
@@ -84,6 +84,32 @@ describe('gymValueProblem · a editar', () => {
     expect(gymValueProblem({ ...form, avgHr: '26' }, saved).field).toBe('gr-fc-media-bpm');
     expect(gymValueProblem({ ...form, exercises: supino('900') }, saved).field).toBe('gs-kg-s1');
     expect(gymValueProblem({ ...form, exercises: supino('800', 1, 'Remada') }, saved).exerciseKey).toBe('e1');
+  });
+});
+
+describe('o que se declara no arranque (10.ª crítica)', () => {
+  it('km e dias por semana', () => {
+    expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: 'Escreve um valor entre 0 e 400 km.', days_per_week: 'Escreve um número entre 0 e 7.' });
+    expect(weeklyHabitProblems({ weekly_km: '-5', days_per_week: '2.5' })).toHaveProperty('days_per_week');
+    expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toEqual({});
+    expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '' })).toEqual({});
+  });
+  it('a prova: passada, longa de mais, objetivo ilegível ou impossível', () => {
+    const p = (x) => declaredRaceProblems(x, '2026-12-13');
+    expect(Object.keys(p({ race_date: '2020-01-01', race_distance_km: '99999', race_target_time: 'banana' }))).toEqual(['race_date', 'race_distance_km', 'race_target_time']);
+    expect(p({ race_date: '2026-12-13', race_distance_km: '21.1', race_target_time: '1:45:00' })).toEqual({});
+    expect(p({ race_distance_km: '100', race_target_time: '47:00' }).race_target_time).toContain('0:28 /km');
+    expect(p({ race_distance_km: '10', race_target_time: '50' })).toEqual({});
+    expect(p({ race_type: 'trail', race_elevation_gain_m: '999999' })).toHaveProperty('race_elevation_gain_m');
+    expect(p({})).toEqual({});
+  });
+  it('minutos e segundos até 59, no tempo e na sugestão', () => {
+    expect(clockProblem('25:99').message).toBe('25:99 não é um tempo: os minutos e os segundos vão até 59.');
+    expect(clockProblem('1:60:00')).not.toBeNull();
+    expect(clockProblem('75:00')).toBeNull();
+    expect(clockProblem('1:59:59')).toBeNull();
+    expect(runTimeProblem({ text: '0:99', distanceKm: 10 }).suggestion).toBeNull();
+    expect(runTimeProblem({ text: '25:99', distanceKm: 5 }).message).toContain('vão até 59');
   });
 });
 

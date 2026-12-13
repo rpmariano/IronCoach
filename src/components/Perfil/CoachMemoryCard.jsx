@@ -261,6 +261,7 @@ export default function CoachMemoryCard() {
               <div className="flex flex-col gap-2">
                 <FieldTextarea
                   rows="3"
+                  aria-label="Nota da memória"
                   value={editText}
                   maxLength={MAX_NOTE_LEN}
                   onChange={e => setEditText(e.target.value)}
@@ -273,6 +274,7 @@ export default function CoachMemoryCard() {
                     className="text-[11px] py-2 px-3"
                     onClick={() => handleSaveEdit(n.id)}
                     disabled={busy || !editText.trim()}
+                    aria-describedby={editText.trim() ? undefined : 'cm-editar-falta'}
                     icon={<Check size={14} />}
                   >
                     Guardar
@@ -285,6 +287,7 @@ export default function CoachMemoryCard() {
                     Cancelar
                   </button>
                 </div>
+                {!editText.trim() && <p id="cm-editar-falta" className="m-0 text-[13px]" style={{ color: 'var(--v2-ink2)' }}>Escreve a nota para a guardares, ou remove-a.</p>}
               </div>
             ) : (
               <p
@@ -313,6 +316,7 @@ export default function CoachMemoryCard() {
           <FieldTextarea
             rows="3"
             autoFocus
+            aria-label="Nota da memória"
             value={draftNote}
             maxLength={MAX_NOTE_LEN}
             onChange={e => setDraftNote(e.target.value)}
@@ -320,7 +324,7 @@ export default function CoachMemoryCard() {
             className="resize-none"
           />
           <div className="flex items-center gap-2">
-            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} disabled={busy || !draftNote.trim()} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
+            <Button variant="module" moduleColor="var(--mod-coach-to)" className="text-[11px] py-2 px-3" onClick={handleAdd} disabled={busy || !draftNote.trim()} aria-describedby={draftNote.trim() ? undefined : 'cm-nova-falta'} icon={busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}>
               Guardar
             </Button>
             <button type="button" onClick={resetAdd} className="v2-act">
@@ -330,6 +334,7 @@ export default function CoachMemoryCard() {
               {draftNote.length}/{MAX_NOTE_LEN}
             </span>
           </div>
+          {!draftNote.trim() && <p id="cm-nova-falta" className="m-0 text-[13px]" style={{ color: 'var(--v2-ink2)' }}>Escreve a nota para a guardares.</p>}
         </div>
       ) : (
         <button

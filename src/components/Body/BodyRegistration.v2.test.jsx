@@ -88,13 +88,27 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(sectionTitles()).toEqual(['Peso', 'Quando', 'Outras medidas', 'Condições e observações']);
   });
 
-  it('secções planas: sem círculos numerados e os números em .v2-num', () => {
+  // 10.ª crítica, P2: um esqueleto para os quatro registos, com os passos numerados e «opcional».
+  it('os passos numerados da Corrida e do Ginásio, e os números em .v2-num', () => {
     render(<BodyRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('body-reg-manual'));
-    expect(document.querySelector('.reg-section')).toBeNull();
-    expect(screen.queryByRole('img', { name: /Passo \d/ })).toBeNull();
+    expect([...document.querySelectorAll('.v2-regsh-step')].map((n) => n.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(document.querySelectorAll('.v2-sh-optional')).toHaveLength(3);
     expect(screen.getByLabelText('Peso (kg)')).toHaveClass('v2-num');
-    expect(document.querySelectorAll('.v2-bodyreg-sec')).toHaveLength(5);
+  });
+
+  it('«Outras medidas» fechado por omissão; com valores, aberto', () => {
+    const { unmount } = render(<BodyRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('body-reg-manual'));
+    const abrir = screen.getByRole('button', { name: 'Juntar outras medidas' });
+    expect(abrir).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/Massa gorda|Gordura/)).toBeNull();
+    fireEvent.click(abrir);
+    expect(screen.getAllByLabelText(/Massa gorda|Gordura/).length).toBeGreaterThan(0);
+    unmount();
+    useAppStore.setState({ bodyAssessments: [{ id: 'a-1', date: '2026-01-08', assessment_time: '07:30:00', weight_kg: 78.5, body_fat_pct: 18 }], loadInitialData: vi.fn().mockResolvedValue() });
+    render(<BodyRegistration onClose={() => {}} assessmentIdToEdit="a-1" />);
+    expect(screen.getByTestId('body-reg-others')).toHaveAttribute('aria-expanded', 'true');
   });
 });
 

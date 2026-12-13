@@ -264,8 +264,8 @@ export default function BodyDashboard() {
     return (
       <div className="v2-evo-corpo">
         {header}
-        {todayNote}
         <PeriodSummary
+          todayNote={todayNote}
           navigator={nav}
           verdict={v.verdict}
           rows={rows}
@@ -328,8 +328,8 @@ export default function BodyDashboard() {
   return (
     <div className="v2-evo-corpo">
       {header}
-      {todayNote}
       <PeriodSummary
+        todayNote={todayNote}
         navigator={nav}
         verdict={v.verdict}
         rows={rows}

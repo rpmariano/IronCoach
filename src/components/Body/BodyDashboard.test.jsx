@@ -365,7 +365,8 @@ describe('hoje conta (plano §3 Corpo: R2 só se aplica a médias)', () => {
     monta();
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('No Corpo, hoje conta');
     // No topo, antes das contas (9.ª crítica).
-    expect(screen.getByTestId('today-excluded-note').compareDocumentPosition(document.querySelector('[data-testid="period-summary"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Dentro do cartão dos números, e não solta por cima dele (10.ª crítica).
+    expect(screen.getByTestId('period-summary')).toContainElement(screen.getByTestId('today-excluded-note'));
   });
 
   it('num período passado não há nota de hoje', () => {

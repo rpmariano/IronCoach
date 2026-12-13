@@ -77,7 +77,7 @@ export default function CourseProfilePanel({
           {busy ? 'A ler o percurso…' : 'Carregar o percurso (GPX)'}
         </button>
         <p className="text-[11.5px] text-[var(--text-3)] mt-1.5">
-          A Carol passa a conhecer as subidas e descidas. O ficheiro não fica guardado, só o perfil do percurso.
+          Passo a conhecer as subidas e descidas. O ficheiro não fica guardado, só o perfil do percurso.
         </p>
         {errorLine}
       </div>

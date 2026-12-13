@@ -9,7 +9,8 @@ import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { useToast } from '../shared/ToastProvider';
 import { useHapticOnOpen } from '../../utils/haptics';
-import { raceHasResult, raceResultRuns, clearRaceResult, deleteRaceEvent } from '../../utils/raceResultClear';
+import { raceHasResult, raceResultRuns, clearRaceResult } from '../../utils/raceResultClear';
+import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 
 /* Apagar numa prova (bug de 2026-11-15: a atleta queria refazer o tempo e apagou a prova inteira).
    Regras do Rui — dois diálogos, cada um no seu sítio:
@@ -112,15 +113,13 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
     ? ' É o objetivo do teu plano de treino: o plano fica sem objetivo e a Carol vai querer falar contigo sobre o que fazer a seguir.'
     : '';
   const message = hasResult
-    ? `${nome} sai do calendário e perdes o resultado, o diploma, as fotos e a ligação à corrida.${resultRuns.length ? ' A corrida fica no histórico, como treino.' : ''} Para refazer só o tempo, usa «Eliminar registo» em «Editar o registo».${planNote} Isto não se desfaz.`
-    : `${nome} sai do calendário${isPlanObjective ? '.' : ' e o plano deixa de a ter como alvo.'} Os treinos já registados ficam.${planNote} Isto não se desfaz.`;
+    ? `${nome} sai do calendário e perdes o resultado, o diploma, as fotos e a ligação à corrida.${resultRuns.length ? ' A corrida fica no histórico, como treino.' : ''} Para refazer só o tempo, usa «Eliminar registo» em «Editar o registo».${planNote} Podes anular logo a seguir.`
+    : `${nome} sai do calendário${isPlanObjective ? '.' : ' e o plano deixa de a ter como alvo.'} Os treinos já registados ficam.${planNote} Podes anular logo a seguir.`;
 
-  const doDelete = async () => {
-    setBusy(true);
-    const res = await deleteRaceEvent({ raceId: race.id, userId });
-    setBusy(false);
-    if (!res.ok) { showToast(res.message, 'error'); return; }
-    showToast('Prova eliminada');
+  // Com «Anular», como os registos (10.ª crítica, P2): no servidor só se elimina no fim do aviso.
+  const doDelete = () => {
+    if (!userId) { showToast('Sem sessão.', 'error'); return; }
+    deleteRecordWithUndo('race', race, showToast);
     onDeleted?.();
     onClose?.();
   };
@@ -130,8 +129,8 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
       <div className="v2-fol" data-testid="race-remove-race">
         <p className="v2-fol-p">{message}</p>
         <div className="v2-fol-actions">
-          <button type="button" className="v2-fol-btn is-danger" onClick={doDelete} disabled={busy} aria-busy={busy ? 'true' : undefined}>
-            {busy ? 'A eliminar…' : 'Eliminar prova'}
+          <button type="button" className="v2-fol-btn is-danger" onClick={doDelete}>
+            Eliminar prova
           </button>
           <button type="button" className="v2-fol-btn is-quiet" onClick={close} disabled={busy}>
             Cancelar

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import AccountDeletionBanner from './AccountDeletionBanner';
 import { useAppStore } from '../../store';
+import { format, parseISO } from 'date-fns';
+import { pt } from 'date-fns/locale';
 import { House, Dumbbell, Plus, Camera, User, Calendar, LayoutDashboard, Trophy, Footprints, Droplets, Calculator, X, MessageCircle } from 'lucide-react';
 import CarolIcon from '../Coach/CarolIcon';
 import ReportIssueButton from '../shared/ReportIssueButton';
@@ -176,6 +178,7 @@ export default function Layout({ children }) {
         fabBtnRef.current && !fabBtnRef.current.contains(e.target)
       ) {
         setFabOpen(false);
+        useAppStore.setState({ registerSheetDay: null });
       }
     }
     
@@ -189,7 +192,10 @@ export default function Layout({ children }) {
     };
   }, [fabOpen]);
 
-  const closeFab = () => setFabOpen(false);
+  const closeFab = () => { setFabOpen(false); useAppStore.setState({ registerSheetDay: null }); };
+  // O Calendário pede a folha com o dia escolhido (um dia vazio).
+  const sheetDay = useAppStore((s) => s.registerSheetDay);
+  useEffect(() => { if (sheetDay) setFabOpen(true); }, [sheetDay]);
 
   // setActiveTab devolve false quando o navGuard recusa (ex.: Perfil com
   // alterações por gravar). Sem isto, openCreationMode ficava no store e o
@@ -197,10 +203,10 @@ export default function Layout({ children }) {
   /* Design v2 (2.ª crítica, 2026-11-25): o + abre o registo por cima do ecrã onde se está, sem
      trocar de separador antes; fechar volta a esse ecrã. Com um formulário por gravar à frente
      (navGuard), o caminho de sempre, que pergunta antes de sair. */
-  const goRegister = (tab, mode) => {
+  const goRegister = (tab, mode, day = null) => {
     if (v2 && !useAppStore.getState().navGuard) {
       // Exclusivo (4.ª crítica, P1): a partir do hub, o hub sai e fica como regresso.
-      useAppStore.getState().openRegistrationV2(mode);
+      useAppStore.getState().openRegistrationV2(mode, day);
       return;
     }
     if (setActiveTab('calendario')) setOpenCreationMode(mode);
@@ -343,14 +349,16 @@ export default function Layout({ children }) {
         <FabSheetV2
           sheetRef={fabRef}
           returnFocusRef={fabBtnRef}
+          title={sheetDay ? `Registar em ${format(parseISO(sheetDay), "d 'de' MMMM", { locale: pt })}` : 'Registar'}
           onClose={closeFab}
           items={[
-            { key: 'run', label: 'Nova corrida', icon: <Footprints size={18} />, color: 'var(--run)', go: () => goRegister('corrida', 'run') },
-            { key: 'meal', label: 'Registar refeição', icon: <Camera size={18} />, color: 'var(--nutrition)', go: () => goRegister('nutricao', 'meal') },
-            { key: 'workout', label: 'Novo treino', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout') },
-            { key: 'assessment', label: 'Nova avaliação', icon: <User size={18} />, color: 'var(--body)', go: () => goRegister('corpo', 'assessment') },
-            { key: 'race', label: 'Nova prova', icon: <Trophy size={18} />, color: 'var(--race)', go: () => goRegister(activeTab, 'race') },
-            ...(waterOn ? [{ key: 'water', label: 'Registar água', icon: <Droplets size={18} />, color: 'var(--neon-agua)', go: () => setWaterSheetOpen(true) }] : []),
+            { key: 'run', label: 'Registar corrida', icon: <Footprints size={18} />, color: 'var(--run)', go: () => goRegister('corrida', 'run', sheetDay) },
+            { key: 'meal', label: 'Registar refeição', icon: <Camera size={18} />, color: 'var(--nutrition)', go: () => goRegister('nutricao', 'meal', sheetDay) },
+            { key: 'workout', label: 'Registar treino', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout', sheetDay) },
+            { key: 'assessment', label: 'Registar avaliação', icon: <User size={18} />, color: 'var(--body)', go: () => goRegister('corpo', 'assessment', sheetDay) },
+            // Num dia que já passou não se marca uma prova, e a água é a de hoje.
+            ...(sheetDay ? [] : [{ key: 'race', label: 'Marcar prova', icon: <Trophy size={18} />, color: 'var(--race)', go: () => goRegister(activeTab, 'race') }]),
+            ...(waterOn && !sheetDay ? [{ key: 'water', label: 'Registar água', icon: <Droplets size={18} />, color: 'var(--neon-agua)', go: () => setWaterSheetOpen(true) }] : []),
           ]}
         />
       )}
@@ -373,7 +381,7 @@ export default function Layout({ children }) {
             ref={fabRef}
           >
             <FabItem delayIndex={5}
-              label="Nova prova"
+              label="Marcar prova"
               tone="race"
               ink="var(--race-ink)"
               icon={<Trophy size={14} />}
@@ -401,7 +409,7 @@ export default function Layout({ children }) {
               }} 
             />
             <FabItem delayIndex={3} 
-              label="Nova avaliação"
+              label="Registar avaliação"
               tone="body"
               ink="var(--body-ink)"
               icon={<User size={14} />} 
@@ -412,7 +420,7 @@ export default function Layout({ children }) {
               }} 
             />
             <FabItem delayIndex={2} 
-              label="Nova corrida"
+              label="Registar corrida"
               tone="run"
               ink="var(--run-ink)"
               icon={<Footprints size={14} />} 
@@ -423,7 +431,7 @@ export default function Layout({ children }) {
               }} 
             />
             <FabItem delayIndex={1} 
-              label="Novo treino"
+              label="Registar treino"
               tone="gym"
               ink="var(--gym-ink)"
               icon={<Dumbbell size={14} />} 
@@ -612,7 +620,7 @@ function DashboardVBarBtn({ activeTab, setTab, lastDashboardTab, pillRef }) {
    linhas planas de 44 px e um ícone pequeno à esquerda; a cor do módulo só no ícone. A entrada é a
    do menu de sempre (.fab-item, de baixo para cima, desfasada), que já respeita o
    prefers-reduced-motion. O ✕ fecha; o «+» da barra também, como antes. */
-function FabSheetV2({ items, onClose, sheetRef, returnFocusRef }) {
+function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
   /* O foco (revisão de 2026-11-25): ao abrir vai para a primeira linha; fica preso dentro da folha
      (aria-modal) enquanto está aberta; o Escape fecha; ao fechar volta ao «+». */
   useEffect(() => {
@@ -650,7 +658,7 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef }) {
       <div className="fixed inset-0 z-40 fade-in v2-fab-scrim" onClick={(e) => { e.stopPropagation(); onClose(); }} />
       <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="v2-fab-title" className="v2-fab-sheet" data-testid="fab-sheet-v2">
         <div className="v2-fab-head">
-          <h2 id="v2-fab-title">Registar</h2>
+          <h2 id="v2-fab-title">{title}</h2>
           <button type="button" className="v2-fab-close" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); onClose(); }}>
             <X size={18} />
           </button>

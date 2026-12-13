@@ -29,7 +29,7 @@ describe('FirstDayCard — a Carol lembra-se do arranque', () => {
   it('quem veio preparar uma prova: marcar a prova, em âmbar', () => {
     const h = handlers();
     render(<FirstDayCard firstName="Rui" goal="prova" {...h} />);
-    fireEvent.click(screen.getByRole('button', { name: /Marcar a prova/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Marcar prova/ }));
     expect(h.onCreateRace).toHaveBeenCalled();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
@@ -39,7 +39,7 @@ describe('FirstDayCard — a Carol lembra-se do arranque', () => {
     render(<FirstDayCard firstName="Rui" {...h} />);
     expect(screen.getByText('Olá, Rui. Vamos escolher a tua prova.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Falar com a Carol/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar a prova à mão' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar prova à mão' }));
     expect(h.onTalk).toHaveBeenCalled();
     expect(h.onCreateRace).toHaveBeenCalled();
   });
@@ -60,7 +60,7 @@ describe('FirstDayCard — a Carol lembra-se do arranque', () => {
   it('a segunda via não tem género', () => {
     render(<FirstDayCard firstName="Ana" {...handlers()} />);
     expect(screen.queryByText(/eu mesm[oa]/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Marcar a prova à mão' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Marcar prova à mão' })).toBeInTheDocument();
   });
 
   /* O contexto primeiro (revisão de 2026-09-26): com a cirurgia de ontem na

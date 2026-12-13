@@ -19,7 +19,7 @@ export function buildGettingStarted({ profile, raceEvents, runs, meals, todayISO
   const nRuns = runs?.length || 0;
   return [
     { key: 'perfil', label: 'Perfil preenchido', done: !!(profile?.experience_level && (profile?.weight_kg || profile?.height_cm)) },
-    { key: 'prova', label: 'Marcar uma prova', done: (raceEvents?.length || 0) > 0 },
+    { key: 'prova', label: 'Marcar prova', done: (raceEvents?.length || 0) > 0 },
     { key: 'corridas', label: 'Registar 3 corridas', done: nRuns >= 3, progress: `${Math.min(nRuns, 3)} de 3` },
     { key: 'refeicoes', label: 'Registar 1 semana de refeições', done: dias.size >= 7, progress: `${Math.min(dias.size, 7)} de 7` },
   ];

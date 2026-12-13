@@ -64,7 +64,7 @@ describe('CoachInsightModal', () => {
     for (const id of ['insight-1', 'insight-2']) {
       const cartao = screen.getByTestId(`insight-${id}`);
       expect(within(cartao).getByRole('button', { name: 'Falar com a Carol' })).toBeInTheDocument();
-      expect(within(cartao).getByRole('button', { name: 'Percebi' })).toBeInTheDocument();
+      expect(within(cartao).getByRole('button', { name: /^Percebi/ })).toBeInTheDocument();
       expect(within(cartao).getByRole('button', { name: /^Agora não/ })).toBeInTheDocument();
     }
     // Uma cópia por cartão, nenhuma solta no rodapé.
@@ -161,7 +161,7 @@ describe('CoachInsightModal', () => {
       expect(cartao).toHaveTextContent('A Corrida do Tejo não está no plano.');
       expect(cartao).toHaveAttribute('data-severity', 'warning');
       // Uma conversa por ter não se "percebe": sai quando o assunto se resolve.
-      expect(within(cartao).queryByRole('button', { name: 'Percebi' })).not.toBeInTheDocument();
+      expect(within(cartao).queryByRole('button', { name: /^Percebi/ })).not.toBeInTheDocument();
       // O ajuste do plano não se dispensa (sem onDismiss).
       expect(screen.queryByTestId('carol-alert-dismiss-plano')).not.toBeInTheDocument();
 

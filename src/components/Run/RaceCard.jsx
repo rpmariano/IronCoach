@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { raceRegisterable } from '../../utils/raceDayPhase';
 import { useAppStore } from '../../store';
 import {
   RotateCcw,
@@ -64,7 +65,8 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
      desfazer) não tem esse limite. */
   const raceRun = findRaceRun(runs, ev);
   const raceDayReached = ev.date <= todayIso;
-  const canRegister = raceDayReached && !raceRun;
+  // Marcada à mão como concluída, continua a poder receber a corrida.
+  const canRegister = !raceRun && (ev.status === 'concluida' ? raceDayReached : raceRegisterable(ev, { runs, today: todayIso }));
   // "Adicionar ao calendário" também aqui (pedido 2026-09-27), com a mesma
   // regra do hub: só para uma prova por fazer, de hoje em diante.
   const canAddToCalendar = !done && ev.date >= todayIso;

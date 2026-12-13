@@ -3,14 +3,10 @@
 
 .v2-bodyreg { display: flex; flex-direction: column; gap: 12px; font-family: var(--v2-font); }
 
-/* Uma secção: um painel plano, raio 8, sem contorno nem sombra, sem círculo numerado. */
-.v2-bodyreg-sec {
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 14px 16px; background: var(--v2-panel); border-radius: var(--v2-radius);
-}
-.v2-bodyreg-sec-head { display: flex; align-items: baseline; gap: 8px; }
-.v2-bodyreg-sec-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 16px/1.25 var(--v2-font); color: var(--v2-ink); }
-.v2-bodyreg-opt { flex-shrink: 0; font-size: 13px; color: var(--v2-ink2); }
+/* Uma secção (RegistrationSection, a dos quatro registos): um painel plano, raio 8, sem sombra. */
+.v2-bodyreg .reg-section { background: var(--v2-panel); border-color: transparent; border-radius: var(--v2-radius); box-shadow: none; }
+.v2-bodyreg .reg-section:focus-within { border-color: var(--v2-focus); box-shadow: none; }
+.v2-bodyreg .reg-section h2 { font-family: var(--v2-font); }
 
 .v2-bodyreg-lbl { display: block; margin-bottom: 6px; font-size: 13px; line-height: 1.3; color: var(--v2-ink2); }
 
