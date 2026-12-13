@@ -86,7 +86,7 @@ describe('MissingMetricsBottomSheet', () => {
     it('não perde nenhuma métrica ao agrupá-las — dois prints, seis campos na mesma', () => {
       render(<MissingMetricsBottomSheet {...comFonte} />);
       expect(screen.getByText(/Métricas sugeridas \(3\):/i)).toBeInTheDocument();
-      expect(screen.getByText('Limiares Fisiológicos (FC LA / LAn)')).toBeInTheDocument();
+      expect(screen.getByText('Limiares aeróbio e anaeróbio (batimentos por minuto)')).toBeInTheDocument();
       expect(screen.getByText(/Métricas Biomecânicas/)).toBeInTheDocument();
       // O rótulo da métrica e o nome do ecrã são a mesma frase aqui — o que
       // tem de haver são DUAS ocorrências: o cabeçalho e a linha da métrica.
@@ -104,7 +104,7 @@ describe('MissingMetricsBottomSheet', () => {
       expect(screen.queryByText(/O ecrã/)).toBeNull();
       expect(screen.getByText(/Métricas sugeridas \(2\):/i)).toBeInTheDocument();
       expect(screen.getByText('Zonas de Frequência Cardíaca')).toBeInTheDocument();
-      expect(screen.getByText('Limiares Fisiológicos (FC LA / LAn)')).toBeInTheDocument();
+      expect(screen.getByText('Limiares aeróbio e anaeróbio (batimentos por minuto)')).toBeInTheDocument();
     },
   );
 
