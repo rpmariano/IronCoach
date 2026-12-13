@@ -105,7 +105,10 @@ export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], 
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado');
   // Uma prova que só o plano marca: não há prova para registar, por isso conta o item do plano.
   const provaDoPlano = treinos.find((i) => isRacePlanItem(i) || i.isRace);
-  if (provaDoPlano) return { kind: 'prova', state: provaDoPlano.status === 'concluido' ? 'feito' : 'planeado', race: null };
+  if (provaDoPlano) {
+    const passou = !!today && iso < today;
+    return { kind: 'prova', state: provaDoPlano.status === 'concluido' ? 'feito' : passou ? 'porRegistar' : 'planeado', race: null };
+  }
   const corridas = (runs || []).filter((r) => r?.date === iso && !isWalk(r));
   if (corridas.length) return { kind: 'corrida', state: 'feito', race: null };
   if ((gym || []).some((g) => g?.date === iso)) return { kind: 'ginasio', state: 'feito', race: null };

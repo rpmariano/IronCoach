@@ -49,6 +49,14 @@ describe('dayStatus', () => {
     expect(st('2026-12-03', { items: [{ id: 'd', kind: 'descanso', status: 'pendente' }] }).kind).toBe('descanso');
   });
 
+  it('uma prova só no plano: por registar no dia que passou, planeada antes dele, feita se concluída', () => {
+    const items = [{ id: 'p', kind: 'corrida', training_type: 'prova', status: 'pendente' }];
+    expect(st('2026-12-05', { items })).toEqual({ kind: 'prova', state: 'porRegistar', race: null });
+    expect(st(TODAY, { items }).state).toBe('planeado');
+    expect(st('2026-12-20', { items }).state).toBe('planeado');
+    expect(st('2026-12-05', { items: [{ ...items[0], status: 'concluido' }] }).state).toBe('feito');
+  });
+
   it('feito pelo plano: todos os treinos do dia concluídos', () => {
     const items = [{ id: 'c', kind: 'corrida', status: 'concluido' }, { id: 'g', kind: 'ginasio', status: 'concluido' }];
     expect(st('2026-12-03', { items })).toMatchObject({ kind: 'corrida', state: 'feito' });

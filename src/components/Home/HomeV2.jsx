@@ -292,7 +292,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
               <span className="v2-week-k" aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
-                {provaPorRegistar ? <HollowDiamond color={KIND_DOT.prova} />
+                {provaPorRegistar || (porRegistar && kind === 'prova') ? <HollowDiamond color={KIND_DOT.prova} />
                   : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>

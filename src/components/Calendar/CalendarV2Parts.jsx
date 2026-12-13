@@ -49,7 +49,7 @@ export function CalendarMonthV2({
           const treinoPorRegistar = estadoPlano?.state === 'porRegistar' && TYPE_COLOR[estadoPlano.kind]
             && (filter.type === CALENDAR_ALL || filter.type === estadoPlano.kind) ? estadoPlano.kind : null;
           const marks = [
-            treinoPorRegistar && { key: treinoPorRegistar, hollow: true, color: TYPE_COLOR[treinoPorRegistar], label: `${treinoPorRegistar === 'ginasio' ? 'ginásio' : 'corrida'} do plano, por registar` },
+            treinoPorRegistar && { key: treinoPorRegistar, hollow: true, color: TYPE_COLOR[treinoPorRegistar], label: `${{ ginasio: 'ginásio', prova: 'prova' }[treinoPorRegistar] || 'corrida'} do plano, por registar` },
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
             (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
             (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: 'var(--nutrition)', label: 'refeições' },
