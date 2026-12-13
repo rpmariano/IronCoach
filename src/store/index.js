@@ -199,6 +199,11 @@ let goalHistoryReloadSeq = 0;
 let dailySummaryInFlight = null;
 // Cada copo de água desta sessão: a atividade que pôs no perfil e a de antes, para o «Anular».
 const waterActivityByLog = new Map();
+// A de antes de cada copo já anulado, pela hora dele (em ms).
+const undoneWaterActivity = new Map();
+// Uma de cada vez: dois copos quase ao mesmo tempo liam a mesma hora de antes, e a mais velha podia ficar por cima.
+let waterActivityQueue = Promise.resolve();
+const queueWaterActivity = (job) => { const run = waterActivityQueue.then(job); waterActivityQueue = run.catch(() => {}); return run; };
 
 // ── As impressões que já contam como vistas ou dispensadas (ação 5.1) ────
 /* Os últimos 14 dias de coach_impressions, pela data de Lisboa que
@@ -1502,12 +1507,21 @@ export const useAppStore = create((set, get) => ({
        já saiu. */
     const activity = waterActivityByLog.get(id);
     waterActivityByLog.delete(id);
-    activity?.then(async (a) => {
+    if (activity) queueWaterActivity(async () => {
+      const a = await activity;
       if (!a) return;
+      // A de antes pode ser a de outro copo já anulado (A e B registados, anula-se A e depois B): recua
+      // até à de um que ainda conte. Não se recalcula só pelos copos: o «Adiar» do lembrete também a escreve.
+      let before = a.before;
+      for (let t = Date.parse(before); undoneWaterActivity.has(t); t = Date.parse(before)) {
+        before = undoneWaterActivity.get(t);
+        undoneWaterActivity.delete(t);
+      }
+      undoneWaterActivity.set(Date.parse(a.at), before);
       const { data: back, error: backError } = await supabase.from('profiles')
-        .update({ water_last_activity_at: a.before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
+        .update({ water_last_activity_at: before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
       if (backError) { console.error('Error restoring water activity:', backError); return; }
-      if (back?.length) set((state) => ({ profile: { ...state.profile, water_last_activity_at: a.before } }));
+      if (back?.length) set((state) => ({ profile: { ...state.profile, water_last_activity_at: before } }));
     }).catch((err) => console.error('Error restoring water activity:', err));
     return true;
   },
@@ -1523,16 +1537,10 @@ export const useAppStore = create((set, get) => ({
         created_at: now.toISOString()
       };
       
-      const { data, error } = await supabase.from('water_logs').insert(newLog).select().single();
-      if (error) throw error;
-      
-      // Update local store for immediate feedback
-      set(state => ({ waterLogs: [data, ...state.waterLogs] }));
-      
-      // Update profile last activity (fire and forget to not block UI)
+      // Update profile last activity (fire and forget to not block UI; ver a fila acima)
       const at = now.toISOString();
       const local = get().profile?.water_last_activity_at ?? null;
-      waterActivityByLog.set(data.id, (async () => {
+      const recordActivity = async () => {
         // A de antes lê-se da BD: o cron dos lembretes também a escreve, e a do store pode ser velha.
         let before = local;
         try {
@@ -1543,7 +1551,21 @@ export const useAppStore = create((set, get) => ({
         if (err) return null;
         set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
         return { userId, at, before };
-      })().catch((e) => { console.error('Error updating water activity:', e); return null; }));
+      };
+      // Um pedido só, com o lugar na fila guardado já: a ordem é a dos toques, e não a das respostas.
+      const saved = Promise.resolve(supabase.from('water_logs').insert(newLog).select().single());
+      const activity = queueWaterActivity(async () => {
+        const { error: insertError } = await saved;
+        if (insertError) return null;
+        return recordActivity();
+      }).catch((e) => { console.error('Error updating water activity:', e); return null; });
+      const { data, error } = await saved;
+      if (error) throw error;
+      waterActivityByLog.set(data.id, activity);
+      
+      // Update local store for immediate feedback
+      set(state => ({ waterLogs: [data, ...state.waterLogs] }));
+      
       return data;
     } catch (err) {
       console.error('Error in addWaterLog:', err);
