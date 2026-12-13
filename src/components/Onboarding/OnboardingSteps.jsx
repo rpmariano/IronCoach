@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import {
   Eye, PenLine, Clock, Trophy, TrendingUp, Heart, RotateCcw,
@@ -65,17 +65,22 @@ function FieldLabel({ children }) {
 /* Campo real: <input>/<select>/<textarea>, nunca uma <div> a fazer de campo (auditoria UX/UI,
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
-export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, ...rest }) {
+export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error = null, ...rest }) {
+  const errorId = useId();
   const El = as;
   const multiline = as === 'textarea';
   return (
-    <label className={`v2-arr-field${narrow ? ' is-narrow' : ''} ${className}`.trim()} style={style}>
+    // O erro fica fora do <label>: lá dentro entrava no nome do campo.
+    <div className={`v2-arr-field${narrow ? ' is-narrow' : ''} ${className}`.trim()} style={style}>
+    <label style={{ display: 'block' }}>
       {label && <FieldLabel>{label}</FieldLabel>}
       <span className="v2-arr-field-wrap" style={{ display: 'block' }}>
         <El
           {...rest}
           rows={multiline ? 3 : undefined}
           className={`v2-arr-ctl${suffix ? ' has-suffix' : ''}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
         {suffix && (
           <span aria-hidden="true" className="v2-arr-suffix">
@@ -84,6 +89,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
         )}
       </span>
     </label>
+    {error && <p id={errorId} role="alert" className="v2-arr-err">{error}</p>}
+    </div>
   );
 }
 
@@ -203,7 +210,7 @@ export function StepCarol() {
 
 /* ── 2 · Quem és ─────────────────────────────────────────────────────────── */
 
-export function StepQuemEs({ draft, set }) {
+export function StepQuemEs({ draft, set, errors = {} }) {
   return (
     <>
       <CarolHead title="Diz-me quem és.">
@@ -231,6 +238,8 @@ export function StepQuemEs({ draft, set }) {
             inputMode="numeric"
             suffix="cm"
             narrow
+            id="arr-height_cm"
+            error={errors.height_cm}
             value={draft.height_cm}
             onChange={(e) => set('height_cm', e.target.value)}
           />
@@ -242,6 +251,8 @@ export function StepQuemEs({ draft, set }) {
             inputMode="decimal"
             step="0.1"
             suffix="kg"
+            id="arr-weight_kg"
+            error={errors.weight_kg}
             value={draft.weight_kg}
             onChange={(e) => set('weight_kg', e.target.value)}
           />

@@ -105,6 +105,8 @@
   outline: none; font: 500 16px var(--v2-font); color: var(--v2-ink); resize: none;
 }
 .v2-arr-ctl.has-suffix { padding-right: 44px; }
+.v2-arr-ctl[aria-invalid="true"] { border-color: var(--danger); }
+.v2-arr-err { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--danger); }
 textarea.v2-arr-ctl { min-height: 80px; padding: 12px 14px; line-height: 1.5; }
 .v2-arr-ctl::placeholder { color: var(--text-placeholder); }
 .v2-arr-ctl:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }

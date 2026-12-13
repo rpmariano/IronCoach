@@ -15,6 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
+import { profileValueProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -318,9 +319,11 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
     if (draft.birth_date) perfil.birth_date = draft.birth_date;
     const altura = parseNum(draft.height_cm);
-    if (altura) perfil.height_cm = Math.round(altura);
+    // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
+    const maus = profileValueProblems(draft);
+    if (altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
     const peso = parseNum(draft.weight_kg);
-    if (peso) perfil.weight_kg = peso;
+    if (peso && !maus.weight_kg) perfil.weight_kg = peso;
     if (draft.gender) perfil.gender = draft.gender;
     if (draft.experience_level) perfil.experience_level = draft.experience_level;
     perfil.dietary_restrictions = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
@@ -491,6 +494,15 @@ export default function Onboarding({ reentry = false, onDone }) {
      --dur-tab-content). */
   const [sentido, setSentido] = useState(1);
   const avancar = () => { setSentido(1); setStep((s) => Math.min(LAST_STEP, s + 1)); };
+  // «Quem és»: uma altura ou um peso impossíveis não passam dali; o erro sai ao corrigir.
+  const [mostrarErros, setMostrarErros] = useState(false);
+  const problemasQuemEs = profileValueProblems(draft);
+  const avancarQuemEs = () => {
+    const primeiro = Object.keys(problemasQuemEs)[0];
+    if (!primeiro) { setMostrarErros(false); avancar(); return; }
+    setMostrarErros(true);
+    document.getElementById(`arr-${primeiro}`)?.focus();
+  };
   const recuar = () => {
     if (step === 0) { onDone?.(); return; }
     setSentido(-1);
@@ -508,7 +520,7 @@ export default function Onboarding({ reentry = false, onDone }) {
   const corpo = (() => {
     switch (STEP_KEYS[step]) {
       case 'carol': return <StepCarol />;
-      case 'quem-es': return <StepQuemEs draft={draft} set={set} />;
+      case 'quem-es': return <StepQuemEs draft={draft} set={set} errors={mostrarErros ? problemasQuemEs : undefined} />;
       case 'objetivo': return <StepObjetivo draft={draft} set={set} />;
       case 'como-corres': return <StepComoCorres draft={draft} set={set} />;
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
@@ -528,6 +540,12 @@ export default function Onboarding({ reentry = false, onDone }) {
             <GhostButton disabled={isSaving} onClick={() => terminar('skip')}>
               Já uso a app noutro dispositivo
             </GhostButton>
+          </Barra>
+        );
+      case 'quem-es':
+        return (
+          <Barra>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancarQuemEs}>Continuar</PrimaryButton></div>
           </Barra>
         );
       case 'objetivo':

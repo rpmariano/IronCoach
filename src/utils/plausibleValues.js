@@ -41,6 +41,8 @@ export function runTimeProblem({ text, distanceKm }) {
 }
 
 /* ── A avaliação corporal ───────────────────────────────────────────── */
+/** A altura, em cm: só no perfil (o arranque). */
+export const HEIGHT_LIMITS = [90, 250];
 export const BODY_LIMITS = {
   weight_kg: [20, 350],
   bmi: [8, 90],
@@ -83,6 +85,19 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
     }
   }
   return null;
+}
+
+/** A altura e o peso do arranque: { height_cm?, weight_kg? }, com a frase de cada um que não serve. */
+export function profileValueProblems({ height_cm: height, weight_kg: weight }) {
+  const out = {};
+  const check = (key, raw, [min, max], unit) => {
+    if (String(raw ?? '').trim() === '') return;
+    const v = readNumber(raw);
+    if (v === null || v < min || v > max) out[key] = `Escreve um valor entre ${min} e ${max} ${unit}.`;
+  };
+  check('height_cm', height, HEIGHT_LIMITS, 'cm');
+  check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
+  return out;
 }
 
 /* ── O treino de ginásio ──────────────────────────────────────────────

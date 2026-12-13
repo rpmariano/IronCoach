@@ -208,6 +208,27 @@ describe('Onboarding — os passos guiados', () => {
 });
 
 describe('Onboarding — o que fica gravado', () => {
+  it('uma altura ou um peso impossíveis não passam do passo 2, com o erro no campo (9.ª crítica)', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    const altura = screen.getByLabelText(/Altura/);
+    const peso = screen.getByLabelText(/Peso atual/);
+    fireEvent.change(altura, { target: { value: '1780' } });
+    fireEvent.change(peso, { target: { value: '724' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    clicar('Continuar');
+    expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'quem-es');
+    expect(altura).toHaveFocus();
+    expect(altura).toHaveAttribute('aria-invalid', 'true');
+    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
+    expect(peso).toHaveAccessibleDescription('Escreve um valor entre 20 e 350 kg.');
+    fireEvent.change(altura, { target: { value: '178' } });
+    expect(altura).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(peso, { target: { value: '72.4' } });
+    clicar('Continuar');
+    expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'objetivo');
+  });
+
   it('as respostas do passo 2 vão para profiles e o fecho grava onboarding_done', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
