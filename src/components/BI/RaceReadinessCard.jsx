@@ -13,6 +13,7 @@ import { buildTrailModel } from '../../utils/homeModels';
 import { focusRace } from '@formulas/mainRace.ts';
 import { withoutRaceDoneToday } from '../../utils/raceDayPhase';
 import { useMinuteClock } from '../../utils/raceDayVoice';
+import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
 import { readinessHint } from '../../utils/readinessHints';
 import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
@@ -42,6 +43,9 @@ const PILLAR_ICONS = {
 
 // Fatia que o cartão lê e que o separador Geral não lista (os check-ins).
 const READINESS_EXTRA_SLICES = ['checkins'];
+
+/** «21,1», «10», «16,5»: a distância com vírgula e no máximo uma casa (a BD guarda 21.0975). */
+const kmN = (km) => fmtNumber(Number(km), Number.isInteger(Math.round(Number(km) * 10) / 10) ? 0 : 1);
 
 /** O número em %, que conta de 0 ao valor quando `animate` e se remonta com
  *  `key={playKey}` a cada reveal. Armado (`zero`) mostra "0%" — o valor real
@@ -230,10 +234,11 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
           <div className="v2-geral-ready-level">
             <span>
               <span style={{ fontWeight: 600, color: ringColor }} data-testid="readiness-level">
-                {readinessTextV2(readiness)}
+                {/* Sem o número: o anel ao lado já o diz (8.ª crítica). */}
+                {readinessTextV2(readiness).replace(/, \d+%$/, '')}
               </span>
               {nextRace && (
-                <span style={{ color: 'var(--v2-ink2)' }}> · {nextRace.distance_km || '?'} km</span>
+                <span style={{ color: 'var(--v2-ink2)' }}> · {nextRace.distance_km ? `${kmN(nextRace.distance_km)} km` : 'distância por indicar'}</span>
               )}
             </span>
             {HeadTag === 'button' && (
