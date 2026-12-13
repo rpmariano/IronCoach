@@ -452,6 +452,17 @@ export function markDivergenceHandled(userId, signature) {
   }
 }
 
+/** Tira o «Baixa adesão ao plano» quando «O plano precisa de um ajuste» já fala disso (revisão de
+ *  2026-12-13: dois avisos sobre os mesmos treinos, com conselhos diferentes). Sai com qualquer ajuste
+ *  por tratar; e, com treinos falhados no ajuste, também depois de levado à Carol: senão o conselho
+ *  contrário aparecia mal ele falasse com ela. Serve os avisos, o banner da Evolução e o chat. */
+export function withoutCoveredAdherence(insights, data, userId, today = todayISO()) {
+  if (!insights.some((i) => i.id === 'low_adherence')) return insights;
+  const { reasons, signature } = detectPlanDivergence({ ...data, today });
+  const covered = reasons.some((r) => r.key === 'sessoes_falhadas') || (reasons.length > 0 && !wasDivergenceHandled(userId, signature));
+  return covered ? insights.filter((i) => i.id !== 'low_adherence') : insights;
+}
+
 /** O que vai no body do check-in: no máximo 6 textos, que é o que o
  *  coach-chat aceita em `plan_divergence`. */
 export const MAX_DIVERGENCE_TEXTS = 6;

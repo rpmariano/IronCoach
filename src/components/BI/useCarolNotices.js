@@ -3,7 +3,7 @@ import { useAppStore, selectCoachPendingTopics } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
-import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, divergenceTextV2, allReasonsFixable } from '../../utils/planDivergence';
+import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, allReasonsFixable } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
@@ -72,7 +72,8 @@ export default function useCarolNotices() {
   const v2 = useDesignV2();
   const raceVoice = useRaceDayVoice();
   const insights = useMemo(() => {
-    const list = detectCoachInsights({ runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile)
+    const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
+    const list = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id, today)
       .filter((i) => !isInsightHidden(i.id, { states: insightStates, snoozes: insightSnoozes, today }));
     // A fala do dia vive no Início e no hub (4.ª crítica, P2): aqui sai, em vez de a repetir.
     return v2 ? withoutRaceDayInsight(list, raceVoice) : list;

@@ -26,7 +26,7 @@ import { insightStateForCarol } from '../../utils/insightState';
 import { splitIntoBubbles, typingDelayFor, prefersReducedMotion, BUBBLE_GAP_MS } from '../../utils/coachBubbles';
 import { listProactiveTriggers, wasProactiveSent, markProactiveSent, writeRaceBalanceCache } from '../../utils/coachProactive';
 import { isPlanGapInFlight } from '../../utils/planGap';
-import { markDivergenceHandled, MAX_DIVERGENCE_TEXTS } from '../../utils/planDivergence';
+import { markDivergenceHandled, MAX_DIVERGENCE_TEXTS, withoutCoveredAdherence } from '../../utils/planDivergence';
 import { markCupMapHandled } from '../../utils/cupMap';
 import { markLoadTopicHandled } from '../../utils/loadTopic';
 import { LoadProfileChoice } from '../Run/LoadProfileCard';
@@ -421,9 +421,8 @@ export default function Coach() {
   };
 
   const activeInsightsPayload = () => {
-    const allInsights = detectCoachInsights(
-      { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile
-    );
+    const data = { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes };
+    const allInsights = withoutCoveredAdherence(detectCoachInsights(data, profile), data, profile?.id);
     return allInsights.map(i => ({
       title: i.title,
       message: i.message,
@@ -1514,16 +1513,7 @@ export default function Coach() {
     try {
       // Injeta os insights biométricos ativos no payload para a Carol
       // ter contexto dos alertas que o atleta viu/ignorou/entendeu.
-      const allInsights = detectCoachInsights(
-        { runs, gymSessions, meals, bodyAssessments, raceEvents, coachPlans, coachPlanItems, shoes }, profile
-      );
-      const insightsContext = allInsights.map(i => ({
-        title: i.title,
-        message: i.message,
-        metric: i.metric,
-        value: i.value,
-        state: insightStateForCarol(i.id, { states: insightStates, snoozes: insightSnoozes, today: todayISO() }),
-      }));
+      const insightsContext = activeInsightsPayload();
 
       const payload = {
         message: text,
