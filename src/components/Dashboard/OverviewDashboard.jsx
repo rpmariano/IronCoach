@@ -79,6 +79,9 @@ const PILLAR_ICONS = {
   corpo: <Scale size={15} style={{ color: 'var(--body)' }} />,
 };
 
+/** «Carga: atenção», e não «Carga Atenção» (8.ª crítica); «Carga baixa» já se diz sozinha. */
+export const cargaLabel = (sigla, label) => (/^(Sem dados|Carga )/.test(label) ? label : `${sigla}: ${String(label).toLowerCase()}`);
+
 const ACWR_COLOR = { safe: 'green', caution: 'yellow', danger: 'red', neutral: 'neutral' };
 const EA_ORIGIN = {
   medida: 'massa magra medida',
@@ -131,7 +134,7 @@ function pillarsOf(view, v2 = false) {
     // Numa semana passada o ACWR é o do FIM dessa semana: "faltavam", não "faltam".
     let badge = missing
       ? { label: `${sigla}: ${r.acwr.atWeekEnd ? 'faltavam' : 'faltam'} ${missing} ${missing === 1 ? 'semana' : 'semanas'}`, color: 'neutral' }
-      : { label: r.acwr.label === 'Sem dados' ? r.acwr.label : `${sigla} ${r.acwr.label}`, color: ACWR_COLOR[r.acwr.tone] };
+      : { label: cargaLabel(sigla, r.acwr.label), color: ACWR_COLOR[r.acwr.tone] };
     const lines = [];
     if (!r.hasHistory) lines.push('Sem corridas registadas');
     else if (r.beforeData) { lines.push(beforeText('corridas', r.dataStart)); badge = BEFORE_DATA; }
