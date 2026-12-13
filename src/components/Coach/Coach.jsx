@@ -1711,7 +1711,7 @@ export default function Coach() {
   const shownSuggestions = phaseSuggestions.length && coachSuggestions.length ? mergeSuggestions(phaseSuggestions, coachSuggestions) : coachSuggestions;
 
   return (
-    <div className="flex flex-col h-full tab-enter-fade">
+    <div className="flex flex-col coach-screen tab-enter-fade">
       {/* Header section. No v2 (lote 6, r32 §2): a moldura comum, sem o avatar nem a legenda de 11 px. */}
       {v2 ? (
         <div className="shrink-0">
