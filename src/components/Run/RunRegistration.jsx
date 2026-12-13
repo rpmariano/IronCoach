@@ -2318,6 +2318,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             body: photosChanged && runPhotos.length > 0 ? reanalysisBody() : {
               mode: 'manual',
               run_id: runIdToEdit,
+              // Todos os prints retirados: o servidor larga o que só eles sabiam e a app não mostra (a temperatura).
+              ...(photosChanged && runPhotos.length === 0 && originalPhotoPathsRef.current.length ? { keep_paths: [] } : {}),
               date: runDate,
               kind: runKind,
               name: runName.trim(),

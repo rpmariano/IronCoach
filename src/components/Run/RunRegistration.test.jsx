@@ -381,6 +381,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await chegarAoAviso();
       // O rascunho grava com espera: aqui simula-se que já a tinha guardado.
       localStorage.setItem('ironcoach:corrida-rascunho:nova', JSON.stringify({ createdRun: gravada, runName: 'Corrida de Hoje' }));
+      const escritas = vi.spyOn(Storage.prototype, 'setItem');
       fireEvent.click(screen.getByRole('button', { name: /Prosseguir sem estas métricas/i }));
       // Ao fechar a corrida, antes de o ecrã fechar. Enquanto a rede não responde ela fica no
       // rascunho: esquecê-la aí deixava um segundo toque gravar outra (revisão de 2026-12-13).
@@ -388,6 +389,11 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
         const draft = JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'));
         expect(draft?.createdRun).toBeUndefined();
       });
+      // Só a corrida saiu: o resto do rascunho sobreviveu. Vê-se nas escritas, porque com a confirmação
+      // à vista o rascunho inteiro apaga-se logo a seguir.
+      const semCorrida = escritas.mock.calls.filter(([k]) => k === 'ironcoach:corrida-rascunho:nova').map(([, v]) => JSON.parse(v)).filter((d) => !('createdRun' in d));
+      escritas.mockRestore();
+      expect(semCorrida.at(-1)?.runName).toBe('Corrida de Hoje');
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -1212,6 +1218,7 @@ describe('RunRegistration — editar corrida existente', () => {
         const { body } = mocks.invoke.mock.calls[0][1];
         expect(body).toMatchObject({ mode: 'manual', run_id: 'run-9', distance_km: 12, duration_seconds: 3000, cadence_spm: 165 });
         expect(body).not.toHaveProperty('typed');
+        expect(body).not.toHaveProperty('keep_paths');
       });
     });
 
@@ -1257,6 +1264,7 @@ describe('RunRegistration — editar corrida existente', () => {
       fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('manual');
+      expect(mocks.invoke.mock.calls[0][1].body.keep_paths).toEqual([]);
       await waitFor(() => expect(mocks.updates.some(u => u.table === 'runs' && Array.isArray(u.payload.photo_paths) && u.payload.photo_paths.length === 0)).toBe(true));
       expect(mocks.removed).toEqual(['user-1/a.jpg', 'user-1/b.jpg']);
     });
