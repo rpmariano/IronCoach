@@ -545,8 +545,9 @@ export default function RunDashboard({ heroShown = false } = {}) {
               unit={heroShown ? undefined : 'km no período'}
               valueColor="var(--v2-ink)"
               delta={heroShown ? undefined : { text: corridas(cur.count), tone: 'neutral' }}
-              axis={{ min: '0 km', max: `${fmtNumber(bars.max, 1)} km` }}
-              legend={[{ label: bars.unit === 'day' ? 'Distância diária' : 'Distância semanal', color: 'var(--run)' }]}
+              /* Sem os extremos por baixo: «0 km» e o máximo ficavam sob as datas e liam-se como o
+                 eixo do tempo (8.ª crítica). O máximo vai na legenda. */
+              legend={[{ label: `${bars.unit === 'day' ? 'Distância diária' : 'Distância semanal'}, máximo ${fmtNumber(bars.max, 1)} km`, color: 'var(--run)' }]}
               height={176}
               explain={{
                 title: bars.unit === 'day' ? 'Distância por dia' : 'Distância por semana',
