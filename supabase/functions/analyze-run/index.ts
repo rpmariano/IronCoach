@@ -1506,14 +1506,24 @@ function shoeId(body: Record<string, unknown>): string | null {
 // A temperatura do relógio (5.6) também só vem dos prints.
 const IMAGE_ONLY_DETAILS = ["source_app", "regularity_score", "recommended_hydration_ml", "temperature_c"] as const;
 
+/* A classificação da prova: vem do diploma ou é escrita à mão, e nem os prints
+   nem o pedido manual a trazem (RACE_CLASSIFICATION_KEYS em
+   RunRegistration.jsx). A app grava-a a seguir (persistRaceResultDetails), mas
+   o servidor não a pode apagar entretanto: se a app fechasse, perdia-se. */
+const RACE_CLASSIFICATION_DETAILS = [
+  "bib_number", "age_group", "age_group_position", "gender_position", "participants", "gun_time_seconds", "official_splits",
+] as const;
+
 export function keepImageOnlyDetails(
   existing: unknown,
   next: Record<string, unknown> | null,
+  // Só numa prova que continua a ser prova fica a classificação.
+  kind: string | null = null,
 ): Record<string, unknown> | null {
   const prev = existing && typeof existing === "object" ? existing as Record<string, unknown> : {};
   const out: Record<string, unknown> = { ...(next || {}) };
   let kept = false;
-  for (const k of IMAGE_ONLY_DETAILS) {
+  for (const k of [...IMAGE_ONLY_DETAILS, ...(kind === "competicao" ? RACE_CLASSIFICATION_DETAILS : [])]) {
     if (out[k] == null && prev[k] != null) {
       out[k] = prev[k];
       kept = true;
@@ -1620,21 +1630,20 @@ export function mergeRunExtraction(read: RunExtraction, typed: RunExtraction | n
  *  vinha sem eles e o update gravava null. Campo a campo: uma leitura que traz
  *  só a distância ganha na distância e mantém o tempo gravado.
  *
- *  Com um print RETIRADO (`dropped`) não se mantém nada: o que está gravado
- *  pode ter vindo desse print errado, e a corrida não guarda de onde veio cada
- *  número. Fica como antes — vale o que os prints que ficaram disserem. */
+ *  Retirar um print não muda a regra (decisão do Rui, 2026-12-13): a corrida
+ *  não guarda de onde veio cada número, e um valor errado vê-se e corrige-se;
+ *  um apagado não se recupera. */
 export function resolveReanalysisExtraction(
   read: RunExtraction,
   typed: RunExtraction | null,
   saved: { distance_km?: unknown; duration_seconds?: unknown },
-  dropped: string[],
 ): RunExtraction {
   const positive = (v: unknown): number | null => {
     const n = typeof v === "string" ? Number(v) : v;
     return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
   };
   // Um 0 lido é o mesmo que não ler: não apaga o que lá está.
-  const base: RunExtraction = dropped.length ? read : {
+  const base: RunExtraction = {
     ...read,
     distance_km: positive(read.distance_km) ?? positive(saved.distance_km),
     duration_seconds: positive(read.duration_seconds) ?? positive(saved.duration_seconds),
@@ -1642,13 +1651,8 @@ export function resolveReanalysisExtraction(
   return hasTypedRunValues(typed) ? mergeRunExtraction(base, typed) : base;
 }
 
-/* O que só existe numa prova: o tempo oficial e a posição, e a classificação
-   que a leitura dos prints nunca traz (vem do diploma ou é escrita à mão —
-   RACE_CLASSIFICATION_KEYS em RunRegistration.jsx). */
-const RACE_ONLY_DETAILS: ReadonlySet<string> = new Set([
-  "official_time_seconds", "position", "bib_number", "age_group", "age_group_position",
-  "gender_position", "participants", "gun_time_seconds", "official_splits",
-]);
+/* O que só existe numa prova: o tempo oficial, a posição e a classificação. */
+const RACE_ONLY_DETAILS: ReadonlySet<string> = new Set(["official_time_seconds", "position", ...RACE_CLASSIFICATION_DETAILS]);
 /* O que só existe num treino com repetições (REPEAT_TRAINING_TYPES). */
 const REPEAT_ONLY_DETAILS: ReadonlySet<string> = new Set(["warmup_minutes", "recovery_seconds"]);
 /* Onde um 0 lido é um valor (um percurso plano), e não «não vi». */
@@ -1664,14 +1668,14 @@ const ZERO_IS_A_READING: ReadonlySet<string> = new Set(["elevation_gain_m", "ele
  *    aquecimento e a recuperação. A disciplina (race_type) já vem resolvida.
  *  - Um 0 escrito é uma escolha: não traz o valor antigo de volta.
  *  - Uma app que a leitura não reconheceu não apaga a que já se sabia.
- *  - Com um print retirado não fica nada, como na distância e no tempo.
+ *  Vale com ou sem prints retirados, como na distância e no tempo.
  *  Nenhuma chave de `details` é calculada a partir de outra: não há derivados a refazer. */
 export function keepSavedDetails(
   next: Record<string, unknown> | null,
   saved: unknown,
-  opts: { kind: string; trainingType: string | null; extraction: RunExtraction; typed: RunExtraction | null; dropped: string[] },
+  opts: { kind: string; trainingType: string | null; extraction: RunExtraction; typed: RunExtraction | null },
 ): Record<string, unknown> | null {
-  if (opts.dropped.length || !saved || typeof saved !== "object" || Array.isArray(saved)) return next;
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return next;
   const out: Record<string, unknown> = { ...(next || {}) };
   const repeats = opts.kind === "treino" && !!opts.trainingType && REPEAT_TRAINING_TYPES.has(opts.trainingType);
   const typed = (opts.typed ?? {}) as Record<string, unknown>;
@@ -1852,13 +1856,13 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       // e o tempo gravados ficam quando a leitura não os traz: daqui para baixo
       // (details, o update e a nota da Carol) lê-se só result.extraction.
       const typedRe = body.typed && typeof body.typed === "object" ? cleanTypedArrays(extractionFromForm(body.typed as Record<string, unknown>)) : null;
-      result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing, dropped) };
+      result = { ...result, extraction: resolveReanalysisExtraction(result.extraction, typedRe, existing) };
 
       // O que nem o atleta nem os prints trouxeram fica como estava gravado.
       const details = keepSavedDetails(
         detailsFromExtraction(kind, result.extraction, existingTrainingType, existingRaceType),
         existing.details,
-        { kind, trainingType: existingTrainingType, extraction: result.extraction, typed: typedRe, dropped },
+        { kind, trainingType: existingTrainingType, extraction: result.extraction, typed: typedRe },
       );
       const patch: Record<string, unknown> = {
         kind,
@@ -1993,7 +1997,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
           .maybeSingle();
         if (fetchError) return jsonResponse({ error: `Falha a procurar corrida: ${fetchError.message}` }, 500);
         if (!existing) return jsonResponse({ error: "Corrida não encontrada" }, 404);
-        const editedDetails = keepImageOnlyDetails(existing.details, details);
+        const editedDetails = keepImageOnlyDetails(existing.details, details, kind);
 
         const { data: updatedRun, error: updateError } = await sb
           .from("runs")

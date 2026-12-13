@@ -33,7 +33,7 @@ type Json = Record<string, unknown>;
 /** Uma reanálise de ponta a ponta: a corrida gravada, o que o Gemini lê dos
  *  prints, e o corpo do pedido. Devolve o que foi gravado e os textos que
  *  seguiram para o Gemini. */
-async function reanalyse(saved: Json, read: Json, body: Json) {
+async function reanalyse(saved: Json, read: Json, body: Json, status = 200) {
   let patch: Json | null = null;
   const prompts: string[] = [];
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
@@ -45,8 +45,8 @@ async function reanalyse(saved: Json, read: Json, body: Json) {
       const sent = await req.json();
       const text = (sent.contents?.[0]?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
       prompts.push(text);
-      // A 1.ª chamada é a leitura dos prints; a seguinte, a nota da Carol.
-      const answer = prompts.length === 1 ? read : { coach_notes: "Nota de teste.", intervention_needed: false };
+      // A 1.ª chamada é a leitura dos prints; a seguinte, a nota da Carol (no modo manual só há a nota).
+      const answer = prompts.length === 1 && body.mode !== "manual" ? read : { coach_notes: "Nota de teste.", intervention_needed: false };
       return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }], usageMetadata: {} });
     }
     if (url.pathname === "/auth/v1/user") return json({ id: USER, aud: "authenticated", email: "a@b.pt" });
@@ -55,8 +55,8 @@ async function reanalyse(saved: Json, read: Json, body: Json) {
     }
     if (url.pathname === "/rest/v1/runs" && req.method === "PATCH") {
       const sent = await req.json();
-      // O primeiro update é o da reanálise; a nota da Carol grava outro a seguir.
-      if ("photo_paths" in sent) patch = sent;
+      // O update da corrida traz os details; a nota da Carol grava outro a seguir.
+      if ("details" in sent) patch = sent;
       return json({ ...saved, ...(patch ?? {}), ...sent });
     }
     if (url.pathname === "/rest/v1/runs" && url.searchParams.get("id") === `eq.${RUN}`) return json(saved);
@@ -71,7 +71,7 @@ async function reanalyse(saved: Json, read: Json, body: Json) {
       body: JSON.stringify({ run_id: RUN, images: ["AAAA"], mime_type: "image/jpeg", kind: "treino", training_type: "continuo", name: "Corrida", date: "2026-12-12", ...body }),
     }));
     const out = await res.json();
-    assertEquals(res.status, 200, JSON.stringify(out));
+    assertEquals(res.status, status, JSON.stringify(out));
     return { patch: patch as Json | null, prompts, run: out.run as Json };
   } finally {
     globalThis.fetch = realFetch;
@@ -118,10 +118,17 @@ Deno.test({ name: "o typed ganha a tudo: à leitura e ao gravado", ...opts, fn: 
   assertEquals([noRead.patch?.distance_km, noRead.patch?.duration_seconds], [10, 3100]);
 } });
 
-Deno.test({ name: "retirar um print: o gravado pode ser dele, por isso não se mantém (como antes)", ...opts, fn: async () => {
-  const { patch } = await reanalyse(savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`], distance_km: 21.1, duration_seconds: 7200 }), onlyHr, { images: [], keep_paths: [`${USER}/fc.jpg`] });
-  assertEquals([patch?.distance_km, patch?.duration_seconds], [null, null]);
-  assertEquals(patch?.photo_paths, [`${USER}/fc.jpg`]);
+Deno.test({ name: "retirar um print: a mesma regra — fica o gravado, e a leitura dos que ficam ganha", ...opts, fn: async () => {
+  const saved = savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`] });
+  const removed = await reanalyse(saved, onlyHr, { images: [], keep_paths: [`${USER}/fc.jpg`] });
+  assertEquals([removed.patch?.distance_km, removed.patch?.duration_seconds], [10, 3000]);
+  assertEquals(removed.patch?.photo_paths, [`${USER}/fc.jpg`]);
+  const read = await reanalyse(saved, { distance_km: 9.8, duration_seconds: 2950 }, { images: [], keep_paths: [`${USER}/fc.jpg`] });
+  assertEquals([read.patch?.distance_km, read.patch?.duration_seconds], [9.8, 2950]);
+  // Trocar todos os prints por outro também é uma reanálise.
+  const swapped = await reanalyse(saved, onlyHr, { keep_paths: [] });
+  assertEquals([swapped.patch?.distance_km, swapped.patch?.duration_seconds], [10, 3000]);
+  assertEquals((swapped.patch?.photo_paths as string[]).length, 1);
 } });
 
 // ── Os details, campo a campo (decisão do Rui, 2026-12-13) ────────────────
@@ -188,10 +195,32 @@ Deno.test({ name: "details: mudar de tipo não arrasta o que só fazia sentido n
   assertEquals([(same.patch?.details as Json).warmup_minutes, (same.patch?.details as Json).recovery_seconds], [15, 90]);
 } });
 
-Deno.test({ name: "details: com um print retirado não se mantém nada (como antes; por decidir)", ...opts, fn: async () => {
+Deno.test({ name: "details: com um print retirado, a mesma regra — o que a leitura não traz fica", ...opts, fn: async () => {
   const saved = savedRun({ photo_paths: [`${USER}/errado.jpg`, `${USER}/fc.jpg`], details: FULL });
   const { patch } = await reanalyse(saved, onlyHr, { images: [], keep_paths: [`${USER}/fc.jpg`] });
-  assertEquals(patch?.details, { ...onlyHr, source_app: "desconhecida" });
+  assertEquals(patch?.details, { ...FULL, ...onlyHr });
+} });
+
+// Retirar TODOS os prints não passa pela reanálise: a app grava em modo manual
+// com o formulário (que abre com os valores gravados) e limpa os photo_paths.
+const manualBody = (extra: Json) => ({ mode: "manual", images: undefined, distance_km: 10, duration_seconds: 3000, ...extra });
+
+Deno.test({ name: "retirar todos os prints: a reanálise recusa sem gravar; o modo manual não apaga o que o pedido não traz", ...opts, fn: async () => {
+  const refused = await reanalyse(savedRun({ details: FULL }), onlyHr, { images: [], keep_paths: [] }, 400);
+  assertEquals([refused.patch, refused.prompts.length], [null, 0]);
+  // Uma prova: a classificação e o que só os prints sabem não vão no pedido, e ficam.
+  const race = savedRun({ kind: "competicao", training_type: null, details: { ...OFFICIAL, race_type: "10k", source_app: "strava", temperature_c: 18 } });
+  const { patch } = await reanalyse(race, {}, manualBody({ kind: "competicao", training_type: null, race_type: "10k", official_time_seconds: 2766, position: 212 }));
+  assertEquals(patch?.details, { ...OFFICIAL, race_type: "10k", source_app: "strava", temperature_c: 18 });
+  // De prova para treino, a classificação não segue.
+  const training = await reanalyse(race, {}, manualBody({ kind: "treino", training_type: "continuo" }));
+  assertEquals(training.patch?.details, { source_app: "strava", temperature_c: 18 });
+} });
+
+Deno.test({ name: "apagar de propósito: na edição sem prints, um campo vazio fica vazio", ...opts, fn: async () => {
+  const { patch } = await reanalyse(savedRun({ details: FULL }), {}, manualBody({ distance_km: null, calories_kcal: null, cadence_spm: 168, splits: null }));
+  assertEquals([patch?.distance_km, patch?.duration_seconds], [null, 3000]);
+  assertEquals(patch?.details, { cadence_spm: 168, source_app: "samsung_health", temperature_c: 18 });
 } });
 
 Deno.test({ name: "details: um campo vazio (null) em typed conta como não escrito; um 0 escrito não traz o antigo de volta", ...opts, fn: async () => {
@@ -207,10 +236,10 @@ Deno.test({ name: "details: um campo vazio (null) em typed conta como não escri
 
 Deno.test("resolveReanalysisExtraction: um 0 lido não apaga o gravado; um gravado inválido não entra", () => {
   const read = (o: Json) => extractionFromForm(o);
-  const zero = resolveReanalysisExtraction(read({ distance_km: 0, duration_seconds: 0 }), null, { distance_km: 10, duration_seconds: 3000 }, []);
+  const zero = resolveReanalysisExtraction(read({ distance_km: 0, duration_seconds: 0 }), null, { distance_km: 10, duration_seconds: 3000 });
   assertEquals([zero.distance_km, zero.duration_seconds], [10, 3000]);
-  const none = resolveReanalysisExtraction(read({}), null, { distance_km: null, duration_seconds: 0 }, []);
+  const none = resolveReanalysisExtraction(read({}), null, { distance_km: null, duration_seconds: 0 });
   assertEquals([none.distance_km, none.duration_seconds], [null, null]);
   // numeric da BD em texto também serve.
-  assertEquals(resolveReanalysisExtraction(read({}), null, { distance_km: "10.5", duration_seconds: 3000 }, []).distance_km, 10.5);
+  assertEquals(resolveReanalysisExtraction(read({}), null, { distance_km: "10.5", duration_seconds: 3000 }).distance_km, 10.5);
 });
