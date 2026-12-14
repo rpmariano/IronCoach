@@ -10,7 +10,7 @@ import UnsavedChangesModal from '../shared/UnsavedChangesModal';
 import useCarouselActiveHeight from '../../utils/useCarouselActiveHeight';
 import Button from '../shared/Button';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
-import Warning from '../shared/Warning';
+import Warning, { WarningAction } from '../shared/Warning';
 import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, Trash2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
@@ -64,11 +64,13 @@ import '../../styles/v2-runreg.css';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { fieldsSummary } from '../../utils/fieldsSummary';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import { racePredictionSeconds } from '../../utils/raceOutcome';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { newClientRequestId } from '../../utils/clientRequestId';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
+import { sameAccount } from '../../utils/accountScope';
 
 function formatDatePT(isoStr) {
   if (!isoStr) return '';
@@ -156,7 +158,8 @@ const PAGE_TABS = [
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
 const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total', pace: 'ra-objetivo-pace', website: 'ra-site-da-prova-opcional' };
-const FIELD_NAMES = { date: 'a data', location: 'o local', name: 'o nome', distance: 'a distância', elevation: 'a subida', level: 'o nível', goal: 'o objetivo', pace: 'o ritmo', website: 'o site' };
+// Na barra, o nome do campo como nos outros formulários: sem artigo (fieldsSummary).
+const FIELD_NAMES = { date: 'data', location: 'local', name: 'nome da prova', distance: 'distância', elevation: 'subida total', level: 'nível', goal: 'objetivo', pace: 'ritmo', website: 'site da prova' };
 const FIELD_KEYS = { date: 'date', location: 'location', name: 'name', distance: 'distance_km', elevation: 'elevation_gain_m', level: 'experience_level', website: 'website' };
 const isMissing = (draft, key) => (FIELD_KEYS[key] ? !String(draft[FIELD_KEYS[key]] ?? '').trim() : !draft.target_time?.trim() && !draft.target_pace?.trim());
 // «meiadelisboa.pt», com ou sem https:// à frente. «notaurl» não é um site (12.ª crítica, P2).
@@ -224,7 +227,7 @@ function DetailsFrame({ card, v2, children }) {
   );
 }
 
-export default function RunAgenda({ onClose }) {
+function RunAgenda({ onClose, onRestart = null }) {
   const { raceEvents, profile, runs, meals, bodyAssessments, gymSessions, coachPlans, setRaceEvents, setNavGuard, editingRaceId } = useAppStore();
   const { showToast } = useToast();
 
@@ -260,6 +263,7 @@ export default function RunAgenda({ onClose }) {
   // muda, ex.: outra prova gravada em paralelo) repunha o rascunho
   // guardado por cima de alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
   // Marcador das escritas em `raceEvents` feitas por este PRÓPRIO ecrã
   // (marcar concluída, obter informação do site) — guarda o array exato que
   // enviámos ao store, para o efeito de carregamento abaixo o reconhecer e
@@ -535,7 +539,9 @@ export default function RunAgenda({ onClose }) {
     // recarregar normalmente, que é o comportamento que se quer.
     if (localRaceEventsWriteRef.current === raceEvents) return;
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
-    const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
+    // A data do rascunho não é um campo da prova: dentro dele, reabrir voltava a guardá-lo com a de hoje.
+    const { savedAt, ...stored } = (alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey)) || {};
+    const persisted = Object.keys(stored).length ? stored : null;
     restoredForKeyRef.current = draftStorageKey;
 
     if (editingEventId) {
@@ -605,10 +611,13 @@ export default function RunAgenda({ onClose }) {
             ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseMeters(ev.elevation_gain_m))
             : null
         );
+        setResumed(persisted && !locked ? { savedAt } : null);
         setIsDirty(!!persisted && !locked);
         setActivePage('hub');
       }
     } else {
+      // Uma prova nova não depende das gravadas: a lista a chegar depois esvaziava o que já estava no formulário.
+      if (alreadyRestored) return;
       const prefill = racePrefillRef.current;
       const partida = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
       // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
@@ -618,6 +627,7 @@ export default function RunAgenda({ onClose }) {
       // O que o atleta escreveu foi o tempo: mudar a distância refaz o ritmo.
       if (prefill && secs) lastEditedTargetRef.current ??= 'time';
       setDraft(persisted ? { ...partida, ...persisted } : partida);
+      setResumed(persisted ? { savedAt } : null);
       setExperienceLevelCategoryKey(null);
       // Vindo do arranque há mesmo alterações por gravar — o aviso de saída
       // vale tanto para elas como para as escritas à mão.
@@ -710,7 +720,7 @@ export default function RunAgenda({ onClose }) {
     // e é por isso também que o resto do rascunho (e o isDirty) sobrevive.
     setDraft(prev => ({ ...prev, status: 'concluida' }));
     try {
-      const { error } = await supabase.from('race_events').update({ status: 'concluida' }).eq('id', id);
+      const { error } = await sameAccount(supabase.from('race_events').update({ status: 'concluida' }).eq('id', id));
       if (error) throw error;
       showToast('Prova marcada como concluída.', 'success', { haptic: 'success' });
     } catch (err) {
@@ -737,7 +747,7 @@ export default function RunAgenda({ onClose }) {
       updateDraft('course_profile', nextProfile);
       return true;
     }
-    const res = await saveCourseProfile({ raceId: editingEventId, userId: profile?.id, profile: nextProfile });
+    const res = await sameAccount(saveCourseProfile({ raceId: editingEventId, userId: profile?.id, profile: nextProfile }));
     if (!res.ok) { setCourseError(res.message); return false; }
     writeRaceEventsLocally(raceEvents.map(e => (e.id === editingEventId ? { ...e, ...res.patch } : e)));
     setDraft(prev => ({ ...prev, course_profile: nextProfile }));
@@ -850,7 +860,7 @@ export default function RunAgenda({ onClose }) {
               ? (parseFloat((draft.elevation_gain_m || '').toString().replace(',', '.')) || undefined)
               : undefined,
           };
-      const res = await invokeEdgeFunctionWithTimeout('enrich-race-event', { body }, 90000);
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('enrich-race-event', { body }, 90000));
       const { data, error } = res;
       if (error) {
         // A frase do servidor; num timeout ou falha de rede, a da ligação — não culpa o site
@@ -917,6 +927,15 @@ export default function RunAgenda({ onClose }) {
     });
   };
 
+  // Sugerido e por mexer, o tempo acompanha a prova: outra distância, outro tipo ou outra subida pedem outro tempo
+  // (revisão de 5502beaf: ficava o da distância antiga, com a frase a dizer que era o desta).
+  useEffect(() => {
+    if (!goalSuggested || !suggestedGoal || suggestedGoal === goalSuggested || draft.target_time !== goalSuggested) return;
+    handleTargetTimeChange(suggestedGoal);
+    setGoalSuggested(suggestedGoal);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedGoal, goalSuggested, draft.target_time]);
+
   const handleTargetTimeChange = (val) => {
     lastEditedTargetRef.current = 'time';
     setIsDirty(true);
@@ -938,6 +957,7 @@ export default function RunAgenda({ onClose }) {
   };
 
   const handleTargetPaceChange = (val) => {
+    setGoalSuggested(null);
     lastEditedTargetRef.current = 'pace';
     setIsDirty(true);
     setDraft(prev => {
@@ -1052,10 +1072,10 @@ export default function RunAgenda({ onClose }) {
     let createdRaceId = null;
     try {
       if (editingEventId) {
-        const { error } = await supabase
+        const { error } = await sameAccount(supabase
           .from('race_events')
           .update(payload)
-          .eq('id', editingEventId);
+          .eq('id', editingEventId));
         if (error) throw error;
         setRaceEvents(raceEvents.map(e => e.id === editingEventId ? { ...e, ...payload } : e));
       } else {
@@ -1068,20 +1088,20 @@ export default function RunAgenda({ onClose }) {
           user_id: profile?.id,
           status: 'agendada',
         };
-        let { data, error } = await supabase
+        let { data, error } = await sameAccount(supabase
           .from('race_events')
           .insert(insertObj)
           .select()
-          .single();
+          .single());
         // A tentativa anterior chegou ao servidor e só a resposta se perdeu: a prova já lá está, com
         // este id. Fica com o que está agora no formulário, que pode ter mudado entretanto.
         if (error?.code === '23505') {
-          ({ data, error } = await supabase
+          ({ data, error } = await sameAccount(supabase
             .from('race_events')
             .update(payload)
             .eq('id', newId)
             .select()
-            .single());
+            .single()));
         }
         if (error) throw error;
         if (data) {
@@ -1095,7 +1115,7 @@ export default function RunAgenda({ onClose }) {
           // formulário nem a navegação para o Calendário, que já aconteceram
           // a seguir a este bloco — pode demorar até 90s.
           if (data.website?.trim() && !data.web_info) {
-            invokeEdgeFunctionWithTimeout('enrich-race-event', { body: { race_event_id: data.id } }, 90000)
+            sameAccount(invokeEdgeFunctionWithTimeout('enrich-race-event', { body: { race_event_id: data.id } }, 90000))
               .then(({ data: enrichData }) => {
                 if (enrichData?.race_event) {
                   const current = useAppStore.getState().raceEvents;
@@ -1343,6 +1363,8 @@ export default function RunAgenda({ onClose }) {
               </button>
             </div>
           )}
+
+          <DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />
 
           {subnav}
 
@@ -1616,7 +1638,7 @@ export default function RunAgenda({ onClose }) {
                     {...errorProps('goal')}
                     placeholder="Ex.: 1:45:00"
                     value={draft.target_time}
-                    onChange={handleTargetTimeChange}
+                    onChange={(val) => { setGoalSuggested(null); handleTargetTimeChange(val); }}
                     onBlur={(e) => { normalizeTargetTimeOnBlur(); leaveField('goal')(e); }}
                   />
                   {errorText('goal')}
@@ -1635,7 +1657,7 @@ export default function RunAgenda({ onClose }) {
                 </div>
               </div>
               {fieldError('goal') && allErrors.goalSuggestion && (
-                <button type="button" className="v2-act is-race" onClick={() => handleTargetTimeChange(allErrors.goalSuggestion)}>
+                <button type="button" className="v2-act is-race" onClick={() => { setGoalSuggested(null); handleTargetTimeChange(allErrors.goalSuggestion); }}>
                   Usar {allErrors.goalSuggestion}
                 </button>
               )}
@@ -1651,7 +1673,7 @@ export default function RunAgenda({ onClose }) {
               ) : goalExample && (
                 <p className="text-[11px] text-[var(--text-3)]" data-testid="ra-objetivo-exemplo">{goalExample}</p>
               ))}
-              {goalSuggested && draft.target_time === goalSuggested && (
+              {goalSuggested && suggestedGoal === goalSuggested && draft.target_time === goalSuggested && (
                 <p role="status" className="text-[11px] text-[var(--text-3)]" data-testid="ra-tempo-sugerido">
                   {goalSuggested} é o que as tuas corridas recentes indicam para esta distância. Muda-o se quiseres.
                 </p>
@@ -1666,7 +1688,9 @@ export default function RunAgenda({ onClose }) {
                     depois de gravado, para a decisão ser conversada e não
                     imposta por um formulário. */}
                 {planConflictWarning && (
-                  <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
+                  // A prioridade está em «Mais dados», que vem fechado: o aviso leva lá.
+                  <Warning tone="warn" title="Vai chocar com o plano" className="mt-2"
+                    actions={<WarningAction data-testid="ra-mudar-prioridade" onClick={() => { setMoreOpen(true); focusMissingField('ra-prioridade-desta-prova'); }}>Mudar a prioridade</WarningAction>}>
                     O plano em curso prepara {planConflictWarning}. Duas provas principais no
                     mesmo bloco pedem dois polimentos incompatíveis: depois de guardares, quero falar
                     contigo sobre isto.
@@ -1837,3 +1861,5 @@ export default function RunAgenda({ onClose }) {
   );
 }
 
+// «Começar de novo» apaga o rascunho e reabre «Marcar prova» em branco, como nos registos.
+export default withDraftRestart(RunAgenda);

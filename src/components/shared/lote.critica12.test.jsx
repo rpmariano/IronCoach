@@ -72,7 +72,7 @@ describe('«Marcar prova»', () => {
     expect(document.getElementById('ra-objetivo-pace')).toHaveAccessibleDescription(/Escreve o ritmo/);
     expect(document.getElementById('ra-site-da-prova-opcional')).toHaveAccessibleDescription('Escreve o endereço do site, por exemplo www.prova.pt.');
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: o nome, o ritmo e o site.');
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: nome da prova, ritmo e site da prova.');
     expect(db.inserts).toEqual([]);
     for (const bom of ['www.prova.pt', 'https://meiadelisboa.pt/2027?x=1', '']) {
       escreve('ra-site-da-prova-opcional', bom);

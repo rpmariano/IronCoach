@@ -35,6 +35,7 @@ import { clockText } from '../../utils/startTime';
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useDesignV2 } from '../../utils/designV2';
+import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
 import RaceAgendaCardV2 from './RaceAgendaCardV2';
 
 function formatDatePT(isoStr) {
@@ -220,7 +221,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
               <span className="text-xs font-bold text-[var(--race)] truncate">
                 {plan.trainingStatus === 'not_started'
                   ? (plan.daysToStart === 1 ? 'Amanhã' : `Faltam ${plan.daysToStart} dias`)
-                  : (plan.currentPhase?.name || 'Base Aeróbica')}
+                  : phaseLabelV2(plan.currentPhase?.name || 'Base Aeróbica')}
               </span>
               <span className="text-[11px] font-medium text-[var(--text-3)] truncate">
                 {plan.trainingStatus === 'not_started'

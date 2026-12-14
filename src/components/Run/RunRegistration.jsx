@@ -67,6 +67,7 @@ import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2, isDesignV2 } from '../../utils/designV2';
 import { RunShotV2, RunReadOutV2, readOutRows } from './RunRegistrationV2Parts';
 import '../../styles/v2-runreg.css';
+import { sameAccount } from '../../utils/accountScope';
 
 // -------------------------------------
 // ICONS & UTILS
@@ -322,7 +323,8 @@ const runFormValues = (r) => {
     ageGroupPosition: d.age_group_position || '',
     genderPosition: d.gender_position || '',
     participants: d.participants || '',
-    splits: d.splits ? d.splits.map(splitToForm) : [],
+    // `from`: a parcial gravada de que esta veio; tirar ou juntar outras muda-lhe o lugar, e não a origem.
+    splits: d.splits ? d.splits.map((s, from) => ({ ...splitToForm(s), from })) : [],
     hrZones: d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [],
   };
 };
@@ -388,17 +390,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (target) return target;
     try { return racePredictionSeconds(raceEvent, runs, profile, runIdToEdit); } catch { return null; }
   };
-  const raceTimeProblem = (text, distanceKm) => {
+  const raceTimeProblem = (text, distanceKm, { official = false } = {}) => {
     if (!text) return null;
-    // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica). A editar, os números que
-    // já estavam gravados não travam (só mudar o nome, por exemplo).
-    if (!isRaceMode) {
-      const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
-      const secs = parseDurationToSeconds(text);
-      if (saved && Number(saved.distance_km) === Number(distanceKm)
-        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
-      return runTimeProblem({ text, distanceKm });
-    }
+    // A editar, os números que já estavam gravados não travam (só mudar o nome, por exemplo), na prova também:
+    // o tempo oficial compara-se com a distância dela, que aqui não se muda.
+    const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
+    const secs = parseDurationToSeconds(text);
+    if (saved && (official || Number(saved.distance_km) === Number(distanceKm))
+      && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
+    // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica).
+    if (!isRaceMode) return runTimeProblem({ text, distanceKm });
     const clock = clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
     if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
@@ -409,7 +410,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Ao guardar, o foco vai ao primeiro campo errado, que lê a frase: não se anuncia também sozinha.
   const showTimeProblems = () => setTimeTouched({ official: true, duration: true, saving: true });
   const [showRemoveRecord, setShowRemoveRecord] = useState(false);
-  const officialTimeProblem = () => (isRaceMode ? raceTimeProblem(officialTime, raceEvent?.distance_km)
+  const officialTimeProblem = () => (isRaceMode ? raceTimeProblem(officialTime, raceEvent?.distance_km, { official: true })
     : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
   const durationProblem = () => raceTimeProblem(runDuration, runDistance);
   // A primeira das duas, para o diálogo de gravar.
@@ -751,7 +752,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setDeletingEmptyRun(true);
     try {
       const store = useAppStore.getState();
-      const { error } = await supabase.from('runs').delete().eq('id', run.id).eq('user_id', (store.session?.user?.id || profile?.id));
+      const { error } = await sameAccount(supabase.from('runs').delete().eq('id', run.id).eq('user_id', (store.session?.user?.id || profile?.id)));
       if (error) throw error;
       store.setRuns((store.runs || []).filter((r) => r.id !== run.id));
       /* Os mesmos efeitos do eliminar do cartão e do Calendário: o item do plano que a corrida tinha
@@ -1162,7 +1163,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!ev || (!ev.diploma_path && !ev.medal_path && !(ev.photo_paths || []).length)) return undefined;
     let cancelled = false;
     (async () => {
-      const current = await signRaceMemories(ev);
+      const current = await sameAccount(signRaceMemories(ev));
       if (cancelled) return;
       if (current.diploma) setDiploma(prev => (prev?.blob ? prev : current.diploma));
       if (current.medal) setMedal(prev => (prev?.blob ? prev : current.medal));
@@ -1448,7 +1449,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
          guardar o registo, por isso continua a poder corrigir qualquer campo
          antes disso. Um PDF não se lê (o hook ignora-o). */
       if (isRaceMode) {
-        const reading = await diplomaReading.ask(memory);
+        const reading = await sameAccount(diplomaReading.ask(memory));
         if (reading) applyDiplomaReading(reading);
       }
     }
@@ -1491,7 +1492,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      RLS "own rows" da tabela. */
   const linkRunToRace = async (run) => {
     if (!run?.id || !raceId) return run;
-    const { error } = await supabase.from('runs').update({ race_id: raceId }).eq('id', run.id);
+    const { error } = await sameAccount(supabase.from('runs').update({ race_id: raceId }).eq('id', run.id));
     if (error) throw error;
     return { ...run, race_id: raceId };
   };
@@ -1554,7 +1555,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     );
     if (!item) return;
     try {
-      await store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null });
+      await sameAccount(store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null }));
     } catch (err) {
       console.warn('Item de prova do plano não marcado como concluído', err);
     }
@@ -1567,18 +1568,18 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
     const existing = findScheduledRaceForCompetition(run);
     if (existing) {
-      const { error: linkError } = await supabase.from('runs').update({ race_id: existing.id }).eq('id', run.id);
+      const { error: linkError } = await sameAccount(supabase.from('runs').update({ race_id: existing.id }).eq('id', run.id));
       if (linkError) {
         console.warn('Corrida não ligada à prova agendada do dia', linkError);
         return run;
       }
-      const { error: patchError } = await supabase
+      const { error: patchError } = await sameAccount(supabase
         .from('race_events')
         .update({ status: 'concluida' })
-        .eq('id', existing.id);
+        .eq('id', existing.id));
       if (patchError) {
         console.warn('Prova agendada não marcada como concluída — desfaz-se a ligação', patchError);
-        const { error: undoError } = await supabase.from('runs').update({ race_id: null }).eq('id', run.id);
+        const { error: undoError } = await sameAccount(supabase.from('runs').update({ race_id: null }).eq('id', run.id));
         if (undoError) console.warn('Ligação da corrida à prova não desfeita', undoError);
         return run;
       }
@@ -1590,7 +1591,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     }
 
     const pace = Math.round(seconds / km);
-    const { data: newRace, error } = await supabase
+    const { data: newRace, error } = await sameAccount(supabase
       .from('race_events')
       .insert({
         user_id: profile?.id,
@@ -1606,12 +1607,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         race_priority: 'b',
       })
       .select()
-      .single();
+      .single());
     if (error || !newRace) {
       console.warn('Prova automática não criada — a corrida fica por ligar', error);
       return run;
     }
-    const { error: linkError } = await supabase.from('runs').update({ race_id: newRace.id }).eq('id', run.id);
+    const { error: linkError } = await sameAccount(supabase.from('runs').update({ race_id: newRace.id }).eq('id', run.id));
     if (linkError) {
       console.warn('Corrida não ligada à prova automática', linkError);
       return run;
@@ -1632,7 +1633,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!run?.id) return run;
     const value = normalizeStartTime(runStartTime);
     if (value === normalizeStartTime(run.start_time)) return run;
-    const { error } = await supabase.from('runs').update({ start_time: value }).eq('id', run.id);
+    const { error } = await sameAccount(supabase.from('runs').update({ start_time: value }).eq('id', run.id));
     if (error) throw error;
     return { ...run, start_time: value };
   };
@@ -1672,7 +1673,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!changed) return run;
     const details = { ...current };
     Object.entries(patch).forEach(([k, v]) => { if (v === null) delete details[k]; else details[k] = v; });
-    const { error } = await supabase.from('runs').update({ details }).eq('id', run.id);
+    const { error } = await sameAccount(supabase.from('runs').update({ details }).eq('id', run.id));
     if (error) throw error;
     return { ...run, details };
   };
@@ -1713,7 +1714,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     );
     if (!item) return;
     try {
-      await store.completePlanItem(item.id, { actualDate: runDate, runId: savedRaceRunRef.current?.id || null });
+      await sameAccount(store.completePlanItem(item.id, { actualDate: runDate, runId: savedRaceRunRef.current?.id || null }));
     } catch (err) {
       console.warn('Item de prova do plano não marcado como concluído', err);
     }
@@ -1743,11 +1744,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (!isRaceMode && linked.actual_date === runDate) return;
       try {
         if (!isRaceMode && linked.planned_date === runDate) {
-          await store.completePlanItem(linked.id, { actualDate: runDate, runId: savedRun.id });
+          await sameAccount(store.completePlanItem(linked.id, { actualDate: runDate, runId: savedRun.id }));
           return;
         }
         // Sem a ligação desfeita, a procura pelo dia novo punha a corrida em dois.
-        if (!(await store.reopenPlanItem(linked.id))) return;
+        if (!(await sameAccount(store.reopenPlanItem(linked.id)))) return;
       } catch (err) {
         console.warn('Item do plano não atualizado', err);
         return;
@@ -1767,7 +1768,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!item) return;
     try {
       // Um treino livre que riscou o do dia (decisão 3): completion_source 'auto'.
-      await store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null, source: 'auto' });
+      await sameAccount(store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null, source: 'auto' }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -1803,7 +1804,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       store.setRuns(store.runs.map(r => (r.id === linked.id ? { ...r, ...linked } : r)));
     }
     await completeRacePlanItem();
-    const patch = await persistRaceMemories();
+    const patch = await sameAccount(persistRaceMemories());
     store.setRaceEvents(store.raceEvents.map(e => (e.id === raceId ? { ...e, ...patch } : e)));
   };
 
@@ -2113,13 +2114,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // update direto, sem voltar a ler os prints (como a editar, PRD 3.2).
     if (samePhotos && analysisMatchesRun(created.run)) {
       const payload = plainFieldsPayload(created.run);
-      const { error } = await supabase.from('runs').update(payload).eq('id', created.run.id);
+      const { error } = await sameAccount(supabase.from('runs').update(payload).eq('id', created.run.id));
       if (error) throw new Error(error.message || 'Falha a guardar a corrida.');
       await finishCreatedRun({ ...created.run, ...payload });
       return;
     }
     const typed = created.manual ? typedFormFields() : editedTypedSinceCreated();
-    const editRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
+    const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
       body: {
         run_id: created.run.id,
         keep_paths: keep,
@@ -2136,7 +2137,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         // O que ele escreveu depois do aviso ganha à releitura dos prints.
         ...(typed ? { typed } : {}),
       },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     const { data, error } = editRes;
     if (error) throw saveError(editRes);
     if (data?.error) throw saveRefusal(data.error);
@@ -2159,7 +2160,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const typed = typedFormFields();
       const hasTyped = Object.values(typed).some((v) => v !== null && !(Array.isArray(v) && v.length === 0));
       const reviewed = hasTyped && readState?.count === runPhotos.length;
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
         body: {
           client_request_id: requestId.get(),
           images: runPhotos.map(p => p.base64),
@@ -2177,7 +2178,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           ...(reviewed ? { reviewed: true, read_details: readState.details || null } : {}),
           ...(runPhotos.length ? questionsPayload(printQuestions, printAnswers) : {}),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -2394,7 +2395,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (runIdToEdit) {
         if (signatureChanged) {
           setSavingWithCarol(photosChanged && runPhotos.length > 0 ? 'foto' : 'manual');
-          const editRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
+          const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
             body: photosChanged && runPhotos.length > 0 ? reanalysisBody() : {
               mode: 'manual',
               run_id: runIdToEdit,
@@ -2436,7 +2437,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               asymmetry_pct: parseFloat(asymmetryPct) || null,
               leg_stiffness_kn_m: parseFloat(legStiffness) || null,
             },
-          }, ANALYZE_TIMEOUT_MS);
+          }, ANALYZE_TIMEOUT_MS));
           const { data, error } = editRes;
           if (error) throw saveError(editRes);
           const updatedRun = data.run;
@@ -2445,10 +2446,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             // ficheiros saem do bucket se a política deixar; senão ficam
             // órfãos, sem efeito na app).
             try {
-              const { error: photosError } = await supabase.from('runs').update({ photo_paths: [] }).eq('id', runIdToEdit);
+              const { error: photosError } = await sameAccount(supabase.from('runs').update({ photo_paths: [] }).eq('id', runIdToEdit));
               if (photosError) throw photosError;
               updatedRun.photo_paths = [];
-              await supabase.storage.from('run-photos').remove(originalPhotoPathsRef.current);
+              await sameAccount(supabase.storage.from('run-photos').remove(originalPhotoPathsRef.current));
             } catch (err) {
               console.warn('Prints não removidos da corrida', err);
             }
@@ -2458,7 +2459,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           await finishSavedRun(updatedRun, 'Corrida reanalisada pela Carol');
         } else {
           const payload = plainFieldsPayload(runs.find(r => r.id === runIdToEdit));
-          const { error } = await supabase.from('runs').update(payload).eq('id', runIdToEdit);
+          const { error } = await sameAccount(supabase.from('runs').update(payload).eq('id', runIdToEdit));
           if (error) throw error;
           const currentRun = runs.find(r => r.id === runIdToEdit);
           const updatedRun = currentRun ? { ...currentRun, ...payload } : payload;
@@ -2473,7 +2474,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // manual atualiza-a em vez de criar uma segunda.
       const created = createdRunRef.current;
       setSavingWithCarol('manual');
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-run', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
         body: {
           ...(created ? {} : { client_request_id: requestId.get() }),
           mode: 'manual',
@@ -2514,7 +2515,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           asymmetry_pct: parseFloat(asymmetryPct) || null,
           leg_stiffness_kn_m: parseFloat(legStiffness) || null,
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -2619,7 +2620,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setReadNote(null);
     setErrorMsg('');
     try {
-      const res = await invokeEdgeFunctionWithTimeout('analyze-run', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
         body: {
           mode: 'preview',
           images: runPhotos.map((p) => p.base64).filter(Boolean),
@@ -2629,7 +2630,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           race_type: runKind === 'competicao' ? completedRaceType : null,
           notes: runNotes.trim() || null,
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
@@ -4304,10 +4305,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      das Zonas de FC: título a 12px em negrito, grupo com nome para
      leitores de ecrã e frase de ajuda quando vazio. */
   // Uma parcial já gravada em que ninguém mexeu não trava.
-  const parcialIgual = (s, i) => {
-    const g = savedForm?.splits?.[i];
-    return !!g && Number(g.distance_km) === Number(s.distance_km) && g.minutes === s.minutes;
-  };
+  // Num rascunho antigo, sem `from`, vale a gravada com os mesmos números.
+  const parcialGravada = (s) => (s.from != null ? savedForm?.splits?.[s.from]
+    : savedForm?.splits?.find((g) => Number(g.distance_km) === Number(s.distance_km) && g.minutes === s.minutes)) || null;
+  const kmIgual = (s) => !!parcialGravada(s) && Number(parcialGravada(s).distance_km) === Number(s.distance_km);
+  const tempoIgual = (s) => !!parcialGravada(s) && parcialGravada(s).minutes === s.minutes;
   function renderSplits(boxed) {
     return (
           <div role="group" aria-labelledby="rr-parciais-titulo" className={boxed ? 'bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-white mb-4' : undefined}>
@@ -4328,8 +4330,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             ) : splits.map((s, i) => (
               <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km) || (parcialIgual(s, i) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
-                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes) || (parcialIgual(s, i) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
+                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>

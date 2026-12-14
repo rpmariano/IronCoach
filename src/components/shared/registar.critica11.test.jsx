@@ -63,7 +63,7 @@ describe('1. «Marcar prova»: o erro não fica atrás da barra', () => {
     expect(scroll.mock.instances).toContain(primeiro);
     const erro = document.getElementById(primeiro.getAttribute('aria-describedby').split(' ')[0]).textContent;
     expect(erro).toBeTruthy();
-    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Faltam a data, o local e mais 3.');
+    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Faltam data, local e mais 3.');
   });
 
   it('um valor impossível diz-se ao sair do campo; um campo vazio não acusa nada ao passar', () => {
@@ -167,8 +167,6 @@ describe('3 e 4. Uma marca de obrigatório, um verbo', () => {
     escreve(screen.getByLabelText('Distância (km)'), '8');
     escreve(document.getElementById('rr-duracao'), '45:00');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar corrida' }));
-    const seguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
-    if (seguir) fireEvent.click(seguir);
     expect(await screen.findAllByRole('button', { name: 'Tentar de novo' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Guardar corrida' })).toBeNull();
   });

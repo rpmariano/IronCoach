@@ -360,15 +360,19 @@ export function splitTimeProblem(text, saved = null) {
   return clockProblem(clean)?.message || (splitSeconds(clean) ? null : 'Escreve o tempo em mm:ss, por exemplo 5:10.');
 }
 
-/** Uma parcial não é maior, nem mais demorada, do que a corrida (13.ª crítica, P2). 5% de folga, do GPS. */
+/** Uma parcial não é maior, nem mais demorada, do que a corrida (13.ª crítica, P2). 5% de folga, do GPS, e
+ *  nunca menos de 50 m e de 5 s: em 400 m, 5% são 20 m, menos do que os relógios arredondam. */
+const SPLIT_SLACK_KM = 0.05;
+const SPLIT_SLACK_S = 5;
+const overRun = (part, whole, slack) => part > 0 && whole > 0 && part - whole > Math.max(whole * 0.05, slack) + 1e-9;
 export function splitOverRunProblem({ splitKm, runKm }) {
   const s = readNumber(splitKm);
   const r = readNumber(runKm);
-  return s > 0 && r > 0 && s > r * 1.05 ? `Esta parcial tem ${fmt(s)} km, mais do que a corrida (${fmt(r)} km). Confirma as duas distâncias.` : null;
+  return overRun(s, r, SPLIT_SLACK_KM) ? `Esta parcial tem ${fmt(s)} km, mais do que a corrida (${fmt(r)} km). Confirma as duas distâncias.` : null;
 }
 export function splitOverTimeProblem({ splitText, runSeconds }) {
   const s = splitSeconds(splitText);
-  return s > 0 && runSeconds > 0 && s > runSeconds * 1.05 ? `Esta parcial demora mais do que a corrida (${formatDuration(runSeconds)}). Confirma os dois tempos.` : null;
+  return overRun(s, runSeconds, SPLIT_SLACK_S) ? `Esta parcial demora mais do que a corrida (${formatDuration(runSeconds)}). Confirma os dois tempos.` : null;
 }
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */

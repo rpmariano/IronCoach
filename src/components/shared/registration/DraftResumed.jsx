@@ -41,8 +41,8 @@ export function withDraftRestart(Form) {
     const { showToast } = useToast() || {};
     const prefillsRef = useRef(null);
     if (!prefillsRef.current) {
-      const { planItemPrefill = null, runRacePrefill = null } = useAppStore.getState();
-      prefillsRef.current = { planItemPrefill, runRacePrefill };
+      const { planItemPrefill = null, runRacePrefill = null, racePrefill = null } = useAppStore.getState();
+      prefillsRef.current = { planItemPrefill, runRacePrefill, racePrefill };
     }
     const mountedRef = useRef(false);
     useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);

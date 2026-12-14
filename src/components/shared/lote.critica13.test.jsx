@@ -220,7 +220,7 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
     abre();
     escreve('ra-site-da-prova-opcional', 'notaurl');
     guardar();
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: a data, o local e mais 4.');
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: data, local e mais 4.');
     await waitFor(() => expect(campo('ra-data')).toHaveFocus());
     expect(screen.getByTestId('ra-mais-dados').open).toBe(true);
   });
@@ -247,8 +247,8 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
 describe('os erros por corrigir têm nome', () => {
   it('o resumo: dois, três, e mais de três', () => {
     const f = (...n) => n.map((name) => ({ name, missing: true }));
-    expect(fieldsSummary(f('o tempo'))).toBeNull();
-    expect(fieldsSummary(f('o tempo', 'a distância'))).toBe('Faltam o tempo e a distância.');
+    expect(fieldsSummary(f('tempo'))).toBeNull();
+    expect(fieldsSummary(f('tempo', 'distância'))).toBe('Faltam tempo e distância.');
     expect(fieldsSummary(f('a', 'b', 'c'))).toBe('Faltam a, b e c.');
     expect(fieldsSummary(f('a', 'b', 'c', 'd', 'e'))).toBe('Faltam a, b e mais 3.');
     expect(fieldsSummary([{ name: 'a', missing: true }, { name: 'b' }])).toBe('Por corrigir: a e b.');

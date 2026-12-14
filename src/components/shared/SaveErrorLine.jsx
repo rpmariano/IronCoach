@@ -5,7 +5,7 @@ import { RefreshCw } from 'lucide-react';
    erro é de uma gravação que falhou. Repetir não duplica: a gravação nova leva sempre o mesmo
    client_request_id, e uma edição volta a escrever o mesmo registo. Sem `onRetry`, é a linha de
    sempre (as validações do formulário).
-   `summary`: com vários campos por corrigir, quais são («Faltam o tempo e a distância.», utils/fieldsSummary.js),
+   `summary`: com vários campos por corrigir, quais são («Faltam tempo e distância.», utils/fieldsSummary.js),
    no lugar da frase do primeiro, que fica no campo. `quiet`: o foco vai ao campo, que lê a frase; aqui só se
    anuncia o resumo (12.ª crítica: o primeiro erro ouvia-se duas vezes). */
 export default function SaveErrorLine({ message, onRetry = null, retrying = false, center = true, className = 'mt-3', id = undefined, summary = null, quiet = false }) {
