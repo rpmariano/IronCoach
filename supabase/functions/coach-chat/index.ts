@@ -1370,7 +1370,10 @@ export function isPlanTurn(message: string, turnCase: TurnCase, isContinuation: 
    lactose») não pode ficar sem a doutrina. Por isso basta uma palavra de
    plano, treino ou tempo na mensagem dele OU na última mensagem dela — e
    também os sinais que a doutrina de adaptação manda tratar com uma
-   proposta (dor, lesão, doença, cansaço, viagem). Os casos só de leitura
+   proposta (dor, lesão, doença, cansaço, viagem). E sempre que ele pede para
+   mudar um treino (athleteAskedPlanChange, 2026-12-14): «Podes adiar a
+   rodagem?» não tem nenhuma destas palavras, e sem a ferramenta ela dizia
+   que mudou sem poder mudar. Os casos só de leitura
    (B, C, D, F_GOALS) não a levam: não podem propor. */
 const PLAN_HINT_RE =
   /\b(plan\w*|programa\w*|semanas?|fim de semana|dias?|bloco|treinos?|treina\w*|corr(er|o|es|ida|idas)|longo|ginasio|forca|prova|provas|maratona|meia|taper\w*|descans\w*|recuper\w*|amanha|hoje|proxim\w*|ajust\w*|mud(ar|o|a|amos)|troc\w*|adapt\w*|propo\w*|prepar\w*|o que fa(co|zer)|dor|dores|doi\w*|lesao|lesion\w*|magoe\w*|magoad\w*|doente|febre|gripe|constipad\w*|cansad\w*|exaust\w*|viage\w*|viaj\w*)\b/;
@@ -1378,7 +1381,8 @@ const foldPlanText = (s: string | null | undefined) => (s || "").normalize("NFD"
 export function needsPlanDoctrine(message: string, turnCase: TurnCase, forced: boolean, lastModelText: string | null): boolean {
   if (forced || turnCase === "A" || turnCase === "F_PLAN") return true;
   if (turnCase !== "E") return false;
-  if (isPlanRequest(message)) return true;
+  // Os turnos por iniciativa dela não chegam aqui (readOnlyTurn).
+  if (athleteAskedPlanChange(message, turnCase, false)) return true;
   return PLAN_HINT_RE.test(foldPlanText(message)) || PLAN_HINT_RE.test(foldPlanText(lastModelText));
 }
 

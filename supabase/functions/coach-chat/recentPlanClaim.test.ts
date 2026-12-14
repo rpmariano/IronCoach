@@ -187,6 +187,19 @@ Deno.test({ name: "os pedidos às claras continuam a ter a correção nas 48 h, 
   }
 } });
 
+Deno.test({ name: "«Podes adiar a rodagem?» leva a ferramenta de plano, e a proposta sai", ...opts, fn: async () => {
+  const hasTool = (b: Json) => JSON.stringify(b.tools ?? []).includes('"propose_training_plan"');
+  for (const message of ["Podes adiar a rodagem?", "Adia as séries"]) {
+    const t = await turn(message, "Enviei-te a proposta para aceitares.", null, { tool: TOOL });
+    assertEquals([hasTool(t.sent[0]), t.proposed, t.out.plan_proposed, t.saved], [true, 1, true, "Enviei-te a proposta para aceitares."], message);
+    // E se ela disser que mudou sem a chamar, a correção pode forçá-la.
+    const lie = await turn(message, "Adiei a rodagem.", null);
+    assertEquals([lie.rounds, lie.forced, lie.saved], [2, [false, true], PROPOSAL_NOT_SENT_TEXT], message);
+  }
+  // Uma conversa sem pedido continua sem ela.
+  assertEquals(hasTool((await turn("A rodagem correu bem", "Boa!", null)).sent[0]), false);
+} });
+
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */
 const NOT_ASKING = [
   "Podes tirar-me uma dúvida sobre o treino de amanhã?",
