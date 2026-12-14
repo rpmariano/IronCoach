@@ -590,6 +590,15 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     expect(screen.getByLabelText('Data da corrida')).toHaveValue(isoDiasAtras(0));
   });
 
+  it('uma leitura com décimos enche os tempos ao segundo (revisão da 12.ª crítica)', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 2, duration_seconds: 599.6, splits: [{ distance_km: 1, time_seconds: 298.3 }] } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    expect(await screen.findByLabelText('Tempo da parcial 1')).toHaveValue('4:58');
+    expect(screen.getByPlaceholderText('00:00')).toHaveValue('10:00');
+  });
+
   it('"Ler os prints e preencher" enche só os campos vazios, sem gravar', async () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.31, duration_seconds: 2712, avg_heart_rate_bpm: 150, source_app: 'garmin', regularity_score: 80 } }, error: null });
     render(<RunRegistration onClose={onClose} />);
