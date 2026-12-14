@@ -33,6 +33,9 @@
 .v2-cal-day.is-race .v2-cal-n { color: var(--race); }
 .v2-cal-day.is-race:not(.is-today) { border-color: color-mix(in srgb, var(--race) 55%, transparent); }
 .v2-cal-day.is-selected { background: var(--v2-rule); }
+/* Sobre o fundo do dia escolhido o âmbar e o acento não chegavam a 4,5:1 (3,63 no Claro): o número passa
+   à tinta, e o filete continua a dizer que é prova ou hoje. */
+.v2-cal-day.is-selected .v2-cal-n { color: var(--v2-ink); }
 
 .v2-cal-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--v2-rule); }
 .v2-cal-filter-2 { margin-top: 4px; padding-top: 4px; }
