@@ -506,6 +506,13 @@ const PLAN_CHANGE_ASK_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])` + PLAN_MOV
 const PLAN_CHANGE_ASK_PUT_VERB_RE = /(?<![a-zà-ú])(?:pass(?:a|ar)|p[ôõ](?:r|e)|met(?:e|er))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_OTHER_VERB_RE = /(?<![a-zà-ú])(?:antecip(?:a|ar)|adi(?:a|ar)|mud(?:a|ar)|troc(?:a|ar)|mov(?:e|er)|desloc(?:a|ar)|cancel(?:a|ar)|desmarc(?:a|ar)|tir(?:a|ar)|alter(?:a|ar)|ajust(?:a|ar)|reorganiz(?:a|ar))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
+/** A mudança de um treino: a forma de pedido, o treino e o destino (ver acima). */
+function asksTrainingMove(m: string): boolean {
+  if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
+  // Só com passar/pôr/meter: o destino tem de vir dito.
+  if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
+  return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
+}
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
  *  num turno proativo (não foi ele que pediu) nem nos casos só de leitura. */
@@ -513,12 +520,31 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (proactive) return false;
   if (turnCase === "A" || turnCase === "F_PLAN") return true;
   if (turnCase !== "E") return false;
-  if (isPlanRequest(message)) return true;
-  const m = message || "";
-  if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
-  // Só com passar/pôr/meter: o destino tem de vir dito.
-  if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
-  return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
+  return isPlanRequest(message) || asksTrainingMove(message || "");
+}
+
+/* Mexer no plano todo, sem dizer o dia: «ajusta o plano», «refaz a semana»,
+   «podes mudar os treinos?», «quero que alteres o plano». O objeto vem colado
+   ao verbo: só determinantes pelo meio. */
+const REWORK_OBJECT = String.raw`(?:-me|-lhe)?\s+(?:(?:[oa]s?|um|pouco|bocadinho|já|d[oa]s?|n[oa]s?|meus?|minhas?|teus?|tuas?|nossos?|nossas?|est[ea]s?|tod[oa]s?|resto|pr[óo]xim[oa]s?)\s+){0,4}(?:planos?|programa|semanas?|treinos?|bloco|dias)(?![a-zà-ú])`;
+const ASK_REWORK_RE = new RegExp(
+  String.raw`(?:(?:^|[.!?;,:]\s*|(?<![a-zà-ú])(?:ent[ãa]o|olha|carol|favor|sim|ok|e|mas|agora)\s+)(?:ajusta|refaz|reorganiza|altera|muda|troca|adapta)(?:e?s)?` +
+    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava\s+de|podes|podias|posso|consegues|d[áa]\s+para|pode\s+ser|preciso\s+de|prefiro|vamos)\s+(?:[a-zà-ú]+\s+){0,2}?(?:me\s+)?(?:ajustar|refazer|reorganizar|alterar|mudar|trocar|adaptar)` +
+    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava|preciso|prefiro)\s+(?:de\s+)?que\s+(?:me\s+)?(?:ajust|reorganiz|alter|mud|troqu|troc|adapt|refa[çc]|refiz)(?:es|as|asses|esses))` +
+    REWORK_OBJECT,
+  "im",
+);
+/* «Não quero mudar o plano» não é um pedido. «Não podes mudar…?» é, e fica de fora. */
+const NOT_ASKING_RE = /(?<![a-zà-ú])n[ãa]o\s+(?:quero|queria|gostava\s+de|preciso\s+de|vamos)(?![a-zà-ú])[^.!?;,\n]*/gi;
+/** O atleta pediu às claras para mudar um treino ou o plano? Mais apertado do
+ *  que athleteAskedPlanChange, e só para a isenção do plano aceite há pouco
+ *  (revisão do 55b9ef3d): «Como fica a próxima semana?», «Aceitei os novos
+ *  objetivos.» e «Afinal deixa ficar como está.» não pedem mudança nenhuma, e
+ *  «o plano já está ajustado» é a resposta certa. Conta o texto, não o caso. */
+export function athleteAskedExplicitChange(message: string, turnCase: TurnCase, proactive: boolean): boolean {
+  if (proactive || (turnCase !== "E" && turnCase !== "F_PLAN")) return false;
+  const m = (message || "").replace(NOT_ASKING_RE, " ");
+  return asksTrainingMove(m) || ASK_REWORK_RE.test(m);
 }
 
 /** Um plano aceite há menos disto ainda é «o plano ajustado» de que ela fala. */
@@ -559,8 +585,9 @@ export async function pendingProposalKinds(sb: any, userId: string, nowMs = Date
 
 /** «Ajustei o plano» sem a ferramenta neste turno pode ser verdade? Sim, com uma
  *  proposta de antes por decidir, ou com um plano aceite há menos de 48 h — este
- *  só se o atleta não pediu uma alteração agora (2026-12-13): a resposta a «quero
- *  antecipar o ginásio para hoje» fala do pedido, não do que ele aceitou ontem. */
+ *  só se o atleta não pediu às claras uma alteração agora (`askedChange`,
+ *  athleteAskedExplicitChange): a resposta a «quero antecipar o ginásio para
+ *  hoje» fala do pedido, não do que ele aceitou ontem. */
 export function changeClaimMayStand(pending: { plan: boolean; recentPlan: boolean }, askedChange: boolean): boolean {
   return pending.plan || (pending.recentPlan && !askedChange);
 }
@@ -10159,10 +10186,10 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         // colava um «n» ao verbo e a frase escapava (bug #115).
         const claim = claimedProposals(replyFieldText(extractReplyText(parsedRes)));
         const planToolOn = !planWasProposed && toolNamesSent.includes("propose_training_plan");
-        // As isenções de uma alteração que existiu (outra escrita, plano aceite
-        // há pouco e sem um pedido de alteração neste turno) só valem para as
-        // frases de alteração: «enviei-te a
-        // proposta» continua a ser corrigida (seguimento da revisão de 8a5f2044).
+        // As isenções de uma alteração que existiu (outra escrita, ou um plano
+        // aceite há pouco sem um pedido de alteração neste turno) só valem para
+        // as frases de alteração: «enviei-te a proposta» continua a ser
+        // corrigida (seguimento da revisão de 8a5f2044).
         let sentMissing = claim.sent && planToolOn;
         let changeMissing = claim.change && planToolOn && !otherWriteRan();
         const missing = { plan: false, goals: claim.goals && !goalWasProposed && !goalsWereUpdated && toolNamesSent.includes("update_goals") };
@@ -10170,7 +10197,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         if (sentMissing || changeMissing || missing.goals) {
           pendingProposals ??= await pendingProposalKinds(sb, userId);
           sentMissing = sentMissing && !pendingProposals.plan;
-          changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
+          changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
           missing.goals = missing.goals && !pendingProposals.goals;
         }
         missing.plan = sentMissing || changeMissing;
@@ -10376,7 +10403,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       if (unsent.plan || unsent.change || unsent.goals) {
         pendingProposals ??= await pendingProposalKinds(sb, userId);
         unsent.plan = unsent.plan && !pendingProposals.plan;
-        unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
+        unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
         unsent.goals = unsent.goals && !pendingProposals.goals;
       }
       if (unsent.plan || unsent.change || unsent.goals) {
