@@ -8,7 +8,7 @@ import SaveRecordButton from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
-import { FieldErrorContext, UnreadableContext, focusMissingField, useBadFieldGuard } from './Field';
+import { FieldErrorContext, RevealContext, UnreadableContext, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
@@ -48,10 +48,12 @@ export default function RegistrationShell({
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
   error: formError = null,
+  // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
+  failure = null,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField, unreadable, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
@@ -60,9 +62,10 @@ export default function RegistrationShell({
   const [leaveTry, setLeaveTry] = useState(false);
   useEffect(() => {
     if (!leaveTry || isSaving) return;
-    if (error?.message && exit.showUnsaved) exit.cancelLeave();
-    if (error?.message || !exit.showUnsaved) setLeaveTry(false);
-  }, [leaveTry, isSaving, error?.message, exit]);
+    const falhou = !!(error?.message || failure);
+    if (falhou && exit.showUnsaved) exit.cancelLeave();
+    if (falhou || !exit.showUnsaved) setLeaveTry(false);
+  }, [leaveTry, isSaving, error?.message, failure, exit]);
   const errorField = error?.field || null;
   const errorId = error?.fieldErrorId || REG_ERROR_ID;
   const errorMessage = error?.fieldErrorId ? null : error?.message || null;
@@ -84,9 +87,10 @@ export default function RegistrationShell({
   return (
     <FieldErrorContext.Provider value={fieldError}>
     <UnreadableContext.Provider value={unreadable}>
+    <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -142,12 +146,13 @@ export default function RegistrationShell({
                 lugar do «Guardar», que faria o mesmo; ao mexer no formulário, o «Guardar» volta. */}
             {error.onRetry ? <SaveRecordButton label="Tentar de novo" onClick={error.onRetry} busy={!!error.retrying} note={false} /> : primaryAction}
           </div>
-        ) : primaryAction}
+        ) : failure ? <div className="w-full flex flex-col gap-2.5">{failure}{primaryAction}</div> : primaryAction}
         </div>
       </ActionBar>
 
       {overlays}
     </div>
+    </RevealContext.Provider>
     </UnreadableContext.Provider>
     </FieldErrorContext.Provider>
   );

@@ -78,15 +78,20 @@ export const isBadField = (el) => isUnreadableNumber(el) || !!el?.dataset?.probl
 export function badFieldIn(root) {
   const el = [...(root?.querySelectorAll?.('input') || [])].find((i) => !i.readOnly && isBadField(i));
   if (!el) return null;
-  if (!isUnreadableNumber(el)) return { el, field: el.id || null, message: el.dataset.problem };
+  const text = isUnreadableNumber(el) ? BAD_NUMBER_TEXT : el.dataset.problem;
+  // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
   const nome = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
-  return { el, field: el.id || null, message: nome ? `${nome}: ${BAD_NUMBER_TEXT.charAt(0).toLowerCase()}${BAD_NUMBER_TEXT.slice(1)}` : BAD_NUMBER_TEXT };
+  const generica = /^(Escreve|Esta data|Escolhe|Indica)/.test(text);
+  return { el, field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
 }
 
 /** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
 export function focusMissingField(target) {
   setTimeout(() => {
     const el = typeof target === 'string' ? document.getElementById(target) : target;
+    // Dentro de «Mais dados» fechado o campo não recebe o foco: abre-se.
+    const fechado = el?.closest?.('details:not([open])');
+    if (fechado) fechado.open = true;
     // Ao centro: um campo só «à vista» podia ficar por baixo da barra fixa (11.ª crítica, P1).
     el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
     el?.focus?.({ preventScroll: true });
@@ -97,11 +102,16 @@ export function focusMissingField(target) {
     nesse campo, e a barra dizia «Falta a distância.» com «10-5» à vista. */
 export const UnreadableContext = createContext(null);
 
+/** Conta as tentativas de guardar travadas: a cada uma, todos os campos errados dizem a sua frase, e não
+    só o primeiro (11.ª crítica: na avaliação era um erro por tentativa). */
+export const RevealContext = createContext(0);
+
 /** O travão do guardar: `blockBadField()` procura o primeiro campo errado dentro de `rootRef`, leva-lhe o
  *  foco e deixa a frase em `badField` (para a barra); corrigido ou tirado o campo, a frase sai. */
 export function useBadFieldGuard() {
   const rootRef = useRef(null);
   const [badField, setBadField] = useState(null);
+  const [tries, setTries] = useState(0);
   const recheck = () => { if (badField && (!badField.el.isConnected || !isBadField(badField.el))) setBadField(null); };
   useEffect(recheck);
   const [unreadable, setUnreadable] = useState(null);
@@ -109,22 +119,24 @@ export function useBadFieldGuard() {
   const blockBadField = () => {
     const found = badFieldIn(rootRef.current);
     setBadField(found);
-    if (found) focusMissingField(found.el);
+    if (found) { setTries((n) => n + 1); focusMissingField(found.el); }
     return !!found;
   };
   return {
-    rootRef, badField, blockBadField, unreadable,
+    rootRef, badField, blockBadField, unreadable, tries,
     onInputCapture: () => { recheck(); if (unreadable) findUnreadable(); },
     onBlurCapture: findUnreadable,
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, ...props }, ref) {
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, ...props }, ref) {
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);
   const [bad, setBad] = useState(false);
-  const [left, setLeft] = useState(false);
+  const [left, setLeft] = useState(showProblem);
+  const tries = useContext(RevealContext);
+  useEffect(() => { if (tries || showProblem) setLeft(true); }, [tries, showProblem]);
   const own = 'aria-invalid' in props;
   const said = !own && !!ctx?.message && !!props.id && ctx.field === props.id ? ctx.message : null;
   const message = bad ? BAD_NUMBER_TEXT : (left && problem) || said || null;

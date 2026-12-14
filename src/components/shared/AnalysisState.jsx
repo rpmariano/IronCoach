@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw } from 'lucide-react';
-import Warning, { WarningAction } from './Warning';
-import CoachAvatar from '../Coach/CoachAvatar';
 import LogoLoader from './LogoLoader';
 import CarolCena, { cenaAreaOf } from './CarolCena';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
+import { classifyAnalysisFailure } from '../../utils/saveFailure';
+
+export { classifyAnalysisFailure };
 
 /* A espera com a Carol a dizer o que está a ler (2026-09-19). Cada registo
    por foto são 5 a 15 s de espera; um esqueleto mudo não diz se está a
@@ -66,20 +66,6 @@ export function analysisLacksReference(kind, { coachPlans, coachPlanItems, bodyA
   return false;
 }
 
-/** A causa de uma falha, a partir da mensagem técnica — para a Carol dizer o
- *  que aconteceu em vez de um "não consegui" genérico. */
-export function classifyAnalysisFailure(detail, online = typeof navigator === 'undefined' ? true : navigator.onLine !== false) {
-  const d = String(detail || '');
-  if (!online || /failed to fetch|networkerror|network request failed|load failed|offline|sem rede/i.test(d)) return 'offline';
-  // #116: a ligação que falhou (FunctionsFetchError) com o telemóvel «com rede» não é «sem rede».
-  if (/^a ligação falhou\.|failed to send a request/i.test(d)) return 'network';
-  if (/timeout|timed out|demorou|aborted|tempo esgotado/i.test(d)) return 'timeout';
-  // Só o que é mesmo autenticação: "sessão" também é a do ginásio ("Máximo
-  // de N imagens por sessão"), e isso não é uma sessão expirada.
-  if (/\b401\b|jwt|unauthori[sz]ed|not authenticated|n[aã]o autenticad|session (?:has )?expired|sess[aã]o expirad/i.test(d)) return 'session';
-  return 'other';
-}
-
 const CAUSA = {
   offline: { title: 'Estás sem rede', lead: 'Sem rede, a foto não chega a sair do telemóvel.' },
   network: { title: 'A ligação falhou', lead: null },
@@ -117,7 +103,7 @@ function useSteps(steps) {
  * analisar», as frases do que ela lê e a nota. Por cima do formulário, que fica
  * visível e esbatido por baixo (para o atleta ver o que escreveu) e não se mexe a meio
  * da análise (bloqueia os toques; o foco não fica preso). Sai com a análise; o erro é
- * AnalysisFailure, inline.
+ * AnalysisFailure, na barra.
  *
  * Camadas: abaixo da confirmação do registo (z 95) e dos modais (z 100), acima do
  * formulário e da navegação.
@@ -155,7 +141,7 @@ export function AnalysisSkeleton({
      (decisão do Rui). O FOCO é que não fica preso: sem aria-modal, sem tabindex nem
      elementos focáveis — o teclado e os leitores de ecrã seguem como estão. Fica abaixo da
      confirmação do registo (RecordConfirmation, z 95) e dos modais (z 100) — o «Registo
-     Guardado» do fim nunca fica tapado — e sai quando a análise acaba; o erro de análise (AnalysisFailure) continua inline, como sempre. */
+     Guardado» do fim nunca fica tapado — e sai quando a análise acaba; o erro de análise (AnalysisFailure) fica na barra. */
   // A altura da cena acompanha o ecrã: um resize ou a rotação (portrait → landscape) recalculam-na.
   const [alturaCena, setAlturaCena] = useState(alturaDaCena);
   useEffect(() => {
@@ -236,109 +222,37 @@ export function AnalysisSkeleton({
 }
 
 /**
- * AnalysisFailure — o aviso coral do mock "Refeição · análise falhou". O
- * texto é o do mock e segue a regra da Carol (CAROL.md, "O que evitar"):
- * nunca "Desculpa, não consegui analisar" — diz o que aconteceu, garante que
- * nada se perdeu e oferece as duas saídas, ambas com 44px.
- *
- * `detail` é a mensagem técnica da Edge Function (timeout, 401, resposta
- * inválida). Não está no mock — o mock não pode saber o que o servidor
- * respondeu — mas fica, a 11px e apagada, porque é ela que torna um relatório
- * de bug utilizável e é ela que distingue "tenta outra vez" de "isto não vai
- * resolver-se sozinho".
+ * AnalysisFailure — a análise que falhou, na barra fixa do registo (RegistrationShell `failure`), por
+ * cima do botão, que passa a «Tentar de novo» (11.ª crítica, P2). Era um cartão no topo do formulário,
+ * enquanto outras falhas se diziam na barra. A regra da Carol mantém-se (CAROL.md, «O que evitar»):
+ * diz o que aconteceu, e que nada se perdeu.
  *
  * Props:
- *   children     o corpo do aviso (o que aconteceu e o que fazer)
- *   detail       string — a mensagem técnica, opcional
- *   onRetry      repete a análise com os mesmos dados
- *   onManual     alternativa manual; sem ela, só aparece "Tentar de novo"
- *   manualLabel  rótulo da alternativa (mock: "Escrever")
- *   retrying     bool — desativa as ações enquanto a repetição corre
- *   quota        false | true | 'hour' | 'day' — a quota (429): o corpo é a frase da Carol (`detail`), sem
- *                «Tentar de novo» nem a causa técnica — é uma resposta dela, não uma falha.
- *                Título: «Por hoje chega» só no limite diário; no da hora ou sem campo, «Uma pausa».
+ *   children     o que fazer, dito por quem monta
+ *   detail       a mensagem da Edge Function: distingue «tenta outra vez» de «isto não se resolve sozinho»
+ *   onManual     alternativa manual (rótulo: manualLabel)
+ *   quota        false | true | 'hour' | 'day' | 'final' — a quota (429) ou uma recusa final: a frase é a
+ *                do servidor, sem causa técnica. «Por hoje chega» só no limite diário.
  */
-export function AnalysisFailure({
-  title,
-  children,
-  detail,
-  onRetry,
-  onManual,
-  manualLabel = 'Escrever',
-  retrying = false,
-  quota = false,
-  ...rest
-}) {
-  // A causa diz-se primeiro (sem rede, rede lenta, sessão); o que fazer vem
-  // de quem monta (`children`), porque depende do registo.
+export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Escrever', quota = false }) {
   const cause = quota === 'final' ? 'final' : quota ? 'quota' : classifyAnalysisFailure(detail);
   const causa = quota
     ? { title: quota === 'day' ? 'Por hoje chega' : quota === 'final' ? 'Não consegui usar esta imagem' : 'Uma pausa', lead: null }
     : CAUSA[cause];
-  /* O aviso vive no topo do formulário, e o botão que lançou a análise está
-     na barra de baixo: com o formulário descido (a juntar prints), a falha
-     aparecia fora do ecrã e a app parecia ter parado sem dizer nada
-     (relatado 2026-09-24). Ao aparecer, traz-se o aviso à vista. */
+  // O botão que lançou a análise desativou-se e perdeu o foco: vem para o aviso, não para o topo.
   const ref = useRef(null);
   useEffect(() => {
-    const el = ref.current;
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    }
-    // O botão que lançou a análise desativou-se e perdeu o foco: vem para o aviso, não para o topo.
-    if (el && (!document.activeElement || document.activeElement === document.body)) {
-      el.tabIndex = -1;
-      el.style.outline = 'none';
-      el.focus({ preventScroll: true });
-    }
+    if (!document.activeElement || document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <Warning
-      ref={ref}
-      tone="warn"
-      title={title || causa.title}
-      icon={<CoachAvatar size={20} mood="worried" />}
-      data-cause={cause}
-      data-testid="analysis-failure"
-      style={{ marginBottom: 16 }}
-      actions={
-        <>
-          {onRetry && !quota && (
-            <WarningAction
-              tone="warn"
-              onClick={onRetry}
-              disabled={retrying}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
-            >
-              <RefreshCw size={14} /> Tentar de novo
-            </WarningAction>
-          )}
-          {onManual && (
-            <button className="v2-btn is-quiet is-sm is-auto mt-0"
-              type="button"
-              onClick={onManual}
-              disabled={retrying}
-            >
-              {manualLabel}
-            </button>
-          )}
-        </>
-      }
-      {...rest}
-    >
-      {quota ? (detail || null) : (<>
-      {causa.lead && <>{causa.lead} </>}
-      {children}
-      </>)}
-      {detail && !quota && (
-        <span
-          data-testid="analysis-failure-detail"
-          style={{ display: 'block', marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}
-        >
-          {detail}
-        </span>
-      )}
-    </Warning>
+    <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause={cause} className="v2-fail">
+      <p>
+        <b>{title || causa.title}.</b>{' '}
+        {quota ? (detail || null) : <>{causa.lead && <>{causa.lead} </>}{children}</>}
+      </p>
+      {detail && !quota && <p data-testid="analysis-failure-detail" className="v2-fail-why">{detail}</p>}
+      {onManual && <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0" onClick={onManual}>{manualLabel}</button>}
+    </div>
   );
 }
 

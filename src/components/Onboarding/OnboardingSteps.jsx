@@ -237,6 +237,8 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           <Field
             label="Nascimento"
             type="date"
+            id="arr-birth_date"
+            error={errors.birth_date}
             value={draft.birth_date}
             onChange={(e) => set('birth_date', e.target.value)}
           />
@@ -293,6 +295,8 @@ export function StepQuemEs({ draft, set, errors = {} }) {
             placeholder="Ex.: 52"
             suffix="bpm"
             narrow
+            id="arr-resting_hr_bpm"
+            error={errors.resting_hr_bpm}
             value={draft.resting_hr_bpm || ''}
             onChange={(e) => set('resting_hr_bpm', e.target.value)}
           />
@@ -373,9 +377,11 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="shrink-0" style={{ marginTop: 22 }}>
         <FieldLabel>Há quanto tempo corres?</FieldLabel>
         <div className="v2-arr-opts">
-          {TEMPO_A_CORRER.map((n) => (
+          {TEMPO_A_CORRER.map((n, i) => (
             <OptionCard
               key={n.key}
+              id={i === 0 ? 'arr-experience_level' : undefined}
+              describedBy={i === 0 && errors.experience_level ? 'arr-experience_level-erro' : undefined}
               tone="run"
               title={n.title}
               description={n.description}
@@ -384,6 +390,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
             />
           ))}
         </div>
+        {errors.experience_level && <p id="arr-experience_level-erro" role="alert" className="v2-arr-err">{errors.experience_level}</p>}
       </div>
 
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>

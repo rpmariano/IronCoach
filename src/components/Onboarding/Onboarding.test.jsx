@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { addDaysISO, todayISO } from '../../lib/utils';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -70,13 +71,16 @@ function seedStore(profile = { id: 'user-1' }) {
   });
 }
 
+// Uma prova daqui a mais de um ano: mais de três anos já não passa (11.ª crítica).
+const PROXIMA = addDaysISO(todayISO(), 400);
+
 const renderOnboarding = (props = {}) =>
   render(<ToastProvider><Onboarding {...props} /></ToastProvider>);
 
 const passo = () => screen.getByTestId('onboarding').dataset.step;
-// Sem objetivo escolhido, «Continuar» não avança (10.ª crítica): quem não responde toca em «Saltar».
+// Sem objetivo ou sem «Há quanto tempo corres?» (10.ª e 11.ª críticas), «Continuar» não avança: quem não responde toca em «Saltar».
 const clicar = (nome) => {
-  const semObjetivo = nome === 'Continuar' && passo() === 'objetivo' && !document.querySelector('.v2-arr-opt[aria-pressed="true"]');
+  const semObjetivo = nome === 'Continuar' && ['objetivo', 'como-corres'].includes(passo()) && !document.querySelector('.v2-arr-opt[aria-pressed="true"]');
   fireEvent.click(screen.getByRole('button', { name: semObjetivo ? 'Saltar' : nome }));
 };
 
@@ -266,6 +270,10 @@ describe('Onboarding — o que fica gravado', () => {
     clicar(/Preparar uma prova/);
     expect(screen.queryByRole('alert')).toBeNull();
     continuar();
+    continuar(); // sem dizer há quanto tempo corre (11.ª crítica)
+    expect(passo()).toBe('como-corres');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolhe há quanto tempo corres, ou toca em «Saltar».');
+    clicar(/Um a três anos/);
     const km = muda(/Km por semana/, '9999');
     const dias = muda(/Dias por semana/, '99');
     continuar();
@@ -285,7 +293,7 @@ describe('Onboarding — o que fica gravado', () => {
     await waitFor(() => expect(data).toHaveFocus());
     expect(screen.getAllByRole('alert')).toHaveLength(3);
     expect(objetivo).toHaveAttribute('aria-invalid', 'true');
-    muda(/Data/, '2099-03-08');
+    muda(/Data/, PROXIMA);
     muda(/Distância/, '21.1');
     muda(/Objetivo de tempo/, '1:45:00');
     continuar();
@@ -301,7 +309,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Vamos a isso');
     continuar();
     clicar(/Preparar uma prova/);
-    for (let i = 0; i < 8 && passo() !== 'prova'; i += 1) continuar();
+    for (let i = 0; i < 8 && passo() !== 'prova'; i += 1) clicar('Continuar');
     expect(passo()).toBe('prova');
     fireEvent.click(screen.queryByRole('button', { name: /Ainda não tenho|Saltar/ }) || screen.getByRole('button', { name: /^Continuar$/ }));
     expect(passo()).toBe('fecho');
@@ -317,7 +325,7 @@ describe('Onboarding — o que fica gravado', () => {
     };
     const muda = (rotulo, value) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
     const meia = (objetivo) => {
-      muda(/Nome da prova/, 'Meia de Lisboa'); muda(/Data/, '2099-03-08'); muda(/Distância/, '21.1'); muda(/Local/, 'Lisboa');
+      muda(/Nome da prova/, 'Meia de Lisboa'); muda(/Data/, PROXIMA); muda(/Distância/, '21.1'); muda(/Local/, 'Lisboa');
       muda(/Objetivo de tempo/, objetivo);
     };
 
@@ -345,7 +353,7 @@ describe('Onboarding — o que fica gravado', () => {
     });
 
     it('um objetivo já gravado em que ninguém mexeu não trava nem abre o formulário; mexido, trava', async () => {
-      useAppStore.setState({ raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: '2099-03-08', distance_km: 21.1, race_type: 'estrada', location: 'Lisboa', target_time: 'sub 2h' }] });
+      useAppStore.setState({ raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: PROXIMA, distance_km: 21.1, race_type: 'estrada', location: 'Lisboa', target_time: 'sub 2h' }] });
       ateAProva();
       muda(/Objetivo de tempo/, 'sub 2');
       clicar('Continuar');
@@ -701,7 +709,7 @@ describe('Onboarding — reentrada pelo Perfil', () => {
 
   it('a prova já marcada volta a aparecer no passo 7', () => {
     useAppStore.setState({
-      raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: '2099-03-08', distance_km: 21.1, race_type: 'trail' }],
+      raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: PROXIMA, distance_km: 21.1, race_type: 'trail' }],
     });
     renderOnboarding({ reentry: true });
     clicar('Vamos a isso');
@@ -844,7 +852,7 @@ describe('Onboarding — a Carol responde', () => {
   it('na reentrada com a prova já marcada, o objetivo não promete perguntar a data', () => {
     useAppStore.setState({
       coachNotes: [{ id: 'n1', category: 'objetivo_pessoal', note: 'Preparar uma prova — estrada ou trail, com data marcada.' }],
-      raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: '2099-03-08', distance_km: 21.1, race_type: 'estrada' }],
+      raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: PROXIMA, distance_km: 21.1, race_type: 'estrada' }],
     });
     renderOnboarding({ reentry: true });
     clicar('Vamos a isso');

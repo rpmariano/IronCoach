@@ -236,7 +236,7 @@ export default function Onboarding({ reentry = false, onDone }) {
     && String(e?.date || '').slice(0, 10) === draft.race_date
   )) || null;
   const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
-  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado });
+  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaExistente?.date?.slice(0, 10) });
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
      formulário. Faltando alguma coisa, cai-se no comportamento antigo:
      pré-preenche e abre o formulário para ele completar. */
@@ -333,10 +333,10 @@ export default function Onboarding({ reentry = false, onDone }) {
   const gravar = useCallback(async () => {
     const perfil = {};
     if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
-    if (draft.birth_date) perfil.birth_date = draft.birth_date;
-    const altura = parseNum(draft.height_cm);
     // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
-    const maus = profileValueProblems(draft);
+    const maus = profileValueProblems(draft, profile);
+    if (draft.birth_date && !maus.birth_date) perfil.birth_date = draft.birth_date;
+    const altura = parseNum(draft.height_cm);
     if (altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
     const peso = parseNum(draft.weight_kg);
     if (peso && !maus.weight_kg) perfil.weight_kg = peso;
@@ -352,7 +352,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       if (draft.training_altitude_m != null) perfil.training_altitude_m = draft.training_altitude_m;
     }
     const hr = parseNum(draft.resting_hr_bpm);
-    if (hr && hr >= 25 && hr <= 120) {
+    if (hr && !maus.resting_hr_bpm) {
       perfil.resting_hr_bpm = Math.round(hr);
     }
 
@@ -513,9 +513,9 @@ export default function Onboarding({ reentry = false, onDone }) {
   const [passoComErros, setPassoComErros] = useState(null);
   const problemas = (() => {
     switch (STEP_KEYS[step]) {
-      case 'quem-es': return profileValueProblems(draft);
+      case 'quem-es': return profileValueProblems(draft, profile);
       case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
-      case 'como-corres': return weeklyHabitProblems(draft);
+      case 'como-corres': return { ...(draft.experience_level ? {} : { experience_level: 'Escolhe há quanto tempo corres, ou toca em «Saltar».' }), ...weeklyHabitProblems(draft) };
       case 'prova': return problemasDaProva;
       default: return {};
     }
@@ -605,6 +605,13 @@ export default function Onboarding({ reentry = false, onDone }) {
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={() => { set('goal', ''); avancar(); }}>Saltar</GhostButton>
+          </Barra>
+        );
+      case 'como-corres':
+        return (
+          <Barra>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
+            <GhostButton onClick={() => { for (const k of Object.keys(problemas)) set(k, ''); avancar(); }}>Saltar</GhostButton>
           </Barra>
         );
       case 'como-comes':

@@ -868,7 +868,7 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await screen.findByTestId('analysis-failure');
-    expect(screen.getByText('Não consegui analisar')).toBeInTheDocument();
+    expect(screen.getByText('Não consegui analisar.')).toBeInTheDocument();
     expect(screen.getByText(/As fotos ficaram guardadas/)).toBeInTheDocument();
     // Nunca pede desculpa (CAROL.md, "O que evitar").
     expect(screen.queryByText(/Desculpa/i)).not.toBeInTheDocument();

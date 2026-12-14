@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useFeature } from '../../utils/features';
+import { recordDateProblem } from '../../utils/plausibleValues';
 import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
@@ -911,6 +912,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   );
 
   const mealSuggestions = isEditing ? [] : mealSuggestionsFor(date, coachPlans, coachPlanItems, meals, mealType);
+  const dateProblem = recordDateProblem(date, { saved: mealIdToEdit ? (meals || []).find((m) => m.id === mealIdToEdit)?.date : null });
   const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : dayLabel(date);
   const handleUseMealSuggestion = (item) => {
     setMealType(item.tipo);
@@ -930,20 +932,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     setPlanChoice(null);
   };
 
-  const status = (
-    <>
-        {/* Ponto 7 — ESPERA. O esqueleto ocupa o sítio onde o resultado vai
-            aparecer, e o formulário por baixo fica bloqueado mas VISÍVEL:
-            nada do que o atleta escreveu ou fotografou se apaga. */}
-        {isAnalyzing && <AnalysisSkeleton kind="meal" manual={isEditing || photos.length === 0} />}
-
-        {/* Ponto 7 — ERRO. Texto do mock "Refeição · análise falhou", na voz
-            da Carol (CAROL.md: nunca "Desculpa, não consegui analisar").
-            "Tentar de novo" repete a MESMA chamada com os mesmos dados;
-            "Escrever" leva ao campo dos alimentos, no mesmo ecrã — as fotos,
-            a data, o tipo e as observações ficam onde estão (bug #47). */}
-        {analysis.hasFailed && (
-          <AnalysisFailure
+  // A falha da análise, na barra: a causa e o que fazer; o botão passa a «Tentar de novo».
+  const failure = analysis.hasFailed ? (
+    <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
             onManual={!isEditing && photos.length > 0
@@ -954,7 +945,15 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               ? 'As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.'
               : 'O que escreveste ficou guardado. Podes tentar outra vez.'}
           </AnalysisFailure>
-        )}
+  ) : null;
+
+  const status = (
+    <>
+        {/* Ponto 7 — ESPERA. O esqueleto ocupa o sítio onde o resultado vai
+            aparecer, e o formulário por baixo fica bloqueado mas VISÍVEL:
+            nada do que o atleta escreveu ou fotografou se apaga. */}
+        {isAnalyzing && <AnalysisSkeleton kind="meal" manual={isEditing || photos.length === 0} />}
+
     </>
   );
 
@@ -1058,6 +1057,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      failure={failure}
       error={{ message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
@@ -1076,7 +1076,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         {planBanner}
         {!shotStage && (<>
         {/* QUE REFEIÇÃO: data, hora e tipo. Os passos numerados são os dos quatro registos. */}
-        <RegistrationSection step={stepOf(2)} title="Que refeição" done={isFormDirty && !!date && !!mealType}>
+        <RegistrationSection step={stepOf(2)} title="Que refeição" done={isFormDirty && !dateProblem && !!mealType}>
         {/* Data · Hora — como na corrida e no ginásio. A hora ordena o dia
             no Calendário e diz à Carol a que horas se comeu. */}
         <div className="grid grid-cols-2 gap-2">
@@ -1087,6 +1087,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               type="date"
               value={date}
               max={format(new Date(), 'yyyy-MM-dd')}
+              problem={dateProblem}
               onChange={e => { setDate(e.target.value); setPlanChoice(null); setIsFormDirty(true); }}
             />
           </div>

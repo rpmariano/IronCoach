@@ -35,14 +35,15 @@ import { scrollToTop } from '../../utils/scrollToTop';
 import { useCupForHome } from '../../utils/useCup';
 import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import { CarolTalkButton } from '../shared/CarolActions';
-import { FieldErrorContext, FieldInput, FieldSelect, useBadFieldGuard } from '../shared/registration/Field';
+import { FieldErrorContext, RevealContext, FieldInput, FieldSelect, useBadFieldGuard } from '../shared/registration/Field';
 import SaveErrorLine from '../shared/SaveErrorLine';
 import { useDesignV2 } from '../../utils/designV2';
 import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
-import { profileValueProblems } from '../../utils/plausibleValues';
+import { goalDateProblem, profileValueProblems, valueProblem } from '../../utils/plausibleValues';
+import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost } from '../../utils/usefulFocus';
 
 const TAB_KEYS = ['perfil', 'metas', 'vitrina', 'equipamento', 'coach'];
@@ -199,6 +200,9 @@ export default function Perfil() {
   const [draft, setDraft] = useState({});
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // A gravação que falhou: a causa na barra, até se mexer em alguma coisa.
+  const [saveError, setSaveError] = useState(null);
+  useEffect(() => { setSaveError(null); }, [draft]);
   const [subscribingPush, setSubscribingPush] = useState(false);
   const { showToast } = useToast();
 
@@ -211,7 +215,7 @@ export default function Perfil() {
      altera — water_last_activity_at (cron dos lembretes e registo de água) e
      water_reminder_muted_date — com valores que o rascunho tinha em cache. */
   const dirtyKeys = useRef(new Set());
-  const { rootRef, badField, blockBadField, onInputCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField, tries, onInputCapture } = useBadFieldGuard();
 
   // Separadores também se deslizam, como um carrossel (mesmo mecanismo do
   // Dashboard — ver esse ficheiro). Trocar de sub-tab a deslizar passa pela
@@ -455,9 +459,11 @@ export default function Perfil() {
     if (!isDirty) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
     setIsSaving(true);
+    setSaveError(null);
     try {
       const updates = {};
       for (const key of dirtyKeys.current) updates[key] = draft[key];
+      if (typeof updates.display_name === 'string') updates.display_name = updates.display_name.trim();
 
       /* Ativar agora começa a contagem a partir deste momento, não do último
          registo antigo, e limpa um "silenciar resto do dia" que não deve
@@ -485,7 +491,8 @@ export default function Perfil() {
       return true;
     } catch (err) {
       console.error('Error saving profile:', err);
-      showToast('Erro ao guardar o perfil.', 'error');
+      setSaveError(tableSaveFailureText(err, 'as alterações não ficaram guardadas'));
+      setLeavePrompt(null); // o aviso de saída tapava a barra
       refocusIfLost('perfil-guardar');
       return false;
     } finally {
@@ -637,16 +644,13 @@ export default function Perfil() {
   const saveHint = v2 && !isDirty && !isSaving ? 'Sem alterações para guardar' : null;
   /* A regra dos registos (11.ª crítica, P2): o valor que não serve diz-se ao sair do campo e trava o
      guardar, com a frase também na barra. Um valor antigo em que ninguém mexeu não trava. */
-  const bodyProblems = profileValueProblems({
-    height_cm: draft.height_cm === profile?.height_cm ? null : draft.height_cm,
-    weight_kg: draft.weight_kg === profile?.weight_kg ? null : draft.weight_kg,
-  });
+  const bodyProblems = profileValueProblems(draft, profile);
+  const goalProblem = (key) => valueProblem(key, draft[key], profile?.[key]);
+  // Só espaços não é um nome.
+  const nameProblem = draft.display_name && !draft.display_name.trim() ? 'Escreve o teu nome.' : null;
   if (!bodyProblems.height_cm && draft.height_cm != null && draft.height_cm !== profile?.height_cm && !Number.isInteger(draft.height_cm)) {
     bodyProblems.height_cm = 'Escreve a altura em centímetros, sem casas decimais (por exemplo, 175).';
   }
-  // Antes, uma FC fora destes limites saía do pedido em silêncio e dizia-se «Guardado».
-  const hr = draft.resting_hr_bpm;
-  const restingHrProblem = hr != null && hr !== profile?.resting_hr_bpm && (hr < 25 || hr > 120) ? 'Escreve um valor entre 25 e 120 bpm.' : null;
   const saveButtonEl = (
     <Button
       id="perfil-guardar"
@@ -665,26 +669,25 @@ export default function Perfil() {
       // moduleColor) — dourado (#fbbf24) é claro demais para branco em cima.
       className="w-full text-xs"
     >
-      Guardar alterações
+      {saveError ? 'Tentar de novo' : 'Guardar alterações'}
     </Button>
   );
-  const saveButton = badField ? (
+  const barError = badField?.message || saveError;
+  // Sempre a mesma estrutura: se o botão mudasse de pai, montava-se outra vez e perdia o foco.
+  const saveButton = (
     <div className="w-full flex flex-col gap-2.5">
-      <SaveErrorLine className="" message={badField.message} />
+      <SaveErrorLine className="" message={barError} />
       {saveButtonEl}
+      {!barError && saveHint && <span id="perfil-save-hint" data-testid="perfil-save-hint" className="sr-only">{saveHint}</span>}
     </div>
-  ) : saveHint ? (
-    <>
-      {saveButtonEl}
-      <span id="perfil-save-hint" data-testid="perfil-save-hint" className="sr-only">{saveHint}</span>
-    </>
-  ) : saveButtonEl;
+  );
 
   return (
     // --focus-ring: anel de teclado na cor do contexto (handoff, "Fidelity").
     // O Perfil é dourado como a prova — a mesma cor do indicador dos
     // separadores e do "Guardar alterações".
     <FieldErrorContext.Provider value={badField}>
+    <RevealContext.Provider value={tries}>
     <div ref={rootRef} onInputCapture={onInputCapture} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
@@ -737,6 +740,7 @@ export default function Perfil() {
                   id="perfil-nome"
                   type="text"
                   value={draft.display_name || ''}
+                  problem={nameProblem}
                   onChange={e => updateDraft('display_name', e.target.value)}
                 />
               </div>
@@ -764,6 +768,7 @@ export default function Perfil() {
                   type="date"
                   max={todayISO()}
                   value={draft.birth_date || ''}
+                  problem={bodyProblems.birth_date}
                   onChange={e => updateDraft('birth_date', e.target.value || null)}
                 />
                 <p className={HINT}>
@@ -775,11 +780,11 @@ export default function Perfil() {
               <div className="grid grid-cols-2 gap-3">
                 <div className={FIELD}>
                   <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
-                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm || ''} onChange={e => updateDraft('height_cm', parseFloat(e.target.value) || null)} problem={bodyProblems.height_cm || null} />
+                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
                 </div>
                 <div className={FIELD}>
                   <label htmlFor="perfil-peso" className={LBL}>Peso atual (kg)</label>
-                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg || ''} onChange={e => updateDraft('weight_kg', parseFloat(e.target.value) || null)} problem={bodyProblems.weight_kg || null} />
+                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg ?? ''} onChange={e => updateDraft('weight_kg', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.weight_kg || null} />
                 </div>
               </div>
               <p className="text-[11px] text-[var(--text-3)] -mt-1">
@@ -828,7 +833,7 @@ export default function Perfil() {
                   inputMode="numeric"
                   placeholder="Ex.: 52"
                   value={draft.resting_hr_bpm ?? ''}
-                  problem={restingHrProblem}
+                  problem={bodyProblems.resting_hr_bpm}
                   onChange={e => updateDraft('resting_hr_bpm', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                 />
                 <p className={HINT}>
@@ -1019,6 +1024,7 @@ export default function Perfil() {
                       {isCoach && <CoachBadge v2={v2} />}
                     </label>
                     <FieldInput id={`perfil-goal-${m.key}`} type="number" step="0.1" value={draft['goal_' + m.key] ?? ''}
+                      problem={goalProblem('goal_' + m.key)}
                       onChange={e => {
                         const v = e.target.value === '' ? null : parseFloat(e.target.value);
                         updateCoachableGoal('goal_' + m.key, flagKey, v);
@@ -1037,6 +1043,7 @@ export default function Perfil() {
                 Até quando (data-alvo)
               </label>
               <FieldInput id="perfil-goals-target-date" type="date" min={todayISO()} value={draft.goals_target_date ?? ''}
+                problem={goalDateProblem(draft.goals_target_date, { saved: profile?.goals_target_date })}
                 onChange={e => updateDraft('goals_target_date', e.target.value || null)}
                 style={plainFieldStyle} />
               {(() => {
@@ -1069,8 +1076,9 @@ export default function Perfil() {
                   Calorias (kcal/dia)
                   {draft.calorie_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-calorias" type="number" value={draft.calorie_goal || ''}
-                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', parseInt(e.target.value) || null)}
+                <FieldInput id="perfil-calorias" type="number" value={draft.calorie_goal ?? ''}
+                  problem={goalProblem('calorie_goal')}
+                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                   style={draft.calorie_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               <div className={FIELD}>
@@ -1078,8 +1086,9 @@ export default function Perfil() {
                   Proteína (g/dia)
                   {draft.protein_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-proteina" type="number" value={draft.protein_goal || ''}
-                  onChange={e => updateCoachableGoal('protein_goal', 'protein_goal_set_by_coach', parseInt(e.target.value) || null)}
+                <FieldInput id="perfil-proteina" type="number" value={draft.protein_goal ?? ''}
+                  problem={goalProblem('protein_goal')}
+                  onChange={e => updateCoachableGoal('protein_goal', 'protein_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                   style={draft.protein_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               <div className={FIELD}>
@@ -1087,8 +1096,9 @@ export default function Perfil() {
                   Hidratos (g/dia)
                   {draft.carbs_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-hidratos" type="number" value={draft.carbs_goal || ''}
-                  onChange={e => updateCoachableGoal('carbs_goal', 'carbs_goal_set_by_coach', parseInt(e.target.value) || null)}
+                <FieldInput id="perfil-hidratos" type="number" value={draft.carbs_goal ?? ''}
+                  problem={goalProblem('carbs_goal')}
+                  onChange={e => updateCoachableGoal('carbs_goal', 'carbs_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                   style={draft.carbs_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               <div className={FIELD}>
@@ -1096,8 +1106,9 @@ export default function Perfil() {
                   Gordura (g/dia)
                   {draft.fat_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-gordura" type="number" value={draft.fat_goal || ''}
-                  onChange={e => updateCoachableGoal('fat_goal', 'fat_goal_set_by_coach', parseInt(e.target.value) || null)}
+                <FieldInput id="perfil-gordura" type="number" value={draft.fat_goal ?? ''}
+                  problem={goalProblem('fat_goal')}
+                  onChange={e => updateCoachableGoal('fat_goal', 'fat_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                   style={draft.fat_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               {waterOn && (
@@ -1106,8 +1117,9 @@ export default function Perfil() {
                   Meta água (ml/dia)
                   {draft.water_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-agua" type="number" step="50" value={draft.water_goal_ml || ''}
-                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', parseInt(e.target.value) || null)}
+                <FieldInput id="perfil-agua" type="number" step="50" value={draft.water_goal_ml ?? ''}
+                  problem={goalProblem('water_goal_ml')}
+                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
                   style={draft.water_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               )}
@@ -1582,6 +1594,7 @@ export default function Perfil() {
 
       {tabelasOpen && <TabelasConsentScreen onClose={() => setTabelasOpen(false)} />}
     </div>
+    </RevealContext.Provider>
     </FieldErrorContext.Provider>
   );
 }

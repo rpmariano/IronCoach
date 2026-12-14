@@ -23,7 +23,7 @@ import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/re
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
-import { bodyMetricProblem } from '../../utils/plausibleValues';
+import { bodyMetricProblem, recordDateProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -318,14 +318,17 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
   // Uma medida impossível (um zero a mais) não se grava: diz-se qual é e leva-se o foco até ela.
   const [badMetric, setBadMetric] = useState(null); // { key, message }
+  const [metricsTried, setMetricsTried] = useState(false);
   const blockImpossibleMetric = () => {
     const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
     const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
     setBadMetric(problem);
     if (!problem) return false;
+    // Todas as que não servem, cada uma no seu campo (11.ª crítica): era uma por tentativa.
+    setMetricsTried(true);
     setErrorMsg(problem.message);
-    // As «Outras medidas» podem estar fechadas: abrem-se, para o foco ter onde chegar.
-    if (OTHER_METRICS.some((m) => m.key === problem.key)) setOthersOpen(true);
+    // As «Outras medidas» podem estar fechadas: abrem-se, para os erros delas se verem.
+    if (OTHER_METRICS.some(metricProblem)) setOthersOpen(true);
     focusMissingField(`br-${problem.key}`);
     return true;
   };
@@ -584,11 +587,9 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     />
   );
 
-  const status = (
-    <>
-      {showAnalysis && <AnalysisSkeleton kind="body" manual={!isAnalyzing} />}
-      {analysis.hasFailed && (
-        <AnalysisFailure
+  // A falha da análise, na barra: a causa e o que fazer; o botão passa a «Tentar de novo».
+  const failure = analysis.hasFailed ? (
+    <AnalysisFailure
           detail={analysis.error}
             quota={analysis.quota}
           onManual={() => analysis.reset()}
@@ -596,7 +597,11 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
         >
           Os prints ficaram guardados. Podes tentar outra vez, ou escrever os valores que faltam: eu faço as contas na mesma.
         </AnalysisFailure>
-      )}
+  ) : null;
+
+  const status = (
+    <>
+      {showAnalysis && <AnalysisSkeleton kind="body" manual={!isAnalyzing} />}
     </>
   );
 
@@ -612,6 +617,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
   // Uma medida de cada vez, com o peso ao lado: a massa muscular não pode passar dele.
   const savedAssessment = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
+  const dateProblem = recordDateProblem(date, { saved: savedAssessment?.date });
   const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
     <div key={m.key} className="min-w-0">
@@ -622,6 +628,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
         id={`br-${m.key}`}
         step={m.dec > 0 ? '0.1' : '1'}
         problem={metricProblem(m)}
+        showProblem={metricsTried}
         className="v2-bodyreg-field v2-num"
         value={metrics[m.key] ?? ''}
         onChange={e => {
@@ -648,6 +655,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      failure={failure}
       error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving, onClear: failedSave ? () => setErrorMsg('') : undefined }}
     >
       <div className="v2-bodyreg">
@@ -697,7 +705,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       <RegistrationSection step={stepOf(2)} title="Peso" done={!isBlank(metrics[BODY_METRICS[0].key]) && !metricProblem(BODY_METRICS[0])}>{metricField(BODY_METRICS[0])}</RegistrationSection>
 
       {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
-      <RegistrationSection step={stepOf(3)} title="Quando" done={isFormDirty && !!date && !!normalizeStartTime(assessmentTime)}>
+      <RegistrationSection step={stepOf(3)} title="Quando" done={isFormDirty && !dateProblem && !!normalizeStartTime(assessmentTime)}>
         <div className="grid grid-cols-2 gap-2">
           <div className="min-w-0">
             <label htmlFor="br-data-da-avaliacao" className="v2-bodyreg-lbl">Data da avaliação</label>
@@ -707,6 +715,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
               className="v2-bodyreg-field v2-num"
               value={date}
               max={todayISO()}
+              problem={dateProblem}
               onChange={e => changeDate(e.target.value)}
             />
           </div>

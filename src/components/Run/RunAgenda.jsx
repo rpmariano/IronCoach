@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { raceDateProblem, raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -15,6 +15,7 @@ import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
+import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -141,6 +142,7 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const distance = parseFormNumber(draft.distance_km);
   if (!isCupRound) {
     if (!draft.date) errors.date = 'Indica a data da prova.';
+    else if (raceDateProblem(draft.date, { saved: saved?.date })) errors.date = raceDateProblem(draft.date, { saved: saved?.date });
     if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
     if (String(draft.distance_km ?? '').trim() && Number.isNaN(distance)) errors.distance = BAD_NUMBER_TEXT;
     else if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
@@ -239,6 +241,8 @@ export default function RunAgenda({ onClose }) {
   // Os campos que falharam ao guardar: o erro fica à vista até o campo ficar bem.
   const [failedFields, setFailedFields] = useState([]);
   const [saveTried, setSaveTried] = useState(false);
+  // A gravação que falhou: a causa na barra, até se mexer na prova.
+  const [saveError, setSaveError] = useState(null);
   // Categoria (tipo+distância+D+) associada ao nível ATUALMENTE em
   // draft.experience_level — atualiza-se sempre que o próprio atleta o
   // escolhe/confirma. Compara-se contra a categoria corrente para saber se
@@ -658,6 +662,7 @@ export default function RunAgenda({ onClose }) {
     }
   };
 
+  useEffect(() => { setSaveError(null); }, [draft]);
   const updateDraft = (key, val) => {
     setIsDirty(true);
     setDraft(prev => ({ ...prev, [key]: val }));
@@ -926,6 +931,7 @@ export default function RunAgenda({ onClose }) {
     const elevationGainM = draft.race_type === 'trail' ? parseFormNumber(draft.elevation_gain_m) : null;
 
     setIsSubmitting(true);
+    setSaveError(null);
 
     // Payload explícito em vez de espalhar o draft: este tem campos só de UI
     // (target_pace) e, na edição, o registo inteiro vindo da BD (id, user_id,
@@ -1070,7 +1076,8 @@ export default function RunAgenda({ onClose }) {
       return true;
     } catch (err) {
       console.error('Error saving race event:', err);
-      showToast('Erro ao guardar prova.', 'error');
+      setSaveError(tableSaveFailureText(err, 'a prova não ficou guardada'));
+      setLeavePrompt(null); // o aviso de saída tapava a barra
       refocusIfLost('ra-guardar');
       return false;
     } finally {
@@ -1183,7 +1190,7 @@ export default function RunAgenda({ onClose }) {
       className="w-full text-xs"
       icon={isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
     >
-      Guardar prova
+      {saveError ? 'Tentar de novo' : 'Guardar prova'}
     </Button>
   );
 
@@ -1237,7 +1244,7 @@ export default function RunAgenda({ onClose }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
-                <h1 className="m-0 text-sm font-semibold text-[var(--text-1)]">Marcar prova</h1>
+                <h1 className={v2 ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)]'}>Marcar prova</h1>
               </div>
               <button
                 onClick={attemptCloseForm}
@@ -1686,11 +1693,11 @@ export default function RunAgenda({ onClose }) {
             2026-09-12). Novo registo: escrever o nome já suja o rascunho. */}
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
-            {firstFailed && <SaveErrorLine className="mb-1.5" message={allErrors[firstFailed]} />}
+            <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} />
             {raceSaveButton}
             {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>
-        ) : raceSaveButton}
+        ) : <div className="w-full"><SaveErrorLine className="mb-1.5" message={saveError} />{raceSaveButton}</div>}
       </ActionBar>
       )}
     </div>

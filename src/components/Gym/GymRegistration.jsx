@@ -22,7 +22,7 @@ import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appe
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
-import { gymValueProblem, gymIsEmpty } from '../../utils/plausibleValues';
+import { gymValueProblem, gymIsEmpty, heartRateOrderProblem, recordDateProblem } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -670,10 +670,14 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // O mesmo cálculo do «Guardar»: também as mais de 24 h se dizem no campo (10.ª crítica).
   const durationError = durationLeft ? (gymValueProblem({ durationStr }, savedValues())?.message || null) : null;
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
+  const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
   const setProblem = (ex, setKey, field) => gymValueProblem({
     exercises: [{ ...ex, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
   }, savedValues())?.message || null;
+  // A editar, um par antigo em que ninguém mexeu não trava.
+  const savedHr = savedValues();
+  const hrOrderProblem = savedHr && Number(savedHr.avgHr) === Number(avgHr) && Number(savedHr.maxHr) === Number(maxHr) ? null : heartRateOrderProblem(avgHr, maxHr);
   const blockImpossibleValue = () => {
     setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
@@ -911,16 +915,9 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     />
   );
 
-  const status = (
-    <>
-        {/* Ponto 7 — espera: esqueleto onde o resultado vai aparecer, com o
-            formulário bloqueado mas visível. */}
-        {showAnalysis && <AnalysisSkeleton kind="gym" manual={!isAnalyzing} />}
-
-        {/* Ponto 7 — erro: aviso coral na voz da Carol, com "Tentar de novo"
-            (mesma chamada, mesmos dados) e a alternativa manual. */}
-        {analysis.hasFailed && (
-          <AnalysisFailure
+  // A falha da análise, na barra: a causa e o que fazer; o botão passa a «Tentar de novo».
+  const failure = analysis.hasFailed ? (
+    <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
             onManual={!isEditing && photos.length
@@ -929,7 +926,14 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           >
             As fotos ficaram guardadas. Podes tentar outra vez ou registar só o que escreveste: eu faço as contas na mesma.
           </AnalysisFailure>
-        )}
+  ) : null;
+
+  const status = (
+    <>
+        {/* Ponto 7 — espera: esqueleto onde o resultado vai aparecer, com o
+            formulário bloqueado mas visível. */}
+        {showAnalysis && <AnalysisSkeleton kind="gym" manual={!isAnalyzing} />}
+
     </>
   );
 
@@ -1042,6 +1046,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       isSaving={isSaving}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      failure={failure}
       error={{ message: errorMsg, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
       leaveMissing={!isEditing && nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
@@ -1092,6 +1097,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
               aria-label="Data do treino"
               value={date}
               max={todayISO()}
+              problem={dateProblem}
               onChange={e => handleDateChange(e.target.value)}
             />
           </div>
@@ -1171,7 +1177,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 aria-describedby={durationError ? 'gr-duracao-erro' : 'gr-duracao-lida'}
               />
               {durationError
-                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role="alert" className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
+                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role={errorMsg === durationError ? undefined : 'alert'} className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
                 : <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{durationRead ? describeDuration(durationRead) : 'Por exemplo, 45 min ou 1h30.'}</p>}
             </div>
             <div className="min-w-0">
@@ -1208,7 +1214,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 step="1"
                 className="v2-num"
                 value={maxHr}
-                problem={metricProblem({ maxHr })}
+                problem={metricProblem({ maxHr }) || hrOrderProblem}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 168"
               />

@@ -153,7 +153,7 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     expect(guardar).toBeDisabled();
     expect(guardar).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByTestId('race-save-hint')).toBeNull();
-    expect(guardar.parentElement).toBe(screen.getByTestId('action-bar'));
+    expect(screen.getByTestId('action-bar')).toContainElement(guardar);
     fireEvent.change(screen.getByDisplayValue('Corrida do Tejo'), { target: { value: '' } });
     expect(screen.queryByTestId('race-save-hint')).toBeNull();
   });

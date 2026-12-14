@@ -71,7 +71,7 @@ describe('GymSessionCard no Design v2', () => {
     const card = screen.getByTestId('gym-card-v2');
     expect(card.querySelector('.v2-dot').style.background).toBe('var(--gym)');
     expect(screen.getByText('Treino A')).toBeInTheDocument();
-    expect(screen.getByText(/20\/11\/2026 · 18:45/)).toBeInTheDocument();
+    expect(screen.getByText(/20 nov 2026 · 18:45/)).toBeInTheDocument();
     expect(within(screen.getByTestId('gym-v2-num-ex')).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByTestId('gym-v2-num-ex')).getByText('exercícios')).toBeInTheDocument();
     // 10×60 + 8×60 + 12×40 = 1560 kg
