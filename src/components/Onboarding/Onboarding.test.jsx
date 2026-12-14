@@ -161,9 +161,15 @@ describe('Onboarding — os passos guiados', () => {
     clicar('Continuar');
     expect(passo()).toBe('objetivo');
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
-    expect(screen.getByTestId('arr-aviso-vazio')).toHaveTextContent('ficaram por preencher a idade, a altura e o peso');
+    expect(screen.getByTestId('arr-aviso-vazio')).toHaveTextContent('ficaram por preencher a data de nascimento, a altura e o peso');
     clicar('Voltar');
     fireEvent.change(document.getElementById('arr-height_cm'), { target: { value: '178' } });
+    fireEvent.change(document.getElementById('arr-weight_kg'), { target: { value: '72' } });
+    clicar('Continuar');
+    // Só o nascimento em falta também se diz (11.ª crítica): passava calado.
+    expect(screen.getByTestId('arr-aviso-vazio')).toHaveTextContent('No passo 1 ficou por preencher a data de nascimento.');
+    clicar('Voltar');
+    fireEvent.change(screen.getByLabelText(/Nascimento/), { target: { value: '1980-01-01' } });
     clicar('Continuar');
     expect(screen.queryByTestId('arr-aviso-vazio')).toBeNull();
   });
@@ -222,12 +228,12 @@ describe('Onboarding — os passos guiados', () => {
     expect(screen.getByLabelText(/Peso atual/).tagName).toBe('INPUT');
     expect(screen.getByLabelText(/Género/).tagName).toBe('SELECT');
     expect(screen.getByLabelText(/Onde treinas/).tagName).toBe('INPUT');
-    expect(screen.getByLabelText(/FC repouso/).tagName).toBe('INPUT');
+    expect(screen.getByLabelText(/FC em repouso/).tagName).toBe('INPUT');
   });
 });
 
 describe('Onboarding — o que fica gravado', () => {
-  it('uma altura ou um peso impossíveis não passam do passo 2, com o erro no campo (9.ª crítica)', () => {
+  it('uma altura ou um peso impossíveis não passam do passo 2, com o erro no campo (9.ª crítica)', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
     const altura = screen.getByLabelText(/Altura/);
@@ -237,7 +243,7 @@ describe('Onboarding — o que fica gravado', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     clicar('Continuar');
     expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'quem-es');
-    expect(altura).toHaveFocus();
+    await waitFor(() => expect(altura).toHaveFocus());
     expect(altura).toHaveAttribute('aria-invalid', 'true');
     expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
     expect(peso).toHaveAccessibleDescription('Escreve um valor entre 20 e 350 kg.');
@@ -248,7 +254,7 @@ describe('Onboarding — o que fica gravado', () => {
     expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'objetivo');
   });
 
-  it('objetivo, semana e prova impossíveis não passam do seu passo, com o erro e o foco no campo (10.ª crítica)', () => {
+  it('objetivo, semana e prova impossíveis não passam do seu passo, com o erro e o foco no campo (10.ª crítica)', async () => {
     renderOnboarding();
     const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     const muda = (rotulo, value) => { const el = screen.getByLabelText(rotulo); fireEvent.change(el, { target: { value } }); return el; };
@@ -264,7 +270,7 @@ describe('Onboarding — o que fica gravado', () => {
     const dias = muda(/Dias por semana/, '99');
     continuar();
     expect(passo()).toBe('como-corres');
-    expect(km).toHaveFocus();
+    await waitFor(() => expect(km).toHaveFocus());
     expect(dias).toHaveAccessibleDescription('Escreve um número entre 0 e 7.');
     muda(/Km por semana/, '40');
     muda(/Dias por semana/, '4');
@@ -276,7 +282,7 @@ describe('Onboarding — o que fica gravado', () => {
     const objetivo = muda(/Objetivo de tempo/, 'banana');
     continuar();
     expect(passo()).toBe('prova');
-    expect(data).toHaveFocus();
+    await waitFor(() => expect(data).toHaveFocus());
     expect(screen.getAllByRole('alert')).toHaveLength(3);
     expect(objetivo).toHaveAttribute('aria-invalid', 'true');
     muda(/Data/, '2099-03-08');
@@ -287,6 +293,19 @@ describe('Onboarding — o que fica gravado', () => {
     // E do último ecrã volta-se atrás.
     clicar('Voltar');
     expect(passo()).toBe('prova');
+  });
+
+  it('«Preparar uma prova» sem marcar nenhuma: o resumo diz que ficou por marcar (11.ª crítica)', () => {
+    renderOnboarding();
+    const continuar = () => fireEvent.click(screen.getByRole('button', { name: /^Continuar$/ }));
+    clicar('Vamos a isso');
+    continuar();
+    clicar(/Preparar uma prova/);
+    for (let i = 0; i < 8 && passo() !== 'prova'; i += 1) continuar();
+    expect(passo()).toBe('prova');
+    fireEvent.click(screen.queryByRole('button', { name: /Ainda não tenho|Saltar/ }) || screen.getByRole('button', { name: /^Continuar$/ }));
+    expect(passo()).toBe('fecho');
+    expect(screen.getByText('Por marcar. Podes fazê-lo em Provas.')).toBeInTheDocument();
   });
 
   describe('o objetivo de tempo da prova (revisão da 10.ª crítica)', () => {
@@ -351,7 +370,7 @@ describe('Onboarding — o que fica gravado', () => {
     fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '72.4' } });
     fireEvent.change(screen.getByLabelText(/Género/), { target: { value: 'M' } });
     fireEvent.change(screen.getByLabelText(/Onde treinas/), { target: { value: 'Lisboa' } });
-    fireEvent.change(screen.getByLabelText(/FC repouso/), { target: { value: '54' } });
+    fireEvent.change(screen.getByLabelText(/FC em repouso/), { target: { value: '54' } });
 
     clicar('Continuar');                                  // → objetivo
     clicar(/Preparar uma prova/);

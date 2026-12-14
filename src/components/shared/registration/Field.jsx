@@ -1,4 +1,4 @@
-import React, { createContext, forwardRef, useCallback, useContext, useId, useLayoutEffect, useRef } from 'react';
+import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import '../../../styles/v2-registo-partilhado.css';
 
@@ -33,7 +33,8 @@ export function keepVisible(el, { delay = 300 } = {}) {
 }
 
 /* Um só padrão de erro nos registos (9.ª crítica): quem valida diz o id do campo, e o campo marca-se
-   sozinho (aria-invalid, o contorno vermelho) e aponta para a frase. { field, errorId } | null. */
+   sozinho (aria-invalid, o contorno vermelho) e aponta para a frase. { field, errorId, message } | null:
+   com `message`, o campo também a mostra por baixo (11.ª crítica: no campo e na barra). */
 export const FieldErrorContext = createContext(null);
 function useFieldError(props) {
   const err = useContext(FieldErrorContext);
@@ -49,8 +50,93 @@ const withKeepVisible = (onFocus) => (e) => {
   onFocus?.(e);
 };
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, ...props }, ref) {
-  return <input ref={ref} onFocus={withKeepVisible(onFocus)} className={`${FIELD_CLS} ${className}`.trim()} {...props} {...useFieldError(props)} />;
+/* «10-5» num <input type="number"> fica à vista, mas o browser entrega '' (badInput): parecia escrito e
+   não contava. Diz-se ao sair do campo e ao guardar (11.ª crítica, P2). */
+export const BAD_NUMBER_TEXT = 'Escreve só o número, por exemplo 10,5.';
+export const isUnreadableNumber = (el) => el?.type === 'number' && !!el.validity?.badInput;
+export const fieldErrorIdOf = (id) => `${id}-erro`;
+
+/* `quiet`: a mesma frase já foi anunciada pela barra. */
+export function FieldErrorText({ id, className = 'mt-1.5', quiet = false, children }) {
+  if (!children) return null;
+  return <p id={id} role={quiet ? undefined : 'alert'} data-testid="field-error" className={`${className} text-[13px] leading-snug`} style={{ color: 'var(--danger)' }}>{children}</p>;
+}
+
+/* A regra única de validação (11.ª crítica, P2): `problem` é a frase do valor que não serve, ou null.
+   Mostra-se ao sair do campo, some-se enquanto se corrige, e ao guardar vai também para a barra
+   (FieldErrorContext). `onProblem`: quem não tem lugar para a frase logo por baixo da caixa (uma
+   unidade por cima dela, uma linha de botões) recebe-a e mostra-a onde couber (WithFieldError).
+   `data-problem` deixa quem guarda encontrar o primeiro campo errado (badFieldIn). Um campo com erro próprio (passa aria-invalid) fica como está. */
+/** O campo cuja frase não cabe logo por baixo da caixa: `children(onProblem)` desenha-o, a frase vai a seguir. */
+export function WithFieldError({ id, children }) {
+  const [message, setMessage] = useState(null);
+  return <>{children(setMessage)}<FieldErrorText id={fieldErrorIdOf(id)}>{message}</FieldErrorText></>;
+}
+
+/** O primeiro campo errado dentro de `root`: { el, field, message }, ou null. */
+export const isBadField = (el) => isUnreadableNumber(el) || !!el?.dataset?.problem;
+export function badFieldIn(root) {
+  const el = [...(root?.querySelectorAll?.('input') || [])].find((i) => !i.readOnly && isBadField(i));
+  if (!el) return null;
+  if (!isUnreadableNumber(el)) return { el, field: el.id || null, message: el.dataset.problem };
+  const nome = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
+  return { el, field: el.id || null, message: nome ? `${nome}: ${BAD_NUMBER_TEXT.charAt(0).toLowerCase()}${BAD_NUMBER_TEXT.slice(1)}` : BAD_NUMBER_TEXT };
+}
+
+/** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
+export function focusMissingField(target) {
+  setTimeout(() => {
+    const el = typeof target === 'string' ? document.getElementById(target) : target;
+    // Ao centro: um campo só «à vista» podia ficar por baixo da barra fixa (11.ª crítica, P1).
+    el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
+    el?.focus?.({ preventScroll: true });
+  }, 0);
+}
+
+/** O travão do guardar: `blockBadField()` procura o primeiro campo errado dentro de `rootRef`, leva-lhe o
+ *  foco e deixa a frase em `badField` (para a barra); corrigido ou tirado o campo, a frase sai. */
+export function useBadFieldGuard() {
+  const rootRef = useRef(null);
+  const [badField, setBadField] = useState(null);
+  const recheck = () => { if (badField && (!badField.el.isConnected || !isBadField(badField.el))) setBadField(null); };
+  useEffect(recheck);
+  const blockBadField = () => {
+    const found = badFieldIn(rootRef.current);
+    setBadField(found);
+    if (found) focusMissingField(found.el);
+    return !!found;
+  };
+  return { rootRef, badField, blockBadField, onInputCapture: recheck };
+}
+
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, ...props }, ref) {
+  const uid = useId();
+  const ctx = useContext(FieldErrorContext);
+  const fromShell = useFieldError(props);
+  const [bad, setBad] = useState(false);
+  const [left, setLeft] = useState(false);
+  const own = 'aria-invalid' in props;
+  const said = !own && !!ctx?.message && !!props.id && ctx.field === props.id ? ctx.message : null;
+  const message = bad ? BAD_NUMBER_TEXT : (left && problem) || said || null;
+  const errorId = fieldErrorIdOf(props.id || uid);
+  const report = useRef(onProblem);
+  report.current = onProblem;
+  useEffect(() => { report.current?.(message); }, [message]);
+  const input = (
+    <input
+      ref={ref}
+      onFocus={withKeepVisible(onFocus)}
+      onBlur={(e) => { setBad(isUnreadableNumber(e.currentTarget)); setLeft(true); onBlur?.(e); }}
+      // onInput e não onChange: de «10-5» para vazio o valor é '' dos dois lados, e o React não avisa.
+      onInput={(e) => { setBad(false); setLeft(false); onInput?.(e); }}
+      data-problem={problem || undefined}
+      className={`${FIELD_CLS} ${className}`.trim()}
+      {...props}
+      {...fromShell}
+      {...(message ? { 'aria-invalid': true, 'aria-describedby': [errorId, props['aria-describedby']].filter(Boolean).join(' ') } : {})}
+    />
+  );
+  return message && !onProblem ? <>{input}<FieldErrorText id={errorId} quiet={message === said}>{message}</FieldErrorText></> : input;
 });
 
 /* Bug #96 (2026-11-01, print do Rui): o objetivo vindo do plano ficava numa caixa de 2 linhas com

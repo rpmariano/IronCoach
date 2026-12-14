@@ -15,6 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
+import { badFieldIn, focusMissingField } from '../shared/registration/Field';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
@@ -184,6 +185,8 @@ function Barra(props) {
 
 /* ════════════════════════════════════════════════════════════════════════ */
 
+const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0]);
+
 export default function Onboarding({ reentry = false, onDone }) {
   const profile = useAppStore((s) => s.profile);
   const coachNotes = useAppStore((s) => s.coachNotes);
@@ -297,6 +300,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     }
     if (temProva) {
       linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${parseNum(draft.race_distance_km)} km` });
+    }
+    // Escolheu «Preparar uma prova» e avançou sem ela: diz-se aqui (11.ª crítica).
+    if (!temProva && draft.goal === 'prova') {
+      linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
     }
     const presenca = [];
     if (draft.carol_push_enabled !== false) presenca.push('Alertas da Carol');
@@ -515,10 +522,13 @@ export default function Onboarding({ reentry = false, onDone }) {
   })();
   const erros = passoComErros === step ? problemas : undefined;
   const continuar = () => {
+    const ilegivel = badFieldIn(scrollRef.current); // um número que o browser não leu
     const primeiro = Object.keys(problemas)[0];
+    if (ilegivel) { focusMissingField(ilegivel.el); return; }
     if (!primeiro) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
-    document.getElementById(`arr-${primeiro}`)?.focus();
+    // Ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
+    focusMissingField(`arr-${primeiro}`);
   };
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
      topo da página, e o leitor de ecrã não dizia que o passo mudou. */
@@ -532,7 +542,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     h1.focus({ preventScroll: true });
   }, [step]);
   // «Quem és» sem nada do que entra nas contas: diz-se no passo seguinte o que fica por calcular, sem travar ninguém.
-  const semDadosDeContas = !['birth_date', 'height_cm', 'weight_kg'].some((k) => String(draft[k] ?? '').trim());
+  // Também com um só em falta (11.ª crítica): o nascimento vazio passava sem uma palavra.
+  const emFalta = [['birth_date', 'a data de nascimento'], ['height_cm', 'a altura'], ['weight_kg', 'o peso']]
+    .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
+  const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
     if (step === 0) { onDone?.(); return; }
     setSentido(-1);
@@ -555,7 +568,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         <>
           {semDadosDeContas && (
             <p role="status" data-testid="arr-aviso-vazio" className="v2-arr-why" style={{ margin: '0 0 16px' }}>
-              No passo 1 ficaram por preencher a idade, a altura e o peso. Sem eles, as calorias e as zonas de treino não se calculam. Volta atrás, ou preenche-os depois no Perfil.
+              No passo 1 {emFalta.length > 1 ? 'ficaram' : 'ficou'} por preencher {juntar(emFalta)}. Sem {emFalta.length > 1 ? 'esses dados' : 'esse dado'}, as calorias e as zonas de treino não se calculam bem. Volta atrás, ou preenche depois no Perfil.
             </p>
           )}
           <StepObjetivo draft={draft} set={set} errors={erros} />
