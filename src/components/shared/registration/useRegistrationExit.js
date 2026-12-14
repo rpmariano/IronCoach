@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../../store';
 import { clearPersistedFormDraft } from '../../../utils/formDraftPersistence';
+import { rescueFocusSoon } from '../../../utils/usefulFocus';
 
 /* Sair de um registo — a parte do RegistrationShell que tem estado
    (registo unificado, specs/plano-registo-plano-coach.md §1, decisão 12).
@@ -69,6 +70,8 @@ export default function useRegistrationExit({ isDirty, onClose, draftKey }) {
       setNavGuard(null);
       useAppStore.getState().setActiveTab(target);
     }
+    // O registo sai com o botão que tinha o foco: vai para o título do ecrã que fica (12.ª crítica, P2).
+    rescueFocusSoon();
   };
 
   return {

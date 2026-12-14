@@ -463,11 +463,12 @@ describe('O registo à mão · a validação no sítio', () => {
     expect(screen.queryByTestId('rr-v2-field-error')).toBeNull();
   });
 
-  it('o ✓ do passo 1 só aparece depois de uma ação do atleta (a data de hoje já vem preenchida)', () => {
+  it('os prints são o passo 1; o ✓ do passo 2 só aparece depois de uma ação do atleta (a data de hoje já vem preenchida)', () => {
     aMao();
-    expect(screen.queryByRole('img', { name: 'Passo 1, preenchido' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Prints da corrida' }).previousSibling).toHaveTextContent('1');
+    expect(screen.queryByRole('img', { name: 'Passo 2, preenchido' })).toBeNull();
     fireEvent.change(document.getElementById('rr-tipo-de-treino'), { target: { value: 'longo' } });
-    expect(screen.getByRole('img', { name: 'Passo 1, preenchido' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Passo 2, preenchido' })).toBeInTheDocument();
   });
 });
 

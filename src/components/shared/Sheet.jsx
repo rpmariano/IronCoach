@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
+import { rescueFocusSoon } from '../../utils/usefulFocus';
 import '../../styles/v2-partilhadas.css';
 
 /* Persiana e popup do redesenho 2026-09 (design-system/components/feedback/
@@ -147,6 +148,8 @@ function useDialogFocus(panelRef, requestClose) {
       const at = document.activeElement;
       if (at && at !== document.body && !panel.contains(at)) return;
       origins.find((el) => el && el !== document.body && document.contains(el))?.focus?.({ preventScroll: true });
+      // Quem a abriu já não existe, ou não aceita o foco: o título do ecrã, nunca o body (12.ª crítica, P2).
+      if (!document.activeElement || document.activeElement === document.body || panel.contains(document.activeElement)) rescueFocusSoon();
     };
   }, [panelRef, requestClose, opener]);
 }

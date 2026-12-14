@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
-import SaveRecordButton from './SaveRecordButton';
+import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
@@ -137,11 +137,12 @@ export default function RegistrationShell({
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
+      <BarErrorContext.Provider value={!!(error?.message || failure)}>
       <ActionBar className={actionBarClassName || undefined}>
         <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
-            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} />
+            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} count={error.count} quiet={!!errorField} />
             {/* Um só botão para repetir (11.ª crítica, P2): depois de uma falha, «Tentar de novo» toma o
                 lugar do «Guardar», que faria o mesmo; ao mexer no formulário, o «Guardar» volta. */}
             {error.onRetry ? <SaveRecordButton label="Tentar de novo" onClick={error.onRetry} busy={!!error.retrying} note={false} /> : primaryAction}
@@ -149,6 +150,7 @@ export default function RegistrationShell({
         ) : failure ? <div className="w-full flex flex-col gap-2.5">{failure}{primaryAction}</div> : primaryAction}
         </div>
       </ActionBar>
+      </BarErrorContext.Provider>
 
       {overlays}
     </div>

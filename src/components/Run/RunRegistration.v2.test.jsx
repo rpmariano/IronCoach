@@ -76,7 +76,7 @@ describe('RunRegistration · Design v2', () => {
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     const screenV2 = screen.getByTestId('run-registration-v2');
     const first = screenV2.firstElementChild;
-    expect(first).toHaveAttribute('data-testid', 'v2-reg-lead');
+    expect(within(first).getByTestId('v2-reg-lead')).toBeInTheDocument();
     expect(within(first).getByText('Carregar o print do relógio')).toBeInTheDocument();
     // O input de ficheiros é o primeiro do ecrã; o tipo e a data vêm depois.
     const fileInput = document.querySelector('input[type="file"]');

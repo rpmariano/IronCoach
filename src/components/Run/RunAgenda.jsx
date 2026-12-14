@@ -16,7 +16,7 @@ import GlassCard from '../shared/GlassCard';
 import { CalendarPlus, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { tableSaveFailureText } from '../../utils/saveFailure';
-import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
+import { refocusIfLost, rescueFocusSoon, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -142,7 +142,9 @@ const PAGE_TABS = [
 /* O que falta ou está mal, por campo e tudo de uma vez (9.ª crítica, P2): era um modal «Dados
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
-const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total' };
+const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total', pace: 'ra-objetivo-pace', website: 'ra-site-da-prova-opcional' };
+// «meiadelisboa.pt», com ou sem https:// à frente. «notaurl» não é um site (12.ª crítica, P2).
+const WEBSITE_RE = /^(https?:\/\/)?([\p{L}\p{N}-]+\.)+\p{L}{2,}(:\d+)?([/?#]\S*)?$/iu;
 function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const errors = {};
   const distance = parseFormNumber(draft.distance_km);
@@ -168,7 +170,10 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const paceSecs = parsePaceToSeconds(pace);
   if (!(isCupRound && !time && !pace)) {
     if (time && !TARGET_TIME_FORMAT_RE.test(time)) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
-    else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
+    else if (time && !timeSecs) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    // Cada um diz o seu, no seu campo (12.ª crítica, P2).
+    if (pace && !paceSecs) errors.pace = 'Escreve o ritmo em minutos e segundos, por exemplo 5:20.';
+    if (errors.goal || errors.pace) { /* já ditos */ } else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
     // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
     else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
     // 100 km em 47:00 (10.ª crítica): o mesmo travão de ritmo impossível da corrida.
@@ -177,6 +182,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
       if (impossible) { errors.goal = impossible.message; errors.goalSuggestion = impossible.suggestion?.text; }
     }
   }
+  const site = draft.website?.trim();
+  if (site && site !== saved?.website?.trim() && !WEBSITE_RE.test(site)) errors.website = 'Escreve o endereço do site, por exemplo www.prova.pt.';
   return errors;
 }
 
@@ -591,6 +598,7 @@ export default function RunAgenda({ onClose }) {
     clearPersistedFormDraft(draftStorageKey);
     useAppStore.getState().setEditingRaceId(null);
     if (onClose) onClose();
+    rescueFocusSoon(); // o botão que tinha o foco saiu com o formulário (12.ª crítica, P2)
   };
 
   // Bug #54 (2026-10-05, Android/Chrome, "provas"): gravar uma prova NOVA
@@ -1088,6 +1096,7 @@ export default function RunAgenda({ onClose }) {
           // key): o efeito do bug #54 (2026-10-05) leva o carrossel à
           // primeira página — o hub — quando editingRaceId passa de null a id.
           useAppStore.getState().setEditingRaceId(createdRaceId);
+          rescueFocusSoon();
         } else {
           // Sem id devolvido pelo insert não há hub para abrir; o
           // Calendário no dia da prova continua a ser o destino honesto.
@@ -1579,20 +1588,21 @@ export default function RunAgenda({ onClose }) {
                     onChange={handleTargetTimeChange}
                     onBlur={(e) => { normalizeTargetTimeOnBlur(); leaveField('goal')(e); }}
                   />
+                  {errorText('goal')}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'}</label>
                   <FieldInput id="ra-objetivo-pace"
-                    {...errorProps('goal')}
+                    {...errorProps('pace')}
                     type="text"
                     maxLength={20}
                     placeholder="Ex.: 5:20 /km"
                     value={draft.target_pace}
                     onChange={e => { handleTargetPaceChange(e.target.value) }}
                   />
+                  {errorText('pace')}
                 </div>
               </div>
-              {errorText('goal')}
               {fieldError('goal') && allErrors.goalSuggestion && (
                 <button type="button" className="v2-act is-race" onClick={() => handleTargetTimeChange(allErrors.goalSuggestion)}>
                   Usar {allErrors.goalSuggestion}
@@ -1609,7 +1619,9 @@ export default function RunAgenda({ onClose }) {
                   placeholder="https://..."
                   value={draft.website}
                   onChange={e => { updateDraft('website', e.target.value) }}
+                  {...errorProps('website')}
                 />
+                {errorText('website')}
               </div>
 
               {/* Percurso (GPX, opcional) */}
@@ -1715,7 +1727,8 @@ export default function RunAgenda({ onClose }) {
             2026-09-12). Novo registo: escrever o nome já suja o rascunho. */}
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
-            <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} />
+            <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} quiet={!!firstFailed}
+              count={firstFailed ? Object.keys(FIELD_IDS).filter((k) => fieldError(k)).length : 0} />
             {raceSaveButton}
             {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>

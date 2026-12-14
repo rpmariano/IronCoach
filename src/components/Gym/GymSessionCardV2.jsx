@@ -49,6 +49,8 @@ export default function GymSessionCardV2({
     session.categories?.length ? session.categories.map(muscleGroupLabel).join(', ') : null]
     .filter(Boolean).join(' · ');
 
+  const leva = [exercises.length > 0 && 'as séries', hasPhotos && 'as fotos'].filter(Boolean).join(' e ');
+
   const nums = [];
   if (exercises.length > 0) nums.push({ key: 'ex', n: exercises.length, l: exercises.length === 1 ? 'exercício' : 'exercícios' });
   if (volume > 0) nums.push({ key: 'vol', n: Math.round(volume).toLocaleString('pt-PT'), l: 'kg de volume' });
@@ -174,7 +176,8 @@ export default function GymSessionCardV2({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteSession}
-        message="Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir."
+        // O treino e o que se perde, como na prova (12.ª crítica, P2).
+        message={`«${title}»${formattedDate ? `, ${formattedDate},` : ''} sai do histórico e dos totais${leva ? `, com ${leva}` : ''}. Podes anular logo a seguir.`}
       />
     </div>
   );
