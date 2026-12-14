@@ -521,6 +521,45 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
 }
 
+/* O pedido às claras (revisões do 55b9ef3d e do f27bba6e): o verbo em forma de
+   pedido com o treino ou o plano COLADO — só determinantes pelo meio. «Podes
+   tirar-me uma dúvida sobre o treino de amanhã?» e «Quero mudar os ténis antes
+   do treino» ficam de fora. Passar, pôr e meter só com um treino e «para
+   <dia>»: «passa-me o plano» é pedir para o ver.
+   Haverá sempre uma frase que engana isto: por isso um engano custa só uma
+   ronda em AUTO, nunca uma proposta forçada (ver onlyRecentPlan). */
+const EXPLICIT_START = String.raw`(?:^|[.!?;,]\s*|(?<![a-zà-ú])(?:ent[ãa]o|olha|carol|favor|sim|ok|e|mas|agora)\s+)`;
+// «como/quando/onde/se posso…» pergunta; «não/nunca quero…» nega («não podes…?» pede).
+const EXPLICIT_MODAL = String.raw`(?<![a-zà-ú])(?<!(?:como|quando|onde|se)\s+(?:[ée]\s+que\s+)?(?:eu\s+)?)(?:podes|podias|consegues|` +
+  String.raw`(?<!(?:n[ãa]o|nunca|nem)\s+)(?:quero|queria|gostava\s+de|preciso\s+de|prefiro|vamos|` +
+  // «Posso mudar o treino se chover?» também é uma pergunta.
+  String.raw`(?:posso|d[áa]\s+para|pode\s+ser)(?![^.!?\n]*\s(?:se|quando)\s[^.!?\n]*\?)))(?:-me)?\s+(?:(?:me|s[óo]|mesmo|j[áa]|ent[ãa]o|tamb[ée]m|por\s+favor)\s+){0,2}`;
+const EXPLICIT_THAT = String.raw`(?<![a-zà-ú])(?<!(?:n[ãa]o|nunca|nem)\s+)(?:quero|queria|gostava|preciso|prefiro)\s+(?:de\s+)?que\s+(?:me\s+)?`;
+const EXPLICIT_DET = String.raw`(?:(?:[oa]s?|uma?|pouco|bocadinho|j[áa]|d[oa]s?|meus?|minhas?|teus?|tuas?|est[ea]s?|tod[oa]s?|resto|pr[óo]xim[oa]s?)\s+){0,4}`;
+const EXPLICIT_CHANGE_RE = new RegExp(
+  "(?:" +
+    "(?:" + EXPLICIT_START + String.raw`(?:antecipa|adia|muda|troca|move|desloca|cancela|desmarca|tira|altera|ajusta|reorganiza|refaz(?:es)?|adapta)` +
+    "|" + EXPLICIT_MODAL + String.raw`(?:antecipar|adiar|mudar|trocar|mover|deslocar|cancelar|desmarcar|tirar|alterar|ajustar|reorganizar|refazer|adaptar)` +
+    "|" + EXPLICIT_THAT + String.raw`(?:antecip|adi|mud|troqu|troc|cancel|tir|alter|ajust|reorganiz|adapt|refa[çc]|refiz)(?:es|as|asses|esses))` +
+    String.raw`(?:-me)?\s+` + EXPLICIT_DET + "(?:" + PLAN_TRAINING_NOUN + String.raw`|planos?|programa|semanas?|bloco|dias)(?![a-zà-ú])` +
+  "|" +
+    "(?:" + EXPLICIT_START + "(?:passa|p[õo]e|mete)|" + EXPLICIT_MODAL + "(?:passar|p[ôo]r|meter))" +
+    String.raw`\s+` + EXPLICIT_DET + PLAN_TRAINING_NOUN + String.raw`(?![a-zà-ú])[^.!?;\n]*\spara\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])` +
+  ")",
+  "im",
+);
+/* Desistiu a meio: «queria mudar o treino, mas afinal fica assim». */
+const EXPLICIT_GIVE_UP_RE = /(?<![a-zà-ú])(?:mas\s+afinal|afinal\s+(?:n[ãa]o|fica|deixa))(?![a-zà-ú])/i;
+/** O atleta pediu às claras para mudar um treino ou o plano? Só para a isenção
+ *  do plano aceite há pouco: «Como fica a próxima semana?», «Aceitei os novos
+ *  objetivos.» e «Afinal deixa ficar como está.» não pedem mudança nenhuma, e
+ *  «o plano já está ajustado» é a resposta certa. Conta o texto, não o caso. */
+export function athleteAskedExplicitChange(message: string, turnCase: TurnCase, proactive: boolean): boolean {
+  if (proactive || (turnCase !== "E" && turnCase !== "F_PLAN")) return false;
+  const m = message || "";
+  return EXPLICIT_CHANGE_RE.test(m) && !EXPLICIT_GIVE_UP_RE.test(m);
+}
+
 /** Um plano aceite há menos disto ainda é «o plano ajustado» de que ela fala. */
 export const RECENT_PLAN_ACCEPT_MS = 48 * 3600 * 1000;
 
@@ -555,6 +594,15 @@ export async function pendingProposalKinds(sb: any, userId: string, nowMs = Date
   // `plan`: uma proposta por decidir (vale para as duas frases); `recentPlan`:
   // um plano aceite há menos de 48 h (só torna verdade uma alteração).
   return { plan: pendingPlan, goals, recentPlan };
+}
+
+/** «Ajustei o plano» sem a ferramenta neste turno pode ser verdade? Sim, com uma
+ *  proposta de antes por decidir, ou com um plano aceite há menos de 48 h — este
+ *  só se o atleta não pediu às claras uma alteração agora (`askedChange`,
+ *  athleteAskedExplicitChange): a resposta a «quero antecipar o ginásio para
+ *  hoje» fala do pedido, não do que ele aceitou ontem. */
+export function changeClaimMayStand(pending: { plan: boolean; recentPlan: boolean }, askedChange: boolean): boolean {
+  return pending.plan || (pending.recentPlan && !askedChange);
 }
 
 /** A correção que vai ao modelo quando disse que enviou sem enviar. */
@@ -8236,7 +8284,7 @@ export async function failureReplyFor(res: Response, run: ChatRun): Promise<Resp
   }
 }
 
-async function handler(req: Request): Promise<Response> {
+export async function handler(req: Request): Promise<Response> {
   const run: ChatRun = { sb: null, userId: null, userMsgAt: null };
   const res = await handleChat(req, run);
   return await failureReplyFor(res, run);
@@ -10151,9 +10199,10 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         // colava um «n» ao verbo e a frase escapava (bug #115).
         const claim = claimedProposals(replyFieldText(extractReplyText(parsedRes)));
         const planToolOn = !planWasProposed && toolNamesSent.includes("propose_training_plan");
-        // As isenções de uma alteração que existiu (outra escrita, plano aceite
-        // há pouco) só valem para as frases de alteração: «enviei-te a
-        // proposta» continua a ser corrigida (seguimento da revisão de 8a5f2044).
+        // As isenções de uma alteração que existiu (outra escrita, ou um plano
+        // aceite há pouco sem um pedido de alteração neste turno) só valem para
+        // as frases de alteração: «enviei-te a proposta» continua a ser
+        // corrigida (seguimento da revisão de 8a5f2044).
         let sentMissing = claim.sent && planToolOn;
         let changeMissing = claim.change && planToolOn && !otherWriteRan();
         const missing = { plan: false, goals: claim.goals && !goalWasProposed && !goalsWereUpdated && toolNamesSent.includes("update_goals") };
@@ -10161,14 +10210,17 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         if (sentMissing || changeMissing || missing.goals) {
           pendingProposals ??= await pendingProposalKinds(sb, userId);
           sentMissing = sentMissing && !pendingProposals.plan;
-          changeMissing = changeMissing && !pendingProposals.plan && !pendingProposals.recentPlan;
+          changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
           missing.goals = missing.goals && !pendingProposals.goals;
         }
         missing.plan = sentMissing || changeMissing;
+        // Com um plano aceite há pouco, a frase pode ser verdade e o pedido um
+        // engano do critério: corrige-se com a ferramenta à mão, sem a forçar.
+        const onlyRecentPlan = changeMissing && !sentMissing && !!pendingProposals?.recentPlan;
         if (missing.plan || missing.goals) {
           proposalClaimRetried = true;
           // O atleta pediu a alteração: a correção força a ferramenta (só nesta ronda).
-          forceProposeTool = missing.plan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);
+          forceProposeTool = missing.plan && !onlyRecentPlan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);
           console.error("coach-chat: disse que enviou uma proposta sem chamar a ferramenta — a corrigir", JSON.stringify({ round, turnCase, ...missing, forceTool: forceProposeTool }));
           contents.push({ role: "model", parts });
           contents.push({ role: "user", parts: [{ text: proposalClaimCorrection(missing) }] });
@@ -10367,8 +10419,12 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       if (unsent.plan || unsent.change || unsent.goals) {
         pendingProposals ??= await pendingProposalKinds(sb, userId);
         unsent.plan = unsent.plan && !pendingProposals.plan;
-        unsent.change = unsent.change && !pendingProposals.plan && !pendingProposals.recentPlan;
+        unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
         unsent.goals = unsent.goals && !pendingProposals.goals;
+        // Um plano aceite há pouco e nenhum envio falso: a alteração pode ser
+        // verdade, e a ronda de correção já lhe deu a vez. A frase fica; só
+        // saem as de objetivos, que esse plano não torna verdadeiras.
+        if (pendingProposals.recentPlan && !unsent.plan) unsent.change = false;
       }
       if (unsent.plan || unsent.change || unsent.goals) {
         // Sem as frases; se do plano não sobrar nada com sentido, a resposta
