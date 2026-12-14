@@ -8,7 +8,7 @@ import SaveRecordButton from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
-import { FieldErrorContext, focusMissingField, useBadFieldGuard } from './Field';
+import { FieldErrorContext, UnreadableContext, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
@@ -51,7 +51,7 @@ export default function RegistrationShell({
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField, onInputCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField, unreadable, onInputCapture, onBlurCapture } = useBadFieldGuard();
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
@@ -83,9 +83,10 @@ export default function RegistrationShell({
   }, [error?.message, isSaving, errorField]);
   return (
     <FieldErrorContext.Provider value={fieldError}>
+    <UnreadableContext.Provider value={unreadable}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -147,6 +148,7 @@ export default function RegistrationShell({
 
       {overlays}
     </div>
+    </UnreadableContext.Provider>
     </FieldErrorContext.Provider>
   );
 }

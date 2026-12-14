@@ -93,6 +93,10 @@ export function focusMissingField(target) {
   }, 0);
 }
 
+/** A frase do número que não se lê, para o botão inativo da barra (BlockedAction). O browser entrega ''
+    nesse campo, e a barra dizia «Falta a distância.» com «10-5» à vista. */
+export const UnreadableContext = createContext(null);
+
 /** O travão do guardar: `blockBadField()` procura o primeiro campo errado dentro de `rootRef`, leva-lhe o
  *  foco e deixa a frase em `badField` (para a barra); corrigido ou tirado o campo, a frase sai. */
 export function useBadFieldGuard() {
@@ -100,13 +104,19 @@ export function useBadFieldGuard() {
   const [badField, setBadField] = useState(null);
   const recheck = () => { if (badField && (!badField.el.isConnected || !isBadField(badField.el))) setBadField(null); };
   useEffect(recheck);
+  const [unreadable, setUnreadable] = useState(null);
+  const findUnreadable = () => { const f = badFieldIn(rootRef.current); setUnreadable(f && isUnreadableNumber(f.el) ? f.message : null); };
   const blockBadField = () => {
     const found = badFieldIn(rootRef.current);
     setBadField(found);
     if (found) focusMissingField(found.el);
     return !!found;
   };
-  return { rootRef, badField, blockBadField, onInputCapture: recheck };
+  return {
+    rootRef, badField, blockBadField, unreadable,
+    onInputCapture: () => { recheck(); if (unreadable) findUnreadable(); },
+    onBlurCapture: findUnreadable,
+  };
 }
 
 export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, ...props }, ref) {

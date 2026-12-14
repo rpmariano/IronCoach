@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { UnreadableContext } from './Field';
 
 /* Os prints primeiro (bug #106, 2026-10-31): num registo com prints, o primeiro passo é «Ler os
    prints e preencher» — a Carol lê-os (mode 'preview'), os campos enchem-se, o atleta revê — e só
@@ -29,10 +30,12 @@ export function AwaitingReadAction({ label, hint = AWAITING_READ_HINT }) {
     ação, inativo, e por cima o motivo. Antes, a corrida dizia-o no próprio botão, a refeição não o
     dizia, e o treino e a avaliação tinham-no ativo com o formulário vazio. */
 export function BlockedAction({ label, reason, testId = undefined }) {
+  // Um número escrito que não se lê não «falta»: diz-se o que é.
+  const unreadable = useContext(UnreadableContext);
   return (
     <div className="w-full flex flex-col gap-1.5">
       <p id="awaiting-read-hint" data-testid="reg-blocked-reason" className="text-[13px] leading-snug text-center text-[var(--text-2)]">
-        {reason}
+        {unreadable || reason}
       </p>
       <button type="button" className="v2-btn mt-0!" disabled aria-describedby="awaiting-read-hint" data-testid={testId}>{label}</button>
     </div>

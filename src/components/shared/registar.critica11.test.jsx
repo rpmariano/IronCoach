@@ -97,6 +97,19 @@ describe('2. Uma só regra de validação', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it('corrida: só «10-5» escrito, a barra não diz que falta a distância', () => {
+    monta(<RunRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    escreve(document.getElementById('rr-duracao'), '45:00');
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta a distância.');
+    const km = screen.getByLabelText('Distância (km)');
+    ilegivel(km);
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Distância (km): escreve só o número, por exemplo 10,5.');
+    Object.defineProperty(km, 'validity', { configurable: true, value: { badInput: false, valid: true } });
+    fireEvent.input(km);
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta a distância.');
+  });
+
   it('corpo: 900 kg não deixa o passo com ✓, nem antes nem depois do erro', async () => {
     monta(<BodyRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('body-reg-manual'));
