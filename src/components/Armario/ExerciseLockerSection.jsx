@@ -3,7 +3,7 @@ import { Search, Plus, ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
 import Chip from '../shared/Chip';
 import ExerciseSheet from './ExerciseSheet';
-import { exerciseSubline, filterExercises, groupsOf } from '../../utils/exerciseLocker';
+import { muscleGroupLabel, exerciseSubline, filterExercises, groupsOf } from '../../utils/exerciseLocker';
 import '../../styles/v2-perfil-seccoes.css';
 import '../../styles/v2-armario.css';
 
@@ -50,7 +50,7 @@ export default function ExerciseLockerSection() {
       {groups.length > 1 && (
         <div role="group" aria-label="Filtrar por grupo muscular" className="v2-arm-chips">
           {groups.map((g) => (
-            <Chip key={g} active={group === g} aria-pressed={group === g} variant="gym" type="button" onClick={() => setGroup(group === g ? null : g)}>{g}</Chip>
+            <Chip key={g} active={group === g} aria-pressed={group === g} variant="gym" type="button" onClick={() => setGroup(group === g ? null : g)}>{muscleGroupLabel(g)}</Chip>
           ))}
         </div>
       )}
@@ -58,7 +58,7 @@ export default function ExerciseLockerSection() {
       {visible.length === 0 ? (
         <p className="v2-arm-empty">
           {rows.length === 0
-            ? 'Ainda vazio. Cada exercício que registares fica cá, com a última carga, ou junta um com o "+".'
+            ? 'Ainda vazio. Cada exercício que registares fica cá, com a última carga, ou junta um com o «+».'
             : 'Nada com esse nome ou grupo.'}
         </p>
       ) : (
@@ -68,7 +68,7 @@ export default function ExerciseLockerSection() {
               <button type="button" onClick={() => setSheet({ exercise: r })} className="v2-row v2-arm-row">
                 <span className="v2-arm-row-m">
                   <span className="v2-arm-row-t">{r.name}</span>
-                  <span className="v2-arm-row-s">{[r.category, exerciseSubline(r)].filter(Boolean).join(' · ')}</span>
+                  <span className="v2-arm-row-s">{[muscleGroupLabel(r.category), exerciseSubline(r)].filter(Boolean).join(' · ')}</span>
                   {r.machine_settings && (
                     <span className="v2-arm-row-a">Afinação: {r.machine_settings}</span>
                   )}

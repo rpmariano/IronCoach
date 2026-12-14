@@ -121,6 +121,20 @@ describe('RaceHubView — Design v2', () => {
     expect(mais).toHaveTextContent(/mais lento do que o ritmo alvo/);
   });
 
+  it('no próprio dia, sem hora de partida, já não fala da véspera (11.ª crítica)', async () => {
+    render(<RaceHubView race={race(0)} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} />);
+    const aviso = await screen.findByTestId('race-pacing-start-time-missing');
+    expect(aviso).toHaveTextContent('A hora de partida está por marcar.');
+    expect(aviso).not.toHaveTextContent(/véspera/);
+  });
+
+  it('o cabeçalho diz o que são «Principal» e «Médio» (11.ª crítica)', async () => {
+    render(<RaceHubView race={race(4, { experience_level: 'medio' })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-meta')).toHaveTextContent('prova principal · nível médio');
+    expect(document.body).not.toHaveTextContent(/Macrociclo/);
+  });
+
   it('o resto do Plano para o dia: guardar como imagem, e o atalho para a hora de partida', async () => {
     const onGoToEdit = vi.fn();
     render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} onGoToEdit={onGoToEdit} />);

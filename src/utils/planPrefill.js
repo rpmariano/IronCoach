@@ -1,5 +1,6 @@
 import { describePrescription } from '@formulas/planPrescription.ts';
 import { cardioSpecFor } from '@formulas/cardioFields.ts';
+import { muscleGroupLabel } from './exerciseLocker';
 import { foodKey } from '@formulas/foodKey.ts';
 import { isStrongIsometric } from '@formulas/isometric.ts';
 import { newExercise, newSet, isIsometricName, secondsFromGoal } from './gymSets';
@@ -21,7 +22,7 @@ export function findPendingPlanItems(kind, dateIso, coachPlans, coachPlanItems) 
 /** Uma linha para o atleta reconhecer o treino: grupos, duração e exercícios. */
 export function describePlanItem(item) {
   const head = [
-    item?.categories?.length ? item.categories.join(' / ') : null,
+    item?.categories?.length ? item.categories.map(muscleGroupLabel).join(' / ') : null,
     item?.target_duration_min ? `${item.target_duration_min} min` : null,
   ].filter(Boolean).join(' · ');
   const body = describePrescription(item?.prescription);

@@ -10,6 +10,11 @@ import { supabase } from '../lib/supabase';
 /** Os grupos musculares do registo de ginásio (o vocabulário da Carol). */
 export const MUSCLE_GROUPS = ['Peito', 'Costas', 'Pernas Superiores', 'Pernas Inferiores', 'Ombros', 'Bíceps', 'Tríceps', 'Glúteos', 'Core/Abdominais', 'Full Body', 'Cardio', 'Levantamento Olímpico', 'Powerlifting', 'Calistenia', 'Outro'];
 
+/** O nome a mostrar, com maiúscula só na primeira palavra e em português. O que se grava é o de
+    MUSCLE_GROUPS, que as funções do servidor comparam (11.ª crítica). */
+const GROUP_LABELS = { 'Pernas Superiores': 'Pernas superiores', 'Pernas Inferiores': 'Pernas inferiores', 'Full Body': 'Corpo inteiro', 'Levantamento Olímpico': 'Levantamento olímpico' };
+export const muscleGroupLabel = (g) => GROUP_LABELS[g] || g;
+
 export const MAX_MACHINE_SETTINGS = 120;
 
 /** "40 kg × 10" ou, no cardio, o que se sabe — numa linha curta. */

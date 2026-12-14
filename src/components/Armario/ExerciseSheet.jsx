@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
-import { MAX_MACHINE_SETTINGS, MUSCLE_GROUPS, deleteExercise, exerciseSubline, saveExercise } from '../../utils/exerciseLocker';
+import { MAX_MACHINE_SETTINGS, MUSCLE_GROUPS, muscleGroupLabel, deleteExercise, exerciseSubline, saveExercise } from '../../utils/exerciseLocker';
 import { FieldInput } from '../shared/registration/Field';
 import Chip from '../shared/Chip';
 import '../../styles/v2-folhas.css';
@@ -75,7 +75,7 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
           <div role="group" aria-labelledby="exercise-group" className="flex flex-wrap gap-1.5">
             {MUSCLE_GROUPS.map((g) => (
               <Chip key={g} type="button" variant="gym" active={category === g} aria-pressed={category === g} onClick={() => setCategory(g)} className="text-[13.5px] px-3">
-                {g}
+                {muscleGroupLabel(g)}
               </Chip>
             ))}
           </div>

@@ -260,6 +260,9 @@ html.design-v2 [data-testid="action-bar"] { --mod-prova: var(--v2-ink); backgrou
    O botão destrutivo (Button variant="danger") em vermelho liso #dc2626: o texto branco a 4,8:1 (AA)
    e o botão contra o painel a 3,4:1 (o mínimo de 3:1 de um controlo). */
 .v2-modal { background: var(--v2-panel); border: 1px solid var(--v2-rule); }
+/* O --text-base do v2 são 13,5 px, menos do que o corpo (14,5): o título do diálogo tem o seu (11.ª crítica). */
+.v2-modal-t { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.v2-notice-t { font-size: 15px; font-weight: 700; line-height: 1.3; }
 .v2-modal.is-dialog { border-radius: var(--v2-radius); }
 .v2-modal.is-sheet { border-radius: var(--v2-radius) var(--v2-radius) 0 0; }
 .v2-modal .data-form { background: var(--v2-panel) !important; }

@@ -48,6 +48,22 @@ describe('RaceReadinessCard — escolha da próxima prova', () => {
   });
 });
 
+/* 11.ª crítica: «É hoje» e «Dia da prova · é hoje» no mesmo cartão. */
+describe('RaceReadinessCard — no dia da prova', () => {
+  it('«é hoje» diz-se uma vez', async () => {
+    const { buildTrailModel } = await import('../../utils/homeModels');
+    const { calculateRaceTrainingPlan } = await import('../../utils/racePlanEngine');
+    calculateRaceTrainingPlan.mockReturnValue({});
+    buildTrailModel.mockReturnValue({ phaseName: 'Dia da prova', weekLabel: 'é hoje' });
+    useAppStore.setState?.({ dailyCheckins: [] });
+    render(<RaceReadinessCard runs={[]} meals={[]} bodyAssessments={[]} gymSessions={[]} raceEvents={[{ id: 'h', date: iso(0), name: 'São Silvestre', race_priority: 'a', distance_km: 10 }]} profile={{}} />);
+    buildTrailModel.mockReturnValue(null);
+    calculateRaceTrainingPlan.mockReturnValue(null);
+    expect(screen.getByTestId('readiness-race-countdown')).toHaveTextContent('É hoje');
+    expect(screen.getByTestId('readiness-race-phase').textContent).toBe('Dia da prova');
+  });
+});
+
 /* Auditoria de onboarding (2026-09-27): sem pilares com dados, nada de
    "Baixa" nem de percentagens a vermelho. */
 describe('RaceReadinessCard — a calibrar', () => {

@@ -4,7 +4,7 @@
 .v2-cal-head { display: flex; align-items: center; justify-content: space-between; }
 .v2-cal-nav { all: unset; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 6px; color: var(--v2-ink2); }
 .v2-cal-nav:focus-visible, .v2-cal-day:focus-visible, .v2-cal-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
-.v2-cal-month { margin: 0; font: 800 24px/1 var(--v2-font-num); text-transform: capitalize; color: var(--v2-ink); }
+.v2-cal-month { margin: 0; font: 800 24px/1 var(--v2-font-num); color: var(--v2-ink); }
 
 .v2-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 6px; }
 .v2-cal-wd { text-align: center; font: 600 12px var(--v2-font); color: var(--v2-ink2); padding: 4px 0 6px; }
@@ -21,7 +21,8 @@
 /* A prova por registar (7.ª crítica, P1): o losango oco, como na faixa do Início. */
 .v2-cal-mark.is-hollow { box-sizing: border-box; width: 7px; height: 7px; border: 1.5px solid; background: transparent; }
 .v2-cal-mark.is-prova.is-hollow { width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
-.v2-cal-mark.is-hollow.is-planned { border-width: 1px; opacity: .75; }
+/* «no plano» é um traço (11.ª crítica): com o mesmo anel, só o brilho o separava do «por registar». */
+.v2-cal-mark.is-hollow.is-planned { width: 8px; height: 2px; border-width: 1px; border-radius: 1px; }
 .v2-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 4px 0; font: 500 12.5px/1.4 var(--v2-font); color: var(--v2-ink2); }
 .v2-cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .v2-cal-legend .v2-cal-mark { background: var(--v2-ink2); }

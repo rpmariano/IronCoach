@@ -128,7 +128,7 @@ const PROVA_TABS = 'prova-tab';
 // O subnav partilhado (shared/SubNav), o mesmo do Perfil e da Evolução —
 // era uma cópia à parte, com o vidro antigo de borda branca.
 const PAGE_TABS = [
-  { key: 'hub', label: 'Treino e Evolução', icon: <Sparkles size={14} />, tone: 'race' },
+  { key: 'hub', label: 'Treino e evolução', icon: <Sparkles size={14} />, tone: 'race' },
   { key: 'details', label: 'Detalhes da prova', icon: <Sliders size={14} />, tone: 'race' },
 ];
 
@@ -504,7 +504,7 @@ export default function RunAgenda({ onClose }) {
           course_profile: readCourseProfile(ev),
           notes: ev.notes || '',
           // Não é um campo do formulário — nunca editável — mas o
-          // RaceHubView embutido (aba "Treino e Evolução", abaixo, `race=
+          // RaceHubView embutido (aba "Treino e evolução", abaixo, `race=
           // {draft}`) e a viabilidade em tempo real (useMemo `viability`)
           // precisam dele para saber quando a prova foi de facto registada
           // e detetar um macrociclo comprimido. Omiti-lo aqui fazia

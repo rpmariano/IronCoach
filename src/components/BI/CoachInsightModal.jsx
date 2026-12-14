@@ -56,7 +56,7 @@ function NoticeCard({ testId, severity, title, message, children, talk, understo
     <div data-testid={testId} data-severity={noticeSeverity(severity)} data-critical={critico || undefined} className="rounded-[14px]" style={{ background: t.bg, border: `${critico ? 2 : 1}px solid ${critico ? t.color : t.bd}`, padding: 14 }}>
       <div className="flex items-center gap-2">
         <t.Icon size={14} aria-hidden="true" style={{ color: t.color }} className="shrink-0" />
-        <span id={titleId} className="text-[11px] font-extrabold uppercase" style={{ color: t.color, letterSpacing: '.08em' }}>
+        <span id={titleId} className="v2-notice-t" style={{ color: t.color }}>
           {critico && <span data-testid="notice-critical">Importante! </span>}
           {title}
         </span>
@@ -106,7 +106,7 @@ export default function CoachInsightModal({ insights = [], alerts = [], onClose 
       header={(
         <div className="flex items-center gap-[9px]">
           <span className="flex items-center justify-center shrink-0" style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(34,211,238,.16)', border: '1px solid rgba(34,211,238,.35)', color: 'var(--coach)' }}><Lightbulb size={16} /></span>
-          <span className="text-[11px] font-extrabold uppercase" style={{ color: 'var(--coach-soft)', letterSpacing: '.1em' }}>
+          <span className="v2-modal-t" style={{ color: 'var(--coach-soft)' }}>
             {carolAlerts.length && !list.length ? 'A Carol' : (isDesignV2() ? 'Leituras da Carol' : 'Insights da Carol')}
           </span>
         </div>

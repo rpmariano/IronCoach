@@ -28,8 +28,8 @@ const LEVEL_COLOR = {
 };
 
 const MONTHS = [
-  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 
 const currentYear = new Date().getFullYear();
@@ -405,7 +405,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
         confirmLabel="Apagar o par"
         message={
           deleteTarget
-            ? `Apagar "${shoeLabel(deleteTarget)}" do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
+            ? `Apagar «${shoeLabel(deleteTarget)}» do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
             : ''
         }
       />

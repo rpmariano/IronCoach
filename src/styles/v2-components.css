@@ -422,6 +422,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-conflict.is-after { margin-top: 12px; }
 .v2-conflict-t { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-1); }
 .v2-conflict-t .v2-dot { margin: 0; }
+/* «Dispensar» por baixo de «Falar com a Carol» lia-se como uma legenda (11.ª crítica): a tinta cheia e o sublinhado dizem que é uma ação. */
+.v2-conflict .v2-act:not(.is-acc) { color: var(--v2-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .v2-conflict-m { font-size: 14.5px; line-height: 1.45; color: var(--text-2); }
 .v2-pending { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; padding-bottom: 2px; font-size: 14.5px; }
 .v2-pending .v2-dot { margin-right: 8px; }

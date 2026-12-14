@@ -51,7 +51,7 @@ export function learnedLine({ topic, value, status }) {
 export function QuestionCard({ q, picked, other, onPick, onOther, impact = '' }) {
   // Numa quantidade (fase B dos #58/#66), com gramas a resposta aplica-se logo; sem gramas a
   // Carol volta a estimar a porção. As perguntas de contexto (leituras dos prints, #106) não.
-  const placeholder = q.kind === 'quantidade' ? 'ex.: 20 g, ou "duas fatias grossas"' : undefined;
+  const placeholder = q.kind === 'quantidade' ? 'ex.: 20 g, ou «duas fatias grossas»' : undefined;
   return (
     <fieldset data-testid={`carol-question-${q.id}`} className="v2-sh-q">
       <legend className="sr-only">{q.question}</legend>

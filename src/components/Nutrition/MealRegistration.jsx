@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useFeature } from '../../utils/features';
+import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAppStore } from '../../store';
@@ -910,7 +911,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   );
 
   const mealSuggestions = isEditing ? [] : mealSuggestionsFor(date, coachPlans, coachPlanItems, meals, mealType);
-  const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : dayLabel(date);
   const handleUseMealSuggestion = (item) => {
     setMealType(item.tipo);
     if (!mealTimeTouchedRef.current) setMealTime(mealNominalTime(item.tipo));
@@ -1262,8 +1263,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             {!typingFood && (
               <p className="text-[11px] text-[var(--text-3)] mt-2 px-1">
                 {photos.length > 0
-                  ? 'Junta o que a foto não mostra, ou a quantidade que sabes (ex.: "café com açúcar", "arroz" com 150 g). Se o alimento também estiver na foto, conta o que escreveste.'
-                  : 'Sem gramas indicadas, estimo a porção típica pela descrição do alimento (ex.: "1 fatia de fiambre") e pelas observações abaixo.'}
+                  ? 'Junta o que a foto não mostra, ou a quantidade que sabes (ex.: «café com açúcar», «arroz» com 150 g). Se o alimento também estiver na foto, conta o que escreveste.'
+                  : 'Sem gramas indicadas, estimo a porção típica pela descrição do alimento (ex.: «1 fatia de fiambre») e pelas observações abaixo.'}
               </p>
             )}
           </div>
@@ -1406,7 +1407,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         {/* OBSERVAÇÕES, opcionais. */}
         <RegistrationSection step={stepOf(4)} title="Observações" optional done={!!notes.trim()}>
         <div>
-          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: "Big Mac", "bife frito em azeite"</label>
+          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: «Big Mac», «bife frito em azeite»</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"
             rows="2"
             maxLength="500"

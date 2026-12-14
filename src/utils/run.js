@@ -79,6 +79,11 @@ export function racePriorityLabel(key) {
   return (RACE_PRIORITIES.find(p => p.key === key) || {}).label || key;
 }
 
+/** Com o substantivo, para uma linha sem rótulo: «Principal» sozinho não dizia o quê (11.ª crítica). */
+export function racePriorityTag(key) {
+  return { a: 'prova principal', b: 'prova secundária', c: 'prova de treino' }[key] || racePriorityLabel(key);
+}
+
 export function racePriorityDescription(key) {
   const d = (RACE_PRIORITIES.find(p => p.key === key) || {}).description || '';
   // No v2, sem inglês: «taper» é «afinação» (2.ª crítica).

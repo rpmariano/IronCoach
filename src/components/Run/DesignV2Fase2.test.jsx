@@ -112,8 +112,8 @@ describe('Lista de provas v2 — revisão', () => {
 describe('SegmentedV2', () => {
   it('o ativo com aria-current; um toque muda', () => {
     const onChange = vi.fn();
-    render(<SegmentedV2 label="Páginas" items={[{ key: 'hub', label: 'Treino e Evolução' }, { key: 'details', label: 'Detalhes da prova' }]} activeIndex={0} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: 'Treino e Evolução' })).toHaveAttribute('aria-current', 'page');
+    render(<SegmentedV2 label="Páginas" items={[{ key: 'hub', label: 'Treino e evolução' }, { key: 'details', label: 'Detalhes da prova' }]} activeIndex={0} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Treino e evolução' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(screen.getByRole('button', { name: 'Detalhes da prova' }));
     expect(onChange).toHaveBeenCalledWith(1, expect.objectContaining({ key: 'details' }));
   });

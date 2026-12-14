@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import CarolLineV2 from '../shared/CarolLineV2';
+import { muscleGroupLabel } from '../../utils/exerciseLocker';
 import '../../styles/v2-components.css';
 import '../../styles/v2-card-gym.css';
 import CarolMuscleAnatomy from '../GraphicsLibrary/CarolMuscleAnatomy';
@@ -42,10 +43,10 @@ export default function GymSessionCardV2({
   const detailsId = `v2-card-gym-details-${id}`;
   const carolId = `v2-card-gym-carol-${id}`;
 
-  const title = session.name || (isAula ? 'Aula' : 'Treino de Força');
+  const title = session.name || (isAula ? 'Aula' : 'Treino de força');
   const meta = [formattedDate, normalizeStartTime(session.start_time),
     isAula && session.class_types?.length ? session.class_types.join(', ') : null,
-    session.categories?.length ? session.categories.join(', ') : null]
+    session.categories?.length ? session.categories.map(muscleGroupLabel).join(', ') : null]
     .filter(Boolean).join(' · ');
 
   const nums = [];

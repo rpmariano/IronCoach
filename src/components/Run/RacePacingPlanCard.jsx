@@ -6,6 +6,7 @@ import SectionLabel from '../shared/SectionLabel';
 import Warning, { WarningAction } from '../shared/Warning';
 import { formatPace, formatDuration } from '../../utils/run';
 import { normalizeStartTime } from '../../utils/startTime';
+import { todayISO } from '../../lib/utils';
 import { pacingRouteInput } from '../../utils/coursePacing';
 import {
   kmLabel as km, FUEL_LABEL, basisLabel as basisLabelOf,
@@ -117,7 +118,7 @@ export default function RacePacingPlanCard({
       className="text-[11.5px] leading-[1.45] mt-2"
       style={{ color: 'var(--text-4)' }}
     >
-      Sem hora de partida: marca-a para a Carol planear a véspera
+      {race?.date === todayISO() ? 'A hora de partida está por marcar.' : 'Sem hora de partida: marca-a para a Carol planear a véspera'}
     </p>
   );
 

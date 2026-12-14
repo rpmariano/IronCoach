@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
+import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -2644,7 +2645,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       planValuesRef.current = {};
       setRunSourceApp(read.source_app || null);
       setReadNote(filled > 0
-        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em ${v2 ? '«' : '"'}${isRaceMode ? 'Guardar resultado' : 'Guardar corrida'}${v2 ? '»' : '"'}.${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
+        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em «${isRaceMode ? 'Guardar resultado' : 'Guardar corrida'}».${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
         : kept > 0
           ? { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' }
           : { text: 'Não consegui ler valores nestes prints. Confirma que são do resumo da corrida e estão nítidos, ou escreve-os abaixo.', tone: 'warn' });
@@ -3573,7 +3574,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               onUse={handleUseRunPlan}
               onFree={handleFreeRun}
               onChange={handleChangeRunPlan}
-              dayLabel={runDate === todayISO() ? 'hoje' : `${runDate.slice(8, 10)}/${runDate.slice(5, 7)}`}
+              dayLabel={runDate === todayISO() ? 'hoje' : formatDay(runDate)}
               accent="var(--mod-corrida-to)"
               // Na corrida o treino livre só risca o do dia se for do mesmo tipo
               // (runMatchesPlanItem): uma caminhada não é o contínuo de 8 km.
@@ -3654,7 +3655,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                       <option value="tecnico">Técnico (trilho)</option>
                     </optgroup>
                   </FieldSelect>
-                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é "Contínuo". Só muda se for um treino estruturado.'}</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.'}</p>
                   {renderFieldErrorV2(['rr-tipo-de-treino'])}
                 </RunTrainingTypeHelp>
               </div>
@@ -3743,7 +3744,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             {runKind === 'competicao' && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{lbl('Tempo Oficial', 'Tempo oficial')}</label>
+                  <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{'Tempo oficial'}</label>
                   <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
                     onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
                     aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
@@ -4188,7 +4189,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 </AddButton>
               </div>
               {hrZones.length === 0 ? (
-                <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda: usa "Adicionar zona" para cada uma que o relógio mostrar.</p>
+                <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda: usa «Adicionar zona» para cada uma que o relógio mostrar.</p>
               ) : (
                 hrZones.map((z, idx) => (
                   <div key={idx} className="flex items-center gap-1.5 mb-1.5">
@@ -4225,7 +4226,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     if (!(runKind === 'treino' && isRepeatType)) return null;
     return (
             <div className={boxed ? 'bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-white mb-4' : undefined}>
-              <p className="text-[12px] font-semibold text-[var(--text-3)] mb-2">Estrutura da Sessão</p>
+              <p className="text-[12px] font-semibold text-[var(--text-3)] mb-2">Estrutura da sessão</p>
               <div className="grid grid-cols-2 gap-2 mb-3">
                 <div>
                   <label htmlFor="rr-aquecimento-min" className="text-[11px] text-[var(--text-3)] block mb-1">Aquecimento (min)</label>
@@ -4261,7 +4262,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               </AddButton>
             </div>
             {splits.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-3)]">{v2 ? 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.' : 'Sem parciais ainda: usa "Adicionar parcial" para cada volta que o relógio mostrar.'}</p>
+              <p className="text-[11px] text-[var(--text-3)]">{v2 ? 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.' : 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.'}</p>
             ) : splits.map((s, i) => (
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>

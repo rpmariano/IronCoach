@@ -103,7 +103,7 @@ describe('Armário — submenus por secção (decisão 14)', () => {
   it('Treino: os exercícios com a última carga, o recorde e a afinação; os mais recentes primeiro', () => {
     render(<Armario />);
     const items = screen.getAllByRole('listitem').map(li => li.textContent);
-    expect(items[0]).toMatch(/Leg Press.*Pernas Inferiores.*100 kg × 10.*recorde 120 kg.*4 vezes.*Afinação: banco furo 3/);
+    expect(items[0]).toMatch(/Leg Press.*Pernas inferiores.*100 kg × 10.*recorde 120 kg.*4 vezes.*Afinação: banco furo 3/);
     expect(items[1]).toMatch(/Bicicleta.*Cardio/);
     expect(items[2]).toMatch(/Supino/);
   });

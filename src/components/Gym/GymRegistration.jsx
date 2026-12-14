@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAppStore } from '../../store';
+import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -16,7 +17,7 @@ import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
-import { MUSCLE_GROUPS } from '../../utils/exerciseLocker';
+import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
@@ -1002,7 +1003,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       onUse={handleUsePlan}
       onFree={handleFreeWorkout}
       onChange={() => setPlanChoice(null)}
-      dayLabel={date === todayISO() ? 'hoje' : `${date.slice(8, 10)}/${date.slice(5, 7)}`}
+      dayLabel={date === todayISO() ? 'hoje' : formatDay(date)}
       freeCountsAs={pendingPlanItems.length > 1 ? describePlanItem(pendingPlanItems[0]) : null}
     />
   ) : null;
@@ -1134,6 +1135,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           label={kind === 'aula' ? 'Grupos musculares (opcional), podes escolher vários' : 'Grupos musculares, podes escolher vários'}
           hint={categories.length === 0 ? 'Se não escolheres, tiro-os das observações.' : null}
           options={MUSCLE_GROUPS}
+          labelOf={muscleGroupLabel}
           selected={categories}
           onToggle={(c) => { handleToggleCategory(c); setIsFormDirty(true); }}
         />

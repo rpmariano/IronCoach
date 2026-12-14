@@ -98,7 +98,7 @@ describe('CarolQuestions', () => {
     render(<CarolQuestions meal={{ ...MEAL, carol_questions: [manteiga] }} />);
     expect(screen.getByText('Assumi camada grossa (~15 g).')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Outro…' }));
-    expect(screen.getByLabelText(/Outra resposta: Quanta manteiga/)).toHaveAttribute('placeholder', 'ex.: 20 g, ou "duas fatias grossas"');
+    expect(screen.getByLabelText(/Outra resposta: Quanta manteiga/)).toHaveAttribute('placeholder', 'ex.: 20 g, ou «duas fatias grossas»');
   });
 
   it('numa pergunta de preparação, "Outro…" não sugere gramas', () => {
