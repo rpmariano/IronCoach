@@ -947,7 +947,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
           >
-            As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.
+            As fotos continuam aqui. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.
           </AnalysisFailure>
   ) : null;
 

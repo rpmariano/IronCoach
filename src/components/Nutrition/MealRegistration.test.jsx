@@ -879,7 +879,7 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
 
     await screen.findByTestId('analysis-failure');
     expect(screen.getByText('Não consegui analisar.')).toBeInTheDocument();
-    expect(screen.getByText(/As fotos ficaram guardadas/)).toBeInTheDocument();
+    expect(screen.getByText(/As fotos continuam aqui/)).toBeInTheDocument();
     // Nunca pede desculpa (CAROL.md, "O que evitar").
     expect(screen.queryByText(/Desculpa/i)).not.toBeInTheDocument();
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
