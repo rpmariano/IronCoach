@@ -618,8 +618,8 @@ describe('RaceHubView — plano para o dia', () => {
     // A BD devolve 'HH:MM:SS' — o hub mostra 'HH:MM'.
     render(<RaceHubView race={{ ...MEIA_PROXIMA, start_time: '09:00:00' }} runs={[]} profile={PROFILE} />);
 
-    expect(screen.getByTestId('race-hub-date')).toHaveTextContent(/· 09:00$/);
-    expect(screen.getByTestId('race-pacing-start-time')).toHaveTextContent('Partida às 09:00');
+    expect(screen.getByTestId('race-hub-date')).toHaveTextContent(/· 9:00$/);
+    expect(screen.getByTestId('race-pacing-start-time')).toHaveTextContent('Partida às 9:00');
     expect(screen.queryByTestId('race-pacing-start-time-missing')).not.toBeInTheDocument();
   });
 

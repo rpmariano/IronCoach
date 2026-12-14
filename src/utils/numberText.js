@@ -10,13 +10,16 @@ export function joinThousands(text) {
 
 // «1,200» num campo de inteiros tanto pode ser 1200 (à inglesa) como 1,2: pergunta-se, não se adivinha.
 const AMBIGUOUS_RE = /^[1-9]\d{0,2},\d{3}$/;
-const isAmbiguous = (kind, text) => kind === 'metros' && AMBIGUOUS_RE.test(String(text ?? '').trim());
+const isAmbiguous = (kind, text) => kind !== 'decimal' && AMBIGUOUS_RE.test(String(text ?? '').trim());
 
 /** O texto em formato de código («10,5» → «10.5»), '' se vazio, ou null se não é um número.
- *  `kind`: 'decimal' ou 'metros' (inteiros com milhares: metros, calorias, passos, mililitros). */
-export function numberFromText(kind, text) {
+ *  `kind`: 'decimal'; 'metros' (inteiros com milhares: metros, calorias, passos, mililitros); ou 'carga'
+ *  (decimais que chegam aos milhares: quilos na barra, gramas, km por semana). */
+export function numberFromText(kind, raw) {
+  // Colado com a unidade («12,5 g»): conta o número.
+  const text = kind === 'carga' ? String(raw ?? '').replace(/\s*(?:g|kg|km)\s*$/i, '') : raw;
   if (isAmbiguous(kind, text)) return null;
-  const t = (kind === 'metros' ? joinThousands(text) : String(text ?? '').trim()).replace(',', '.');
+  const t = (kind !== 'decimal' ? joinThousands(text) : String(text ?? '').trim()).replace(',', '.');
   if (!t) return '';
   return /^-?(?:\d+\.?\d*|\.\d+)$/.test(t) ? t.replace(/\.$/, '') : null;
 }
@@ -30,10 +33,11 @@ export function numberTextProblem(kind, text) {
   return `Escreve só o número, por exemplo ${kind === 'metros' ? '1200' : '10,5'}.`;
 }
 
-/** O valor guardado, como se mostra no campo. Nos inteiros, no máximo uma casa: um 450.125 gravado não
- *  pode aparecer como «450,125», que o próprio campo não lê. */
+/** O valor guardado, como se mostra no campo. Nos inteiros, no máximo uma casa, e na carga duas: um 450.125
+ *  gravado não pode aparecer como «450,125», que o próprio campo não lê. */
 export function textFromNumber(value, kind) {
   if (value === null || value === undefined) return '';
-  const short = kind === 'metros' && /\.\d{2,}$/.test(String(value)) ? Math.round(Number(value) * 10) / 10 : value;
+  const casas = { metros: 1, carga: 2 }[kind];
+  const short = casas && (String(value).split('.')[1] || '').length > casas ? Number(Number(value).toFixed(casas)) : value;
   return String(short).replace('.', ',');
 }

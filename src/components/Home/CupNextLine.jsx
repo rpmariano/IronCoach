@@ -32,7 +32,7 @@ function ariaOf(view, round) {
   return `${view.shortName}, próxima ${l}: ${round.status?.ariaLabel || ''}`.trim();
 }
 
-// "✓ Vou · controlar · 7,4 km às 9h30": o estado (sem o "Próxima", que o
+// "✓ Vou · controlar · 7,4 km às 9:30": o estado (sem o "Próxima", que o
 // rótulo já diz), o papel só com "Vou", e o percurso.
 function statusLine(view, round) {
   const base = baseStatusOf(round, view);

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
-import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
+import { rescueFocus, useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
@@ -87,13 +87,18 @@ export default function RegistrationShell({
     if (at && at !== document.body) return;
     barRef.current?.focus({ preventScroll: true });
   }, [error?.message, isSaving, errorField]);
+  // Um botão que sai do ecrã com o toque (remover uma foto, um exercício, um aviso) levava o foco para o topo da página.
+  const onClickCapture = (e) => {
+    const btn = e.target.closest?.('button');
+    if (btn) setTimeout(() => { if (!btn.isConnected) rescueFocus(); }, 60);
+  };
   return (
     <FieldErrorContext.Provider value={fieldError}>
     <UnreadableContext.Provider value={unreadable}>
     <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.

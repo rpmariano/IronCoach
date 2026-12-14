@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -675,7 +676,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                   {renphoExtra && <span>{renphoExtra}</span>}
                 </span>
               </label>
-              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => setManualOpen(true)}>
+              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
                 Preencher à mão
               </button>
             </>

@@ -184,10 +184,10 @@ export function compatibleMealTypes(type) {
 
 export function mealTypeLabel(type) {
   const labels = {
-    'pequeno-almoco': 'Pequeno-Almoço',
-    'lanche-manha': 'Lanche da Manhã',
+    'pequeno-almoco': 'Pequeno-almoço',
+    'lanche-manha': 'Lanche da manhã',
     'almoco': 'Almoço',
-    'lanche': 'Lanche da Tarde',
+    'lanche': 'Lanche da tarde',
     'jantar': 'Jantar',
     'ceia': 'Ceia'
   };

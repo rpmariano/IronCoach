@@ -31,7 +31,7 @@ import {
 } from '../../utils/run';
 import { calculateRaceTrainingPlan } from '../../utils/racePlanEngine';
 import { todayISO } from '../../lib/utils';
-import { startTimeInputValue } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useDesignV2 } from '../../utils/designV2';
@@ -97,7 +97,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
         canAddToCalendar={canAddToCalendar}
         raceDayReached={raceDayReached}
         dateLabel={formatDatePT(ev.date)}
-        startTime={ev.start_time && startTimeInputValue(ev.start_time) ? startTimeInputValue(ev.start_time) : null}
+        startTime={clockText(ev.start_time)}
         onEdit={onEdit}
         onToggleStatus={onToggleStatus}
         onDelete={onDelete}
@@ -141,7 +141,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
           </p>
           <p className="text-[11px] text-[var(--text-3)] mt-1">
             {formatDatePT(ev.date)}
-            {ev.start_time && startTimeInputValue(ev.start_time) ? ` · ${startTimeInputValue(ev.start_time)}` : ''}
+            {clockText(ev.start_time) ? ` · ${clockText(ev.start_time)}` : ''}
             {isPast && !done ? ' · já passou' : ''}
             {ev.location ? ` · ${ev.location}` : ''}
           </p>

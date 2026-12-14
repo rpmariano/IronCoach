@@ -136,7 +136,7 @@ describe('ShoeCabinet', () => {
       openForm();
       fireEvent.click(screen.getByRole('button', { name: /Perguntar à Carol/ }));
 
-      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue(300));
+      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('300'));
       expect(screen.getByText(/Placa de carbono/)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -155,7 +155,7 @@ describe('ShoeCabinet', () => {
       });
       openForm();
       fireEvent.click(screen.getByRole('button', { name: /Perguntar à Carol/ }));
-      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue(300));
+      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('300'));
 
       fireEvent.change(screen.getByPlaceholderText('Ex.: 700'), { target: { value: '420' } });
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -177,7 +177,7 @@ describe('ShoeCabinet', () => {
 
       expect(await screen.findByText(/Não conheço o modelo/)).toBeInTheDocument();
       // O campo continua editável e vazio — nada foi imposto ao atleta.
-      expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue(null);
+      expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('');
     });
 
     it('exige marca e modelo antes de chamar a Carol', async () => {

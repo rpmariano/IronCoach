@@ -7,7 +7,7 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { useToast } from '../shared/ToastProvider';
 import { useAppStore } from '../../store';
 import { formatDuration } from '../../utils/run';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import RunCardV2 from './RunCardV2';
 
 function paceSecPerKm(run) {
@@ -171,7 +171,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
       raceThatReverts={raceThatReverts}
       raceEvents={raceEvents}
       kindLabel={kindLabel}
-      dateLine={[formatDatePT(run.date), normalizeStartTime(run.start_time)].filter(Boolean).join(' · ')}
+      dateLine={[formatDatePT(run.date), clockText(run.start_time)].filter(Boolean).join(' · ')}
       durStr={durStr}
       paceVal={paceVal}
       coachCommentary={coachCommentary}

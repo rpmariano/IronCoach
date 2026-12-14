@@ -76,7 +76,7 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
     render(<RunCard run={RUN} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
 
-    expect(screen.getByText('Splits')).toBeInTheDocument();
+    expect(screen.getByText('Parciais')).toBeInTheDocument();
     expect(screen.getAllByText('1 km')).toHaveLength(2);
     // O tempo de cada volta (e o ritmo, que com 1 km é o mesmo número) na linha do split.
     const voltas = document.querySelectorAll('.v2-card-run-split');

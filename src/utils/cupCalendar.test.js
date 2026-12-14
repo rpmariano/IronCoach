@@ -144,9 +144,9 @@ describe('os textos pequenos', () => {
   });
 
   it('horaLabel, kmLabel, intentLabel, roundChip', () => {
-    expect(horaLabel('09:30:00')).toBe('9h30');
-    expect(horaLabel('10:00')).toBe('10h');
-    expect(horaLabel('24:00:00')).toBe('24h');
+    expect(horaLabel('09:30:00')).toBe('9:30');
+    expect(horaLabel('10:00')).toBe('10:00');
+    expect(horaLabel('24:00:00')).toBe('24:00');
     expect(horaLabel(null)).toBeNull();
     expect(horaLabel('às dez')).toBeNull();
     expect(kmLabel(7.4)).toBe('7,4 km');

@@ -1825,7 +1825,7 @@ export default function Coach() {
           }
           /* No v2 (4.ª crítica): «1 dez às 22:12», sem o zero, e só na última bolha de cada minuto do
              mesmo lado (não repetida em cada uma). */
-          let timeStr = msgDate && !isNaN(msgDate) ? format(msgDate, v2 ? "d MMM 'às' HH:mm" : "dd MMM 'às' HH:mm", { locale: pt }) : '';
+          let timeStr = msgDate && !isNaN(msgDate) ? format(msgDate, v2 ? "d MMM 'às' H:mm" : "dd MMM 'às' HH:mm", { locale: pt }) : '';
           if (v2 && timeStr) {
             const next = visibleMessages[idx + 1];
             const nextAt = next?.created_at ? new Date(next.created_at) : null;

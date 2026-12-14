@@ -13,7 +13,7 @@ import { reportServerError } from '../../utils/serverError';
    seguinte ou ao voltar ao foco (App.jsx, loadFeatureFlags). Só aparece a admins (Admin.jsx). */
 
 function whenText(iso) {
-  try { return format(parseISO(iso), "d MMM yyyy 'às' HH:mm", { locale: pt }); } catch { return null; }
+  try { return format(parseISO(iso), "d MMM yyyy 'às' H:mm", { locale: pt }); } catch { return null; }
 }
 
 export default function FeaturesTab({ users = [] }) {

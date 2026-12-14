@@ -1,5 +1,5 @@
 import { formatPace, formatDuration } from './run';
-import { normalizeStartTime } from './startTime';
+import { clockText } from './startTime';
 import { canvasToFile, loadLogo, muralDateLabel, muralFileName } from './raceMural';
 
 /* O plano de ritmos como imagem (ação P.13, specs/carol-omnisciencia-omnipresenca.md).
@@ -44,7 +44,7 @@ const LABEL_TONE = {
  */
 export function racePlanImageModel(plan, race) {
   if (!plan || !Array.isArray(plan.rows) || !plan.rows.length) return null;
-  const startTime = normalizeStartTime(race?.start_time);
+  const startTime = clockText(race?.start_time);
   const date = muralDateLabel(race?.date);
   return {
     name: String(race?.name || '').trim() || 'A minha prova',

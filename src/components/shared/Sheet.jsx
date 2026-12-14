@@ -47,10 +47,11 @@ const DIALOG_MS = 220;
    por baixo continuava no topo da pilha e respondia também.) */
 const closeStack = [];
 
-export function pushCloseStack(requestClose) {
+/* `escape: false`: só o «voltar» do telemóvel fecha (um formulário aberto por cima do Calendário). */
+export function pushCloseStack(requestClose, { escape = true } = {}) {
   closeStack.push(requestClose);
   const onKey = (e) => {
-    if (e.key !== 'Escape') return;
+    if (!escape || e.key !== 'Escape') return;
     if (closeStack[closeStack.length - 1] === requestClose) requestClose();
   };
   window.addEventListener('keydown', onKey);
@@ -81,14 +82,15 @@ export function closeTopOverlay() {
    ficar por cima ou por baixo de um dos dois — os ecrãs inteiros
    (RaceMuralSheet, RaceMemoriesSheet, OndeEstasScreen). Sem entrada/
    saída animada: fecha logo, como o botão de recuar do cabeçalho. */
-export function useEscapeClose(onClose) {
+export function useEscapeClose(onClose, active = true, options) {
   // Por ref e só ao montar: um onClose inline novo a cada render voltava a
   // empilhar este ecrã, e ele passava para cima das persianas que abriu —
   // o Escape/voltar fechava o ecrã inteiro em vez da persiana (revisão
   // pré-deploy do bug #43).
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useEffect(() => pushCloseStack(() => onCloseRef.current?.()), []);
+  const escape = options?.escape !== false;
+  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape }) : undefined), [active, escape]);
 }
 
 function useEnterExit(onClose, closeMs) {

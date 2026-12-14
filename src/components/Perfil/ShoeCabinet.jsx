@@ -10,7 +10,7 @@ import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
 } from '../../utils/shoes';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
-import { FieldInput, FieldSelect } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, badFieldIn } from '../shared/registration/Field';
 import '../../styles/v2-perfil-seccoes.css';
 
 // A cor de cada nível de desgaste. 'ok' é deliberadamente discreto — a maior
@@ -385,7 +385,12 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             </button>
             <button
               type="button"
-              onClick={handleSave}
+              onClick={(e) => {
+                // Um número que não se lê gravava-se em branco.
+                const bad = badFieldIn(e.currentTarget.closest('.v2-pfs-form-acts')?.parentElement);
+                if (bad) { showToast(bad.message, 'error'); bad.el.focus(); return; }
+                handleSave();
+              }}
               disabled={saving || askingCarol}
               aria-busy={saving || undefined}
               className="v2-pfs-btn is-primary"

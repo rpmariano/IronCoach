@@ -1,3 +1,4 @@
+import { clockText } from '../../utils/startTime';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -693,7 +694,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   let hero;
   if (race) {
     const dias = diasEntre(today, raceDateISO);
-    const hora = race.start_time ? String(race.start_time).slice(0, 5) : null;
+    const hora = clockText(race.start_time);
     const right = forecast?.target
       ? { v: forecast.target.timeLabel, l: 'objetivo' }
       : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'o treino aponta' } : null;

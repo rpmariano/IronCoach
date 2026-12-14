@@ -7,7 +7,7 @@ describe('Os nomes das fases no v2', () => {
   it('«Afinação» e «Prova e recuperação»; as outras ficam', () => {
     expect(phaseLabelV2('Polimento (Taper)')).toBe('Afinação');
     expect(phaseLabelV2('Prova & Recuperação')).toBe('Prova e recuperação');
-    expect(phaseLabelV2('Base Aeróbica')).toBe('Base Aeróbica');
+    expect(phaseLabelV2('Base Aeróbica')).toBe('Base aeróbica');
   });
 
   it('dentro de uma frase, com o artigo certo', () => {

@@ -292,8 +292,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           />
           <Field
             label="FC em repouso (opcional)"
-            type="number"
-            inputMode="numeric"
+            number="metros"
             placeholder="Ex.: 52"
             suffix="bpm"
             narrow
@@ -398,7 +397,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>
         <Field
           label="Km por semana"
-          number="decimal"
+          number="carga"
           id="arr-weekly_km"
           error={errors.weekly_km}
           value={draft.weekly_km}
@@ -406,10 +405,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
         />
         <Field
           label="Dias por semana"
-          type="number"
-          inputMode="numeric"
-          min="0"
-          max="7"
+          number="metros"
           id="arr-days_per_week"
           error={errors.days_per_week}
           value={draft.days_per_week}

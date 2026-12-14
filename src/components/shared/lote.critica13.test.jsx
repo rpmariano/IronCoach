@@ -204,11 +204,11 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
   it('cinco distâncias e «Outra»; a do campo aparece marcada', () => {
     abre();
     const grupo = within(screen.getByRole('group', { name: 'Atalhos da distância' }));
-    expect(grupo.getAllByRole('button').map((b) => b.textContent)).toEqual(['5 km', '10 km', '15 km', 'Meia Maratona', 'Maratona', 'Outra']);
+    expect(grupo.getAllByRole('button').map((b) => b.textContent)).toEqual(['5 km', '10 km', '15 km', 'Meia maratona', 'Maratona', 'Outra']);
     const marcadas = () => grupo.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
     expect(marcadas()).toEqual(['10 km']);
     escreve('ra-distancia', '21,0975');
-    expect(marcadas()).toEqual(['Meia Maratona']);
+    expect(marcadas()).toEqual(['Meia maratona']);
     escreve('ra-distancia', '7,4');
     expect(marcadas()).toEqual(['Outra']);
     fireEvent.click(grupo.getByRole('button', { name: '5 km' }));
@@ -289,5 +289,44 @@ describe('os erros por corrigir têm nome', () => {
     expect(screen.queryAllByRole('alert')).toEqual([]);
     expect(campo('rr-nome-da-corrida')).toHaveAccessibleDescription(/Preenche o nome da corrida/);
     expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
+  });
+});
+
+describe('13.ª crítica, P2: formatos, «voltar» e números', () => {
+  it('a hora mostra-se sem o zero à frente e as maiúsculas só no início', async () => {
+    const { clockText } = await import('../../utils/startTime');
+    const { mealTypeLabel } = await import('../../utils/nutrition');
+    const { sentenceCase } = await import('../../utils/phaseLabelsV2');
+    expect([clockText('08:30:00'), clockText('18:05'), clockText(null)]).toEqual(['8:30', '18:05', null]);
+    expect(mealTypeLabel('lanche')).toBe('Lanche da tarde');
+    expect(sentenceCase('Ajuste Recomendado')).toBe('Ajuste recomendado');
+  });
+
+  it('um formulário aberto por cima fecha com o «voltar» e não com o Escape', async () => {
+    const { useEscapeClose, closeTopOverlay } = await import('./Sheet');
+    const fechar = vi.fn();
+    function Ecra() { useEscapeClose(fechar, true, { escape: false }); return null; }
+    const { unmount } = render(<Ecra />);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(fechar).not.toHaveBeenCalled();
+    expect(closeTopOverlay()).toBe(true);
+    expect(fechar).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(closeTopOverlay()).toBe(false);
+  });
+
+  it('tempos lentos de mais, parciais maiores do que a corrida e meias repetições pedem correção', async () => {
+    const { gymValueProblem, runTimeProblem, splitOverRunProblem, splitOverTimeProblem } = await import('../../utils/plausibleValues');
+    expect(runTimeProblem({ text: '25:00:00', distanceKm: 10 })?.message).toMatch(/mais de uma hora por quilómetro/);
+    expect(runTimeProblem({ text: '50:00:00', distanceKm: 10 })?.suggestion?.text).toBe('50:00');
+    // Uma ultra de 100 km em 34 h e uma caminhada de 4 km em 2 h ficam como estão.
+    expect(runTimeProblem({ text: '34:00:00', distanceKm: 100 })).toBeNull();
+    expect(runTimeProblem({ text: '2:00:00', distanceKm: 4 })).toBeNull();
+    expect(splitOverRunProblem({ splitKm: '12', runKm: '10' })).toMatch(/mais do que a corrida/);
+    expect(splitOverRunProblem({ splitKm: '10,2', runKm: '10' })).toBeNull();
+    expect(splitOverTimeProblem({ splitText: '70:00', runSeconds: 3000 })).toMatch(/demora mais/);
+    const series = (reps) => gymValueProblem({ exercises: [{ key: 'a', name: 'Supino', sets: [{ key: 's', reps, weight: '' }] }] });
+    expect(series('8.5')?.message).toMatch(/número inteiro/);
+    expect(series('8')).toBeNull();
   });
 });

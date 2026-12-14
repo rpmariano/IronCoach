@@ -117,7 +117,7 @@ describe('RACE_PRIORITIES', () => {
 
 describe('raceDistanceLabel', () => {
   it('dá o nome próprio às distâncias oficiais de meia/maratona', () => {
-    expect(raceDistanceLabel(21.0975)).toBe('Meia Maratona');
+    expect(raceDistanceLabel(21.0975)).toBe('Meia maratona');
     expect(raceDistanceLabel(42.195)).toBe('Maratona');
   });
 

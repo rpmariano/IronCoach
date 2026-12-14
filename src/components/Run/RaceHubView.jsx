@@ -1,3 +1,4 @@
+import { fmtNumber } from '../../utils/verdicts/shared';
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { readinessTextV2, trainingTodayOf } from '../../utils/raceReadinessV2';
 import { useFeature } from '../../utils/features';
@@ -48,7 +49,7 @@ const RaceHubV2 = lazy(loadHubV2);
 const RaceDoneV2 = lazy(() => loadHubV2().then((m) => ({ default: m.RaceDoneV2 })));
 import { useDesignV2 } from '../../utils/designV2';
 import { useRaceDayVoice } from '../../utils/raceDayVoice';
-import { phaseLabelV2, phaseTextV2 } from '../../utils/phaseLabelsV2';
+import { phaseLabelV2, phaseTextV2, sentenceCase } from '../../utils/phaseLabelsV2';
 import RaceTimesBreakdown from './RaceTimesBreakdown';
 import { raceForecast, raceTimesBreakdown, targetLine } from '../../utils/raceTimes';
 import RaceMuralSheet from './RaceMuralSheet';
@@ -66,7 +67,7 @@ import { todayISO } from '../../lib/utils';
 import { outlookForRace, volumeReadingNote, volumeReadingText } from '../../utils/raceVolumeText';
 import LoadProfileCard, { useLoadState } from './LoadProfileCard';
 import { experienceLevelLabel } from '../../utils/experience';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import './RaceHubView.css';
 import { runsOnly } from '@formulas/runKinds.ts';
 import { safeHttpUrl } from '../../utils/safeUrl';
@@ -197,9 +198,9 @@ export default function RaceHubView({
   /* "11 set 2026 · 09:00" — a hora de partida só entra quando existe; sem
      ela o cabeçalho fica exatamente como sempre foi. O rascunho da agenda
      (RunAgenda passa `race={draft}`) já traz 'HH:MM'; o registo gravado
-     traz 'HH:MM:SS' da BD — normalizeStartTime concilia os dois. */
+     traz 'HH:MM:SS' da BD — clockText concilia os dois. */
   const formattedRaceDate = formatDatePTShort(raceDate);
-  const raceStartTime = normalizeStartTime(race?.start_time);
+  const raceStartTime = clockText(race?.start_time);
   const raceDateLine = raceStartTime ? `${formattedRaceDate} · ${raceStartTime}` : formattedRaceDate;
   const info = race?.web_info || null;
 
@@ -956,7 +957,7 @@ export default function RaceHubView({
           </p>
         </div>
         {/* Semáforo de Prontidão Carol */}
-        <div className="rh-traffic-light" title={calibrating ? 'Prontidão Global: a calibrar' : `Prontidão Global: ${readinessTitle} (${readiness.score}%)`}>
+        <div className="rh-traffic-light" title={calibrating ? 'Prontidão global: a calibrar' : `Prontidão global: ${readinessTitle} (${readiness.score}%)`}>
           <div className={`rh-light rh-light-red ${lightLevel === 'low' ? 'on' : ''}`} />
           <div className={`rh-light rh-light-yellow ${lightLevel === 'medium' ? 'on' : ''}`} />
           <div className={`rh-light rh-light-green ${lightLevel === 'high' ? 'on' : ''}`} />
@@ -1047,10 +1048,10 @@ export default function RaceHubView({
       {race?.id && <LoadProfileCard raceId={race.id} />}
 
       {viabilityAlerts.length > 0 && (
-        <Warning title="Alertas de Viabilidade" icon={<AlertTriangle size={12} />} className="mt-4">
+        <Warning title="Alertas de viabilidade" icon={<AlertTriangle size={12} />} className="mt-4">
           {viabilityAlerts.map((flag) => (
             <span key={flag} className="block">
-              {flag === 'ultra_para_iniciante' && '• Prova de Ultra-Trail não recomendada para nível iniciante sem histórico de maratona.'}
+              {flag === 'ultra_para_iniciante' && '• Prova de ultra-trail não recomendada para nível iniciante sem histórico de maratona.'}
               {flag === 'tempo_insuficiente' && `• Faltam ${Math.floor(daysToRace / 7)} semanas. A preparação recomendada para esta distância é de ${totalWeeks} semanas.`}
             </span>
           ))}
@@ -1113,7 +1114,7 @@ export default function RaceHubView({
               <div className="mt-2 space-y-1">
                 <p className="text-[12px] font-bold text-[var(--text-3)] flex items-center gap-1.5">
                   <Sparkles size={11} /> Avaliação da Carol
-                  {evalData?.score != null && <span className="text-[var(--text-2)]">· {evalData.gradeLabel} · {evalData.score}%</span>}
+                  {evalData?.score != null && <span className="text-[var(--text-2)]">· {sentenceCase(evalData.gradeLabel)} · {evalData.score}%</span>}
                 </p>
                 {evalData?.summary && <p className="rh-eval-summary">{evalData.summary}</p>}
               </div>
@@ -1121,7 +1122,7 @@ export default function RaceHubView({
             {evalData?.metrics?.runsCount > 0 && (
               <div className="flex items-center gap-x-3 gap-y-1 pt-1 text-[12px] text-[var(--text-3)] flex-wrap">
                 <span>Corridas: <strong className="text-[var(--text-2)]">{evalData.metrics.runsCount}</strong></span>
-                <span>Volume: <strong className="text-[var(--text-2)]">{evalData.metrics.totalKm} km</strong></span>
+                <span>Volume: <strong className="text-[var(--text-2)]">{fmtNumber(evalData.metrics.totalKm, Number.isInteger(evalData.metrics.totalKm) ? 0 : 1)} km</strong></span>
                 {evalData.metrics.polarizedZ1Z2Pct !== null && (
                   <span>Fácil: <strong className="text-[var(--text-2)]">{evalData.metrics.polarizedZ1Z2Pct}%</strong></span>
                 )}
@@ -1214,7 +1215,7 @@ export default function RaceHubView({
       ) : (
         <div className="flex flex-col items-start gap-2.5">
           <p className="text-xs text-[var(--text-3)]">Ainda não adicionaste o site oficial desta prova.</p>
-          {onGoToEdit && <Button variant="light" size="sm" onClick={onGoToEdit}>Adicionar Site da Prova</Button>}
+          {onGoToEdit && <Button variant="light" size="sm" onClick={onGoToEdit}>Adicionar site da prova</Button>}
         </div>
       )}
     </HubCollapsible>

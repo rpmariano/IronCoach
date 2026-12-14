@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { showUndoToast } from '../shared/undoToast';
+import { useToast } from '../shared/ToastProvider';
+import { focusFirstField, rescueFocus } from '../../utils/usefulFocus';
 import { useFeature } from '../../utils/features';
 import { recordDateProblem } from '../../utils/plausibleValues';
 import { dayLabel } from '../../utils/dayLabel';
@@ -29,7 +32,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, WithFieldError, caretToEnd } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, unreadableText } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -81,14 +84,6 @@ function getDefaultMealType() {
   if (time >= 15 && time < 19) return 'lanche';          // 15:00 - 19:00
   if (time >= 19 && time < 22.5) return 'jantar';        // 19:00 - 22:30
   return 'ceia';                                         // 22:30 - 05:00
-}
-
-/** As gramas escritas ou coladas (bug #100): só dígitos e UM separador decimal, com a vírgula
- *  a passar a ponto — «12,5» e «12.5» dão «12.5», nunca «125» (os dígitos não se juntam). */
-export function cleanGrams(v) {
-  const s = String(v ?? '').replace(/,/g, '.').replace(/[^0-9.]/g, '');
-  const i = s.indexOf('.');
-  return i < 0 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
 }
 
 function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRestart = null }) {
@@ -165,6 +160,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
+  const { showToast } = useToast();
+  const photosInputRef = useRef(null);
   const forgetRead = () => {
     readSeqRef.current += 1;
     setReadState(null); setReadAttempt(null); setReadQs([]); setReadAnswers({}); setReadNote(null);
@@ -419,7 +416,22 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); forgetRead(); };
-  const clearPhotos = () => { setPhotos([]); forgetRead(); };
+  // Com «Anular» (13.ª crítica, P2): voltam as fotos e o que se leu delas.
+  const clearPhotos = () => {
+    const antes = { photos, readState, readNote, readAttempt, readQs, readAnswers };
+    setPhotos([]);
+    forgetRead();
+    setTimeout(() => rescueFocus(photosInputRef.current), 0);
+    showUndoToast(showToast, antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
+      setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
+      setReadState(antes.readState);
+      setReadNote(antes.readNote);
+      setReadAttempt(antes.readAttempt);
+      setReadQs(antes.readQs);
+      setReadAnswers(antes.readAnswers);
+      return true;
+    });
+  };
 
   // A leitura vale enquanto as fotos, os alimentos escritos e as observações forem os mesmos.
   const writtenSig = writtenSignature(manualItems, notes);
@@ -553,7 +565,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (!name) { setFoodError('Escreve o nome do alimento.'); itemNameRef.current?.focus(); return; }
     const trimmedGrams = itemGrams.trim();
     const grams = trimmedGrams ? Number(trimmedGrams) : null;
-    const badGrams = gramsProblem(trimmedGrams);
+    const badGrams = unreadableText(itemGramsRef.current) || gramsProblem(trimmedGrams);
     if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
 
     setErrorMsg('');
@@ -584,7 +596,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     return variants.length ? { generic, variants } : null;
   };
   const addPantryFood = (food) => {
-    const badGrams = gramsProblem(itemGrams);
+    const badGrams = unreadableText(itemGramsRef.current) || gramsProblem(itemGrams);
     if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
     const typed = itemGrams.trim() ? Number(itemGrams) : null;
     setFoodError('');
@@ -973,7 +985,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const photoInputs = (
     <div className="mealreg-pick">
       <label className="mealreg-pick-btn">
-        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhotoSelect} />
+        <input ref={photosInputRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handlePhotoSelect} />
         <Camera size={18} aria-hidden="true" />
         <span>Tirar foto</span>
       </label>
@@ -1078,7 +1090,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     >
         {photosSection}
         {shotStage && (
-          <button type="button" data-testid="meal-reg-manual" onClick={() => setManualOpen(true)} className="v2-link">
+          <button type="button" data-testid="meal-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }} className="v2-link">
             Preencher à mão
           </button>
         )}
@@ -1205,13 +1217,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               />
               <FieldInput
                 ref={itemGramsRef}
-                type="text" inputMode="decimal"
+                number="carga"
                 aria-label="Gramas do alimento a adicionar (opcional)"
-                aria-invalid={/gramas/.test(foodError) || undefined}
-                aria-describedby={/gramas/.test(foodError) ? 'mr-alimento-erro' : undefined}
+                aria-invalid={/gramas|número|Escreve \d/.test(foodError) || undefined}
+                aria-describedby={/gramas|número|Escreve \d/.test(foodError) ? 'mr-alimento-erro' : undefined}
                 placeholder="g"
                 value={itemGrams}
-                onChange={e => { setItemGrams(cleanGrams(e.target.value)); setFoodError(''); setIsFormDirty(true); }}
+                onChange={e => { setItemGrams(e.target.value); setFoodError(''); setIsFormDirty(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim() || itemGrams.trim()) handleAddItem(); } }}
                 className="text-center"
               />
@@ -1293,7 +1305,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                   </div>
                   <label className="flex items-center gap-1 shrink-0">
                     <FieldInput
-                      type="text" inputMode="decimal"
+                      number="carga"
                       id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
                       problem={reviewedItemsProblem([item])?.message || null}
@@ -1301,7 +1313,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       value={item.quantity_grams ?? ''}
                       placeholder="g"
                       onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
-                      onChange={e => { const v = cleanGrams(e.target.value); updateReadItem(item.key, { quantity_grams: v === '' || v === '.' ? null : (v.endsWith('.') ? v : Number(v)) }); }}
+                      onChange={e => { const v = e.target.value; updateReadItem(item.key, { quantity_grams: v === '' ? null : Number(v) }); }}
                       className="w-[72px]! px-2! text-right"
                     />
                     <span className="text-[11px] text-[var(--text-3)]">g</span>
@@ -1353,14 +1365,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                         className="flex-1 font-bold"
                       />
                       <FieldInput
-                        type="text" inputMode="decimal"
+                        number="carga"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
                         onProblem={onProblem}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
-                        onChange={e => { updateManualItem(item.key, { grams: cleanGrams(e.target.value) }); setIsFormDirty(true); }}
+                        onChange={e => { updateManualItem(item.key, { grams: e.target.value }); setIsFormDirty(true); }}
                         className="w-16! px-2! text-right"
                       />
                       <span className="text-[11px] text-[var(--text-3)]">g</span>
@@ -1381,7 +1393,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                        (90 g) e não havia forma de pôr os 150 g antes de gravar. */
                     <label className="flex items-center gap-1 shrink-0">
                       <FieldInput
-                        type="text" inputMode="decimal"
+                        number="carga"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
@@ -1389,7 +1401,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                         value={item.grams ?? ''}
                         placeholder="g"
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
-                        onChange={e => { const v = cleanGrams(e.target.value); updateManualItem(item.key, { grams: v === '' || v === '.' ? null : (v.endsWith('.') ? v : Number(v)) }); setIsFormDirty(true); }}
+                        onChange={e => { const v = e.target.value; updateManualItem(item.key, { grams: v === '' ? null : Number(v) }); setIsFormDirty(true); }}
                         className="w-[72px]! px-2! text-right"
                       />
                       <span className="text-[11px] text-[var(--text-3)]">g</span>

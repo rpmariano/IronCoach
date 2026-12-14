@@ -5,7 +5,8 @@ import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { deleteMealTemplate, foodKey, isKnownFood, pantrySuggestions, portionText, saveMealTemplate, templateItems, templateTotals, toNumber } from '../../utils/pantry';
 import { MEAL_TYPE_OPTIONS } from '../../utils/nutrition';
-import { FieldInput } from '../shared/registration/Field';
+import { FieldInput, badFieldIn } from '../shared/registration/Field';
+import { gramsProblem } from '../../utils/mealRead';
 import Chip from '../shared/Chip';
 import '../../styles/v2-folhas.css';
 import '../../styles/v2-despensa.css';
@@ -101,7 +102,7 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
                   )}
                 </span>
                 <label className="v2-dsp-grams">
-                  <FieldInput type="number" min="1" step="1" inputMode="numeric" value={it.grams} aria-label={`Gramas de ${it.name}`}
+                  <FieldInput type="number" min="1" step="1" inputMode="numeric" value={it.grams} problem={gramsProblem(it.grams)} aria-label={`Gramas de ${it.name}`}
                     onChange={(e) => setItems((prev) => prev.map((x) => (x.key === it.key ? { ...x, grams: e.target.value } : x)))}
                     className="v2-dsp-in" />
                   <span>g</span>
@@ -145,10 +146,15 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
           <button
             type="button"
             disabled={busy || !name.trim() || items.length === 0}
-            onClick={() => run(() => saveMealTemplate({
+            onClick={(e) => {
+              // Umas gramas que não se leem diziam-se no campo e gravavam-se em branco.
+              const bad = badFieldIn(e.currentTarget.closest('[role="dialog"]'));
+              if (bad) { setError(bad.message); bad.el.focus(); return; }
+              run(() => saveMealTemplate({
               userId: profile?.id, existing: template,
               values: { name, default_meal_type: mealType || null, items: items.map(({ food_id, name: n, grams }) => ({ food_id, name: n, grams })) },
-            }), 'Refeição guardada')}
+            }), 'Refeição guardada');
+            }}
             className="v2-fol-btn"
           >
             Guardar

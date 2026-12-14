@@ -131,7 +131,7 @@ it('a posição no escalão, no género e os participantes já gravados não tra
   useAppStore.setState({ runs: [run], raceEvents: [race], openCreationMode: 'run' });
   render(<ToastProvider><RunRegistration onClose={() => {}} runIdToEdit="r1" /></ToastProvider>);
   for (const [id, v] of [['rr-pos-escalao', 300000], ['rr-pos-genero', 300001], ['rr-participantes', 300002]]) {
-    expect(document.getElementById(id)).toHaveValue(v);
+    expect(document.getElementById(id)).toHaveValue(String(v));
     expect(document.getElementById(id)).not.toHaveAttribute('data-problem');
   }
   escreve('rr-pos-escalao', '400000');

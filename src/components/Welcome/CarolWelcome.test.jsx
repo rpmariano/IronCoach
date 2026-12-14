@@ -23,7 +23,7 @@ describe('CarolWelcome', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByText('O check-in diz que dormiste bem.')).toBeInTheDocument();
     expect(screen.getByText('Rodagem · 8 km')).toBeInTheDocument();
-    expect(screen.getByText('07:12')).toBeInTheDocument();
+    expect(screen.getByText('7:12')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Começar o dia' })).toHaveFocus();
   });
 

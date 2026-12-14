@@ -27,6 +27,11 @@ export function normalizeStartTime(value) {
   return `${String(hours).padStart(2, '0')}:${match[2]}`;
 }
 
+/** A hora como se mostra, a mesma em toda a app: «8:30», sem o zero à frente (13.ª crítica, P2); null se não houver. */
+export function clockText(value) {
+  return normalizeStartTime(value)?.replace(/^0(?=\d:)/, '') || null;
+}
+
 /** O mesmo, para um `<input type="time">` controlado: '' em vez de null. */
 export function startTimeInputValue(value) {
   return normalizeStartTime(value) || '';

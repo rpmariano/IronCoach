@@ -1,7 +1,8 @@
+import { fmtNumber } from '../../utils/verdicts/shared';
 import React, { useState } from 'react';
 import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { dayLabel } from '../../utils/dayLabel';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { ChevronDown, ChevronUp, ScanLine, Trash2, MessageSquare, Scale, Droplet, Activity, Award, PencilLine } from 'lucide-react';
 import { BODY_METRICS } from '../../utils/body';
 import { useToast } from '../shared/ToastProvider';
@@ -41,7 +42,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         onEdit={onEdit}
         defaultExpanded={defaultExpanded}
         hideActions={hideActions}
-        dateLabel={[formattedDate, normalizeStartTime(assessment.assessment_time)].filter(Boolean).join(' · ')}
+        dateLabel={[formattedDate, clockText(assessment.assessment_time)].filter(Boolean).join(' · ')}
         coachCommentary={coachCommentary}
         showDeleteConfirm={showDeleteConfirm}
         onAskDelete={() => setShowDeleteConfirm(true)}
@@ -54,7 +55,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
   const weight = assessment.weight_kg ? `${assessment.weight_kg} kg` : null;
   const bodyFat = assessment.body_fat_pct ? `${assessment.body_fat_pct}% Gordura` : null;
   const muscle = assessment.skeletal_muscle_pct ? `${assessment.skeletal_muscle_pct}% Músculo` : assessment.muscle_mass_kg ? `${assessment.muscle_mass_kg} kg Músculo` : null;
-  const bmi = assessment.bmi ? `IMC ${assessment.bmi.toFixed(1)}` : null;
+  const bmi = assessment.bmi ? `IMC ${fmtNumber(assessment.bmi, 1)}` : null;
 
   // Pílulas Coloridas com Ícones
   const metricChips = [
@@ -77,10 +78,10 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
           </div>
           <div>
             <h4 className="text-sm font-bold text-[var(--text-1)] leading-tight">
-              Avaliação Corporal
+              Avaliação corporal
             </h4>
             <p className="text-xs text-[var(--text-3)] font-medium">
-              {[formattedDate, normalizeStartTime(assessment.assessment_time)].filter(Boolean).join(' · ')}
+              {[formattedDate, clockText(assessment.assessment_time)].filter(Boolean).join(' · ')}
             </p>
           </div>
         </div>

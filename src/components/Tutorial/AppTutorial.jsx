@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useEscapeClose } from '../shared/Sheet';
 import {
   House,
   Plus,
@@ -86,13 +87,11 @@ export default function AppTutorial({ onClose, onFinish, isFirstArrival = false 
     setStepIndex((idx) => Math.max(0, idx - 1));
   };
 
-  // Suporte a teclado: Esc fecha, Setas navegam
+  // Esc e o «voltar» do telemóvel fecham, pela pilha partilhada (Sheet.jsx); as setas navegam.
+  useEscapeClose(() => handleComplete());
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleComplete();
-      } else if (e.key === 'ArrowRight' && !isLastStep) {
+      if (e.key === 'ArrowRight' && !isLastStep) {
         e.preventDefault();
         handleNext();
       } else if (e.key === 'ArrowLeft' && stepIndex > 0) {

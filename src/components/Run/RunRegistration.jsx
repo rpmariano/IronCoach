@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { focusFirstField } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
@@ -37,7 +38,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, slowTimeProblem, splitOverRunProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -398,7 +399,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
       return runTimeProblem({ text, distanceKm });
     }
-    const clock = clockProblem(text);
+    const clock = clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
     if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
     return res.ok ? null : res;
@@ -3183,7 +3184,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.'}
         </p>
       )}
-      <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => setManualOpenV2(true)}>
+      <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => { setManualOpenV2(true); focusFirstField(); }}>
         Preencher à mão
       </button>
     </>
@@ -4302,6 +4303,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      mas o editor só aparecia nos treinos de repetições. Mesmo desenho
      das Zonas de FC: título a 12px em negrito, grupo com nome para
      leitores de ecrã e frase de ajuda quando vazio. */
+  // Uma parcial já gravada em que ninguém mexeu não trava.
+  const parcialIgual = (s, i) => {
+    const g = savedForm?.splits?.[i];
+    return !!g && Number(g.distance_km) === Number(s.distance_km) && g.minutes === s.minutes;
+  };
   function renderSplits(boxed) {
     return (
           <div role="group" aria-labelledby="rr-parciais-titulo" className={boxed ? 'bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-white mb-4' : undefined}>
@@ -4322,8 +4328,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             ) : splits.map((s, i) => (
               <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
-                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
+                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km) || (parcialIgual(s, i) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes) || (parcialIgual(s, i) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>

@@ -51,7 +51,7 @@ export const RACE_DISTANCE_OPTIONS = [
   { km: 8, label: '8 km' },
   { km: 10, label: '10 km' },
   { km: 15, label: '15 km' },
-  { km: 21.0975, label: 'Meia Maratona' },
+  { km: 21.0975, label: 'Meia maratona' },
   { km: 42.195, label: 'Maratona' },
   { km: 50, label: '50 km' },
   { km: 60, label: '60 km' },
@@ -98,7 +98,7 @@ export const ELEVATION_RATIO_BANDS = [
   { key: 'rolante', label: 'Rolante', description: '< 25 m de D+ por km: transição fácil vindo da estrada.' },
   { key: 'ondulado', label: 'Ondulado', description: '25-50 m/km: caminhada tática nas subidas mais íngremes.' },
   { key: 'montanha', label: 'Montanha', description: '50-80 m/km: forte exigência excêntrica nas descidas.' },
-  { key: 'alta_montanha', label: 'Alta Montanha', description: '> 80 m/km: terreno técnico, progressão lenta.' },
+  { key: 'alta_montanha', label: 'Alta montanha', description: '> 80 m/km: terreno técnico, progressão lenta.' },
 ];
 
 export function elevationRatioLabel(key) {

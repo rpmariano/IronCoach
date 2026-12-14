@@ -49,7 +49,7 @@ const TAB_PAGE_LABELS = {
 
 const CREATION_PAGE_LABELS = {
   meal: 'Registo · Refeição',
-  assessment: 'Registo · Avaliação Corporal',
+  assessment: 'Registo · Avaliação corporal',
   run: 'Registo · Corrida',
   workout: 'Registo · Treino',
 };

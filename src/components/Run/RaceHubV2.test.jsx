@@ -156,7 +156,7 @@ describe('RaceHubView — Design v2', () => {
     const onFetchWebInfo = vi.fn();
     render(<RaceHubView race={race(4, { start_time: '09:30:00', website: 'https://prova.pt' })} runs={TREINO} profile={PROFILE} onFetchWebInfo={onFetchWebInfo} />);
     await screen.findByTestId('race-hub-v2-main');
-    expect(screen.getByTestId('race-pacing-start-time')).toHaveTextContent('Partida às 09:30');
+    expect(screen.getByTestId('race-pacing-start-time')).toHaveTextContent('Partida às 9:30');
     fireEvent.click(screen.getByTestId('race-pacing-fetch-route'));
     expect(onFetchWebInfo).toHaveBeenCalled();
   });

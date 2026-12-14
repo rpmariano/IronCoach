@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
+import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -855,24 +857,12 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     }
     doAnalyze();
   };
-  const closeUnfinishedDialog = () => { exit.cancelLeave(); setConfirmUnfinished(false); };
-  useEffect(() => {
-    if (!confirmUnfinished) return;
-    const onKey = (e) => { if (e.key === 'Escape') closeUnfinishedDialog(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmUnfinished]);
+  const closeUnfinishedDialog = () => { exit.cancelLeave(); setConfirmUnfinished(false); refocusIfLost('gr-guardar'); };
+  useEscapeClose(closeUnfinishedDialog, confirmUnfinished);
   // "Voltar" (ou Escape, ou tocar fora) fecha sem gravar e esquece uma saída
   // pedida pelo "Gravar e sair" (M5).
-  const closePlanSetsDialog = () => { exit.cancelLeave(); setConfirmPlanSets(false); };
-  useEffect(() => {
-    if (!confirmPlanSets) return;
-    const onKey = (e) => { if (e.key === 'Escape') closePlanSetsDialog(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmPlanSets]);
+  const closePlanSetsDialog = () => { exit.cancelLeave(); setConfirmPlanSets(false); refocusIfLost('gr-guardar'); };
+  useEscapeClose(closePlanSetsDialog, confirmPlanSets);
   const markAllAndSave = () => {
     setExercises(prev => prev.map(ex => (hasUnconfirmedPlanSets(ex) ? markAllDone(ex, lockerEntryFor(locker, ex.name)) : ex)));
     setConfirmPlanSets(false);
@@ -894,6 +884,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     <AwaitingReadAction label="Guardar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
   ) : isEditing ? (
     <SaveRecordButton
+      id="gr-guardar"
       onClick={handleSaveEdit}
       disabled={isSaving}
       busy={isSaving}
@@ -907,6 +898,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     <BlockedAction label="Guardar treino" reason={EMPTY_TEXT} />
   ) : (
     <SaveRecordButton
+      id="gr-guardar"
       onClick={handleAnalyze}
       disabled={isSaving || isAnalyzing || reading}
       busy={isSaving || isAnalyzing}
@@ -1055,7 +1047,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       {/* #120: os prints à cabeça, como na Nova corrida. */}
       {!isEditing && printsSection}
       {shotStage && (
-        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => setManualOpen(true)}>
+        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
           Preencher à mão
         </button>
       )}

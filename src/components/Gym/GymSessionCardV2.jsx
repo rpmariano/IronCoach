@@ -9,7 +9,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { mapCategoriesToMuscles } from '../../utils/gym';
 import { formatDuration } from '../../utils/run';
 import { describeSavedSet } from '../../utils/gymSets';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 
 /* O cartão do treino no Design v2 (direção C · Painel): uma linha plana com o
    ponto do ginásio, o título e a hora; os números (exercícios e volume) em
@@ -44,7 +44,7 @@ export default function GymSessionCardV2({
   const carolId = `v2-card-gym-carol-${id}`;
 
   const title = session.name || (isAula ? 'Aula' : 'Treino de força');
-  const meta = [formattedDate, normalizeStartTime(session.start_time),
+  const meta = [formattedDate, clockText(session.start_time),
     isAula && session.class_types?.length ? session.class_types.join(', ') : null,
     session.categories?.length ? session.categories.map(muscleGroupLabel).join(', ') : null]
     .filter(Boolean).join(' · ');

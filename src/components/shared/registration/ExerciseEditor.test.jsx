@@ -230,19 +230,19 @@ describe('ExerciseEditor — stepper sem valores absurdos', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
   });
-  it('descer até 0 limpa o campo; escrever «-» não deixa negativos; os campos têm min=0', () => {
+  it('descer até 0 limpa o campo; «-5» não passa a 5 (13.ª crítica)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', sets: [{ ...newSet(), reps: '1', weight: '2.5' }] })]} />);
     abrirEx('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /^Menos 1 repetição da série 1/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '-5' } });
-    expect(state()[0].sets[0].reps).toBe('5');
-    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveAttribute('min', '0');
+    expect(state()[0].sets[0].reps).toBe('-5');
     const kg = screen.getByLabelText(/^Peso da série 1 \(kg\),/);
     fireEvent.change(kg, { target: { value: '-62,5' } });
-    expect(state()[0].sets[0].weight).toBe('62.5');
-    expect(kg).toHaveValue('62,5');
+    expect(state()[0].sets[0].weight).toBe('-62.5');
+    fireEvent.change(kg, { target: { value: '1.200' } });
+    expect(state()[0].sets[0].weight).toBe('1200');
   });
 });
 

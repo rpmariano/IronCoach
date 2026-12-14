@@ -65,13 +65,13 @@ export function dateChangeLabel(prev, date, today = null) {
     : `mudou de ${diaMes(a)} para ${diaMes(b)}`;
 }
 
-/** "09:30:00" → "9h30"; "10:00" → "10h". null sem hora. */
+/** "09:30:00" → "9:30", como em toda a app (utils/startTime.js, clockText). null sem hora. */
 export function horaLabel(value) {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
   if (!m) return null;
   const h = Number(m[1]);
   if (!(h >= 0 && h <= 24)) return null;
-  return m[2] === '00' ? `${h}h` : `${h}h${m[2]}`;
+  return `${h}:${m[2]}`;
 }
 
 /** 7400 → "7,4 km"; 8000 → "8 km". Uma casa, vírgula. */

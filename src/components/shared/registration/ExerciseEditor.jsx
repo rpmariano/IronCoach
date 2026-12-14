@@ -101,10 +101,10 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
           id={id}
           problem={problem}
           onProblem={onProblem}
-          {...(inputMode === 'decimal' ? { number: 'decimal' } : { type: 'number', inputMode, min: '0' })}
+          number={inputMode === 'decimal' ? 'carga' : 'metros'}
           aria-label={inputLabel}
           value={value}
-          onChange={(e) => onType(e.target.value.replace(/^-+/, ''))}
+          onChange={(e) => onType(e.target.value)}
           placeholder={placeholder}
           className="min-w-0 flex-1 px-1! text-center"
         />
@@ -312,6 +312,7 @@ function CardioRow({ ex, onExercise }) {
 
 export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
      tudo colapsado; um exercício novo abre-se. #125: com `openStorageKey`, sobrevive a a app
      recarregar (o telemóvel bloqueado entre séries): lê-se ao montar, se o exercício ainda existe. */
@@ -404,6 +405,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
           pequeno no canto. "Armário" não dizia nada aqui: Biblioteca. */}
       <div className="grid grid-cols-2 gap-2 mb-2.5">
         <button
+          ref={libBtnRef}
           onClick={() => { setPickerOpen(o => !o); if (!pickerOpen && onOpenLocker) onOpenLocker(); }}
           type="button"
           aria-expanded={pickerOpen}
@@ -431,7 +433,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
         <ExerciseLockerPicker
           rows={lockerRows}
           onPick={(ex) => { onChange([ex, ...exercises]); }}
-          onClose={() => setPickerOpen(false)}
+          onClose={() => { setPickerOpen(false); libBtnRef.current?.focus(); }}
         />
       )}
 

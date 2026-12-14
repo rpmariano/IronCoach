@@ -426,7 +426,7 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
       localStorage.setItem('ironcoach:corrida-rascunho:nova', JSON.stringify({ createdRun: gravada, avgHeartRate: '150' }));
       render(<RunRegistration onClose={onClose} />);
       await screen.findByAltText('Print 1');
-      expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
+      expect(screen.getByLabelText('FC média (bpm)')).toHaveValue('150');
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 150 } } }, error: null });
       fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i });
@@ -611,7 +611,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     expect(body.images).toEqual(['AAA']);
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('8'); // o escrito ganhou
     expect(screen.getByPlaceholderText('00:00')).toHaveValue('45:12');
-    expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
+    expect(screen.getByLabelText('FC média (bpm)')).toHaveValue('150');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -1730,7 +1730,7 @@ describe('RunRegistration — modo prova', () => {
 
     const cabecalho = screen.getByTestId('race-mode-header');
     expect(cabecalho).toHaveTextContent('Meia de Lisboa');
-    expect(cabecalho).toHaveTextContent('Meia Maratona');
+    expect(cabecalho).toHaveTextContent('Meia maratona');
     expect(cabecalho).toHaveTextContent('Lisboa');
     expect(cabecalho).toHaveTextContent('1:52:00');
 

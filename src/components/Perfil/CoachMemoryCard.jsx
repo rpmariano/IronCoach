@@ -351,7 +351,7 @@ export default function CoachMemoryCard() {
       <PremiumModal
         isOpen={showCategoryHelp}
         onClose={() => setShowCategoryHelp(false)}
-        title="Categorias da Memória"
+        title="Categorias da memória"
         subtitle="O que colocar em cada uma?"
         icon={Brain}
         theme="coach"

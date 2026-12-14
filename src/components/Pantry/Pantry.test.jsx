@@ -233,13 +233,13 @@ describe('PantrySection', () => {
     const lista = screen.getByRole('list', { name: 'Refeições predefinidas' });
     // 40 × 3,72 + 170 × 0,59 = 148,8 + 100,3 → 249 kcal
     expect(lista).toHaveTextContent('Pequeno-almoço de treino');
-    expect(lista).toHaveTextContent('2 alimentos · 249 kcal · Pequeno-Almoço');
+    expect(lista).toHaveTextContent('2 alimentos · 249 kcal · Pequeno-almoço');
 
     fireEvent.click(screen.getByTestId('pantry-add-template'));
     fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Lanche rápido' } });
     fireEvent.change(screen.getByLabelText('Juntar alimento da despensa'), { target: { value: 'iog' } });
     fireEvent.click(screen.getByRole('option', { name: /Iogurte grego 0%/ }));
-    expect(screen.getByLabelText('Gramas de Iogurte grego 0%')).toHaveValue(170);
+    expect(screen.getByLabelText('Gramas de Iogurte grego 0%')).toHaveValue('170');
     fireEvent.change(screen.getByLabelText('Gramas de Iogurte grego 0%'), { target: { value: '200' } });
     expect(screen.getByTestId('meal-template-totals')).toHaveTextContent('118 kcal');
     fireEvent.click(screen.getByRole('button', { name: 'Lanche' }));

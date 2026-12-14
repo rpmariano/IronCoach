@@ -49,7 +49,7 @@ describe('RunCard v2 — o cartão plano', () => {
     expect(card.querySelector('.v2-dot')).toBeTruthy();
     expect(within(card).getByText('Contínuo')).toBeInTheDocument();
     expect(within(card).getByText('Corrida de Hoje')).toBeInTheDocument();
-    expect(within(card).getByText(/07:30/)).toBeInTheDocument();
+    expect(within(card).getByText(/ 7:30/)).toBeInTheDocument();
     expect(within(card).getByText('10')).toBeInTheDocument();
     expect(within(card).getByText('5:00')).toBeInTheDocument();
     expect(within(card).getByText('/km')).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('RunCard v2 — o cartão plano', () => {
     expect(ver).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(ver);
     expect(screen.getByText('Zonas de FC')).toBeInTheDocument();
-    expect(screen.getByText('Splits')).toBeInTheDocument();
+    expect(screen.getByText('Parciais')).toBeInTheDocument();
     expect(screen.getByText('650 kcal')).toBeInTheDocument();
   });
 

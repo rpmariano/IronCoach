@@ -125,7 +125,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const DEFAULT_REMINDER_START_HOUR = 8;
 const DEFAULT_REMINDER_END_HOUR = 22;
 
-const formatHour = (h) => `${String(h).padStart(2, '0')}:00`;
+const formatHour = (h) => `${h}:00`;
 
 /* As notificações da Carol (specs/carol-omnisciencia-omnipresenca.md, P.6):
    o interruptor dela, independente da água, e as preferências que o
@@ -777,7 +777,7 @@ export default function Perfil() {
                 <p className={HINT}>
                   {v2
                     ? 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações da Carol. Guardamos a data, não a idade.'
-                    : 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações do coach. Guardamos a data, não a idade.'}
+                    : 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações da Carol. Guardamos a data, não a idade.'}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 items-start">
@@ -1469,9 +1469,9 @@ export default function Perfil() {
                       ? 'Sem nenhum momento escolhido, a Carol não te chama. Ficam só os avisos do Troféu que ligaste abaixo.'
                       : 'Sem nenhum momento escolhido, a Carol não te chama.')
                     : carolStartHour === carolEndHour
-                      ? 'Início igual ao fim: a Carol usa a janela das 09:00 às 21:00.'
+                      ? 'Início igual ao fim: a Carol usa a janela das 9:00 às 21:00.'
                       : carolStartHour < carolEndHour && carolStartHour > 6 && carolTypes.includes('race_morning')
-                        ? 'Hora de Portugal continental. A manhã da prova pode chegar a partir das 06:00: a prova não espera.'
+                        ? 'Hora de Portugal continental. A manhã da prova pode chegar a partir das 6:00: a prova não espera.'
                         : 'Hora de Portugal continental.'}
                 </p>
               </div>
@@ -1523,7 +1523,7 @@ export default function Perfil() {
             {v2 ? <h3 className="v2-sec-h">Restrições alimentares</h3> : (
             <div className="flex items-center gap-2 mb-3">
               <Utensils size={16} className="text-[var(--mod-coach-to)]" />
-              <h3 className="text-sm font-semibold">Restrições Alimentares</h3>
+              <h3 className="text-sm font-semibold">Restrições alimentares</h3>
             </div>
             )}
             <p className="text-[11px] text-[var(--text-3)] mb-3 leading-relaxed">

@@ -41,7 +41,7 @@ describe('Ginásio · valores fora do possível', () => {
 
   it('a FC mudada para outro valor impossível continua a travar', async () => {
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
-    await waitFor(() => expect(FC()).toHaveValue(25));
+    await waitFor(() => expect(FC()).toHaveValue('25'));
     fireEvent.change(FC(), { target: { value: '26' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByTestId('save-error-line')).toHaveTextContent('FC média: 26 bpm está fora do possível (entre 30 e 240 bpm).');

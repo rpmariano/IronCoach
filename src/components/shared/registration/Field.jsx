@@ -161,7 +161,7 @@ export function useBadFieldGuard() {
   };
 }
 
-/** Um campo de número em texto (`number`: 'decimal', ou 'metros' para os inteiros com milhares): vê-se o que se escreveu, com vírgula, e o
+/** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 export function useNumberText(number, value, onChange) {
   const [text, setText] = useState(() => textFromNumber(value, number));
@@ -184,7 +184,11 @@ export function useNumberText(number, value, onChange) {
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number, ...props }, ref) {
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, ...rest }, ref) {
+  /* Um inteiro (type="number") é texto como os outros (13.ª crítica, P2): o campo do browser recusava «1 200». */
+  const { min: _min, max: _max, step: _step, type, ...others } = rest;
+  const number = kind || (type === 'number' ? 'metros' : undefined);
+  const props = number ? others : rest;
   const numberProps = useNumberText(number, props.value, props.onChange);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);

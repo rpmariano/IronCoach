@@ -1,7 +1,8 @@
+import { fmtNumber } from '../../utils/verdicts/shared';
 import React, { useEffect, useState } from 'react';
 import CarolLineV2 from '../shared/CarolLineV2';
 import { itemNutrients, mealTypeLabel } from '../../utils/nutrition';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { supabase } from '../../lib/supabase';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
 import PremiumModal from '../shared/PremiumModal';
@@ -29,7 +30,7 @@ export default function MealCardV2({
   const [photosLoading, setPhotosLoading] = useState(false);
 
   const id = String(meal.id ?? 'x');
-  const time = normalizeStartTime(meal.meal_time);
+  const time = clockText(meal.meal_time);
   const when = [formattedDate, time].filter(Boolean).join(' · ');
   const coach = meal.coach_notes;
   const hasPhotos = meal.photo_paths?.length > 0;
@@ -69,7 +70,7 @@ export default function MealCardV2({
       <h4 className="v2-card-meal-title">{mealTypeLabel(meal.meal_type)}</h4>
 
       <div className="v2-card-meal-nums">
-        <span data-testid="meal-card-v2-kcal"><b className="v2-num">{n.calories.toFixed(0)}</b> kcal</span>
+        <span data-testid="meal-card-v2-kcal"><b className="v2-num">{fmtNumber(n.calories, 0)}</b> kcal</span>
         <span data-testid="meal-card-v2-protein"><b className="v2-num">{new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 0 }).format(n.protein)}</b> g proteína</span>
         <span className="v2-card-meal-count">{items.length === 1 ? '1 alimento' : `${items.length} alimentos`}</span>
       </div>
@@ -137,8 +138,8 @@ export default function MealCardV2({
         <div id={`meal-v2-more-${id}`} className="v2-card-meal-more" data-testid="meal-card-v2-details">
           {coach && <CarolLineV2 text={coach} id={`meal-v2-carol-${id}-inteira`} pinned testId="meal-card-v2-carol-inteira" />}
           <dl className="v2-card-meal-macros">
-            <div><dt>Hidratos</dt><dd className="v2-num">{n.carbs.toFixed(1)} g</dd></div>
-            <div><dt>Gordura</dt><dd className="v2-num">{n.fat.toFixed(1)} g</dd></div>
+            <div><dt>Hidratos</dt><dd className="v2-num">{fmtNumber(n.carbs, 1)} g</dd></div>
+            <div><dt>Gordura</dt><dd className="v2-num">{fmtNumber(n.fat, 1)} g</dd></div>
           </dl>
 
           {hasPhotos && (
@@ -169,7 +170,7 @@ export default function MealCardV2({
                     <span className="v2-card-meal-item-name">{item.name || item.food_item?.name || 'Alimento'}</span>
                     <span className="v2-card-meal-item-g"><b className="v2-num">{grams}</b> g</span>
                     <span className="v2-card-meal-item-n">
-                      {ni.calories.toFixed(0)} kcal · P {ni.protein.toFixed(1)} g · H {ni.carbs.toFixed(1)} g · G {ni.fat.toFixed(1)} g
+                      {fmtNumber(ni.calories, 0)} kcal · P {fmtNumber(ni.protein, 1)} g · H {fmtNumber(ni.carbs, 1)} g · G {fmtNumber(ni.fat, 1)} g
                     </span>
                   </li>
                 );

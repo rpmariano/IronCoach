@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { rescueFocusSoon } from '../../utils/usefulFocus';
 import { pushCloseStack, isTopOfCloseStack } from './Sheet';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -72,6 +73,8 @@ export default function PremiumModal({
       document.removeEventListener('keydown', onKey);
       popClose();
       if (back && back !== document.body && document.contains(back)) back.focus?.();
+      // Quem o abriu já não existe (o «Registo guardado», depois de o formulário fechar): o título do ecrã.
+      rescueFocusSoon();
     };
   }, [isOpen, renderOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 

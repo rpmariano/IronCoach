@@ -5,7 +5,7 @@ import GlassCard from '../shared/GlassCard';
 import SectionLabel from '../shared/SectionLabel';
 import Warning, { WarningAction } from '../shared/Warning';
 import { formatPace, formatDuration } from '../../utils/run';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { todayISO } from '../../lib/utils';
 import { pacingRouteInput } from '../../utils/coursePacing';
 import {
@@ -88,7 +88,7 @@ export default function RacePacingPlanCard({
      ela a Carol planeia a véspera e a manhã em abstrato — "acorda cedo" em
      vez de "acorda às 06:00" —, por isso o cartão pede-a aqui, onde a falta
      se nota, e encaminha para o mesmo "Editar detalhes" da agenda. */
-  const startTime = normalizeStartTime(race?.start_time);
+  const startTime = clockText(race?.start_time);
 
   const editCta = onGoToEdit ? (
     <Button

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useEscapeClose } from '../shared/Sheet';
 import { READINESS_TERM } from '../../utils/insightTerms';
 import { readinessTextV2, trainingTodayOf } from '../../utils/raceReadinessV2';
 import { ChevronRight, Footprints, Zap, Utensils, TrendingUp, Target, Sunrise } from 'lucide-react';
@@ -66,6 +67,7 @@ function CountPct({ value, animate, zero }) {
 
 export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSessions, raceEvents, profile, onClickRace, coachPlans, coachPlanItems }) {
   const [selectedPillar, setSelectedPillar] = useState(null);
+  useEscapeClose(() => setSelectedPillar(null), !!selectedPillar);
 
   const extraReady = useAppStore((st) => sliceReady(st, READINESS_EXTRA_SLICES));
   const reveal = useRevealAnimation({ ready: extraReady });

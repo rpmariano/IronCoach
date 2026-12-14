@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useEscapeClose } from '../shared/Sheet';
 import AccountDeletionBanner from './AccountDeletionBanner';
 import { useAppStore } from '../../store';
 import { format, parseISO } from 'date-fns';
@@ -625,17 +626,14 @@ function DashboardVBarBtn({ activeTab, setTab, lastDashboardTab, pillRef }) {
    prefers-reduced-motion. O ✕ fecha; o «+» da barra também, como antes. */
 function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
   /* O foco (revisão de 2026-11-25): ao abrir vai para a primeira linha; fica preso dentro da folha
-     (aria-modal) enquanto está aberta; o Escape fecha; ao fechar volta ao «+». */
+     (aria-modal) enquanto está aberta; o Escape e o «voltar» do telemóvel fecham-na, pela pilha das
+     outras folhas (Sheet.jsx); ao fechar volta ao «+». */
+  useEscapeClose(onClose);
   useEffect(() => {
     const sheet = sheetRef?.current;
     const focusables = () => (sheet ? [...sheet.querySelectorAll('button:not([disabled])')] : []);
     focusables()[1]?.focus(); // [0] é o ✕; a primeira linha é a ação que se procura
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
       if (e.key !== 'Tab') return;
       const list = focusables();
       if (!list.length) return;

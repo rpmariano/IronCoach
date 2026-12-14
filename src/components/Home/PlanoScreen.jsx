@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { rescueFocusSoon, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -162,6 +163,9 @@ function Stat({ value, suffix, label, testId }) {
 export default function PlanoScreen({ onClose }) {
   const { coachPlans, coachPlanItems, raceEvents, runs, gymSessions, setActiveTab } = useAppStore();
   const { consertando, consertar } = usePlanFix();
+  // O foco entra no título ao abrir e volta ao ecrã de baixo ao fechar: ficava no topo da página.
+  useFocusTitleOnOpen();
+  useEffect(() => () => rescueFocusSoon(), []);
   const today = todayISO();
   const [mealDay, setMealDay] = useState(null);
 
