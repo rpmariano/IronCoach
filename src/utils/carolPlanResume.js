@@ -1,3 +1,5 @@
+import { dayLabel } from './dayLabel';
+
 /* O aviso "O plano ficou a meio" (trigger plan_resume, 2026-10-25): um plano
    em partes em que uma semana chegou e as seguintes não. Recebe o que
    pendingPlanResumeAlert (utils/coachProactive.js) devolve e diz-o na voz
@@ -12,9 +14,9 @@
 export const PLAN_RESUME_TITLE = 'O plano ficou a meio';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const diaMes = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+const diaMes = (iso) => dayLabel(iso);
 
-/** "26/10 a 1/11", "2 a 8/11" (mesmo mês, o mês diz-se uma vez). */
+/** "26 out a 1 nov", "2 a 8 nov" (mesmo mês, o mês diz-se uma vez). */
 export function intervaloFalado(from, to) {
   if (!ISO.test(String(from)) || !ISO.test(String(to))) return null;
   return from.slice(5, 7) === to.slice(5, 7) && from.slice(0, 4) === to.slice(0, 4)
@@ -22,7 +24,7 @@ export function intervaloFalado(from, to) {
     : `${diaMes(from)} a ${diaMes(to)}`;
 }
 
-/** "até à Meia de Lisboa, a 29/11" ou "até 22/11"; null sem `until`. */
+/** "até à Meia de Lisboa, a 29 nov" ou "até 22 nov"; null sem `until`. */
 function ateOnde(raceName, until) {
   if (!ISO.test(String(until))) return null;
   const nome = String(raceName || '').trim();

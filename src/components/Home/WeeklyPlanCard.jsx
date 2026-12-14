@@ -3,6 +3,7 @@ import {
   ChevronDown, ChevronUp, Check, X as XIcon, Dumbbell as DumbbellIcon,
   Utensils, Coffee, Salad, Sunrise, Apple, Cherry, UtensilsCrossed, StickyNote, Clock, Flag, PersonStanding
 } from 'lucide-react';
+import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
 import RunIcon from '../shared/RunIcon';
 import CoachText from '../shared/CoachText';
@@ -313,7 +314,7 @@ export function PlanDayCard({
   const raceName = raceNameForDate(raceEvents, dateISO);
 
   const d = new Date(dateISO + 'T00:00:00');
-  const dayLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const dayLabel = formatDay(dateISO);
 
   // meal_macros pode vir válido sem meal_suggestion (dia de treino, texto
   // não obrigatório — ver a mesma condição na caixa expandida abaixo) — o

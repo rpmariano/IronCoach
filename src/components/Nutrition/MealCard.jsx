@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { deleteRecordWithUndo } from '../../utils/recordDeletion';
+import { dayLabel } from '../../utils/dayLabel';
 import { ChevronDown, ChevronUp, Sunrise, Coffee, Sun, Cookie, Moon, Utensils, Trash2, MessageSquare, Loader2, Flame, Beef, Wheat, Droplet, Award, PencilLine, HelpCircle } from 'lucide-react';
 import { mealNutrients, itemNutrients, mealTypeLabel } from '../../utils/nutrition';
 import { normalizeStartTime } from '../../utils/startTime';
@@ -67,8 +68,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
 
   const coachCommentary = meal.coach_notes;
 
-  const dateParts = meal.date ? meal.date.split('-') : [];
-  const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : meal.date;
+  const formattedDate = dayLabel(meal.date, { year: true });
 
   const toggleExpand = async () => {
     const willExpand = !expanded;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useFeature } from '../../utils/features';
+import { dayLabel } from '../../utils/dayLabel';
 import { ChevronLeft, ChevronRight, Check, ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { AnimatedBar, useBarsReveal } from '../BI/period/AnimatedBar';
 import { fmtNumber } from '../../utils/verdicts/shared';
@@ -33,9 +34,9 @@ export function dayTitle(dayISO, todayISO) {
   const diff = Math.round(ms / 86400000);
   if (diff === 0) return 'Hoje';
   if (diff === -1) return 'Ontem';
-  return new Intl.DateTimeFormat('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .format(new Date(`${dayISO}T12:00:00Z`))
-    .replace(/\./g, '');
+  // Por extenso aqui: o «short» do pt-PT dá «quinta», e não «qui».
+  const semana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(`${dayISO}T12:00:00Z`).getUTCDay()];
+  return `${semana}, ${dayLabel(dayISO)}`;
 }
 
 /* Hoje ainda não acabou (2026-10-04): nem "Abaixo · 52%" nem "N objetivos

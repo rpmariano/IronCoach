@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
+import { instantLabel } from '../../utils/dayLabel';
 import { formatDuration } from '../../utils/run';
 import '../../styles/v2-trofeu.css';
 
@@ -87,15 +88,9 @@ export function resultadoOficialPartes(result, { escalao = false } = {}) {
   return parts;
 }
 
-/** "24/01" — o dia em que a geral oficial foi lida. */
+/** "24 jan" — o dia em que a geral oficial foi lida. */
 function diaMesCurto(iso) {
-  const d = typeof iso === 'string' ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return null;
-  try {
-    return new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Lisbon' }).format(d);
-  } catch {
-    return null;
-  }
+  return typeof iso === 'string' ? instantLabel(iso) : null;
 }
 
 /** Um link para o site oficial: 44 px, abre noutra janela, e o leitor de

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { UserCheck, Copy, Check, KeyRound, Trash2 } from 'lucide-react';
+import { instantLabel } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
 import Button from '../shared/Button';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
@@ -19,12 +20,7 @@ export const ASSISTANT_MSG_ERRO = 'Não consegui gerar o acesso. Tenta outra vez
 export const ASSISTANT_MSG_LISTA = 'Não consegui ver os acessos ativos. Tenta outra vez.';
 export const ASSISTANT_MSG_REVOGAR = 'Não consegui revogar o acesso. Tenta outra vez.';
 
-const fmt = (iso) => {
-  if (!iso) return null;
-  try {
-    return new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Lisbon' }).format(new Date(iso));
-  } catch { return null; }
-};
+const fmt = (iso) => instantLabel(iso, { year: true });
 
 export default function AssistantAccessCard() {
   const v2 = useDesignV2();

@@ -11,6 +11,7 @@
 
 import { assessRaceViability, knownRecentWeeklyVolume } from './raceViability';
 import { formatPace, findRaceRun } from './run';
+import { dayLabel } from './dayLabel';
 import { isTrainingPlan } from './planAcceptance';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -49,15 +50,7 @@ function weekRangeLabel(start, end) {
 }
 
 export function formatDateDayMonth(dateStr) {
-  if (!dateStr) return '';
-  try {
-    const d = parseISO(dateStr);
-    // d/MM (ex.: "1/08"), não "d MMM" (ex.: "1 ago") — mais compacto nos
-    // intervalos de datas do RaceHubView (contagens, fases do macrociclo).
-    return format(d, 'd/MM');
-  } catch {
-    return dateStr;
-  }
+  return dayLabel(dateStr);
 }
 
 // ─── Duração Total do Plano em Semanas ──────────────────────────────────────────

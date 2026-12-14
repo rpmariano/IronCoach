@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { deleteRecordWithUndo } from '../../utils/recordDeletion';
+import { dayLabel } from '../../utils/dayLabel';
 import { normalizeStartTime } from '../../utils/startTime';
 import { ChevronDown, ChevronUp, ScanLine, Trash2, MessageSquare, Scale, Droplet, Activity, Award, PencilLine } from 'lucide-react';
 import { BODY_METRICS } from '../../utils/body';
@@ -23,8 +24,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
   const { showToast } = useToast();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const dateParts = assessment.date ? assessment.date.split('-') : [];
-  const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : assessment.date;
+  const formattedDate = dayLabel(assessment.date, { year: true });
 
   const handleDelete = () => {
     setShowDeleteConfirm(false);

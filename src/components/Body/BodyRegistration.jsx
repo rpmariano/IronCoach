@@ -761,7 +761,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
               );
             })}
           </div>
-          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: "após treino"</label>
+          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: «após treino»</label>
           <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
             rows={2}
             maxLength={500}

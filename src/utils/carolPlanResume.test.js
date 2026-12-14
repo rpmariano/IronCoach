@@ -6,8 +6,8 @@ const BASE = { acceptedFrom: '2026-10-26', acceptedTo: '2026-11-01', nextFrom: '
 
 describe('o aviso "O plano ficou a meio" (plan_resume)', () => {
   it('as datas dizem-se como no chat: o mês uma vez quando é o mesmo', () => {
-    expect(intervaloFalado('2026-10-26', '2026-11-01')).toBe('26/10 a 1/11');
-    expect(intervaloFalado('2026-11-02', '2026-11-08')).toBe('2 a 8/11');
+    expect(intervaloFalado('2026-10-26', '2026-11-01')).toBe('26 out a 1 nov');
+    expect(intervaloFalado('2026-11-02', '2026-11-08')).toBe('2 a 8 nov');
     expect(intervaloFalado('2026-11-02', null)).toBeNull();
   });
 
@@ -15,27 +15,27 @@ describe('o aviso "O plano ficou a meio" (plan_resume)', () => {
     const n = planResumeNotice({ ...BASE, applied: true });
     expect(n).toEqual({
       title: PLAN_RESUME_TITLE,
-      message: 'Já tens a semana de 26/10 a 1/11 no calendário, mas faltam as seguintes até à Meia de Lisboa, a 29/11. Quero acabar o plano contigo.',
+      message: 'Já tens a semana de 26 out a 1 nov no calendário, mas faltam as seguintes até à Meia de Lisboa, a 29 nov. Quero acabar o plano contigo.',
     });
   });
 
   it('(b) sem nada aplicado, diz que ainda não está no calendário e não diz "aceitaste"', () => {
     const { message } = planResumeNotice({ ...BASE, applied: false });
-    expect(message).toBe('O teu plano até à Meia de Lisboa, a 29/11, ficou a meio e ainda não está no calendário. Quero acabá-lo contigo.');
+    expect(message).toBe('O teu plano até à Meia de Lisboa, a 29 nov, ficou a meio e ainda não está no calendário. Quero acabá-lo contigo.');
     expect(message).not.toMatch(/aceitaste|já tens/i);
   });
 
   it('sem prova, o plano diz-se pela data em que acaba', () => {
     expect(planResumeNotice({ ...BASE, raceName: null, applied: true }).message)
-      .toBe('Já tens a semana de 26/10 a 1/11 no calendário, mas faltam as seguintes até 29/11. Quero acabar o plano contigo.');
+      .toBe('Já tens a semana de 26 out a 1 nov no calendário, mas faltam as seguintes até 29 nov. Quero acabar o plano contigo.');
     expect(planResumeNotice({ ...BASE, raceName: '', applied: false }).message)
-      .toBe('O teu plano até 29/11 ficou a meio e ainda não está no calendário. Quero acabá-lo contigo.');
+      .toBe('O teu plano até 29 nov ficou a meio e ainda não está no calendário. Quero acabá-lo contigo.');
   });
 
   it('sem o dado do calendário, não o promete nem o nega', () => {
     for (const applied of [null, undefined]) {
       expect(planResumeNotice({ ...BASE, applied }).message)
-        .toBe('O teu plano até à Meia de Lisboa, a 29/11, ficou a meio. Quero acabá-lo contigo.');
+        .toBe('O teu plano até à Meia de Lisboa, a 29 nov, ficou a meio. Quero acabá-lo contigo.');
     }
   });
 

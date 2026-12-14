@@ -46,7 +46,7 @@ describe('MealCard — Design v2', () => {
     expect(card.querySelector('.v2-dot').getAttribute('style')).toContain('--nutrition');
     expect(within(card).getByText('Refeição')).toBeInTheDocument();
     expect(within(card).getByRole('heading', { name: 'Almoço' })).toBeInTheDocument();
-    expect(screen.getByTestId('meal-card-v2-time')).toHaveTextContent('04/10/2026 · 13:05');
+    expect(screen.getByTestId('meal-card-v2-time')).toHaveTextContent('4 out 2026 · 13:05');
     // 330 + 195 kcal; a proteína como o mealNutrients a soma
     expect(screen.getByTestId('meal-card-v2-kcal')).toHaveTextContent('525 kcal');
     expect(screen.getByTestId('meal-card-v2-protein')).toHaveTextContent('66 g proteína');

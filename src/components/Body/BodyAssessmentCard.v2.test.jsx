@@ -55,7 +55,7 @@ describe('BodyAssessmentCard · Design v2', () => {
     const card = screen.getByTestId('v2-card-body');
     expect(within(card).getByTestId('v2-card-body-dot')).toHaveStyle({ background: 'var(--body)' });
     expect(within(card).getByText('Avaliação corporal')).toBeInTheDocument();
-    expect(screen.getByTestId('v2-card-body-time')).toHaveTextContent('20/11/2026 · 08:15');
+    expect(screen.getByTestId('v2-card-body-time')).toHaveTextContent('20 nov 2026 · 08:15');
     expect(screen.getByTestId('v2-card-body-num-weight_kg')).toHaveTextContent('76,4kg');
     expect(screen.getByTestId('v2-card-body-num-body_fat_pct')).toHaveTextContent('19,8%');
     // O cartão de sempre não está lá.
