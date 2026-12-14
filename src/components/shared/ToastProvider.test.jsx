@@ -187,9 +187,9 @@ describe('ToastProvider', () => {
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Corrida' })).toHaveFocus());
     });
 
-    it('a pilha começa por baixo dos botões do cabeçalho', () => {
+    it('a pilha fica em baixo, por cima da navegação (11.ª crítica)', () => {
       const css = readFileSync(resolve(__dirname, 'Toast.css'), 'utf8');
-      expect(css).toMatch(/\.toast-container \{[^}]*top: calc\(max\(16px, env\(safe-area-inset-top, 0px\)\) \+ 56px\)/);
+      expect(css).toMatch(/\.toast-container \{[^}]*top: auto;\s*bottom: calc\(var\(--nav-h/);
     });
   });
 });

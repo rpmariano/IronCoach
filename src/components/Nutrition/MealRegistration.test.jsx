@@ -11,7 +11,7 @@ vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 
 // analyze-meal é a única coisa que estes testes exercitam de facto —
 // "Adicionar alimento" no manual é puramente local (sem chamadas ao
-// servidor), só "Analisar refeição" toca no Gemini, seja por foto ou manual.
+// servidor), só "Guardar refeição" toca no Gemini, seja por foto ou manual.
 // Editar passa pelo Gemini quando os dados analíticos mudam (alimentos ou
 // observações); mudar só a data/tipo é update direto de meals.
 const mocks = vi.hoisted(() => ({
@@ -77,7 +77,7 @@ const selectPhoto = async () => {
   await readPhotos();
 };
 
-describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () => {
+describe('MealRegistration — Guardar refeição por foto (analyze-meal)', () => {
   const onClose = vi.fn();
 
   beforeEach(() => {
@@ -93,7 +93,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'Big Mac' } });
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -124,7 +124,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
     fireEvent.click(screen.getByRole('button', { name: /^Almoço$/i }));
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await waitFor(() => expect(mocks.updateMeal).toHaveBeenCalledWith({ meal_time: '13:10' }, 'meal-1'));
     expect(mocks.invoke.mock.calls[0][1].body.meal_time).toBe('13:10');
@@ -137,7 +137,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
     render(<MealRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Jantar$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await waitFor(() => expect(useAppStore.getState().meals.find(m => m.id === 'meal-2')).toBeTruthy());
     expect(mocks.invoke.mock.calls[0][1].body.meal_time).toBe('20:00');
@@ -151,7 +151,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
     render(<MealRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -164,7 +164,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
     render(<MealRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describe('MealRegistration — Analisar refeição por foto (analyze-meal)', () 
 });
 
 /* Bug #47 (2026-10-03): já não há Foto OU Manual — fotos, alimentos escritos
-   e observações no mesmo ecrã, e um só "Analisar refeição". */
+   e observações no mesmo ecrã, e um só "Guardar refeição". */
 describe('MealRegistration — um só ecrã: fotos e alimentos juntos', () => {
   const onClose = vi.fn();
 
@@ -208,11 +208,11 @@ describe('MealRegistration — um só ecrã: fotos e alimentos juntos', () => {
     expect(document.body.textContent).not.toMatch(/\bIA\b/);
   });
 
-  it('sem foto nem alimento, "Analisar refeição" fica desativado; uma das duas chega', async () => {
+  it('sem foto nem alimento, "Guardar refeição" fica desativado; uma das duas chega', async () => {
     render(<MealRegistration onClose={onClose} />);
-    expect(screen.getByRole('button', { name: /Analisar refeição/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/i })).toBeDisabled();
     await selectPhoto();
-    expect(screen.getByRole('button', { name: /Analisar refeição/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/i })).toBeEnabled();
   });
 
   it('tirar uma foto e juntar outra da galeria: ficam as duas', async () => {
@@ -238,7 +238,7 @@ describe('MealRegistration — um só ecrã: fotos e alimentos juntos', () => {
     await readPhotos();
     expect(mocks.preview.mock.calls.at(-1)[1].body.items).toEqual([{ name: 'café com açúcar', grams: null }, { name: 'Arroz', grams: 150 }]);
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -253,7 +253,7 @@ describe('MealRegistration — um só ecrã: fotos e alimentos juntos', () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1' }, items: [] }, error: null });
     render(<MealRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     expect('items' in mocks.invoke.mock.calls[0][1].body).toBe(false);
   });
@@ -315,7 +315,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(screen.getByText('eu estimo a porção')).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -336,7 +336,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it('ao "Analisar refeição", envia todos os alimentos numa só chamada em modo manual', async () => {
+  it('ao "Guardar refeição", envia todos os alimentos numa só chamada em modo manual', async () => {
     const finalMeal = { id: 'meal-2', coach_notes: 'Boa fonte de proteína.', meal_items: [{ id: 'item-1' }, { id: 'item-2' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: finalMeal }, error: null });
     render(<MealRegistration onClose={onClose} />);
@@ -344,7 +344,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     addItem('Ovos', 100);
     addItem('Aveia', 40);
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -366,7 +366,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     render(<MealRegistration onClose={onClose} />);
     addItem('Ovos', 100);
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
 
     await screen.findByText('Falha a analisar a refeição.');
     expect(onClose).not.toHaveBeenCalled();
@@ -376,7 +376,7 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
   it('não deixa finalizar sem nenhum alimento adicionado', () => {
     render(<MealRegistration onClose={onClose} />);
 
-    expect(screen.getByRole('button', { name: /Analisar refeição/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/i })).toBeDisabled();
   });
 });
 
@@ -430,7 +430,7 @@ describe('MealRegistration — editar refeição existente', () => {
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Almoço$/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -449,7 +449,7 @@ describe('MealRegistration — editar refeição existente', () => {
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Hora da refeição'), { target: { value: '20:30' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -470,7 +470,7 @@ describe('MealRegistration — editar refeição existente', () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-3', meal_time: null }, items: [] }, error: null });
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
     fireEvent.change(screen.getByLabelText('Hora da refeição'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     expect(mocks.invoke.mock.calls[0][1].body.meal_time).toBeNull();
   });
@@ -482,7 +482,7 @@ describe('MealRegistration — editar refeição existente', () => {
     useAppStore.setState({ meals: [{ ...EXISTING_MEAL, meal_items: [] }] });
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
     fireEvent.change(screen.getByDisplayValue('nota antiga'), { target: { value: 'bife com arroz e salada' } });
-    const btn = screen.getByRole('button', { name: /Guardar e reanalisar/ });
+    const btn = screen.getByRole('button', { name: /Guardar alterações/ });
     expect(btn).not.toBeDisabled();
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -493,7 +493,7 @@ describe('MealRegistration — editar refeição existente', () => {
     useAppStore.setState({ meals: [{ ...EXISTING_MEAL, meal_items: [] }] });
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
     fireEvent.change(screen.getByDisplayValue('nota antiga'), { target: { value: '' } });
-    expect(screen.getByRole('button', { name: /Guardar e reanalisar/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeDisabled();
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
@@ -531,7 +531,7 @@ describe('MealRegistration — editar refeição existente', () => {
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
 
     fireEvent.change(screen.getByDisplayValue('100'), { target: { value: '120' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -555,7 +555,7 @@ describe('MealRegistration — editar refeição existente', () => {
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), {
       target: { value: 'hambúrguer do McDonald\'s, não caseiro' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -568,7 +568,7 @@ describe('MealRegistration — editar refeição existente', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Brócolos' } });
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -581,7 +581,7 @@ describe('MealRegistration — editar refeição existente', () => {
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
 
     fireEvent.click(screen.getByRole('button', { name: /Remover Frango/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -597,7 +597,7 @@ describe('MealRegistration — editar refeição existente', () => {
     fireEvent.click(screen.getByRole('button', { name: /Remover Frango/i }));
     fireEvent.change(screen.getByDisplayValue('nota antiga'), { target: { value: '' } });
 
-    expect(screen.getByRole('button', { name: /Guardar e reanalisar/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeDisabled();
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
@@ -606,7 +606,7 @@ describe('MealRegistration — editar refeição existente', () => {
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
 
     fireEvent.change(screen.getByDisplayValue('100'), { target: { value: '120' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await screen.findByText('Falha na estimativa.');
     expect(onClose).not.toHaveBeenCalled();
@@ -784,7 +784,7 @@ describe('MealRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/).value).toBe('Rascunho Antigo');
 
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -811,7 +811,7 @@ describe('MealRegistration — ação primária na ActionBar', () => {
   it('renderiza o botão primário dentro da barra de ação fixa', () => {
     render(<MealRegistration onClose={() => {}} />);
     const bar = screen.getByTestId('action-bar');
-    expect(bar).toContainElement(screen.getByRole('button', { name: /Analisar refeição/i }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: /Guardar refeição/i }));
   });
 });
 
@@ -834,7 +834,7 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
   });
 
   // (a) ESPERA
-  it('enquanto analisa: botão "A analisar…" desativado, esqueleto à vista e formulário bloqueado mas visível', async () => {
+  it('enquanto analisa: botão «A guardar…» desativado, esqueleto à vista e formulário bloqueado mas visível', async () => {
     let resolveInvoke;
     mocks.invoke.mockReturnValue(new Promise((resolve) => { resolveInvoke = resolve; }));
 
@@ -842,9 +842,9 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'Bife com arroz' } });
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
-    const busyButton = await screen.findByRole('button', { name: /A analisar/ });
+    const busyButton = await screen.findByRole('button', { name: /A guardar/ });
     expect(busyButton).toBeDisabled();
     expect(screen.getByTestId('analysis-skeleton')).toBeInTheDocument();
 
@@ -865,19 +865,19 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
 
     render(<MealRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
 
     await screen.findByTestId('analysis-failure');
-    expect(screen.getByText('Não consegui analisar')).toBeInTheDocument();
+    expect(screen.getByText('Não consegui analisar.')).toBeInTheDocument();
     expect(screen.getByText(/As fotos ficaram guardadas/)).toBeInTheDocument();
     // Nunca pede desculpa (CAROL.md, "O que evitar").
     expect(screen.queryByText(/Desculpa/i)).not.toBeInTheDocument();
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
 
-    // Ponto 2: as duas ações do aviso respeitam o piso de toque de 44px: é a .v2-btn.is-sm
-    // (lote 7), e o style de quem chama já não o pode tirar.
     const retryButton = screen.getByRole('button', { name: /Tentar de novo/ });
-    expect(retryButton).toHaveClass('v2-btn', 'is-sm');
+    // Um só botão para repetir, na barra (11.ª crítica): nem um segundo no aviso, nem «Guardar» ao lado.
+    expect(screen.getByTestId('action-bar')).toContainElement(retryButton);
+    expect(screen.queryByRole('button', { name: /Guardar refeição/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Escrever' })).toHaveClass('v2-btn', 'is-sm');
 
     const firstBody = mocks.invoke.mock.calls[0][1].body;
@@ -897,7 +897,7 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Almoço$/i }));
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'Big Mac' } });
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
     await screen.findByTestId('analysis-failure');
 
     fireEvent.click(screen.getByRole('button', { name: 'Escrever' }));
@@ -921,7 +921,7 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Ovos' } });
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
     await screen.findByTestId('analysis-failure');
 
     expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/).value).toBe('com molho extra');
@@ -1097,7 +1097,7 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(screen.getByLabelText('Gramas de Iogurte grego 0%')).toHaveValue('170');
 
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'm9', meal_items: [] } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
     expect(mocks.invoke.mock.calls[0][1].body.items).toEqual([{ name: 'Aveia em flocos', grams: 40 }, { name: 'Iogurte grego 0%', grams: 170 }]);
   });
@@ -1204,8 +1204,9 @@ describe('MealRegistration — a despensa ao escrever', () => {
     // O foco não cai no topo da página: vai para o alimento que entrou.
     expect(screen.getByRole('group', { name: 'Arroz' })).toHaveFocus();
     fireEvent.change(naLista, { target: { value: '99999' } });
+    fireEvent.blur(naLista);
     expect(naLista).toHaveAttribute('aria-invalid', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Analisar refeição' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar refeição' }));
     expect(screen.getByTestId('save-error-line')).toHaveTextContent('Revê as gramas de «Arroz»: entre 1 e 5000 g.');
     await waitFor(() => expect(naLista).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -1260,7 +1261,7 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(gramas).toHaveValue('90');
     fireEvent.change(gramas, { target: { value: '150' } });
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'm9', meal_items: [] } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
     expect(mocks.invoke.mock.calls[0][1].body.items).toEqual([{ name: 'Arroz branco cozido', grams: 150 }]);
   });
@@ -1304,7 +1305,7 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(screen.getByLabelText('Gramas de Aveia em flocos')).toHaveValue('40');
 
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'm9', meal_items: [] } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
     // Vai com o nome da despensa: é por aí que o servidor o reconhece.
     expect(mocks.invoke.mock.calls[0][1].body.items).toEqual([{ name: 'Aveia em flocos', grams: 40 }]);
@@ -1325,7 +1326,7 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(screen.queryByTestId('meal-habituals')).toBeNull();
 
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'm9', meal_items: [] } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
     expect(mocks.invoke.mock.calls[0][1].body).toMatchObject({ mode: 'manual', items: [{ name: 'Salada de grão', grams: 181 }] });
   });
@@ -1342,7 +1343,7 @@ describe('MealRegistration — refeição só com observações (decisão 15)', 
 
   it('sem nada, o botão está desligado e a dica convida a escrever a refeição', () => {
     render(<MealRegistration onClose={onClose} />);
-    expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/ })).toBeDisabled();
     expect(screen.getByText(/Escreve aqui o que comeste e eu trato do resto/)).toBeInTheDocument();
   });
 
@@ -1351,7 +1352,7 @@ describe('MealRegistration — refeição só com observações (decisão 15)', 
     render(<MealRegistration onClose={onClose} />);
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: '2 ovos mexidos e um café' } });
     expect(screen.getByText(/Vou ler o que escreveste/)).toBeInTheDocument();
-    const btn = screen.getByRole('button', { name: /Analisar refeição/ });
+    const btn = screen.getByRole('button', { name: /Guardar refeição/ });
     expect(btn).not.toBeDisabled();
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1363,7 +1364,7 @@ describe('MealRegistration — refeição só com observações (decisão 15)', 
   it('observações curtas demais não chegam', () => {
     render(<MealRegistration onClose={onClose} />);
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: ' ab ' } });
-    expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/ })).toBeDisabled();
   });
 });
 
@@ -1403,7 +1404,7 @@ describe('MealRegistration — a refeição sugerida no plano', () => {
     const tipo = within(region).getByText(/A usar a sugestão/).textContent.split(': ')[1];
     expect(tipo).toBeTruthy();
     expect(notes.value).not.toBe('');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar refeição/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const { body } = mocks.invoke.mock.calls[0][1];
     expect(body.notes).toBe(notes.value);
@@ -1517,7 +1518,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     if (grams != null) fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: String(grams) } });
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
   };
-  const analyzeBtn = () => screen.getByRole('button', { name: /Analisar refeição/ });
+  const analyzeBtn = () => screen.getByRole('button', { name: /Guardar refeição/ });
 
   beforeEach(() => {
     mocks.invoke.mockReset();
@@ -1527,7 +1528,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     useAppStore.setState({ profile: PROFILE, meals: [] });
   });
 
-  it('gate: com fotos por ler, «Analisar refeição» fica desativado e a leitura está junto das fotos', async () => {
+  it('gate: com fotos por ler, «Guardar refeição» fica desativado e a leitura está junto das fotos', async () => {
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
     expect(analyzeBtn()).toBeDisabled();
@@ -1606,7 +1607,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await readPhotos();
     fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '' } });
     fireEvent.click(analyzeBtn());
-    expect(await screen.findByText(/Revê as gramas de «Tosta mista»/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/Revê as gramas de «Tosta mista»/)).toHaveLength(2); // no campo e na barra
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 

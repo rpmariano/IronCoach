@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
-import { CoachAnalyzeButton } from '../shared/CoachButton';
+import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { ChevronDown, ScanLine, ImagePlus } from 'lucide-react';
@@ -13,7 +13,7 @@ import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
 import Chip from '../shared/Chip';
 import { todayISO } from '../../lib/utils';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
@@ -23,7 +23,7 @@ import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/re
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
-import { bodyMetricProblem } from '../../utils/plausibleValues';
+import { bodyMetricProblem, recordDateProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -122,7 +122,7 @@ export function bodyReadNote({ filled, kept }) {
   if (filled > 0) {
     const what = filled === 1 ? 'Li 1 valor' : `Li ${filled} valores`;
     const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
-    return { text: `${what}. Revê-os e carrega em "Analisar avaliação".${keep}`, tone: 'ok' };
+    return { text: `${what}. Revê-os e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
   }
   if (kept > 0) return { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
@@ -143,7 +143,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
    um print, um rascunho ou esse botão (a editar, abre logo).
    · "Ler os prints e preencher" (analyze-body, mode "preview") enche os
      campos vazios SEM gravar; o atleta revê.
-   · "Analisar avaliação" grava: com prints já lidos e os mesmos, não se
+   · "Guardar avaliação" grava: com prints já lidos e os mesmos, não se
      volta a ler (reviewed); com prints por ler, a Carol lê-os e o que ele
      escreveu ganha; sem prints, é o registo pelos valores (mode "manual").
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
@@ -159,7 +159,10 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   // avaliações diferentes nem entre uma edição e uma criação nova a seguir.
   // Por conta (auditoria B2): num telemóvel partilhado, o atleta seguinte não vê o rascunho do anterior.
   const draftUserId = useDraftUserId();
-  const draftStorageKey = scopedDraftKey(assessmentIdToEdit ? `ironcoach:avaliacao-rascunho:${assessmentIdToEdit}` : 'ironcoach:avaliacao-rascunho:nova', draftUserId);
+  const freeDraftKey = scopedDraftKey(assessmentIdToEdit ? `ironcoach:avaliacao-rascunho:${assessmentIdToEdit}` : 'ironcoach:avaliacao-rascunho:nova', draftUserId);
+  // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
+  const [openedDay] = useState(assessmentIdToEdit ? null : dateIso);
+  const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
 
@@ -289,8 +292,10 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
-    if (persisted.date && !dateIso) setDate(persisted.date);
-    if (persisted.assessmentTime && !dateIso) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
+    if (persisted.date) setDate(persisted.date);
+    if (persisted.assessmentTime) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
+    // A hora de agora só serve à pesagem de hoje: um rascunho de outro dia sem hora fica por preencher.
+    else if (persisted.date && persisted.date !== todayISO()) setAssessmentTime('');
     if (persisted.notes !== undefined) setNotes(persisted.notes);
     if (persisted.metrics) setMetrics(persisted.metrics);
     if (persisted.readState) setReadState(persisted.readState);
@@ -313,12 +318,17 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
   // Uma medida impossível (um zero a mais) não se grava: diz-se qual é e leva-se o foco até ela.
   const [badMetric, setBadMetric] = useState(null); // { key, message }
+  const [metricsTried, setMetricsTried] = useState(false);
   const blockImpossibleMetric = () => {
     const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
     const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
     setBadMetric(problem);
     if (!problem) return false;
+    // Todas as que não servem, cada uma no seu campo (11.ª crítica): era uma por tentativa.
+    setMetricsTried(true);
     setErrorMsg(problem.message);
+    // As «Outras medidas» podem estar fechadas: abrem-se, para os erros delas se verem.
+    if (OTHER_METRICS.some(metricProblem)) setOthersOpen(true);
     focusMissingField(`br-${problem.key}`);
     return true;
   };
@@ -553,41 +563,45 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
   // A ação primária vive na ActionBar fixa (ponto 2 do handoff).
   const primaryAction = shotStage ? (
-    <AwaitingReadAction label="Analisar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
+    <AwaitingReadAction label="Guardar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
   ) : isEditing ? (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleSaveEdit}
       disabled={isSaving}
       busy={isSaving}
-      label={needsReanalysis ? 'Guardar e reanalisar' : 'Guardar alterações'}
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar alterações"
+      note={needsReanalysis}
     />
   ) : needsRead ? (
-    <AwaitingReadAction label="Analisar avaliação" />
+    <AwaitingReadAction label="Guardar avaliação" />
   ) : nothingToSave && !isSaving && !isAnalyzing ? (
-    <BlockedAction label="Analisar avaliação" reason={EMPTY_TEXT} />
+    <BlockedAction label="Guardar avaliação" reason={EMPTY_TEXT} />
   ) : (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleAnalyze}
       disabled={isSaving || isAnalyzing || reading}
       busy={isSaving || isAnalyzing}
-      label="Analisar avaliação"
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar avaliação"
     />
   );
 
-  const status = (
-    <>
-      {showAnalysis && <AnalysisSkeleton kind="body" manual={!isAnalyzing} />}
-      {analysis.hasFailed && (
-        <AnalysisFailure
+  // A falha da análise, na barra: a causa e o que fazer; o botão passa a «Tentar de novo».
+  const failure = analysis.hasFailed ? (
+    <AnalysisFailure
           detail={analysis.error}
-          onRetry={analysis.quota ? undefined : analysis.retry}
             quota={analysis.quota}
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
         >
           Os prints ficaram guardados. Podes tentar outra vez, ou escrever os valores que faltam: eu faço as contas na mesma.
         </AnalysisFailure>
-      )}
+  ) : null;
+
+  const status = (
+    <>
+      {showAnalysis && <AnalysisSkeleton kind="body" manual={!isAnalyzing} />}
     </>
   );
 
@@ -601,16 +615,20 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   // A editar não há a secção dos prints: os passos recuam um, como no Ginásio.
   const stepOf = (n) => (isEditing ? n - 1 : n);
 
+  // Uma medida de cada vez, com o peso ao lado: a massa muscular não pode passar dele.
+  const savedAssessment = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
+  const dateProblem = recordDateProblem(date, { saved: savedAssessment?.date });
+  const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
-    <label key={m.key} className="block min-w-0">
-      <span className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</span>
+    <div key={m.key} className="min-w-0">
+      <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
         type="number"
         inputMode="decimal"
         id={`br-${m.key}`}
         step={m.dec > 0 ? '0.1' : '1'}
-        aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
-        aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
+        problem={metricProblem(m)}
+        showProblem={metricsTried}
         className="v2-bodyreg-field v2-num"
         value={metrics[m.key] ?? ''}
         onChange={e => {
@@ -618,7 +636,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
           if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
         }}
       />
-    </label>
+    </div>
   );
 
   return (
@@ -637,6 +655,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
+      failure={failure}
       error={{ message: errorMsg, onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving, onClear: failedSave ? () => setErrorMsg('') : undefined }}
     >
       <div className="v2-bodyreg">
@@ -683,10 +702,10 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
       {!shotStage && (<>
       {/* O peso primeiro (menores da 9.ª crítica): é o que quase todas as pesagens têm. */}
-      <RegistrationSection step={stepOf(2)} title="Peso" done={!isBlank(metrics[BODY_METRICS[0].key])}>{metricField(BODY_METRICS[0])}</RegistrationSection>
+      <RegistrationSection step={stepOf(2)} title="Peso" done={!isBlank(metrics[BODY_METRICS[0].key]) && !metricProblem(BODY_METRICS[0])}>{metricField(BODY_METRICS[0])}</RegistrationSection>
 
       {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
-      <RegistrationSection step={stepOf(3)} title="Quando" done={isFormDirty && !!date && !!normalizeStartTime(assessmentTime)}>
+      <RegistrationSection step={stepOf(3)} title="Quando" done={isFormDirty && !dateProblem && !!normalizeStartTime(assessmentTime)}>
         <div className="grid grid-cols-2 gap-2">
           <div className="min-w-0">
             <label htmlFor="br-data-da-avaliacao" className="v2-bodyreg-lbl">Data da avaliação</label>
@@ -696,11 +715,12 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
               className="v2-bodyreg-field v2-num"
               value={date}
               max={todayISO()}
+              problem={dateProblem}
               onChange={e => changeDate(e.target.value)}
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação (obrigatória)</label>
+            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação</label>
             <FieldInput
               id="br-hora-da-avaliacao"
               type="time"
@@ -719,7 +739,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
         </div>
       </RegistrationSection>
 
-      <RegistrationSection step={stepOf(4)} title="Outras medidas" optional done={hasOthers}>
+      <RegistrationSection step={stepOf(4)} title="Outras medidas" optional done={hasOthers && !OTHER_METRICS.some(metricProblem)}>
         <button type="button" data-testid="body-reg-others" className="v2-btn is-quiet is-sm is-ic v2-bodyreg-more" aria-expanded={othersOpen} aria-controls="br-outras" onClick={() => setOthersOpen((o) => !o)}>
           {othersOpen ? 'Fechar as outras medidas' : 'Juntar outras medidas'}
           <ChevronDown size={18} aria-hidden="true" style={othersOpen ? { transform: 'rotate(180deg)' } : undefined} />
@@ -750,7 +770,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
               );
             })}
           </div>
-          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: "após treino"</label>
+          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: «após treino»</label>
           <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
             rows={2}
             maxLength={500}

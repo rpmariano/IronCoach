@@ -139,8 +139,8 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
     const n = recent.length;
     const semanas = `${n} ${n === 1 ? 'semana completa' : 'semanas completas'}`;
     const neutral = avgGym === 0
-      ? `Nas últimas ${semanas} com RPE registado não houve treino de ginásio com carga, por isso não há cruzamento a fazer.`
-      : `Nas últimas ${semanas} com RPE registado, o esforço médio das corridas foi ${fmtDec(avgRPE, 1)} e o ginásio ${fmtDec(Math.round(avgGym), 0).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kg por semana, sem sinal claro de interferência.`;
+      ? `Nas últimas ${semanas} com o esforço registado não houve treino de ginásio com carga, por isso não há cruzamento a fazer.`
+      : `Nas últimas ${semanas} com o esforço registado, a média das corridas foi ${fmtDec(avgRPE, 1)} em 10 e o ginásio ${fmtDec(Math.round(avgGym), 0).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kg por semana, sem sinal claro de interferência.`;
     return { enough: true, neutral };
   }, [closedWeeksWithRpe]);
 
@@ -183,10 +183,10 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
     decimals: 0,
   }), [gymRunSeries]);
   const runRpeSeries = useMemo(() => ({
-    label: 'Esforço na corrida (RPE)',
+    label: 'Esforço na corrida (1 a 10)',
     data: gymRunSeries.map(d => ({ x: d.date, y: d.runRPE })),
     color: runHex(), // --run (o ouro velho no v2)
-    unit: 'RPE'
+    unit: 'em 10'
   }), [gymRunSeries]);
 
   return (
@@ -245,7 +245,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
               <>
                 <CrossMetricsChart
                   title="Impacto do ginásio na corrida"
-                  helpText="Cruza o volume de ginásio (kg levantados) com o esforço percebido (RPE) nas corridas da mesma semana. As semanas sem RPE registado ficam em branco. Um RPE alto nas semanas de muito ginásio pode indicar fadiga central acumulada."
+                  helpText="Cruza o volume de ginásio (kg levantados) com o esforço que deste às corridas da mesma semana, de 1 a 10. As semanas sem esforço registado ficam em branco. Um esforço alto nas semanas de muito ginásio pode indicar fadiga central acumulada."
                   leftData={gymVolumeSeries}
                   rightData={runRpeSeries}
                   period={gymRunPeriod}
@@ -260,8 +260,8 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
                 ) : (
                   <p className="v2-bi-note" data-testid="cross-rpe-calibrating">
                     {closedWeeksWithRpe.length === 0
-                      ? 'Ainda não tenho nenhuma semana completa com RPE registado.'
-                      : `Só tenho ${closedWeeksWithRpe.length} ${closedWeeksWithRpe.length === 1 ? 'semana completa' : 'semanas completas'} com RPE registado.`}
+                      ? 'Ainda não tenho nenhuma semana completa com o esforço registado.'
+                      : `Só tenho ${closedWeeksWithRpe.length} ${closedWeeksWithRpe.length === 1 ? 'semana completa' : 'semanas completas'} com o esforço registado.`}
                     {' '}Com {MIN_CLOSED_WEEKS_WITH_RPE} digo-te como o ginásio pesa nas corridas.
                   </p>
                 )}
@@ -270,10 +270,10 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
               <div className="v2-bi-cross-empty" data-testid="cross-rpe-empty">
                 <p className="v2-bi-note">
                   {!hasRpe && !hasGymLoad
-                    ? 'Para cruzar ginásio e corrida preciso, nos últimos 30 dias, de treinos de ginásio com carga e do esforço (RPE) das corridas. Regista o RPE ao fechar cada corrida.'
+                    ? 'Para cruzar ginásio e corrida preciso, nos últimos 30 dias, de treinos de ginásio com carga e do esforço das corridas. Regista-o, de 1 a 10, ao fechar cada corrida.'
                     : !hasRpe
-                      ? 'Tenho treinos de ginásio, mas nenhuma corrida nos últimos 30 dias com RPE registado. Regista o esforço (RPE) ao fechar cada corrida para ver o impacto.'
-                      : 'Tenho o RPE das corridas, mas nenhum treino de ginásio com carga nos últimos 30 dias. Regista a carga dos treinos de força para ver o impacto.'}
+                      ? 'Tenho treinos de ginásio, mas nenhuma corrida nos últimos 30 dias com o esforço registado. Regista-o, de 1 a 10, ao fechar cada corrida para ver o impacto.'
+                      : 'Tenho o esforço das corridas, mas nenhum treino de ginásio com carga nos últimos 30 dias. Regista a carga dos treinos de força para ver o impacto.'}
                 </p>
               </div>
             )}

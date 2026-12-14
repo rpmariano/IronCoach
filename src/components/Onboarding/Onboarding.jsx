@@ -15,7 +15,8 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
-import { declaredRaceProblems, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
+import { badFieldIn, focusMissingField } from '../shared/registration/Field';
+import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -184,6 +185,8 @@ function Barra(props) {
 
 /* ════════════════════════════════════════════════════════════════════════ */
 
+const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0]);
+
 export default function Onboarding({ reentry = false, onDone }) {
   const profile = useAppStore((s) => s.profile);
   const coachNotes = useAppStore((s) => s.coachNotes);
@@ -227,15 +230,22 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   const semanas = weeksUntil(draft.race_date);
   const temProva = !!(draft.race_name.trim() && draft.race_date && parseNum(draft.race_distance_km));
+  // A mesma prova já gravada (nome e data), e o objetivo dela, se ninguém lhe mexeu: não trava nem se regrava.
+  const provaExistente = (raceEvents || []).find((e) => (
+    String(e?.name || '').trim().toLowerCase() === draft.race_name.trim().toLowerCase()
+    && String(e?.date || '').slice(0, 10) === draft.race_date
+  )) || null;
+  const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
+  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaExistente?.date?.slice(0, 10) });
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
      formulário. Faltando alguma coisa, cai-se no comportamento antigo:
      pré-preenche e abre o formulário para ele completar. */
   const provaCompleta = !!(
     temProva
     // Um rascunho antigo pode trazer uma prova impossível: essa não se grava.
-    && !Object.keys(declaredRaceProblems(draft)).length
+    && !Object.keys(problemasDaProva).length
     && draft.race_location.trim()
-    && parseDurationToSeconds(draft.race_target_time)
+    && (objetivoIntocado || parseDurationToSeconds(goalTimeText(draft.race_target_time)))
     && (draft.race_type !== 'trail' || Number.isFinite(parseNum(draft.race_elevation_gain_m)))
   );
 
@@ -291,6 +301,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (temProva) {
       linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${parseNum(draft.race_distance_km)} km` });
     }
+    // Escolheu «Preparar uma prova» e avançou sem ela: diz-se aqui (11.ª crítica).
+    if (!temProva && draft.goal === 'prova') {
+      linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
+    }
     const presenca = [];
     if (draft.carol_push_enabled !== false) presenca.push('Alertas da Carol');
     if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
@@ -319,10 +333,10 @@ export default function Onboarding({ reentry = false, onDone }) {
   const gravar = useCallback(async () => {
     const perfil = {};
     if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
-    if (draft.birth_date) perfil.birth_date = draft.birth_date;
-    const altura = parseNum(draft.height_cm);
     // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
-    const maus = profileValueProblems(draft);
+    const maus = profileValueProblems(draft, profile);
+    if (draft.birth_date && !maus.birth_date) perfil.birth_date = draft.birth_date;
+    const altura = parseNum(draft.height_cm);
     if (altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
     const peso = parseNum(draft.weight_kg);
     if (peso && !maus.weight_kg) perfil.weight_kg = peso;
@@ -338,7 +352,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       if (draft.training_altitude_m != null) perfil.training_altitude_m = draft.training_altitude_m;
     }
     const hr = parseNum(draft.resting_hr_bpm);
-    if (hr && hr >= 25 && hr <= 120) {
+    if (hr && !maus.resting_hr_bpm) {
       perfil.resting_hr_bpm = Math.round(hr);
     }
 
@@ -383,19 +397,17 @@ export default function Onboarding({ reentry = false, onDone }) {
   const gravarProva = useCallback(async () => {
     const userId = profile?.id;
     const distancia = parseNum(draft.race_distance_km);
-    const tempoSegundos = parseDurationToSeconds(draft.race_target_time);
-    if (!userId || !distancia || !tempoSegundos) return false;
+    const objetivo = goalTimeText(draft.race_target_time);
+    const tempoSegundos = parseDurationToSeconds(objetivo);
+    if (!userId || !distancia) return false;
     /* Reabrir o arranque pelo Perfil (reentry) restaura o rascunho com os
        campos da prova ainda preenchidos — sem esta verificação, terminá-lo
        outra vez inseria uma segunda prova igual, e o atleta nem via o
        formulário para dar por isso. O par nome+data chega: é o que ele
        reconheceria como "a mesma prova". */
     const nome = draft.race_name.trim();
-    const jaExiste = (raceEvents || []).some((e) => (
-      String(e?.name || '').trim().toLowerCase() === nome.toLowerCase()
-      && String(e?.date || '').slice(0, 10) === draft.race_date
-    ));
-    if (jaExiste) return true;
+    if (provaExistente) return true;
+    if (!tempoSegundos) return false;
     try {
       const payload = {
         user_id: userId,
@@ -404,7 +416,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         location: draft.race_location.trim(),
         race_type: draft.race_type,
         distance_km: distancia,
-        target_time: draft.race_target_time.trim(),
+        target_time: objetivo,
         target_time_seconds: tempoSegundos,
         target_pace_seconds_per_km: Math.round(tempoSegundos / distancia),
         // Sem nível declarado fica null: 'iniciante' aqui tornava impossível
@@ -436,7 +448,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, raceEvents]);
+  }, [profile, draft, raceEvents, provaExistente]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
@@ -481,7 +493,7 @@ export default function Onboarding({ reentry = false, onDone }) {
           distance_km: String(parseNum(draft.race_distance_km)),
           race_type: draft.race_type,
           location: draft.race_location.trim(),
-          target_time: draft.race_target_time.trim(),
+          target_time: goalTimeText(draft.race_target_time),
           ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
             ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
             : {}),
@@ -501,19 +513,22 @@ export default function Onboarding({ reentry = false, onDone }) {
   const [passoComErros, setPassoComErros] = useState(null);
   const problemas = (() => {
     switch (STEP_KEYS[step]) {
-      case 'quem-es': return profileValueProblems(draft);
+      case 'quem-es': return profileValueProblems(draft, profile);
       case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
-      case 'como-corres': return weeklyHabitProblems(draft);
-      case 'prova': return declaredRaceProblems(draft);
+      case 'como-corres': return { ...(draft.experience_level ? {} : { experience_level: 'Escolhe há quanto tempo corres, ou toca em «Saltar».' }), ...weeklyHabitProblems(draft) };
+      case 'prova': return problemasDaProva;
       default: return {};
     }
   })();
   const erros = passoComErros === step ? problemas : undefined;
   const continuar = () => {
+    const ilegivel = badFieldIn(scrollRef.current); // um número que o browser não leu
     const primeiro = Object.keys(problemas)[0];
+    if (ilegivel) { focusMissingField(ilegivel.el); return; }
     if (!primeiro) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
-    document.getElementById(`arr-${primeiro}`)?.focus();
+    // Ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
+    focusMissingField(`arr-${primeiro}`);
   };
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
      topo da página, e o leitor de ecrã não dizia que o passo mudou. */
@@ -527,7 +542,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     h1.focus({ preventScroll: true });
   }, [step]);
   // «Quem és» sem nada do que entra nas contas: diz-se no passo seguinte o que fica por calcular, sem travar ninguém.
-  const semDadosDeContas = !['birth_date', 'height_cm', 'weight_kg'].some((k) => String(draft[k] ?? '').trim());
+  // Também com um só em falta (11.ª crítica): o nascimento vazio passava sem uma palavra.
+  const emFalta = [['birth_date', 'a data de nascimento'], ['height_cm', 'a altura'], ['weight_kg', 'o peso']]
+    .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
+  const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
     if (step === 0) { onDone?.(); return; }
     setSentido(-1);
@@ -550,7 +568,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         <>
           {semDadosDeContas && (
             <p role="status" data-testid="arr-aviso-vazio" className="v2-arr-why" style={{ margin: '0 0 16px' }}>
-              No passo 1 ficaram por preencher a idade, a altura e o peso. Sem eles, as calorias e as zonas de treino não se calculam. Volta atrás, ou preenche-os depois no Perfil.
+              No passo 1 {emFalta.length > 1 ? 'ficaram' : 'ficou'} por preencher {juntar(emFalta)}. Sem {emFalta.length > 1 ? 'esses dados' : 'esse dado'}, as calorias e as zonas de treino não se calculam bem. Volta atrás, ou preenche depois no Perfil.
             </p>
           )}
           <StepObjetivo draft={draft} set={set} errors={erros} />
@@ -560,7 +578,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(declaredRaceProblems(draft)).length ? null : reactToRace(draft, semanas)} errors={erros} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
@@ -587,6 +605,13 @@ export default function Onboarding({ reentry = false, onDone }) {
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
             <GhostButton onClick={() => { set('goal', ''); avancar(); }}>Saltar</GhostButton>
+          </Barra>
+        );
+      case 'como-corres':
+        return (
+          <Barra>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
+            <GhostButton onClick={() => { for (const k of Object.keys(problemas)) set(k, ''); avancar(); }}>Saltar</GhostButton>
           </Barra>
         );
       case 'como-comes':

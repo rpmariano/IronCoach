@@ -11,7 +11,8 @@ import { DIETARY_RESTRICTIONS, toggleRestriction, normalizeRestrictions } from '
 import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
-import { FieldInput } from '../shared/registration/Field';
+import { raceGoalProblem } from '../../utils/plausibleValues';
+import { BAD_NUMBER_TEXT, FieldInput, isUnreadableNumber } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -65,8 +66,11 @@ function FieldLabel({ children }) {
 /* Campo real: <input>/<select>/<textarea>, nunca uma <div> a fazer de campo (auditoria UX/UI,
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
-export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error = null, ...rest }) {
+export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error: formError = null, onBlur, onInput, ...rest }) {
   const errorId = useId();
+  // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
+  const [bad, setBad] = useState(false);
+  const error = bad ? BAD_NUMBER_TEXT : formError;
   const El = as;
   const multiline = as === 'textarea';
   return (
@@ -77,6 +81,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
       <span className="v2-arr-field-wrap" style={{ display: 'block' }}>
         <El
           {...rest}
+          onBlur={(e) => { setBad(isUnreadableNumber(e.currentTarget)); onBlur?.(e); }}
+          onInput={(e) => { setBad(false); onInput?.(e); }}
           rows={multiline ? 3 : undefined}
           className={`v2-arr-ctl${suffix ? ' has-suffix' : ''}`}
           aria-invalid={error ? true : undefined}
@@ -231,6 +237,8 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           <Field
             label="Nascimento"
             type="date"
+            id="arr-birth_date"
+            error={errors.birth_date}
             value={draft.birth_date}
             onChange={(e) => set('birth_date', e.target.value)}
           />
@@ -274,19 +282,21 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         </div>
         <div className="v2-arr-row">
           <Field
-            label="Onde treinas? (cidade)"
+            label="Onde treinas? (cidade, opcional)"
             type="text"
             placeholder="Ex.: Lisboa, Porto"
             value={draft.training_city || ''}
             onChange={(e) => set('training_city', e.target.value)}
           />
           <Field
-            label="FC repouso"
+            label="FC em repouso (opcional)"
             type="number"
             inputMode="numeric"
             placeholder="Ex.: 52"
             suffix="bpm"
             narrow
+            id="arr-resting_hr_bpm"
+            error={errors.resting_hr_bpm}
             value={draft.resting_hr_bpm || ''}
             onChange={(e) => set('resting_hr_bpm', e.target.value)}
           />
@@ -294,7 +304,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
       </div>
 
       <CarolNote>
-        A cidade permite-me ver a previsão do tempo para os teus treinos. A FC em repouso (opcional) ajuda-me a vigiar a fadiga.
+        A cidade permite-me ver a previsão do tempo para os teus treinos. A FC em repouso ajuda-me a vigiar a fadiga.
       </CarolNote>
     </>
   );
@@ -367,9 +377,11 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="shrink-0" style={{ marginTop: 22 }}>
         <FieldLabel>Há quanto tempo corres?</FieldLabel>
         <div className="v2-arr-opts">
-          {TEMPO_A_CORRER.map((n) => (
+          {TEMPO_A_CORRER.map((n, i) => (
             <OptionCard
               key={n.key}
+              id={i === 0 ? 'arr-experience_level' : undefined}
+              describedBy={i === 0 && errors.experience_level ? 'arr-experience_level-erro' : undefined}
               tone="run"
               title={n.title}
               description={n.description}
@@ -378,6 +390,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
             />
           ))}
         </div>
+        {errors.experience_level && <p id="arr-experience_level-erro" role="alert" className="v2-arr-err">{errors.experience_level}</p>}
       </div>
 
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>
@@ -629,6 +642,8 @@ export function StepMemorias({ draft, set }) {
 /* ── 7 · A tua prova ─────────────────────────────────────────────────────── */
 
 export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
+  // Com o erro à vista, o tempo que faltava completar («1:45» numa meia é 1:45:00), como no formulário da prova.
+  const sugestaoObjetivo = errors.race_target_time ? raceGoalProblem(draft)?.suggestion?.text || null : null;
   return (
     <>
       <CarolHead title="Para que dia treinamos?" mood={reaction?.mood}>
@@ -676,13 +691,22 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
         <Field
           label="Objetivo de tempo"
           type="text"
-          inputMode="numeric"
+          inputMode="text"
           placeholder="Ex.: 1:45:00"
           id="arr-race_target_time"
           error={errors.race_target_time}
           value={draft.race_target_time}
           onChange={(e) => set('race_target_time', e.target.value)}
         />
+        {sugestaoObjetivo && (
+          <button
+            type="button"
+            className="v2-act is-race"
+            onClick={() => { set('race_target_time', sugestaoObjetivo); document.getElementById('arr-race_target_time')?.focus(); }}
+          >
+            Usar {sugestaoObjetivo}
+          </button>
+        )}
         <div>
           <FieldLabel>Terreno</FieldLabel>
           <div className="v2-arr-chips">

@@ -142,7 +142,7 @@ describe('Perfil — Design v2', () => {
     let guardar = screen.getByRole('button', { name: /Guardar alterações/ });
     expect(guardar).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByTestId('perfil-save-hint')).toBeNull();
-    expect(guardar.parentElement).toBe(screen.getByTestId('action-bar'));
+    expect(screen.getByTestId('action-bar')).toContainElement(guardar);
     v1.unmount();
 
     ligarV2();

@@ -85,7 +85,7 @@ describe('Registo da prova — tempo impossível', () => {
   it('ao gravar, bloqueia — nada vai à análise', async () => {
     renderReg();
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '123' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     expect((await screen.findAllByText('Tempo oficial: 1:23 parece minutos — querias dizer 1:23:00?')).length).toBeGreaterThan(0);
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
@@ -113,7 +113,7 @@ describe('Registo da prova — a ligação falha depois de gravar à mão', () =
     mocks.invoke.mockResolvedValue({ data: { run: gravada }, error: null });
     renderReg();
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '56:40' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir/ }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await waitFor(() => expect(mocks.ops.some((o) => o.patch?.race_id)).toBe(true));

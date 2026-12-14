@@ -190,7 +190,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   it('BUG CORRIGIDO (2026-08-30) — o Hub embutido ao EDITAR uma prova gravada também respeita o início real da preparação (draft ficava sem created_at)', () => {
     // A correção do macrociclo comprimido (calculateRaceTrainingPlan) só
     // funciona se `race.created_at` chegar até ela. O RaceHubView embutido
-    // na aba "Treino e Evolução" recebe `race={draft}` — e o useEffect que
+    // na aba "Treino e evolução" recebe `race={draft}` — e o useEffect que
     // popula o draft ao editar uma prova gravada listava os campos do
     // formulário um a um, sem created_at, porque nunca é editável. Isso
     // fazia TODA prova em edição parecer "sem created_at" (nunca
@@ -210,7 +210,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       useAppStore.setState({ raceEvents: [compressedRace], editingRaceId: 'race-comprimida' });
       renderAgenda();
 
-      // Aba inicial ao editar já é "Treino e Evolução" (o Hub embutido).
+      // Aba inicial ao editar já é "Treino e evolução" (o Hub embutido).
       const baseCard = screen.getByTestId('race-hub-phase-base');
       expect(within(baseCard).getByText('Não realizada')).toBeInTheDocument();
       expect(within(baseCard).queryByText('Concluída')).not.toBeInTheDocument();
@@ -270,7 +270,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   });
 
   /* 9.ª crítica, P2: era um modal «Dados Incompletos» com um erro de cada vez, a data vinha com o dia de
-     hoje e o «Treino e Evolução» de uma prova por gravar era um hub vazio. */
+     hoje e o «Treino e evolução» de uma prova por gravar era um hub vazio. */
   it('prova nova: sem separadores e com a data vazia; guardar em branco mostra todos os erros junto dos campos', async () => {
     renderAgenda();
     expect(screen.queryByRole('tab')).toBeNull();
@@ -378,7 +378,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   it('a editar uma prova sem mexer em nada, o hub não tem "Guardar prova"; nos detalhes está desativado até haver alterações', () => {
     useAppStore.setState({ editingRaceId: 'race-1', activeTab: 'holistica' });
     renderAgenda();
-    // Abre no Hub ("Treino e Evolução"): nada para gravar, nenhuma barra.
+    // Abre no Hub ("Treino e evolução"): nada para gravar, nenhuma barra.
     expect(screen.queryByRole('button', { name: /Guardar prova/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-bar')).not.toBeInTheDocument();
 
@@ -388,7 +388,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
 
     // De volta ao hub com a alteração por gravar: a barra fica.
-    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e evolução$/i }));
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
   });
 
@@ -408,14 +408,14 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(useAppStore.getState().pendingCalendarDate).toBeNull();
   });
 
-  it('permite alternar entre "Treino e Evolução" e "Detalhes da prova"', () => {
+  it('permite alternar entre "Treino e evolução" e "Detalhes da prova"', () => {
     useAppStore.setState({ editingRaceId: 'race-1' });
     renderAgenda();
 
-    // Começa em Treino e Evolução
+    // Começa em Treino e evolução
     expect(screen.getByTestId('race-hub-countdown')).toBeInTheDocument();
     expect(screen.getByText(/Evolução e prontidão/i)).toBeInTheDocument();
-    expect(screen.getByText(/Macrociclo/i)).toBeInTheDocument();
+    expect(screen.getByText(/As fases do plano/)).toBeInTheDocument();
     // A fase aparece em mais do que um sítio no macrociclo (o rótulo da fase
     // atual e a linha dela na lista), por isso conta-se em vez de exigir uma
     // só — com a data da prova relativa a hoje, quantas vezes aparece depende
@@ -426,8 +426,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     abrirDetalhes();
     expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa')).toBeInTheDocument();
 
-    // Volta para Treino e Evolução
-    fireEvent.click(screen.getByRole('tab', { name: /^Treino e Evolução$/i }));
+    // Volta para Treino e evolução
+    fireEvent.click(screen.getByRole('tab', { name: /^Treino e evolução$/i }));
     expect(screen.getByTestId('race-hub-countdown')).toBeInTheDocument();
   });
 
@@ -441,7 +441,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     // é <input type="number">, nenhum dos dois é combobox, por isso não
     // desloca os índices entre estrada e trail.
     function comboboxes() {
-      return screen.getAllByRole('combobox');
+      // A Distância é texto com sugestões (datalist), e também tem o papel de combobox: só os <select>.
+      return screen.getAllByRole('combobox').filter((el) => el.tagName === 'SELECT');
     }
     function distanceInput() {
       return screen.getByLabelText(/Distância \(km\)/i);
@@ -468,7 +469,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
-      expect(distanceInput().getAttribute('step')).toBe('any');
+      expect(distanceInput()).toHaveAttribute('inputmode', 'decimal');
       fireEvent.click(screen.getByRole('button', { name: /^Meia Maratona$/ }));
       expect(distanceInput().value).toBe('21.0975');
       expect(distanceInput().validity.valid).toBe(true);
@@ -679,7 +680,7 @@ describe('RunAgenda — hora de partida', () => {
 
   const abrirHora = () => {
     abrirDetalhes();
-    return screen.getByLabelText('Hora de partida');
+    return screen.getByLabelText('Hora de partida (opcional)');
   };
 
   it("a hora vinda da BD ('09:00:00') abre como 09:00, grava-se em 'HH:MM' e reabre assim", async () => {
@@ -706,7 +707,7 @@ describe('RunAgenda — hora de partida', () => {
     const campo = abrirHora();
 
     // Opcional = sem asterisco de obrigatório ao lado do rótulo.
-    expect(document.querySelector('label[for="ra-hora-de-partida"]').textContent).toBe('Hora de partida');
+    expect(document.querySelector('label[for="ra-hora-de-partida"]').textContent).toBe('Hora de partida (opcional)');
 
     fireEvent.change(campo, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
@@ -815,7 +816,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     fireEvent.change(notas(), { target: { value: 'Levar géis extra.' } });
     expect(botaoGuardar()).toBeEnabled();
 
-    irPara(/^Treino e Evolução$/i);
+    irPara(/^Treino e evolução$/i);
     fireEvent.click(screen.getByTestId('race-hub-mark-completed'));
     fireEvent.click(screen.getByRole('button', { name: /Sim, concluída/i }));
 
@@ -846,7 +847,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     renderAgenda();
     expect(screen.getByTestId('race-hub-completed')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /^Detalhes da prova$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /^Treino e Evolução$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Treino e evolução$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar prova/i })).not.toBeInTheDocument();
     // O botão diz o que apaga: a prova (regra do Rui, 2026-11-15).
     expect(screen.getAllByRole('button', { name: 'Eliminar prova' }).length).toBeGreaterThan(0);
@@ -880,7 +881,7 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     fireEvent.change(notas(), { target: { value: 'Dorsal levantado na véspera.' } });
     expect(botaoGuardar()).toBeEnabled();
 
-    irPara(/^Treino e Evolução$/i);
+    irPara(/^Treino e evolução$/i);
     fireEvent.click(obterInfo());
 
     await waitFor(() => {
@@ -962,6 +963,7 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
     renderAgenda();
     abrirDetalhes();
     expect(screen.getByText(/Vai chocar com o plano/i)).toBeInTheDocument();
+    expect(screen.getByText(/depois de guardares, quero falar/)).toBeInTheDocument();
     expect(screen.getByText(/Outra Prova/i)).toBeInTheDocument();
   });
 
@@ -1175,7 +1177,7 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.queryByText('Editar Prova')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument();
     // Os dois separadores continuam lá, no subnav partilhado.
-    expect(screen.getByRole('tab', { name: /^Treino e Evolução$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Treino e evolução$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /^Detalhes da prova$/i })).toBeInTheDocument();
   });
 

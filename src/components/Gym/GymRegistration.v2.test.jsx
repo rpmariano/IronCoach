@@ -46,7 +46,7 @@ describe('Ginásio v2 — começa pelo print (#120)', () => {
     expect(screen.queryByText('Que treino foi')).toBeNull();
     expect(screen.queryByText('Exercícios')).toBeNull();
     // Sem prints, o «Analisar» da barra não grava um treino vazio.
-    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
     expect(screen.queryByRole('button', { name: 'Preencher à mão' })).toBeNull();

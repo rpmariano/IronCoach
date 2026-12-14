@@ -19,7 +19,6 @@
 .v2-rep { display: grid; gap: 16px; padding: 16px; color: var(--v2-ink); font-family: var(--v2-font); background: var(--v2-panel); }
 .v2-rep-field { display: grid; gap: 6px; }
 .v2-rep-label { font-size: 14px; font-weight: 600; color: var(--v2-ink); }
-.v2-rep-label .is-req { color: var(--danger); margin-left: 2px; }
 .v2-rep-hint { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--v2-ink2); }
 
 /* Juntar imagens: a área tracejada, como a dos prints dos registos (.v2-reg-shot). */

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
+import { muscleGroupLabel } from '../../../utils/exerciseLocker';
 import Chip from '../Chip';
 import { foodKey } from '@formulas/foodKey.ts';
 import { describeLast, exerciseFromLocker } from '../../../utils/gymSets';
@@ -44,7 +45,7 @@ export default function ExerciseLockerPicker({ rows, onPick, onClose }) {
         <div className="v2-arm-chips" role="group" aria-label="Filtrar por grupo muscular">
           {groups.map(g => (
             <Chip key={g} active={group === g} aria-pressed={group === g} variant="gym" type="button" onClick={() => setGroup(group === g ? null : g)}>
-              {g}
+              {muscleGroupLabel(g)}
             </Chip>
           ))}
         </div>
@@ -61,7 +62,7 @@ export default function ExerciseLockerPicker({ rows, onPick, onClose }) {
               <li key={r.id || r.name_key}>
                 <button type="button" onClick={() => onPick(exerciseFromLocker(r))} className="v2-arm-pick-b">
                   <span className="v2-arm-pick-n">{r.name}</span>
-                  <span className="v2-arm-pick-l">{last || r.category}</span>
+                  <span className="v2-arm-pick-l">{last || muscleGroupLabel(r.category)}</span>
                 </button>
               </li>
             );

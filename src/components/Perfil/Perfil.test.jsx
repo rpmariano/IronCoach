@@ -354,20 +354,19 @@ describe('Perfil — FC em repouso (resting_hr_bpm)', () => {
     });
   });
 
-  it('um valor fora do intervalo (5) é descartado silenciosamente — save completa sem erro', async () => {
+  // 11.ª crítica: saía do pedido em silêncio e dizia «Guardado». Agora diz-se no campo e na barra.
+  it.each(['5', '200'])('um valor fora do intervalo (%s) não se grava, e diz-se no campo e na barra', async (value) => {
     render(<Perfil />);
-    // A tab Pessoal é a default — o input resting_hr_bpm já está visível.
-    fireEvent.change(screen.getByDisplayValue('52'), { target: { value: '5' } });
-    const saveBtn = screen.getByRole('button', { name: /Guardar altera/ });
-    // Botão está ativo porque isDirty=true.
-    expect(saveBtn).not.toBeDisabled();
-    fireEvent.click(saveBtn);
-
-    // O save completa: isDirty→false → botão fica desativado (sempre no DOM mas disabled).
-    // Se houvesse erro (alert), isDirty ficaria true e o botão mantinha-se ativo.
-    await waitFor(() => expect(saveBtn).toBeDisabled());
-    // Nenhuma chamada ao Supabase — updates era vazio após descartar o campo.
+    const campo = screen.getByDisplayValue('52');
+    fireEvent.change(campo, { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent(/: escreve um número entre 25 e 120 bpm\.$/);
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(campo).toHaveAccessibleDescription('Escreve um número entre 25 e 120 bpm.');
+    await waitFor(() => expect(campo).toHaveFocus());
     expect(mocks.updates.length).toBe(0);
+    fireEvent.change(campo, { target: { value: '58' } });
+    expect(screen.queryByTestId('save-error-line')).toBeNull();
   });
 
   it('um valor dentro do intervalo (58) é gravado normalmente', async () => {
@@ -377,16 +376,6 @@ describe('Perfil — FC em repouso (resting_hr_bpm)', () => {
 
     await waitFor(() => expect(mocks.updates.length).toBe(1));
     expect(mocks.updates[0]).toEqual({ resting_hr_bpm: 58 });
-  });
-
-  it('um valor muito alto (200) também é descartado silenciosamente', async () => {
-    render(<Perfil />);
-    fireEvent.change(screen.getByDisplayValue('52'), { target: { value: '200' } });
-    const saveBtn = screen.getByRole('button', { name: /Guardar altera/ });
-    fireEvent.click(saveBtn);
-
-    await waitFor(() => expect(saveBtn).toBeDisabled());
-    expect(mocks.updates.length).toBe(0);
   });
 });
 

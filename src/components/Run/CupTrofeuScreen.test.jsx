@@ -857,7 +857,7 @@ describe('CupTrofeuScreen', () => {
       const confirmada = { ...PROPOSTA, match_status: 'confirmada', category_position: 29 };
       montar(comResultados({ rows: [confirmada], standing }), () => {}, { initialMode: 'calendario' });
       expect(screen.getByTestId('cup-classificacao-tua')).toHaveTextContent('A tua: 12.º M35 na geral · 43 pontos');
-      expect(screen.getByTestId('cup-classificacao-geral')).toHaveTextContent('Classificação geral oficial, lida a 24/01.');
+      expect(screen.getByTestId('cup-classificacao-geral')).toHaveTextContent('Classificação geral oficial, lida a 24 jan.');
       // A folha da jornada: os pontos calculados pela app dizem-se provisórios.
       fireEvent.click(screen.getByTestId('cup-cal-r-c2-abrir'));
       expect(screen.getByTestId('cup-jornada-resultado')).toHaveTextContent('Tempo oficial 36:12 · 29.º M35 · 5 pontos (provisórios)');

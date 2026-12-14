@@ -252,7 +252,7 @@ describe('O + dentro do hub da prova · exclusivo', () => {
   };
   const noHub = () => useAppStore.setState({ editingRaceId: 'race-9', openCreationMode: 'race' });
 
-  for (const [texto, modo] of [['Registar corrida', 'run'], ['Registar refeição', 'meal'], ['Registar treino', 'workout'], ['Registar avaliação', 'assessment']]) {
+  for (const [texto, modo] of [['Registar corrida', 'run'], ['Registar refeição', 'meal'], ['Registar ginásio', 'workout'], ['Registar avaliação', 'assessment']]) {
     it(`v2: «${texto}» a partir do hub esconde o hub, e fechar volta a ele`, () => {
       act(() => setDesignV2(true));
       noHub();

@@ -163,11 +163,11 @@ export default function Layout({ children }) {
     const now = Date.now();
     if (now - lastLogoClickAt.current < 1000) {
       lastLogoClickAt.current = 0;
-      setActiveTab('admin');
+      goTab('admin');
       return;
     }
     lastLogoClickAt.current = now;
-    setActiveTab('home');
+    goTab('home');
   };
 
   useEffect(() => {
@@ -212,7 +212,7 @@ export default function Layout({ children }) {
     if (setActiveTab('calendario')) setOpenCreationMode(mode);
   };
 
-  /* A barra inferior fecha o ecrã "O plano" (openCreationMode 'plano').
+  /* A barra inferior e o cabeçalho (Calendário, Perfil, o logótipo) fecham o ecrã "O plano" (openCreationMode 'plano').
      É só leitura e abre por cima do separador — sem isto, tocar em Home
      (o separador onde já se estava) não fazia nada e tocar noutro mudava
      o separador por baixo com o plano ainda a tapar tudo: o atleta ficava
@@ -235,6 +235,9 @@ export default function Layout({ children }) {
        mudança, e aí não houve escolha nenhuma (aviso do hook, 2026-12-08). */
     const moved = setActiveTab(tab);
     if (moved && tab !== activeTab) haptic('select');
+    /* Um ecrã por cima que não se feche sozinho tapava o destino (11.ª crítica, P1): com a mudança
+       feita, fecha-se. Um com alterações por guardar já a travou antes, no navGuard. */
+    if (moved && v2 && useAppStore.getState().openCreationMode) useAppStore.getState().resetToTabRootV2();
     return moved;
   };
 
@@ -303,7 +306,7 @@ export default function Layout({ children }) {
             <BugNotificationsHandler />
             {/* O Calendário saiu da barra para aqui (2026-09-13): continua a um
                 toque, mas a barra ficou para o que a app é. */}
-            <HeaderIconBtn label="Calendário" active={activeTab === 'calendario'} onClick={() => setActiveTab('calendario')}>
+            <HeaderIconBtn label="Calendário" active={activeTab === 'calendario'} onClick={() => goTab('calendario')}>
               <Calendar size={18} />
             </HeaderIconBtn>
             {/* Calculadora de ritmo: à direita do Calendário (pedido do
@@ -313,7 +316,7 @@ export default function Layout({ children }) {
               <Calculator size={18} />
             </HeaderIconBtn>
             {/* O Perfil deixou o âmbar: o âmbar é só da prova. */}
-            <HeaderIconBtn label="Perfil" active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')}>
+            <HeaderIconBtn label="Perfil" active={activeTab === 'perfil'} onClick={() => goTab('perfil')}>
               <User size={18} />
             </HeaderIconBtn>
           </div>
@@ -354,7 +357,7 @@ export default function Layout({ children }) {
           items={[
             { key: 'run', label: 'Registar corrida', icon: <Footprints size={18} />, color: 'var(--run)', go: () => goRegister('corrida', 'run', sheetDay) },
             { key: 'meal', label: 'Registar refeição', icon: <Camera size={18} />, color: 'var(--nutrition)', go: () => goRegister('nutricao', 'meal', sheetDay) },
-            { key: 'workout', label: 'Registar treino', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout', sheetDay) },
+            { key: 'workout', label: 'Registar ginásio', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout', sheetDay) },
             { key: 'assessment', label: 'Registar avaliação', icon: <User size={18} />, color: 'var(--body)', go: () => goRegister('corpo', 'assessment', sheetDay) },
             // Num dia que já passou não se marca uma prova, e a água é a de hoje.
             ...(sheetDay ? [] : [{ key: 'race', label: 'Marcar prova', icon: <Trophy size={18} />, color: 'var(--race)', go: () => goRegister(activeTab, 'race') }]),
@@ -431,7 +434,7 @@ export default function Layout({ children }) {
               }} 
             />
             <FabItem delayIndex={1} 
-              label="Registar treino"
+              label="Registar ginásio"
               tone="gym"
               ink="var(--gym-ink)"
               icon={<Dumbbell size={14} />} 

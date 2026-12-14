@@ -88,7 +88,7 @@ function Splits({ plan }) {
    troços e o v2 tinha perdido. A hora de partida (ou o atalho para a marcar), a indicação «por
    esforço» no trail, as notas do plano além da primeira, «Buscar o percurso» e guardar ou partilhar
    o plano como imagem, que é o que serve na manhã da prova sem rede. */
-function PlanTools({ plan, race, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) {
+function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) {
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
   const startTime = normalizeStartTime(race?.start_time);
@@ -118,7 +118,7 @@ function PlanTools({ plan, race, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) 
         <p className="v2-sub" data-testid="race-pacing-start-time">Partida às {startTime}</p>
       ) : (
         <div className="v2-plan-row">
-          <p className="v2-sub" data-testid="race-pacing-start-time-missing">Sem hora de partida: marca-a para eu planear a véspera.</p>
+          <p className="v2-sub" data-testid="race-pacing-start-time-missing">{moment === 'dia' ? 'A hora de partida está por marcar.' : 'Sem hora de partida: marca-a para eu planear a véspera.'}</p>
           {onGoToEdit && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={onGoToEdit}>Marcar a hora</button>}
         </div>
       )}
@@ -299,7 +299,7 @@ export default function RaceHubV2({
             {onGoToEdit && <button type="button" className="v2-btn is-quiet" style={{ marginBottom: 8 }} onClick={onGoToEdit}>Marcar o objetivo de tempo</button>}
           </div>
         ))}
-        {moment !== 'longe' && !partiu && <PlanTools plan={plan} race={race} onGoToEdit={onGoToEdit} onFetchWebInfo={onFetchWebInfo} fetchingWebInfo={fetchingWebInfo} />}
+        {moment !== 'longe' && !partiu && <PlanTools plan={plan} race={race} moment={moment} onGoToEdit={onGoToEdit} onFetchWebInfo={onFetchWebInfo} fetchingWebInfo={fetchingWebInfo} />}
         {partiu && plan && (
           <details className="v2-metodo" data-testid="race-hub-plan-collapsed">
             <summary>O plano dos ritmos</summary>

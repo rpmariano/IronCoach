@@ -4,7 +4,7 @@ import '../../../styles/v2-exed.css';
 import '../../../styles/v2-armario.css';
 import AddButton from '../AddButton';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
-import { Field, FieldInput, FieldTextarea, keepVisible } from './Field';
+import { Field, FieldInput, FieldTextarea, WithFieldError, keepVisible } from './Field';
 import { isMeasurableGoal } from '@formulas/goalCheck.ts';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
@@ -88,16 +88,19 @@ function DoneToggle({ done, onToggle, ariaLabel, buttonRef }) {
 
 /* − [valor] + : o valor continua a escrever-se; os botões (44 px) mexem-lhe a partir do que lá está
    ou da sugestão (nudgeSet). */
-function Stepper({ id, text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
+function Stepper({ id, problem = null, text, inputLabel, value, placeholder, step, inputMode, onType, onNudge, minusLabel, plusLabel }) {
   // O conjunto fechado (lote 7): o quadrado de 44 com o filete; o fundo do passo vem do v2-exed.css.
   const btn = 'v2-btn is-quiet is-sm is-sq shrink-0 v2-exed-step';
   return (
     <div className="min-w-0">
       <span className="text-[11px] text-[var(--text-3)] mb-1 block px-0.5">{text}</span>
+      <WithFieldError id={id}>{(onProblem) => (
       <div className="flex items-center gap-1">
         <button type="button" onClick={() => onNudge(-step)} aria-label={minusLabel} className={btn}><Minus size={16} aria-hidden="true" /></button>
         <FieldInput
           id={id}
+          problem={problem}
+          onProblem={onProblem}
           type="number"
           inputMode={inputMode}
           min="0"
@@ -110,11 +113,12 @@ function Stepper({ id, text, inputLabel, value, placeholder, step, inputMode, on
         />
         <button type="button" onClick={() => onNudge(step)} aria-label={plusLabel} className={btn}><Plus size={16} aria-hidden="true" /></button>
       </div>
+      )}</WithFieldError>
     </div>
   );
 }
 
-function StrengthSets({ ex, last, onExercise }) {
+function StrengthSets({ ex, last, onExercise, setProblem }) {
   const patchSet = (key, patch) => onExercise({ ...ex, sets: ex.sets.map(s => (s.key === key ? { ...s, ...patch } : s)) });
   const name = label(ex);
   const seconds = repUnitOf(ex) === 's';
@@ -136,8 +140,8 @@ function StrengthSets({ ex, last, onExercise }) {
         const sug = setSuggestion(ex, idx, last);
         const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
         /* #95: a série feita fecha-se numa linha verde («Série 1 · 12 × 40 kg ✓»). Desmarcar o ✓
-           reabre-a para corrigir. */
-        if (s.done) {
+           reabre-a para corrigir. Com um valor impossível não se fecha: o erro ficava sem campo. */
+        if (s.done && !setProblem(ex, s.key, 'reps') && !setProblem(ex, s.key, 'weight')) {
           const reps = s.reps !== '' && s.reps != null ? s.reps : sug?.reps;
           const kg = s.weight !== '' && s.weight != null ? s.weight : sug?.weight;
           const txt = [reps ? `${reps} ${seconds ? 's' : 'reps'}` : null, kg ? `${String(kg).replace('.', ',')} kg` : null].filter(Boolean).join(' × ');
@@ -184,6 +188,8 @@ function StrengthSets({ ex, last, onExercise }) {
             <div className="flex flex-col gap-2">
               {seconds ? (
                 <Stepper
+                  id={`gs-reps-${s.key}`}
+                  problem={setProblem(ex, s.key, 'reps')}
                   text="Segundos"
                   inputLabel={`Segundos da série ${idx + 1}, ${name}`}
                   value={s.reps}
@@ -198,6 +204,7 @@ function StrengthSets({ ex, last, onExercise }) {
               ) : (
                 <Stepper
                   id={`gs-reps-${s.key}`}
+                  problem={setProblem(ex, s.key, 'reps')}
                   text="Repetições"
                   inputLabel={`Repetições da série ${idx + 1}, ${name}`}
                   value={s.reps}
@@ -212,6 +219,7 @@ function StrengthSets({ ex, last, onExercise }) {
               )}
               <Stepper
                 id={`gs-kg-${s.key}`}
+                problem={setProblem(ex, s.key, 'weight')}
                 text="Peso (kg)"
                 inputLabel={`Peso da série ${idx + 1} (kg), ${name}`}
                 value={s.weight}
@@ -306,7 +314,7 @@ function CardioRow({ ex, onExercise }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
      tudo colapsado; um exercício novo abre-se. #125: com `openStorageKey`, sobrevive a a app
@@ -590,7 +598,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                   )}
                   {type === 'cardio'
                     ? <CardioRow ex={ex} onExercise={(next) => replace(ex.key, next)} />
-                    : <StrengthSets ex={ex} last={last} onExercise={(next) => replace(ex.key, next)} />}
+                    : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
                   {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
                   {showDetails ? (
                     <div className="v2-exed-details space-y-2.5">{detailFields}</div>

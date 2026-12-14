@@ -48,7 +48,7 @@ describe('BugNotificationsHandler', () => {
     expect(screen.getByRole('button', { name: 'Responder' })).toBeDisabled();
     fireEvent.click(naoFunciona);
     expect(naoFunciona).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('O que continua a falhar? (obrigatório)')).toBeInTheDocument();
+    expect(screen.getByLabelText('O que continua a falhar?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Responder' })).toBeEnabled();
     expect(naoFunciona.closest('.v2-rep').innerHTML).not.toMatch(/rgba\(|uppercase|tracking-|bg-\[var/);
   });

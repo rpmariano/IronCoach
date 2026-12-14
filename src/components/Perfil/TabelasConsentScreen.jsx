@@ -35,7 +35,7 @@ import { haptic } from '../../utils/haptics';
 
 /** O que passa a ver-se com o consentimento das tabelas. */
 const PASSA_A_VER_SE = [
-  'O teu nome abreviado (por exemplo, "Rui M.")',
+  'O teu nome abreviado (por exemplo, «Rui M.»)',
   'O teu escalão etário',
   'O teu nível e a modalidade que preparas',
   'Quanto do teu plano cumpriste',
@@ -143,7 +143,7 @@ export default function TabelasConsentScreen({ onClose }) {
           id="consent-leaderboard"
           testId="tabelas-switch-leaderboard"
           titulo="Aparecer nas tabelas com o meu nome abreviado"
-          descricao={`A tabela de cada quinzena tem os 10 que mais cumprem o plano no teu escalão, de entre quem aceitou aparecer. Se lá estiveres, apareces como "${nomeCurto}", com o escalão, o nível, a modalidade e quanto do plano cumpriste. Só vê as tabelas quem também aparece nelas. É uma escolha à parte: ligar a de cima não liga esta.`}
+          descricao={`A tabela de cada quinzena tem os 10 que mais cumprem o plano no teu escalão, de entre quem aceitou aparecer. Se lá estiveres, apareces como «${nomeCurto}», com o escalão, o nível, a modalidade e quanto do plano cumpriste. Só vê as tabelas quem também aparece nelas. É uma escolha à parte: ligar a de cima não liga esta.`}
           checked={nasTabelas}
           onChange={(on) => trocar('leaderboard', on)}
           disabled={aGravar !== null || !naMedia}

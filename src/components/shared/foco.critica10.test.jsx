@@ -50,7 +50,7 @@ describe('o foco depois de falhar', () => {
     fireEvent.change(document.getElementById('perfil-altura'), { target: { value: '181' } });
     const guardar = document.getElementById('perfil-guardar');
     tocarEPerderOFoco(guardar);
-    await screen.findByText('Erro ao guardar o perfil.');
+    await screen.findByText(/as alterações não ficaram guardadas/);
     await waitFor(() => expect(guardar).toHaveFocus());
   });
 
@@ -62,7 +62,7 @@ describe('o foco depois de falhar', () => {
     await waitFor(() => expect(document.activeElement.tagName).toBe('H1')); // o foco ao abrir
     const guardar = document.getElementById('ra-guardar');
     tocarEPerderOFoco(guardar);
-    await screen.findByText('Erro ao guardar prova.');
+    await screen.findByText(/a prova não ficou guardada/);
     await waitFor(() => expect(guardar).toHaveFocus());
   });
 

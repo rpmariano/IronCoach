@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, ChevronRight, Lock } from 'lucide-react';
+import { dayLabel } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { Sheet, useEscapeClose } from '../shared/Sheet';
@@ -62,13 +63,9 @@ const METRIC = 'plan_execution';
 const COLUNAS = 'metric, age_band, gender, terrain, window_start, window_end, n_band, boundaries, computed_at';
 
 function formatarJanela(inicio, fim) {
-  const dia = (iso) => {
-    const d = new Date(`${iso}T00:00:00`);
-    return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', '');
-  };
   // window_end é exclusivo: o último dia da janela é o anterior.
   const ultimo = new Date(Date.parse(`${fim}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
-  return `${dia(inicio)} a ${dia(ultimo)}`;
+  return `${dayLabel(inicio)} a ${dayLabel(ultimo)}`;
 }
 
 /* A curva da distribuição, com a marca do atleta. Desenhada só com as 19

@@ -221,9 +221,8 @@
 }
 
 .rh-pill-active {
-  background: linear-gradient(135deg, var(--race), var(--race-deep));
+  background: var(--race);
   color: var(--race-ink);
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
   border: 1px solid color-mix(in srgb, var(--race) 60%, transparent);
 }
 

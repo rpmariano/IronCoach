@@ -44,7 +44,7 @@ describe('Refeição v2 — começa pelas fotos', () => {
     expect(screen.queryByText('Que refeição')).toBeNull();
     expect(screen.queryByText('O que comeste')).toBeNull();
     // Sem fotos, o «Analisar» da barra não grava uma refeição vazia.
-    expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/ })).toBeDisabled();
 
     fireEvent.click(screen.getByTestId('meal-reg-manual'));
     expect(screen.queryByRole('button', { name: 'Preencher à mão' })).toBeNull();
@@ -79,7 +79,7 @@ describe('Refeição v2 — começa pelas fotos', () => {
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
     expect(screen.getByTestId('meal-read-items')).toHaveTextContent('arroz');
     expect(screen.queryByRole('button', { name: 'Preencher à mão' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/ })).toBeEnabled();
   });
 
   it('uma leitura que falha também abre o formulário (grava-se assim), com a nota à vista', async () => {
@@ -89,7 +89,7 @@ describe('Refeição v2 — começa pelas fotos', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText('Que refeição');
     expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/guardar assim/);
-    expect(screen.getByRole('button', { name: /Analisar refeição/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar refeição/ })).toBeEnabled();
   });
 
   it('com um rascunho, abre logo o formulário (a app recarregou a meio)', () => {

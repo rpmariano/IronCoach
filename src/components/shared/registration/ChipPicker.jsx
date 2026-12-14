@@ -9,7 +9,7 @@ const VISIBLE_BY_DEFAULT = 6;
    livre vindo da Carol ou de um registo antigo). Extraído de
    Gym/GymRegistration.jsx (registo unificado, F1-pré) para os outros
    módulos o poderem usar. */
-export default function ChipPicker({ id, label, hint, options, selected, onToggle, variant = 'gym' }) {
+export default function ChipPicker({ id, label, hint, options, selected, onToggle, variant = 'gym', labelOf = (c) => c }) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? options : options.filter((c, i) => i < VISIBLE_BY_DEFAULT || selected.includes(c));
   const hiddenCount = options.length - visible.length;
@@ -24,7 +24,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
       >
         {visible.map(c => (
           <Chip key={c} active={selected.includes(c)} aria-pressed={selected.includes(c)} variant={variant} onClick={() => onToggle(c)} type="button">
-            {c}
+            {labelOf(c)}
           </Chip>
         ))}
         {hiddenCount > 0 && !expanded && (
@@ -47,7 +47,7 @@ export default function ChipPicker({ id, label, hint, options, selected, onToggl
         )}
         {selected.filter(c => !options.includes(c)).map(c => (
           <Chip key={c} active aria-pressed variant={variant} onClick={() => onToggle(c)} type="button">
-            {c}
+            {labelOf(c)}
           </Chip>
         ))}
       </div>

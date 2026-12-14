@@ -119,7 +119,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(screen.getByText('Exercícios e séries')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar treino/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeInTheDocument();
   });
 
   /* O caso do backlog (specs/carol-frases-contexto.md): fala só ela, na
@@ -140,7 +140,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     fireEvent.change(screen.getByLabelText(/^Objetivo/), { target: { value: 'chegar às 12' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -175,7 +175,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Bicicleta' } });
     fireEvent.change(screen.getByLabelText('Tempo (min), Bicicleta'), { target: { value: '20' } });
     fireEvent.change(screen.getByLabelText('Distância (km), Bicicleta'), { target: { value: '8' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -204,7 +204,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Supino' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '8' } });
     fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '40' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -216,7 +216,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
   });
 });
 
-describe('GymRegistration — Analisar treino por foto (analyze-gym)', () => {
+describe('GymRegistration — Guardar treino por foto (analyze-gym)', () => {
   const onClose = vi.fn();
 
   beforeEach(() => {
@@ -232,7 +232,7 @@ describe('GymRegistration — Analisar treino por foto (analyze-gym)', () => {
     fireEvent.change(screen.getByPlaceholderText('Contexto do treino...'), { target: { value: 'treino pesado' } });
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -251,7 +251,7 @@ describe('GymRegistration — Analisar treino por foto (analyze-gym)', () => {
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -263,7 +263,7 @@ describe('GymRegistration — Analisar treino por foto (analyze-gym)', () => {
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -290,7 +290,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '50:00' } });
     fireEvent.click(screen.getByRole('button', { name: '7' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -311,7 +311,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     goManual();
 
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await dispensarConfirmacao();
@@ -326,7 +326,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     mocks.invoke.mockReturnValue(new Promise((r) => { resolve = r; }));
     render(<GymRegistration onClose={onClose} />);
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const antigas = Array.from({ length: 16 }, (_, i) => ({ id: `antiga-${i}`, date: '2026-10-06' }));
@@ -345,7 +345,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     goManual();
 
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await screen.findByText('Falha a guardar treino.');
@@ -360,7 +360,7 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     goManual();
 
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await screen.findByText(/^A ligação falhou\./);
@@ -412,7 +412,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
     render(<GymRegistration onClose={onClose} />);
     goManual();
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
@@ -429,7 +429,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
     render(<GymRegistration onClose={onClose} />);
     goManual();
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(useAppStore.getState().gymSessions).toHaveLength(1));
@@ -442,7 +442,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
     expect(mocks.updates.find(u => u.table === 'coach_plan_items').id).toBe('item-ginasio');
@@ -457,7 +457,7 @@ describe('GymRegistration — regista sem vir do botão "Registar sessão" (bate
       ],
     });
     render(<GymRegistration onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
@@ -541,7 +541,7 @@ describe('GymRegistration — editar sessão existente', () => {
     fireEvent.change(reps[0], { target: { value: '15' } });
     fireEvent.change(reps[1], { target: { value: '12' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -560,7 +560,7 @@ describe('GymRegistration — editar sessão existente', () => {
     render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
 
     fireEvent.click(screen.getByRole('button', { name: '9' }));
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -572,7 +572,7 @@ describe('GymRegistration — editar sessão existente', () => {
     render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
 
     fireEvent.change(screen.getByDisplayValue('nota antiga'), { target: { value: 'dor no ombro a meio' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -584,7 +584,7 @@ describe('GymRegistration — editar sessão existente', () => {
     render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
 
     fireEvent.change(screen.getAllByLabelText(/Repetições da série/)[0], { target: { value: '12' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -763,7 +763,7 @@ describe('GymRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive 
     expect(screen.getByPlaceholderText('Nome do treino').value).toBe('Rascunho Antigo');
 
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await dispensarConfirmacao();
@@ -791,7 +791,7 @@ describe('GymRegistration — ação primária na ActionBar', () => {
   it('renderiza o botão primário dentro da barra de ação fixa', () => {
     render(<GymRegistration onClose={() => {}} />);
     const bar = screen.getByTestId('action-bar');
-    expect(bar).toContainElement(screen.getByRole('button', { name: /Analisar treino/i }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: /Guardar treino/i }));
   });
 });
 
@@ -819,7 +819,7 @@ describe('GymRegistration — hora de início', () => {
     fireEvent.change(screen.getByLabelText('Hora do treino'), { target: { value: '19:00' } });
 
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.updateSession).toHaveBeenCalledTimes(1));
@@ -834,7 +834,7 @@ describe('GymRegistration — hora de início', () => {
     render(<GymRegistration onClose={onClose} />);
 
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await dispensarConfirmacao();
@@ -890,7 +890,7 @@ describe('GymRegistration — aula: modalidade e grupos musculares à parte', ()
 
     fireEvent.click(screen.getByRole('button', { name: 'HIIT' }));
     fireEvent.click(screen.getByRole('button', { name: 'Peito' }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -909,7 +909,7 @@ describe('GymRegistration — aula: modalidade e grupos musculares à parte', ()
     fireEvent.click(screen.getByRole('button', { name: /Força/ }));
 
     expect(screen.queryByText(/Tipo de aula/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -941,7 +941,7 @@ describe('GymRegistration — aula: modalidade e grupos musculares à parte', ()
     expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue(/Wall ball/), { target: { value: 'Wall ball, peso morto com 20kg, remo na máquina, flexões' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -967,21 +967,21 @@ describe('GymRegistration — ler os prints e as notas para o formulário (F2, O
   });
 
   // #106 (2026-10-31, desfaz o bug #72): com prints, o primeiro passo é «Ler os prints e
-  // preencher»; o «Analisar treino» só aparece depois da leitura, e gravar já não volta a ler.
+  // preencher»; o «Guardar treino» só aparece depois da leitura, e gravar já não volta a ler.
   it('#106: com prints, primeiro lê e preenche; só depois analisa, com os prints já revistos (reviewed: true)', async () => {
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
-    // #110: a leitura está junto das fotos desde o início; o «Analisar treino» fica desativado até lá.
+    // #110: a leitura está junto das fotos desde o início; o «Guardar treino» fica desativado até lá.
     expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Analisar treino/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
+    expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: PREVIEW, readable: true }, error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await waitFor(() => expect(screen.getByDisplayValue('Extensões de pernas')).toBeInTheDocument());
     expect(mocks.invoke.mock.calls[0][1].body).toMatchObject({ mode: 'preview', images: ['AAA'] });
-    // Lidos: o botão principal passa a «Analisar treino».
+    // Lidos: o botão principal passa a «Guardar treino».
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body).toMatchObject({ reviewed: true, images: ['AAA'] });
@@ -993,7 +993,7 @@ describe('GymRegistration — ler os prints e as notas para o formulário (F2, O
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'O Coach está ocupado.' });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     expect(await screen.findByText('O Coach está ocupado.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar treino/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeEnabled();
   });
 
 
@@ -1114,7 +1114,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Abrir Extensões de pernas$/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Série 1 de Extensões de pernas feita$/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de Extensões de pernas feita$/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1127,7 +1127,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   it('gravar depois de "Usar o plano": liga o item com completion_source plano e manda o plan_block_index', async () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
 
@@ -1142,13 +1142,13 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     ]);
   });
 
-  it('à mão e vazio, «Analisar treino» está inativo e diz porquê; com a duração, abre (8.ª crítica, P2)', () => {
+  it('à mão e vazio, «Guardar treino» está inativo e diz porquê; com a duração, abre (8.ª crítica, P2)', () => {
     useAppStore.setState({ coachPlans: [], coachPlanItems: [] });
     render(<GymRegistration onClose={onClose} />);
-    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeDisabled();
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve um exercício, a duração ou uma nota.');
     escreverDuracao();
-    expect(screen.getByRole('button', { name: /Analisar treino/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeEnabled();
   });
 
   it('"Treino livre": campos vazios, e gravar risca o item do dia como automático', async () => {
@@ -1157,7 +1157,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     expect(screen.getByText(/Treino livre: conto-o como o treino do plano de hoje/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Nome do exercício')).not.toBeInTheDocument();
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
 
@@ -1168,7 +1168,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   it('sem escolher nada no banner, gravar também conta como automático', async () => {
     render(<GymRegistration onClose={onClose} />);
     escreverDuracao();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
@@ -1186,7 +1186,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     fireEvent.click(usar[1]);
     expect(screen.getByDisplayValue('Supino')).toBeInTheDocument();
     expect(screen.getAllByLabelText(/Repetições da série/)).toHaveLength(4);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
@@ -1205,7 +1205,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     render(<GymRegistration onClose={onClose} />);
     expect(screen.queryByRole('region', { name: 'Treino do plano' })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('Extensões de pernas')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
@@ -1246,7 +1246,7 @@ describe('GymRegistration — «Registar» a partir do plano', () => {
     render(<GymRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
     expect(screen.queryByDisplayValue('Antigo')).toBeNull();
     escreverDuracao('45');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
     expect(mocks.invoke.mock.calls[0][1].body.date).toBe(hojeISO);
@@ -1302,7 +1302,7 @@ describe('GymRegistration — a escolha do plano e a data (revisão pré-deploy)
     const ontem = new Date(Date.parse(hojeISO + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
     fireEvent.change(screen.getByLabelText('Data do treino'), { target: { value: ontem } });
     expect(screen.queryByRole('region', { name: 'Treino do plano' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1317,7 +1317,7 @@ describe('GymRegistration — a escolha do plano e a data (revisão pré-deploy)
     unmount();
     render(<GymRegistration onClose={onClose} />);
     expect(screen.getByText(/A usar o plano/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
@@ -1352,7 +1352,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     await waitFor(() => expect(screen.getAllByLabelText(/Peso da série/)[0]).toHaveAttribute('placeholder', '100'));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     expect(screen.getByRole('alertdialog', { name: 'Há séries do plano por confirmar' })).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -1364,7 +1364,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
   it('N2: "Voltar" fecha o aviso sem gravar', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -1376,7 +1376,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     await waitFor(() => expect(screen.getAllByLabelText(/Peso da série/)[0]).toHaveAttribute('placeholder', '100'));
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1387,7 +1387,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     useAppStore.setState({ planItemPrefill: item({ planned_date: ontemISO }), coachPlanItems: [item({ planned_date: ontemISO })] });
     render(<GymRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('Data do treino'), { target: { value: hojeISO } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.updates).toHaveLength(1));
@@ -1403,7 +1403,7 @@ describe('GymRegistration — ronda 3 da revisão pré-deploy (N1–N4, N2, N10)
     useAppStore.setState({ coachPlanItems: [item({ status: 'cancelado' })] });
     render(<GymRegistration onClose={onClose} />);
     expect(screen.queryByText(/A usar o plano/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1446,7 +1446,7 @@ describe('GymRegistration — revisão final (B1, M1)', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1459,7 +1459,7 @@ describe('GymRegistration — revisão final (B1, M1)', () => {
   it('M1: Escape fecha o aviso sem gravar', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -1480,12 +1480,12 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     expect(screen.getByTestId('gr-unfinished-dialog')).toHaveTextContent('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /Cancelar e continuar/ }));
     expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar assim' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
   });
@@ -1496,7 +1496,7 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: /^Série 1 de Prensa feita$/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
   });
@@ -1537,7 +1537,7 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     expect(await screen.findByTestId('carol-question-q1')).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const sent = mocks.invoke.mock.calls[1][1].body.carol_questions;
@@ -1551,9 +1551,9 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar treino/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeInTheDocument());
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body).not.toHaveProperty('carol_questions');
@@ -1569,11 +1569,11 @@ describe('GymRegistration — #106: trocar um print volta a pedir a leitura', ()
   it('tirar o print lido e juntar outro (mesma contagem) volta a pedir «Ler os prints e preencher»', async () => {
     render(<GymRegistration onClose={vi.fn()} />);
     await selectPhoto(); // lido (leitura falhada simulada): o Analisar abre-se
-    expect(screen.getByRole('button', { name: /Analisar treino/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await selectPhoto({ ler: false });
     expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar treino/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeDisabled();
   });
 });
 
@@ -1600,7 +1600,7 @@ describe('GymRegistration — #106: as perguntas são dos prints que estão lá'
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await screen.findByText('O Coach está ocupado.');
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
     expect(mocks.invoke.mock.calls[2][1].body).not.toHaveProperty('carol_questions');
@@ -1614,7 +1614,7 @@ describe('GymRegistration — #106: as perguntas são dos prints que estão lá'
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body).not.toHaveProperty('carol_questions');
@@ -1633,7 +1633,7 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
   });
   const preencherEGravar = () => {
     fireEvent.change(screen.getByLabelText('Duração'), { target: { value: '50:00' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
   };
 
@@ -1644,7 +1644,7 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     render(<GymRegistration onClose={onClose} />);
     preencherEGravar();
     expect(await screen.findByText(/tentar outra vez não o repete/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar treino/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
     gravarAssimSeHouver();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const [a, b] = mocks.invoke.mock.calls.map((c) => c[1].body.client_request_id);

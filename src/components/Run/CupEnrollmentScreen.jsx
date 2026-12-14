@@ -58,7 +58,7 @@ const KIND_TEXT = {
 
 const CHOICE_ERROR_TEXT = {
   falta_clube: 'Escolhe um clube da lista, ou diz que o teu não está lá.',
-  dois_clubes: 'Escolhe só uma opção: um clube da lista, ou "não está na lista".',
+  dois_clubes: 'Escolhe só uma opção: um clube da lista, ou «não está na lista».',
   federado_individual: 'Federado não pode escolher Individual. Escolhe o teu clube.',
   clube_de_outra_edicao: 'Esse clube não pertence a esta edição.',
 };

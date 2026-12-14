@@ -1,19 +1,14 @@
 import React from 'react';
-import { Check } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { weekDoneLine, weekDoneMomentKey, wasWeekCelebrated, markWeekCelebrated } from './weekDone';
 import useMomentOnce from '../../utils/useMomentOnce';
 import '../../styles/v2-inicio-pecas.css';
 
-// O nome do dia para o leitor de ecrã: a letra («S») não diz se é segunda, sexta ou sábado.
-const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const diaLongo = (iso) => DIAS_LONGOS[new Date(`${iso}T00:00:00Z`).getUTCDay()];
-
 /* A semana cumprida (weekDone.js), por cima de "O que faço hoje": a frase
-   dela e os sete dias da semana do plano, com os treinos feitos marcados.
+   dela, sozinha: os sete dias estão logo acima, na faixa da semana, e
+   repetiam-se aqui (11.ª crítica, P3).
 
-   Na primeira vez que o atleta a vê, é o momento: ela respira e os dias
-   enchem-se um a um, da segunda ao domingo da semana do plano. Depois fica
+   Na primeira vez que o atleta a vê, é o momento: ela respira. Depois fica
    só lá, parada, até a semana acabar — é um estado, não uma notificação, e
    CAROL.md pede uma frase, não uma festa por cada visita à Home. */
 export default function WeekDoneRibbon({ done }) {
@@ -36,28 +31,13 @@ export default function WeekDoneRibbon({ done }) {
   );
 
   const line = weekDoneLine(done);
-  // Em v2 (lote 2, 2026-12-07): um painel plano com o ponto verde e a frase, e os sete dias por
-  // baixo; o «hoje» com um contorno em vez da sombra (v2-inicio-pecas.css). O momento é o mesmo.
+  // Um painel plano com o ponto verde e a frase (v2-inicio-pecas.css).
   return (
     <div data-testid="week-done" data-celebrate={celebrate ? 'true' : undefined} className="v2-inp-week">
       <p className={`v2-inp-week-line${celebrate ? ' week-done-line' : ''}`}>
         <i className="v2-dot" aria-hidden="true" />
         <span className="min-w-0">{line}</span>
       </p>
-      <ol aria-label={`Os sete dias da semana ${done.week}`} className="v2-inp-week-days">
-        {done.days.map((d, i) => (
-          <li key={d.dateISO} aria-label={`${diaLongo(d.dateISO)}${d.isToday ? ', hoje' : ''}: ${d.state === 'done' ? 'treino feito' : 'descanso'}`}>
-            <span
-              aria-hidden="true"
-              className={`v2-inp-week-dot${d.state === 'done' ? ' is-done' : ''}${d.isToday ? ' is-today' : ''}${celebrate && d.state === 'done' ? ' week-done-dot' : ''}`}
-              style={celebrate ? { animationDelay: `${250 + i * 90}ms` } : undefined}
-            >
-              {d.state === 'done' && <Check size={12} strokeWidth={3.2} />}
-            </span>
-            <span aria-hidden="true" className={`v2-inp-week-d${d.isToday ? ' is-today' : ''}`}>{d.initial}</span>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }

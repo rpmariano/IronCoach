@@ -4,10 +4,11 @@ import { X } from 'lucide-react';
 import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
+import SaveRecordButton from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
-import { FieldErrorContext } from './Field';
+import { FieldErrorContext, RevealContext, UnreadableContext, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
@@ -28,14 +29,7 @@ import '../../../styles/v2-registo-partilhado.css';
    falta da Corrida, o diálogo dos dados incompletos). */
 export const REG_ERROR_ID = 'reg-save-error';
 
-/** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
-export function focusMissingField(id) {
-  setTimeout(() => {
-    const el = document.getElementById(id);
-    el?.scrollIntoView?.({ block: 'center' });
-    el?.focus?.({ preventScroll: true });
-  }, 0);
-}
+export { focusMissingField };
 
 export default function RegistrationShell({
   accent, icon: Icon, title, exit, status = null, busy = false,
@@ -53,8 +47,14 @@ export default function RegistrationShell({
      formulário, a frase e o «Tentar de novo» são de outros valores; o botão de gravar continua lá. */
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
-  error = null,
+  error: formError = null,
+  // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
+  failure = null,
 }) {
+  // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
+  // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
+  const { rootRef, badField, blockBadField, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
   /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
@@ -62,12 +62,14 @@ export default function RegistrationShell({
   const [leaveTry, setLeaveTry] = useState(false);
   useEffect(() => {
     if (!leaveTry || isSaving) return;
-    if (error?.message && exit.showUnsaved) exit.cancelLeave();
-    if (error?.message || !exit.showUnsaved) setLeaveTry(false);
-  }, [leaveTry, isSaving, error?.message, exit]);
+    const falhou = !!(error?.message || failure);
+    if (falhou && exit.showUnsaved) exit.cancelLeave();
+    if (falhou || !exit.showUnsaved) setLeaveTry(false);
+  }, [leaveTry, isSaving, error?.message, failure, exit]);
   const errorField = error?.field || null;
   const errorId = error?.fieldErrorId || REG_ERROR_ID;
-  const fieldError = useMemo(() => (errorField ? { field: errorField, errorId } : null), [errorField, errorId]);
+  const errorMessage = error?.fieldErrorId ? null : error?.message || null;
+  const fieldError = useMemo(() => (errorField ? { field: errorField, errorId, message: errorMessage } : null), [errorField, errorId, errorMessage]);
   const clearOnChange = (e) => {
     if (!error?.message || !error.onClear) return;
     if (!errorField || e.target.id === errorField) error.onClear();
@@ -84,9 +86,11 @@ export default function RegistrationShell({
   }, [error?.message, isSaving, errorField]);
   return (
     <FieldErrorContext.Provider value={fieldError}>
+    <UnreadableContext.Provider value={unreadable}>
+    <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div onChangeCapture={clearOnChange} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message ? `calc(${ACTION_BAR_SCROLL_PAD} + 96px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -125,7 +129,7 @@ export default function RegistrationShell({
       <UnsavedChangesModal
         isOpen={exit.showUnsaved}
         isSaving={isSaving}
-        onSaveAndLeave={onSaveAndLeave ? () => { setLeaveTry(true); onSaveAndLeave(); } : undefined}
+        onSaveAndLeave={onSaveAndLeave ? () => { if (blockBadField()) { exit.cancelLeave(); return; } setLeaveTry(true); onSaveAndLeave(); } : undefined}
         onDiscardAndLeave={exit.close}
         onCancel={exit.cancelLeave}
         missing={leaveMissing}
@@ -134,16 +138,22 @@ export default function RegistrationShell({
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
       <ActionBar className={actionBarClassName || undefined}>
+        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
-            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} onRetry={error.onRetry || null} retrying={!!error.retrying} />
-            {primaryAction}
+            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} />
+            {/* Um só botão para repetir (11.ª crítica, P2): depois de uma falha, «Tentar de novo» toma o
+                lugar do «Guardar», que faria o mesmo; ao mexer no formulário, o «Guardar» volta. */}
+            {error.onRetry ? <SaveRecordButton label="Tentar de novo" onClick={error.onRetry} busy={!!error.retrying} note={false} /> : primaryAction}
           </div>
-        ) : primaryAction}
+        ) : failure ? <div className="w-full flex flex-col gap-2.5">{failure}{primaryAction}</div> : primaryAction}
+        </div>
       </ActionBar>
 
       {overlays}
     </div>
+    </RevealContext.Provider>
+    </UnreadableContext.Provider>
     </FieldErrorContext.Provider>
   );
 }

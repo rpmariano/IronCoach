@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { dayLabel } from '../../utils/dayLabel';
 import { supabase } from '../../lib/supabase';
 import { useEscapeClose } from '../shared/Sheet';
 import { nextUpdateLabel, segmentPhrase } from '../../utils/percentile';
@@ -19,7 +20,7 @@ import PfsScreenV2 from './PfsScreenV2';
 const NIVEL = { iniciante: 'iniciante', basico: 'básico', medio: 'médio', avancado: 'avançado' };
 
 function formatarJanela(inicio, fim) {
-  const dia = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', '');
+  const dia = dayLabel;
   if (!fim) return `desde ${dia(inicio)}`;
   const ultimo = new Date(Date.parse(`${fim}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   return `${dia(inicio)} a ${dia(ultimo)}`;

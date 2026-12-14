@@ -77,6 +77,21 @@ describe('O plano', () => {
   });
 });
 
+describe('O plano, a mesma regra das Provas (raceRegisterable)', () => {
+  const monta = (o) => {
+    useAppStore.setState({
+      raceEvents: [prova(o)],
+      coachPlans: [{ id: 'pl', status: 'aceite', period_start: '2026-12-07', period_end: '2026-12-13', race_id: 'p9' }],
+      coachPlanItems: [{ id: 'i1', plan_id: 'pl', planned_date: HOJE, kind: 'corrida', training_type: 'prova', is_race: true, target_distance_km: 10, status: 'pendente' }],
+    });
+    render(<PlanoScreen onClose={vi.fn()} />);
+    return screen.queryByTestId('plano-registar-prova-p9');
+  };
+  it('sem hora marcada, no próprio dia, há «Registar»', () => { expect(monta({ start_time: null })).toBeInTheDocument(); });
+  it('meia hora depois da partida também', () => { as('15:30'); expect(monta()).toBeInTheDocument(); });
+  it('antes da partida não', () => { as('14:00'); expect(monta()).toBeNull(); });
+});
+
 describe('Calendário', () => {
   const calendario = () => render(<ToastProvider><Calendar /></ToastProvider>);
   it('o que aí vem no plano é um ponto oco e ténue, com legenda', () => {

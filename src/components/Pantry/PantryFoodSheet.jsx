@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Camera, ImagePlus, PencilLine, Check, Loader2, ChevronRight } from 'lucide-react';
+import { instantLabel } from '../../utils/dayLabel';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
@@ -26,7 +27,7 @@ const toForm = (f) => ({
   ...Object.fromEntries(EDITABLE_NUTRIENTS.map(({ key }) => [key, f?.[key] != null ? String(Math.round(Number(f[key]) * 10) / 10) : ''])),
 });
 
-const fmtDate = (iso) => (iso ? new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'short' }).format(new Date(iso)).replace('.', '') : null);
+const fmtDate = (iso) => instantLabel(iso);
 
 /* Os micronutrientes (2026-10-05): o atleta não os ajusta, mas sabe quais a
    Carol ainda não tem — e que os completa sozinha, da próxima vez que o

@@ -79,3 +79,27 @@ export function reportSaveFailure(kind, err, extra = {}) {
     return false;
   }
 }
+
+/** A causa de uma falha, a partir da mensagem técnica — para a Carol dizer o
+ *  que aconteceu em vez de um "não consegui" genérico. */
+export function classifyAnalysisFailure(detail, online = typeof navigator === 'undefined' ? true : navigator.onLine !== false) {
+  const d = String(detail || '');
+  if (!online || /failed to fetch|networkerror|network request failed|load failed|offline|sem rede/i.test(d)) return 'offline';
+  // #116: a ligação que falhou (FunctionsFetchError) com o telemóvel «com rede» não é «sem rede».
+  if (/^a ligação falhou\.|failed to send a request/i.test(d)) return 'network';
+  if (/timeout|timed out|demorou|aborted|tempo esgotado/i.test(d)) return 'timeout';
+  // Só o que é mesmo autenticação: "sessão" também é a do ginásio ("Máximo
+  // de N imagens por sessão"), e isso não é uma sessão expirada.
+  if (/\b401\b|jwt|unauthori[sz]ed|not authenticated|n[aã]o autenticad|session (?:has )?expired|sess[aã]o expirad/i.test(d)) return 'session';
+  return 'other';
+}
+
+/** A falha de uma gravação direta à tabela (a prova, o Perfil), para a barra: o que não ficou guardado e
+ *  porquê. Era «Erro ao guardar prova.», num aviso que saía sozinho (11.ª crítica, P2). */
+export function tableSaveFailureText(err, what) {
+  const cause = classifyAnalysisFailure(err?.message || err?.code || '');
+  if (cause === 'offline') return `Estás sem rede: ${what}. Tenta de novo quando ela voltar.`;
+  if (cause === 'network' || cause === 'timeout') return `A ligação falhou: ${what}.`;
+  if (cause === 'session') return `A tua sessão expirou: ${what}. Volta a entrar na app.`;
+  return `O servidor não aceitou: ${what}. Tenta de novo daqui a pouco.`;
+}

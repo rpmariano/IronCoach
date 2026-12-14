@@ -35,7 +35,7 @@ describe('Layout — o menu do «+» no v2', () => {
     const sheet = screen.getByTestId('fab-sheet-v2');
     expect(sheet).toHaveAttribute('role', 'dialog');
     const linhas = within(sheet).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Fechar').map((b) => b.textContent);
-    expect(linhas.slice(0, 5)).toEqual(['Registar corrida', 'Registar refeição', 'Registar treino', 'Registar avaliação', 'Marcar prova']);
+    expect(linhas.slice(0, 5)).toEqual(['Registar corrida', 'Registar refeição', 'Registar ginásio', 'Registar avaliação', 'Marcar prova']);
     fireEvent.click(within(sheet).getByText('Registar corrida'));
     expect(openRegistrationV2).toHaveBeenCalledWith('run', null);
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();

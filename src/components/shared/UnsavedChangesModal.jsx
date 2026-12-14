@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import PremiumModal from './PremiumModal';
+import { rescueFocusSoon } from '../../utils/usefulFocus';
 import '../../styles/v2-folhas.css';
 
 /* Design v2 (lote 2, 2026-12-07): o texto e os botões do v2. «Gravar e sair» é o primário, «Sair sem
@@ -48,7 +49,8 @@ export function UnsavedChangesModal({
 
           <button
             type="button"
-            onClick={onDiscardAndLeave}
+            // O ecrã e o aviso saem juntos: sem isto o foco caía no topo da página.
+            onClick={() => { onDiscardAndLeave?.(); rescueFocusSoon(); }}
             disabled={isSaving}
             className="v2-fol-btn is-danger-quiet"
           >

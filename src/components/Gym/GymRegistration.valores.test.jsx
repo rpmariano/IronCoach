@@ -53,6 +53,25 @@ describe('Ginásio · valores fora do possível', () => {
     await waitFor(() => expect(screen.queryByTestId('save-error-line')).toBeNull());
   });
 
+  // 11.ª crítica: 5000 repetições ficavam aceites até guardar, e a série fechava-se como feita.
+  it('5000 repetições dizem-se ao sair do campo, e não se gravam', async () => {
+    useAppStore.setState({ gymSessions: [{ ...ANTIGO, avg_hr: 120, max_hr: 150, workout_session_sets: [{ id: 'x1', exercise_name: 'Supino', position: 1, set_number: 1, reps: 10, weight_kg: 50, created_at: '2026-01-01T10:00:00Z' }] }] });
+    render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
+    const abrir = screen.queryByRole('button', { name: 'Abrir Supino' });
+    if (abrir) fireEvent.click(abrir);
+    await waitFor(() => expect(document.querySelector('input[id^="gs-reps-"]')).not.toBeNull());
+    const reps = document.querySelector('input[id^="gs-reps-"]');
+    fireEvent.change(reps, { target: { value: '5000' } });
+    expect(reps).not.toHaveAttribute('aria-invalid');
+    fireEvent.blur(reps);
+    expect(reps).toHaveAttribute('aria-invalid', 'true');
+    expect(reps).toHaveAccessibleDescription(/5000 repetições está fora do possível/);
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent('5000 repetições está fora do possível');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it('a duração diz o valor lido; o que não se lê trava, com o erro no campo', async () => {
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
     const campo = document.getElementById('gr-duracao-ex-43m');

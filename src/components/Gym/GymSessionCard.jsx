@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { deleteRecordWithUndo } from '../../utils/recordDeletion';
+import { dayLabel } from '../../utils/dayLabel';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { sessionVolumeKg } from '../../utils/biEngine';
@@ -36,8 +37,7 @@ export default function GymSessionCard({ session, onEdit, defaultExpanded = fals
   // Fase C).
   const volume = sessionVolumeKg(session);
 
-  const dateParts = session.date ? session.date.split('-') : [];
-  const formattedDate = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : session.date;
+  const formattedDate = dayLabel(session.date, { year: true });
 
   const loadPhotos = async () => {
     setPhotosLoading(true);

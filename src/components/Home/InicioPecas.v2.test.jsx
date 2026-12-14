@@ -113,16 +113,12 @@ describe('WeekDoneRibbon em v2', () => {
     })),
   };
 
-  it('um painel plano com os sete dias; o «hoje» com contorno, sem sombra nem cor fixa', () => {
+  it('um painel plano só com a frase, sem os sete dias nem cor fixa', () => {
     useAppStore.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' }, welcomeGate: 'clear', logImpression: vi.fn(), impressionShown: new Set(['moment:weekdone:2026-10-12']) });
     render(<WeekDoneRibbon done={done} />);
     const fita = screen.getByTestId('week-done');
     expect(fita).toHaveClass('v2-inp-week');
-    const dias = screen.getByRole('list', { name: 'Os sete dias da semana 3' }).querySelectorAll('li');
-    expect(dias).toHaveLength(7);
-    const hoje = dias[3].firstChild;
-    expect(hoje).toHaveClass('v2-inp-week-dot', 'is-done', 'is-today');
-    expect(dias[1].firstChild).not.toHaveClass('is-done');
+    expect(fita.querySelector('li')).toBeNull();
     semCoresFixas(fita);
   });
 });

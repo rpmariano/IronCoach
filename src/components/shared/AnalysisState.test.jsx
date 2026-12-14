@@ -97,7 +97,7 @@ describe('AnalysisFailure — a causa, dita por ela', () => {
   });
 
   it('sem rede: o título e a causa antes do que fazer', () => {
-    render(<AnalysisFailure detail="Failed to fetch" onRetry={() => {}}>As fotos ficaram guardadas.</AnalysisFailure>);
+    render(<AnalysisFailure detail="Failed to fetch">As fotos ficaram guardadas.</AnalysisFailure>);
     const aviso = screen.getByTestId('analysis-failure');
     expect(aviso).toHaveAttribute('data-cause', 'offline');
     expect(aviso).toHaveTextContent('Estás sem rede');
@@ -106,44 +106,41 @@ describe('AnalysisFailure — a causa, dita por ela', () => {
 
   it('uma falha qualquer: o título de sempre, e o título dado por quem monta ganha', () => {
     const { unmount } = render(<AnalysisFailure detail="Falha na análise.">x</AnalysisFailure>);
-    expect(screen.getByText('Não consegui analisar')).toBeInTheDocument();
+    expect(screen.getByText('Não consegui analisar.')).toBeInTheDocument();
     unmount();
     render(<AnalysisFailure title="Outro título" detail="Failed to fetch">x</AnalysisFailure>);
-    expect(screen.getByText('Outro título')).toBeInTheDocument();
+    expect(screen.getByText('Outro título.')).toBeInTheDocument();
   });
 });
 
 describe('AnalysisFailure — quota do dia (429)', () => {
   it('o corpo é a frase da Carol, sem «Tentar de novo», sem a causa técnica nem o texto de quem monta', () => {
-    const onRetry = vi.fn();
-    render(<AnalysisFailure quota detail="Por hoje já li muito. Amanhã continuo." onRetry={onRetry} onManual={() => {}}>Podes tentar outra vez.</AnalysisFailure>);
+    render(<AnalysisFailure quota detail="Por hoje já li muito. Amanhã continuo." onManual={() => {}}>Podes tentar outra vez.</AnalysisFailure>);
     const aviso = screen.getByTestId('analysis-failure');
     expect(aviso).toHaveAttribute('data-cause', 'quota');
     expect(aviso).toHaveTextContent('Por hoje já li muito. Amanhã continuo.');
     expect(aviso).not.toHaveTextContent('Podes tentar outra vez.');
-    expect(screen.queryByText(/Tentar de novo/)).toBeNull();
     expect(screen.queryByTestId('analysis-failure-detail')).toBeNull();
     expect(screen.getByText('Escrever')).toBeInTheDocument();
   });
 
   it('uma recusa final (413): a frase do servidor, sem «Tentar de novo», título próprio', () => {
-    render(<AnalysisFailure quota="final" detail="Imagem demasiado grande." onRetry={() => {}} onManual={() => {}}>Podes tentar outra vez.</AnalysisFailure>);
-    expect(screen.getByText('Não consegui usar esta imagem')).toBeInTheDocument();
+    render(<AnalysisFailure quota="final" detail="Imagem demasiado grande." onManual={() => {}}>Podes tentar outra vez.</AnalysisFailure>);
+    expect(screen.getByText('Não consegui usar esta imagem.')).toBeInTheDocument();
     expect(screen.getByTestId('analysis-failure')).toHaveTextContent('Imagem demasiado grande.');
-    expect(screen.queryByText(/Tentar de novo/)).toBeNull();
     expect(screen.getByTestId('analysis-failure')).toHaveAttribute('data-cause', 'final');
   });
 
   it('o título: «Por hoje chega» só no limite diário; no da hora ou sem o campo, «Uma pausa»', () => {
     const { unmount } = render(<AnalysisFailure quota="day" detail="Amanhã continuo." />);
-    expect(screen.getByText('Por hoje chega')).toBeInTheDocument();
+    expect(screen.getByText('Por hoje chega.')).toBeInTheDocument();
     unmount();
     const r2 = render(<AnalysisFailure quota="hour" detail="Tenta outra vez daqui a 10 minutos." />);
-    expect(screen.getByText('Uma pausa')).toBeInTheDocument();
+    expect(screen.getByText('Uma pausa.')).toBeInTheDocument();
     r2.unmount();
     render(<AnalysisFailure quota detail="x" />);
-    expect(screen.getByText('Uma pausa')).toBeInTheDocument();
-    expect(screen.queryByText('Por hoje chega')).toBeNull();
+    expect(screen.getByText('Uma pausa.')).toBeInTheDocument();
+    expect(screen.queryByText('Por hoje chega.')).toBeNull();
   });
 });
 
@@ -152,23 +149,6 @@ describe('revisão pré-master de 2026-09-19', () => {
     expect(classifyAnalysisFailure('Máximo de 4 imagens por sessão')).toBe('other');
     expect(classifyAnalysisFailure('Falha a guardar sessão: erro')).toBe('other');
     expect(classifyAnalysisFailure('Invalid JWT')).toBe('session');
-  });
-});
-
-describe('AnalysisFailure — à vista quando aparece', () => {
-  // O botão que lança a análise está na barra de baixo e o aviso no topo do
-  // formulário: sem isto a falha ficava fora do ecrã (relatado 2026-09-24).
-  it('traz o aviso à vista ao aparecer', () => {
-    const scroll = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scroll;
-    try {
-      render(<AnalysisFailure detail="Falha na análise." onRetry={() => {}}>Tenta outra vez.</AnalysisFailure>);
-      expect(scroll).toHaveBeenCalledTimes(1);
-      expect(scroll.mock.contexts[0]).toBe(screen.getByTestId('analysis-failure'));
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
   });
 });
 

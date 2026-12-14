@@ -377,7 +377,7 @@ export default function CoachMemoryCard() {
             </div>
           ))}
           <p className="text-[11px] leading-relaxed text-[var(--text-3)] text-center pb-2">
-            Não encaixa em nenhuma? Usa "Outro": a Carol lê à mesma.
+            Não encaixa em nenhuma? Usa «Outro»: a Carol lê à mesma.
           </p>
         </div>
       </PremiumModal>

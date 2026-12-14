@@ -213,7 +213,7 @@ export default function BugNotificationsHandler() {
               {responseStatus && (
                 <div className="v2-rep-field">
                   <label htmlFor={`${answerId}-msg`} className="v2-rep-label">
-                    {responseStatus === 'not_ok' ? 'O que continua a falhar? (obrigatório)' : 'Mensagem (opcional)'}
+                    {responseStatus === 'not_ok' ? 'O que continua a falhar?' : 'Mensagem (opcional)'}
                   </label>
                   <textarea
                     id={`${answerId}-msg`}

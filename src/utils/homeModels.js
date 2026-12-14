@@ -3,6 +3,7 @@
    montar componentes. */
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
+import { muscleGroupLabel } from './exerciseLocker';
 import { mealNutrients } from './nutrition';
 import { lisbonTodayISO } from '../lib/utils';
 import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL } from '@formulas/mealSuggestions.ts';
@@ -127,7 +128,7 @@ export function planItemTitle(item, raceName = null) {
     return [type, distanciaKm(item.target_distance_km)].filter(Boolean).join(' · ');
   }
   if (item.kind === 'ginasio') {
-    const cats = item.categories?.length ? item.categories.join('/') : 'Ginásio';
+    const cats = item.categories?.length ? item.categories.map(muscleGroupLabel).join('/') : 'Ginásio';
     return [cats, item.target_duration_min ? `${item.target_duration_min} min` : null].filter(Boolean).join(' · ');
   }
   // Um dia só com refeições sugeridas não é um descanso que alguém decidiu.

@@ -5,7 +5,7 @@ import { useAppStore } from '../../store';
 import GettingStartedCard, { gettingStartedDismissKey, gettingStartedCompletedKey } from './GettingStartedCard';
 import { todayISO, addDaysISO } from '../../lib/utils';
 
-const vazio = { profile: { id: 'u1' }, raceEvents: [], runs: [], meals: [] };
+const vazio = { profile: { id: 'u1' }, raceEvents: [], runs: [], meals: [], gymSessions: [], bodyAssessments: [] };
 
 describe('GettingStartedCard', () => {
   beforeEach(() => { localStorage.clear(); useAppStore.setState(vazio); });
@@ -62,6 +62,12 @@ describe('GettingStartedCard', () => {
     // falha um dia (6 de 7): continua escondido
     useAppStore.setState(completo(6));
     rerender(<GettingStartedCard onAction={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it.each([['runs'], ['meals'], ['gymSessions'], ['bodyAssessments']])('quem já tem registos (%s) não o vê', (lista) => {
+    useAppStore.setState({ [lista]: [{ id: 'x', date: todayISO() }] });
+    const { container } = render(<GettingStartedCard onAction={() => {}} />);
     expect(container).toBeEmptyDOMElement();
   });
 

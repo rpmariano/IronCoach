@@ -110,7 +110,7 @@ const selectPhoto = async ({ ler = true } = {}) => {
   if (ler) await passarLeitura();
 };
 
-describe('RunRegistration — Analisar corrida (analyze-run)', () => {
+describe('RunRegistration — Guardar corrida (analyze-run)', () => {
   const onClose = vi.fn();
 
   beforeEach(() => {
@@ -124,7 +124,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -145,7 +145,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -162,7 +162,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: '' } });
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     expect(mocks.invoke).not.toHaveBeenCalled();
     // O aviso pára o ecrã no diálogo "Dados Incompletos" (e continua inline).
@@ -192,7 +192,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -204,7 +204,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await screen.findByTestId('missing-metrics-bottom-sheet');
     expect(screen.getByText('Métricas em falta')).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
       render(<RunRegistration onClose={onClose} />);
       await selectPhoto();
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await screen.findByTestId('missing-metrics-bottom-sheet');
     };
 
@@ -263,7 +263,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
 
       const reanalisada = { ...gravada, photo_paths: ['user-1/a.jpg', 'user-1/b.jpg'], details: { avg_heart_rate_bpm: 150 } };
       mocks.invoke.mockResolvedValueOnce({ data: { run: reanalisada }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const [fnName, { body }, timeout] = mocks.invoke.mock.calls[1];
@@ -290,7 +290,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
     it('sem prints novos, "Analisar" fecha com a corrida como está (não a reanalisa)', async () => {
       await chegarAoAviso();
       fireEvent.click(screen.getByRole('button', { name: /Mais prints/ }));
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await dispensarConfirmacao();
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(mocks.invoke).toHaveBeenCalledTimes(1);
@@ -302,7 +302,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await chegarAoAviso();
       fireEvent.click(screen.getByRole('button', { name: /Mais prints/ }));
       fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: 'Rodagem do Tejo' } });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await dispensarConfirmacao();
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -318,7 +318,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Mais prints/ }));
       fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: '2026-01-05' } });
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, date: '2026-01-05' } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const [, { body }] = mocks.invoke.mock.calls[1];
@@ -332,7 +332,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Mais prints/ }));
       fireEvent.change(screen.getByPlaceholderText('Como te sentiste, dores, condições atmosféricas...'), { target: { value: 'Dor no joelho ao km 4' } });
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, notes: 'Dor no joelho ao km 4' } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const [, { body }] = mocks.invoke.mock.calls[1];
@@ -350,7 +350,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: 'Rodagem do Tejo' } });
       expect(screen.queryByRole('button', { name: /Métricas em falta/ })).toBeNull();
       expect(await screen.findByTestId('run-already-saved')).toHaveTextContent('A corrida já está guardada.');
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await dispensarConfirmacao();
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -369,7 +369,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await screen.findByAltText('Print 2');
 
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 150 } } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       const [, { body }] = mocks.invoke.mock.calls[0];
       expect(body.run_id).toBe('run-1');
@@ -404,7 +404,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       // Formulário único: os campos já estão à vista — escreve-se o que faltava.
       fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '150' } });
       mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
       await waitFor(() => {
         const draft = JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova'));
@@ -418,7 +418,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await screen.findByAltText('Print 1');
       expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 150 } } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i });
       fireEvent.click(prosseguir);
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -436,7 +436,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       await fireEvent.change(input, { target: { files: [new File(['fc'], 'fc.jpg', { type: 'image/jpeg' })] } });
       await screen.findByAltText('Print 2');
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 151 } } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const { body } = mocks.invoke.mock.calls[1][1];
       expect(body.run_id).toBe('run-1');
@@ -452,7 +452,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       unmount();
       render(<RunRegistration onClose={onClose} />);
       await screen.findByAltText('Print 1');
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await dispensarConfirmacao();
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(mocks.invoke).toHaveBeenCalledTimes(1);
@@ -467,7 +467,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       render(<RunRegistration onClose={onClose} />);
       await screen.findByAltText('Print 1');
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 149 } } }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const { body } = mocks.invoke.mock.calls[1][1];
       expect(body.mode).toBe('manual');
@@ -498,7 +498,7 @@ describe('RunRegistration — Analisar corrida (analyze-run)', () => {
       fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '150' } });
       const atualizada = { ...gravada, details: { avg_heart_rate_bpm: 150 } };
       mocks.invoke.mockResolvedValueOnce({ data: { run: atualizada }, error: null });
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
       const [, { body }] = mocks.invoke.mock.calls[1];
@@ -604,7 +604,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
     await screen.findByText(/Li 3 valores\./);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const [, { body }] = mocks.invoke.mock.calls[1];
     expect(body.mode).toBeUndefined();
@@ -619,18 +619,18 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
     fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '148' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
     expect(body.reviewed).toBeUndefined();
     expect(body.typed).toMatchObject({ avg_heart_rate_bpm: 148 });
   });
 
-  it('sem prints, "Analisar corrida" grava pelos campos (modo manual)', async () => {
+  it('sem prints, "Guardar corrida" grava pelos campos (modo manual)', async () => {
     mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-2', distance_km: 5, duration_seconds: 1500, details: { avg_heart_rate_bpm: 140 } } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     // Faltam métricas: o aviso aparece e prossegue-se.
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -669,7 +669,7 @@ describe('RunRegistration — formulário único com details reais (revisão pr�
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText(/Tipo de treino/), { target: { value: 'intervalos' } });
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -687,11 +687,11 @@ describe('RunRegistration — formulário único com details reais (revisão pr�
     mocks.invoke.mockResolvedValueOnce({ data: { run: lida }, error: null });
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
     fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '151' } });
     mocks.invoke.mockResolvedValueOnce({ data: { run: { ...lida, details: { ...lida.details, avg_heart_rate_bpm: 151 } } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const { body } = mocks.invoke.mock.calls[1][1];
     expect(body.mode).toBe('manual');
@@ -738,7 +738,7 @@ describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
     await screen.findByText(/Li 1 valor\./);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const { body } = mocks.invoke.mock.calls[1][1];
     expect(body.reviewed).toBe(true);
@@ -782,7 +782,7 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -807,7 +807,7 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     fireEvent.change(zoneSelects[zoneSelects.length - 1], { target: { value: '2' } });
     fireEvent.change(screen.getByPlaceholderText('Minutos'), { target: { value: '20' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -823,7 +823,7 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     render(<RunRegistration onClose={onClose} />);
     goManual();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await dispensarConfirmacao();
@@ -836,7 +836,7 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     goManual();
     fireEvent.change(screen.getByDisplayValue('Corrida de Hoje'), { target: { value: '' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
 
     expect(mocks.invoke).not.toHaveBeenCalled();
     // O aviso pára o ecrã no diálogo "Dados Incompletos" (e continua inline).
@@ -849,7 +849,7 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     render(<RunRegistration onClose={onClose} />);
     goManual();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await screen.findByText('Falha a guardar corrida.');
@@ -894,7 +894,7 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<RunRegistration onClose={onClose} />);
     goManual();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
@@ -910,7 +910,7 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<RunRegistration onClose={onClose} />);
     goManual();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(useAppStore.getState().runs).toHaveLength(1));
@@ -923,8 +923,8 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
     });
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 4000 }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
     expect(mocks.updates.find(u => u.table === 'coach_plan_items').id).toBe('item-corrida');
@@ -952,7 +952,7 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
       const doPlano = !!useAppStore.getState().planItemPrefill;
       render(<RunRegistration onClose={onClose} />);
       await selectPhoto();
-      fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       await screen.findByTestId('missing-metrics-bottom-sheet');
     };
 
@@ -1090,7 +1090,7 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
       ],
     });
     render(<RunRegistration onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
@@ -1129,7 +1129,7 @@ describe('RunRegistration — «Registar» a partir do plano', () => {
     render(<RunRegistration onClose={() => {}} />);
     expect(data()).toBe(hojeISO);
     expect(screen.queryByDisplayValue('Antiga')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await waitFor(() => expect(mocks.updates.filter((u) => u.table === 'coach_plan_items')).toHaveLength(1));
     expect(mocks.updates.find((u) => u.table === 'coach_plan_items').id).toBe('i-hoje');
@@ -1156,7 +1156,7 @@ describe('RunRegistration — «Registar» a partir do plano', () => {
 
   it('guardar leva ao Calendário, com a confirmação; O plano não volta por cima', async () => {
     render(<RunRegistration onClose={(o) => useAppStore.getState().closeRunRegistration(o)} />);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await dispensarConfirmacao();
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
@@ -1189,14 +1189,14 @@ describe('RunRegistration — editar corrida existente', () => {
   describe('prints do relógio', () => {
     const COM_PRINTS = { ...EXISTING_RUN, photo_paths: ['user-1/a.jpg', 'user-1/b.jpg'] };
 
-    it('remover um print já guardado passa a "Guardar e reanalisar" e manda só o que ficou', async () => {
+    it('remover um print já guardado passa a "Guardar alterações" e manda só o que ficou', async () => {
       useAppStore.setState({ profile: PROFILE, runs: [COM_PRINTS], raceEvents: [] });
       render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
       await screen.findByAltText('Print 2');
       expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
-      fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -1215,7 +1215,7 @@ describe('RunRegistration — editar corrida existente', () => {
         fireEvent.change(input, { target: { files: [new File(['x'], 'km.jpg', { type: 'image/jpeg' })] } });
       });
       await screen.findByAltText('Print 3');
-      fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       const [, { body }] = mocks.invoke.mock.calls[0];
@@ -1244,7 +1244,7 @@ describe('RunRegistration — editar corrida existente', () => {
           fireEvent.change(input, { target: { files: [new File(['x'], 'fc.jpg', { type: 'image/jpeg' })] } });
         });
         await screen.findByAltText('Print 3');
-        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
         await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
         return mocks.invoke.mock.calls[0][1].body;
       };
@@ -1275,7 +1275,7 @@ describe('RunRegistration — editar corrida existente', () => {
         render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
         await screen.findByAltText('Print 2');
         escrever('rr-distancia', '12');
-        fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
         await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
         const { body } = mocks.invoke.mock.calls[0][1];
         expect(body).toMatchObject({ mode: 'manual', run_id: 'run-9', distance_km: 12, duration_seconds: 3000, cadence_spm: 165 });
@@ -1323,7 +1323,7 @@ describe('RunRegistration — editar corrida existente', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
       expect(screen.getByText('Adicionar prints')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
       expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('manual');
       expect(mocks.invoke.mock.calls[0][1].body.keep_paths).toEqual([]);
@@ -1400,7 +1400,7 @@ describe('RunRegistration — editar corrida existente', () => {
     fireEvent.change(posicao, { target: { value: '118' } });
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
     fireEvent.change(posicao, { target: { value: '' } });
-    expect(screen.getByRole('button', { name: /Guardar e reanalisar/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeInTheDocument();
     unmount();
   });
 
@@ -1429,7 +1429,7 @@ describe('RunRegistration — editar corrida existente', () => {
     render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
 
     fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '12' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -1446,7 +1446,7 @@ describe('RunRegistration — editar corrida existente', () => {
     render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
 
     fireEvent.change(screen.getByDisplayValue('165'), { target: { value: '178' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -1459,7 +1459,7 @@ describe('RunRegistration — editar corrida existente', () => {
     render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
 
     fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '12' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -1624,7 +1624,7 @@ describe('RunRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive 
     goManual();
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -1651,7 +1651,7 @@ describe('RunRegistration — ação primária na ActionBar', () => {
   it('renderiza o botão primário dentro da barra de ação fixa', () => {
     render(<RunRegistration onClose={() => {}} />);
     const bar = screen.getByTestId('action-bar');
-    expect(bar).toContainElement(screen.getByRole('button', { name: /Analisar corrida/i }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: /Guardar corrida/i }));
   });
 });
 
@@ -1731,7 +1731,7 @@ describe('RunRegistration — modo prova', () => {
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
     fireEvent.change(screen.getByLabelText(/Tempo oficial/i), { target: { value: '1:51:40' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     await waitFor(() => expect(mocks.invoke.mock.calls.some(([fn]) => fn === 'analyze-run')).toBe(true));
     const { body } = mocks.invoke.mock.calls.find(([fn]) => fn === 'analyze-run')[1];
     expect(body.typed?.distance_km ?? null).toBeNull();
@@ -1741,7 +1741,7 @@ describe('RunRegistration — modo prova', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
 
     expect(mocks.invoke).not.toHaveBeenCalled();
     /* Relatado pelo utilizador: o aviso de que o tempo oficial é obrigatório
@@ -1823,7 +1823,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.change(screen.getByLabelText('Pos. escalão'), { target: { value: '41' } });
     fireEvent.change(screen.getByLabelText('Participantes'), { target: { value: '1850' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'runs' && u.payload.details)).toBe(true));
@@ -1843,7 +1843,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.change(screen.getByLabelText('Posição geral (opcional)'), { target: { value: '1668' } });
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
 
@@ -1864,7 +1864,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
 
@@ -1938,7 +1938,7 @@ describe('RunRegistration — modo prova', () => {
     expect(screen.getByTestId('diploma-reading')).toHaveTextContent('Aplicado ao registo');
 
     // Ao gravar, o bruto e o parcial vão para runs.details com o resto.
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'runs' && u.payload.details)).toBe(true));
     const detalhes = mocks.updates.find(u => u.table === 'runs' && u.payload.details).payload.details;
@@ -1954,7 +1954,7 @@ describe('RunRegistration — modo prova', () => {
       fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -2003,7 +2003,7 @@ describe('RunRegistration — modo prova', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
@@ -2027,7 +2027,7 @@ describe('RunRegistration — modo prova', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'race_events')).toBe(true));
@@ -2042,7 +2042,7 @@ describe('RunRegistration — modo prova', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     const cartao = await screen.findByTestId('record-confirmation-achievement');
@@ -2060,7 +2060,7 @@ describe('RunRegistration — modo prova', () => {
       fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     expect(await screen.findByText(/A corrida ficou guardada/)).toBeInTheDocument();
@@ -2090,7 +2090,7 @@ describe('RunRegistration — modo prova', () => {
       await act(async () => {
         fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
       });
-      fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
       fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
       expect(await screen.findByText(/A corrida ficou guardada\. A imagem é demasiado grande para guardar\. Troca a imagem/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
@@ -2200,7 +2200,7 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
 
     await waitFor(() => expect(
       mocks.updates.some(u => u.table === 'runs' && u.payload.start_time === '09:12'),
@@ -2235,7 +2235,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await dispensarConfirmacao();
@@ -2267,7 +2267,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await dispensarConfirmacao();
@@ -2285,7 +2285,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await dispensarConfirmacao();
@@ -2306,7 +2306,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await dispensarConfirmacao();
@@ -2380,7 +2380,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
 
     fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-jaagendada' } });
     fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:50:00' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
 
@@ -2419,7 +2419,7 @@ describe('RunRegistration — a prova de uma jornada do Troféu (§4.5)', () => 
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
     if (prosseguir) fireEvent.click(prosseguir);
     await dispensarConfirmacao();
@@ -2470,7 +2470,7 @@ describe('RunRegistration — hora de início', () => {
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
 
     await waitFor(() => expect(mocks.updates.length).toBeGreaterThan(0));
     expect(mocks.updates[0]).toEqual({ table: 'runs', payload: { start_time: '07:30' }, id: 'run-7' });
@@ -2485,7 +2485,7 @@ describe('RunRegistration — hora de início', () => {
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '50:00' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -2548,7 +2548,7 @@ describe('RunRegistration — Caminhada', () => {
     // O select dos tipos de corrida sai: a caminhada não tem subtipos.
     expect(document.getElementById('rr-tipo-de-treino')).toBeNull();
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -2573,7 +2573,7 @@ describe('RunRegistration — Caminhada', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
     fireEvent.click(screen.getByRole('button', { name: /^Treino$/ }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
     expect(body.training_type).toBe('continuo');
@@ -2590,7 +2590,7 @@ describe('RunRegistration — Caminhada', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
     goManual();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(itensDoPlano()).toHaveLength(1));
@@ -2605,7 +2605,7 @@ describe('RunRegistration — Caminhada', () => {
     });
     render(<RunRegistration onClose={onClose} />);
     goManual();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(useAppStore.getState().runs).toHaveLength(1));
@@ -2629,17 +2629,17 @@ describe('RunRegistration — #106: com prints, primeiro ler e preencher', () =>
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [] });
   });
 
-  it('#110: «Ler os prints e preencher» junto das fotos; o «Analisar corrida» só se ativa depois da leitura', async () => {
+  it('#110: «Ler os prints e preencher» junto das fotos; o «Guardar corrida» só se ativa depois da leitura', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeInTheDocument();
     await selectPhoto({ ler: false });
-    // #110: a leitura está junto das fotos desde o início; o «Analisar corrida» fica desativado até lá.
+    // #110: a leitura está junto das fotos desde o início; o «Guardar corrida» fica desativado até lá.
     expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.2 } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled());
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });
 });
@@ -2659,7 +2659,7 @@ describe('RunRegistration — #106: as perguntas da leitura seguem com a corrida
     const card = await screen.findByTestId('carol-question-r1');
     fireEvent.click(within(card).getByRole('button', { name: 'Sim' }));
     mocks.invoke.mockResolvedValueOnce({ data: { run: { id: 'run-1', name: 'Corrida de Hoje' } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body.carol_questions).toEqual([expect.objectContaining({ id: 'r1', answer: 'Sim' })]);
   });

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { dayLabel } from '../../utils/dayLabel';
 import { ChevronRight } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
-import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
 import { Sheet, Dialog, useEscapeClose } from '../shared/Sheet';
 import { useToast } from '../shared/ToastProvider';
@@ -61,9 +60,7 @@ import '../../styles/v2-trofeu.css';
    rótulos em frase, os números em Barlow, os botões do v2. «Sair do Troféu»
    diz o que faz também no diálogo. */
 
-const diaLabel = (iso) => {
-  try { return format(parseISO(iso), 'dd MMM', { locale: pt }).replace('.', ''); } catch { return ''; }
-};
+const diaLabel = (iso) => dayLabel(iso);
 
 const DECISOES = [
   { value: 'vou', label: 'Vou', icon: '✓', color: 'var(--ok)' },

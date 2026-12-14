@@ -30,6 +30,9 @@ export const TOAST_MS = { success: 3000, error: 6000, warning: 6000, info: 6000,
 export const TOAST_ACTION_MS = 8000;
 /* Ao largar um aviso que parou o tempo, fica pelo menos isto: dá para voltar lá. */
 export const RESUME_MIN_MS = 2000;
+/* Um aviso que nasce por baixo do rato parado (o «Anulado.» no sítio do «Anular») recebe logo o mouseenter,
+   e ninguém o larga: não parava de esperar (11.ª crítica). Só conta o rato que chega depois disto. */
+const BORN_UNDER_MS = 300;
 
 /* Os avisos curtos da app — "+250 ml de água", "Guardado", "Não consegui
    registar". São 84 sítios a chamar `showToast`.
@@ -82,7 +85,7 @@ export const ToastProvider = ({ children }) => {
   }, [start]);
   const holdProps = (id) => ({
     'data-toast-id': id,
-    onMouseEnter: () => hold(id, 'rato'),
+    onMouseEnter: () => { if (Date.now() - (timers.current.get(id)?.born ?? 0) > BORN_UNDER_MS) hold(id, 'rato'); },
     onMouseLeave: () => release(id, 'rato'),
     onTouchStart: () => hold(id, 'dedo'),
     onTouchEnd: () => release(id, 'dedo'),
@@ -115,7 +118,7 @@ export const ToastProvider = ({ children }) => {
     if (options.haptic) haptic(options.haptic);
     else if (type === 'error') haptic('warn');
     const left = action ? TOAST_ACTION_MS : (TOAST_MS[type] ?? TOAST_MS.success);
-    timers.current.set(id, { timer: null, left, since: 0, onExpire: options.onExpire || null, holds: new Set() });
+    timers.current.set(id, { timer: null, left, since: 0, born: Date.now(), onExpire: options.onExpire || null, holds: new Set() });
     start(id);
     return () => dismiss(id, { acted: true });
   }, [start, dismiss]);
@@ -149,7 +152,7 @@ export const ToastProvider = ({ children }) => {
           com a ordem de tabulação. Depois da app, quem navega por teclado
           tinha de percorrer o ecrã inteiro para chegar a um aviso que já não
           sai sozinho (2.ª revisão pré-deploy). */}
-      <div className={`toast-container${visiveis.some((t) => t.action) ? ' has-action' : ''}`}>
+      <div className="toast-container">
         {toasts.length > 2 && (
           /* Acima da pilha, não abaixo: em baixo era o primeiro a sair do
              ecrã quando os avisos se acumulavam. */

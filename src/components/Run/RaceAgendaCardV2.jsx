@@ -3,7 +3,7 @@ import { readinessTextV2, useRaceReadinessV2 } from '../../utils/raceReadinessV2
 import '../../styles/v2-card-race.css';
 import CarolLineV2 from '../shared/CarolLineV2';
 import AddToCalendar from './AddToCalendar';
-import { formatPace, formatTargetTimeLabel, racePriorityLabel, raceTerrainLabel } from '../../utils/run';
+import { formatPace, formatTargetTimeLabel, racePriorityTag, raceTerrainLabel } from '../../utils/run';
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useRaceDayVoice } from '../../utils/raceDayVoice';
@@ -64,7 +64,7 @@ export default function RaceAgendaCardV2({
       </header>
       <h3 className="v2-card-race-title">{ev.name}</h3>
       <p className="v2-card-race-meta">
-        {[ev.location, ev.race_type ? raceTerrainLabel(ev.race_type) : null, ev.race_priority ? racePriorityLabel(ev.race_priority) : null, done ? 'concluída' : null].filter(Boolean).join(' · ')}
+        {[ev.location, ev.race_type ? raceTerrainLabel(ev.race_type) : null, ev.race_priority ? racePriorityTag(ev.race_priority) : null, done ? 'concluída' : null].filter(Boolean).join(' · ')}
       </p>
 
       <div className="v2-card-race-nums">

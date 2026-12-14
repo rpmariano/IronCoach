@@ -1,7 +1,7 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
 import { formatPaceKm, parseDurationToSeconds } from './run';
 import { todayISO } from '../lib/utils';
-import { parseDurationInput } from './gymSets';
+import { formatDurationInput, parseDurationInput } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
@@ -80,7 +80,7 @@ const readNumber = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** O primeiro valor impossível das medidas, ou null. `labels`: [{ key, label, unit }].
+/** O primeiro valor impossível das medidas, ou null; os outros dizem-se cada um no seu campo (`problem`). `labels`: [{ key, label, unit }].
  *  `saved`: a avaliação já gravada, a editar; um valor antigo que ninguém mexeu não trava. */
 export function bodyMetricProblem(metrics, labels, saved = null) {
   const weight = readNumber(metrics?.weight_kg);
@@ -100,16 +100,21 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
   return null;
 }
 
-/** A altura e o peso do arranque: { height_cm?, weight_kg? }, com a frase de cada um que não serve. */
-export function profileValueProblems({ height_cm: height, weight_kg: weight }) {
+/** O nascimento, a altura, o peso e a FC em repouso do perfil e do arranque, com a frase de cada um que
+ *  não serve. `saved`: o perfil já gravado; o que ninguém mexeu não trava. */
+export function profileValueProblems({ height_cm: height, weight_kg: weight, birth_date: birth, resting_hr_bpm: hr }, saved = null) {
   const out = {};
   const check = (key, raw, [min, max], unit) => {
-    if (String(raw ?? '').trim() === '') return;
+    if (String(raw ?? '').trim() === '' || (saved && saved[key] != null && readNumber(saved[key]) === readNumber(raw))) return;
     const v = readNumber(raw);
     if (v === null || v < min || v > max) out[key] = `Escreve um valor entre ${min} e ${max} ${unit}.`;
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
+  const badBirth = birthDateProblem(birth, { saved: saved?.birth_date });
+  if (badBirth) out.birth_date = badBirth;
+  const badHr = valueProblem('resting_hr_bpm', hr, saved?.resting_hr_bpm);
+  if (badHr) out.resting_hr_bpm = badHr;
   return out;
 }
 
@@ -141,21 +146,34 @@ export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
 /** A frase de uma distância de prova impossível, ou null (vazia também é null). */
 export const raceDistanceProblem = (km) => outside(km, RACE_KM_LIMITS, 'km');
 
-/** A prova do arranque, que é toda opcional: só o que foi escrito e não serve. */
-export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO()) {
+/** O objetivo de tempo como se grava: «1h45» e «50 min» passam a «1:45:00» e «50:00». O resto fica igual. */
+export function goalTimeText(goal) {
+  const time = String(goal ?? '').trim();
+  const secs = /[hm]/i.test(time) ? parseDurationInput(time) : null;
+  return secs ? formatDurationInput(secs) : time;
+}
+
+/** O problema do objetivo de tempo da prova do arranque, ou null: { message, suggestion }, como no formulário da prova. */
+export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }) {
+  const time = goalTimeText(goal);
+  if (!time) return null;
+  if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
+    return { message: 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.', suggestion: null };
+  }
+  if (raceDistanceProblem(km)) return null;
+  return runTimeProblem({ text: time.includes(':') ? time : `${time}:00`, distanceKm: readNumber(km) });
+}
+
+/** A prova do arranque, que é toda opcional: só o que foi escrito e não serve.
+ *  `goalUntouched`: o objetivo é o que já está gravado nessa prova, e ninguém lhe mexeu: não trava. */
+export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO(), { goalUntouched = false, savedDate = null } = {}) {
   const out = {};
-  if (date && date < today) out.race_date = 'Esta data já passou. Escolhe a data da prova.';
+  const badDate = raceDateProblem(date, { today, saved: savedDate });
+  if (badDate) out.race_date = badDate;
   const badKm = raceDistanceProblem(km);
   if (badKm) out.race_distance_km = badKm;
-  const time = String(goal ?? '').trim();
-  if (time) {
-    if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
-      out.race_target_time = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
-    } else if (!badKm) {
-      const bad = runTimeProblem({ text: time.includes(':') ? time : `${time}:00`, distanceKm: readNumber(km) });
-      if (bad) out.race_target_time = bad.message;
-    }
-  }
+  const badGoal = goalUntouched ? null : raceGoalProblem({ race_distance_km: km, race_target_time: goal });
+  if (badGoal) out.race_target_time = badGoal.message;
   const badClimb = type === 'trail' && outside(climb, RACE_ELEVATION_LIMITS, 'm');
   if (badClimb) out.race_elevation_gain_m = badClimb;
   return out;
@@ -225,4 +243,106 @@ export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], k
   if (kind === 'aula' ? classTypes.length : categories.length) return false;
   // O esforço vai de 1 a 10: um 0 (de um rascunho antigo) é «sem esforço».
   return !(Number(exertion) > 0) && ![durationStr, calories, avgHr, maxHr, name, notes].some(filled);
+}
+
+/* ── Uma só regra para todos os formulários (11.ª crítica) ─────────────────
+   Cada função devolve a frase do valor que não serve, ou null. Quem a usa passa-a ao `problem` do
+   FieldInput: diz-se ao sair do campo e ao guardar, nunca a cada tecla. `saved` é o valor já gravado:
+   um valor antigo em que ninguém mexeu não trava. */
+
+/** Os limites das medidas, por campo: [mín, máx, unidade, { whole, spm }]. */
+export const VALUE_LIMITS = {
+  resting_hr_bpm: [25, 120, 'bpm', { whole: true }],
+  heart_rate_bpm: [30, 240, 'bpm'],
+  calories_kcal: [0, 15000, 'kcal'],
+  elevation_m: [0, 30000, 'm'],
+  cadence_spm: [40, 300, 'passos por minuto'],
+  vo2_max: [10, 100, ''],
+  ground_contact_ms: [80, 600, 'ms'],
+  flight_time_ms: [0, 400, 'ms'],
+  vertical_oscillation_cm: [0, 30, 'cm'],
+  asymmetry_pct: [0, 100, '%'],
+  leg_stiffness: [0, 60, 'kN/m'],
+  sweat_loss_ml: [0, 20000, 'ml'],
+  total_steps: [0, 300000, 'passos'],
+  zone_minutes: [0, 6000, 'min'],
+  warmup_min: [0, 180, 'min'],
+  recovery_s: [0, 3600, 's'],
+  split_km: [0.01, 1000, 'km'],
+  position: [1, 200000, '', { whole: true }],
+  // As metas da alimentação, por dia.
+  calorie_goal: [800, 10000, 'kcal'],
+  protein_goal: [10, 500, 'g'],
+  carbs_goal: [10, 1500, 'g'],
+  fat_goal: [10, 500, 'g'],
+  water_goal_ml: [250, 10000, 'ml'],
+  ...Object.fromEntries(Object.entries(BODY_LIMITS).map(([k, l]) => [`goal_${k}`, [...l, { weight_kg: 'kg', muscle_mass_kg: 'kg', bone_mass_kg: 'kg', lean_body_mass_kg: 'kg', bmr_kcal: 'kcal', metabolic_age: 'anos', bmi: '', visceral_fat: '' }[k] ?? '%']])),
+};
+
+const sameAsSaved = (raw, saved) => saved !== null && saved !== undefined && saved !== '' && readNumber(raw) === readNumber(saved);
+
+/** O valor de uma medida fora do possível, ou null (vazio também é null). */
+export function valueProblem(key, raw, saved = null) {
+  const limits = VALUE_LIMITS[key];
+  if (!limits || sameAsSaved(raw, saved)) return null;
+  const [min, max, unit, opts] = limits;
+  return outside(raw, [min, max], unit, opts);
+}
+
+/** A FC máxima não fica abaixo da média. Só com as duas escritas. */
+export function heartRateOrderProblem(avg, max) {
+  const a = readNumber(avg);
+  const m = readNumber(max);
+  return a !== null && m !== null && m < a ? `A FC máxima (${fmt(m)} bpm) não pode ser menor do que a média (${fmt(a)} bpm).` : null;
+}
+
+/** O ritmo máximo de uma corrida: «4:15», entre 1:00 e 30:00 por quilómetro. «banana» virava vazio em silêncio. */
+export function paceProblem(text, savedSeconds = null) {
+  const clean = String(text ?? '').trim();
+  if (!clean) return null;
+  const secs = /^\d{1,2}:[0-5]\d$/.test(clean) ? parseClock(clean) : null;
+  if (secs && savedSeconds && secs === Math.round(savedSeconds)) return null;
+  return secs && secs >= 60 && secs <= 1800 ? null : 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
+}
+
+/* As datas, por tipo. Um <input type="date"> aceita o que se escreve à mão: `min` e `max` não travam. */
+export const OLDEST_RECORD = '2000-01-01';
+export const MIN_AGE = 13;
+export const MAX_AGE = 110;
+const MAX_RACE_YEARS = 3;
+const shiftYears = (iso, n) => `${String(Number(iso.slice(0, 4)) + n).padStart(4, '0')}${iso.slice(4)}`;
+
+/** A data de um registo (corrida, treino, refeição, avaliação): nem futura nem absurdamente antiga. */
+export function recordDateProblem(date, { saved = null, today = todayISO() } = {}) {
+  if (!date) return 'Indica a data.';
+  if (date === saved) return null;
+  if (date > today) return 'Esta data ainda não chegou. Escolhe hoje ou um dia antes.';
+  if (date < OLDEST_RECORD) return 'Esta data é demasiado antiga. Confirma o ano.';
+  return null;
+}
+
+/** A data de nascimento. Vazia é null: é opcional. */
+export function birthDateProblem(date, { saved = null, today = todayISO() } = {}) {
+  if (!date || date === saved) return null;
+  if (date > today) return 'Esta data ainda não chegou. Confirma o ano.';
+  if (date <= shiftYears(today, -MAX_AGE)) return 'Esta data é demasiado antiga. Confirma o ano.';
+  if (date > shiftYears(today, -MIN_AGE)) return `A app é para quem tem ${MIN_AGE} anos ou mais. Confirma o ano.`;
+  return null;
+}
+
+/** A data de uma prova: nem passada nem a mais de três anos. `saved`: a da prova já gravada; uma prova que já
+ *  passou continua a poder corrigir-se para outro dia passado. */
+export function raceDateProblem(date, { saved = null, today = todayISO() } = {}) {
+  if (!date || date === saved) return null;
+  if (date < today && !(saved && saved < today && date >= OLDEST_RECORD)) return 'Esta data já passou. Escolhe a data da prova.';
+  if (date > shiftYears(today, MAX_RACE_YEARS)) return 'Esta data está demasiado longe. Confirma o ano.';
+  return null;
+}
+
+/** A data-alvo das metas: entre duas semanas e dois anos, como diz a linha por baixo dela. */
+export function goalDateProblem(date, { saved = null, today = todayISO() } = {}) {
+  if (!date || date === saved) return null;
+  if (date <= today) return 'Esta data já passou. Escolhe uma data entre duas semanas e dois anos.';
+  const days = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000);
+  return days < 14 || days > 731 ? 'Escolhe uma data entre duas semanas e dois anos a partir de hoje.' : null;
 }

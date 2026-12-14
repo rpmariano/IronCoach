@@ -1,9 +1,10 @@
 /* ── Toast notification system ────────────────────────────────── */
 .toast-container {
   position: fixed;
-  /* Por baixo do cabeçalho da app (16 + 44 + 12 px): em cima tapava o Calendário, a calculadora e o
-     Perfil, e num registo o «Fechar» (9.ª crítica). */
-  top: calc(max(16px, env(safe-area-inset-top, 0px)) + 56px);
+  /* Em baixo, por cima da navegação e do «+»: em cima tapava o título do ecrã, que é quem recebe o
+     foco (10.ª e 11.ª críticas). Com a barra de guardar de um registo, por cima dela. */
+  top: auto;
+  bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 36px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -22,12 +23,7 @@
   overscroll-behavior: contain;
 }
 
-/* Com «Anular» (10.ª crítica): em baixo, por cima da navegação e do «+». Em cima tapava o título do
-   ecrã, que é quem recebe o foco quando o registo desaparece. */
-.toast-container.has-action {
-  top: auto;
-  bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 36px);
-}
+body:has([data-testid="action-bar"]) .toast-container { bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 112px); }
 
 /* A pilha em si — o contentor já centra, isto só alinha os avisos entre si. */
 .toast-live {
@@ -180,7 +176,7 @@
 @keyframes toast-slide-in {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.95);
+    transform: translateY(12px) scale(0.95);
   }
   to {
     opacity: 1;

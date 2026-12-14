@@ -4,6 +4,7 @@
  */
 import { subDays, subWeeks, subMonths, subYears, isAfter, startOfWeek, differenceInDays, differenceInCalendarDays, parseISO, isValid, format } from 'date-fns';
 import { isFeatureOn } from './features';
+import { dayLabel } from './dayLabel';
 import * as Constants from './biConstants';
 import { shoesNeedingAttention, shoeLabel } from './shoes';
 import { assessRaceViability, knownRecentWeeklyVolume } from './raceViability';
@@ -151,7 +152,7 @@ export function calculateACWRHistory(runs, weeksCount = 12) {
     const weeks = [];
     for (let i = weeksCount - 1; i >= 0; i--) {
       const wStart = startOfWeek(subWeeks(now, i), { weekStartsOn: 1 });
-      weeks.push({ start: wStart, label: format(wStart, 'dd MMM'), load: 0 });
+      weeks.push({ start: wStart, label: dayLabel(format(wStart, 'yyyy-MM-dd')), load: 0 });
     }
 
     // Gerar as 3 semanas anteriores para ter base para a Carga Crónica da primeira semana

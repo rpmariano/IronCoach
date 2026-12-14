@@ -1279,9 +1279,6 @@ export const useAppStore = create((set, get) => ({
           summary: finalSummary,
           trimmed_at: null,
           race_lost_at: null,
-          // Aceitar o ajuste é aceitar o plano outra vez: os treinos da proposta que já tinham passado
-          // não são faltas (utils/missedTrainings.js).
-          accepted_at: new Date().toISOString(),
         }).eq('id', targetPlanId);
         if (limitsErr) { console.error('Error updating original plan limits:', limitsErr); return false; }
 
@@ -1346,6 +1343,15 @@ export const useAppStore = create((set, get) => ({
           .delete()
           .eq('id', planId);
         if (containerErr) { console.error('Error deleting proposal container:', containerErr); return false; }
+
+        /* 5. Aceitar o ajuste é aceitar o plano outra vez: os treinos da proposta que já tinham passado
+           não são faltas (utils/missedTrainings.js). Só agora, com tudo feito: uma aceitação que falhou
+           a meio não muda a data. Se só isto falhar, o ajuste está aceite à mesma. */
+        const { error: acceptedErr } = await supabase
+          .from('coach_plans')
+          .update({ accepted_at: new Date().toISOString() })
+          .eq('id', targetPlanId);
+        if (acceptedErr) console.error('Error updating accepted_at of the plan:', acceptedErr);
       }
     } else {
       // ── CASO B: Novo Plano Independente ────────────────────────────────────

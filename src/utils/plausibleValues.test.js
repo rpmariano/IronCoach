@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clockProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
+import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
 
 const LABELS = [
   { key: 'weight_kg', label: 'Peso', unit: 'kg' },
@@ -102,6 +102,15 @@ describe('o que se declara no arranque (10.ª crítica)', () => {
     expect(p({ race_distance_km: '10', race_target_time: '50' })).toEqual({});
     expect(p({ race_type: 'trail', race_elevation_gain_m: '999999' })).toHaveProperty('race_elevation_gain_m');
     expect(p({})).toEqual({});
+  });
+  it('o objetivo: «1h45» lê-se, «1:45» numa meia sugere 1:45:00, e o que já estava gravado não trava', () => {
+    expect(['1h45', '1 h 45 min', '50 min', '1:45:00', ' 52 ', 'banana'].map(goalTimeText)).toEqual(['1:45:00', '1:45:00', '50:00', '1:45:00', '52', 'banana']);
+    const meia = (goal) => ({ race_distance_km: '21.1', race_target_time: goal });
+    expect(declaredRaceProblems(meia('1h45'))).toEqual({});
+    expect(raceGoalProblem(meia('1:45')).suggestion.text).toBe('1:45:00');
+    expect(raceGoalProblem(meia('banana')).suggestion).toBeNull();
+    expect(declaredRaceProblems(meia('sub 2h'))).toHaveProperty('race_target_time');
+    expect(declaredRaceProblems(meia('sub 2h'), undefined, { goalUntouched: true })).toEqual({});
   });
   it('minutos e segundos até 59, no tempo e na sugestão', () => {
     expect(clockProblem('25:99').message).toBe('25:99 não é um tempo: os minutos e os segundos vão até 59.');

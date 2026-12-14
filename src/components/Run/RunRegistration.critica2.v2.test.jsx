@@ -9,7 +9,7 @@ import { setDesignV2 } from '../../utils/designV2';
 import { todayISO } from '../../lib/utils';
 
 /* 2.ª crítica do Design v2 (2026-11-25), P1.2: registar sem print criava uma corrida vazia. No v2,
-   «Analisar corrida» fica desativado sem imagem (o caminho sem print é «Preencher à mão»), e uma
+   «Guardar corrida» fica desativado sem imagem (o caminho sem print é «Preencher à mão»), e uma
    corrida sem distância nem tempo nunca se grava, nem pelo «Prosseguir» da folha das métricas.
    Na v1, como sempre. Mocks de RunRegistration.p2.v2.test.jsx. */
 vi.setConfig({ testTimeout: 15000 });
@@ -55,10 +55,10 @@ describe('Registar sem print · Design v2', () => {
   });
   afterEach(() => act(() => setDesignV2(false)));
 
-  it('sem imagem, o botão grava pelos campos e diz o que falta; com imagem, «Analisar corrida»', async () => {
+  it('sem imagem, o botão grava pelos campos e diz o que falta; com imagem, «Guardar corrida»', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
-    // 3.ª crítica: em vez de «Analisar corrida» desativado; 4.ª: sem nada escrito, diz o que falta.
-    expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
+    // 3.ª crítica: em vez de «Guardar corrida» desativado; 4.ª: sem nada escrito, diz o que falta.
+    expect(screen.queryByRole('button', { name: /Analisar/ })).toBeNull();
     expect(screen.getByTestId('v2-runreg-save')).toHaveTextContent('Guardar corrida');
     // 8.ª crítica: o motivo por cima do botão, como nos outros registos.
     expect(screen.getByTestId('v2-runreg-save')).toHaveAccessibleDescription('Falta a distância e o tempo.');
@@ -72,12 +72,11 @@ describe('Registar sem print · Design v2', () => {
     expect(screen.queryByTestId('v2-runreg-save')).toBeNull();
   });
 
-  it('na prova, «Registar a prova» também fica desativado sem imagem', () => {
+  it('na prova, «Guardar resultado» também fica desativado sem imagem', () => {
     useAppStore.setState({ raceEvents: [PROVA], runRacePrefill: { raceId: 'race-1' } });
     render(<RunRegistration onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Registar a prova/ })).toBeDisabled();
-    // Na prova o botão continua a ser o da análise: a frase de sempre.
-    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Para analisar, carrega o print do relógio. Sem print, preenche à mão.');
+    expect(screen.getByRole('button', { name: /Guardar resultado/ })).toBeDisabled();
+    expect(screen.getByTestId('v2-reg-shot-hint')).toHaveTextContent('Para guardar, junta o print do relógio. Sem print, preenche à mão.');
   });
 
   it('à mão, sem distância nem tempo: o botão diz o que falta, desativado, e não grava', () => {
@@ -109,15 +108,15 @@ describe('Registar sem print · v1 igual', () => {
     act(() => setDesignV2(false));
   });
 
-  it('«Analisar corrida» ativo sem imagem e sem a frase do v2', () => {
+  it('«Guardar corrida» ativo sem imagem e sem a frase do v2', () => {
     render(<RunRegistration onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
     expect(screen.queryByTestId('v2-reg-shot-hint')).toBeNull();
   });
 
   it('sem distância nem tempo, a v1 segue para a folha das métricas, como sempre', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     expect(await screen.findByTestId('missing-metrics-bottom-sheet')).toBeInTheDocument();
     expect(screen.queryByText('Para guardar, faltam a distância e o tempo.')).toBeNull();
   });
@@ -169,7 +168,7 @@ describe('Revisão da 2.ª crítica · o guard da distância e do tempo', () => 
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '21.1' } });
     fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '1:51:40' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     // Passa o guard: segue para a gravação (ou para a folha das métricas opcionais, como sempre).
     await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
     expect(screen.queryByText(/Para guardar, falta/)).toBeNull();
@@ -219,7 +218,7 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     await screen.findByAltText('Print 1');
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     return screen.findByTestId('missing-metrics-bottom-sheet');
   };
 
@@ -270,7 +269,7 @@ describe('Revisão do 85ad7d3c · apagar a corrida vazia como o cartão', () => 
     await screen.findByAltText('Print 1');
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     return screen.findByTestId('missing-metrics-bottom-sheet');
   };
 

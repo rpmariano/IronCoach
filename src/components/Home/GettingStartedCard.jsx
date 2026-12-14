@@ -23,6 +23,8 @@ export default function GettingStartedCard({ onAction }) {
   const raceEvents = useAppStore((s) => s.raceEvents);
   const runs = useAppStore((s) => s.runs);
   const meals = useAppStore((s) => s.meals);
+  // Quem já tem registos já começou (11.ª crítica, P3): a lista continua na Evolução.
+  const started = useAppStore((s) => [s.runs, s.meals, s.gymSessions, s.bodyAssessments].some((l) => l?.length > 0));
   // 2026-10-04: enquanto os dados não chegaram, listas vazias não são "nada registado".
   const dataPending = useAppStore((s) => s.dataPending);
   const userId = profile?.id;
@@ -47,7 +49,7 @@ export default function GettingStartedCard({ onAction }) {
     writeFlag(gettingStartedCompletedKey(userId));
   }, [complete, userId]);
 
-  if (dataPending) return null;
+  if (dataPending || started) return null;
   const dismissed = !!session.dismissed[userId] || (userId && readFlag(gettingStartedDismissKey(userId)));
   const wasCompleted = complete || (userId && readFlag(gettingStartedCompletedKey(userId)));
   if (dismissed || wasCompleted) return null;

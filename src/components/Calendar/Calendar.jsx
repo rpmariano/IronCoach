@@ -349,7 +349,7 @@ export default function Calendar() {
           <button type="button" aria-label="Mês anterior" onClick={() => setCurrentDate(subMonths(currentDate, 1))} className="v2-act is-icon">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
-          <span className="text-[15px] font-bold capitalize text-[var(--text-1)] tracking-tight">{format(currentDate, 'MMMM yyyy', { locale: pt })}</span>
+          <span className="text-[15px] font-bold text-[var(--text-1)] tracking-tight">{format(currentDate, 'MMMM yyyy', { locale: pt })}</span>
           <button type="button" aria-label="Mês seguinte" onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="v2-act is-icon">
             <ChevronRight size={20} aria-hidden="true" />
           </button>

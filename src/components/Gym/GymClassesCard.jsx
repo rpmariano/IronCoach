@@ -45,9 +45,9 @@ export function classRpeSummary(avgRpe, rpeCount, totalClasses) {
     return { value: `${String(avgRpe).replace('.', ',')} / 10`, note: `média de ${rpeCount} de ${totalClasses} aulas` };
   }
   if (rpeCount > 0) {
-    return { value: NO_DATA, note: `só ${rpeCount} ${plural(rpeCount, 'aula com RPE', 'aulas com RPE')}, poucas para média` };
+    return { value: NO_DATA, note: `só ${rpeCount} ${plural(rpeCount, 'aula com o esforço registado', 'aulas com o esforço registado')}, poucas para média` };
   }
-  return { value: NO_DATA, note: 'sem RPE registado' };
+  return { value: NO_DATA, note: 'sem esforço registado' };
 }
 
 export default function GymClassesCard({ classes }) {
@@ -62,7 +62,7 @@ export default function GymClassesCard({ classes }) {
           <Users size={16} style={{ color: 'var(--gym)' }} aria-hidden="true" />
           Aulas e modalidades
         </h2>
-        <MetricInfo text="Registo das tuas aulas de grupo e modalidades (HIIT, Cycling, Pilates, CrossFit, etc.): o tempo investido e o esforço percebido (RPE), cada um com o número de aulas em que se baseia. O RPE só aparece a partir de 3 aulas com RPE." />
+        <MetricInfo text="Registo das tuas aulas de grupo e modalidades (HIIT, Cycling, Pilates, CrossFit, etc.): o tempo investido e o esforço que lhes deste, de 1 a 10, cada um com o número de aulas em que se baseia. O esforço só aparece a partir de 3 aulas com ele registado." />
       </div>
 
       {total > 0 ? (
@@ -75,7 +75,7 @@ export default function GymClassesCard({ classes }) {
             </div>
             <div>
               <b className="v2-num">{rpe.value}</b>
-              <span>Esforço médio (RPE)</span>
+              <span>Esforço médio</span>
               <small>{rpe.note}</small>
             </div>
           </div>
@@ -99,7 +99,7 @@ export default function GymClassesCard({ classes }) {
                   </div>
                   {avg && (
                     <div className="v2-evo-gym-end">
-                      <b className="v2-num">RPE {avg}</b>
+                      <b className="v2-num">esforço {avg}</b>
                       <span>{n} de {c.count}</span>
                     </div>
                   )}

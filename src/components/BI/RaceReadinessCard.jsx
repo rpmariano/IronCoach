@@ -220,7 +220,8 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
               {trail?.phaseName && (
                 <p data-testid="readiness-race-phase" className="v2-geral-ready-phase">
                   {phaseLabelV2(trail.phaseName)}
-                  {trail.weekLabel ? ` · ${trail.weekLabel}` : ''}
+                  {/* «É hoje» já está por cima, na contagem (11.ª crítica). */}
+                  {trail.weekLabel && daysLeft !== 0 ? ` · ${trail.weekLabel}` : ''}
                 </p>
               )}
             </>

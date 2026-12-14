@@ -303,7 +303,7 @@ export default function ReportIssueButton() {
       >
         <div className="v2-rep">
           <div className="v2-rep-field">
-            <label htmlFor={titleId} className="v2-rep-label">Título<span className="is-req" aria-hidden="true">*</span></label>
+            <label htmlFor={titleId} className="v2-rep-label">Título</label>
             <FieldInput
               id={titleId}
               type="text"

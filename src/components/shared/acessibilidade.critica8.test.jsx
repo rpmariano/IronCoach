@@ -6,7 +6,6 @@ import Chip from './Chip';
 import RegistrationShell from './registration/RegistrationShell';
 import RegistrationSection from './registration/RegistrationSection';
 import { FieldInput } from './registration/Field';
-import WeekDoneRibbon from '../Home/WeekDoneRibbon';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 
 /* A acessibilidade medida na 8.ª crítica do impeccable (2026-12-12). */
@@ -69,17 +68,6 @@ describe('8.ª crítica · acessibilidade', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Nova corrida' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Que corrida foi' })).toBeInTheDocument();
-  });
-
-  it('a semana cumprida diz o dia por extenso', () => {
-    const days = Array.from({ length: 7 }, (_, k) => ({
-      dateISO: `2026-09-${14 + k}`, initial: 'STQQSSD'[k], state: k === 1 ? 'done' : 'rest', isToday: k === 2,
-    }));
-    render(<WeekDoneRibbon done={{ week: 3, count: 2, prova: null, weekStart: '2026-09-14', days }} />);
-    expect(screen.getByLabelText('segunda: descanso')).toBeInTheDocument();
-    expect(screen.getByLabelText('terça: treino feito')).toBeInTheDocument();
-    expect(screen.getByLabelText('quarta, hoje: descanso')).toBeInTheDocument();
-    expect(screen.getByLabelText('sábado: descanso')).toBeInTheDocument();
   });
 
   it('o scroll pedido em JS respeita o movimento reduzido', () => {

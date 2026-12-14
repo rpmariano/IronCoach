@@ -58,7 +58,7 @@ import { buildRacePacingPlan } from '@formulas/racePacing.ts';
 import { pacingRouteInput } from '../../utils/coursePacing';
 import { calculateRaceTrainingPlan, formatDatePTShort, formatDateDayMonth } from '../../utils/racePlanEngine';
 import { calculateReadinessIndex, getRacePrediction, getVDOTTrend } from '../../utils/biEngine';
-import { racePriorityLabel, raceTerrainLabel, RACE_TERRAIN_TYPES, formatPace, formatDuration, findRaceRun, parseDurationToSeconds, describeRaceClassification, describeRaceTimes } from '../../utils/run';
+import { racePriorityTag, raceTerrainLabel, RACE_TERRAIN_TYPES, formatPace, formatDuration, findRaceRun, parseDurationToSeconds, describeRaceClassification, describeRaceTimes } from '../../utils/run';
 import { classifyRaceOutcome, describeRaceOutcome, raceOutcomeWhy, raceResultSeconds } from '../../utils/raceOutcome';
 import { achievementsForRace, missedInRace, describeMissedInRace } from '../../utils/achievements';
 import { badgesForRace } from '../../utils/badges';
@@ -340,7 +340,7 @@ export default function RaceHubView({
     >
       <div className="p-6">
         <p className="text-[13px] text-[var(--text-3)] mb-6 leading-relaxed">
-          «{race.name}» fica concluída sem corrida registada. Se ainda quiseres guardar o tempo e as memórias, usa antes "Registar a prova".
+          «{race.name}» fica concluída sem corrida registada. Se ainda quiseres guardar o tempo e as memórias, usa antes «Registar a prova».
         </p>
         <div className="space-y-3">
           <Button
@@ -929,8 +929,8 @@ export default function RaceHubView({
       : kmLabel,
     // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.
     RACE_TERRAIN_TYPES.some((t) => t.key === race?.race_type) ? raceTerrainLabel(race.race_type) : null,
-    racePriorityLabel(race?.race_priority || 'a'),
-    race?.experience_level ? experienceLevelLabel(race.experience_level) : null,
+    racePriorityTag(race?.race_priority || 'a'),
+    race?.experience_level ? `nível ${experienceLevelLabel(race.experience_level).toLowerCase()}` : null,
   ].filter(Boolean).join(' · ');
   const phaseLine = daysToStart > 0
     ? `A preparação começa daqui a ${daysToStart} ${daysToStart === 1 ? 'dia' : 'dias'}`
@@ -1135,7 +1135,7 @@ export default function RaceHubView({
   const macro = (
     <HubCollapsible
       id="macro"
-      title={`Macrociclo · ${totalWeeks} semanas`}
+      title={`As fases do plano · ${totalWeeks} semanas`}
       summary={trainingStatus === 'not_started' ? `Começa a ${formatDateDayMonth(planStartDate)}` : `Fase: ${v2 ? phaseLabelV2(currentPhase.name) : currentPhase.name}`}
       testId="race-hub-macro"
     >

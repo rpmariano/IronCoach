@@ -282,7 +282,7 @@ describe('Aulas e modalidades (G6, G7)', () => {
   it('G6: mostra o RPE por modalidade e o geral, com vírgula decimal e denominadores', () => {
     monta({ sessions: [forca('2026-09-01'), hiit('2026-09-08', 8, { duration_seconds: 1800 }), hiit('2026-09-09', 7), hiit('2026-09-10', 7.5)] });
     const card = screen.getByTestId('aulas');
-    expect(within(card).getByText('RPE 7,5')).toBeInTheDocument();
+    expect(within(card).getByText('esforço 7,5')).toBeInTheDocument();
     expect(within(card).getByText('7,5 / 10')).toBeInTheDocument();
     expect(within(card).getByText('média de 3 de 3 aulas')).toBeInTheDocument();
   });
@@ -290,14 +290,14 @@ describe('Aulas e modalidades (G6, G7)', () => {
   it('R6: com menos de 3 aulas com RPE não há média, diz quantas há', () => {
     monta({ sessions: [forca('2026-09-01'), hiit('2026-09-08', 8), hiit('2026-09-09', 7)] });
     const card = screen.getByTestId('aulas');
-    expect(within(card).queryByText(/^RPE 7,5$/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/^esforço 7,5$/)).not.toBeInTheDocument();
     expect(within(card).queryByText('7,5 / 10')).not.toBeInTheDocument();
-    expect(within(card).getByText(/só 2 aulas com RPE, poucas para média/)).toBeInTheDocument();
+    expect(within(card).getByText(/só 2 aulas com o esforço registado, poucas para média/)).toBeInTheDocument();
   });
 
   it('sem RPE nenhum, diz que não há', () => {
     monta({ sessions: [forca('2026-09-01'), aula('2026-09-08'), aula('2026-09-09'), aula('2026-09-10')] });
-    expect(within(screen.getByTestId('aulas')).getByText('sem RPE registado')).toBeInTheDocument();
+    expect(within(screen.getByTestId('aulas')).getByText('sem esforço registado')).toBeInTheDocument();
   });
 
   it('G7: sem nenhuma duração registada, o tempo total é «Sem dados» e não "0 min"', () => {
@@ -390,7 +390,7 @@ describe('estados: a começar, cedo, vazio (R6, R7, R8)', () => {
     monta({ sessions: [], kind: 'mes', offset: 0 });
     expect(screen.getByTestId('empty-module-state')).toHaveTextContent('Ainda não há treinos');
     expect(screen.getByRole('group', { name: 'Período' })).toBeInTheDocument();
-    act(() => { fireEvent.click(screen.getByText('Registar treino')); });
+    act(() => { fireEvent.click(screen.getByText('Registar ginásio')); });
     expect(h.state.setOpenCreationMode).toHaveBeenCalledWith('workout');
   });
 });
