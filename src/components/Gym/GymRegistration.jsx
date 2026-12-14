@@ -924,7 +924,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
               ? () => { setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true); }
               : undefined}
           >
-            As fotos ficaram guardadas. Podes tentar outra vez ou registar só o que escreveste: eu faço as contas na mesma.
+            As fotos continuam aqui. Podes tentar outra vez ou registar só o que escreveste: eu faço as contas na mesma.
           </AnalysisFailure>
   ) : null;
 

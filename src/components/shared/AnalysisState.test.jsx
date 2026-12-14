@@ -97,11 +97,11 @@ describe('AnalysisFailure — a causa, dita por ela', () => {
   });
 
   it('sem rede: o título e a causa antes do que fazer', () => {
-    render(<AnalysisFailure detail="Failed to fetch">As fotos ficaram guardadas.</AnalysisFailure>);
+    render(<AnalysisFailure detail="Failed to fetch">As fotos continuam aqui.</AnalysisFailure>);
     const aviso = screen.getByTestId('analysis-failure');
     expect(aviso).toHaveAttribute('data-cause', 'offline');
     expect(aviso).toHaveTextContent('Estás sem rede');
-    expect(aviso).toHaveTextContent('Sem rede, a foto não chega a sair do telemóvel. As fotos ficaram guardadas.');
+    expect(aviso).toHaveTextContent('Sem rede, a foto não chega a sair do telemóvel. As fotos continuam aqui.');
   });
 
   it('uma falha qualquer: o título de sempre, e o título dado por quem monta ganha', () => {

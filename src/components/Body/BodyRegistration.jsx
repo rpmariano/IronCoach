@@ -595,7 +595,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
         >
-          Os prints ficaram guardados. Podes tentar outra vez, ou escrever os valores que faltam: eu faço as contas na mesma.
+          Os prints continuam aqui. Podes tentar outra vez, ou escrever os valores que faltam: eu faço as contas na mesma.
         </AnalysisFailure>
   ) : null;
 
