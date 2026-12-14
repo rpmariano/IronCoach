@@ -89,6 +89,17 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     expect(screen.queryByRole('heading', { name: 'A prova' })).toBeNull();
   });
 
+  it('apagar o nome não deixa o h1 vazio (13.ª crítica, P3): fica o nome gravado', () => {
+    act(() => { setDesignV2(true); });
+    renderAgenda();
+    const h1 = within(screen.getByTestId('race-hub-title')).getByRole('heading', { level: 1 });
+    const nome = h1.textContent;
+    for (const v of ['  ', '']) {
+      fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: v } });
+      expect(h1).toHaveTextContent(nome);
+    }
+  });
+
   it('v2: «Eliminar prova» é um botão secundário de perigo, largura toda, e abre o mesmo diálogo', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();

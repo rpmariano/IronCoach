@@ -283,6 +283,16 @@ describe('Perfil — Design v2', () => {
     expect(guardar.getAttribute('style') || '').not.toMatch(/background|opacity/);
   });
 
+  it('metas que não batem com as calorias: avisa, e o guardar continua livre (13.ª crítica, P3)', () => {
+    ligarV2();
+    render(<Perfil />);
+    fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
+    expect(screen.queryByTestId('perfil-macros-nota')).toBeNull();
+    fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: '1500' } });
+    expect(screen.getByTestId('perfil-macros-nota')).toHaveTextContent(/mais do que as 1.500 kcal da meta/);
+    expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeEnabled();
+  });
+
   it('guardar continua a funcionar', async () => {
     ligarV2();
     render(<Perfil />);

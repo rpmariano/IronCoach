@@ -165,6 +165,12 @@ describe('títulos e nomes', () => {
   });
 });
 
+describe('o «Registar» do Início', () => {
+  it('não fica colado ao texto do treino', () => {
+    expect(readFileSync('src/styles/v2-components.css', 'utf8')).toMatch(/\.v2-today > :is\(\.v2-reg-btn, \.v2-act\) \{ margin-top: 10px; \}/);
+  });
+});
+
 describe('a Evolução faz uma só pergunta sobre comer', () => {
   const ea = { key: 'ea', label: 'Disponibilidade Energética', score: 80, desc: 'a' };
   const calories = { key: 'calories', label: 'Nutrição', score: 40, desc: 'b' };
