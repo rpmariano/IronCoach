@@ -111,7 +111,7 @@ describe('v2.css — os flutuantes não tapam a barra de ações', () => {
   it('com barra, o reportar e a bolha da Carol sobem por cima dela', () => {
     const rule = css.split('}').find((r) => r.includes('report-issue-button') && r.includes('coach-insight-button') && r.includes('bottom:'));
     expect(rule).toContain('body:has([data-testid="action-bar"])');
-    expect(rule).toMatch(/bottom: calc\(var\(--actionbar-bottom\) \+ var\(--v2-bar-lift\) \+ 80px/);
+    expect(rule).toMatch(/bottom: calc\(var\(--actionbar-bottom\) \+ max\(var\(--v2-bar-lift\) \+ 80px, var\(--action-bar-h, 0px\) \+ 8px\)/);
   });
 
   it('a barra fixa não apanha a margem de um contentor space-y (o Perfil ficava 16 px acima da nav)', () => {
@@ -120,6 +120,6 @@ describe('v2.css — os flutuantes não tapam a barra de ações', () => {
 
   it('o padding do fundo passa os flutuantes, com e sem barra', () => {
     expect(css).toMatch(/--scroll-pad-bottom: 164px/);
-    expect(css).toMatch(/--scroll-pad-bottom-actionbar: calc\(var\(--actionbar-bottom\) \+ var\(--v2-bar-lift\) \+ 80px \+ 48px \+ 16px\)/);
+    expect(css).toMatch(/--scroll-pad-bottom-actionbar: calc\(var\(--actionbar-bottom\) \+ max\(var\(--v2-bar-lift\) \+ 80px, var\(--action-bar-h, 0px\) \+ 8px\) \+ 48px \+ 16px\)/);
   });
 });

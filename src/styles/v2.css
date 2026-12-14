@@ -287,7 +287,7 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="bottom-nav"]) 
    ficava 16 px acima da nav, com o conteúdo a ver-se pelo vão. */
 html.design-v2 [data-testid="action-bar"] { margin: 0 !important; }
 html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]) :is([data-testid="report-issue-button"]:not([style*="top"]), [data-testid="coach-insight-button"]) {
-  bottom: calc(var(--actionbar-bottom) + var(--v2-bar-lift) + 80px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(var(--actionbar-bottom) + max(var(--v2-bar-lift) + 80px, var(--action-bar-h, 0px) + 8px) + env(safe-area-inset-bottom, 0px)) !important;
 }
 /* O padding do fundo: sem barra, acima dos flutuantes (topo a ~148 px do fundo); com barra, acima da
    barra e dos flutuantes que subiram (topo a ~228 px). O ACTION_BAR_SCROLL_PAD é a diferença dos dois. */
@@ -295,10 +295,10 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="coach-insight-
   --scroll-pad-bottom: 164px;
 }
 html.design-v2:not([data-keyboard="open"]) body {
-  --scroll-pad-bottom-actionbar: calc(var(--actionbar-bottom) + var(--v2-bar-lift) + 72px + 16px);
+  --scroll-pad-bottom-actionbar: calc(var(--actionbar-bottom) + max(var(--v2-bar-lift) + 72px, var(--action-bar-h, 0px)) + 16px);
 }
 html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]):has([data-testid="coach-insight-button"], [data-testid="report-issue-button"]) {
-  --scroll-pad-bottom-actionbar: calc(var(--actionbar-bottom) + var(--v2-bar-lift) + 80px + 48px + 16px);
+  --scroll-pad-bottom-actionbar: calc(var(--actionbar-bottom) + max(var(--v2-bar-lift) + 80px, var(--action-bar-h, 0px) + 8px) + 48px + 16px);
 }
 
 /* A moldura de ecrã (ScreenTitleV2, lote 6): o voltar opcional, o título de 30 px e o subtítulo

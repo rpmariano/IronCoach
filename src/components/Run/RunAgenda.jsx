@@ -1364,7 +1364,7 @@ export default function RunAgenda({ onClose }) {
                   />
                   {errorText('date')}
                   {v2 && !editingEventId && draft.date && draft.date < todayISO() && fieldError('date') && !recordDateProblem(draft.date) && (
-                    <button type="button" className="v2-link" data-testid="ra-registar-corrida"
+                    <button type="button" className="v2-link" style={{ margin: 0, padding: 0 }} data-testid="ra-registar-corrida"
                       onClick={() => { setNavGuard(null); useAppStore.getState().openRegistrationV2('run', draft.date); }}>
                       Registar corrida
                     </button>
