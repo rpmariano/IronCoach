@@ -38,16 +38,6 @@
 .v2-inp-week { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px; font-family: var(--v2-font); }
 .v2-inp-week-line { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--v2-ink); }
 .v2-inp-week-line .v2-dot { flex-shrink: 0; margin: 0; background: var(--ok); }
-.v2-inp-week-days { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.v2-inp-week-days li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.v2-inp-week-dot {
-  width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  border: 1px dashed var(--text-4); color: var(--ok-ink, var(--v2-bg));
-}
-.v2-inp-week-dot.is-done { border: 0; background: var(--ok); }
-.v2-inp-week-dot.is-today { outline: 2px solid var(--ok); outline-offset: 2px; }
-.v2-inp-week-d { font-size: 12.5px; font-weight: 600; color: var(--v2-ink2); }
-.v2-inp-week-d.is-today { color: var(--ok); }
 
 /* ── A prova concluída do dia a seguir (RaceCard only="extras") ───────────────────────────────── */
 .v2-inp-done { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 12px 14px 0; font-family: var(--v2-font); color: var(--v2-ink); }

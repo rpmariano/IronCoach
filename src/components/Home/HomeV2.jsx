@@ -700,11 +700,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
        agenda): diz-se que é do plano. */
     // Sem as canceladas, como o estado do dia (raceOfDay; revisão pré-deploy de 8b78ed08).
     const soNoPlano = cHoje.race && !raceOfDay(raceEvents, today);
-    hero = { n: cHoje.big, l: soNoPlano ? 'hoje, prova no plano' : cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false, soNoPlano };
+    hero = { n: cHoje.big, l: soNoPlano ? 'hoje, prova no plano' : cHoje.small === 'hoje' ? 'hoje' : cHoje.small, right: null, race: false };
   }
   /* A prova que só o plano marca (7.ª crítica, P2): «Marcar nas Provas» abre a prova nova já com a
-     data e a distância do item do plano (racePrefill, o mesmo caminho do arranque). O herói abre o
-     mesmo. */
+     data e a distância do item do plano (racePrefill, o mesmo caminho do arranque). Só no «Hoje», ao
+     pé da razão: no herói também era a mesma ação duas vezes (11.ª crítica, P3). */
   const itemProvaHoje = liveItems(hoje).find((i) => i.status !== 'cancelado' && (isRacePlanItem(i) || i.isRace)) || null;
   const marcarNasProvas = itemProvaHoje && !raceOfDay(raceEvents, today) ? () => {
     const km = Number(itemProvaHoje.target_distance_km);
@@ -805,16 +805,6 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
                 <span>{hero.right.l}</span>
               </span>
             )}
-          </button>
-        </section>
-      ) : hero.soNoPlano && marcarNasProvas ? (
-        <section data-testid="home-v2-hero" aria-label="O treino de hoje">
-          <button type="button" className="v2-hero v2-hero-btn" data-testid="home-v2-hero-mark-race" aria-label={`${hero.n}, ${hero.l}. Marcar nas Provas`} onClick={marcarNasProvas}>
-            <span className="min-w-0">
-              <span className={`v2-hero-n v2-num${hero.small ? ' is-small' : ''}`}>{hero.n}</span>
-              <span className="v2-hero-l">{hero.l}</span>
-              <span className="v2-hero-go" aria-hidden="true">Marcar nas Provas<ChevronRight size={16} /></span>
-            </span>
           </button>
         </section>
       ) : (
@@ -925,7 +915,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         onNext={() => setSemanaOffset((o) => o + 1)}
       />
 
-      <div className="v2-label-row">
+      <div className="v2-label-row" data-dock-clear={foraDeHoje || semanaOffset !== 0 ? '' : undefined}>
         <h2 className="v2-label" data-testid="home-v2-day-title">{dayTitle(diaEscolhido, today)}</h2>
         {(foraDeHoje || semanaOffset !== 0) && (
           <button type="button" className="v2-act" data-testid="home-v2-back-today" onClick={voltarHoje}>Voltar a hoje</button>

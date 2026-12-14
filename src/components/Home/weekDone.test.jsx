@@ -235,7 +235,9 @@ describe('WeekDoneRibbon', () => {
     const { unmount } = render(<WeekDoneRibbon done={done} />);
     expect(screen.getByTestId('week-done')).toHaveAttribute('data-celebrate', 'true');
     expect(screen.getByText('Semana 1 cumprida. Dois treinos, dois feitos.')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Os sete dias da semana 1' }).querySelectorAll('li')).toHaveLength(7);
+    // 11.ª crítica: só a frase; os sete dias estão na faixa da semana, logo acima.
+    expect(screen.getByTestId('week-done').textContent).toBe('Semana 1 cumprida. Dois treinos, dois feitos.');
+    expect(screen.queryByRole('list')).toBeNull();
     // O momento fica em coach_impressions (ação 5.1): a chave da semana, sem título.
     expect(logImpression).toHaveBeenCalledWith({ kind: 'moment', key: 'weekdone:2026-09-14', title: null });
     unmount();

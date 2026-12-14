@@ -611,8 +611,7 @@ html[data-page-hidden] .welcome-halo { animation-play-state: paused; }
 /* A semana cumprida (Home/WeekDoneRibbon.jsx), só na primeira vez que se
    vê: a frase entra e os dias feitos enchem-se um a um. */
 .week-done-line { animation: welcomeBubble 480ms var(--ease-out) both; }
-.week-done-dot { animation: recordConfirmPop var(--dur-confirm) var(--ease-spring) both; }
-@media (prefers-reduced-motion: reduce) { .week-done-line, .week-done-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .week-done-line { animation: none; } }
 
 /* O dia fechado (Home/DayPlanCard.jsx), só na primeira vez que se vê: o
    visto com o impulso da confirmação de registo, e o feito a entrar. */

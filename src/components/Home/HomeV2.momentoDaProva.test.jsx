@@ -121,7 +121,7 @@ describe('Início', () => {
     expect(home.textContent.match(/prova no plano/gi)).toHaveLength(1);
     expect(screen.queryByTestId('home-v2-carol')?.textContent || '').not.toMatch(/O plano marca uma prova hoje/);
   });
-  /* 7.ª crítica, P2: a prova só no plano tem caminho. «Marcar nas Provas» (e o herói) abrem a prova
+  /* 7.ª crítica, P2: a prova só no plano tem caminho. «Marcar nas Provas» abre a prova
      nova com a data e a distância do item do plano; sem ação do dia, o check-in sobe para o topo. */
   describe('a prova só no plano tem caminho', () => {
     const SO_NO_PLANO = {
@@ -143,14 +143,13 @@ describe('Início', () => {
       expect(useAppStore.getState().setOpenCreationMode).toHaveBeenCalledWith('race');
     });
 
-    it('o herói é tocável e abre o mesmo', async () => {
+    it('a ação aparece uma só vez: o herói diz o facto, o «Hoje» tem o botão (11.ª crítica)', async () => {
       useAppStore.setState(SO_NO_PLANO);
       renderHome();
-      const heroi = await screen.findByTestId('home-v2-hero-mark-race');
-      expect(heroi).toHaveAccessibleName('21,1 km, hoje, prova no plano. Marcar nas Provas');
-      act(() => { heroi.click(); });
-      expect(useAppStore.getState().racePrefill).toEqual({ date: DIA, distance_km: '21.1' });
-      expect(useAppStore.getState().setOpenCreationMode).toHaveBeenCalledWith('race');
+      await screen.findByTestId('home-v2-today');
+      expect(screen.getAllByRole('button', { name: /Marcar nas Provas/ })).toHaveLength(1);
+      expect(screen.getAllByText(/Marcar nas Provas/)).toHaveLength(1);
+      expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('21,1 km');
     });
 
     it('sem ação do dia, o check-in vem logo a seguir ao herói, antes do «Hoje»', async () => {
