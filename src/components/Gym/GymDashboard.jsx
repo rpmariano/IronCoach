@@ -125,7 +125,7 @@ export default function GymDashboard() {
         <EmptyModuleState
           tone="gym"
           icon={<Dumbbell size={22} />}
-          actionLabel="Registar treino"
+          actionLabel="Registar ginásio"
           onAction={() => setOpenCreationMode('workout')}
         >
           Ainda não há treinos. Regista um treino para veres a tua evolução aqui.
@@ -361,7 +361,7 @@ export default function GymDashboard() {
           tone="gym"
           icon={<Dumbbell size={22} />}
           title={view.beforeData ? 'Antes do teu primeiro registo' : `Sem treinos ${scope}`}
-          actionLabel={period.isCurrent ? 'Registar treino' : undefined}
+          actionLabel={period.isCurrent ? 'Registar ginásio' : undefined}
           onAction={period.isCurrent ? () => setOpenCreationMode('workout') : undefined}
         >
           {view.beforeData

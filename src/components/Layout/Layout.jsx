@@ -354,7 +354,7 @@ export default function Layout({ children }) {
           items={[
             { key: 'run', label: 'Registar corrida', icon: <Footprints size={18} />, color: 'var(--run)', go: () => goRegister('corrida', 'run', sheetDay) },
             { key: 'meal', label: 'Registar refeição', icon: <Camera size={18} />, color: 'var(--nutrition)', go: () => goRegister('nutricao', 'meal', sheetDay) },
-            { key: 'workout', label: 'Registar treino', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout', sheetDay) },
+            { key: 'workout', label: 'Registar ginásio', icon: <Dumbbell size={18} />, color: 'var(--gym)', go: () => goRegister('ginasio', 'workout', sheetDay) },
             { key: 'assessment', label: 'Registar avaliação', icon: <User size={18} />, color: 'var(--body)', go: () => goRegister('corpo', 'assessment', sheetDay) },
             // Num dia que já passou não se marca uma prova, e a água é a de hoje.
             ...(sheetDay ? [] : [{ key: 'race', label: 'Marcar prova', icon: <Trophy size={18} />, color: 'var(--race)', go: () => goRegister(activeTab, 'race') }]),
@@ -431,7 +431,7 @@ export default function Layout({ children }) {
               }} 
             />
             <FabItem delayIndex={1} 
-              label="Registar treino"
+              label="Registar ginásio"
               tone="gym"
               ink="var(--gym-ink)"
               icon={<Dumbbell size={14} />} 

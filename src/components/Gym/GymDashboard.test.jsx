@@ -390,7 +390,7 @@ describe('estados: a começar, cedo, vazio (R6, R7, R8)', () => {
     monta({ sessions: [], kind: 'mes', offset: 0 });
     expect(screen.getByTestId('empty-module-state')).toHaveTextContent('Ainda não há treinos');
     expect(screen.getByRole('group', { name: 'Período' })).toBeInTheDocument();
-    act(() => { fireEvent.click(screen.getByText('Registar treino')); });
+    act(() => { fireEvent.click(screen.getByText('Registar ginásio')); });
     expect(h.state.setOpenCreationMode).toHaveBeenCalledWith('workout');
   });
 });
