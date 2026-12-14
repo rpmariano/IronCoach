@@ -3845,7 +3845,9 @@ Deno.test("buildRacePlanContext: objetivo ambicioso diz-o; percurso desconhecido
   const plan = buildRacePacingPlan({ distanceKm: 10, targetSeconds: 2400, predictedSeconds: 2700 });
   const ctx = buildRacePlanContext(plan, "Corrida das Vindimas", 0)!;
   assertStringIncludes(ctx, "— é hoje.");
-  assertStringIncludes(ctx, "o objetivo 40:00 é AMBICIOSO (mais de 3% abaixo) e decide-se ao km 7.");
+  assertStringIncludes(ctx, "Base: a previsão do treino, 45:00 (4:30/km) — o objetivo 40:00 é AMBICIOSO (mais de 3% abaixo): pede 4:00/km, mais do que o treino aponta. O plano segue a previsão; se no fim sobrar força, ele acelera.");
+  // Sem ponto de decisão (decisão do Rui, 2026-12-14): nem no bloco, nem na tabela, nem «km null».
+  assertEquals(/decid|decis|null/i.test(ctx), false);
   assertStringIncludes(ctx, "Percurso: DESCONHECIDO — não descrevas subidas nem lugares.");
 });
 
@@ -3870,7 +3872,21 @@ Deno.test("buildSplitsComparisonContext: os km com desvio e a leitura (arranque 
   assertEquals(buildSplitsComparisonContext([], null, 3), null);
 });
 
+Deno.test("buildSplitsComparisonContext: num plano ambicioso, sem ponto de decisão, a quebra no fim continua a ler-se", () => {
+  const plan = buildRacePacingPlan({ distanceKm: 10, targetSeconds: 2820, predictedSeconds: 3040 })!;
+  assertEquals(plan.decisionKm, null);
+  const read = (splits: { distance_km: number; time_seconds: number }[]) => buildSplitsComparisonContext(compareSplitsToPlan(plan, splits), plan, splits.length)!;
+  // Os últimos 5 km a 5:30, com o plano a ~5:00.
+  assertStringIncludes(read([{ distance_km: 5, time_seconds: 1520 }, { distance_km: 10, time_seconds: 1650 }]), "Leitura: quebrou na parte final.");
+  // O desvio a meio não é uma quebra no fim.
+  assertEquals(read([{ distance_km: 5, time_seconds: 1650 }, { distance_km: 10, time_seconds: 1490 }]).includes("quebrou"), false);
+});
+
 Deno.test("véspera e manhã apontam para o plano; o balanço manda usar os parciais", () => {
+  // Num objetivo ambicioso já não se decide a meio (2026-12-14).
+  assertEquals(buildProactiveInstruction("race_eve", null).includes("decide a meio"), false);
+  assertStringIncludes(buildProactiveInstruction("race_eve", null), "o ponto de decisão e o que o decide (só se o plano o tiver)");
+  assertStringIncludes(buildProactiveInstruction("race_eve", null), "se no fim sobrar força, ele acelera");
   assertStringIncludes(buildProactiveInstruction("race_eve", null), "PLANO PARA O DIA");
   assertStringIncludes(buildProactiveInstruction("race_eve", null), "Não inventes troços nem ritmos");
   assertStringIncludes(buildProactiveInstruction("race_morning", null), "os únicos números permitidos são o ritmo do primeiro km");

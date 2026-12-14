@@ -24,9 +24,10 @@ descrição, sobe/desce/plano — o que o `enrich-race-event` extrai do site).
 
 1. **Base.** O objetivo, se for realista face à previsão do treino
    (até 3% mais rápido do que ela). Se for mais ambicioso do que isso, o
-   plano monta-se sobre a previsão e o objetivo fica como "dia bom":
-   decide-se no ponto de decisão. Sem objetivo, a previsão; sem nenhum dos
-   dois, não há plano — pede-se o objetivo. O ritmo médio da base
+   plano monta-se sobre a previsão e não tem ponto de decisão (decisão do
+   Rui, 2026-12-14): aos 70% o objetivo já pedia ~10% a mais de ritmo. Se no
+   fim sobrar força, acelera; o objetivo continua a ser do atleta e a
+   aparecer. Sem objetivo, a previsão; sem nenhum dos dois, não há plano — pede-se o objetivo. O ritmo médio da base
    (`basePaceSecPerKm`) é a base ÷ distância.
    **Ritmo nos planos** (bug #122, 2026-11-16): o ritmo de base é escalado
    para a soma dos km dar a base — o objetivo, ou a previsão quando é ela a
@@ -49,6 +50,9 @@ descrição, sobe/desce/plano — o que o `enrich-race-event` extrai do site).
    - 70%: ponto de decisão (meia ≈ km 15, maratona ≈ km 30) — se a sensação
      for boa, acelera; se não, mantém;
    - 70% a 90%: −3 s se acelerar;
+   - num plano ambicioso não há ponto de decisão (`decisionKm` é null) nem o
+     bloco dos −3 s: aguenta-se dos 55% aos últimos 10%. O `lateKm` (70%)
+     existe sempre e marca a parte final para o balanço;
    - últimos 10% (mínimo 1 km): acelerar (5/10 km −8 s, meia −5 s, maratona −3 s).
 3. **Percurso.** Cada `route_segment` com marco de km e relevo ajusta o km
    em que cai: subida +8% no ritmo (trail +15%), descida −4% (trail −3%),
@@ -74,7 +78,8 @@ descrição, sobe/desce/plano — o que o `enrich-race-event` extrai do site).
 2. **Carol na véspera** (`race_eve`): recebe a tabela e os troços no
    contexto e apresenta o plano na voz dela, troço a troço, com os porquês
    — não uma lista seca, mas também sem omitir números. Se o objetivo é
-   ambicioso, diz-o e explica o ponto de decisão.
+   ambicioso, diz-o: o plano segue a previsão e, se no fim sobrar força, ele
+   acelera.
 3. **Carol na manhã** (`race_morning`): duas frases e, no máximo, dois
    números: o ritmo do primeiro km e, se ainda não comeu, a hora do
    pequeno-almoço.

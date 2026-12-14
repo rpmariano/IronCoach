@@ -49,8 +49,49 @@ Deno.test("objetivo ambicioso (>3% abaixo da previsão): o plano monta-se na pre
   assertEquals(plan.basis, "previsao");
   assertEquals(plan.basePaceSecPerKm, Math.round(6810 / 21.1));
   assertStringIncludes(plan.notes[0], "mais de 3% abaixo");
-  assertStringIncludes(plan.rows.find((r) => r.label === "decidir")!.instruction, "acelera a partir daqui");
   assertEquals(AMBITIOUS_RATIO, 0.03);
+});
+
+// Decisão do Rui de 2026-12-14: num plano ambicioso o objetivo já não se decide
+// a meio — aos 70% pedia ~10% a mais de ritmo (47:00 contra 50:40: de 5:04 para 3:46).
+const DISTANCES: { name: string; km: number; predicted: number; raceType?: string; late: number }[] = [
+  { name: "5 km", km: 5, predicted: 1500, late: 4 },
+  { name: "10 km", km: 10, predicted: 3040, late: 7 },
+  { name: "meia", km: 21.0975, predicted: 6800, late: 15 },
+  { name: "maratona", km: 42.195, predicted: 14400, late: 30 },
+  { name: "trail", km: 15, predicted: 6000, raceType: "trail", late: 11 },
+];
+
+Deno.test("plano ambicioso: sem ponto de decisão, aguenta até ao troço final e a chegada é a previsão", () => {
+  for (const { name, km, predicted, raceType, late } of DISTANCES) {
+    const target = Math.round(predicted * 0.93);
+    const plan = buildRacePacingPlan({ distanceKm: km, raceType, targetSeconds: target, predictedSeconds: predicted })!;
+    assertEquals([plan.ambitious, plan.basis, plan.targetSeconds], [true, "previsao", target], name);
+    assertEquals([plan.decisionKm, plan.lateKm], [null, late], name);
+    assertEquals(plan.rows.map((r) => r.label).filter((l, i, a) => l !== a[i - 1]), ["controlar", "ritmo", "aguentar", "acelerar"], name);
+    // O acelerar é só o troço final (os últimos 10%, no mínimo 1 km).
+    const push = plan.rows.filter((r) => r.label === "acelerar");
+    assert(push[0].fromKm >= Math.floor(km * 0.9), `${name}: acelera ao km ${push[0].fromKm}`);
+    assert(push.every((r) => r.instruction === "Final: tudo o que ficou."), name);
+    // Nem a tabela nem as notas falam de decidir.
+    assert(!/decid|decis/i.test(JSON.stringify([plan.rows, plan.notes])), name);
+    assertStringIncludes(plan.notes[0], "o plano monta-se sobre a previsão. Se no fim sobrar força, acelera.");
+    assert(Math.abs(plan.plannedFinishSeconds - predicted) <= 1, `${name}: chegada ${plan.plannedFinishSeconds}`);
+    for (let i = 1; i < plan.rows.length; i += 1) assert(plan.rows[i].cumulativeSeconds > plan.rows[i - 1].cumulativeSeconds, name);
+  }
+});
+
+Deno.test("plano sobre o objetivo, e sem objetivo: o ponto de decisão continua", () => {
+  for (const { name, km, predicted, raceType, late } of DISTANCES) {
+    for (const targetSeconds of [Math.round(predicted * 0.98), null]) {
+      const plan = buildRacePacingPlan({ distanceKm: km, raceType, targetSeconds, predictedSeconds: predicted })!;
+      assertEquals([plan.ambitious, plan.basis], [false, targetSeconds ? "objetivo" : "previsao"], name);
+      assertEquals([plan.decisionKm, plan.lateKm], [late, late], name);
+      const decide = plan.rows.filter((r) => r.label === "decidir");
+      assertEquals([decide.length, decide[0].toKm], [1, late], name);
+      assertStringIncludes(decide[0].instruction, "acelera a partir daqui");
+    }
+  }
 });
 
 Deno.test("sem objetivo usa a previsão; sem previsão usa o objetivo", () => {
