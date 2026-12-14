@@ -55,14 +55,13 @@ describe('o aviso com «Anular» não tapa o título', () => {
       </>
     );
   };
-  it('vai para baixo; um aviso simples fica em cima', () => {
-    const { container } = render(<ToastProvider><Botoes /></ToastProvider>);
+  it('vai para baixo, como todos (11.ª crítica)', () => {
+    render(<ToastProvider><Botoes /></ToastProvider>);
     fireEvent.click(screen.getByText('simples'));
-    expect(container.querySelector('.toast-container')).not.toHaveClass('has-action');
     fireEvent.click(screen.getByText('anular'));
-    expect(container.querySelector('.toast-container')).toHaveClass('has-action');
+    expect(screen.getByTestId('toast-action')).toBeInTheDocument();
     const folha = css('../components/shared/Toast.css');
-    expect(regra(folha, '.toast-container.has-action')).toMatch(/top: auto;[^}]*bottom: calc\(var\(--nav-h/);
+    expect(regra(folha, '.toast-container')).toMatch(/top: auto;[^}]*bottom: calc\(var\(--nav-h/);
   });
 });
 
