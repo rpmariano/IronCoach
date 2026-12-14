@@ -136,8 +136,7 @@ describe('P1-4 · corrida', () => {
   it('com um tempo impossível não há ritmo médio', () => {
     abre();
     expect(document.body).toHaveTextContent(/5:38/);
-    escreve(el('rr-duracao'), '25:99');
-    fireEvent.blur(el('rr-duracao'));
+    escreve(el('rr-duracao'), '25:99'); // ainda sem sair do campo
     expect(document.body).not.toHaveTextContent(/Ritmo médio/);
   });
 });
