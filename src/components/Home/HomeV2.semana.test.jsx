@@ -102,6 +102,20 @@ describe('Início v2 — a faixa da semana', () => {
     expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('21 a 27 dez');
   });
 
+  it('mudar de semana leva o detalhe ao mesmo dia dela, e «Nutrição de hoje» só aparece com o hoje à vista (12.ª crítica)', async () => {
+    await renderHome();
+    expect(screen.getByText('Nutrição de hoje')).toBeInTheDocument();
+    expect(screen.getByTestId('home-v2-week-legend')).toHaveTextContent('feitopor registarno plano');
+    fireEvent.click(dias()[1]); // terça, 8
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    expect(dias()[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('ter, 1 dez');
+    expect(screen.queryByText('Nutrição de hoje')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-v2-back-today'));
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('Hoje');
+    expect(screen.getByText('Nutrição de hoje')).toBeInTheDocument();
+  });
+
   it('os pontos usam os tokens da faixa; um dia feito é o círculo na cor do tipo com o visto', async () => {
     await renderHome();
     fireEvent.click(screen.getByTestId('home-v2-week-prev'));

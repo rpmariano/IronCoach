@@ -30,7 +30,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
 import { FieldInput, FieldTextarea, WithFieldError, caretToEnd } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
-import { saveError, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
+import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -933,7 +933,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   };
 
   // A falha da análise, na barra: a causa e o que fazer; o botão passa a «Tentar de novo».
-  const failure = analysis.hasFailed ? (
+  /* Sem fotos para ler, o que falhou foi guardar: a mesma frase e o mesmo «Tentar de novo» dos outros
+     registos (12.ª crítica, P2). Dizia «O que escreveste ficou guardado» e, por baixo, «Não consegui guardar». */
+  const saveFailed = analysis.hasFailed && !analysis.quota && (isEditing || !photos.length);
+  const saveFailedText = saveFailed
+    ? saveFailureMessage({ message: analysis.error }, isEditing ? 'Não consegui guardar as alterações agora. Tenta de novo.' : 'Não consegui guardar a refeição agora. Tenta de novo. Não fica repetida.')
+    : '';
+  const failure = analysis.hasFailed && !saveFailed ? (
     <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
@@ -941,9 +947,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
           >
-            {photos.length > 0
-              ? 'As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.'
-              : 'O que escreveste ficou guardado. Podes tentar outra vez.'}
+            As fotos ficaram guardadas. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.
           </AnalysisFailure>
   ) : null;
 
@@ -1058,7 +1062,9 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       confirmation={confirmation}
       primaryAction={primaryAction}
       failure={failure}
-      error={{ message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }}
+      error={errorMsg || !saveFailed
+        ? { message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }
+        : { message: saveFailedText, onClear: analysis.reset, onRetry: isEditing ? handleSaveEdit : handleAnalyze }}
       containerClassName="mealreg space-y-4 fade-in"
       cardClassName="relative overflow-hidden"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.

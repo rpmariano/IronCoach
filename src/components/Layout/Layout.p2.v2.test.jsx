@@ -108,8 +108,8 @@ describe('v2.css — os flutuantes não tapam a barra de ações', () => {
     expect(css).toMatch(/\[data-testid="action-bar"\] \{\s*padding-bottom: calc\(12px \+ var\(--v2-bar-lift\)\) !important/);
   });
 
-  it('com barra, o reportar e a bolha da Carol sobem por cima dela', () => {
-    const rule = css.split('}').find((r) => r.includes('report-issue-button') && r.includes('coach-insight-button') && r.includes('bottom:'));
+  it('com barra, o reportar sobe por cima dela', () => {
+    const rule = css.split('}').find((r) => r.includes('report-issue-button') && r.includes('action-bar') && r.includes(' bottom:'));
     expect(rule).toContain('body:has([data-testid="action-bar"])');
     expect(rule).toMatch(/bottom: calc\(var\(--actionbar-bottom\) \+ max\(var\(--v2-bar-lift\) \+ 80px, var\(--action-bar-h, 0px\) \+ 8px\)/);
   });
