@@ -70,6 +70,13 @@ export const draftMediaStore = {
   load: (key) => withStore('readonly', (store) => store.get(key)),
   save: (key, value) => withStore('readwrite', (store) => store.put(value, key)),
   remove: (key) => withStore('readwrite', (store) => store.delete(key)),
+  /** [[chave, valor]] de todas as fotos de um rascunho: o «Anular» do «Começar de novo» repõe-nas. */
+  entriesFor: async (draftKey) => {
+    const range = () => IDBKeyRange.bound(`${draftKey}::`, `${draftKey}::\uffff`);
+    const keys = (await withStore('readonly', (store) => store.getAllKeys(range()))) || [];
+    const values = (await withStore('readonly', (store) => store.getAll(range()))) || [];
+    return keys.map((k, i) => [k, values[i]]);
+  },
   removeAllFor: (draftKey) => withStore('readwrite', (store) => store.delete(IDBKeyRange.bound(`${draftKey}::`, `${draftKey}::￿`))),
   clearAll: () => withStore('readwrite', (store) => store.clear()),
 };

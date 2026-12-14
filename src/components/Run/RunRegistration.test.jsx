@@ -2143,7 +2143,7 @@ describe('RunRegistration — modo prova', () => {
       });
       await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
       expect(draftMediaStore.save).toHaveBeenCalledWith(
-        'ironcoach:corrida-rascunho:nova::medal:race-1',
+        'ironcoach:corrida-rascunho:nova:prova-race-1::medal:race-1',
         expect.objectContaining({ mime: 'image/jpeg' }),
       );
       expect(draftMediaStore.save.mock.calls.every(([, value]) => !JSON.stringify(value ?? null).includes('diploma.jpg'))).toBe(true);

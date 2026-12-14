@@ -16,6 +16,7 @@ import { clearGymViewState } from '../../utils/gymViewState';
 import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
@@ -64,7 +65,7 @@ function restoreGymScroll(draftKey) {
   requestAnimationFrame(() => requestAnimationFrame(() => { try { window.scrollTo(0, y); } catch { /* jsdom */ } }));
 }
 
-export default function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null }) {
+function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRestart = null }) {
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
   const requestId = useClientRequestId();
@@ -82,6 +83,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Item do plano que esta sessão vai concluir, se veio do botão "Concluir"
   // no Início — ver Home.jsx e specs/plano-de-treino.md §5.2. Só um estado de
@@ -301,7 +303,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       sets: flattenExercises(canonicalExercises),
       meta: buildExercisesMeta(canonicalExercises),
     }));
-    if (persisted) setIsFormDirty(true);
+    if (persisted) { setIsFormDirty(true); setResumed({ savedAt: persisted.savedAt }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionIdToEdit]);
 
@@ -316,6 +318,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     // O dia escolhido no Calendário ganha ao do rascunho.
     if (persisted.date) setDate(persisted.date);
     if (persisted.startTime !== undefined) setStartTime(persisted.startTime);
@@ -1040,7 +1043,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       icon={Dumbbell}
       title={isEditing ? 'Editar treino' : 'Novo treino'}
       exit={exit}
-      status={status}
+      status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
       isSaving={isSaving}
@@ -1275,3 +1278,5 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(GymRegistration);

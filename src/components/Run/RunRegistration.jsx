@@ -45,18 +45,19 @@ import Chip from '../shared/Chip';
 import DurationInput from '../shared/DurationInput';
 import AddButton from '../shared/AddButton';
 import Button from '../shared/Button';
-import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
+import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey, raceDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldSelect, FieldTextarea, WithFieldError } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -325,7 +326,7 @@ const runFormValues = (r) => {
   };
 };
 
-export default function RunRegistration({ onClose, dateIso = null, runIdToEdit = null }) {
+function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
@@ -427,14 +428,18 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const [openedPlanItemId] = useState(planItem?.id || null);
   // Aberta num dia escolhido (Calendário), o rascunho também é desse dia.
   const [openedDay] = useState(runIdToEdit ? null : dateIso);
+  // «Registar a prova»: o rascunho é dela. Com a chave livre abria o de um treino de outro dia (13.ª crítica, P1).
+  const [openedRaceId] = useState(initialRace?.id || null);
   const draftStorageKey = useMemo(
-    () => (openedDay && !openedPlanItemId ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, openedPlanItemId)),
-    [freeDraftKey, openedDay, openedPlanItemId],
+    () => (openedRaceId ? raceDraftKey(freeDraftKey, openedRaceId)
+      : openedDay && !openedPlanItemId ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, openedPlanItemId)),
+    [freeDraftKey, openedDay, openedPlanItemId, openedRaceId],
   );
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // --- RUNS STATE ---
   const [runKind, setRunKind] = useState(planItem?.isRace || initialRace ? 'competicao' : 'treino'); // 'treino' | 'competicao'
@@ -1026,6 +1031,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
         const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
         restoredForKeyRef.current = draftStorageKey;
+        if (persisted) setResumed({ savedAt: persisted.savedAt });
 
         const d = r.details || {};
         const saved = runFormValues(r);
@@ -1179,6 +1185,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     // Design v2: um rascunho reaberto volta ao formulário inteiro (o que já lá estava fica à vista).
     setManualOpenV2(true);
     if (persisted.readState) setReadState(persisted.readState);
@@ -2009,7 +2016,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const writeCreatedRunDraft = (run) => {
     try {
       localStorage.setItem(draftStorageKey, JSON.stringify({
-        ...runDraft, planValues: {}, createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(),
+        ...runDraft, planValues: {}, createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(), savedAt: Date.now(),
       }));
     } catch { /* sem storage: fica o que a próxima gravação do rascunho puser */ }
   };
@@ -3293,6 +3300,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     );
   };
 
+  // Com uma corrida já gravada por fechar (createdRun), recomeçar deixava-a a meio: só se diz.
+  const resumedNote = <DraftResumedNote resumed={resumed} onRestart={onRestart && !pendingCreatedRun ? () => onRestart(draftStorageKey) : null} />;
+
   const renderProvaForm = () => {
     const objetivo = [
       raceEvent?.target_time ? `Tempo ${formatTargetTimeLabel(raceEvent.target_time)}` : null,
@@ -3389,6 +3399,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           </div>
           {closeButton}
         </div>
+        {resumedNote}
 
         {/* ── 1. A PROVA — o que a agenda já sabe. Não se edita aqui: a prova
             vive em race_events e o sítio de lhe mexer é a Agenda. ───────── */}
@@ -4232,7 +4243,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda: usa «Adicionar zona» para cada uma que o relógio mostrar.</p>
               ) : (
                 hrZones.map((z, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5 mb-1.5">
+                  <FieldRow key={idx} ids={[`rr-zona-min-${idx}`]} className="flex items-center gap-1.5">{(report) => (<>
                     <FieldSelect 
                       aria-label={`Zona de FC na linha ${idx + 1}`}
                       value={z.zone} 
@@ -4242,6 +4253,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                       {[1,2,3,4,5].map(n => <option key={n} value={n}>Z{n}</option>)}
                     </FieldSelect>
                     <FieldInput 
+                      id={`rr-zona-min-${idx}`} onProblem={report(`rr-zona-min-${idx}`)}
                       type="number" placeholder="Minutos" 
                       aria-label={`Minutos na linha ${idx + 1}`}
                       problem={valueProblem('zone_minutes', z.minutes, savedForm?.hrZones?.[idx]?.minutes)}
@@ -4256,7 +4268,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                     >
                       <X size={18} aria-hidden="true" />
                     </button>
-                  </div>
+                  </>)}</FieldRow>
                 ))
               )}
             </div>
@@ -4305,14 +4317,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             {splits.length === 0 ? (
               <p className="text-[11px] text-[var(--text-3)]">{v2 ? 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.' : 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.'}</p>
             ) : splits.map((s, i) => (
-              <div key={i} className="flex gap-1 mb-1.5 items-center">
+              <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
-                <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
+                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>
-              </div>
+              </>)}</FieldRow>
             ))}
           </div>
     );
@@ -4353,7 +4365,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       exit={exit}
       stickyHeader={v2 && !isRaceMode}
       leaveMissing={leaveMissingV2}
-      status={renderAnalysisStates()}
+      status={<>{resumedNote}{renderAnalysisStates()}</>}
       busy={showAnalysis}
       onSaveAndLeave={runIdToEdit ? () => handleSaveCorrida() : () => {
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
@@ -4463,3 +4475,5 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(RunRegistration);

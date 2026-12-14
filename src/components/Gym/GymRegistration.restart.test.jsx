@@ -42,7 +42,7 @@ describe('O rascunho grava-se JÁ ao sair da app', () => {
     expect(restorePersistedFormDraft('ironcoach:teste')).toBeNull();
     setVisibility('hidden');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(restorePersistedFormDraft('ironcoach:teste')).toEqual({ a: 2 });
+    expect(restorePersistedFormDraft('ironcoach:teste')).toEqual({ a: 2, savedAt: expect.any(Number) });
   });
 
   it('um rascunho apagado não ressuscita ao sair', () => {

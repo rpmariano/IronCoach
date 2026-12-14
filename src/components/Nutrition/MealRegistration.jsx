@@ -26,6 +26,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
 import { FieldInput, FieldTextarea, WithFieldError, caretToEnd } from '../shared/registration/Field';
@@ -90,7 +91,7 @@ export function cleanGrams(v) {
   return i < 0 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
 }
 
-export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null }) {
+function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRestart = null }) {
   const { profile, meals, setMeals, loadInitialData, setNavGuard, coachPlans, coachPlanItems, session, pantryFoods: storedPantry, mealTemplates: storedTemplates, foodRules: storedRules, pantryLoaded, pantryUserId, loadPantry } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
@@ -121,6 +122,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(dateIso || format(new Date(), 'yyyy-MM-dd'));
@@ -307,7 +309,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     // "Guardar e reanalisar" já na primeira renderização.
     setOriginalSnapshot(analyticalSignature(meal.date, meal.meal_time, meal.meal_type, meal.notes, canonicalItems));
     setOriginalContent(contentSignature(meal.notes, canonicalItems));
-    if (persisted) setIsFormDirty(true);
+    if (persisted) { setIsFormDirty(true); setResumed({ savedAt: persisted.savedAt }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mealIdToEdit]);
 
@@ -322,6 +324,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     if (persisted.date) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
@@ -1055,7 +1058,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
       icon={Camera}
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
       exit={exit}
-      status={status}
+      status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
       isSaving={isAnalyzing}
@@ -1459,3 +1462,5 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(MealRegistration);

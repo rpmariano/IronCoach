@@ -7,6 +7,10 @@
 .v2-regsh-lbl { display: block; margin: 0 0 6px; padding: 0 2px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--v2-ink2); }
 .v2-regsh-hint { margin: 6px 0 0; padding: 0 2px; font-size: 13px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
 
+/* «Retomei o que tinhas escrito a 12 dez.»: uma linha com o botão ao lado, sem caixa. */
+.v2-regsh-resumed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 12px; padding: 4px 4px 8px; border-bottom: 1px solid var(--v2-rule); font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
+.v2-regsh-resumed p { margin: 0; flex: 1 1 200px; }
+
 /* O cabeçalho do registo: o ícone na cor do módulo, sem lavagem; o fechar, um quadrado de 44 px. */
 /* O título do ecrã, maior do que o texto dos campos (10.ª crítica, P2). */
 .v2-regsh-title { margin: 0; font: 700 24px/1.15 var(--v2-font-num); color: var(--v2-ink); }

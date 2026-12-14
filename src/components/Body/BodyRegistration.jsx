@@ -18,6 +18,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
@@ -147,7 +148,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
      volta a ler (reviewed); com prints por ler, a Carol lê-os e o que ele
      escreveu ganha; sem prints, é o registo pelos valores (mode "manual").
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
-export default function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null }) {
+function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
@@ -165,6 +166,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   const [date, setDate] = useState(dateIso || todayISO());
   /* Hora da avaliação ('HH:MM', hora local; body_assessments.assessment_time)
@@ -281,7 +283,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     // servidor), nunca contra o rascunho restaurado.
     setOriginalSnapshot(analyticalSignature(a.date, a.notes, canonicalMetrics));
     originalDateRef.current = a.date;
-    if (persisted) setIsFormDirty(true);
+    if (persisted) { setIsFormDirty(true); setResumed({ savedAt: persisted.savedAt }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assessmentIdToEdit]);
 
@@ -292,6 +294,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     if (persisted.date) setDate(persisted.date);
     if (persisted.assessmentTime) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
     // A hora de agora só serve à pesagem de hoje: um rascunho de outro dia sem hora fica por preencher.
@@ -644,7 +647,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
-      status={status}
+      status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
@@ -795,3 +798,5 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(BodyRegistration);

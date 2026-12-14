@@ -79,6 +79,24 @@ export function WithFieldError({ id, children }) {
   return <>{children(onProblem)}<FieldErrorText id={fieldErrorIdOf(id)} quiet={said?.quiet}>{said?.message}</FieldErrorText></>;
 }
 
+/** Uma linha com vários campos lado a lado: as frases vão para baixo da linha, uma por campo. Dentro dela a
+ *  frase era mais uma coluna e encolhia a caixa a 26 px (13.ª crítica, P1). `ids`: os campos, pela ordem;
+ *  `children(report)` desenha a linha, e cada campo leva `onProblem={report(id)}`. */
+export function FieldRow({ ids, className = '', children }) {
+  const [said, setSaid] = useState({});
+  const reports = useRef({});
+  const report = (id) => {
+    reports.current[id] ||= (message, quiet) => setSaid((prev) => ({ ...prev, [id]: { message, quiet } }));
+    return reports.current[id];
+  };
+  return (
+    <div className="mb-1.5">
+      <div className={className} data-testid="field-row">{children(report)}</div>
+      {ids.map((id) => <FieldErrorText key={id} id={fieldErrorIdOf(id)} className="mt-1" quiet={said[id]?.quiet}>{said[id]?.message}</FieldErrorText>)}
+    </div>
+  );
+}
+
 /** O primeiro campo errado dentro de `root`: { el, field, message }, ou null. */
 export const isBadField = (el) => isUnreadableNumber(el) || !!el?.dataset?.problem;
 export function badFieldIn(root) {

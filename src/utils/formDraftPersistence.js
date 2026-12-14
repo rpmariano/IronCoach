@@ -28,6 +28,18 @@ const DEBOUNCE_MS = 600;
 // existe em produção num telemóvel lento.
 const pendingTimers = new Map();
 
+/* Guarda o rascunho com a data (`savedAt`) em que foi escrito: ao retomá-lo diz-se de quando é. O
+   mesmo conteúdo não se volta a guardar: retomá-lo hoje não o torna de hoje. */
+function writeDraft(key, draft) {
+  const text = JSON.stringify(draft);
+  const prev = restorePersistedFormDraft(key);
+  if (prev?.savedAt) {
+    const { savedAt: _, ...rest } = prev;
+    if (JSON.stringify(rest) === text) return;
+  }
+  localStorage.setItem(key, JSON.stringify({ ...draft, savedAt: Date.now() }));
+}
+
 /**
  * Persiste `draft` em localStorage (com debounce) enquanto houver
  * alterações por gravar. Chamar em conjunto com `restorePersistedFormDraft`
@@ -60,7 +72,7 @@ export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = 
       if (!k || !pendingTimers.has(k)) return;
       clearTimeout(pendingTimers.get(k));
       pendingTimers.delete(k);
-      try { localStorage.setItem(k, JSON.stringify(d)); } catch (_) { /* sem storage */ }
+      try { writeDraft(k, d); } catch (_) { /* sem storage */ }
     };
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
     document.addEventListener('visibilitychange', onVisibility);
@@ -77,7 +89,7 @@ export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = 
     timerRef.current = setTimeout(() => {
       pendingTimers.delete(key);
       try {
-        localStorage.setItem(key, JSON.stringify(draft));
+        writeDraft(key, draft);
       } catch (_) {
         // Quota excedida ou localStorage indisponível (modo privado, por
         // exemplo) — o pior caso é o mesmo de antes desta correção, não
@@ -131,6 +143,14 @@ export function dayDraftKey(freeKey, day) {
   if (restorePersistedFormDraft(own)) return own;
   const free = restorePersistedFormDraft(freeKey);
   return free && (free.date || free.runDate) === day ? freeKey : own;
+}
+
+/** A chave do rascunho do registo de uma prova («Registar a prova»): a mesma regra. O rascunho livre, de
+ *  um treino ou de outra prova, não se aplica nem se apaga; se já era desta prova, continua-se nele. */
+export function raceDraftKey(freeKey, raceId) {
+  const own = `${freeKey}:prova-${raceId}`;
+  if (restorePersistedFormDraft(own)) return own;
+  return restorePersistedFormDraft(freeKey)?.raceId === raceId ? freeKey : own;
 }
 
 /** Cancela todos os writes de debounce pendentes (logout, troca de conta — draftScope.js): um

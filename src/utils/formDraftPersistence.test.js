@@ -31,7 +31,7 @@ describe('formDraftPersistence', () => {
 
     vi.advanceTimersByTime(600);
 
-    expect(restorePersistedFormDraft(KEY)).toEqual(draft);
+    expect(restorePersistedFormDraft(KEY)).toEqual({ ...draft, savedAt: expect.any(Number) });
   });
 
   it('não persiste enquanto isDirty é false (rascunho intocado)', () => {
@@ -62,7 +62,7 @@ describe('formDraftPersistence', () => {
     rerender({ draft: { name: 'Corrida' } });
     vi.advanceTimersByTime(600);
 
-    expect(restorePersistedFormDraft(KEY)).toEqual({ name: 'Corrida' });
+    expect(restorePersistedFormDraft(KEY)).toEqual({ name: 'Corrida', savedAt: expect.any(Number) });
   });
 
   it('clearPersistedFormDraft remove o rascunho guardado', () => {
