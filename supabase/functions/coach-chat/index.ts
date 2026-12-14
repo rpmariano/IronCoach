@@ -457,21 +457,16 @@ const PROPOSAL_ORPHAN_RE = /(?<![a-zà-ú])(?:propost\w*|aceita(?:r|res|s)?|acei
  *  que sobra é nada, quase nada (até 12 letras: «Boa!») ou só frases presas a
  *  essa proposta. Uma alteração detetada sem pedido nunca troca a resposta: só
  *  saem as frases (revisão do ee18c74b). Sem nada a sobrar, fica o texto
- *  (pelo menos uma frase, como antes). Só de objetivos: como antes.
- *  `mayBeTrue` (um plano aceite há menos de 48 h): a frase pode ser verdade e
- *  nunca dá lugar à resposta honesta. Sai, se ficar uma resposta sem ela; senão
- *  fica o texto todo. */
-export function honestProposalReply(
-  text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false, mayBeTrue = false,
-): string {
+ *  (pelo menos uma frase, como antes). Só de objetivos: como antes. */
+export function honestProposalReply(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false): string {
   const stripped = stripClaimSentences(text, kinds);
   const planKinds = kinds.plan || (kinds.change ?? kinds.plan);
   if (!planKinds || stripped === text) return stripped || text;
   const sentClaim = kinds.plan && claimedProposals(text).sent;
-  if (askedChange || sentClaim || mayBeTrue) {
+  if (askedChange || sentClaim) {
     const sentences = stripped.split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT)).map((x) => x.trim()).filter(Boolean);
     const letters = stripped.replace(/[^a-zà-ú]/gi, "").length;
-    if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return mayBeTrue ? text : PROPOSAL_NOT_SENT_TEXT;
+    if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return PROPOSAL_NOT_SENT_TEXT;
   }
   return stripped || text;
 }
@@ -10426,13 +10421,15 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         unsent.plan = unsent.plan && !pendingProposals.plan;
         unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
         unsent.goals = unsent.goals && !pendingProposals.goals;
+        // Um plano aceite há pouco e nenhum envio falso: a alteração pode ser
+        // verdade, e a ronda de correção já lhe deu a vez. A frase fica; só
+        // saem as de objetivos, que esse plano não torna verdadeiras.
+        if (pendingProposals.recentPlan && !unsent.plan) unsent.change = false;
       }
       if (unsent.plan || unsent.change || unsent.goals) {
         // Sem as frases; se do plano não sobrar nada com sentido, a resposta
         // honesta (incidente de 2026-12-04).
-        // Só com a alteração por provar e um plano aceite há pouco, pode ser verdade.
-        const mayBeTrue = unsent.change && !unsent.plan && !!pendingProposals?.recentPlan;
-        const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger), mayBeTrue);
+        const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
         console.error(stripped === PROPOSAL_NOT_SENT_TEXT
           ? "coach-chat: a proposta não enviada era a resposta toda — fica a resposta honesta"
           : stripped !== replyText

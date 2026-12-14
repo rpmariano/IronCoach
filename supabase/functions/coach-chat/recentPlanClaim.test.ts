@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, changeClaimMayStand, handler, honestProposalReply, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, changeClaimMayStand, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -209,27 +209,28 @@ Deno.test({ name: "um engano do critério custa uma ronda: sem forçar, e a resp
   // «Vamos mudar o treino de amanhã?» pode ser só uma pergunta: conta como pedido.
   const message = "Vamos mudar o treino de amanhã?";
   assert(athleteAskedExplicitChange(message, "E", false));
-  // Só a frase, ou com quase nada à volta: fica o texto todo.
-  for (const reply of ["O plano já está ajustado à tua semana.", "Já passei o treino para sexta. Boa!"]) {
+  // Fica sempre o texto todo: sozinha, com quase nada ou com uma resposta à volta.
+  for (const reply of ["O plano já está ajustado à tua semana.", "Passei o treino para sexta. E o ginásio também.", ADJUSTED]) {
     const t = await turn(message, reply, 2);
     assertEquals([t.rounds, t.forced, t.proposed, t.saved], [2, [false, false], 0, reply], reply);
   }
-  // Com uma resposta à volta, sai só a frase.
-  const rest = await turn(message, ADJUSTED, 2);
-  assertEquals([rest.forced, rest.saved], [[false, false], "Hoje é dia de rodagem leve, sem pressa."]);
+  // Só saem as frases de objetivos falsas: um plano aceite não as torna verdadeiras.
+  const goals = await turn(message, "O plano já está ajustado. Enviei-te a proposta de objetivos.", 2);
+  assertEquals([goals.forced, goals.saved], [[false, false], "O plano já está ajustado."]);
   // «Enviei-te a proposta» nunca é verdade por um plano aceite: continua a forçar e a dar a resposta honesta.
   const sent = await turn(message, "Passei o treino para sexta. Enviei-te a proposta para aceitares.", 2);
   assertEquals([sent.forced, sent.saved], [[false, true], PROPOSAL_NOT_SENT_TEXT]);
 } });
 
-Deno.test("honestProposalReply com mayBeTrue: nunca a resposta honesta, nunca vazia", () => {
-  const change = { plan: false, change: true, goals: false };
-  assertEquals(honestProposalReply(CLAIM, change, true, true), CLAIM);
-  assertEquals(honestProposalReply(`${CLAIM} Boa!`, change, true, true), `${CLAIM} Boa!`);
-  assertEquals(honestProposalReply(ADJUSTED, change, true, true), "Hoje é dia de rodagem leve, sem pressa.");
-  // Sem ele, como antes.
-  assertEquals(honestProposalReply(CLAIM, change, true), PROPOSAL_NOT_SENT_TEXT);
-});
+Deno.test({ name: "só a frase falsa dos objetivos: o plano aceite há pouco não muda nada", ...opts, fn: async () => {
+  // Sem mais nada na resposta fica o texto, com ou sem plano aceite (a regra de sempre: pelo menos uma frase).
+  const only = "Enviei-te a proposta de objetivos.";
+  for (const hours of [2, 49, null]) {
+    const t = await turn("Vamos mudar o treino de amanhã?", only, hours);
+    assertEquals([t.rounds, t.forced, t.saved], [2, [false, false], only], `${hours} h`);
+  }
+  assertEquals((await turn("Vamos mudar o treino de amanhã?", `${only} Hoje descansa.`, 2)).saved, "Hoje descansa.");
+} });
 
 Deno.test("athleteAskedExplicitChange: o que é e o que não é um pedido de mudança", () => {
   for (const m of [
