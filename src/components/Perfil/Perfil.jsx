@@ -777,7 +777,7 @@ export default function Perfil() {
                     : 'Usada para calcular as zonas de frequência cardíaca e ajustar as recomendações do coach. Guardamos a data, não a idade.'}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 items-start">
                 <div className={FIELD}>
                   <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
                   <FieldInput id="perfil-altura" type="number" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
@@ -1013,7 +1013,7 @@ export default function Perfil() {
               <h3 className="text-sm font-semibold">Objetivos corporais</h3>
             </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 items-start">
               {BODY_METRICS.map(m => {
                 const flagKey = BODY_GOAL_COACH_FLAGS[m.key];
                 const isCoach = flagKey && draft[flagKey];
@@ -1070,7 +1070,7 @@ export default function Perfil() {
               <h3 className="text-sm font-semibold">Nutrição &amp; Água</h3>
             </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 items-start">
               <div className={FIELD}>
                 <label htmlFor="perfil-calorias" className={LBL_ROW}>
                   Calorias (kcal/dia)
@@ -1367,7 +1367,7 @@ export default function Perfil() {
                     ))}
                   </FieldSelect>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 items-start">
                   <div className={FIELD}>
                     <label htmlFor="perfil-lembrete-inicio" className={LBL}>Início</label>
                     <FieldSelect id="perfil-lembrete-inicio" value={reminderStartHour} onChange={e => updateDraft('water_reminder_start_hour', parseInt(e.target.value))}
@@ -1422,7 +1422,7 @@ export default function Perfil() {
 
             {draft.carol_push_enabled && (
               <div className="mt-3 space-y-3 fade-in" data-testid="perfil-carol-push-prefs">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 items-start">
                   <div className={FIELD}>
                     <label htmlFor="perfil-carol-inicio" className={LBL}>A partir das</label>
                     <FieldSelect id="perfil-carol-inicio" value={carolStartHour} onChange={e => updateDraft('carol_push_start_hour', parseInt(e.target.value))}
