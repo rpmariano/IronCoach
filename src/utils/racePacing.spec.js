@@ -29,6 +29,15 @@ describe('racePacing através do alias @formulas', () => {
     expect(plan.rows[plan.rows.length - 1].toKm).toBe(21.1);
   });
 
+  it('com objetivo ambicioso não há ponto de decisão: decisionKm é null e nenhum troço é «decidir»', () => {
+    const plan = buildRacePacingPlan({ distanceKm: 10, targetSeconds: 2820, predictedSeconds: 3040 }); // 47:00 contra 50:40
+    expect(plan.ambitious).toBe(true);
+    expect(plan.decisionKm).toBeNull();
+    expect(plan.lateKm).toBe(7);
+    expect(plan.rows.some((r) => r.label === 'decidir')).toBe(false);
+    expect(plan.notes[0]).not.toMatch(/decide/);
+  });
+
   it('sem objetivo nem previsão não há plano — é o que faz o cartão pedir o objetivo', () => {
     expect(buildRacePacingPlan({ distanceKm: 10 })).toBeNull();
   });

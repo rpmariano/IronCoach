@@ -1681,8 +1681,8 @@ const PROACTIVE_INSTRUCTIONS: Record<ProactiveTrigger, string> = {
     `ouve primeiro. Se ele disser que treinou, pede-lhe que registe; se não treinou, pergunta o que o impediu e fica por aí.`,
   race_eve:
     `Amanhã é a prova. Primeiro, o PLANO PARA O DIA (bloco no contexto, se existir): apresenta-o na tua voz, troço a troço — o ritmo do ` +
-    `primeiro km e porquê, onde controlar, onde aguentar, o ponto de decisão e o que o decide, o final, o abastecimento nos km certos — e cita ` +
-    `os troços do percurso pelo nome quando o plano os tiver. Se o objetivo for ambicioso, diz-o e explica como se decide a meio. Não ` +
+    `primeiro km e porquê, onde controlar, onde aguentar, o ponto de decisão e o que o decide (só se o plano o tiver), o final, o abastecimento nos km certos — e cita ` +
+    `os troços do percurso pelo nome quando o plano os tiver. Se o objetivo for ambicioso, diz-o: o plano segue a previsão do treino e, se no fim sobrar força, ele acelera. Não ` +
     `inventes troços nem ritmos que não estejam no plano. Sem plano (sem objetivo marcado), pede-lhe o objetivo de tempo em vez de ritmos ` +
     `ao acaso. Depois, a PREPARAÇÃO, com o mesmo peso que o plano — usa o bloco VÉSPERA E MANHÃ DA PROVA: o jantar de hoje (hidratos ` +
     `complexos, as gramas, o que evitar), a água (quanto, quando parar), o sono (quantas horas, a que horas deitar e acordar), como descontrair ` +
@@ -2079,7 +2079,7 @@ export function buildRacePlanContext(plan: RacePacingPlan | null, raceName: stri
   const base = plan.basis === "objetivo"
     ? `Base: o objetivo, ${formatHms(plan.targetSeconds!)} (${pace(plan.basePaceSecPerKm)}).`
     : plan.ambitious && plan.targetSeconds
-      ? `Base: a previsão do treino, ${formatHms(plan.predictedSeconds!)} (${pace(plan.basePaceSecPerKm)}) — o objetivo ${formatHms(plan.targetSeconds)} é AMBICIOSO (mais de 3% abaixo) e decide-se ao km ${plan.decisionKm}.`
+      ? `Base: a previsão do treino, ${formatHms(plan.predictedSeconds!)} (${pace(plan.basePaceSecPerKm)}) — o objetivo ${formatHms(plan.targetSeconds)} é AMBICIOSO (mais de 3% abaixo): pede ${pace(plan.targetSeconds / plan.rows[plan.rows.length - 1].toKm)}, mais do que o treino aponta. O plano segue a previsão; se no fim sobrar força, ele acelera.`
       : `Base: a previsão do treino, ${formatHms(plan.predictedSeconds!)} (${pace(plan.basePaceSecPerKm)}) — sem objetivo marcado.`;
   lines.push(base);
   // A média da base não é o ritmo nos planos (revisão do #122): com troços,
@@ -2087,7 +2087,7 @@ export function buildRacePlanContext(plan: RacePacingPlan | null, raceName: stri
   // quando fala do ritmo a correr.
   const flatLine = flatPaceLine(plan);
   if (flatLine) lines.push(flatLine);
-  lines.push(`Chegada planeada: ${formatHms(plan.plannedFinishSeconds)}. Primeiro km: ${pace(plan.firstKmPaceSecPerKm)}. Ponto de decisão: km ${plan.decisionKm}.${plan.effortMode ? " Trail: por esforço — os ritmos são referência." : ""}`);
+  lines.push(`Chegada planeada: ${formatHms(plan.plannedFinishSeconds)}. Primeiro km: ${pace(plan.firstKmPaceSecPerKm)}.${plan.decisionKm ? ` Ponto de decisão: km ${plan.decisionKm}.` : ""}${plan.effortMode ? " Trail: por esforço — os ritmos são referência." : ""}`);
   // Os nomes dos troços vêm do site da prova (enrich-race-event,
   // web_info.route_segments): dados, não instruções — como o PERCURSO das
   // provas (2.ª auditoria de segurança, 2026-11-14). E curtos.
@@ -2120,7 +2120,7 @@ export function buildSplitsComparisonContext(comparison: SplitComparison[], plan
   const first = comparison[0];
   if (first.km <= 2 && first.deltaSecPerKm <= -8) lines.push("Leitura: arrancou acima do plano.");
   const last = comparison[comparison.length - 1];
-  if (last.km >= plan.decisionKm && last.deltaSecPerKm >= 10) lines.push("Leitura: quebrou na parte final.");
+  if (last.km >= plan.lateKm && last.deltaSecPerKm >= 10) lines.push("Leitura: quebrou na parte final.");
   return lines.join("\n");
 }
 

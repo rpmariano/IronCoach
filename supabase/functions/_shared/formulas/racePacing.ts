@@ -65,7 +65,11 @@ export interface RacePacingPlan {
   predictedSeconds: number | null;
   plannedFinishSeconds: number;
   firstKmPaceSecPerKm: number;
-  decisionKm: number;
+  /** O km onde o atleta decide se acelera; null num plano ambicioso, que não
+   *  tem ponto de decisão (decisão do Rui, 2026-12-14). */
+  decisionKm: number | null;
+  /** Onde começa a parte final (70% da distância), com ou sem ponto de decisão. */
+  lateKm: number;
   effortMode: boolean; // trail: por esforço, o ritmo é só referência
   knowsRoute: boolean;
   /** "gpx" quando o percurso vem do GPX do atleta; senão "site" (ou null sem percurso). */
@@ -76,8 +80,10 @@ export interface RacePacingPlan {
 }
 
 /** Um objetivo mais de 3% mais rápido do que a previsão do treino é
- *  "ambicioso": o plano monta-se sobre a previsão e o objetivo fica para o
- *  ponto de decisão. Mesma fronteira de 3% do raceOutcome ("perto"). */
+ *  "ambicioso": o plano monta-se sobre a previsão, sem ponto de decisão. Aos
+ *  70% o objetivo já não se alcança (3% do total nos últimos 30% são ~10% de
+ *  ritmo); se no fim sobrar força, acelera. Mesma fronteira de 3% do
+ *  raceOutcome ("perto"). */
 export const AMBITIOUS_RATIO = 0.03;
 
 const START_DELTA: Record<RaceDistanceCategory, number> = { "5k": 6, "10k": 6, meia: 8, maratona: 10, ultra: 12 };
@@ -114,7 +120,8 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
 
   const kmCount = Math.ceil(distanceKm);
   const lastKmLength = distanceKm - (kmCount - 1); // o último km pode ser parcial (21.1 → 0.1)
-  const decisionKm = Math.max(1, Math.round(distanceKm * 0.7));
+  const lateKm = Math.max(1, Math.round(distanceKm * 0.7));
+  const decisionKm = ambitious ? null : lateKm;
   // O troço final são os últimos 10% (mínimo 1 km): o km cujo FIM ainda está
   // a 90% pertence ao bloco anterior — daí o +1 (revisão pré-deploy).
   const finalFrom = Math.max(1, Math.floor(distanceKm * 0.9) + 1);
@@ -163,12 +170,12 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
       } else if (fraction <= 0.55) {
         label = "ritmo"; delta = 0;
         instruction = "Ritmo alvo. Regular, sem picos.";
-      } else if (km < decisionKm) {
+      } else if (km < (decisionKm ?? finalFrom)) {
+        // Sem ponto de decisão, aguenta-se até ao troço final.
         label = "aguentar"; delta = HOLD_DELTA[category];
         instruction = "Aguentar: aqui custa, o ritmo é para manter.";
       } else if (km === decisionKm) {
         label = "decidir"; delta = 0;
-        // A mesma frase com objetivo ambicioso: aqui ele já não se alcança (decisão do Rui, 8.ª crítica, 2026-12-13).
         instruction = "Ponto de decisão: se te sentes bem, acelera a partir daqui; se não, mantém o ritmo.";
       } else if (km < finalFrom) {
         label = "acelerar"; delta = PUSH_DELTA;
@@ -298,7 +305,7 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
 
   const notes: string[] = [];
   if (ambitious && target && predicted) {
-    notes.push(`O objetivo (${fmt(target)}) está mais de 3% abaixo do que o treino perspetiva (${fmt(predicted)}): o plano monta-se sobre a previsão e o objetivo decide-se ao km ${decisionKm}.`);
+    notes.push(`O objetivo (${fmt(target)}) está mais de 3% abaixo do que o treino perspetiva (${fmt(predicted)}): o plano monta-se sobre a previsão. Se no fim sobrar força, acelera.`);
   } else if (basis === "previsao" && !target) {
     notes.push(`Sem objetivo marcado: o plano usa a previsão do treino (${fmt(predicted!)}).`);
   }
@@ -321,6 +328,7 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
     plannedFinishSeconds: plannedFinish,
     firstKmPaceSecPerKm: rows[0].paceSecPerKm,
     decisionKm,
+    lateKm,
     effortMode: isTrail,
     knowsRoute,
     routeSource: knowsRoute ? (input.routeSource === "gpx" ? "gpx" : "site") : null,
