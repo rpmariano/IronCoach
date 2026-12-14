@@ -112,7 +112,8 @@ describe('MealRegistration — Guardar refeição por foto (analyze-meal)', () =
   it('a hora é sugerida pelo tipo, segue-o até ser tocada, e grava-se em meals.meal_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1' }, items: [] }, error: null });
     mocks.updateMeal.mockReset().mockResolvedValue({ error: null });
-    render(<MealRegistration onClose={onClose} />);
+    // Num dia passado: hoje, a sugestão nunca é uma hora que ainda não chegou (13.ª crítica, P3).
+    render(<MealRegistration onClose={onClose} dateIso="2026-01-10" />);
     fireEvent.click(screen.getByRole('button', { name: /^Jantar$/i }));
     expect(screen.getByLabelText('Hora da refeição')).toHaveValue('20:00');
     fireEvent.click(screen.getByRole('button', { name: /^Almoço$/i }));
@@ -134,7 +135,7 @@ describe('MealRegistration — Guardar refeição por foto (analyze-meal)', () =
   it('com a hora já gravada pela analyze-meal, não repete o update à parte', async () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-2', meal_time: '20:00:00' }, items: [] }, error: null });
     mocks.updateMeal.mockReset().mockResolvedValue({ error: null });
-    render(<MealRegistration onClose={onClose} />);
+    render(<MealRegistration onClose={onClose} dateIso="2026-01-10" />);
     fireEvent.click(screen.getByRole('button', { name: /^Jantar$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));

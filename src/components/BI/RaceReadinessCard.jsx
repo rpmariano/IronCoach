@@ -16,7 +16,7 @@ import { focusRace } from '@formulas/mainRace.ts';
 import { withoutRaceDoneToday } from '../../utils/raceDayPhase';
 import { useMinuteClock } from '../../utils/raceDayVoice';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
-import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarVerdict } from '../../utils/glossary';
+import { PILLAR_GLOSSARY, PILLAR_QUESTION, pillarTiles, pillarVerdict } from '../../utils/glossary';
 import { readinessHint } from '../../utils/readinessHints';
 import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
 import '../../styles/v2-geral.css';
@@ -63,6 +63,17 @@ function CountPct({ value, animate, zero }) {
     );
   }
   return <>{shown}%</>;
+}
+
+function PillarScore({ pillar }) {
+  const semDados = pillar.hasData === false;
+  return (
+    <span className="v2-num" style={{
+      fontWeight: 700,
+      fontSize: 16,
+      color: semDados ? 'var(--v2-ink2)' : pillar.score >= 75 ? 'var(--ok)' : pillar.score >= 45 ? 'var(--warn)' : 'var(--danger)',
+    }}>{semDados ? 'Sem dados' : `${pillar.score}%`}</span>
+  );
 }
 
 export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSessions, raceEvents, profile, onClickRace, coachPlans, coachPlanItems }) {
@@ -258,7 +269,7 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
 
       {readiness.pillars.length > 0 && (
         <div className="v2-geral-pillars" style={fadeStyle} data-testid="readiness-pillars-v2">
-          {readiness.pillars.map((pillar) => {
+          {pillarTiles(readiness.pillars).map((pillar) => {
             const noData = pillar.hasData === false;
             const pCfg = noData ? NO_DATA : pillar.score >= 75 ? LEVEL_CONFIG.high : pillar.score >= 45 ? LEVEL_CONFIG.medium : LEVEL_CONFIG.low;
             return (
@@ -321,31 +332,32 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
             role="dialog"
             aria-modal="true"
             aria-labelledby="v2-geral-sheet-title"
-            className="v2-geral-panel v2-geral-sheet p-6 w-full max-w-sm scale-in"
+            className="v2-geral-panel v2-geral-sheet p-6 w-full max-w-sm max-h-[85dvh] overflow-y-auto scale-in"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 mb-4">
-              <h3 id="v2-geral-sheet-title" className="v2-geral-sheet-t">{PILLAR_QUESTION[selectedPillar.key] || selectedPillar.label}</h3>
-              <span className="v2-num" style={{
-                fontWeight: 700,
-                fontSize: 16,
-                color: selectedPillar.hasData === false ? 'var(--v2-ink2)'
-                  : selectedPillar.score >= 75 ? 'var(--ok)'
-                  : selectedPillar.score >= 45 ? 'var(--warn)' : 'var(--danger)',
-              }}>{selectedPillar.hasData === false ? 'Sem dados' : `${selectedPillar.score}%`}</span>
+              <h2 id="v2-geral-sheet-title" className="v2-geral-sheet-t">{PILLAR_QUESTION[selectedPillar.key] || selectedPillar.label}</h2>
+              {!selectedPillar.parts && <PillarScore pillar={selectedPillar} />}
             </div>
-            {/* O nome técnico (e a sigla) com o número: aqui, no detalhe. */}
-            {PILLAR_QUESTION[selectedPillar.key] && (
-              <p data-testid="pillar-technical" style={{ margin: '-8px 0 12px', fontSize: 13, color: 'var(--v2-ink2)' }}>{selectedPillar.label}</p>
-            )}
-            <p style={{ margin: '0 0 16px', fontSize: 14.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>
-              {selectedPillar.desc}
-            </p>
-            {PILLAR_GLOSSARY[selectedPillar.key] && (
-              <p data-testid="pillar-glossary" style={{ margin: '0 0 20px', paddingTop: 12, borderTop: '1px solid var(--v2-rule)', fontSize: 13.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>
-                {PILLAR_GLOSSARY[selectedPillar.key]}
-              </p>
-            )}
+            {/* O nome técnico (e a sigla) com o número: aqui, no detalhe. O mosaico da alimentação junta
+                dois pilares, cada um com o seu. */}
+            {(selectedPillar.parts || [selectedPillar]).map((pillar) => (
+              <div key={pillar.key} data-testid={`pillar-part-${pillar.key}`}>
+                {PILLAR_QUESTION[pillar.key] && (
+                  <p data-testid="pillar-technical" className="flex items-center justify-between gap-3" style={{ margin: selectedPillar.parts ? '0 0 8px' : '-8px 0 12px', fontSize: 13, color: 'var(--v2-ink2)' }}>
+                    {pillar.label}{selectedPillar.parts && <PillarScore pillar={pillar} />}
+                  </p>
+                )}
+                <p style={{ margin: '0 0 16px', fontSize: 14.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>
+                  {pillar.desc}
+                </p>
+                {PILLAR_GLOSSARY[pillar.key] && (
+                  <p data-testid="pillar-glossary" style={{ margin: '0 0 20px', paddingTop: 12, borderTop: '1px solid var(--v2-rule)', fontSize: 13.5, lineHeight: 1.5, color: 'var(--v2-ink2)' }}>
+                    {PILLAR_GLOSSARY[pillar.key]}
+                  </p>
+                )}
+              </div>
+            ))}
             <button
               type="button"
               className="v2-btn is-quiet"

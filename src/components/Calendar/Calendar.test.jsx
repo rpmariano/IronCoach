@@ -420,7 +420,7 @@ describe('Calendário — apagar uma corrida recarrega o plano e as provas', () 
       gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [], pendingCalendarDate: null,
     });
     renderCalendario();
-    fireEvent.click(screen.getByRole('button', { name: /Ver detalhes da corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ver tudo da corrida/ }));
     fireEvent.click(await screen.findByRole('button', { name: /^Editar$/ }));
     await waitFor(() => expect(screen.queryByTestId('calendar-filter')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: /Fechar/ })).toBeInTheDocument();
@@ -436,7 +436,7 @@ describe('Calendário — apagar uma corrida recarrega o plano e as provas', () 
     });
     try {
       renderCalendario();
-      fireEvent.click(screen.getByRole('button', { name: /Ver detalhes da corrida/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Ver tudo da corrida/ }));
       fireEvent.click(await screen.findByRole('button', { name: /^Eliminar$/ }));
       const popup = await screen.findByRole('dialog');
       fireEvent.click(within(popup).getByRole('button', { name: /Eliminar/ }));

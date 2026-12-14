@@ -525,7 +525,6 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     type="button"
                     aria-expanded={isOpen}
                     aria-controls={panelId}
-                    aria-label={`${isOpen ? 'Fechar' : 'Abrir'} ${label(ex)}`}
                     onClick={() => toggleOpen(ex.key)}
                     className="v2-row flex-1 min-w-0"
                     style={{ paddingLeft: 12, paddingRight: 4 }}

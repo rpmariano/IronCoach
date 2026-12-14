@@ -1310,7 +1310,7 @@ export default function RunAgenda({ onClose }) {
           {isHubScreen && v2 ? (
             // A moldura comum (lote 6, r32 §2): o voltar e o nome da prova como h1, por cima dos
             // separadores do hub; o RaceHubV2 deixa de repetir o nome (framed).
-            <ScreenTitleV2 title={draft.name || 'Prova'} onBack={attemptCloseForm} testId="race-hub-title" />
+            <ScreenTitleV2 title={draft.name?.trim() || (raceEvents || []).find((r) => r.id === editingEventId)?.name || 'Prova'} onBack={attemptCloseForm} testId="race-hub-title" />
           ) : isHubScreen ? (
             <div className="flex items-center gap-2.5" style={{ minHeight: 44 }}>
               <button

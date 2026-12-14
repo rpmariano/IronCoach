@@ -334,8 +334,8 @@ describe('O hub · a leitura do objetivo contra o plano', () => {
     const chegada = screen.getByTestId('race-hub-plan-finish').textContent.match(/\d:\d\d:\d\d/)[0];
     const leitura = screen.getByTestId('race-hub-plan-reading');
     expect(leitura.textContent).toMatch(/^Carol\. Os 1:45:00 pedem 4:59 \/km, e o treino aponta \d:\d\d:\d\d\. Parte a \d:\d\d \/km e, se no fim sobrar força, acelera\.$/);
-    // 7.ª crítica, P2: a chegada do treino estava à direita do herói, na linha do plano e na leitura.
-    expect(screen.getByTestId('race-hub-v2-hero').textContent.replace(leitura.textContent, '').split(chegada)).toHaveLength(2);
+    // 7.ª crítica, P2: no herói, a chegada do treino diz-se uma vez (fora a nota do ⓘ, que está fechada).
+    expect(screen.getByTestId('race-hub-v2-hero').textContent.replace(screen.getByTestId('race-pacing-ambitious').textContent, '').split(chegada)).toHaveLength(2);
     // Na leitura ela volta de propósito: é a frase aprovada (2026-12-14).
     expect(leitura).toHaveTextContent(`o treino aponta ${chegada}`);
   });

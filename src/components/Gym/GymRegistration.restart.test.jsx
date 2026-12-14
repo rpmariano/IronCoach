@@ -66,7 +66,7 @@ describe('O exercício aberto sobrevive a recarregar', () => {
     const abertos = document.querySelectorAll('[data-open="true"]');
     expect(abertos).toHaveLength(1);
     expect(abertos[0]).toHaveTextContent('Leg press');
-    act(() => { screen.getByRole('button', { name: 'Abrir Gémeos na máquina' }).click(); });
+    act(() => { screen.getByRole('button', { name: /^Gémeos na máquina/, expanded: false }).click(); });
     expect(window.localStorage.getItem('k:aberto')).toBe('e1');
   });
 

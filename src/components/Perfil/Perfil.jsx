@@ -42,7 +42,7 @@ import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
-import { goalDateProblem, profileValueProblems, valueProblem } from '../../utils/plausibleValues';
+import { goalDateProblem, macroGoalsNote, profileValueProblems, valueProblem } from '../../utils/plausibleValues';
 import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost } from '../../utils/usefulFocus';
 
@@ -1128,6 +1128,9 @@ export default function Perfil() {
               </div>
               )}
             </div>
+            {macroGoalsNote(draft) && (
+              <p role="status" data-testid="perfil-macros-nota" className="text-[13px] leading-snug mt-3" style={{ color: 'var(--warn)' }}>{macroGoalsNote(draft)}</p>
+            )}
 
             {/* O interruptor "O Coach pode ajustar as metas" saiu (2026-09-22,
                 bug #41): a Carol propõe e é o atleta que aceita ou recusa na

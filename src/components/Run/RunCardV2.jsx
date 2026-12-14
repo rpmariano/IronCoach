@@ -78,7 +78,7 @@ export default function RunCardV2({
           className="v2-act is-acc"
           aria-expanded={expanded}
           aria-controls={expanded ? moreId : undefined}
-          aria-label={expanded ? 'Fechar detalhes da corrida' : 'Ver detalhes da corrida'}
+          aria-label={expanded ? 'Ver menos da corrida' : 'Ver tudo da corrida'}
           onClick={toggleExpand}
         >
           {expanded ? 'Ver menos' : 'Ver tudo'}

@@ -20,6 +20,7 @@
 /* As semanas: cabeçalhos que abrem e fecham, os dias por baixo. */
 .v2-plano-weeks { padding: 0 14px; }
 .v2-plano-weeks > div + div { border-top: 1px solid var(--v2-rule); }
+.v2-plano-week-h { margin: 0; font: inherit; }
 .v2-plano-week {
   all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 48px;
   display: flex; align-items: center; gap: 8px; padding: 8px 0;

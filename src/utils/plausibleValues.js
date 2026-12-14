@@ -182,6 +182,17 @@ export function paceCalcProblem({ distance, km, pace, paceSecs, time, timeSecs, 
     ? { field: 'tempo', message: `Para ${fmt(km)} km, escreve um tempo entre ${formatDuration(Math.ceil(min * km))} e ${formatDuration(Math.floor(max * km))}.` } : null;
 }
 
+/** As metas de proteína, hidratos e gordura que não batem com a das calorias (13.ª crítica, P3), ou null.
+ *  Só avisa: 10% de folga, e só com as quatro preenchidas. */
+export function macroGoalsNote({ calorie_goal: kcal, protein_goal: p, carbs_goal: c, fat_goal: f } = {}) {
+  const [alvo, prot, hidr, gord] = [kcal, p, c, f].map(readNumber);
+  if (![alvo, prot, hidr, gord].every((v) => v > 0)) return null;
+  const soma = Math.round(4 * prot + 4 * hidr + 9 * gord);
+  if (Math.abs(soma - alvo) <= alvo * 0.1) return null;
+  const n = (v) => new Intl.NumberFormat('pt-PT', { useGrouping: 'always' }).format(v);
+  return `A proteína, os hidratos e a gordura somam ${n(soma)} kcal, ${soma > alvo ? 'mais' : 'menos'} do que as ${n(alvo)} kcal da meta. Podes guardar assim, mas confirma os valores.`;
+}
+
 /** O objetivo de tempo como se grava: «1h45» e «50 min» passam a «1:45:00» e «50:00». O resto fica igual. */
 export function goalTimeText(goal) {
   const time = String(goal ?? '').trim();

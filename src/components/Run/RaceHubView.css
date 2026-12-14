@@ -227,7 +227,7 @@
 }
 
 .rh-pill-completed {
-  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  background: var(--tint-ok-bg);
   color: var(--ok);
   border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
 }

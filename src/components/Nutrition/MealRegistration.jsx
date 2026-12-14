@@ -21,7 +21,7 @@ import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
-import { mealNominalTime } from '../../utils/dayOrder';
+import { suggestedMealTime } from '../../utils/dayOrder';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { compatibleMealTypes } from '../../utils/nutrition';
 import { foodDefaultGrams, foodKey, habitualsForMealType, isKnownFood, isPantryComplete, markMealTemplateUsed, pantrySuggestions, portionText, templateItems, templatesForMealType, variantsOf } from '../../utils/pantry';
@@ -123,12 +123,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [date, setDate] = useState(dateIso || format(new Date(), 'yyyy-MM-dd'));
   /* Hora da refeição ('HH:MM', hora local; meals.meal_time) — a hora a que
      se COMEU, não a de introdução na app (pedido 2026-09-13): numa refeição
-     nova é SUGERIDA pelo tipo (almoço → 13:00, dayOrder.mealNominalTime) e
+     nova é SUGERIDA pelo tipo (almoço → 13:00, dayOrder.suggestedMealTime, nunca no futuro) e
      acompanha o tipo enquanto o atleta não lhe tocar; tocada, fica. A
      editar, a que está gravada. É ela que ordena o dia no Calendário e que
      diz à Carol a que horas se comeu. */
   const [mealType, setMealType] = useState(getDefaultMealType);
-  const [mealTime, setMealTime] = useState(() => (mealIdToEdit ? '' : mealNominalTime(mealType)));
+  const [mealTime, setMealTime] = useState(() => (mealIdToEdit ? '' : suggestedMealTime(mealType, date)));
   const mealTimeTouchedRef = useRef(!!mealIdToEdit);
   const [notes, setNotes] = useState('');
   /* "Do plano" na Refeição (specs/plano-registo-plano-coach.md §1): a refeição
@@ -746,7 +746,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (!isEditing && manualItems.length === 0 && template.default_meal_type
       && !compatibleMealTypes(mealType).includes(template.default_meal_type)) {
       setMealType(template.default_meal_type);
-      if (!mealTimeTouchedRef.current) setMealTime(mealNominalTime(template.default_meal_type));
+      if (!mealTimeTouchedRef.current) setMealTime(suggestedMealTime(template.default_meal_type, date));
     }
     const asks = [];
     const direct = [];
@@ -931,7 +931,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : dayLabel(date);
   const handleUseMealSuggestion = (item) => {
     setMealType(item.tipo);
-    if (!mealTimeTouchedRef.current) setMealTime(mealNominalTime(item.tipo));
+    if (!mealTimeTouchedRef.current) setMealTime(suggestedMealTime(item.tipo, date));
     // O texto da sugestão junta-se ao que ele já tinha escrito, sem o repetir;
     // a sugestão escolhida antes (se ainda lá estiver tal e qual) sai.
     setNotes(prev => {
@@ -1109,7 +1109,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               value={date}
               max={format(new Date(), 'yyyy-MM-dd')}
               problem={dateProblem}
-              onChange={e => { setDate(e.target.value); setPlanChoice(null); setIsFormDirty(true); }}
+              onChange={e => { setDate(e.target.value); if (!mealTimeTouchedRef.current) setMealTime(suggestedMealTime(mealType, e.target.value)); setPlanChoice(null); setIsFormDirty(true); }}
             />
           </div>
           <div className="min-w-0">
@@ -1135,7 +1135,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 onClick={() => {
                   setMealType(t.key);
                   // A hora sugerida segue o tipo enquanto o atleta não a tocar.
-                  if (!mealTimeTouchedRef.current) setMealTime(mealNominalTime(t.key));
+                  if (!mealTimeTouchedRef.current) setMealTime(suggestedMealTime(t.key, date));
                   setIsFormDirty(true);
                 }}
               >

@@ -57,7 +57,7 @@ describe('Ginásio · valores fora do possível', () => {
   it('5000 repetições dizem-se ao sair do campo, e não se gravam', async () => {
     useAppStore.setState({ gymSessions: [{ ...ANTIGO, avg_hr: 120, max_hr: 150, workout_session_sets: [{ id: 'x1', exercise_name: 'Supino', position: 1, set_number: 1, reps: 10, weight_kg: 50, created_at: '2026-01-01T10:00:00Z' }] }] });
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
-    const abrir = screen.queryByRole('button', { name: 'Abrir Supino' });
+    const abrir = screen.queryByRole('button', { name: /^Supino/, expanded: false });
     if (abrir) fireEvent.click(abrir);
     await waitFor(() => expect(document.querySelector('input[id^="gs-reps-"]')).not.toBeNull());
     const reps = document.querySelector('input[id^="gs-reps-"]');

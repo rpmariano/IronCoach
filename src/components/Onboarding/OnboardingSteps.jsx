@@ -12,6 +12,7 @@ import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
 import { raceGoalProblem } from '../../utils/plausibleValues';
+import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -71,7 +72,9 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
   const [bad, setBad] = useState(null);
-  const error = bad || formError;
+  // «abc» na distância não está por preencher (13.ª crítica, P3): em vez de «Indica a distância», diz-se como se escreve.
+  const ilegivel = number && formError && numberFromText(number, numberProps.value) === null;
+  const error = bad || (ilegivel ? numberTextProblem(number, numberProps.value) : formError);
   const El = as;
   const multiline = as === 'textarea';
   return (

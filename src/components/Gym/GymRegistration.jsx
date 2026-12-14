@@ -29,6 +29,7 @@ import { gymValueProblem, gymIsEmpty, heartRateOrderProblem, recordDateProblem }
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
+import { planItemWithDay } from '../../utils/homeModels';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
@@ -1031,6 +1032,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       accent="var(--gym)"
       icon={Dumbbell}
       title={isEditing ? 'Editar treino' : 'Novo treino'}
+      titleNote={planItem ? planItemWithDay(planItem) : null}
       exit={exit}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}

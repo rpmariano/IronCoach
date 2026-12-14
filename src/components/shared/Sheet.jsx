@@ -228,7 +228,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         <div className="v2-sh-head flex items-start justify-between gap-2.5 pb-3">
           <div className="min-w-0">
             {eyebrow && <div id={eyebrowId} className="v2-sh-eyebrow" style={{ color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
-            {title && <div id={titleId} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
+            {title && <div id={titleId} role="heading" aria-level={2} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
           </div>
           <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center" style={{ marginTop: -8 }}>
             <X size={16} />
@@ -267,7 +267,7 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
       >
         {(header || title) && (
           <div className="flex items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1">{header || <div className="v2-sh-dialog-title">{title}</div>}</div>
+            <div className="min-w-0 flex-1">{header || <div role="heading" aria-level={2} className="v2-sh-dialog-title">{title}</div>}</div>
             <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center">
               <X size={15} />
             </button>

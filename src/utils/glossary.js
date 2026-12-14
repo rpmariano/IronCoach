@@ -29,12 +29,13 @@ export const GLOSSARY = {
     'O check-in de hoje: sono, energia, stress e dor. Só entra nos dias em que o fazes.',
 };
 
+const FOOD_QUESTION = 'Comes o suficiente para o treino?';
 /* A frase de corredor de cada pilar, no v2 (3.ª crítica, 2026-11-30; decisão do Rui: a frase
    primeiro). O nome técnico, a sigla e o número ficam no detalhe, ao tocar. */
 export const PILLAR_QUESTION = {
   acwr: 'Estás a correr mais do que o habitual?',
-  ea: 'Comes o suficiente para o treino?',
-  calories: 'Chegas às calorias de que precisas?',
+  ea: FOOD_QUESTION,
+  calories: FOOD_QUESTION,
   vdot: 'A tua forma está a melhorar?',
   tactic: 'O treino chega para a prova?',
   checkin: 'Como acordaste hoje?',
@@ -47,6 +48,18 @@ export function pillarVerdict(pillar) {
   if (pillar.score >= 75) return 'Está bem';
   if (pillar.score >= 45) return 'Atenção';
   return 'A corrigir';
+}
+
+/** Os mosaicos a mostrar. A energia disponível e as calorias eram duas perguntas quase iguais (13.ª
+ *  crítica, P3): passam a um só, com o veredito do pior dos dois, e o detalhe mostra ambos (`parts`).
+ *  A conta do índice não muda. */
+export function pillarTiles(pillars = []) {
+  const food = pillars.filter((p) => p.key === 'ea' || p.key === 'calories');
+  if (food.length < 2) return pillars;
+  const known = food.filter((p) => p.hasData !== false);
+  const worst = (known.length ? known : food).reduce((a, b) => (b.score < a.score ? b : a));
+  const tile = { ...worst, key: 'ea', parts: food };
+  return pillars.filter((p) => p !== food[1]).map((p) => (p === food[0] ? tile : p));
 }
 
 /** O texto do glossário para cada pilar do índice de prontidão. */

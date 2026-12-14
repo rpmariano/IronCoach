@@ -67,7 +67,7 @@ describe('RunCard v2 — o cartão plano', () => {
 
   it('«Ver tudo» mostra os detalhes de sempre (zonas, splits, kcal)', () => {
     render(<RunCard run={RUN} />);
-    const ver = screen.getByRole('button', { name: 'Ver detalhes da corrida' });
+    const ver = screen.getByRole('button', { name: 'Ver tudo da corrida' });
     expect(ver).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(ver);
     expect(screen.getByText('Zonas de FC')).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('RunCard v2 — o cartão plano', () => {
 
   it('as fotos abrem como hoje (o print em tamanho real num separador novo)', async () => {
     render(<RunCard run={{ ...RUN, photo_paths: ['a.jpg'] }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
     const img = await screen.findByAltText('Print');
     const link = img.closest('a');
     expect(link).toHaveAttribute('href', 'https://x.test/p1.jpg');

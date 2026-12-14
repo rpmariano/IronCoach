@@ -32,7 +32,7 @@ export const REG_ERROR_ID = 'reg-save-error';
 export { focusMissingField };
 
 export default function RegistrationShell({
-  accent, icon: Icon, title, exit, status = null, busy = false,
+  accent, icon: Icon, title, titleNote = null, exit, status = null, busy = false,
   onSaveAndLeave, isSaving = false, confirmation = null, primaryAction, children,
   // A Refeição: o cartão recorta o que sobe com o teclado, a barra sai com ele,
   // e os testes procuram o bloco dos campos pelo id.
@@ -112,7 +112,7 @@ export default function RegistrationShell({
               </span>
             )}
             {/* O h1 do ecrã (8.ª crítica): um registo tapa o separador. No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
-            <h1 className={isDesignV2() ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)] truncate'}>{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
+            <h1 className={isDesignV2() ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)] truncate'}>{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}{titleNote && <span className="v2-regsh-title-note" data-testid="reg-title-note">{titleNote}</span>}</h1>
           </div>
           <button
             onClick={exit.requestClose}

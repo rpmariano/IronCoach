@@ -49,7 +49,7 @@ import Button from '../shared/Button';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey, raceDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
-import { isRacePlanItem, planItemTitle } from '../../utils/homeModels';
+import { isRacePlanItem, planItemTitle, planItemWithDay } from '../../utils/homeModels';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
@@ -4371,6 +4371,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       accent={isRaceMode ? 'var(--race)' : 'var(--mod-corrida-to)'}
       icon={SneakerIcon}
       title={runIdToEdit ? 'Editar Corrida' : 'Nova Corrida'}
+      titleNote={cameFromHomePlan && planItem ? planItemWithDay(planItem) : null}
       exit={exit}
       stickyHeader={v2 && !isRaceMode}
       leaveMissing={leaveMissingV2}

@@ -104,7 +104,7 @@ export default function PaceCalculatorSheet({ onClose }) {
         </div>
 
         <div>
-          <h4 className="v2-fol-h">Escreve um, sai o outro</h4>
+          <h3 className="v2-fol-h">Escreve um, sai o outro</h3>
           <div className="v2-fol-pair">
             <CampoTempo
               id="pace-calc-ritmo"

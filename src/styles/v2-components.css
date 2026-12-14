@@ -315,6 +315,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-today-state { font-size: 13px; font-weight: 600; color: var(--v2-acc); white-space: nowrap; }
 .v2-today-state.is-done { color: var(--ok); }
 .v2-today-s { display: block; margin-top: 4px; font-size: 14px; color: var(--v2-ink2); }
+/* O «Registar» colado ao texto do treino (13.ª crítica, P3): 10 px entre os dois. */
+.v2-today > :is(.v2-reg-btn, .v2-act) { margin-top: 10px; }
 .v2-today-note { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--v2-rule); font-size: 14px; line-height: 1.45; color: var(--v2-ink); white-space: pre-line; }
 .v2-today-ex { list-style: none; margin: 8px 0 0; padding: 0; }
 .v2-today-ex li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--v2-rule); font-size: 14px; }
