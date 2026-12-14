@@ -53,7 +53,7 @@ const arroz = () => {
 };
 
 describe('1. «Marcar prova»: o erro não fica atrás da barra', () => {
-  it('ao guardar, o campo vem para o centro do ecrã e o primeiro erro repete-se na barra', async () => {
+  it('ao guardar, o campo vem para o centro do ecrã e a barra diz o que falta', async () => {
     monta(<RunAgenda onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova|Marcar prova/ }));
     // O primeiro na ordem do ecrã.
@@ -63,7 +63,7 @@ describe('1. «Marcar prova»: o erro não fica atrás da barra', () => {
     expect(scroll.mock.instances).toContain(primeiro);
     const erro = document.getElementById(primeiro.getAttribute('aria-describedby').split(' ')[0]).textContent;
     expect(erro).toBeTruthy();
-    expect(screen.getByTestId('save-error-line')).toHaveTextContent(erro);
+    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Faltam a data, o local e mais 3.');
   });
 
   it('um valor impossível diz-se ao sair do campo; um campo vazio não acusa nada ao passar', () => {

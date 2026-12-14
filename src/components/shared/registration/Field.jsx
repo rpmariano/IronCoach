@@ -1,6 +1,7 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import { numberFromText, numberTextProblem, textFromNumber } from '../../../utils/numberText';
+import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
@@ -97,7 +98,8 @@ export function FieldRow({ ids, className = '', children }) {
   );
 }
 
-/** O primeiro campo errado dentro de `root`: { el, field, message }, ou null. */
+const labelOf = (el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
+/** O primeiro campo errado dentro de `root`: { el, field, message, count, summary }, ou null. */
 export const isBadField = (el) => isUnreadableNumber(el) || !!el?.dataset?.problem;
 export function badFieldIn(root) {
   const all = [...(root?.querySelectorAll?.('input') || [])].filter((i) => !i.readOnly && isBadField(i));
@@ -105,9 +107,9 @@ export function badFieldIn(root) {
   if (!el) return null;
   const text = unreadableText(el) || el.dataset.problem;
   // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
-  const nome = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
-  const generica = /^(Escreve|Esta data|Escolhe|Indica)/.test(text);
-  return { el, count: all.length, field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
+  const nome = labelOf(el);
+  const generica = /^(Escreve|Esta data|Escolhe|Indica|\d)/.test(text);
+  return { el, count: all.length, summary: fieldsSummary(all.map((i) => ({ name: labelInSentence(labelOf(i)) || 'um campo' }))), field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
 }
 
 /** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
@@ -141,7 +143,7 @@ export function useBadFieldGuard() {
   const recheck = () => {
     if (!badField) return;
     const now = badFieldIn(rootRef.current);
-    if (now?.el !== badField.el || now.count !== badField.count || now.message !== badField.message) setBadField(now);
+    if (now?.el !== badField.el || now.count !== badField.count || now.summary !== badField.summary || now.message !== badField.message) setBadField(now);
   };
   useEffect(recheck);
   const [unreadable, setUnreadable] = useState(null);

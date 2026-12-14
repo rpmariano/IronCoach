@@ -405,6 +405,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
   // O erro só aparece depois de o atleta sair do campo (ou tentar gravar): a escrever, «0:05» é a meio.
   const [timeTouched, setTimeTouched] = useState({ official: false, duration: false });
+  // Ao guardar, o foco vai ao primeiro campo errado, que lê a frase: não se anuncia também sozinha.
+  const showTimeProblems = () => setTimeTouched({ official: true, duration: true, saving: true });
   const [showRemoveRecord, setShowRemoveRecord] = useState(false);
   const officialTimeProblem = () => (isRaceMode ? raceTimeProblem(officialTime, raceEvent?.distance_km)
     : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
@@ -683,7 +685,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (field && document.getElementById(field)) {
         // O tempo impossível já tem a frase por baixo do campo: aqui só o foco.
         const jaDito = /^Tempo (pessoal|oficial):/.test(msg);
-        // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (o role=alert remonta).
+        // `n` muda a cada falha: a mesma mensagem duas vezes volta a ser anunciada (a frase remonta).
         setFieldErrorV2((prev) => (jaDito ? null : { field, msg, n: (prev?.n || 0) + 1 }));
         setErrorMsg('');
         if (exit.showUnsaved) exit.cancelLeave(); // «Gravar e sair»: o aviso tapava o campo
@@ -696,7 +698,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
   // O erro junto ao campo some-se quando ele muda (o atleta já está a corrigir).
   const renderFieldErrorV2 = (fields) => (v2 && fieldErrorV2 && fields.includes(fieldErrorV2.field) ? (
-    <p key={fieldErrorV2.n} id="rr-v2-erro" role="alert" className="text-[13px] mt-1.5" style={{ color: 'var(--danger)' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
+    // Sem role="alert": o foco vai para o campo, que a lê; com ele ouvia-se duas vezes (13.ª crítica, P2).
+    <p key={fieldErrorV2.n} id="rr-v2-erro" className="text-[13px] mt-1.5" style={{ color: 'var(--danger)' }} data-testid="rr-v2-field-error" data-n={fieldErrorV2.n}>
       {fieldErrorV2.msg}
     </p>
   ) : null);
@@ -1962,7 +1965,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       return;
     }
     if (raceTimeBlock()) {
-      setTimeTouched({ official: true, duration: true });
+      showTimeProblems();
       failValidation(raceTimeBlock());
       return;
     }
@@ -2329,7 +2332,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       return;
     }
     if (raceTimeBlock()) {
-      setTimeTouched({ official: true, duration: true });
+      showTimeProblems();
       failValidation(raceTimeBlock());
       return;
     }
@@ -3124,8 +3127,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         <DurationInput id="rr-duracao"
           placeholder="00:00"
           value={runDuration} onChange={(v) => { setRunDuration(v); setIsFormDirty(true); }}
-          onBlur={() => setTimeTouched(t => ({ ...t, duration: true }))}
-          aria-invalid={timeTouched.duration && !!durationProblem() ? true : undefined}
+          onBlur={() => setTimeTouched(t => ({ ...t, duration: true, saving: false }))}
+          data-problem={durationProblem()?.message} aria-invalid={timeTouched.duration && !!durationProblem() ? true : undefined}
           aria-describedby={timeTouched.duration && durationProblem() ? 'rr-duracao-erro' : undefined}
         />
         {timeTouched.duration && renderTimeProblem(durationProblem(), 'rr-duracao-erro', (v) => { setRunDuration(v); setIsFormDirty(true); })}
@@ -3144,7 +3147,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   function renderTimeProblem(problem, id, apply, className = 'mt-1.5') {
     if (!problem) return null;
     return (
-      <div id={id} role="alert" data-testid={id} className={`${className} text-[12px] leading-[1.45] flex flex-wrap items-center gap-x-2 gap-y-1`} style={{ color: 'var(--danger)' }}>
+      <div id={id} role={timeTouched.saving ? undefined : 'alert'} data-testid={id} className={`${className} text-[12px] leading-[1.45] flex flex-wrap items-center gap-x-2 gap-y-1`} style={{ color: 'var(--danger)' }}>
         <span>{problem.message}</span>
         {problem.suggestion && (
           <button
@@ -3216,8 +3219,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             <DurationInput
               id="rr-duracao" placeholder="00:00" className="v2-num"
               value={runDuration} onChange={(v) => { setRunDuration(v); setIsFormDirty(true); }}
-              onBlur={() => setTimeTouched(t => ({ ...t, duration: true }))}
-              aria-invalid={timeTouched.duration && !!durationProblem() ? true : undefined}
+              onBlur={() => setTimeTouched(t => ({ ...t, duration: true, saving: false }))}
+              data-problem={durationProblem()?.message} aria-invalid={timeTouched.duration && !!durationProblem() ? true : undefined}
               aria-describedby={timeTouched.duration && durationProblem() ? 'rr-duracao-erro' : undefined}
             />
           </div>
@@ -3239,8 +3242,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               <DurationInput
                 id="rr-tempo-oficial" placeholder="ex.: 1:45:00" className="v2-num"
                 value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
-                onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
-                aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                onBlur={() => setTimeTouched(t => ({ ...t, official: true, saving: false }))}
+                data-problem={officialTimeProblem()?.message} aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
                 aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
               />
               {renderFieldErrorV2(['rr-tempo-oficial'])}
@@ -3481,8 +3484,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   placeholder="ex.: 1:45:00"
                   value={officialTime}
                   onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
-                  onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
-                  aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                  onBlur={() => setTimeTouched(t => ({ ...t, official: true, saving: false }))}
+                  data-problem={officialTimeProblem()?.message} aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
                   aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined}
                 />
                 {renderFieldErrorV2(['rr-tempo-oficial'])}
@@ -3795,8 +3798,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <div>
                   <label htmlFor="rr-tempo-oficial" className="text-[11px] text-[var(--text-3)] block mb-1">{'Tempo oficial'}</label>
                   <DurationInput id="rr-tempo-oficial" placeholder="ex: 1:45:00" value={officialTime} onChange={(v) => { setOfficialTime(v); setIsFormDirty(true); }}
-                    onBlur={() => setTimeTouched(t => ({ ...t, official: true }))}
-                    aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
+                    onBlur={() => setTimeTouched(t => ({ ...t, official: true, saving: false }))}
+                    data-problem={officialTimeProblem()?.message} aria-invalid={timeTouched.official && !!officialTimeProblem() ? true : undefined}
                     aria-describedby={timeTouched.official && officialTimeProblem() ? 'rr-tempo-oficial-erro' : undefined} />
                   {timeTouched.official && renderTimeProblem(officialTimeProblem(), 'rr-tempo-oficial-erro', (v) => { setOfficialTime(v); setIsFormDirty(true); })}
                   {renderFieldErrorV2(['rr-tempo-oficial'])}
@@ -4365,6 +4368,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       exit={exit}
       stickyHeader={v2 && !isRaceMode}
       leaveMissing={leaveMissingV2}
+      onBlocked={showTimeProblems}
       status={<>{resumedNote}{renderAnalysisStates()}</>}
       busy={showAnalysis}
       onSaveAndLeave={runIdToEdit ? () => handleSaveCorrida() : () => {

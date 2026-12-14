@@ -100,12 +100,13 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('v2 (r32, lote 3): «Guardar prova» e «Cancelar» (o <Button>) são do conjunto fechado, sem as classes da v1', () => {
-    useAppStore.setState({ editingRaceId: null });
+  it('v2 (r32, lote 3): «Guardar prova» é o botão dos outros registos, na cor da prova; «Cancelar» é do conjunto fechado, sem as classes da v1', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
-    // variant="module" na cor da prova → o primário da prova; variant="light" → o secundário.
-    expect(screen.getByRole('button', { name: /Guardar prova/ })).toHaveClass('v2-btn', 'is-race', 'is-ic', 'w-full');
+    abrirDetalhes();
+    const guardar = screen.getByRole('button', { name: /Guardar prova/ });
+    expect(guardar).toHaveClass('v2-btn', 'is-ic');
+    expect(guardar.closest('.v2-runreg-go')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveClass('v2-btn', 'is-quiet');
     expect(document.querySelectorAll('button[class*="active:scale-[0.98]"]')).toHaveLength(0);
   });

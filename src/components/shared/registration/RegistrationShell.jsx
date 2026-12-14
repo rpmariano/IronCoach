@@ -48,12 +48,15 @@ export default function RegistrationShell({
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
   error: formError = null,
+  // O guardar foi travado por campos errados: quem tem erros próprios mostra-os também (a Corrida, os tempos).
+  onBlocked = null,
   // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
   failure = null,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const blockBadField = () => { const bad = guard(); if (bad) onBlocked?.(); return bad; };
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
@@ -137,12 +140,12 @@ export default function RegistrationShell({
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
-      <BarErrorContext.Provider value={!!(error?.message || failure)}>
+      <BarErrorContext.Provider value={!!(error?.message || error?.field || failure)}>
       <ActionBar className={actionBarClassName || undefined}>
         <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
-            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} count={error.count} quiet={!!errorField} />
+            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} summary={error.summary} quiet={!!errorField} />
             {/* Um só botão para repetir (11.ª crítica, P2): depois de uma falha, «Tentar de novo» toma o
                 lugar do «Guardar», que faria o mesmo; ao mexer no formulário, o «Guardar» volta. */}
             {error.onRetry ? <SaveRecordButton label="Tentar de novo" onClick={error.onRetry} busy={!!error.retrying} note={false} /> : primaryAction}

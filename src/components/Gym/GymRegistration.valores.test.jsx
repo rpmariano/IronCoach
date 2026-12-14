@@ -80,9 +80,9 @@ describe('Ginásio · valores fora do possível', () => {
     expect(screen.getByTestId('gr-duracao-lida')).toHaveTextContent('1 h 30 min');
     expect(campo).toHaveAccessibleDescription('1 h 30 min');
     fireEvent.change(campo, { target: { value: 'uma hora' } });
-    expect(screen.queryByTestId('gr-duracao-erro')).toBeNull(); // ainda a escrever
+    expect(screen.queryByTestId('field-error')).toBeNull(); // ainda a escrever
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
-    expect(await screen.findByTestId('gr-duracao-erro')).toHaveTextContent('não percebi «uma hora»');
+    expect(await screen.findByTestId('field-error')).toHaveTextContent('não percebi «uma hora»');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(campo).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();

@@ -13,7 +13,7 @@ import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
 import Warning from '../shared/Warning';
 import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
-import { CalendarPlus, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
+import { CalendarPlus, Trash2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost, rescueFocusSoon, useFocusTitleOnOpen } from '../../utils/usefulFocus';
@@ -58,6 +58,13 @@ import CourseProfilePanel from './CourseProfilePanel';
 import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
+import '../../styles/v2-registo.css';
+import '../../styles/v2-registo-partilhado.css';
+import '../../styles/v2-runreg.css';
+import RegistrationSection from '../shared/registration/RegistrationSection';
+import SaveRecordButton from '../shared/registration/SaveRecordButton';
+import { fieldsSummary } from '../../utils/fieldsSummary';
+import { racePredictionSeconds } from '../../utils/raceOutcome';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { newClientRequestId } from '../../utils/clientRequestId';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
@@ -131,6 +138,10 @@ const EMPTY_DRAFT = {
   notes: '',
 };
 
+// Os atalhos da distância, no formulário.
+const COMMON_DISTANCES = [5, 10, 15, 21.0975, 42.195].map((km) => RACE_DISTANCE_OPTIONS.find((o) => o.km === km));
+const V1_CHIP = 'inline-flex items-center min-h-[44px] px-3 rounded-full text-xs font-medium border border-[var(--border-glass)] text-[var(--text-3)] bg-[var(--surface-soft)]';
+
 const PAGE_KEYS = ['hub', 'details'];
 const PROVA_TABS = 'prova-tab';
 
@@ -145,6 +156,9 @@ const PAGE_TABS = [
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
 const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total', pace: 'ra-objetivo-pace', website: 'ra-site-da-prova-opcional' };
+const FIELD_NAMES = { date: 'a data', location: 'o local', name: 'o nome', distance: 'a distância', elevation: 'a subida', level: 'o nível', goal: 'o objetivo', pace: 'o ritmo', website: 'o site' };
+const FIELD_KEYS = { date: 'date', location: 'location', name: 'name', distance: 'distance_km', elevation: 'elevation_gain_m', level: 'experience_level', website: 'website' };
+const isMissing = (draft, key) => (FIELD_KEYS[key] ? !String(draft[FIELD_KEYS[key]] ?? '').trim() : !draft.target_time?.trim() && !draft.target_pace?.trim());
 // «meiadelisboa.pt», com ou sem https:// à frente. «notaurl» não é um site (12.ª crítica, P2).
 const WEBSITE_RE = /^(https?:\/\/)?([\p{L}\p{N}-]+\.)+\p{L}{2,}(:\d+)?([/?#]\S*)?$/iu;
 function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
@@ -201,7 +215,7 @@ const PROVA_CARD_BG = {
    fundo do ecrã. Na prova nova, nada: o cartão do ecrã já a envolve. */
 function DetailsFrame({ card, v2, children }) {
   // Design v2: a página é plana, sem o cartão de vidro à volta dos campos.
-  if (v2) return <div className="space-y-4 v2-details-page" data-testid="race-details-v2">{children}</div>;
+  if (v2) return <div className="reg-form v2-reg v2-details-page" data-testid="race-details-v2">{children}</div>;
   if (!card) return <div className="space-y-4">{children}</div>;
   return (
     <GlassCard tone="race" radius={20}>
@@ -421,7 +435,7 @@ export default function RunAgenda({ onClose }) {
     const raceCreatedAtISO = editingEventId ? draft.created_at : todayIso;
     const { effectiveWeeksAvailable } = computeEffectivePrepStartDate(draft.date, totalWeeks, raceCreatedAtISO);
     const prepWeeksForViability = weeksToRace < totalWeeks ? effectiveWeeksAvailable : weeksToRace;
-    return assessRaceViability({
+    return { weeksToRace, totalWeeks, ...assessRaceViability({
       // Distância em bruto — MIN_VOLUME_KM não tem categoria de trail
       // própria na doutrina; usar o equivalente ITRA criava um "penhasco"
       // de categoria por poucos km de D+ convertido (ver racePlanEngine.js).
@@ -430,7 +444,7 @@ export default function RunAgenda({ onClose }) {
       weeksToRace: prepWeeksForViability >= 0 ? prepWeeksForViability : 0,
       weeklyVolumeKm: weeklyVol,
       racePriority: draft.race_priority,
-    });
+    }) };
   }, [draft.distance_km, draft.date, draft.experience_level, draft.race_priority, draft.created_at, editingEventId, profile?.experience_level, todayIso, weeklyVol]);
 
   // Só é relevante a editar (a criar, a invalidação já limpa o campo em vez
@@ -446,6 +460,20 @@ export default function RunAgenda({ onClose }) {
     runs,
   }) : null), [draft.race_type, draft.distance_km, draft.elevation_gain_m, draft.experience_level, profile, runs]);
 
+  // «Sugere-me um tempo»: a previsão das corridas dele para esta distância, aos 30 segundos; null sem corridas.
+  const [goalSuggested, setGoalSuggested] = useState(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const suggestedGoal = useMemo(() => {
+    const km = parseFormNumber(draft.distance_km);
+    if (!(km > 0) || raceDistanceProblem(km)) return null;
+    const up = draft.race_type === 'trail' ? parseMeters(draft.elevation_gain_m) : null;
+    const secs = racePredictionSeconds({
+      date: draft.date || null, distance_km: km, race_type: draft.race_type,
+      elevation_gain_m: Number.isFinite(up) ? up : null, experience_level: draft.experience_level || undefined,
+    }, runs, profile);
+    return secs ? formatDuration(Math.round(secs / 30) * 30) : null;
+  }, [draft.distance_km, draft.date, draft.race_type, draft.elevation_gain_m, draft.experience_level, runs, profile]);
+
   const experienceLevelStale = useMemo(() => {
     if (!editingEventId || !draft.experience_level || !experienceLevelCategoryKey) return false;
     const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m));
@@ -460,14 +488,17 @@ export default function RunAgenda({ onClose }) {
   }), [draft.date, draft.distance_km, draft.experience_level, profile, runs, coachPlans, coachPlanItems, todayIso]);
   const volumeLine = volumeReadingText(volumeOutlook);
   const volumeNote = volumeReadingNote(volumeOutlook);
-  const otherFlags = viability.flags.filter((f) => f !== 'volume_insuficiente');
+  const otherFlags = viability.flags.filter((f) => f !== 'volume_insuficiente' && f !== 'tempo_insuficiente');
+  // As semanas que faltam, as que costuma levar e o que fazer (13.ª crítica, P2); junto da data, que é o que o muda.
+  const prepShort = viability.flags.includes('tempo_insuficiente') && draft.date >= todayIso
+    ? `${viability.weeksToRace > 1 ? `Faltam ${viability.weeksToRace} semanas` : viability.weeksToRace === 1 ? 'Falta 1 semana' : 'Falta menos de uma semana'}, e para esta distância e o teu nível a preparação costuma levar ${viability.totalWeeks}. Podes marcá-la na mesma, com um objetivo mais folgado, ou escolher uma prova mais à frente.`
+    : null;
   // Sem nada de concreto a dizer, o bloco da Carol não aparece (11.ª crítica; aprovado pelo Rui).
   const carolPrepText = [volumeLine, volumeNote].filter(Boolean).join(' ');
   const carolPrepShown = !!(carolPrepText || otherFlags.length);
 
   const FLAG_LABELS = {
     ultra_para_iniciante: 'Ultra desaconselhado para iniciante',
-    tempo_insuficiente:   `Tempo insuficiente para a preparação`,
   };  // Trava a navegação para fora da app enquanto houver alterações por
   // gravar no formulário — mesmo mecanismo usado em Perfil.jsx.
   useEffect(() => {
@@ -920,7 +951,18 @@ export default function RunAgenda({ onClose }) {
   };
 
   const allErrors = raceFormErrors(draft, { isCupRound, v2, saved: editingEventId ? (raceEvents || []).find(e => e.id === editingEventId) : null });
+  const failedKeys = () => Object.keys(FIELD_IDS).filter((k) => fieldError(k));
   const fieldError = (key) => (failedFields.includes(key) ? allErrors[key] : null);
+  const chosenDistance = COMMON_DISTANCES.find((o) => Math.abs(o.km - parseFormNumber(draft.distance_km)) < 0.01) || null;
+  const goalEmpty = isMissing(draft, 'goal');
+  const goalExample = (() => {
+    const km = parseFormNumber(draft.distance_km);
+    if (!(km > 0) || raceDistanceProblem(km)) return null;
+    const pace = draft.race_type === 'trail' ? 480 : 390;
+    return `Não sabes ao certo? A ${formatPace(pace)} /km, um ritmo calmo, esta prova leva ${formatDuration(Math.round((pace * km) / 60) * 60)}.`;
+  })();
+  // A hora, o site, o percurso e as notas; a prioridade tem sempre um valor e não conta.
+  const moreFilled = [draft.start_time, draft.website?.trim(), draft.course_profile, draft.notes?.trim()].filter(Boolean).length;
   // Ao sair do campo, só o que foi escrito e não serve; o que falta diz-se ao guardar (a regra dos registos).
   const leaveField = (key) => (e) => {
     if (!String(e?.target?.value ?? '').trim()) return;
@@ -947,6 +989,7 @@ export default function RunAgenda({ onClose }) {
       // Os campos estão nos Detalhes, e o aviso de saída tapava-os.
       setLeavePrompt(null);
       if (editingEventId && activePage !== 'details') { setActivePage('details'); scrollTo(PAGE_KEYS.indexOf('details')); }
+      if (falhas.includes('website')) setMoreOpen(true);
       // Ao centro: o campo ficava por trás da barra fixa, e nada parecia acontecer (11.ª crítica, P1).
       focusMissingField(FIELD_IDS[falhas[0]]);
       return false;
@@ -1221,20 +1264,20 @@ export default function RunAgenda({ onClose }) {
      preencher não desativa o botão: diz-se junto de cada campo, ao guardar. */
   const semAlteracoes = isHubScreen && !isDirty;
   const raceSaveHint = v2 && !isSubmitting && semAlteracoes ? 'Sem alterações para guardar' : null;
+  // O mesmo botão dos outros registos, na cor da prova.
   const raceSaveButton = (
-    <Button
-      id="ra-guardar"
-      variant="module"
-      moduleColor="var(--mod-prova)"
-      onClick={handleSaveForm}
-      disabled={isSubmitting || semAlteracoes}
-      aria-describedby={raceSaveHint ? 'race-save-hint' : undefined}
-      type="button"
-      className="w-full text-xs"
-      icon={isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-    >
-      {saveError ? 'Tentar de novo' : 'Guardar prova'}
-    </Button>
+    <div className="v2-runreg-go">
+      <SaveRecordButton
+        id="ra-guardar"
+        label="Guardar prova"
+        onClick={handleSaveForm}
+        busy={isSubmitting}
+        disabled={semAlteracoes}
+        retry={!!saveError}
+        note={false}
+        aria-describedby={raceSaveHint ? 'race-save-hint' : undefined}
+      />
+    </div>
   );
 
   return (
@@ -1285,20 +1328,18 @@ export default function RunAgenda({ onClose }) {
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CalendarPlus size={16} style={{ color: 'var(--mod-prova)' }} />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="v2-regsh-icon"><CalendarPlus className="w-5 h-5" style={{ color: 'var(--mod-prova)' }} aria-hidden="true" /></span>
                 <h1 className={v2 ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)]'}>Marcar prova</h1>
               </div>
               <button
                 onClick={attemptCloseForm}
                 type="button"
-                // O circulo continua a desenhar-se com 32px; o que cresce para
-                // 44 (--tap) e a area tocavel a volta dele - ponto 2 do handoff.
-                className="v2-act is-icon shrink-0"
+                className="v2-regsh-close"
                 title="Fechar"
                 aria-label="Fechar"
               >
-                <X size={20} aria-hidden="true" />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1367,11 +1408,9 @@ export default function RunAgenda({ onClose }) {
             {!detailsLocked && (
             <div ref={(el) => { pageRefs.current[1] = el; }} className="tab-swipe-page" {...(isHubScreen ? tabPanelProps(PROVA_TABS, 'details', activePage === 'details') : {})}>
             <DetailsFrame card={isHubScreen} v2={v2}>
-              {/* 1.1 Data · 1.2 Hora de partida — a hora fica ao lado da data
-                  porque é a mesma pergunta ("quando é?"), e é opcional: a
-                  maioria das provas só a publica mais tarde
-                  (specs/plano-de-prova.md, "A véspera e a hora"). */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* Os mesmos passos numerados dos outros registos (13.ª crítica, P2): primeiro o que é obrigatório, e o
+                  resto em «Mais dados», fechado. */}
+              <RegistrationSection step={1} title="Quando e onde" done={!allErrors.date && !allErrors.location}>
                 <div className="min-w-0">
                   <label htmlFor="ra-data" className="text-[11px] text-[var(--text-3)] mb-1 block">Data</label>
                   <FieldInput id="ra-data"
@@ -1390,23 +1429,12 @@ export default function RunAgenda({ onClose }) {
                     </button>
                   )}
                 </div>
-                <div className="min-w-0">
-                  <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida (opcional)</label>
-                  <FieldInput id="ra-hora-de-partida"
-                    type="time"
-                    value={draft.start_time}
-                    onChange={e => { updateDraft('start_time', e.target.value) }}
-                  />
-                </div>
-              </div>
-
               {isCupRound && (
                 <p id="ra-jornada-organizador" data-testid="ra-jornada-organizador" className="text-[11px] text-[var(--text-3)] -mt-2">
                   {cupOn ? 'Jornada do Troféu: a data, a distância e o local são dados do organizador. Mudam no ecrã do Troféu quando ele os muda.' : 'A data, a distância e o local são dados do organizador.'}
                 </p>
               )}
 
-              {/* 1.3 Local */}
               <div className="min-w-0">
                 <label htmlFor="ra-local" className="text-[11px] text-[var(--text-3)] mb-1 block">Local</label>
                 <FieldInput id="ra-local"
@@ -1422,8 +1450,14 @@ export default function RunAgenda({ onClose }) {
                 {errorText('location')}
               </div>
 
-              {/* 2.1 Nome da prova · 2.2 Tipo (Estrada/Trail) */}
-              <div className="grid grid-cols-2 gap-2">
+                {prepShort && (
+                  <div data-testid="ra-prep-curta">
+                    <Warning tone="warn" title="Tempo insuficiente para a preparação" icon={<AlertTriangle size={12} />}>{prepShort}</Warning>
+                  </div>
+                )}
+              </RegistrationSection>
+
+              <RegistrationSection step={2} title="Que prova é" done={!allErrors.name && !allErrors.distance && !allErrors.elevation}>
                 <div className="min-w-0">
                   <label htmlFor="ra-nome-da-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Nome da prova</label>
                   <FieldInput id="ra-nome-da-prova"
@@ -1445,8 +1479,6 @@ export default function RunAgenda({ onClose }) {
                     {RACE_TERRAIN_TYPES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
                   </FieldSelect>
                 </div>
-              </div>
-
               {/* Distância · D+ (só em Trail) */}
               <div className={`grid gap-2 ${draft.race_type === 'trail' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <div className="min-w-0">
@@ -1478,17 +1510,30 @@ export default function RunAgenda({ onClose }) {
                     ))}
                   </datalist>
                   {!isCupRound && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {RACE_DISTANCE_OPTIONS.map(opt => (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Atalhos da distância">
+                    {/* As cinco mais comuns e «Outra» (13.ª crítica, P2): eram doze. A que corresponde ao campo aparece marcada. */}
+                    {COMMON_DISTANCES.map(opt => (
                       <button
                         key={opt.km}
                         type="button"
+                        aria-pressed={chosenDistance === opt}
                         onClick={() => { updateDistance(String(opt.km)) }}
-                        className={v2 ? 'v2-details-chip' : 'inline-flex items-center min-h-[44px] px-3 rounded-full text-xs font-medium border border-[var(--border-glass)] text-[var(--text-3)] bg-[var(--surface-soft)] hover:border-[var(--mod-prova)] hover:text-[var(--text-1)] transition-colors'}
+                        className={v2 ? 'v2-details-chip' : V1_CHIP}
                       >
                         {opt.label}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      aria-pressed={!chosenDistance && parseFormNumber(draft.distance_km) > 0}
+                      onClick={() => {
+                        if (chosenDistance) updateDistance('');
+                        document.getElementById('ra-distancia')?.focus();
+                      }}
+                      className={v2 ? 'v2-details-chip' : V1_CHIP}
+                    >
+                      Outra
+                    </button>
                   </div>
                   )}
                 </div>
@@ -1508,7 +1553,9 @@ export default function RunAgenda({ onClose }) {
                 )}
               </div>
 
-              {/* Nível do atleta para esta prova */}
+              </RegistrationSection>
+
+              <RegistrationSection step={3} title="O teu nível" done={!!draft.experience_level && !experienceLevelStale}>
               <ExperienceLevelHelp
                 label="O teu nível para esta prova"
                 variant="dark"
@@ -1558,36 +1605,9 @@ export default function RunAgenda({ onClose }) {
                   onUseLevel={handleChooseExperienceLevel}
                 />
               </ExperienceLevelHelp>
+              </RegistrationSection>
 
-              {/* Prioridade da prova */}
-              <div>
-                <label htmlFor="ra-prioridade-desta-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Prioridade desta prova</label>
-                <FieldSelect id="ra-prioridade-desta-prova"
-                  value={draft.race_priority}
-                  onChange={e => { if (promoverJornada.intercept(e.target.value, draft.race_priority)) return; updateDraft('race_priority', e.target.value) }}
-                >
-                  {RACE_PRIORITIES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-                </FieldSelect>
-                <p className="text-[11px] text-[var(--text-3)] mt-1">
-                  {racePriorityDescription(draft.race_priority)}
-                </p>
-                {promoverJornada.dialog}
-                {/* Marcar esta prova como principal a meio de um plano que
-                    prepara outra é uma escolha legítima — mas com um custo
-                    (dois polimentos incompatíveis, ver
-                    specs/plano-vinculado-a-prova.md). Aqui só se avisa: não
-                    bloqueia nem muda nada. Quem trata do assunto é a Carol,
-                    depois de gravado, para a decisão ser conversada e não
-                    imposta por um formulário. */}
-                {planConflictWarning && (
-                  <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
-                    O plano em curso prepara {planConflictWarning}. Duas provas principais no
-                    mesmo bloco pedem dois polimentos incompatíveis: depois de guardares, quero falar
-                    contigo sobre isto.
-                  </Warning>
-                )}
-              </div>
-
+              <RegistrationSection step={4} title="O teu objetivo" optional={isCupRound} done={!goalEmpty && !allErrors.goal && !allErrors.pace}>
               {/* Objetivo de tempo total · Objetivo de pace */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0">
@@ -1619,7 +1639,69 @@ export default function RunAgenda({ onClose }) {
                   Usar {allErrors.goalSuggestion}
                 </button>
               )}
-              <p className="text-[11px] text-[var(--text-3)] -mt-1.5">Preenche um dos dois: o outro é calculado a partir da distância escolhida.</p>
+              <p className="text-[11px] text-[var(--text-3)] -mt-1.5" data-testid="ra-objetivo-ajuda">
+                {isCupRound ? 'Opcional. Preenche um dos dois: o outro é calculado a partir da distância.' : 'É obrigatório um dos dois: o outro é calculado a partir da distância.'}
+              </p>
+              {/* Quem não sabe que tempo pôr (13.ª crítica, P2): o cálculo das corridas dele, ou um exemplo de ritmo. */}
+              {goalEmpty && (suggestedGoal ? (
+                <button type="button" className="v2-btn is-quiet is-sm is-auto self-start" data-testid="ra-sugerir-tempo"
+                  onClick={() => { handleTargetTimeChange(suggestedGoal); setGoalSuggested(suggestedGoal); focusMissingField('ra-objetivo-tempo-total'); }}>
+                  Sugere-me um tempo
+                </button>
+              ) : goalExample && (
+                <p className="text-[11px] text-[var(--text-3)]" data-testid="ra-objetivo-exemplo">{goalExample}</p>
+              ))}
+              {goalSuggested && draft.target_time === goalSuggested && (
+                <p role="status" className="text-[11px] text-[var(--text-3)]" data-testid="ra-tempo-sugerido">
+                  {goalSuggested} é o que as tuas corridas recentes indicam para esta distância. Muda-o se quiseres.
+                </p>
+              )}
+              </RegistrationSection>
+
+                {/* Marcar esta prova como principal a meio de um plano que
+                    prepara outra é uma escolha legítima — mas com um custo
+                    (dois polimentos incompatíveis, ver
+                    specs/plano-vinculado-a-prova.md). Aqui só se avisa: não
+                    bloqueia nem muda nada. Quem trata do assunto é a Carol,
+                    depois de gravado, para a decisão ser conversada e não
+                    imposta por um formulário. */}
+                {planConflictWarning && (
+                  <Warning tone="warn" title="Vai chocar com o plano" className="mt-2">
+                    O plano em curso prepara {planConflictWarning}. Duas provas principais no
+                    mesmo bloco pedem dois polimentos incompatíveis: depois de guardares, quero falar
+                    contigo sobre isto.
+                  </Warning>
+                )}
+
+              <details className="v2-runreg-more" data-testid="ra-mais-dados" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+                <summary>
+                  <span>
+                    Mais dados (hora de partida, prioridade, site, percurso, notas)
+                    {moreFilled > 0 && <span className="v2-runreg-more-n">{` · ${moreFilled} ${moreFilled === 1 ? 'preenchido' : 'preenchidos'}`}</span>}
+                  </span>
+                </summary>
+                <div className="v2-runreg-more-in">
+                <div className="min-w-0">
+                  <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida (opcional)</label>
+                  <FieldInput id="ra-hora-de-partida"
+                    type="time"
+                    value={draft.start_time}
+                    onChange={e => { updateDraft('start_time', e.target.value) }}
+                  />
+                </div>
+              <div>
+                <label htmlFor="ra-prioridade-desta-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Prioridade desta prova</label>
+                <FieldSelect id="ra-prioridade-desta-prova"
+                  value={draft.race_priority}
+                  onChange={e => { if (promoverJornada.intercept(e.target.value, draft.race_priority)) return; updateDraft('race_priority', e.target.value) }}
+                >
+                  {RACE_PRIORITIES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                </FieldSelect>
+                <p className="text-[11px] text-[var(--text-3)] mt-1">
+                  {racePriorityDescription(draft.race_priority)}
+                </p>
+                {promoverJornada.dialog}
+              </div>
 
               {/* Site da prova (opcional) */}
               <div>
@@ -1653,6 +1735,8 @@ export default function RunAgenda({ onClose }) {
                   className="resize-none"
                 />
               </div>
+                </div>
+              </details>
 
               {v2 && carolPrepShown && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
                 <div className="v2-details-carol">
@@ -1695,14 +1779,17 @@ export default function RunAgenda({ onClose }) {
               {/* Menos uma coluna do que antes: "Guardar prova" subiu para a
                   ActionBar fixa, aqui só ficam as ações secundárias. */}
               <div className="pt-1 pb-6 space-y-1">
-                <Button
-                  variant="light"
-                  onClick={attemptCloseForm}
-                  type="button"
-                  className="w-full text-xs"
-                >
-                  Cancelar
-                </Button>
+                {/* A criar fecha-se pelo X, como nos outros registos. */}
+                {editingEventId && (
+                  <Button
+                    variant="light"
+                    onClick={attemptCloseForm}
+                    type="button"
+                    className="w-full text-xs"
+                  >
+                    Cancelar
+                  </Button>
+                )}
                 {editingEventId && (
                   <div className={v2 ? 'v2-details-remove-row' : 'flex justify-center'}>
                   <button
@@ -1739,7 +1826,7 @@ export default function RunAgenda({ onClose }) {
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
             <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} quiet={!!firstFailed}
-              count={firstFailed ? Object.keys(FIELD_IDS).filter((k) => fieldError(k)).length : 0} />
+              summary={firstFailed ? fieldsSummary(failedKeys().map((k) => ({ name: FIELD_NAMES[k], missing: isMissing(draft, k) }))) : null} />
             {raceSaveButton}
             {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>

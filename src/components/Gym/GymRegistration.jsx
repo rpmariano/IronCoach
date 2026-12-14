@@ -31,7 +31,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -668,10 +668,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     } : null;
   };
   // A duração: o valor lido vai por baixo do campo; o que não se lê diz-se ao sair dele, ou ao guardar.
-  const [durationLeft, setDurationLeft] = useState(false);
+  const [durationSaid, setDurationSaid] = useState(null); // { message, quiet }
   const durationRead = parseDurationInput(durationStr);
-  // O mesmo cálculo do «Guardar»: também as mais de 24 h se dizem no campo (10.ª crítica).
-  const durationError = durationLeft ? (gymValueProblem({ durationStr }, savedValues())?.message || null) : null;
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
@@ -682,7 +680,6 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const savedHr = savedValues();
   const hrOrderProblem = savedHr && Number(savedHr.avgHr) === Number(avgHr) && Number(savedHr.maxHr) === Number(maxHr) ? null : heartRateOrderProblem(avgHr, maxHr);
   const blockImpossibleValue = () => {
-    setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
@@ -1174,13 +1171,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 inputMode="text"
                 className="v2-num"
                 value={durationStr}
-                onChange={e => { setDurationStr(e.target.value); setDurationLeft(false); setIsFormDirty(true); }}
-                onBlur={() => setDurationLeft(true)}
-                aria-invalid={durationError ? true : undefined}
-                aria-describedby={durationError ? 'gr-duracao-erro' : 'gr-duracao-lida'}
+                // A mesma regra dos outros campos: conta na barra e diz-se uma só vez (13.ª crítica, P2).
+                problem={metricProblem({ durationStr })}
+                onProblem={(message, quiet) => setDurationSaid(message ? { message, quiet } : null)}
+                onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
+                aria-describedby={durationSaid ? undefined : 'gr-duracao-lida'}
               />
-              {durationError
-                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role={errorMsg === durationError ? undefined : 'alert'} className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
+              {durationSaid
+                ? <FieldErrorText id={fieldErrorIdOf('gr-duracao-ex-43m')} className="mt-1" quiet={durationSaid.quiet}>{durationSaid.message}</FieldErrorText>
                 : <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{durationRead ? describeDuration(durationRead) : 'Por exemplo, 45 min ou 1h30.'}</p>}
             </div>
             <div className="min-w-0">

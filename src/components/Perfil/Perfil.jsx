@@ -678,7 +678,7 @@ export default function Perfil() {
   // Sempre a mesma estrutura: se o botão mudasse de pai, montava-se outra vez e perdia o foco.
   const saveButton = (
     <div className="w-full flex flex-col gap-2.5">
-      <SaveErrorLine className="" message={barError} />
+      <SaveErrorLine className="" message={barError} summary={badField?.summary} />
       {saveButtonEl}
       {!barError && saveHint && <span id="perfil-save-hint" data-testid="perfil-save-hint" className="sr-only">{saveHint}</span>}
     </div>

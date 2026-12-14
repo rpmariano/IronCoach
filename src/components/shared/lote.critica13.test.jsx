@@ -11,6 +11,8 @@ import MealRegistration from '../Nutrition/MealRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import RunRegistration from '../Run/RunRegistration';
 import Calendar from '../Calendar/Calendar';
+import RunAgenda from '../Run/RunAgenda';
+import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import Home from '../Home/Home';
 
 /* O lote da 13.ª crítica: rascunhos, parciais e consistência. */
@@ -181,5 +183,111 @@ describe('uma só legenda dos dias', () => {
     useAppStore.setState({ raceEvents: [{ ...prova, date: hoje, status: 'concluida' }], runs: [{ id: 'r1', kind: 'competicao', race_id: 'p1', date: hoje, distance_km: 10, duration_seconds: 3000 }] });
     monta(<Calendar />);
     expect(marca(hoje)).toHaveClass('is-done');
+  });
+});
+
+const guardar = () => fireEvent.click(screen.getByRole('button', { name: /^Guardar|^Tentar de novo/ }));
+const emTreze = addDaysISO(todayISO(), 20);
+
+describe('«Marcar prova» com a estrutura dos outros registos', () => {
+  const abre = (state = {}) => { useAppStore.setState(state); return monta(<RunAgenda onClose={() => {}} />); };
+
+  it('passos numerados com os obrigatórios, o resto fechado em «Mais dados», e o mesmo botão', () => {
+    abre();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Quando e onde', 'Que prova é', 'O teu nível', 'O teu objetivo']);
+    const mais = screen.getByTestId('ra-mais-dados');
+    expect(mais.open).toBe(false);
+    for (const id of ['ra-hora-de-partida', 'ra-prioridade-desta-prova', 'ra-site-da-prova-opcional', 'ra-notas-opcional']) expect(mais).toContainElement(campo(id));
+    for (const id of ['ra-data', 'ra-local', 'ra-nome-da-prova', 'ra-distancia', 'ra-nivel-para-esta-prova', 'ra-objetivo-tempo-total']) expect(mais).not.toContainElement(campo(id));
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  });
+  it('cinco distâncias e «Outra»; a do campo aparece marcada', () => {
+    abre();
+    const grupo = within(screen.getByRole('group', { name: 'Atalhos da distância' }));
+    expect(grupo.getAllByRole('button').map((b) => b.textContent)).toEqual(['5 km', '10 km', '15 km', 'Meia Maratona', 'Maratona', 'Outra']);
+    const marcadas = () => grupo.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    expect(marcadas()).toEqual(['10 km']);
+    escreve('ra-distancia', '21,0975');
+    expect(marcadas()).toEqual(['Meia Maratona']);
+    escreve('ra-distancia', '7,4');
+    expect(marcadas()).toEqual(['Outra']);
+    fireEvent.click(grupo.getByRole('button', { name: '5 km' }));
+    fireEvent.click(grupo.getByRole('button', { name: 'Outra' }));
+    expect(campo('ra-distancia')).toHaveValue('');
+    expect(campo('ra-distancia')).toHaveFocus();
+  });
+  it('a barra diz o que falta, e um site errado abre «Mais dados»', async () => {
+    abre();
+    escreve('ra-site-da-prova-opcional', 'notaurl');
+    guardar();
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: a data, o local e mais 4.');
+    await waitFor(() => expect(campo('ra-data')).toHaveFocus());
+    expect(screen.getByTestId('ra-mais-dados').open).toBe(true);
+  });
+  it('a preparação curta diz quantas semanas faltam, quantas costuma levar e o que fazer', () => {
+    abre({ profile: { id: 'u1', experience_level: 'medio' } });
+    escreve('ra-data', emTreze);
+    expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent(/Faltam 2 semanas, e para esta distância e o teu nível a preparação costuma levar \d+\. Podes marcá-la na mesma/);
+  });
+  it('o objetivo diz que é obrigatório; sem corridas há um exemplo de ritmo, com elas uma sugestão', async () => {
+    const a = abre();
+    expect(screen.getByTestId('ra-objetivo-ajuda')).toHaveTextContent('É obrigatório um dos dois');
+    expect(screen.getByTestId('ra-objetivo-exemplo')).toHaveTextContent('A 6:30 /km, um ritmo calmo, esta prova leva 1:05:00.');
+    expect(screen.queryByTestId('ra-sugerir-tempo')).toBeNull();
+    a.unmount();
+    const corridas = [3, 8, 14].map((d) => ({ id: `r${d}`, kind: 'treino', date: addDaysISO(todayISO(), -d), distance_km: 10, duration_seconds: 3300 }));
+    abre({ runs: corridas });
+    fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
+    expect(campo('ra-objetivo-tempo-total').value).toMatch(/^\d{1,2}:\d\d(:\d\d)?$/);
+    expect(campo('ra-objetivo-pace').value).not.toBe('');
+    expect(screen.getByTestId('ra-tempo-sugerido')).toBeInTheDocument();
+  });
+});
+
+describe('os erros por corrigir têm nome', () => {
+  it('o resumo: dois, três, e mais de três', () => {
+    const f = (...n) => n.map((name) => ({ name, missing: true }));
+    expect(fieldsSummary(f('o tempo'))).toBeNull();
+    expect(fieldsSummary(f('o tempo', 'a distância'))).toBe('Faltam o tempo e a distância.');
+    expect(fieldsSummary(f('a', 'b', 'c'))).toBe('Faltam a, b e c.');
+    expect(fieldsSummary(f('a', 'b', 'c', 'd', 'e'))).toBe('Faltam a, b e mais 3.');
+    expect(fieldsSummary([{ name: 'a', missing: true }, { name: 'b' }])).toBe('Por corrigir: a e b.');
+    expect([labelInSentence('FC média (bpm)'), labelInSentence('Duração')]).toEqual(['FC média', 'duração']);
+  });
+  it('no ginásio, a Duração também conta, e é ela que recebe o foco', async () => {
+    monta(<GymRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
+    escreve('gr-duracao-ex-43m', 'uma hora');
+    escreve('gr-fc-media-bpm', '900');
+    guardar();
+    expect(await screen.findByTestId('save-error-text')).toHaveTextContent('Por corrigir: duração e FC média.');
+    await waitFor(() => expect(campo('gr-duracao-ex-43m')).toHaveFocus());
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+  it('no registo da prova, os tempos impossíveis contam e o foco vai ao primeiro do ecrã', async () => {
+    useAppStore.setState({ raceEvents: [{ id: 'p1', name: 'Tejo', date: DIA, distance_km: 10, race_type: 'estrada', status: 'agendada' }], runRacePrefill: { raceId: 'p1' } });
+    monta(<RunRegistration onClose={() => {}} />);
+    if (screen.queryByTestId('v2-reg-manual')) fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    escreve('rr-tempo-oficial', '1:00');
+    escreve('rr-duracao', '1:01');
+    escreve('rr-posicao', '-4');
+    guardar();
+    expect(await screen.findByTestId('save-error-text')).toHaveTextContent(/^Por corrigir: tempo oficial, /);
+    await waitFor(() => expect(campo('rr-tempo-oficial')).toHaveFocus());
+    expect(screen.getByTestId('rr-tempo-oficial-erro')).not.toHaveAttribute('role');
+    expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
+  });
+  it('um campo em falta na corrida diz-se no campo, sem se anunciar sozinho, e a nota da análise cala-se', async () => {
+    monta(<RunRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    escreve('rr-distancia', '10');
+    escreve('rr-duracao', '50:00');
+    expect(screen.getByTestId('reg-analysis-note')).toBeInTheDocument();
+    escreve('rr-nome-da-corrida', '');
+    guardar();
+    expect(await screen.findByTestId('rr-v2-field-error')).toHaveTextContent('Preenche o nome da corrida.');
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    expect(campo('rr-nome-da-corrida')).toHaveAccessibleDescription(/Preenche o nome da corrida/);
+    expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
   });
 });
