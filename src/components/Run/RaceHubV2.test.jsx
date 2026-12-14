@@ -122,10 +122,14 @@ describe('RaceHubView — Design v2', () => {
   });
 
   it('no próprio dia, sem hora de partida, já não fala da véspera (11.ª crítica)', async () => {
+    // De manhã: à tarde o hub já trata a prova de outra maneira, e o teste dependia da hora a que corria.
+    const manha = new Date(); manha.setHours(7, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: manha });
     render(<RaceHubView race={race(0)} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} />);
     const aviso = await screen.findByTestId('race-pacing-start-time-missing');
     expect(aviso).toHaveTextContent('A hora de partida está por marcar.');
     expect(aviso).not.toHaveTextContent(/véspera/);
+    vi.useRealTimers();
   });
 
   it('o cabeçalho diz o que são «Principal» e «Médio» (11.ª crítica)', async () => {

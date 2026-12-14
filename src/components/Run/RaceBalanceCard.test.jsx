@@ -193,15 +193,17 @@ describe('RaceBalanceCard', () => {
     expect(await screen.findByTestId('race-balance-carol')).toHaveTextContent('De novo.');
   });
 
-  it('se a Carol não responder, fica a linha de números e "Tentar de novo"', async () => {
+  it.each([[false], [true]])('se a Carol não responder, di-lo, com a linha de números e «Tentar de novo» (v2: %s)', async (v2) => {
     mocks.invoke.mockResolvedValueOnce({ data: null, error: new Error('rede') })
       .mockResolvedValueOnce({ data: { model_message: { id: 'm3', content: 'Agora sim.' }, suggestions: [] }, error: null });
-    render(<RaceBalanceCard race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28." />);
+    render(<RaceBalanceCard race={RACE} run={RUN} runs={[RUN]} profile={PROFILE} numbersLine="51:28." v2={v2} />);
     const retry = await screen.findByTestId('race-balance-ask');
-    expect(retry).toHaveTextContent('Tentar de novo');
+    expect(retry).toHaveTextContent(/^Tentar de novo$/);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não consegui ler a prova agora. Tenta outra vez.');
     expect(screen.getByTestId('race-hub-balance')).toHaveTextContent('51:28.');
     await act(async () => { fireEvent.click(retry); });
     await waitFor(() => expect(screen.getByTestId('race-balance-carol')).toHaveTextContent('Agora sim.'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('sem corrida registada não pede nem oferece — só a linha do motor', () => {

@@ -35,6 +35,9 @@ const RACE = {
   notes: null,
 };
 
+// Com corridas há uma leitura do volume para a Carol dizer; sem elas o bloco não aparece.
+const RUNS = [2, 9, 16, 23].map((d) => ({ id: `t${d}`, date: addDaysISO(todayISO(), -d), distance_km: 10, duration_seconds: 3600, kind: 'treino' }));
+
 function renderAgenda() {
   return render(
     <ToastProvider>
@@ -65,6 +68,7 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
   });
 
   it('v2: a página é plana e a avaliação da Carol é uma linha, não uma caixa', () => {
+    useAppStore.setState({ runs: RUNS });
     act(() => { setDesignV2(true); });
     renderAgenda();
     expect(screen.getByTestId('race-details-v2')).toBeInTheDocument();
@@ -116,7 +120,7 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
   });
 
   it('v2 desligado: o cartão e a caixa «Avaliação da Carol» continuam como estavam', () => {
-    useAppStore.setState({ editingRaceId: null });
+    useAppStore.setState({ editingRaceId: null, runs: RUNS, profile: { id: 'user-1', experience_level: 'medio' } });
     const { container } = renderAgenda();
     expect(container.querySelector('.module-card-contrast')).not.toBeNull();
     expect(screen.queryByTestId('race-details-v2')).toBeNull();

@@ -6,6 +6,8 @@ import { useAppStore } from '../../store';
 import { CarolTalkButton, CAROL_SECONDARY_CLASS, CAROL_SECONDARY_STYLE } from '../shared/CarolActions';
 import { existingRaceBalance, requestRaceBalance, balanceAlreadyGivenInChat, balanceParagraphs, raceBalanceFingerprintFor } from '../../utils/raceBalance';
 
+const FALHOU = 'Não consegui ler a prova agora. Tenta outra vez.';
+
 /* O balanço da Carol no hub da prova (pedido 2026-09-13). Com a corrida
    registada, pede-se o balanço completo ao coach-chat à primeira abertura e
    fica guardado na prova; a linha de números da régua única fica por baixo,
@@ -130,9 +132,12 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
             </div>
           )}
           {!loading && paragraphs.length === 0 && run && (
-            <button type="button" data-testid="race-balance-ask" onClick={ask} className="v2-act is-acc whitespace-normal">
-              {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}
-            </button>
+            <>
+              {failed && <div className="v2-balance-text"><p role="alert"><span className="v2-who">Carol.</span> {FALHOU}</p></div>}
+              <button type="button" data-testid="race-balance-ask" onClick={ask} className="v2-act is-acc whitespace-normal">
+                {failed ? 'Tentar de novo' : 'Pedir o balanço à Carol'}
+              </button>
+            </>
           )}
           {numbersLine && <p data-testid="race-hub-balance" className="v2-res-note">{numbersLine}</p>}
         </div>
@@ -181,6 +186,9 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
         </div>
       )}
 
+      {!loading && failed && paragraphs.length === 0 && run && (
+        <p role="alert" className="text-[13px] leading-[1.55]" style={{ color: 'var(--text-1)', marginTop: 12 }}>{FALHOU}</p>
+      )}
       {!loading && paragraphs.length === 0 && run && (
         <button
           type="button"
@@ -189,7 +197,7 @@ export default function RaceBalanceCard({ race, run, runs = [], profile = {}, nu
           className="v2-act whitespace-normal"
           style={{ marginTop: 12 }}
         >
-          <RefreshCw size={14} /> {failed ? 'Não consegui falar com a Carol. Tentar de novo' : 'Pedir o balanço à Carol'}
+          <RefreshCw size={14} /> {failed ? 'Tentar de novo' : 'Pedir o balanço à Carol'}
         </button>
       )}
 

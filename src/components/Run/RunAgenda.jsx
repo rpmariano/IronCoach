@@ -13,7 +13,7 @@ import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
 import Warning from '../shared/Warning';
 import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
-import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
+import { CalendarPlus, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
@@ -444,6 +444,9 @@ export default function RunAgenda({ onClose }) {
   const volumeLine = volumeReadingText(volumeOutlook);
   const volumeNote = volumeReadingNote(volumeOutlook);
   const otherFlags = viability.flags.filter((f) => f !== 'volume_insuficiente');
+  // Sem nada de concreto a dizer, o bloco da Carol não aparece (11.ª crítica; aprovado pelo Rui).
+  const carolPrepText = [volumeLine, volumeNote].filter(Boolean).join(' ');
+  const carolPrepShown = !!(carolPrepText || otherFlags.length);
 
   const FLAG_LABELS = {
     ultra_para_iniciante: 'Ultra desaconselhado para iniciante',
@@ -1602,15 +1605,15 @@ export default function RunAgenda({ onClose }) {
                 />
               </div>
 
-              {v2 && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
+              {v2 && carolPrepShown && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
                 <div className="v2-details-carol">
-                  <CarolLineV2
-                    text={[volumeLine, volumeNote, otherFlags.length === 0 ? 'Preparação adequada para a prova.' : null].filter(Boolean).join(' ')}
+                  {carolPrepText && <CarolLineV2
+                    text={carolPrepText}
                     id="race-details-carol-text"
                     open={carolDetailsOpen}
                     onToggle={() => setCarolDetailsOpen((o) => !o)}
                     testId="race-details-carol-line"
-                  />
+                  />}
                   {/* Os avisos não se escondem atrás do «Ler mais»: ficam à vista, por baixo da linha. */}
                   {otherFlags.map(flag => (
                     <p key={flag} className="v2-details-flag" data-testid="race-details-flag">
@@ -1620,7 +1623,7 @@ export default function RunAgenda({ onClose }) {
                   ))}
                 </div>
               )}
-              {!v2 && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
+              {!v2 && carolPrepShown && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
                 <div className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--border-faint)] flex flex-col gap-1.5 mt-1">
                   <span className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-wider flex items-center gap-1.5">
                     Avaliação da Carol
@@ -1631,19 +1634,12 @@ export default function RunAgenda({ onClose }) {
                       {volumeNote && <span className="block text-[var(--text-3)]" data-testid="volume-outlook-note">{volumeNote}</span>}
                     </p>
                   )}
-                  {otherFlags.length > 0 ? (
-                    otherFlags.map(flag => (
-                      <p key={flag} className="text-[11px] font-medium flex items-center gap-1.5" style={{ color: 'var(--color-warn)' }}>
-                        <AlertTriangle size={12} />
-                        {FLAG_LABELS[flag] || flag}
-                      </p>
-                    ))
-                  ) : (
-                    <p className="text-[11px] font-medium flex items-center gap-1.5 text-[var(--ok)]">
-                      <CheckCircle size={12} />
-                      Preparação adequada para a prova
+                  {otherFlags.map(flag => (
+                    <p key={flag} className="text-[11px] font-medium flex items-center gap-1.5" style={{ color: 'var(--color-warn)' }}>
+                      <AlertTriangle size={12} />
+                      {FLAG_LABELS[flag] || flag}
                     </p>
-                  )}
+                  ))}
                 </div>
               )}
 
