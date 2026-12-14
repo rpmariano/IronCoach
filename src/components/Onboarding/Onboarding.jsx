@@ -452,17 +452,21 @@ export default function Onboarding({ reentry = false, onDone }) {
            prova (Run/RunAgenda.jsx) também a grava como 'agendada'. */
       };
       const { data, error } = await supabase.from('race_events').insert(payload).select().single();
-      if (error || !data) {
+      // 23505: este id já lá está. Foi o outro toque que a gravou (toque duplo no fecho).
+      const jaGravada = error?.code === '23505';
+      if (!jaGravada && (error || !data)) {
         console.warn('Não foi possível gravar a prova do arranque:', error);
         return false;
       }
-      useAppStore.getState().setRaceEvents([...(raceEvents || []), data]);
+      const { raceEvents: agora, setRaceEvents } = useAppStore.getState();
+      const naLista = (agora || []).some((r) => r.id === payload.id);
+      if (!naLista) setRaceEvents([...(agora || []), data || { status: 'agendada', ...payload }]);
       return true;
     } catch (err) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, raceEvents, provaExistente, idDaProva]);
+  }, [profile, draft, provaExistente, idDaProva]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
@@ -504,8 +508,8 @@ export default function Onboarding({ reentry = false, onDone }) {
     /* Por gravar, o formulário abre nos dois destinos: a sair para a Carol, a
        prova perdia-se sem uma palavra (revisão da 12.ª crítica). O separador
        dela só se desenha ao fechar o formulário, e é aí que a conversa começa,
-       já com a prova. */
-    if (destino !== 'skip' && temProva && !provaGravada) {
+       já com a prova. Uma prova já marcada não se grava nem se abre outra vez. */
+    if (destino !== 'skip' && temProva && !provaGravada && !provaExistente) {
       setRacePrefill({
         new_id: idDaProva(),
         name: draft.race_name.trim(),
@@ -521,7 +525,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       setOpenCreationMode('race');
     }
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,

@@ -518,7 +518,8 @@ export default function RunAgenda({ onClose }) {
           name: ev.name || '',
           race_type: ev.race_type || 'estrada',
           distance_km: ev.distance_km?.toString() || '',
-          elevation_gain_m: ev.elevation_gain_m?.toString() || '',
+          // Ao metro: «850.125» lia-se como 850 mil, com o ponto dos milhares.
+          elevation_gain_m: ev.elevation_gain_m ? String(Math.round(Number(ev.elevation_gain_m))) : (ev.elevation_gain_m?.toString() || ''),
           experience_level: ev.experience_level || '',
           race_priority: ev.race_priority || 'a',
           target_time: normalizeTargetTimeValue(ev.target_time),
@@ -583,6 +584,8 @@ export default function RunAgenda({ onClose }) {
       const km = parseFormNumber(partida.distance_km);
       const secs = parseDurationToSeconds(partida.target_time);
       if (prefill && !partida.target_pace && km > 0 && secs) partida.target_pace = formatPace(Math.round(secs / km));
+      // O que o atleta escreveu foi o tempo: mudar a distância refaz o ritmo.
+      if (prefill && secs) lastEditedTargetRef.current ??= 'time';
       setDraft(persisted ? { ...partida, ...persisted } : partida);
       setExperienceLevelCategoryKey(null);
       // Vindo do arranque há mesmo alterações por gravar — o aviso de saída

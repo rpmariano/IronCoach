@@ -261,6 +261,13 @@ function planRunPrefill(item) {
   };
 }
 
+/** Os campos que o formulário grava em inteiros (parseInt, em buildDetailsFromForm). */
+const INTEGER_DETAIL_KEYS = new Set([
+  'elevation_gain_m', 'elevation_loss_m', 'cadence_spm', 'max_cadence_spm', 'calories_kcal', 'avg_heart_rate_bpm', 'max_heart_rate_bpm',
+  'sweat_loss_ml', 'total_steps', 'aerobic_threshold_bpm', 'anaerobic_threshold_bpm', 'hr_recovery_bpm', 'ground_contact_time_ms',
+  'flight_time_ms', 'warmup_minutes', 'recovery_seconds',
+]);
+
 /* As parciais no formulário e de volta. O desnível de cada uma só vem dos prints e não tem campo: segue com
    ela (`climb`, com os km a que se refere) e grava-se enquanto a distância for a mesma. Sem isto, editar uma
    corrida lida dos prints apagava-o, e só abri-la já pedia reanálise (revisão da 12.ª crítica). */
@@ -951,7 +958,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         .map(([key, val]) => {
           if (RESULT_ONLY_DETAIL_KEYS.has(key)) return [key, true];
           if (key === 'max_pace_seconds_per_km') return [key, roundTime(val)];
-          if (key === 'splits' && Array.isArray(val)) return [key, val.map((s) => ({ ...s, time_seconds: roundTime(s?.time_seconds) }))];
+          // Como o formulário os grava: um 450.4 vindo dos prints não é uma mudança do atleta.
+          if (INTEGER_DETAIL_KEYS.has(key)) return [key, parseInt(val) || undefined];
+          if (key === 'splits' && Array.isArray(val)) return [key, splitsFromForm(val.map(splitToForm))];
           return [key, val];
         })
         .sort(([a], [b]) => a.localeCompare(b)),

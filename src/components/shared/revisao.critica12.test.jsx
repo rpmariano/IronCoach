@@ -176,6 +176,32 @@ describe('o objetivo «100:00» gravado pelo arranque', () => {
   });
 });
 
+describe('um decimal gravado num campo inteiro', () => {
+  it('a corrida guarda-se sem ir à Carol', async () => {
+    abreCorrida(corrida({ calories_kcal: 450.4, sweat_loss_ml: 850.5, elevation_gain_m: 120.4, avg_heart_rate_bpm: 150.7, splits: [{ distance_km: 1, time_seconds: 298, elevation_gain_m: null }] }));
+    await screen.findByLabelText('Tempo da parcial 1');
+    guardar();
+    await waitFor(() => expect(gravacoes()).toHaveLength(1));
+    expect(db.invoke).not.toHaveBeenCalled();
+  });
+  it('mudar as calorias continua a ir à Carol', async () => {
+    abreCorrida(corrida({ calories_kcal: 450.4 }));
+    await waitFor(() => expect(campo('rr-calorias-kcal')).toHaveValue('450,4'));
+    escreve('rr-calorias-kcal', '460');
+    guardar();
+    await waitFor(() => expect(db.invoke).toHaveBeenCalled());
+  });
+  it('a subida total da prova com três casas não abre multiplicada por mil', async () => {
+    useAppStore.setState({ raceEvents: [{ id: 'p1', name: 'Trail', date: addDaysISO(todayISO(), 60), location: 'Porto', distance_km: 21.1, race_type: 'trail', elevation_gain_m: 850.125, race_priority: 'a', experience_level: 'medio', target_time: '3:00:00', target_time_seconds: 10800, target_pace_seconds_per_km: 512, status: 'agendada' }], editingRaceId: 'p1' });
+    monta(<RunAgenda onClose={() => {}} />);
+    await waitFor(() => expect(campo('ra-d-desnivel-m')).toHaveValue('850'));
+    escreve('ra-nome-da-prova', 'Trail 2');
+    guardar();
+    await waitFor(() => expect(db.updates).toHaveLength(1));
+    expect(db.updates[0].row.elevation_gain_m).toBe(850);
+  });
+});
+
 describe('os inteiros com milhares', () => {
   it('«1,200» pede confirmação; «1.200» são 1200; um decimal gravado não fica ilegível', () => {
     expect(numberFromText('metros', '1,200')).toBeNull();
@@ -251,8 +277,8 @@ describe('a calculadora de ritmo', () => {
 
 describe('a prova do arranque', () => {
   const PROXIMA = addDaysISO(todayISO(), 90);
-  const ateAProva = () => {
-    monta(<Onboarding onDone={() => {}} />);
+  const ateAProva = (props = {}) => {
+    monta(<Onboarding onDone={() => {}} {...props} />);
     const clica = (nome) => fireEvent.click(screen.getByRole('button', { name: nome }));
     clica('Vamos a isso');
     for (let i = 0; i < 10 && screen.getByTestId('onboarding').dataset.step !== 'prova'; i += 1) {
@@ -304,6 +330,40 @@ describe('a prova do arranque', () => {
     await waitFor(() => expect(useAppStore.getState().openCreationMode).toBe('race'));
     const { id } = db.inserts.find((i) => i.table === 'race_events').row;
     expect(useAppStore.getState()).toMatchObject({ activeTab: 'coach', coachIntent: 'onboarding_start', racePrefill: { name: 'Meia de Lisboa', new_id: id } });
+  });
+  it.each(['Ver o Início primeiro', 'Combinar o meu plano'])('rever o arranque com uma jornada do Troféu marcada, sem objetivo: «%s» não abre outra prova', async (saida) => {
+    const jornada = { id: 'j1', cup_round_id: 'c1', name: 'Jornada 3', date: PROXIMA, location: 'Lisboa', distance_km: 10, race_type: 'estrada', target_time: null, target_time_seconds: null, status: 'agendada' };
+    useAppStore.setState({ raceEvents: [jornada] });
+    const onDone = vi.fn();
+    const clica = ateAProva({ reentry: true, onDone });
+    expect(screen.getByLabelText(/Nome da prova/)).toHaveValue('Jornada 3');
+    clica('Continuar');
+    clica(saida);
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(useAppStore.getState()).toMatchObject({ openCreationMode: null, racePrefill: null, raceEvents: [jornada] });
+    expect(db.inserts.filter((i) => i.table === 'race_events')).toEqual([]);
+  });
+  it('um toque duplo no fecho: a segunda gravação, recusada pelo mesmo id, conta como feita', async () => {
+    db.insertResults = [{ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "race_events_pkey"' } }];
+    const clica = ateAProva();
+    preenche();
+    clica('Continuar');
+    clica('Ver o Início primeiro');
+    await waitFor(() => expect(useAppStore.getState().raceEvents).toHaveLength(1));
+    const { id } = db.inserts.find((i) => i.table === 'race_events').row;
+    expect(useAppStore.getState().raceEvents[0]).toMatchObject({ id, name: 'Meia de Lisboa', status: 'agendada' });
+    expect(useAppStore.getState().openCreationMode).toBeNull();
+  });
+  it('vinda do arranque, mudar a distância no formulário refaz o ritmo, não o objetivo', async () => {
+    useAppStore.setState({ openCreationMode: 'race', racePrefill: { name: 'Meia', date: PROXIMA, distance_km: '21.1', race_type: 'estrada', location: 'Lisboa', target_time: '1:45:00' } });
+    monta(<RunAgenda onClose={() => {}} />);
+    expect(campo('ra-objetivo-pace')).toHaveValue('4:59');
+    escreve('ra-distancia', '10');
+    expect(campo('ra-objetivo-pace')).toHaveValue('10:30');
+    escreve('ra-nivel-para-esta-prova', 'medio');
+    guardar();
+    await waitFor(() => expect(db.inserts).toHaveLength(1));
+    expect(db.inserts[0].row).toMatchObject({ distance_km: 10, target_time_seconds: 6300, target_pace_seconds_per_km: 630 });
   });
   it('gravada, a saída para a Carol não abre formulário nenhum', async () => {
     const clica = ateAProva();
