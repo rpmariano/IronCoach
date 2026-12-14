@@ -33,6 +33,12 @@ export function rescueFocus(preferred = null) {
   if (!at || at === document.body) focusUseful(preferred);
 }
 
+/** Depois de um diálogo ou de um ecrã que fecha: já, se saiu logo; senão quando a animação de saída acabar. */
+export function rescueFocusSoon() {
+  setTimeout(() => { if (typeof document !== 'undefined' && !document.querySelector('[role="dialog"]')) rescueFocus(); }, 60);
+  setTimeout(rescueFocus, 460);
+}
+
 /** Um botão que se desativa enquanto grava perde o foco. Se a gravação falhou, o foco volta a ele em
  *  vez de recomeçar no topo da página (10.ª crítica, P2). Com o foco noutro sítio, fica onde está. */
 export function refocusIfLost(id) {

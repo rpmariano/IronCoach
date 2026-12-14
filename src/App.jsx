@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { rescueFocusSoon } from './utils/usefulFocus';
 import { offerPlanGapAfterLoad } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
@@ -933,6 +934,7 @@ export default function App() {
   const closeWelcome = useCallback(() => {
     setWelcome(null);
     useAppStore.getState().setWelcomeGate('clear');
+    rescueFocusSoon(); // o foco estava no cartão que saiu
   }, []);
   useEffect(() => {
     if (showOnboarding) markCurrentSlotSeen();
