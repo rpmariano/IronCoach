@@ -148,6 +148,41 @@ describe('«Marcar prova» diz que retomou um rascunho', () => {
   });
 });
 
+describe('depois de guardar', () => {
+  const PROVA = { id: 'p1', name: 'Tejo', date: addDaysISO(todayISO(), 60), location: 'Lisboa', distance_km: 10, race_type: 'estrada', status: 'agendada', experience_level: 'medio', race_priority: 'a' };
+  const guardar = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Guardar prova' })); });
+  const preenche = () => {
+    escreve('ra-nome-da-prova', 'Prova Teste');
+    escreve('ra-data', addDaysISO(todayISO(), 60));
+    escreve('ra-local', 'Porto');
+    fireEvent.change(campo('ra-nivel-para-esta-prova'), { target: { value: 'medio' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
+  };
+
+  it('com «Prova guardada» à vista, mudar de separador não diz que há alterações por guardar', async () => {
+    abre({ runs: CORRIDAS });
+    preenche();
+    expect(useAppStore.getState().navGuard).toBeTruthy();
+    await guardar();
+    expect(db.inserts).toHaveLength(1);
+    expect(screen.getByText('Prova guardada')).toBeInTheDocument();
+    expect(useAppStore.getState().navGuard).toBeFalsy();
+    act(() => { useAppStore.getState().setActiveTab('coach'); });
+    expect(screen.queryByText(/alterações por guardar/i)).toBeNull();
+  });
+  it('a sugestão não passa para a prova gravada: mudar a distância não lhe muda o objetivo', async () => {
+    abre({ runs: CORRIDAS });
+    preenche();
+    const tempo = campo('ra-objetivo-tempo-total').value;
+    await guardar();
+    // «Prova guardada» à vista; o hub da prova fica neste mesmo ecrã.
+    act(() => { useAppStore.setState({ raceEvents: [{ ...PROVA, target_time: tempo, target_pace_seconds_per_km: 330 }], editingRaceId: 'p1' }); });
+    await waitFor(() => expect(campo('ra-nome-da-prova')).toHaveValue('Tejo'));
+    escreve('ra-distancia', '21,0975');
+    expect(campo('ra-objetivo-tempo-total')).toHaveValue(tempo);
+  });
+});
+
 describe('o aviso do conflito com o plano', () => {
   it('leva à prioridade, com «Mais dados» aberto', async () => {
     const date = addDaysISO(todayISO(), 30);

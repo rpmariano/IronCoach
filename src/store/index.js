@@ -1093,6 +1093,8 @@ export const useAppStore = create((set, get) => ({
   },
 
   respondToPlan: async (planId, accept) => {
+    // Se a conta mudar a meio, acaba sem recarregar nada nem pedir um resumo (pago) na de quem entrou.
+    const still = accountGuard(get);
     if (!accept) {
       /* Se um aceite anterior falhou a meio, os treinos já FEITOS do bloco
          antigo podem já estar nesta proposta (a mudança vem antes do fecho —
@@ -1110,6 +1112,7 @@ export const useAppStore = create((set, get) => ({
       }
       const { error } = await supabase.from('coach_plans').update({ status: 'recusado' }).eq('id', planId);
       if (error) { console.error('Error rejecting plan:', error); return false; }
+      if (!still()) return false;
       await get().reloadCoachPlans();
       return true;
     }
@@ -1266,8 +1269,10 @@ export const useAppStore = create((set, get) => ({
         console.error('Error accepting new-objective plan:', acceptErr);
         return false;
       }
+      if (!still()) return false;
       await get().stretchPlanToRace(planId, newPlan.race_id);
       await get().reloadCoachPlans();
+      if (!still()) return false;
       get().loadDailySummary({ force: true }).catch(() => {});
       return true;
     }
@@ -1397,8 +1402,10 @@ export const useAppStore = create((set, get) => ({
     }
 
     // O bloco que ficou a valer: o original (fusão) ou a própria proposta.
+    if (!still()) return false;
     await get().stretchPlanToRace(targetPlanId && originalPlan ? targetPlanId : planId, newPlan.race_id);
     await get().reloadCoachPlans();
+    if (!still()) return false;
     get().loadDailySummary({ force: true }).catch(() => {});
     return true;
   },

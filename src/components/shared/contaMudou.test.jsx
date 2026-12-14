@@ -13,23 +13,32 @@ import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import RunRegistration from '../Run/RunRegistration';
+import Perfil from '../Perfil/Perfil';
+import AspetoSection from '../Perfil/AspetoSection';
+import CupEnrollmentScreen from '../Run/CupEnrollmentScreen';
+import CarolInterventionActions from './CarolInterventionActions';
+import PantryFoodSheet from '../Pantry/PantryFoodSheet';
+import Onboarding from '../Onboarding/Onboarding';
+import useCarolNotices from '../BI/useCarolNotices';
+import * as F from '@formulas/cup.fixtures.ts';
+import { requestAccountDeletion, cancelAccountDeletion } from '../../utils/accountDeletion';
 
 /* O que um pedido longo traz é de quem o pediu (revisão de 5502beaf). A pergunta, sai, e B entra sem recarregar:
    a resposta, a falha ou a gravação de A não podem aparecer em B. */
 configure({ defaultIgnore: 'script, style, [role="log"] *' });
-const db = vi.hoisted(() => ({ invoke: null, rows: {}, calls: [] }));
+const db = vi.hoisted(() => ({ invoke: null, rows: {}, calls: [], espera: null }));
 vi.mock('../../lib/supabase', () => {
   const chain = (table) => {
     const res = () => ({ data: db.rows[table] ?? [], error: null });
-    const q = new Proxy({}, { get: (_t, k) => (k === 'then' ? (r, j) => Promise.resolve(res()).then(r, j)
-      : ['single', 'maybeSingle'].includes(k) ? async () => ({ data: [res().data].flat()[0] ?? null, error: null })
+    const q = new Proxy({}, { get: (_t, k) => (k === 'then' ? (r, j) => Promise.resolve(db.espera).then(res).then(r, j)
+      : ['single', 'maybeSingle'].includes(k) ? async () => { await db.espera; return { data: [res().data].flat()[0] ?? null, error: null }; }
         : () => { db.calls.push(`${table}.${String(k)}`); return q; }) });
     return q;
   };
   return {
     supabase: {
       auth: { getSession: async () => ({ data: { session: null } }) },
-      rpc: async () => ({ data: [], error: null }),
+      rpc: async () => { await db.espera; return { data: [], error: null }; },
       storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
       from: chain,
     },
@@ -45,7 +54,7 @@ let pedidos;
 beforeEach(() => {
   localStorage.clear();
   Element.prototype.scrollIntoView = () => {};
-  db.rows = {}; db.calls = [];
+  db.rows = {}; db.calls = []; db.espera = null;
   pedidos = [];
   db.invoke = vi.fn((nome) => new Promise((resolve) => { pedidos.push({ nome, resolve }); }));
   useAppStore.setState({
@@ -206,4 +215,106 @@ describe('gravar um registo e sair antes de a Carol responder', () => {
     expect(db.calls).toEqual([]);
   });
   const troca2 = () => act(() => { useAppStore.getState().setSession(null); useAppStore.setState(conta('conta-b')); });
+});
+
+describe('as escritas curtas', () => {
+  /** Deixa o pedido de A a meio, troca de conta e só depois o acaba. Devolve o que B tinha e tem. */
+  const aMeio = async (age) => {
+    let acaba;
+    db.espera = new Promise((r) => { acaba = r; });
+    await act(async () => { age(); });
+    act(() => { useAppStore.getState().setSession(null); useAppStore.setState(conta('conta-b')); });
+    const antes = useAppStore.getState();
+    acaba();
+    await deixaCorrer();
+    return { antes, depois: useAppStore.getState() };
+  };
+  const perfilIntacto = ({ antes, depois }) => expect(depois.profile).toBe(antes.profile);
+
+  it('guardar o Perfil de A não põe o perfil dele em B', async () => {
+    const ecra = monta(<Perfil />);
+    const nome = [...ecra.container.querySelectorAll('input')].find((i) => i.value === 'conta-a');
+    fireEvent.change(nome, { target: { value: 'Nome de A' } });
+    db.calls = [];
+    const r = await aMeio(() => fireEvent.click(document.getElementById('perfil-guardar')));
+    expect(db.calls).toContain('profiles.update');
+    perfilIntacto(r);
+  });
+  it('o tema', async () => {
+    monta(<AspetoSection />);
+    const r = await aMeio(() => fireEvent.click(screen.getAllByRole('radio').find((b) => b.getAttribute('aria-checked') === 'false')));
+    expect(db.calls).toContain('profiles.update');
+    perfilIntacto(r);
+  });
+  it.each([['pedir para apagar a conta', requestAccountDeletion], ['cancelar o pedido', cancelAccountDeletion]])('%s', async (_n, pede) => {
+    perfilIntacto(await aMeio(() => { pede(); }));
+  });
+  it('o género, na inscrição do Troféu', async () => {
+    monta(<CupEnrollmentScreen view={{ edition: { ...F.CASCAIS_34_ABERTA, competition: F.CASCAIS_COMPETITION }, teams: F.CASCAIS_TEAMS, catalogReady: true, rounds: F.CASCAIS_ROUNDS, profileMissing: { gender: true, birthDate: false } }} onClose={() => {}} />);
+    const toca = (id) => fireEvent.click(screen.getByTestId(id));
+    for (const id of ['cup-enrollment-continuar', 'cup-federado-nao', 'cup-enrollment-continuar', 'cup-clube-t-ccd', 'cup-enrollment-continuar', 'cup-enrollment-continuar', 'cup-enrollment-continuar', 'cup-genero-f']) toca(id);
+    perfilIntacto(await aMeio(() => toca('cup-enrollment-continuar')));
+    expect(db.calls).toContain('profiles.update');
+  });
+  it('dispensar um assunto da Carol', async () => {
+    useAppStore.setState({ profile: { ...conta('conta-a').profile, coach_intervention_status: 'needed', coach_intervention_reason: 'Trail em vez de recuperação.' }, dismissedInterventions: {} });
+    db.rows.coach_interventions = [{ origin: 'run', reason: 'Trail em vez de recuperação.', opened_at: '2026-11-01T19:02:50Z' }];
+    const record = { id: 'run-new', date: '2026-11-01', created_at: '2026-11-01T19:02:46Z', coach_notes: 'Excedeste o plano. Vamos falar para adaptar o plano.' };
+    monta(<CarolInterventionActions record={record} type="run" />);
+    const r = await aMeio(() => fireEvent.click(screen.getByTestId('carol-intervention-dismiss-run-new')));
+    expect(db.calls.some((c) => c.startsWith('coach_interventions'))).toBe(true);
+    perfilIntacto(r);
+  });
+  it('dispensar o aviso da Carol no Início', async () => {
+    useAppStore.setState({ profile: { ...conta('conta-a').profile, coach_intervention_status: 'needed', coach_intervention_reason: 'Trail em vez de recuperação.' } });
+    db.rows.profiles = [{ id: 'conta-a' }];
+    let avisos;
+    const Avisos = () => { avisos = useCarolNotices(); return null; };
+    monta(<Avisos />);
+    const r = await aMeio(() => { avisos.dismissDialog.confirm(); });
+    expect(db.calls).toContain('profiles.update');
+    perfilIntacto(r);
+  });
+  it('as notas do arranque de A não ficam na conta de B', async () => {
+    const addCoachNote = vi.fn(async () => true);
+    const antigo = useAppStore.getState().addCoachNote;
+    useAppStore.setState({ addCoachNote, profile: { ...conta('conta-a').profile, onboarding_done: false } });
+    localStorage.setItem('ironcoach_onboarding_draft_conta-a', JSON.stringify({ weekly_km: '30', days_per_week: '4' }));
+    monta(<Onboarding />);
+    const toca = (n) => fireEvent.click(screen.getByRole('button', { name: n }));
+    toca('Vamos a isso');
+    for (let i = 0; i < 7; i += 1) {
+      const saltar = screen.queryByRole('button', { name: 'Saltar' });
+      const passo = screen.getByTestId('onboarding').dataset.step;
+      if (saltar && ['objetivo', 'como-corres'].includes(passo)) fireEvent.click(saltar); else toca('Continuar');
+    }
+    await aMeio(() => toca(/Ver o Início primeiro/));
+    expect(db.calls).toContain('profiles.update');
+    expect(addCoachNote).not.toHaveBeenCalled();
+    useAppStore.setState({ addCoachNote: antigo });
+  });
+  it('um alimento guardado por A não fecha nem recarrega a despensa de B', async () => {
+    const loadPantry = vi.fn(async () => {});
+    const onClose = vi.fn();
+    const antigo = useAppStore.getState().loadPantry;
+    useAppStore.setState({ loadPantry });
+    monta(<PantryFoodSheet food={{ id: 'f1', name: 'Arroz', portion_grams: 100, kcal: 130 }} onClose={onClose} />);
+    await aMeio(() => fireEvent.click(screen.getByRole('button', { name: /^Guardar/ })));
+    expect(db.calls.some((c) => c.startsWith('athlete_foods'))).toBe(true);
+    expect(loadPantry).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    useAppStore.setState({ loadPantry: antigo });
+  });
+  it.each([['aceitar', true], ['recusar', false]])('%s um plano não recarrega nem pede o resumo na conta de B', async (_n, aceita) => {
+    const loadDailySummary = vi.fn(async () => {});
+    useAppStore.setState({ loadDailySummary });
+    db.rows.coach_plans = [{ id: 'pl', status: 'proposto', period_start: todayISO(), period_end: addDaysISO(todayISO(), 7), race_id: null, supersedes_plan_id: null, coach_plan_items: [] }];
+    let resultado;
+    await aMeio(() => { useAppStore.getState().respondToPlan('pl', aceita).then((v) => { resultado = v; }); });
+    await deixaCorrer();
+    expect(resultado).toBe(false);
+    expect(useAppStore.getState().reloadCoachPlans).not.toHaveBeenCalled();
+    expect(loadDailySummary).not.toHaveBeenCalled();
+    useAppStore.setState({ loadDailySummary: real.loadDailySummary });
+  });
 });

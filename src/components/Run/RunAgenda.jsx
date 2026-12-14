@@ -466,6 +466,7 @@ function RunAgenda({ onClose, onRestart = null }) {
 
   // «Sugere-me um tempo»: a previsão das corridas dele para esta distância, aos 30 segundos; null sem corridas.
   const [goalSuggested, setGoalSuggested] = useState(null);
+  useEffect(() => { setGoalSuggested(null); }, [editingEventId]); // outra prova: a sugestão era da anterior
   const [moreOpen, setMoreOpen] = useState(false);
   const suggestedGoal = useMemo(() => {
     const km = parseFormNumber(draft.distance_km);
@@ -1128,6 +1129,10 @@ function RunAgenda({ onClose, onRestart = null }) {
           }
         }
       }
+      // Gravada: nada fica por guardar (o separador que se toca com «Prova guardada» à vista não pergunta), e o
+      // objetivo gravado deixa de ser uma sugestão que muda com a distância.
+      setIsDirty(false);
+      setGoalSuggested(null);
       /* "Gravar e sair" a caminho de outro separador: o destino já foi
          escolhido pelo atleta e saveAndLeave leva-o lá já a seguir — um
          check de 900 ms pelo meio só atrasava (e este ecrã desmontava com

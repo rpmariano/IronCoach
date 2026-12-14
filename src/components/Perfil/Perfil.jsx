@@ -37,6 +37,7 @@ import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingP
 import { CarolTalkButton } from '../shared/CarolActions';
 import { FieldErrorContext, RevealContext, FieldInput, FieldSelect, useBadFieldGuard } from '../shared/registration/Field';
 import SaveErrorLine from '../shared/SaveErrorLine';
+import { sameAccount } from '../../utils/accountScope';
 import { useDesignV2 } from '../../utils/designV2';
 import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
@@ -479,10 +480,10 @@ export default function Perfil() {
         return true;
       }
 
-      const { error } = await supabase
+      const { error } = await sameAccount(supabase
         .from('profiles')
         .update(updates)
-        .eq('id', profile?.id);
+        .eq('id', profile?.id));
 
       if (error) throw error;
 

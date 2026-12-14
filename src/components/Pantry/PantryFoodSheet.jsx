@@ -7,6 +7,7 @@ import { useToast } from '../shared/ToastProvider';
 import { compressImage } from '../../lib/image';
 import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import { sameAccount } from '../../utils/accountScope';
 import '../../styles/v2-folhas.css';
 import '../../styles/v2-despensa.css';
 
@@ -66,7 +67,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     setBusy(true);
     setError('');
     try {
-      const f = await confirmPantryFood(payload);
+      const f = await sameAccount(confirmPantryFood(payload));
       setConfirmed(f);
       setForm(toForm(f));
     } catch (e) {
@@ -104,21 +105,21 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
             ...Object.fromEntries(EDITABLE_NUTRIENTS.map(({ key }) => [key, num(key)])) };
           st.setPantryFoods(food ? st.pantryFoods.map((f) => (f.id === food.id ? row : f)) : [...st.pantryFoods, row]);
         } else {
-          await saveFoodVariant({ userId: profile?.id, parent, label: form.variant_label, values: form, existing: food });
-          await loadPantry?.();
+          await sameAccount(saveFoodVariant({ userId: profile?.id, parent, label: form.variant_label, values: form, existing: food }));
+          await sameAccount(loadPantry?.());
         }
         showToast(editing ? 'Variante atualizada' : 'Variante guardada', { haptic: 'success' });
         onClose();
         return;
       }
-      await savePantryFood({
+      await sameAccount(savePantryFood({
         userId: profile?.id,
         values: { ...confirmed, ...form },
         confirmed,
         existing: food,
         source: confirmed?.from_label ? 'rotulo' : 'manual',
-      });
-      await loadPantry?.();
+      }));
+      await sameAccount(loadPantry?.());
       showToast(editing ? 'Alimento atualizado' : 'Guardado na despensa', { haptic: 'success' });
       onClose();
     } catch (e) {
@@ -135,8 +136,8 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
         const st = useAppStore.getState();
         st.setPantryFoods(st.pantryFoods.filter((f) => f.id !== food.id && f.parent_id !== food.id));
       } else {
-        await deletePantryFood(food.id);
-        await loadPantry?.();
+        await sameAccount(deletePantryFood(food.id));
+        await sameAccount(loadPantry?.());
       }
       showToast(variantMode ? 'Variante apagada' : 'Tirado da despensa');
       onClose();

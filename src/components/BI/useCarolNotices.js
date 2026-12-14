@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppStore, selectCoachPendingTopics } from '../../store';
 import { useToast } from '../shared/ToastProvider';
+import { sameAccount } from '../../utils/accountScope';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
 import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, allReasonsFixable } from '../../utils/planDivergence';
@@ -412,7 +413,7 @@ export default function useCarolNotices() {
     try {
       // O mesmo que o «Dispensar» do registo que a abriu (utils/profileIntervention.js).
       // Com a guarda do motivo: chegou outro assunto entretanto → não se fecha, relê-se o perfil.
-      if (!(await dismissProfileIntervention(profile))) {
+      if (!(await sameAccount(dismissProfileIntervention(profile)))) {
         setShowDismiss(false);
         useAppStore.getState().refreshProfile?.();
         showToast('Entretanto chegou outro assunto da Carol. Não o dispensei.', 'info');

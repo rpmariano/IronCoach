@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { useAppStore } from '../store';
 import { fmtDayShort } from './body';
 import { todayISO } from '../lib/utils';
+import { sameAccount } from './accountScope';
 
 /* Apagar a conta com 14 dias para se arrepender (decisão do Rui, 2026-11-30). O servidor (Backend):
    profiles.deletion_requested_at (timestamptz ou null), a RPC request_account_deletion(), que
@@ -51,7 +52,7 @@ export function markDeletionPending() {
 
 /** Pede para apagar a conta. Devolve o dia (YYYY-MM-DD) ou lança o erro do servidor. */
 export async function requestAccountDeletion() {
-  const { data, error } = await supabase.rpc('request_account_deletion');
+  const { data, error } = await sameAccount(supabase.rpc('request_account_deletion'));
   if (error) throw error;
   const requestedAt = new Date().toISOString();
   const day = deletionDayISO(requestedAt, typeof data === 'string' ? data : (data?.deletion_date || data?.scheduled_for || null));
@@ -61,7 +62,7 @@ export async function requestAccountDeletion() {
 
 /** Cancela o pedido. Lança o erro do servidor. */
 export async function cancelAccountDeletion() {
-  const { error } = await supabase.rpc('cancel_account_deletion');
+  const { error } = await sameAccount(supabase.rpc('cancel_account_deletion'));
   if (error) throw error;
   patchProfile({ deletion_requested_at: null, deletion_scheduled_for: null });
 }

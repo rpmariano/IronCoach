@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
+import { sameAccount } from '../../utils/accountScope';
 import { useToast } from '../shared/ToastProvider';
 import { deleteMealTemplate, foodKey, isKnownFood, pantrySuggestions, portionText, saveMealTemplate, templateItems, templateTotals, toNumber } from '../../utils/pantry';
 import { MEAL_TYPE_OPTIONS } from '../../utils/nutrition';
@@ -53,8 +54,8 @@ export default function MealTemplateSheet({ template = null, initial = null, onC
     setBusy(true);
     setError('');
     try {
-      await fn();
-      await loadPantry?.();
+      await sameAccount(fn());
+      await sameAccount(loadPantry?.());
       showToast(done);
       onClose();
     } catch (e) {
