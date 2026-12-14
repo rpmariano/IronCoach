@@ -31,6 +31,7 @@ import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetr
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
+import { sameAccount } from '../../utils/accountScope';
 
 const BODY_METRICS = [
   { key:'weight_kg',            label:'Peso',              unit:'kg',   dec:1 },
@@ -344,7 +345,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const value = normalizeStartTime(assessmentTime);
     if (value === normalizeStartTime(assessment.assessment_time)) return assessment;
     try {
-      const { error } = await supabase.from('body_assessments').update({ assessment_time: value }).eq('id', assessment.id);
+      const { error } = await sameAccount(supabase.from('body_assessments').update({ assessment_time: value }).eq('id', assessment.id));
       if (error) throw error;
       return { ...assessment, assessment_time: value };
     } catch (err) {
@@ -387,7 +388,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     try {
       let savedAssessment = null;
       if (needsReanalysis) {
-        const editRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+        const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
           body: {
             mode: 'manual',
             assessment_id: assessmentIdToEdit,
@@ -397,24 +398,24 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
             metrics: payloadMetricsOf(metrics),
             ...fastingField(notes),
           },
-        }, ANALYZE_TIMEOUT_MS);
+        }, ANALYZE_TIMEOUT_MS));
         const { data, error } = editRes;
         if (error) throw saveError(editRes);
         if (data?.error) throw saveRefusal(data.error);
         savedAssessment = data?.assessment;
         useAppStore.getState().clearDismissedIntervention(assessmentIdToEdit);
       } else {
-        const { error } = await supabase
+        const { error } = await sameAccount(supabase
           .from('body_assessments')
           .update({ date })
-          .eq('id', assessmentIdToEdit);
+          .eq('id', assessmentIdToEdit));
         if (error) throw error;
         const currentAssessment = (bodyAssessments || []).find(a => a.id === assessmentIdToEdit);
         savedAssessment = currentAssessment ? { ...currentAssessment, date } : { id: assessmentIdToEdit, date };
       }
 
       savedAssessment = await persistAssessmentTime(savedAssessment);
-      if (profile?.id) await loadInitialData(profile.id);
+      if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedAssessment, needsReanalysis ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
     } catch (err) {
       console.error(err);
@@ -464,9 +465,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setReadNote(null);
     setErrorMsg('');
     try {
-      const res = await invokeEdgeFunctionWithTimeout('analyze-body', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
         body: { mode: 'preview', images: photos.map(p => p.base64), mime_type: 'image/jpeg', notes: notes.trim() || null },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
@@ -495,7 +496,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const hasTyped = Object.keys(typed).length > 0;
     // Os prints já lidos e os mesmos, com valores no formulário: não se volta a ler.
     const reviewed = hasTyped && readState?.count === photos.length;
-    const saveRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -508,7 +509,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
         ...fastingField(notes),
         ...(photos.length ? questionsPayload(printQuestions, printAnswers) : {}),
       },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     const { data, error } = saveRes;
     if (error) throw saveError(saveRes);
     if (data?.error) throw saveRefusal(data.error);
@@ -525,9 +526,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
         body: { mode: 'manual', date, assessment_time: normalizeStartTime(assessmentTime), notes: notes.trim() || null, metrics: payloadMetricsOf(metrics), ...fastingField(notes), client_request_id: requestId.get() },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);

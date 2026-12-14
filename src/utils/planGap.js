@@ -3,6 +3,7 @@ import { useAppStore, whenDataReady } from '../store';
 import { todayISO, addDaysISO } from '../lib/utils';
 import { detectPlanGap, planGapKey, PLAN_GAP_REFUSED_DAYS } from '@formulas/planGap.ts';
 import { wasProactiveSent, markProactiveSent } from './coachProactive';
+import { accountGuard } from './accountId';
 
 /* A falha de plano antes da prova, do lado da app (pedido do Rui, 2026-12-07: «com prova planeada,
    a carol deve de propor a continuação de plano»). A régua é a do servidor (@formulas/planGap.ts,
@@ -81,6 +82,7 @@ export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
   }
   if (!candidate || wasProactiveSent(userId, candidate) || inFlight.has(candidate.key)) return null;
   inFlight.add(candidate.key);
+  const still = accountGuard(() => useAppStore.getState());
   try {
     const { data, error } = await invokeEdgeFunctionWithTimeout('coach-chat', {
       body: JSON.stringify({
@@ -91,6 +93,8 @@ export async function offerPlanGapOnOpen({ today = todayISO() } = {}) {
         userData: s.profile || {},
       }),
     });
+    // A conta mudou ou saiu entretanto: a oferta não entra na conversa de outra pessoa.
+    if (!still()) return null;
     if (error || !data) return 'retry';
     if (data.skipped) {
       if (data.reason === 'already_sent') { markProactiveSent(userId, candidate); return 'skipped'; }

@@ -6,6 +6,7 @@ import Button from '../shared/Button';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import RaceWebInfoSections from './RaceWebInfoSections';
 import { enrichErrorText } from '../../utils/enrichErrorText';
+import { sameAccount } from '../../utils/accountScope';
 
 // Secção "Informação da prova" dentro do cartão expandido (RaceCard) — botão
 // para pedir ao Gemini que leia o site oficial (ev.website) e extraia
@@ -29,14 +30,14 @@ export default function RaceInfoPanel({ ev }) {
     e.stopPropagation();
     setLoading(true);
     try {
-      const res = await invokeEdgeFunctionWithTimeout(
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout(
         'enrich-race-event',
         { body: { race_event_id: ev.id } },
         // Pode ler várias páginas do site (principal + até 4 sub-páginas em
         // paralelo) antes de chamar o Gemini — folga generosa para o pior
         // caso sem deixar um pedido preso indefinidamente.
         90000,
-      );
+      ));
       const { data, error } = res;
       if (error) {
         // A frase do servidor; num timeout ou falha de rede, a da ligação — não culpa o site

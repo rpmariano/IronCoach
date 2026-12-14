@@ -12,6 +12,7 @@ import {
 import { fmtNumber } from '../../utils/dashboardVerdicts';
 import { FieldInput, FieldSelect, badFieldIn } from '../shared/registration/Field';
 import '../../styles/v2-perfil-seccoes.css';
+import { sameAccount } from '../../utils/accountScope';
 
 // A cor de cada nível de desgaste. 'ok' é deliberadamente discreto — a maior
 // parte dos pares está em bom estado e não precisa de chamar a atenção.
@@ -126,9 +127,9 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
     }
     setAskingCarol(true);
     try {
-      const { data, error } = await invokeEdgeFunctionWithTimeout(
+      const { data, error } = await sameAccount(invokeEdgeFunctionWithTimeout(
         'estimate-shoe-lifespan', { body: { brand, model } }, 35000,
-      );
+      ));
       if (error) throw new Error(error);
       if (data?.error) throw new Error(data.error);
 

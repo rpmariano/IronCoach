@@ -43,6 +43,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-partilhadas.css';
 import '../../styles/v2-registo.css';
 import '../../styles/v2-registo-ginasio.css';
+import { sameAccount } from '../../utils/accountScope';
 
 const GYM_KINDS = [
   { key: 'forca', label: 'Força', icon: Dumbbell },
@@ -500,7 +501,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setReading(true);
     setReadNote(null);
     try {
-      const res = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           mode: 'preview',
           images: photos.map(p => p.base64),
@@ -509,7 +510,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           notes: notes.trim() || null,
           plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
@@ -559,7 +560,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const completePlanItemForSession = async (savedSession) => {
     if (!linkedPlanItem) return;
     try {
-      await useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource });
+      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -580,10 +581,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const value = normalizeStartTime(startTime);
     if (value === normalizeStartTime(session.start_time)) return session;
     try {
-      const { error } = await supabase
+      const { error } = await sameAccount(supabase
         .from('workout_sessions')
         .update({ start_time: value })
-        .eq('id', session.id);
+        .eq('id', session.id));
       if (error) throw error;
     } catch (err) {
       console.warn('Hora de início do treino não gravada', err);
@@ -616,7 +617,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // mesmas fotos e os mesmos campos.
   const analyzePhotosTask = async () => {
     {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           images: photos.map(p => p.base64),
@@ -632,7 +633,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           ...metricsAndSetsBody(),
           ...(photos.length ? questionsPayload(printQuestions, printAnswers) : {}),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -717,7 +718,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           mode: 'manual',
@@ -729,7 +730,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           notes: notes.trim() || null,
           ...metricsAndSetsBody(),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -778,7 +779,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
       let savedSession = null;
       if (needsReanalysis) {
-        const editRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+        const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
           body: {
             mode: 'manual',
             session_id: sessionIdToEdit,
@@ -790,17 +791,17 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
             notes: notes.trim() || null,
             ...metricsAndSetsBody(),
           },
-        }, ANALYZE_TIMEOUT_MS);
+        }, ANALYZE_TIMEOUT_MS));
         const { data, error } = editRes;
         if (error) throw saveError(editRes);
         if (data?.error) throw saveRefusal(data.error);
         savedSession = data?.session ? { ...data.session, workout_session_sets: data.sets || [] } : null;
         useAppStore.getState().clearDismissedIntervention(sessionIdToEdit);
       } else {
-        const { error: sessionError } = await supabase
+        const { error: sessionError } = await sameAccount(supabase
           .from('workout_sessions')
           .update({ date, name: finalName })
-          .eq('id', sessionIdToEdit);
+          .eq('id', sessionIdToEdit));
         if (sessionError) throw sessionError;
         const currentSession = (gymSessions || []).find(s => s.id === sessionIdToEdit);
         savedSession = currentSession ? { ...currentSession, date, name: finalName } : { id: sessionIdToEdit, date, name: finalName };
@@ -809,7 +810,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       // Antes do loadInitialData, para a recarga já trazer a hora nova.
       savedSession = await persistSessionStartTime(savedSession);
 
-      if (profile?.id) await loadInitialData(profile.id);
+      if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
     } catch (err) {
       console.error(err);

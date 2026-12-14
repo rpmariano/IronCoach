@@ -40,6 +40,7 @@ import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
+import { sameAccount } from '../../utils/accountScope';
 
 /* Espelha MEAL_TYPES em supabase/functions/analyze-meal e mealTypeLabel()
    em src/utils/nutrition.js — as duas usam hífen (ex.: "pequeno-almoco"). A
@@ -356,7 +357,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const value = normalizeStartTime(mealTime);
     if (value === normalizeStartTime(meal.meal_time)) return meal;
     try {
-      const { error } = await supabase.from('meals').update({ meal_time: value }).eq('id', meal.id);
+      const { error } = await sameAccount(supabase.from('meals').update({ meal_time: value }).eq('id', meal.id));
       if (error) throw error;
       return { ...meal, meal_time: value };
     } catch (err) {
@@ -453,7 +454,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const written = writtenSig;
     try {
       const writtenItems = writtenItemsPayload(manualItems);
-      const res = await invokeEdgeFunctionWithTimeout('analyze-meal', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
         body: {
           mode: 'preview',
           images: photos.map(p => p.base64),
@@ -461,7 +462,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           ...(writtenItems.length ? { items: writtenItems } : {}),
           notes: notes.trim() || null,
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       if (seq !== readSeqRef.current) return; // as fotos mudaram a meio: esta leitura já não vale
       // A quota do dia (429): saveError marca-a — a frase da Carol, sem «Tentar de novo».
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res));
@@ -517,7 +518,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       facts: readState.facts,
       ...(writtenItems.length ? { items_written: writtenItems } : {}),
     } : (manualItems.length ? { items: manualItems.map(i => ({ name: i.name, grams: i.grams })) } : {});
-    const saveRes = await invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -528,7 +529,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         notes: notes.trim() || null,
         ...reviewedBody,
       },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     const { data, error } = saveRes;
     if (error) throw saveError(saveRes);
     if (data?.error) throw saveRefusal(data.error);
@@ -782,7 +783,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const finalizeManualTask = async () => {
-    const saveRes = await invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         mode: 'manual',
@@ -792,7 +793,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         notes: notes.trim() || null,
         items: manualItems.map(i => ({ name: i.name, grams: i.grams })),
       },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     const { data, error } = saveRes;
     if (error) throw saveError(saveRes);
     if (data?.error) throw saveRefusal(data.error);
@@ -847,7 +848,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     {
       let savedMeal = null;
       if (needsReanalysis) {
-        const editRes = await invokeEdgeFunctionWithTimeout('analyze-meal', {
+        const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
           body: {
             mode: 'manual',
             meal_id: mealIdToEdit,
@@ -857,24 +858,24 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             notes: notes.trim() || null,
             items: manualItems.map(i => ({ name: i.name, grams: i.grams })),
           },
-        }, ANALYZE_TIMEOUT_MS);
+        }, ANALYZE_TIMEOUT_MS));
         const { data, error } = editRes;
         if (error) throw saveError(editRes);
         if (data?.error) throw saveRefusal(data.error);
         savedMeal = data?.meal;
         useAppStore.getState().clearDismissedIntervention(mealIdToEdit);
       } else {
-        const { error: mealError } = await supabase
+        const { error: mealError } = await sameAccount(supabase
           .from('meals')
           .update({ date, meal_type: mealType })
-          .eq('id', mealIdToEdit);
+          .eq('id', mealIdToEdit));
         if (mealError) throw mealError;
         const currentMeal = (meals || []).find(m => m.id === mealIdToEdit);
         savedMeal = currentMeal ? { ...currentMeal, date, meal_type: mealType } : { id: mealIdToEdit, date, meal_type: mealType };
       }
 
       savedMeal = await persistMealTime(savedMeal);
-      if (profile?.id) await loadInitialData(profile.id);
+      if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedMeal, needsReanalysis ? 'Refeição reanalisada pela Carol' : 'Refeição atualizada');
     }
   };

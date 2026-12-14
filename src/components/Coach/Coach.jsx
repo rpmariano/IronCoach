@@ -39,6 +39,7 @@ import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useRaceDayVoice, raceDaySuggestions, mergeSuggestions } from '../../utils/raceDayVoice';
 import { V2Message, V2Typing, V2Chip, V2ComposerRow } from './CoachV2Parts';
 import { haptic } from '../../utils/haptics';
+import { sameAccount } from '../../utils/accountScope';
 
 // Chave única — o chat da Carol é uma conversa só, não um registo por id
 // como os formulários (RunAgenda, MealRegistration, ...), por isso não há
@@ -331,14 +332,14 @@ export default function Coach() {
     if (!silent) {
       setCoachLoading(true);
       setCoachSuggestions([]);
-      await afterSilentRun();
+      await sameAccount(afterSilentRun());
     }
     const requestStartedAt = new Date().toISOString();
 
     try {
-      const { data, error, isTimeout, isNetwork, serverText, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+      const { data, error, isTimeout, isNetwork, serverText, isDeletionPending } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
         body: JSON.stringify(payload)
-      });
+      }));
 
       if (error) {
         // O pedido para apagar a conta (409): a linha com a data e o cancelar, não um erro.
@@ -387,7 +388,7 @@ export default function Coach() {
         setCoachSuggestions([]);
       }
       if (data?.plan_proposed) {
-        const freshPlans = await reloadCoachPlans();
+        const freshPlans = await sameAccount(reloadCoachPlans());
         // Cada parte de um plano longo abre a folha como proposta própria (o
         // atleta acabou de aceitar a anterior: nada fica por cima).
         if (freshPlans && freshPlans.length > 0) {
@@ -395,7 +396,7 @@ export default function Coach() {
         }
       }
       if (data?.goal_proposed) {
-        const freshGoals = await reloadCoachGoalProposals();
+        const freshGoals = await sameAccount(reloadCoachGoalProposals());
         if (freshGoals && freshGoals.length > 0) {
           const pendingGoals = freshGoals.filter(g => g.status === 'proposto');
           if (pendingGoals.length > 0) setActiveGoalProposal(pendingGoals[0]);
@@ -515,11 +516,11 @@ export default function Coach() {
   const refreshAfterTurn = async (data) => {
     if (!profile?.id) return;
     if (data?.goals_updated || data?.intervention_resolved) {
-      const { data: freshProfile } = await supabase.from('profiles').select('*').eq('id', profile.id).single();
+      const { data: freshProfile } = await sameAccount(supabase.from('profiles').select('*').eq('id', profile.id).single());
       if (freshProfile) setProfile(freshProfile);
     }
     if (data?.race_updated) {
-      const { data: freshRaces } = await supabase.from('race_events').select('*').eq('user_id', profile.id).order('date', { ascending: true });
+      const { data: freshRaces } = await sameAccount(supabase.from('race_events').select('*').eq('user_id', profile.id).order('date', { ascending: true }));
       if (freshRaces) useAppStore.getState().setRaceEvents(freshRaces);
       // Ela gravou a escolha do perfil de carga (escrita por ele): os botões já não fazem falta.
       setLoadChoice(null);
@@ -527,7 +528,7 @@ export default function Coach() {
     // A Carol gravou numa jornada ou no objetivo da época (set_cup_*, só a
     // um inscrito — specs/trofeu.md §5): relê a competição, as provas (a
     // sincronização mexe na prova da jornada) e, se mudaram, os planos.
-    if (data?.cup_updated) await useAppStore.getState().refreshCupAfterChat?.();
+    if (data?.cup_updated) await sameAccount(useAppStore.getState().refreshCupAfterChat?.());
   };
 
   const handleAdaptPlanCheckin = ({ divergence = null, signature = null } = {}) => sendCoachInitiatedPayload({
@@ -908,7 +909,7 @@ export default function Coach() {
     const ordered = [...chain.parts].sort((a, b) => a.part - b.part);
     const done = [];
     for (const { planId } of ordered) {
-      const ok = await respondToPlan(planId, accept);
+      const ok = await sameAccount(respondToPlan(planId, accept));
       if (!ok) {
         // Fica na cadeia só o que falta; o que já se gravou fica registado para
         // a decisão seguinte não mentir sobre o estado do plano.
@@ -983,7 +984,7 @@ export default function Coach() {
       if (accept || before.length === 0) handleSend(accept ? 'Aceitei o plano.' : 'Recusei o plano.');
       return;
     }
-    const ok = await respondToPlan(planId, accept);
+    const ok = await sameAccount(respondToPlan(planId, accept));
     if (ok && !accept) setPendingContinuation(null);
     if (ok && accept) {
       const st = useAppStore.getState();
@@ -1006,7 +1007,7 @@ export default function Coach() {
   };
 
   const handleRespondGoal = async (proposalId, accept) => {
-    const ok = await respondToGoalProposal(proposalId, accept);
+    const ok = await sameAccount(respondToGoalProposal(proposalId, accept));
     if (ok) showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
     // Antes, uma falha não dizia nada — a persiana fechava como se tivesse
     // corrido bem. A proposta continua por decidir no botão flutuante.
@@ -1121,7 +1122,7 @@ export default function Coach() {
     setVisibleChunks(msg.id, 0);
     setTypingActive(true);
     for (let i = 0; i < chunks.length; i++) {
-      await new Promise((resolve) => setTimeout(resolve, i === 0 ? typingDelayFor(chunks[i]) : BUBBLE_GAP_MS));
+      await sameAccount(new Promise((resolve) => setTimeout(resolve, i === 0 ? typingDelayFor(chunks[i]) : BUBBLE_GAP_MS)));
       if (!mountedRef.current) return;
       setVisibleChunks(msg.id, i + 1);
     }
@@ -1205,27 +1206,27 @@ export default function Coach() {
       }
     };
     while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      await sameAccount(new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS)));
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         offlineReads += 1;
         if (offlineReads >= OFFLINE_POLLS_MAX) return null;
         continue;
       }
-      const { data: lock, error: lockError } = await safeRead(() => supabase
+      const { data: lock, error: lockError } = await sameAccount(safeRead(() => supabase
         .from('profiles')
         .select('coach_chat_busy_since')
         .eq('id', profile?.id)
-        .single());
+        .single()));
       // '*' e não a lista das colunas: a `mood` pode ainda não existir na
       // base (migration por aplicar), e pedi-la pelo nome partia a sondagem.
-      const { data: rows, error: rowsError } = await safeRead(() => supabase
+      const { data: rows, error: rowsError } = await sameAccount(safeRead(() => supabase
         .from('coach_messages')
         .select('*')
         .eq('user_id', profile?.id)
         .eq('role', 'model')
         .gt('created_at', afterIso)
         .order('created_at', { ascending: true })
-        .limit(1));
+        .limit(1)));
       if (rows && rows.length > 0) return rows[0];
       if (lockError && rowsError) {
         offlineReads += 1;
@@ -1258,20 +1259,20 @@ export default function Coach() {
      cadeia (o servidor grava o plan_continuation na linha da resposta; sem ele,
      numa continuação deriva-se da que se pediu). */
   const afterPolledReply = async (modelRow, sent) => {
-    const freshPlans = await reloadCoachPlans();
+    const freshPlans = await sameAccount(reloadCoachPlans());
     if (freshPlans && freshPlans.length > 0) {
       const fromRow = validContinuation(modelRow?.plan_continuation) ? modelRow.plan_continuation : null;
       const next = fromRow || (sent ? nextPlanContinuation(sent) : null);
       const plan = openProposalSheet(freshPlans, { continuation: next, continuationTurn: !!sent });
       if (plan) queuePlanContinuation({ plan_continuation: next }, { fromAthlete: !sent });
     }
-    const freshGoals = await reloadCoachGoalProposals();
+    const freshGoals = await sameAccount(reloadCoachGoalProposals());
     if (freshGoals && freshGoals.length > 0) {
       const pendingGoals = freshGoals.filter(g => g.status === 'proposto');
       if (pendingGoals.length > 0) setActiveGoalProposal(pendingGoals[0]);
     }
     if (profile?.id) {
-      const { data: freshProfile } = await supabase.from('profiles').select('*').eq('id', profile.id).single();
+      const { data: freshProfile } = await sameAccount(supabase.from('profiles').select('*').eq('id', profile.id).single());
       if (freshProfile) setProfile(freshProfile);
     }
   };
@@ -1299,14 +1300,14 @@ export default function Coach() {
       // Outro pedido começou (ou está em curso): esta leitura já não é desta conversa.
       if (epoch !== requestEpochRef.current || useAppStore.getState().coachLoading) return;
       try {
-        const { data: rows } = await supabase
+        const { data: rows } = await sameAccount(supabase
           .from('coach_messages')
           .select('*')
           .eq('user_id', profile.id)
           .eq('role', 'model')
           .gt('created_at', afterIso)
           .order('created_at', { ascending: true })
-          .limit(1);
+          .limit(1));
         const row = rows?.[0];
         if (!row || epoch !== requestEpochRef.current) return;
         if ((useAppStore.getState().coachMessages || []).some((m) => m.id === row.id)) return;
@@ -1332,14 +1333,14 @@ export default function Coach() {
     let cancelled = false;
     (async () => {
       try {
-        const { data, error: lookupError } = await supabase
+        const { data, error: lookupError } = await sameAccount(supabase
           .from('coach_messages')
           .select('id, role, plan_continuation')
           .eq('user_id', profile.id)
           .eq('role', 'model')
           .not('plan_continuation', 'is', null)
           .order('created_at', { ascending: false })
-          .limit(30);
+          .limit(30));
         if (lookupError) console.warn('[Coach] a procura da continuação da proposta falhou', lookupError);
         if (cancelled || planChainRef.current) return;
         const st = useAppStore.getState();
@@ -1513,7 +1514,7 @@ export default function Coach() {
     // A pergunta dele fica à vista, mas só sai quando a conversa silenciosa
     // dela acabar (silentRunRef) — e a hora do pedido conta a partir daí,
     // para a sondagem não tomar a mensagem dela pela resposta a ele.
-    await afterSilentRun();
+    await sameAccount(afterSilentRun());
     await sendUserMessage(text, extras, localUserId);
   };
 
@@ -1540,9 +1541,9 @@ export default function Coach() {
         ...(extras && typeof extras === 'object' ? extras : null),
       };
 
-      const { data, error, isTimeout, isNetwork, isBusy, isQuota, serverText, serverMessageId, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+      const { data, error, isTimeout, isNetwork, isBusy, isQuota, serverText, serverMessageId, isDeletionPending } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
         body: JSON.stringify(payload)
-      });
+      }));
 
       if (error) {
         if (isDeletionPending) {
@@ -1612,13 +1613,13 @@ export default function Coach() {
       // O coach criou um plano nesta resposta — recarrega os itens para a
       // proposta aparecer no Início sem ser preciso refrescar a página.
       if (data?.plan_proposed) {
-        const freshPlans = await reloadCoachPlans();
+        const freshPlans = await sameAccount(reloadCoachPlans());
         if (freshPlans && freshPlans.length > 0) {
           openProposalSheet(freshPlans, { continuation: data?.plan_continuation });
         }
       }
       if (data?.goal_proposed) {
-        const freshGoals = await reloadCoachGoalProposals();
+        const freshGoals = await sameAccount(reloadCoachGoalProposals());
         if (freshGoals && freshGoals.length > 0) {
           const pending = freshGoals.filter(g => g.status === 'proposto');
           if (pending.length > 0) setActiveGoalProposal(pending[0]);
