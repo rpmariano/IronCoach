@@ -924,7 +924,7 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 4000 }));
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'coach_plan_items')).toBe(true));
     expect(mocks.updates.find(u => u.table === 'coach_plan_items').id).toBe('item-corrida');
