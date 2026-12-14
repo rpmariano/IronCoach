@@ -14,9 +14,9 @@ import { screen, fireEvent } from '@testing-library/react';
    novo, um erro da Edge Function), por isso não rebenta quando ela não
    aparece: quem garante que ela era mesmo precisa é a asserção seguinte do
    teste, que falha na mesma se o formulário não fechar. */
-export async function dispensarConfirmacao() {
+export async function dispensarConfirmacao({ timeout = 1200 } = {}) {
   try {
-    const botao = await screen.findByTestId('record-confirmation-close', {}, { timeout: 1200 });
+    const botao = await screen.findByTestId('record-confirmation-close', {}, { timeout });
     fireEvent.click(botao);
   } catch {
     // Este caminho não mostra confirmação nenhuma.
