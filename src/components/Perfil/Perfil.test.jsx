@@ -490,8 +490,8 @@ describe('Perfil — etiquetas programáticas', () => {
     render(<Perfil />);
     expect(screen.getByLabelText('Nome')).toHaveValue('Atleta');
     expect(screen.getByLabelText('Género')).toHaveValue('M');
-    expect(screen.getByLabelText('Altura (cm)')).toHaveValue(180);
-    expect(screen.getByLabelText(/Calorias \(kcal\/dia\)/)).toHaveValue(2100);
+    expect(screen.getByLabelText('Altura (cm)')).toHaveValue('180');
+    expect(screen.getByLabelText(/Calorias \(kcal\/dia\)/)).toHaveValue('2100');
   });
 
   it('nenhum input/select do Perfil fica sem nome acessível', () => {

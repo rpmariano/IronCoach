@@ -186,16 +186,9 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
           : null,
       } : undefined}
       height={hasTrend ? 200 : 0}
-      footer={(base || lowConfidence || !hasTrend || compareNote) ? (
+      footer={(base || lowConfidence || !hasTrend) ? (
         <>
           {base && <p data-testid="race-prediction-base" style={{ margin: 0 }}>{base.charAt(0).toUpperCase() + base.slice(1)}.</p>}
-          {/* A previsão (Riegel) sai da corrida com melhor ritmo de sempre; a linha é o VDOT dos
-              treinos de qualidade. Sem isto, «VDOT 28» ao lado de «1:49:48» parecia incoerente. */}
-          {prediction && hasTrend && (
-            <p data-testid="race-prediction-fonte" style={{ margin: base ? '4px 0 0' : 0 }}>
-              A previsão vem do teu melhor ritmo, não da linha da forma. Essa mostra os treinos de qualidade.
-            </p>
-          )}
           {lowConfidence && (
             <p data-testid="race-prediction-confianca" style={{ margin: base ? '4px 0 0' : 0 }}>
               Confiança baixa: a corrida de base é bem mais curta do que a prova, por isso é uma extrapolação. Regista uma mais longa e o número aperta.
@@ -209,8 +202,19 @@ export default function RacePredictionChart({ vdotTrend = [], prediction, compar
               Preciso de 2 treinos de qualidade (competição, tempo, intervalos ou esforço 7 ou mais, com 3 km ou mais) para desenhar {prediction ? 'a evolução da tua forma' : 'a tua forma'}.
             </p>
           )}
+        </>
+      ) : undefined}
+      method={((prediction && hasTrend) || compareNote) ? (
+        <>
+          {/* A previsão (Riegel) sai da corrida com melhor ritmo de sempre; a linha é o VDOT dos
+              treinos de qualidade. Sem isto, «VDOT 28» ao lado de «1:49:48» parecia incoerente. */}
+          {prediction && hasTrend && (
+            <p data-testid="race-prediction-fonte" style={{ margin: 0 }}>
+              A previsão vem do teu melhor ritmo, não da linha da forma. Essa mostra os treinos de qualidade.
+            </p>
+          )}
           {compareNote && (
-            <p data-testid="vdot-compare-note" style={{ margin: (base || lowConfidence || !hasTrend) ? '4px 0 0' : 0 }}>
+            <p data-testid="vdot-compare-note" style={{ margin: prediction && hasTrend ? '4px 0 0' : 0 }}>
               {compareNote}
             </p>
           )}

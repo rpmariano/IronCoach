@@ -11,7 +11,6 @@ import StatusCard from './StatusCard';
 import FirstDayCard from './FirstDayCard';
 import GettingStartedCard from './GettingStartedCard';
 import { CarolNoticesDock } from '../BI/CoachInsightsDock';
-import useDockClear from '../../utils/useDockClear';
 import useCarolNotices from '../BI/useCarolNotices';
 import BadgeMoment from '../shared/BadgeMoment';
 import useBadgeMoment from '../../utils/useBadgeMoment';
@@ -151,9 +150,6 @@ export default function Home() {
     else if (key === 'refeicoes') registerMeal();
   };
 
-  // A faixa da semana, e a linha do dia quando tem o «Voltar a hoje» à direita, ficam livres da aba da Carol.
-  const dockBottom = useDockClear('[data-testid="home-v2-weeknav"], [data-dock-clear]');
-
   if (firstDay) {
     return (
       // Em v2 (lote 3, 2026-12-07): só tokens (styles/v2-inicio-pecas.css, .v2-inp-first-*).
@@ -235,7 +231,7 @@ export default function Home() {
       />
       </Suspense>
       {mealDay && <MealSheet day={mealDay} onClose={() => setMealDay(null)} />}
-      <CarolNoticesDock notices={notices} bottom={dockBottom} />
+      <CarolNoticesDock notices={notices} />
       {badges}
     </>
   );

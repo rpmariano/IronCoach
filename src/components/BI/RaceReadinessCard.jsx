@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { READINESS_TERM } from '../../utils/insightTerms';
 import { readinessTextV2, trainingTodayOf } from '../../utils/raceReadinessV2';
 import { ChevronRight, Footprints, Zap, Utensils, TrendingUp, Target, Sunrise } from 'lucide-react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
@@ -296,6 +297,13 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
             );
           })}
         </div>
+      )}
+
+      {readiness.pillars.length > 0 && (
+        <details className="v2-metodo" data-testid="readiness-term">
+          <summary>O que é a prontidão</summary>
+          <p className="v2-sub">{READINESS_TERM}</p>
+        </details>
       )}
 
       {selectedPillar && (

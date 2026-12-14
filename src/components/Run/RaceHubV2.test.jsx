@@ -82,8 +82,11 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.queryByTestId('race-pacing-finish')).toBeNull();
     // O objetivo é ambicioso: o plano monta-se sobre a previsão e a chegada dele difere; diz-se numa linha.
     const plano = screen.getByTestId('race-hub-plan-finish');
+    expect(plano).toHaveTextContent(/^Plano de ritmos: \d/);
+    // As secções têm título: o hub só tinha o h1.
+    expect(screen.getByRole('heading', { level: 2, name: /As fases do plano/ })).toBeInTheDocument();
     // A chegada do plano é a do treino (o objetivo é ambicioso): dita uma vez, nesta linha (7.ª crítica, P2).
-    expect(plano).toHaveTextContent(/^Plano dos ritmos: \d:\d\d:\d\d, o que o treino aponta, decide ao km 15$/);
+    expect(plano).toHaveTextContent(/^Plano de ritmos: \d:\d\d:\d\d, o que o treino aponta, decide ao km 15$/);
     const chegada = plano.textContent.match(/\d:\d\d:\d\d/)[0];
     const troços = screen.getAllByTestId('race-hub-v2-split');
     expect(troços.length).toBeGreaterThan(3);
@@ -122,10 +125,14 @@ describe('RaceHubView — Design v2', () => {
   });
 
   it('no próprio dia, sem hora de partida, já não fala da véspera (11.ª crítica)', async () => {
+    // De manhã: à tarde o hub já trata a prova de outra maneira, e o teste dependia da hora a que corria.
+    const manha = new Date(); manha.setHours(7, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: manha });
     render(<RaceHubView race={race(0)} runs={TREINO} profile={PROFILE} onGoToEdit={vi.fn()} />);
     const aviso = await screen.findByTestId('race-pacing-start-time-missing');
     expect(aviso).toHaveTextContent('A hora de partida está por marcar.');
     expect(aviso).not.toHaveTextContent(/véspera/);
+    vi.useRealTimers();
   });
 
   it('o cabeçalho diz o que são «Principal» e «Médio» (11.ª crítica)', async () => {

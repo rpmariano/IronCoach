@@ -535,7 +535,7 @@ export default function Layout({ children }) {
             borderColor: '#0f172a',
             boxShadow: 'var(--shadow-fab)',
           }}
-          aria-label={fabOpen ? 'Fechar menu de registo' : 'Registar novo item'}
+          aria-label={fabOpen ? 'Fechar menu de registo' : 'Registar treino, refeição ou prova'}
           aria-expanded={fabOpen}
         >
           {/* Ponto 9: o mesmo "+" a rodar 45° (vira "×") em --dur-tap, em vez

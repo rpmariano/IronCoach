@@ -556,7 +556,7 @@ export default function RunDashboard({ heroShown = false } = {}) {
                 series: [{ label: bars.unit === 'day' ? 'Distância diária' : 'Distância semanal', unit: 'km', values: bars.values, decimals: 1 }],
                 note: `Total do período: ${fmtNumber(bars.total, 1)} km em ${corridas(cur.count)}.`,
               }}
-              footer={bars.unit === 'week' && bars.counts.some((c) => c < 7)
+              method={bars.unit === 'week' && bars.counts.some((c) => c < 7)
                 ? <p data-testid="semanas-parciais" style={{ margin: 0 }}>As semanas com menos de 7 dias estão só parcialmente dentro do período. O total é a soma das barras.</p>
                 : undefined}
             >

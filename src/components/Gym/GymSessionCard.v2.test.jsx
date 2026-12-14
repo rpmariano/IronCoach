@@ -122,7 +122,7 @@ describe('GymSessionCard no Design v2', () => {
   it('Eliminar pede a mesma confirmação e apaga o treino', async () => {
     render(<GymSessionCard session={session} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar treino' }));
-    expect(screen.getByText('Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir.')).toBeInTheDocument();
+    expect(screen.getByText(/^«.+» .*sai do histórico e dos totais, com .*Podes anular logo a seguir\.$|^«.+», .*sai do histórico e dos totais, com .*Podes anular logo a seguir\.$/)).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar treino' }));
     expect(deleteRecordWithUndo).toHaveBeenCalledWith('gym', session, showToast);

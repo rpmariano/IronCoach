@@ -623,10 +623,8 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     <div key={m.key} className="min-w-0">
       <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
-        type="number"
-        inputMode="decimal"
+        number="decimal"
         id={`br-${m.key}`}
-        step={m.dec > 0 ? '0.1' : '1'}
         problem={metricProblem(m)}
         showProblem={metricsTried}
         className="v2-bodyreg-field v2-num"

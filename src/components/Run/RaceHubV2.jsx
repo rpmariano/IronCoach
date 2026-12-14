@@ -193,7 +193,7 @@ export default function RaceHubV2({
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
-      plano: differs ? `Plano dos ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}${plan.ambitious && plan.decisionKm ? `, decide ao km ${kmN(plan.decisionKm)}` : ''}` : null,
+      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}${plan.ambitious && plan.decisionKm ? `, decide ao km ${kmN(plan.decisionKm)}` : ''}` : null,
       right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
       race: false,
       testId: 'race-hub-target-hero',

@@ -859,6 +859,16 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     });
   });
 
+  it('na quota do dia, gravar com fotografias não oferece «Tentar de novo»', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<MealRegistration onClose={onClose} />);
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+
+    expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
+    expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
+  });
+
   // (b) ERRO + "Tentar de novo"
   it('ao falhar: aviso com o texto do mock e "Tentar de novo" que repete a chamada com os mesmos dados', async () => {
     mocks.invoke.mockResolvedValue({ data: null, error: 'Falha na análise.' });
@@ -922,15 +932,16 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
-    await screen.findByTestId('analysis-failure');
+    const falha = await screen.findByTestId('save-error-line');
 
     expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/).value).toBe('com molho extra');
     expect(screen.getByText('Ovos')).toBeInTheDocument();
     expect(useAppStore.getState().meals).toEqual([]);
 
-    // A mensagem técnica fica — é ela que distingue um timeout de um 401
-    // num relatório de bug.
-    expect(screen.getByTestId('analysis-failure-detail')).toHaveTextContent('Timeout na análise.');
+    // Uma só mensagem (12.ª crítica): dizia «O que escreveste ficou guardado» por cima de «Não consegui guardar».
+    expect(falha).toHaveTextContent(/^Timeout na análise\.$/);
+    expect(screen.queryByText(/ficou guardado/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
 
     // E o rascunho persistido cobre o erro: fechar e reabrir não perde nada.
     await waitFor(() => {

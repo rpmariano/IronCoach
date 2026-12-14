@@ -152,7 +152,10 @@ export function parseDurationToSeconds(durStr) {
   return null;
 }
 
-export function formatDuration(totalSeconds) {
+/** Os segundos em h:mm:ss. Arredonda: a leitura dos prints pode trazer décimos, e «4:58.3» não é um tempo
+ *  que os campos leiam (revisão da 12.ª crítica: uma parcial de 298,3 s travava a edição da corrida). */
+export function formatDuration(seconds) {
+  const totalSeconds = Math.round(seconds);
   if (!totalSeconds) return '';
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);

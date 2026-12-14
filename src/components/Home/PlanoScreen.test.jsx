@@ -165,7 +165,7 @@ describe('PlanoScreen', () => {
     abrirSemanaDe(ontem);
     const dia = screen.getByTestId(`plano-dia-${ontem}`);
     expect(dia).toHaveTextContent('1 de 2 feitos');
-    expect(screen.getByTestId(`plano-semana-${weekStartOf(ontem)}`)).toHaveTextContent('1/2 feitos');
+    expect(screen.getByTestId(`plano-semana-${weekStartOf(ontem)}`)).toHaveTextContent('1/2 do plano');
     expect(screen.queryByTestId('plano-registar-i1')).toBeNull();
     fireEvent.click(screen.getByTestId('plano-registar-g1'));
     expect(useAppStore.getState()).toMatchObject({ openCreationMode: 'workout', planItemPrefill: { id: 'g1' } });
@@ -206,7 +206,7 @@ describe('PlanoScreen', () => {
     expect(cabecalho).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByTestId(`plano-dia-${proximaSegunda}`)).not.toBeInTheDocument();
     // E o resumo diz o que lá está sem ser preciso abrir.
-    expect(cabecalho).toHaveTextContent('0/1 feitos');
+    expect(cabecalho).toHaveTextContent('0/1 do plano');
 
     fireEvent.click(cabecalho);
     expect(cabecalho).toHaveAttribute('aria-expanded', 'true');
@@ -312,7 +312,7 @@ describe('PlanoScreen', () => {
     expect(dia).not.toHaveTextContent('Intervalos');
     expect(dia).not.toHaveTextContent('Séries do bloco antigo.');
     expect(dia).not.toHaveTextContent('Cancelado');
-    expect(screen.getByTestId(`plano-semana-${weekStartOf(today)}`)).not.toHaveTextContent('/2 feitos');
+    expect(screen.getByTestId(`plano-semana-${weekStartOf(today)}`)).not.toHaveTextContent('/2 do plano');
     expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/1');
   });
 
@@ -335,7 +335,7 @@ describe('PlanoScreen', () => {
     const feitoHoje = { ...hoje, status: 'concluido' };
     setup({ coachPlanItems: [cancelado, feitoHoje] });
     expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/1');
-    expect(screen.getByTestId(`plano-semana-${weekStartOf(today)}`)).toHaveTextContent('1/1 feitos');
+    expect(screen.getByTestId(`plano-semana-${weekStartOf(today)}`)).toHaveTextContent('1/1 do plano');
     expect(screen.getByTestId(`plano-dia-${outroDia}`)).toHaveTextContent('Cancelado');
   });
 

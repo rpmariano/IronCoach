@@ -407,6 +407,13 @@ function WeekStrip({ weeks, today, selected, onSelect, statusOf, title, onPrev, 
           <WeekDays days={weeks[2]} {...shared} live={false} />
         </div>
       </div>
+      {/* O tipo está escrito por baixo de cada dia; a legenda diz só o estado (12.ª crítica, P3). O leitor
+          de ecrã já o ouve em cada dia. */}
+      <p className="v2-week-legend" aria-hidden="true" data-testid="home-v2-week-legend">
+        <span><i className="is-done"><Check size={8} strokeWidth={4} /></i>feito</span>
+        <span><i className="is-open" />por registar</span>
+        <span><i className="is-plan" />no plano</span>
+      </p>
     </div>
   );
 }
@@ -610,6 +617,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     if (guardado && guardado.items === items) return guardado.estado;
     return dayStatus(iso, { today, items, raceEvents, runs, gym: gymSessions, agora: new Date(agoraMin * 60000) });
   };
+  // O detalhe acompanha a faixa: o mesmo dia da semana que passa a ver-se (12.ª crítica, P2).
+  const mudarSemana = (dir) => { setSemanaOffset((o) => o + dir); setDiaEscolhido((d) => addDaysISO(d, dir * 7)); };
   const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
   const foraDeHoje = diaEscolhido !== today;
   const itensEscolhido = useMemo(() => {
@@ -911,13 +920,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         onSelect={(iso) => setDiaEscolhido(iso)}
         statusOf={statusOf}
         title={weekTitle(semanaOffset, segundaVista)}
-        onPrev={() => setSemanaOffset((o) => o - 1)}
-        onNext={() => setSemanaOffset((o) => o + 1)}
+        onPrev={() => mudarSemana(-1)}
+        onNext={() => mudarSemana(1)}
       />
 
-      <div className="v2-label-row" data-dock-clear={foraDeHoje || semanaOffset !== 0 ? '' : undefined}>
+      <div className="v2-label-row">
         <h2 className="v2-label" data-testid="home-v2-day-title">{dayTitle(diaEscolhido, today)}</h2>
-        {(foraDeHoje || semanaOffset !== 0) && (
+        {foraDeHoje && (
           <button type="button" className="v2-act" data-testid="home-v2-back-today" onClick={voltarHoje}>Voltar a hoje</button>
         )}
       </div>
@@ -961,6 +970,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       </>
       )}
 
+      {/* Só com o «Hoje» à vista (12.ª crítica, P2): por baixo de outro dia lia-se como a nutrição dele.
+          As refeições desse dia estão nos registos do detalhe. */}
+      {!foraDeHoje && (
+      <>
       <h2 className="v2-label">Nutrição de hoje</h2>
       {kcal && prot && !(kcal.value > 0) && !(prot.value > 0) ? (
         <div className="v2-panel v2-empty" data-testid="home-v2-nutrition-empty">
@@ -991,6 +1004,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         )}
         <span className="v2-meals-go">Ver as refeições de hoje</span>
       </button>
+      </>
+      )}
       </>
       )}
 

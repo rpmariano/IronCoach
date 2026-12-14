@@ -258,6 +258,8 @@ export default function ChartFrame({
   axis,
   height = 176,
   footer,
+  // Como se conta: fechado atrás do título, como no resumo do período (12.ª crítica, P3).
+  method,
   explain,
   reveal,
   ready = true,
@@ -575,6 +577,12 @@ export default function ChartFrame({
 
       {footer && (
         <div className="v2-sh-frame-foot">{footer}</div>
+      )}
+      {method && (
+        <details className="v2-metodo" data-testid="chart-frame-method">
+          <summary>Como se conta</summary>
+          <div className="v2-sh-frame-foot" style={{ marginTop: 0 }}>{method}</div>
+        </details>
       )}
       {/* «Pedir à Carol que explique» (2026-11-01): com `explain`, o botão no fundo do cartão. */}
       {explain && <ExplainChartButton explain={explain} />}

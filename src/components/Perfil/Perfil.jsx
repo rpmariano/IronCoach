@@ -463,6 +463,8 @@ export default function Perfil() {
     try {
       const updates = {};
       for (const key of dirtyKeys.current) updates[key] = draft[key];
+      // «2.400» passa por 2,4 enquanto se escreve, por isso só aqui é que se arredonda ao inteiro da coluna.
+      for (const key of ['calorie_goal', 'water_goal_ml']) if (typeof updates[key] === 'number') updates[key] = Math.round(updates[key]);
       if (typeof updates.display_name === 'string') updates.display_name = updates.display_name.trim();
 
       /* Ativar agora começa a contagem a partir deste momento, não do último
@@ -723,7 +725,8 @@ export default function Perfil() {
         className="tab-swipe-carousel"
       >
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
-          <h2 className="sr-only">Pessoal</h2>
+          {/* A pessoa e a conta separadas por título, na mesma página (12.ª crítica, P3). */}
+          <h2 className={v2 ? 'v2-sec-h is-big' : 'sr-only'}>{v2 ? 'Sobre ti' : 'Pessoal'}</h2>
           <div className={CARD}>
             {/* No v2 o separador já diz «Pessoal» e o h2 sr-only nomeia a página: um h3 à vista
                 repetia-o (5.ª crítica). */}
@@ -780,11 +783,11 @@ export default function Perfil() {
               <div className="grid grid-cols-2 gap-3 items-start">
                 <div className={FIELD}>
                   <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
-                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
+                  <FieldInput id="perfil-altura" number="decimal" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
                 </div>
                 <div className={FIELD}>
                   <label htmlFor="perfil-peso" className={LBL}>Peso atual (kg)</label>
-                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg ?? ''} onChange={e => updateDraft('weight_kg', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.weight_kg || null} />
+                  <FieldInput id="perfil-peso" number="decimal" value={draft.weight_kg ?? ''} onChange={e => updateDraft('weight_kg', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.weight_kg || null} />
                 </div>
               </div>
               <p className="text-[11px] text-[var(--text-3)] -mt-1">
@@ -959,6 +962,7 @@ export default function Perfil() {
             </div>
           </div>
 
+          {v2 && <h2 className="v2-sec-h is-big mt-2">Aspeto e conta</h2>}
           {/* Aspeto: os três temas da v2 (2026-12-06). Grava ao tocar, fora do rascunho. */}
           {v2 && <AspetoSection className={CARD} />}
           
@@ -1023,7 +1027,7 @@ export default function Perfil() {
                       {m.label}{m.unit ? ` (${m.unit})` : ''}
                       {isCoach && <CoachBadge v2={v2} />}
                     </label>
-                    <FieldInput id={`perfil-goal-${m.key}`} type="number" step="0.1" value={draft['goal_' + m.key] ?? ''}
+                    <FieldInput id={`perfil-goal-${m.key}`} number="decimal" value={draft['goal_' + m.key] ?? ''}
                       problem={goalProblem('goal_' + m.key)}
                       onChange={e => {
                         const v = e.target.value === '' ? null : parseFloat(e.target.value);
@@ -1076,9 +1080,9 @@ export default function Perfil() {
                   Calorias (kcal/dia)
                   {draft.calorie_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-calorias" type="number" value={draft.calorie_goal ?? ''}
+                <FieldInput id="perfil-calorias" number="metros" value={draft.calorie_goal ?? ''}
                   problem={goalProblem('calorie_goal')}
-                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
                   style={draft.calorie_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               <div className={FIELD}>
@@ -1117,9 +1121,9 @@ export default function Perfil() {
                   Meta água (ml/dia)
                   {draft.water_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-agua" type="number" step="50" value={draft.water_goal_ml ?? ''}
+                <FieldInput id="perfil-agua" number="metros" value={draft.water_goal_ml ?? ''}
                   problem={goalProblem('water_goal_ml')}
-                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
                   style={draft.water_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               )}

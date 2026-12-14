@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => act(() => setDesignV2(false)));
 
 const abrirNovaCorrida = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
   const folha = screen.queryByTestId('fab-sheet-v2');
   fireEvent.click(folha ? within(folha).getByText('Registar corrida') : screen.getByText('Registar corrida'));
 };
@@ -246,7 +246,7 @@ describe('Revisão · o regresso velho limpa-se', () => {
    Os modos de criação passam a ser exclusivos; o hub fica como regresso e fechar volta a ele. */
 describe('O + dentro do hub da prova · exclusivo', () => {
   const abrir = (texto) => {
-    fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
     const folha = screen.queryByTestId('fab-sheet-v2');
     fireEvent.click(folha ? within(folha).getByText(texto) : screen.getByText(texto));
   };

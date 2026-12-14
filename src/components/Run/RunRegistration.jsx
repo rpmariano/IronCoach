@@ -37,7 +37,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem } from '../../utils/plausibleValues';
+import { clockProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -261,6 +261,32 @@ function planRunPrefill(item) {
   };
 }
 
+/** Os campos que o formulário grava em inteiros (parseInt, em buildDetailsFromForm). */
+const INTEGER_DETAIL_KEYS = new Set([
+  'elevation_gain_m', 'elevation_loss_m', 'cadence_spm', 'max_cadence_spm', 'calories_kcal', 'avg_heart_rate_bpm', 'max_heart_rate_bpm',
+  'sweat_loss_ml', 'total_steps', 'aerobic_threshold_bpm', 'anaerobic_threshold_bpm', 'hr_recovery_bpm', 'ground_contact_time_ms',
+  'flight_time_ms', 'warmup_minutes', 'recovery_seconds',
+]);
+
+/* As parciais no formulário e de volta. O desnível de cada uma só vem dos prints e não tem campo: segue com
+   ela (`climb`, com os km a que se refere) e grava-se enquanto a distância for a mesma. Sem isto, editar uma
+   corrida lida dos prints apagava-o, e só abri-la já pedia reanálise (revisão da 12.ª crítica). */
+const splitToForm = (s) => ({
+  distance_km: s.distance_km || '',
+  minutes: s.time_seconds ? formatDuration(s.time_seconds) : '',
+  ...(s.elevation_gain_m != null ? { climb: { m: s.elevation_gain_m, km: s.distance_km || null } } : {}),
+});
+const splitsFromForm = (list) => list
+  .map((s) => {
+    const km = parseFloat(s.distance_km) || null;
+    return {
+      distance_km: km,
+      time_seconds: splitSeconds(s.minutes),
+      ...(s.climb && s.climb.km === km ? { elevation_gain_m: s.climb.m } : {}),
+    };
+  })
+  .filter((s) => s.distance_km || s.time_seconds);
+
 /* As métricas de uma corrida gravada, como os campos do formulário as mostram. A edição abre com elas,
    e é com elas que se vê o que o atleta mudou (editedTypedFields). */
 const runFormValues = (r) => {
@@ -291,7 +317,10 @@ const runFormValues = (r) => {
     recoverySeconds: d.recovery_seconds || '',
     officialTime: d.official_time_seconds ? formatDuration(d.official_time_seconds) : '',
     position: d.position || '',
-    splits: d.splits ? d.splits.map(s => ({ distance_km: s.distance_km || '', minutes: s.time_seconds ? formatDuration(s.time_seconds) : '' })) : [],
+    ageGroupPosition: d.age_group_position || '',
+    genderPosition: d.gender_position || '',
+    participants: d.participants || '',
+    splits: d.splits ? d.splits.map(splitToForm) : [],
     hrZones: d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [],
   };
 };
@@ -365,7 +394,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
       const secs = parseDurationToSeconds(text);
       if (saved && Number(saved.distance_km) === Number(distanceKm)
-        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Number(t) === secs)) return null;
+        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
       return runTimeProblem({ text, distanceKm });
     }
     const clock = clockProblem(text);
@@ -470,7 +499,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // Training structure
   const [warmupMinutes, setWarmupMinutes] = useState('');
   const [recoverySeconds, setRecoverySeconds] = useState('');
-  const [splits, setSplits] = useState([]); // { distance_km, minutes }
+  const [splits, setSplits] = useState([]); // { distance_km, minutes, climb? }: splitToForm
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
   
   // Competition specifics (when runKind === 'competicao')
@@ -909,12 +938,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
   // chaves) para que o objeto vindo da BD e o construído a partir do
   // formulário sejam comparáveis campo a campo.
+  // Os tempos ao segundo, como os campos os mostram: com décimos gravados, a edição abria já a pedir reanálise.
+  const roundTime = (s) => (s == null || s === '' ? null : Math.round(Number(s)));
   const analyticalSignature = (v) => JSON.stringify({
     date: v.date,
     kind: v.kind,
     trainingType: v.trainingType || null,
     distance: v.distance === '' || v.distance == null ? null : Number(v.distance),
-    duration: v.duration ?? null,
+    duration: roundTime(v.duration),
     rpe: v.rpe || 0,
     notes: v.notes?.trim() || null,
     details: Object.fromEntries(
@@ -924,16 +955,21 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         // reanalisa o que ela lê) — mudar o valor grava-se por
         // persistRaceResultDetails, sem Gemini. Conta só se EXISTEM: apagá-los
         // tem de continuar a ir pelo caminho manual, o único que grava o null.
-        .map(([key, val]) => (RESULT_ONLY_DETAIL_KEYS.has(key) ? [key, true] : [key, val]))
+        .map(([key, val]) => {
+          if (RESULT_ONLY_DETAIL_KEYS.has(key)) return [key, true];
+          if (key === 'max_pace_seconds_per_km') return [key, roundTime(val)];
+          // Como o formulário os grava: um 450.4 vindo dos prints não é uma mudança do atleta.
+          if (INTEGER_DETAIL_KEYS.has(key)) return [key, parseInt(val) || undefined];
+          if (key === 'splits' && Array.isArray(val)) return [key, splitsFromForm(val.map(splitToForm))];
+          return [key, val];
+        })
         .sort(([a], [b]) => a.localeCompare(b)),
     ),
   });
 
   // Métricas do formulário na mesma forma com que são gravadas em runs.details.
   const buildDetailsFromForm = () => {
-    const parsedSplits = splits
-      .map(s => ({ distance_km: parseFloat(s.distance_km) || null, time_seconds: parseDurationToSeconds(s.minutes) }))
-      .filter(s => s.distance_km || s.time_seconds);
+    const parsedSplits = splitsFromForm(splits);
     const parsedHrZones = hrZones
       .map(z => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
       .filter(z => z.zone && z.minutes);
@@ -1040,9 +1076,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         setPosition(persisted?.position ?? saved.position);
         setBibNumber(persisted?.bibNumber ?? (d.bib_number != null ? String(d.bib_number) : ''));
         setAgeGroup(persisted?.ageGroup ?? (d.age_group || ''));
-        setAgeGroupPosition(persisted?.ageGroupPosition ?? (d.age_group_position || ''));
-        setGenderPosition(persisted?.genderPosition ?? (d.gender_position || ''));
-        setParticipants(persisted?.participants ?? (d.participants || ''));
+        setAgeGroupPosition(persisted?.ageGroupPosition ?? saved.ageGroupPosition);
+        setGenderPosition(persisted?.genderPosition ?? saved.genderPosition);
+        setParticipants(persisted?.participants ?? saved.participants);
         setGunTimeSeconds(persisted?.gunTimeSeconds ?? (d.gun_time_seconds || null));
         setOfficialSplits(persisted?.officialSplits ?? (Array.isArray(d.official_splits) ? d.official_splits : []));
         setCompletedRaceType(persisted?.completedRaceType ?? (d.race_type || '10k'));
@@ -2206,10 +2242,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       if (extractedDetails.recovery_seconds) setRecoverySeconds(extractedDetails.recovery_seconds);
 
       if (extractedDetails.splits) {
-        setSplits(extractedDetails.splits.map(s => ({
-          distance_km: s.distance_km || '',
-          minutes: s.time_seconds ? formatDuration(s.time_seconds) : ''
-        })));
+        setSplits(extractedDetails.splits.map(splitToForm));
       }
       if (extractedDetails.hr_zones) {
         setHrZones(extractedDetails.hr_zones.map(z => ({
@@ -2336,10 +2369,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       const distVal = parseFloat(runDistance);
       const durSecs = parseDurationToSeconds(runDuration);
 
-      const parsedSplits = splits.map(s => ({
-        distance_km: parseFloat(s.distance_km) || null,
-        time_seconds: parseDurationToSeconds(s.minutes)
-      })).filter(s => s.distance_km || s.time_seconds);
+      const parsedSplits = splitsFromForm(splits);
 
       const parsedHrZones = hrZones
         .map(z => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
@@ -2604,7 +2634,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         else kept += 1;
       }
       if (Array.isArray(read.splits) && read.splits.length && !(now.splits || []).length) {
-        setSplits(read.splits.map((x) => ({ distance_km: x.distance_km || '', minutes: x.time_seconds ? formatDuration(x.time_seconds) : '' })));
+        setSplits(read.splits.map(splitToForm));
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
@@ -2667,9 +2697,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /** Os campos do formulário (os de runFormValues) na forma do modo manual e do `typed`. */
   const typedFrom = (v) => {
     const distVal = parseFloat(v.runDistance);
-    const parsedSplits = v.splits
-      .map((x) => ({ distance_km: parseFloat(x.distance_km) || null, time_seconds: parseDurationToSeconds(x.minutes) }))
-      .filter((x) => x.distance_km || x.time_seconds);
+    const parsedSplits = splitsFromForm(v.splits);
     const parsedHrZones = v.hrZones
       .map((z) => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
       .filter((z) => z.zone && z.minutes);
@@ -3067,7 +3095,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <WithFieldError id="rr-distancia">{(onProblem) => (
         <div className="relative">
           <FieldInput
-            type="number" min="0" step="0.01" inputMode="decimal"
+            number="decimal"
             id="rr-distancia"
             problem={distanceProblemV2}
             onProblem={onProblem}
@@ -3168,7 +3196,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             <span className="v2-runreg-bigin">
               <FieldInput
                 problem={distanceProblemV2} onProblem={onProblem}
-                id="rr-distancia" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00"
+                id="rr-distancia" number="decimal" placeholder="0,00"
                 className="v2-num" value={runDistance}
                 onChange={e => { setRunDistance(e.target.value); setIsFormDirty(true); }}
               />
@@ -3213,7 +3241,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             <div className="v2-runreg-bigf">
               <label htmlFor="rr-posicao">Posição (opcional)</label>
               <FieldInput
-                id="rr-posicao" problem={valueProblem('position', position, savedForm?.position)} type="number" min="1" placeholder="ex.: 12" className="v2-num"
+                id="rr-posicao" problem={positionProblem(position, isRaceMode ? participants : null, savedForm)} type="number" min="1" placeholder="ex.: 12" className="v2-num"
                 value={position} onChange={e => { setPosition(e.target.value); setIsFormDirty(true); }}
               />
             </div>
@@ -3320,7 +3348,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           «Diploma». */}
       <div data-testid="race-result-fields" className="mb-4">
         {v2
-          ? <h4 className="v2-runreg-sub">Do diploma (opcional)</h4>
+          ? <h3 className="v2-runreg-sub">Do diploma (opcional)</h3>
           : <p className="text-[11px] font-extrabold uppercase mb-2" style={{ letterSpacing: 'var(--tracking-label)', color: 'var(--text-3)' }}>Do diploma (opcional)</p>}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
@@ -3335,15 +3363,15 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="grid grid-cols-3 gap-2.5 mt-2.5">
           <div>
             <label htmlFor="rr-pos-escalao" className="text-[11px] text-[var(--text-3)] block mb-1.5">Pos. escalão</label>
-            <FieldInput className="px-2!" id="rr-pos-escalao" problem={valueProblem('position', ageGroupPosition)} type="number" min="1" placeholder="ex.: 41" value={ageGroupPosition} onChange={e => { setAgeGroupPosition(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-pos-escalao" problem={positionProblem(ageGroupPosition, participants, { position: savedForm?.ageGroupPosition, participants: savedForm?.participants })} type="number" min="1" placeholder="ex.: 41" value={ageGroupPosition} onChange={e => { setAgeGroupPosition(e.target.value); setIsFormDirty(true); }}  />
           </div>
           <div>
             <label htmlFor="rr-pos-genero" className="text-[11px] text-[var(--text-3)] block mb-1.5">Pos. género</label>
-            <FieldInput className="px-2!" id="rr-pos-genero" problem={valueProblem('position', genderPosition)} type="number" min="1" placeholder="ex.: 280" value={genderPosition} onChange={e => { setGenderPosition(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-pos-genero" problem={positionProblem(genderPosition, participants, { position: savedForm?.genderPosition, participants: savedForm?.participants })} type="number" min="1" placeholder="ex.: 280" value={genderPosition} onChange={e => { setGenderPosition(e.target.value); setIsFormDirty(true); }}  />
           </div>
           <div>
             <label htmlFor="rr-participantes" className="text-[11px] text-[var(--text-3)] block mb-1.5">Participantes</label>
-            <FieldInput className="px-2!" id="rr-participantes" problem={valueProblem('position', participants)} type="number" min="1" placeholder="ex.: 1850" value={participants} onChange={e => { setParticipants(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-participantes" problem={valueProblem('position', participants, savedForm?.participants)} type="number" min="1" placeholder="ex.: 1850" value={participants} onChange={e => { setParticipants(e.target.value); setIsFormDirty(true); }}  />
           </div>
         </div>
       </div>
@@ -3355,7 +3383,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Trophy size={16} style={{ color: 'var(--race)' }} className="shrink-0" />
-            <h1 className="m-0 text-[14px] font-extrabold truncate" style={{ color: 'var(--text-1)' }}>
+            <h1 className={v2 ? 'v2-regsh-title min-w-0' : 'm-0 text-[14px] font-extrabold truncate'} style={v2 ? undefined : { color: 'var(--text-1)' }}>
               {runIdToEdit ? 'Editar o registo da prova' : 'Registar a prova'}
             </h1>
           </div>
@@ -3451,7 +3479,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               <div>
                 <label htmlFor="rr-posicao" className="text-[11px] text-[var(--text-3)] block mb-1.5">Posição geral (opcional)</label>
                 <FieldInput
-                  id="rr-posicao" problem={valueProblem('position', position, savedForm?.position)}
+                  id="rr-posicao" problem={positionProblem(position, isRaceMode ? participants : null, savedForm)}
                   type="number"
                   placeholder="ex.: 12"
                   value={position}
@@ -3590,8 +3618,10 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             />
     );
 
+    // Os prints são o passo 1, como no ginásio (12.ª crítica, P2); a editar não os há, e conta-se daqui.
+    const stepOf = (n) => (v2 && showToggle ? n + 1 : n);
     const kindSection = (
-          <RegistrationSection step={1} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
+          <RegistrationSection step={stepOf(1)} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de registo">
               {/* Cor via style, não pela classe: nestes botões o fundo é escuro ou
                   colorido e o texto tem de ficar branco a valer, não o --text-1
@@ -3744,7 +3774,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           /* Os números: os prints (opcionais) e logo a seguir os campos,
               sempre à vista — "Ler os prints" enche os que estiverem vazios.
               No v2 os prints saem daqui: vão para o topo do ecrã. */
-          <RegistrationSection step={2} title="Os números" done={Number(runDistance) > 0 && !distanceProblemV2 && parseDurationToSeconds(runDuration) > 0 && !raceTimeBlock()}>
+          <RegistrationSection step={stepOf(2)} title="Os números" done={Number(runDistance) > 0 && !distanceProblemV2 && parseDurationToSeconds(runDuration) > 0 && !raceTimeBlock()}>
             {showToggle && !v2 && renderPhotoBlock()}
             {renderEditPhotos(false)}
             {renderCoreMetrics(false)}
@@ -3762,7 +3792,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 </div>
                 <div>
                   <label htmlFor="rr-posicao" className="text-[11px] text-[var(--text-3)] block mb-1">Posição</label>
-                  <FieldInput id="rr-posicao" problem={valueProblem('position', position, savedForm?.position)} type="number" placeholder="ex: 12" value={position} onChange={e => { setPosition(e.target.value); setIsFormDirty(true); }}  />
+                  <FieldInput id="rr-posicao" problem={positionProblem(position, isRaceMode ? participants : null, savedForm)} type="number" placeholder="ex: 12" value={position} onChange={e => { setPosition(e.target.value); setIsFormDirty(true); }}  />
                 </div>
               </div>
             )}
@@ -3773,7 +3803,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
     const restSections = (
       <>
-          <RegistrationSection step={3} title="Como te sentiste" optional>
+          <RegistrationSection step={stepOf(3)} title="Como te sentiste" optional>
             {renderEffortField(false)}
             {renderShoesField(false)}
             {renderNotesField(false)}
@@ -3781,12 +3811,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
           {/* Voltas e estrutura: os parciais em qualquer corrida; a estrutura
               da sessão só nos treinos de repetições. */}
-          <RegistrationSection step={4} title="Parciais e estrutura" optional>
+          <RegistrationSection step={stepOf(4)} title="Parciais e estrutura" optional>
             {renderRepeatStructure(false)}
             {renderSplits(false)}
           </RegistrationSection>
 
-          <RegistrationSection step={5} title="Fisiologia e relógio" optional>
+          <RegistrationSection step={stepOf(5)} title="Fisiologia e relógio" optional>
             {v2 ? renderStep5MoreV2(
               <>
                 {renderWatchMetrics(false)}
@@ -3827,18 +3857,18 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
           <div className="v2-runreg-name" data-testid="v2-reg-name">{nameField}</div>
           {kindSection}
           {planBanner}
-          <RegistrationSection title="Como te sentiste" optional>
+          <RegistrationSection step={3} title="Como te sentiste" optional>
             {renderEffortField(false)}
             {renderShoesField(false)}
             {renderNotesField(false)}
           </RegistrationSection>
           {renderMoreV2(
             <>
-              <RegistrationSection title="Parciais e estrutura" optional>
+              <RegistrationSection step={4} title="Parciais e estrutura" optional>
                 {renderRepeatStructure(false)}
                 {renderSplits(false)}
               </RegistrationSection>
-              <RegistrationSection title="Fisiologia e relógio" optional>
+              <RegistrationSection step={5} title="Fisiologia e relógio" optional>
                 {renderWatchMetrics(false)}
                 {renderHrZones(false)}
               </RegistrationSection>
@@ -3876,7 +3906,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
     const typeLabel = readOut?.training_type
       ? RUN_TRAINING_TYPES.find((t) => t.key === readOut.training_type)?.label || null
       : null;
-    return (
+    const block = (
       <div className="v2-reg-lead" data-testid="v2-reg-lead">
         <RunShotV2
           photos={runPhotos}
@@ -3894,6 +3924,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         {showReadOut && v2Stage !== 'confirm' && <RunReadOutV2 rows={readOutRows(readOut, { trainingTypeLabel: typeLabel })} />}
       </div>
     );
+    if (isRaceMode || v2Stage === 'shot') return block;
+    return <RegistrationSection step={1} title="Prints da corrida" optional done={runPhotos.length > 0}>{block}</RegistrationSection>;
   }
 
   /* Os prints do relógio (foto/IA) — a matéria-prima da análise da Carol.
@@ -4044,14 +4076,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível subida (m)', 'Desnível positivo (metros)')}</label>
                   <FieldInput id="rr-desnivel-subida-m" problem={valueProblem('elevation_m', elevationGain, savedForm?.elevationGain)} 
-                    type="number" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
+                    number="metros" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
                     value={elevationGain} onChange={e=>{setElevationGain(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível descida (m)', 'Desnível negativo (metros)')}</label>
                   <FieldInput id="rr-desnivel-descida-m" problem={valueProblem('elevation_m', elevationLoss, savedForm?.elevationLoss)} 
-                    type="number" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
+                    number="metros" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
                     value={elevationLoss} onChange={e=>{setElevationLoss(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4072,14 +4104,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-calorias-kcal" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Calorias (kcal)', 'Calorias (quilocalorias)')}</label>
                   <FieldInput id="rr-calorias-kcal" problem={valueProblem('calories_kcal', calories, savedForm?.calories)}
-                    type="number" placeholder={lbl('Ex: 450', 'Ex.: 450')}
+                    number="metros" placeholder={lbl('Ex: 450', 'Ex.: 450')}
                     value={calories} onChange={e=>{setCalories(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-vo2-max" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('VO2 máx', 'VO2 máximo')}</label>
                   <FieldInput id="rr-vo2-max" problem={valueProblem('vo2_max', vo2Max, savedForm?.vo2Max)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
+                    number="decimal" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
                     value={vo2Max} onChange={e=>{setVo2Max(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4132,21 +4164,21 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-oscilacao-vertical-cm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Oscilação Vertical (cm)', 'Oscilação vertical (centímetros)')}</label>
                   <FieldInput id="rr-oscilacao-vertical-cm" problem={valueProblem('vertical_oscillation_cm', verticalOscillation, savedForm?.verticalOscillation)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
+                    number="decimal" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
                     value={verticalOscillation} onChange={e=>{setVerticalOscillation(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-assimetria" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Assimetria (%)', 'Assimetria (percentagem)')}</label>
                   <FieldInput id="rr-assimetria" problem={valueProblem('asymmetry_pct', asymmetryPct, savedForm?.asymmetryPct)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
+                    number="decimal" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
                     value={asymmetryPct} onChange={e=>{setAsymmetryPct(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-rigidez-perna-kn-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Rigidez Perna (kN/m)', 'Rigidez da perna (quilonewtons por metro)')}</label>
                   <FieldInput id="rr-rigidez-perna-kn-m" problem={valueProblem('leg_stiffness', legStiffness, savedForm?.legStiffness)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
+                    number="decimal" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
                     value={legStiffness} onChange={e=>{setLegStiffness(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4164,14 +4196,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-perda-transpiracao-ml" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Perda transpiração (ml)', 'Perda por transpiração (mililitros)')}</label>
                   <FieldInput id="rr-perda-transpiracao-ml" problem={valueProblem('sweat_loss_ml', sweatLossMl, savedForm?.sweatLossMl)} 
-                    type="number" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
+                    number="metros" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
                     value={sweatLossMl} onChange={e=>{setSweatLossMl(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-passos-totais" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Passos totais</label>
                   <FieldInput id="rr-passos-totais" problem={valueProblem('total_steps', totalSteps, savedForm?.totalSteps)} 
-                    type="number" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
+                    number="metros" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
                     value={totalSteps} onChange={e=>{setTotalSteps(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4275,8 +4307,8 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             ) : splits.map((s, i) => (
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput type="number" step="0.01" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
-                <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={String(s.minutes ?? '').trim() && !parseDurationToSeconds(s.minutes) ? 'Escreve o tempo em mm:ss, por exemplo 5:10.' : null} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
+                <FieldInput number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
+                <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>

@@ -346,7 +346,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
           >
             <FieldInput
               id="shoe-km-iniciais"
-              type="number" min="0" step="1" inputMode="decimal"
+              number="decimal"
               value={form.initial_km}
               onChange={e => setField('initial_km', e.target.value)}
               placeholder="0"

@@ -244,6 +244,16 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
   useEffect(() => {
     if (!document.activeElement || document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
   }, []);
+  /* Foi a gravação que falhou, não a leitura: só essa frase (12.ª crítica, P2). Com o que quem monta diz
+     («As fotos ficaram guardadas.») ficava a dizer que guardou e que não guardou. */
+  if (!quota && /^Não consegui guardar/.test(String(detail || ''))) {
+    return (
+      <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause="save" className="v2-fail">
+        <p>{detail}</p>
+        {onManual && <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0" onClick={onManual}>{manualLabel}</button>}
+      </div>
+    );
+  }
   return (
     <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause={cause} className="v2-fail">
       <p>

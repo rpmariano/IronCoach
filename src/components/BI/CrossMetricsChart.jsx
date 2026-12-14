@@ -161,12 +161,8 @@ export default function CrossMetricsChart({ title, helpText, leftData, rightData
         ],
         note: 'As duas curvas têm escalas independentes.',
       }}
-      footer={(
-        <>
-          {period && <span className="block" data-testid="cross-chart-period" style={{ color: 'var(--text-3)' }}>{period}</span>}
-          <span className="block">{scalesNote}</span>
-        </>
-      )}
+      footer={period ? <span className="block" data-testid="cross-chart-period" style={{ color: 'var(--text-3)' }}>{period}</span> : undefined}
+      method={scalesNote}
     >
       <Line data={data} options={options} updateMode="period" />
     </ChartFrame>

@@ -12,7 +12,7 @@ import { FieldInput } from './registration/Field';
    O `onChange` recebe SEMPRE a string já formatada (m:ss ou h:mm:ss), que é
    o que `parseDurationToSeconds` já sabia ler — nada muda a jusante. */
 
-const MAX_DIGITS = 6; // hh:mm:ss
+const MAX_DIGITS = 7; // hhh:mm:ss: uma ultra de vários dias passa das 99 horas
 
 export function formatDurationDigits(raw) {
   const digits = String(raw ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(-MAX_DIGITS);

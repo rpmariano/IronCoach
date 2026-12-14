@@ -137,9 +137,12 @@ export default function RaceAgendaCardV2({
         {raceRun && onViewRun ? (
           <button type="button" className="v2-btn is-quiet" onClick={() => onViewRun(raceRun.id)}>Ver registo</button>
         ) : (
-          <button type="button" className="v2-btn is-quiet" disabled={!done && !raceDayReached} onClick={() => { onToggleStatus && onToggleStatus(ev); setTudo(false); }}>
+          <>
+          <button type="button" className="v2-btn is-quiet" disabled={!done && !raceDayReached} aria-describedby={!done && !raceDayReached ? `marcar-porque-${ev.id}` : undefined} onClick={() => { onToggleStatus && onToggleStatus(ev); setTudo(false); }}>
             {done ? 'Repor' : 'Marcar como concluída'}
           </button>
+          {!done && !raceDayReached && <p id={`marcar-porque-${ev.id}`} className="v2-sub text-center">Disponível a partir do dia da prova.</p>}
+          </>
         )}
       </div>
 

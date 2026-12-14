@@ -84,8 +84,15 @@ describe('v2.css — nada abaixo de 12 px e a bolha que não tapa texto', () => 
     expect(css).toMatch(/html\.design-v2 \{ --text-xs: 12px; \}/);
     expect(css).toMatch(/\.text-\\\[11px\\\][\s\S]*?:not\(\.v2-num\) \{ font-size: 12px !important; \}/);
   });
-  it('a bolha da Carol é uma aba encostada à margem direita, com 32 px de largura', () => {
-    expect(css).toMatch(/\[data-testid="coach-insight-button"\] \{\s*right: 0 !important; width: 32px !important; height: 52px !important;/);
+  it('o botão da Carol vive numa faixa opaca por cima da navegação, com 44 px ou mais de toque (12.ª crítica)', () => {
+    const faixa = css.match(/html\.design-v2 \.v2-carol-dock \{[^}]*\}/)[0];
+    expect(faixa).toMatch(/bottom: calc\(var\(--nav-h\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    expect(faixa).toMatch(/background: var\(--v2-bg\)/);
+    const botao = css.match(/html\.design-v2 \[data-testid="coach-insight-button"\] \{[^}]*\}/)[0];
+    expect(Number(botao.match(/width: (\d+)px/)[1])).toBeGreaterThanOrEqual(44);
+    expect(Number(botao.match(/height: (\d+)px/)[1])).toBeGreaterThanOrEqual(44);
+    // Com uma barra de ações, assenta nela.
+    expect(css).toMatch(/body:has\(\[data-testid="action-bar"\]\) \.v2-carol-dock \{\s*bottom: calc\(var\(--actionbar-bottom\)/);
   });
 });
 
@@ -140,11 +147,6 @@ describe('PremiumModal — o Escape pela pilha partilhada (Sheet.jsx)', () => {
   it('o foco programático na caixa não leva o contorno global', () => {
     const css = readFileSync(resolve(__dirname, '../../styles/v2.css'), 'utf8');
     expect(css).toMatch(/html\.design-v2 \.v2-modal:focus, html\.design-v2 \.v2-modal:focus-visible \{ outline: none !important; \}/);
-  });
-
-  it('a aba da Carol tem 44 px de largura útil (32 à vista e 12 invisíveis)', () => {
-    const css = readFileSync(resolve(__dirname, '../../styles/v2.css'), 'utf8');
-    expect(css).toMatch(/\[data-testid="coach-insight-button"\]::before \{ content: ""; position: absolute; top: 0; bottom: 0; left: -12px; width: 12px; \}/);
   });
 });
 

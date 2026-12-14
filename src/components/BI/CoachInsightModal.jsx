@@ -1,3 +1,4 @@
+import { insightTerm, READING_TERM } from '../../utils/insightTerms';
 import React, { useId, useState } from 'react';
 import { isDesignV2 } from '../../utils/designV2';
 import { Lightbulb } from 'lucide-react';
@@ -128,6 +129,7 @@ export default function CoachInsightModal({ insights = [], alerts = [], onClose 
           } : null}
         />
       ))}
+      {isDesignV2() && visible.length > 0 && <p className="v2-sub" data-testid="reading-term">{READING_TERM}</p>}
       {visible.map((insight) => {
         const t = noticeTone(insight.severity);
         return (
@@ -141,6 +143,7 @@ export default function CoachInsightModal({ insights = [], alerts = [], onClose 
             understood={{ testId: `insight-understood-${insight.id}`, onClick: () => markUnderstood(insight) }}
             snooze={{ testId: `insight-snooze-${insight.id}`, onClick: () => notNow(insight) }}
           >
+            {insightTerm(insight.id) && <p className="text-[12px] mt-1.5 text-[var(--text-3)]" data-testid="insight-term">{insightTerm(insight.id)}</p>}
             <div className="mt-2.5 flex items-center gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded-[7px] text-[11px] font-extrabold uppercase" style={{ background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.14)', color: 'var(--text-3)', letterSpacing: '.06em' }}>{insight.module}</span>
               {/* A tinta a 18% por cima da tinta do cartão deixava a cor cheia

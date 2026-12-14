@@ -63,5 +63,7 @@ describe('11.ª crítica: os valores', () => {
 it('a falha de uma gravação direta diz a causa e o que não ficou guardado', () => {
   expect(tableSaveFailureText(new Error('Failed to fetch'), 'a prova não ficou guardada')).toBe('Estás sem rede: a prova não ficou guardada. Tenta de novo quando ela voltar.');
   expect(tableSaveFailureText({ message: 'JWT expired' }, 'a prova não ficou guardada')).toMatch(/^A tua sessão expirou/);
-  expect(tableSaveFailureText({ message: 'duplicate key' }, 'a prova não ficou guardada')).toMatch(/^O servidor não aceitou: a prova/);
+  expect(tableSaveFailureText({ code: '23514', message: 'violates check constraint' }, 'a prova não ficou guardada')).toMatch(/^O servidor não aceitou: a prova/);
+  // Sem código da base de dados não se sabe se foi o servidor.
+  expect(tableSaveFailureText(new Error('x is not iterable'), 'a prova não ficou guardada')).toBe('Não consegui guardar: a prova não ficou guardada. Tenta de novo daqui a pouco.');
 });

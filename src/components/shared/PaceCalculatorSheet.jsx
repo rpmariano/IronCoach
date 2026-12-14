@@ -7,6 +7,7 @@ import { parseDurationToSeconds, formatDuration, formatPaceKm } from '../../util
 import {
   paceFromTotal, totalFromPace, parseDistanceKm, formatDistanceKm, DISTANCIAS_RAPIDAS,
 } from '../../utils/paceMath';
+import { paceCalcProblem } from '../../utils/plausibleValues';
 import { FieldInput } from './registration/Field';
 import '../../styles/v2-folhas.css';
 
@@ -38,19 +39,30 @@ export default function PaceCalculatorSheet({ onClose }) {
   const ritmoSeg = parseDurationToSeconds(ritmo);
   const tempoSeg = parseDurationToSeconds(tempo);
 
+  // Fora dos limites não há conta: diz-se o que escrever, em vez de um número impossível ou cortado
+  // (12.ª crítica, P3).
+  const problema = paceCalcProblem({ distance: distancia, km, pace: ritmo, paceSecs: ritmoSeg, time: tempo, timeSecs: tempoSeg, typed: ultimo });
+  // A frase só aparece ao sair do campo, como nos registos: a escrever «21,1», o «2» é a meio. Mexer na
+  // distância muda a conta dos outros dois, por isso cala também os deles até se sair dela.
+  const [vistos, setVistos] = useState({});
+  const escreve = (campo) => setVistos((v) => (campo === 'distancia' ? {} : { distancia: v.distancia }));
+  const sai = (campo) => setVistos((v) => (campo === 'distancia' ? { distancia: true, ritmo: true, tempo: true } : { ...v, [campo]: true }));
+  const aVista = problema && vistos[problema.field] ? problema : null;
+  const erro = (campo) => (aVista?.field === campo ? { 'aria-invalid': true, 'aria-describedby': 'pace-calc-problema' } : { 'aria-invalid': undefined });
+
   // O derivado nunca vive em estado próprio: é sempre recalculado do que foi
   // escrito. Assim não há hipótese de ficar um valor velho no ecrã.
-  const ritmoDerivado = ultimo === 'tempo' ? paceFromTotal(km, tempoSeg) : null;
-  const tempoDerivado = ultimo === 'ritmo' ? totalFromPace(km, ritmoSeg) : null;
+  const ritmoDerivado = ultimo === 'tempo' && !problema ? paceFromTotal(km, tempoSeg) : null;
+  const tempoDerivado = ultimo === 'ritmo' && !problema ? totalFromPace(km, ritmoSeg) : null;
 
   const ritmoMostrado = ultimo === 'ritmo' ? ritmo : (ritmoDerivado ? formatDuration(ritmoDerivado) : '');
   const tempoMostrado = ultimo === 'tempo' ? tempo : (tempoDerivado ? formatDuration(tempoDerivado) : '');
 
   const ritmoFinal = ultimo === 'ritmo' ? ritmoSeg : ritmoDerivado;
   const tempoFinal = ultimo === 'tempo' ? tempoSeg : tempoDerivado;
-  const completo = km && ritmoFinal && tempoFinal;
+  const completo = !problema && km && ritmoFinal && tempoFinal;
 
-  const escolherDistancia = (valor) => setDistancia(String(valor).replace('.', ','));
+  const escolherDistancia = (valor) => { setDistancia(String(valor).replace('.', ',')); sai('distancia'); };
 
   return (
     <Sheet title={<span className="v2-fol-sec-t">Calculadora de ritmo</span>} onClose={onClose} maxHeight="70dvh" testId="pace-calculator">
@@ -66,7 +78,9 @@ export default function PaceCalculatorSheet({ onClose }) {
               aria-label="Distância em quilómetros"
               data-testid="pace-distancia"
               value={distancia}
-              onChange={(e) => setDistancia(e.target.value)}
+              {...erro('distancia')}
+              onChange={(e) => { setDistancia(e.target.value); escreve('distancia'); }}
+              onBlur={() => sai('distancia')}
               placeholder="Ex.: 21,1"
               className="v2-fol-input bg-transparent"
             />
@@ -98,7 +112,9 @@ export default function PaceCalculatorSheet({ onClose }) {
               sufixo="/km"
               valor={ritmoMostrado}
               derivado={ultimo !== 'ritmo'}
-              onChange={(v) => { setRitmo(v); setUltimo('ritmo'); }}
+              erro={erro('ritmo')}
+              onChange={(v) => { setRitmo(v); setUltimo('ritmo'); escreve('ritmo'); }}
+              onBlur={() => sai('ritmo')}
             />
             <CampoTempo
               id="pace-calc-tempo"
@@ -106,7 +122,9 @@ export default function PaceCalculatorSheet({ onClose }) {
               sufixo=""
               valor={tempoMostrado}
               derivado={ultimo !== 'tempo'}
-              onChange={(v) => { setTempo(v); setUltimo('tempo'); }}
+              erro={erro('tempo')}
+              onChange={(v) => { setTempo(v); setUltimo('tempo'); escreve('tempo'); }}
+              onBlur={() => sai('tempo')}
             />
           </div>
         </div>
@@ -118,6 +136,8 @@ export default function PaceCalculatorSheet({ onClose }) {
           <p className="v2-fol-result" data-testid="pace-resultado" aria-live="polite">
             <b>{formatDistanceKm(km)}</b> a <b>{formatPaceKm(ritmoFinal)}</b> são <b>{formatDuration(tempoFinal)}</b>
           </p>
+        ) : aVista ? (
+          <p id="pace-calc-problema" role="status" className="v2-fol-result v2-fol-note" style={{ color: 'var(--danger)' }} data-testid="pace-problema">{aVista.message}</p>
         ) : (
           <p className="v2-fol-result v2-fol-note" data-testid="pace-resultado-vazio">
             Põe a distância e o ritmo (ou o tempo) e eu faço a conta.
@@ -132,7 +152,7 @@ export default function PaceCalculatorSheet({ onClose }) {
    preencheu: fundo da corrida e "calculado" por baixo, para o atleta nunca
    ter dúvidas sobre qual dos dois é a resposta. Continua editável — escrever
    nele passa a ser o valor escrito e inverte os papéis. */
-function CampoTempo({ id, rotulo, sufixo, valor, derivado, onChange }) {
+function CampoTempo({ id, rotulo, sufixo, valor, derivado, erro, onChange, onBlur }) {
   return (
     <div className="v2-fol-cell">
       <label htmlFor={id}>{rotulo}</label>
@@ -141,7 +161,9 @@ function CampoTempo({ id, rotulo, sufixo, valor, derivado, onChange }) {
           id={id}
           value={valor}
           onChange={onChange}
+          onBlur={onBlur}
           placeholder="0:00"
+          {...erro}
           className={`v2-fol-input bg-transparent ${derivado ? 'is-derived' : ''}`}
           style={sufixo ? { paddingRight: 40 } : undefined}
         />

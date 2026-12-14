@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { raceDateProblem, raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { goalTimeText, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -13,10 +13,10 @@ import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../shared/ActionBar';
 import Warning from '../shared/Warning';
 import SubNav from '../shared/SubNav';
 import GlassCard from '../shared/GlassCard';
-import { CalendarPlus, CheckCircle, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
+import { CalendarPlus, Trash2, Check, Loader2, AlertTriangle, X, Sparkles, Sliders, ChevronLeft } from 'lucide-react';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { tableSaveFailureText } from '../../utils/saveFailure';
-import { refocusIfLost, useFocusTitleOnOpen } from '../../utils/usefulFocus';
+import { refocusIfLost, rescueFocusSoon, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -58,6 +58,8 @@ import CourseProfilePanel from './CourseProfilePanel';
 import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
+import { numberFromText, numberTextProblem } from '../../utils/numberText';
+import { newClientRequestId } from '../../utils/clientRequestId';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
@@ -75,16 +77,22 @@ function parseFormNumber(v) {
   return text ? Number(text) : NaN;
 }
 
+// O desnível são metros inteiros: «1.200» é mil e duzentos; «1,200» não se adivinha.
+const parseMeters = (v) => parseFormNumber(numberFromText('metros', v) ?? 'ilegível');
+
 // "Objetivo tempo total" tem de ficar em mm:ss ou h:mm:ss — um valor gravado
 // sem separador (ex.: "50") é ambíguo na apresentação (RaceHubView/RaceCard
 // mostravam-no cru, ver bug-013). m:ss aceita minutos com 1-2 dígitos.
-const TARGET_TIME_FORMAT_RE = /^\d{1,2}:[0-5]\d(:[0-5]\d)?$/;
+// As horas vão até três algarismos: uma ultra de vários dias passa das 99 horas. Os minutos também: o
+// arranque grava «100:00», e a edição dessa prova ficava presa.
+const TARGET_TIME_FORMAT_RE = /^(?:\d{1,3}:[0-5]\d|\d{1,3}:[0-5]\d:[0-5]\d)$/;
 
 // Reformata "50" -> "50:00"; usado ao abrir uma prova antiga gravada antes
 // desta validação existir, e ao sair do campo enquanto se escreve uma nova.
 function normalizeTargetTimeValue(val) {
-  const str = (val || '').trim();
-  if (!str || str.includes(':')) return str;
+  const str = goalTimeText(val);
+  // «100:00» passa a «1:40:00»: a máscara do campo lia-o como uma hora.
+  if (!str || (str.includes(':') && !/^\d{3}:[0-5]\d$/.test(str))) return str;
   const secs = parseDurationToSeconds(str);
   return secs ? formatDuration(secs) : str;
 }
@@ -136,7 +144,9 @@ const PAGE_TABS = [
 /* O que falta ou está mal, por campo e tudo de uma vez (9.ª crítica, P2): era um modal «Dados
    Incompletos» com um erro de cada vez. O objetivo de tempo é obrigatório, menos numa jornada do
    Troféu (decisão do Rui). Os dados do organizador da jornada não se validam: não se editam. */
-const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total' };
+const FIELD_IDS = { date: 'ra-data', location: 'ra-local', name: 'ra-nome-da-prova', distance: 'ra-distancia', elevation: 'ra-d-desnivel-m', level: 'ra-nivel-para-esta-prova', goal: 'ra-objetivo-tempo-total', pace: 'ra-objetivo-pace', website: 'ra-site-da-prova-opcional' };
+// «meiadelisboa.pt», com ou sem https:// à frente. «notaurl» não é um site (12.ª crítica, P2).
+const WEBSITE_RE = /^(https?:\/\/)?([\p{L}\p{N}-]+\.)+\p{L}{2,}(:\d+)?([/?#]\S*)?$/iu;
 function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const errors = {};
   const distance = parseFormNumber(draft.distance_km);
@@ -152,8 +162,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   }
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
-    const elevation = parseFormNumber(draft.elevation_gain_m);
-    if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = 'Escreve só o número, por exemplo 1200.';
+    const elevation = parseMeters(draft.elevation_gain_m);
+    if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = numberTextProblem('metros', draft.elevation_gain_m);
     else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
   }
   const time = draft.target_time?.trim();
@@ -161,16 +171,23 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const timeSecs = parseDurationToSeconds(time);
   const paceSecs = parsePaceToSeconds(pace);
   if (!(isCupRound && !time && !pace)) {
-    if (time && !TARGET_TIME_FORMAT_RE.test(time)) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
-    else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
+    // O objetivo já gravado em que ninguém mexeu não trava.
+    const goalUntouched = !!timeSecs && time === normalizeTargetTimeValue(saved?.target_time);
+    if (time && !TARGET_TIME_FORMAT_RE.test(time) && !goalUntouched) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    else if (time && !timeSecs) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    // Cada um diz o seu, no seu campo (12.ª crítica, P2).
+    if (pace && !paceSecs) errors.pace = 'Escreve o ritmo em minutos e segundos, por exemplo 5:20.';
+    if (errors.goal || errors.pace) { /* já ditos */ } else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
     // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
-    else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
+    else if ((!timeSecs || !paceSecs) && !errors.distance && !(goalUntouched && !pace)) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
     // 100 km em 47:00 (10.ª crítica): o mesmo travão de ritmo impossível da corrida.
     else if (timeSecs && !errors.distance && !(Number(saved?.distance_km) === distance && Number(saved?.target_time_seconds) === timeSecs)) {
       const impossible = runTimeProblem({ text: time, distanceKm: distance });
       if (impossible) { errors.goal = impossible.message; errors.goalSuggestion = impossible.suggestion?.text; }
     }
   }
+  const site = draft.website?.trim();
+  if (site && site !== saved?.website?.trim() && !WEBSITE_RE.test(site)) errors.website = 'Escreve o endereço do site, por exemplo www.prova.pt.';
   return errors;
 }
 
@@ -423,7 +440,7 @@ export default function RunAgenda({ onClose }) {
   const trailPredictedSeconds = useMemo(() => (draft.race_type === 'trail' ? predictRaceSeconds({
     raceType: draft.race_type,
     distanceKm: parseFormNumber(draft.distance_km),
-    elevationGainM: parseFormNumber(draft.elevation_gain_m),
+    elevationGainM: parseMeters(draft.elevation_gain_m),
     declaredLevel: draft.experience_level,
     profile,
     runs,
@@ -431,7 +448,7 @@ export default function RunAgenda({ onClose }) {
 
   const experienceLevelStale = useMemo(() => {
     if (!editingEventId || !draft.experience_level || !experienceLevelCategoryKey) return false;
-    const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseFormNumber(draft.elevation_gain_m));
+    const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m));
     return !!currentKey && currentKey !== experienceLevelCategoryKey;
   }, [editingEventId, draft.experience_level, draft.race_type, draft.distance_km, draft.elevation_gain_m, experienceLevelCategoryKey]);
 
@@ -444,6 +461,9 @@ export default function RunAgenda({ onClose }) {
   const volumeLine = volumeReadingText(volumeOutlook);
   const volumeNote = volumeReadingNote(volumeOutlook);
   const otherFlags = viability.flags.filter((f) => f !== 'volume_insuficiente');
+  // Sem nada de concreto a dizer, o bloco da Carol não aparece (11.ª crítica; aprovado pelo Rui).
+  const carolPrepText = [volumeLine, volumeNote].filter(Boolean).join(' ');
+  const carolPrepShown = !!(carolPrepText || otherFlags.length);
 
   const FLAG_LABELS = {
     ultra_para_iniciante: 'Ultra desaconselhado para iniciante',
@@ -498,7 +518,8 @@ export default function RunAgenda({ onClose }) {
           name: ev.name || '',
           race_type: ev.race_type || 'estrada',
           distance_km: ev.distance_km?.toString() || '',
-          elevation_gain_m: ev.elevation_gain_m?.toString() || '',
+          // Ao metro: «850.125» lia-se como 850 mil, com o ponto dos milhares.
+          elevation_gain_m: ev.elevation_gain_m ? String(Math.round(Number(ev.elevation_gain_m))) : (ev.elevation_gain_m?.toString() || ''),
           experience_level: ev.experience_level || '',
           race_priority: ev.race_priority || 'a',
           target_time: normalizeTargetTimeValue(ev.target_time),
@@ -550,7 +571,7 @@ export default function RunAgenda({ onClose }) {
         // mudar tipo/distância/D+ nesta sessão de edição.
         setExperienceLevelCategoryKey(
           ev.experience_level
-            ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseFormNumber(ev.elevation_gain_m))
+            ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseMeters(ev.elevation_gain_m))
             : null
         );
         setIsDirty(!!persisted && !locked);
@@ -558,7 +579,13 @@ export default function RunAgenda({ onClose }) {
       }
     } else {
       const prefill = racePrefillRef.current;
-      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill } : EMPTY_DRAFT;
+      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
+      const km = parseFormNumber(partida.distance_km);
+      const secs = parseDurationToSeconds(partida.target_time);
+      if (prefill && !partida.target_pace && km > 0 && secs) partida.target_pace = formatPace(Math.round(secs / km));
+      // O que o atleta escreveu foi o tempo: mudar a distância refaz o ritmo.
+      if (prefill && secs) lastEditedTargetRef.current ??= 'time';
       setDraft(persisted ? { ...partida, ...persisted } : partida);
       setExperienceLevelCategoryKey(null);
       // Vindo do arranque há mesmo alterações por gravar — o aviso de saída
@@ -582,6 +609,7 @@ export default function RunAgenda({ onClose }) {
     clearPersistedFormDraft(draftStorageKey);
     useAppStore.getState().setEditingRaceId(null);
     if (onClose) onClose();
+    rescueFocusSoon(); // o botão que tinha o foco saiu com o formulário (12.ª crítica, P2)
   };
 
   // Bug #54 (2026-10-05, Android/Chrome, "provas"): gravar uma prova NOVA
@@ -748,9 +776,9 @@ export default function RunAgenda({ onClose }) {
   const applyExperienceLevelInvalidation = (prev, next) => {
     if (editingEventId) return next;
     if (!prev.experience_level) return next;
-    const prevKey = raceLevelCategoryKey(prev.race_type, parseFormNumber(prev.distance_km), parseFormNumber(prev.elevation_gain_m));
+    const prevKey = raceLevelCategoryKey(prev.race_type, parseFormNumber(prev.distance_km), parseMeters(prev.elevation_gain_m));
     if (!prevKey) return next;
-    const nextKey = raceLevelCategoryKey(next.race_type, parseFormNumber(next.distance_km), parseFormNumber(next.elevation_gain_m));
+    const nextKey = raceLevelCategoryKey(next.race_type, parseFormNumber(next.distance_km), parseMeters(next.elevation_gain_m));
     if (!nextKey || nextKey === prevKey) return next;
     return { ...next, experience_level: '' };
   };
@@ -763,7 +791,7 @@ export default function RunAgenda({ onClose }) {
     updateDraft('experience_level', level);
     setExperienceLevelCategoryKey(
       level
-        ? raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseFormNumber(draft.elevation_gain_m))
+        ? raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m))
         : null
     );
   };
@@ -928,7 +956,7 @@ export default function RunAgenda({ onClose }) {
     const targetTimeSecs = parseDurationToSeconds(draft.target_time);
     const targetPaceSecs = parsePaceToSeconds(draft.target_pace);
     const semObjetivoNaJornada = isCupRound && !draft.target_time?.trim() && !draft.target_pace?.trim();
-    const elevationGainM = draft.race_type === 'trail' ? parseFormNumber(draft.elevation_gain_m) : null;
+    const elevationGainM = draft.race_type === 'trail' ? parseMeters(draft.elevation_gain_m) : null;
 
     setIsSubmitting(true);
     setSaveError(null);
@@ -988,16 +1016,30 @@ export default function RunAgenda({ onClose }) {
         if (error) throw error;
         setRaceEvents(raceEvents.map(e => e.id === editingEventId ? { ...e, ...payload } : e));
       } else {
+        // O mesmo id em todas as tentativas deste formulário (vai no rascunho): repetir não duplica.
+        const newId = draft.new_id || newClientRequestId();
+        if (!draft.new_id) setDraft((d) => ({ ...d, new_id: newId }));
         const insertObj = {
           ...payload,
+          id: newId,
           user_id: profile?.id,
-          status: draft.date < todayIso ? 'concluida' : 'agendada'
+          status: 'agendada',
         };
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('race_events')
           .insert(insertObj)
           .select()
           .single();
+        // A tentativa anterior chegou ao servidor e só a resposta se perdeu: a prova já lá está, com
+        // este id. Fica com o que está agora no formulário, que pode ter mudado entretanto.
+        if (error?.code === '23505') {
+          ({ data, error } = await supabase
+            .from('race_events')
+            .update(payload)
+            .eq('id', newId)
+            .select()
+            .single());
+        }
         if (error) throw error;
         if (data) {
           createdRaceId = data.id;
@@ -1065,6 +1107,7 @@ export default function RunAgenda({ onClose }) {
           // key): o efeito do bug #54 (2026-10-05) leva o carrossel à
           // primeira página — o hub — quando editingRaceId passa de null a id.
           useAppStore.getState().setEditingRaceId(createdRaceId);
+          rescueFocusSoon();
         } else {
           // Sem id devolvido pelo insert não há hub para abrir; o
           // Calendário no dia da prova continua a ser o destino honesto.
@@ -1340,6 +1383,12 @@ export default function RunAgenda({ onClose }) {
                     className={isCupRound ? 'opacity-70' : ''}
                   />
                   {errorText('date')}
+                  {v2 && !editingEventId && draft.date && draft.date < todayISO() && fieldError('date') && !recordDateProblem(draft.date) && (
+                    <button type="button" className="v2-link" style={{ margin: 0, padding: 0 }} data-testid="ra-registar-corrida"
+                      onClick={() => { setNavGuard(null); useAppStore.getState().openRegistrationV2('run', draft.date); }}>
+                      Registar corrida
+                    </button>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida (opcional)</label>
@@ -1466,7 +1515,7 @@ export default function RunAgenda({ onClose }) {
                 context="prova"
                 raceType={draft.race_type}
                 distanceKm={parseFormNumber(draft.distance_km)}
-                elevationGainM={parseFormNumber(draft.elevation_gain_m)}
+                elevationGainM={parseMeters(draft.elevation_gain_m)}
                 predictedSeconds={trailPredictedSeconds}
                 fieldId="ra-nivel-para-esta-prova"
               >
@@ -1501,7 +1550,7 @@ export default function RunAgenda({ onClose }) {
                 <RaceLevelSuggestion
                   raceType={draft.race_type}
                   distanceKm={parseFormNumber(draft.distance_km)}
-                  elevationGainM={parseFormNumber(draft.elevation_gain_m)}
+                  elevationGainM={parseMeters(draft.elevation_gain_m)}
                   declaredLevel={draft.experience_level}
                   profile={profile}
                   runs={runs}
@@ -1550,20 +1599,21 @@ export default function RunAgenda({ onClose }) {
                     onChange={handleTargetTimeChange}
                     onBlur={(e) => { normalizeTargetTimeOnBlur(); leaveField('goal')(e); }}
                   />
+                  {errorText('goal')}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'}</label>
                   <FieldInput id="ra-objetivo-pace"
-                    {...errorProps('goal')}
+                    {...errorProps('pace')}
                     type="text"
                     maxLength={20}
                     placeholder="Ex.: 5:20 /km"
                     value={draft.target_pace}
                     onChange={e => { handleTargetPaceChange(e.target.value) }}
                   />
+                  {errorText('pace')}
                 </div>
               </div>
-              {errorText('goal')}
               {fieldError('goal') && allErrors.goalSuggestion && (
                 <button type="button" className="v2-act is-race" onClick={() => handleTargetTimeChange(allErrors.goalSuggestion)}>
                   Usar {allErrors.goalSuggestion}
@@ -1580,7 +1630,9 @@ export default function RunAgenda({ onClose }) {
                   placeholder="https://..."
                   value={draft.website}
                   onChange={e => { updateDraft('website', e.target.value) }}
+                  {...errorProps('website')}
                 />
+                {errorText('website')}
               </div>
 
               {/* Percurso (GPX, opcional) */}
@@ -1602,15 +1654,15 @@ export default function RunAgenda({ onClose }) {
                 />
               </div>
 
-              {v2 && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
+              {v2 && carolPrepShown && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
                 <div className="v2-details-carol">
-                  <CarolLineV2
-                    text={[volumeLine, volumeNote, otherFlags.length === 0 ? 'Preparação adequada para a prova.' : null].filter(Boolean).join(' ')}
+                  {carolPrepText && <CarolLineV2
+                    text={carolPrepText}
                     id="race-details-carol-text"
                     open={carolDetailsOpen}
                     onToggle={() => setCarolDetailsOpen((o) => !o)}
                     testId="race-details-carol-line"
-                  />
+                  />}
                   {/* Os avisos não se escondem atrás do «Ler mais»: ficam à vista, por baixo da linha. */}
                   {otherFlags.map(flag => (
                     <p key={flag} className="v2-details-flag" data-testid="race-details-flag">
@@ -1620,7 +1672,7 @@ export default function RunAgenda({ onClose }) {
                   ))}
                 </div>
               )}
-              {!v2 && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
+              {!v2 && carolPrepShown && draft.distance_km && draft.date && new Date(draft.date) >= new Date(todayIso) && (
                 <div className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--border-faint)] flex flex-col gap-1.5 mt-1">
                   <span className="text-[11px] font-bold text-[var(--text-3)] uppercase tracking-wider flex items-center gap-1.5">
                     Avaliação da Carol
@@ -1631,19 +1683,12 @@ export default function RunAgenda({ onClose }) {
                       {volumeNote && <span className="block text-[var(--text-3)]" data-testid="volume-outlook-note">{volumeNote}</span>}
                     </p>
                   )}
-                  {otherFlags.length > 0 ? (
-                    otherFlags.map(flag => (
-                      <p key={flag} className="text-[11px] font-medium flex items-center gap-1.5" style={{ color: 'var(--color-warn)' }}>
-                        <AlertTriangle size={12} />
-                        {FLAG_LABELS[flag] || flag}
-                      </p>
-                    ))
-                  ) : (
-                    <p className="text-[11px] font-medium flex items-center gap-1.5 text-[var(--ok)]">
-                      <CheckCircle size={12} />
-                      Preparação adequada para a prova
+                  {otherFlags.map(flag => (
+                    <p key={flag} className="text-[11px] font-medium flex items-center gap-1.5" style={{ color: 'var(--color-warn)' }}>
+                      <AlertTriangle size={12} />
+                      {FLAG_LABELS[flag] || flag}
                     </p>
-                  )}
+                  ))}
                 </div>
               )}
 
@@ -1693,7 +1738,8 @@ export default function RunAgenda({ onClose }) {
             2026-09-12). Novo registo: escrever o nome já suja o rascunho. */}
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
-            <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} />
+            <SaveErrorLine className="mb-1.5" message={firstFailed ? allErrors[firstFailed] : saveError} quiet={!!firstFailed}
+              count={firstFailed ? Object.keys(FIELD_IDS).filter((k) => fieldError(k)).length : 0} />
             {raceSaveButton}
             {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>

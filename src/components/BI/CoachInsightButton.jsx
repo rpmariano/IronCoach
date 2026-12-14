@@ -54,6 +54,9 @@ export default function CoachInsightButton({ insights = [], alerts = [], onClick
       : `${insightsLabel} da Carol`;
 
   return (
+    /* No v2 (12.ª crítica, P2) o botão vive numa faixa opaca assente na barra de navegação: o conteúdo
+       acaba por cima dela, e nada fica por baixo do botão (v2.css, .v2-carol-dock). */
+    <div className="v2-carol-dock" data-testid="coach-insight-dock">
     <button
       type="button"
       onClick={onClick}
@@ -84,5 +87,6 @@ export default function CoachInsightButton({ insights = [], alerts = [], onClick
       </span>
       <style>{`@keyframes coach-pulse-ring { 0% { box-shadow: 0 0 0 0 ${ring}; } 70% { box-shadow: 0 0 0 10px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }`}</style>
     </button>
+    </div>
   );
 }

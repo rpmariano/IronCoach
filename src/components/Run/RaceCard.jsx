@@ -323,15 +323,19 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
               Ver registo
             </Button>
           ) : (
+            <>
             <Button
               variant="light"
               onClick={(e) => { e.stopPropagation(); onToggleStatus && onToggleStatus(ev); setExpanded(false); }}
               disabled={!done && !raceDayReached}
+              aria-describedby={!done && !raceDayReached ? `marcar-porque-${ev.id}` : undefined}
               className={`w-full text-xs mt-2 ${done ? 'text-[var(--race)]' : raceDayReached ? 'text-[var(--ok)]' : ''}`}
               icon={done ? <RotateCcw size={14} /> : <CheckCircle size={14} />}
             >
               {done ? 'Repor' : 'Marcar como concluída'}
             </Button>
+            {!done && !raceDayReached && <p id={`marcar-porque-${ev.id}`} className="text-[12px] text-center text-[var(--text-4)]">Disponível a partir do dia da prova.</p>}
+            </>
           )}
 
           <div className="flex items-center gap-2 pt-1">

@@ -199,14 +199,16 @@ describe('P2-11 · a gravação que falhou diz-se na barra', () => {
   });
 
   it('refeição: a falha fica na barra, com o botão «Tentar de novo»', async () => {
-    mocks.invoke.mockResolvedValue({ data: null, error: 'Timeout na análise.', isTimeout: true });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Edge Function returned a non-2xx status code', serverText: null });
     monta(<MealRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('meal-reg-manual'));
     escreve(screen.getByLabelText('Nome do alimento a adicionar'), 'Arroz');
     escreve(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), '150');
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar alimento' }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar refeição' }));
-    const aviso = await screen.findByTestId('analysis-failure');
+    const aviso = await screen.findByTestId('save-error-line');
+    expect(aviso).toHaveTextContent(/^Não consegui guardar agora\. Tenta de novo\. Não fica repetido\.$/);
+    expect(screen.queryByText(/ficou guardado/)).toBeNull();
     expect(screen.getByTestId('action-bar')).toContainElement(aviso);
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
   });

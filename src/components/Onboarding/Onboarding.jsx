@@ -15,6 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
+import { useClientRequestId } from '../../utils/clientRequestId';
 import { badFieldIn, focusMissingField } from '../shared/registration/Field';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
@@ -237,9 +238,23 @@ export default function Onboarding({ reentry = false, onDone }) {
   )) || null;
   const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
   const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaExistente?.date?.slice(0, 10) });
+  /* Com alguma coisa escrita, pedem-se os que faltam, cada um no seu campo (12.ª crítica, P1): sem nome, o
+     «Continuar» avançava e a prova perdia-se sem uma palavra. A prova já gravada não se regrava: não pede nada. */
+  const provaComecada = [draft.race_name, draft.race_date, draft.race_distance_km, draft.race_location, draft.race_target_time, draft.race_type === 'trail' ? draft.race_elevation_gain_m : '']
+    .some((v) => String(v ?? '').trim());
+  const faltasDaProva = {};
+  if (provaComecada && !provaExistente) {
+    const falta = (campo, frase) => { if (!String(draft[campo] ?? '').trim()) faltasDaProva[campo] = frase; };
+    falta('race_name', 'Escreve o nome da prova.');
+    falta('race_date', 'Indica a data da prova.');
+    falta('race_distance_km', 'Indica a distância da prova.');
+    falta('race_location', 'Indica o local da prova.');
+    falta('race_target_time', 'Indica o tempo que queres fazer.');
+    if (draft.race_type === 'trail') falta('race_elevation_gain_m', 'Indica a subida total, em metros.');
+  }
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
-     formulário. Faltando alguma coisa, cai-se no comportamento antigo:
-     pré-preenche e abre o formulário para ele completar. */
+     formulário. O passo da prova já pede o que falta; só um rascunho antigo
+     chega aqui incompleto, e esse abre o formulário pré-preenchido. */
   const provaCompleta = !!(
     temProva
     // Um rascunho antigo pode trazer uma prova impossível: essa não se grava.
@@ -392,8 +407,11 @@ export default function Onboarding({ reentry = false, onDone }) {
      não é pedido duas vezes. O nível é o do perfil como ponto de partida: o
      nível POR PROVA existe para poder ser diferente, e o atleta pode mudá-lo
      depois no hub, mas obrigá-lo a declará-lo duas vezes no arranque era
-     ruído. Devolve true se ficou gravada — é isso que decide se o formulário
-     de criar prova ainda precisa de abrir. */
+     ruído. Devolve true se ficou gravada; se falhou, o formulário da prova
+     abre pré-preenchido.
+     O id nasce aqui e segue para esse formulário (`new_id`): uma gravação que
+     chegou ao servidor e só perdeu a resposta não se repete. */
+  const { get: idDaProva } = useClientRequestId();
   const gravarProva = useCallback(async () => {
     const userId = profile?.id;
     const distancia = parseNum(draft.race_distance_km);
@@ -410,6 +428,7 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (!tempoSegundos) return false;
     try {
       const payload = {
+        id: idDaProva(),
         user_id: userId,
         name: nome,
         date: draft.race_date,
@@ -429,31 +448,30 @@ export default function Onboarding({ reentry = false, onDone }) {
            'concluida' por a data ser passada criava uma prova concluída SEM
            corrida ligada, e essas são filtradas por completedRaces — o que
            cortava já a sequência no medalhão "A Sequência" a quem
-           declarasse no arranque uma prova que já correu.
-
-           NOTA: isto DIVERGE de propósito do formulário da prova, que ainda
-           põe `status: date < hoje ? 'concluida' : 'agendada'` no insert
-           (Run/RunAgenda.jsx). O mesmo defeito continua lá; não se corrigiu
-           aqui por estar fora do âmbito. Quem for alinhar os dois, alinhe o
-           formulário por este, não o contrário. */
+           declarasse no arranque uma prova que já correu. O formulário da
+           prova (Run/RunAgenda.jsx) também a grava como 'agendada'. */
       };
       const { data, error } = await supabase.from('race_events').insert(payload).select().single();
-      if (error || !data) {
+      // 23505: este id já lá está. Foi o outro toque que a gravou (toque duplo no fecho).
+      const jaGravada = error?.code === '23505';
+      if (!jaGravada && (error || !data)) {
         console.warn('Não foi possível gravar a prova do arranque:', error);
         return false;
       }
-      useAppStore.getState().setRaceEvents([...(raceEvents || []), data]);
+      const { raceEvents: agora, setRaceEvents } = useAppStore.getState();
+      const naLista = (agora || []).some((r) => r.id === payload.id);
+      if (!naLista) setRaceEvents([...(agora || []), data || { status: 'agendada', ...payload }]);
       return true;
     } catch (err) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, raceEvents, provaExistente]);
+  }, [profile, draft, provaExistente, idDaProva]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
-                 tudo (gravarProva); só se faltar um obrigatório é que o
-                 formulário de Prova abre, pré-preenchido.
+                 tudo (gravarProva); se falhou ou falta um obrigatório, o
+                 formulário de Prova abre, pré-preenchido (também em 'coach').
      - 'coach' → separador Coach, e é a Carol que abre a conversa sobre o
                  plano que prometeu no arranque (intent onboarding_start).
      - 'skip'  → saída pelo "Já uso a app noutro dispositivo" do passo 1: marca
@@ -484,25 +502,30 @@ export default function Onboarding({ reentry = false, onDone }) {
          conversa, já com tudo o que ele acabou de contar (ver
          Coach/Coach.jsx, onboarding_start). */
       setCoachIntent('onboarding_start');
-    } else if (destino === 'home') {
-      if (!reentry) setActiveTab('home');
-      if (temProva && !provaGravada) {
-        setRacePrefill({
-          name: draft.race_name.trim(),
-          date: draft.race_date,
-          distance_km: String(parseNum(draft.race_distance_km)),
-          race_type: draft.race_type,
-          location: draft.race_location.trim(),
-          target_time: goalTimeText(draft.race_target_time),
-          ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
-            ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
-            : {}),
-        });
-        setOpenCreationMode('race');
-      }
+    } else if (destino === 'home' && !reentry) {
+      setActiveTab('home');
+    }
+    /* Por gravar, o formulário abre nos dois destinos: a sair para a Carol, a
+       prova perdia-se sem uma palavra (revisão da 12.ª crítica). O separador
+       dela só se desenha ao fechar o formulário, e é aí que a conversa começa,
+       já com a prova. Uma prova já marcada não se grava nem se abre outra vez. */
+    if (destino !== 'skip' && temProva && !provaGravada && !provaExistente) {
+      setRacePrefill({
+        new_id: idDaProva(),
+        name: draft.race_name.trim(),
+        date: draft.race_date,
+        distance_km: String(parseNum(draft.race_distance_km)),
+        race_type: draft.race_type,
+        location: draft.race_location.trim(),
+        target_time: goalTimeText(draft.race_target_time),
+        ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
+          ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
+          : {}),
+      });
+      setOpenCreationMode('race');
     }
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, draft, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,
@@ -513,22 +536,24 @@ export default function Onboarding({ reentry = false, onDone }) {
   const [passoComErros, setPassoComErros] = useState(null);
   const problemas = (() => {
     switch (STEP_KEYS[step]) {
-      case 'quem-es': return profileValueProblems(draft, profile);
+      case 'quem-es': return {
+        ...(draft.display_name && !draft.display_name.trim() ? { display_name: 'Escreve o teu nome, ou deixa o campo vazio.' } : {}),
+        ...profileValueProblems(draft, profile),
+      };
       case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
       case 'como-corres': return { ...(draft.experience_level ? {} : { experience_level: 'Escolhe há quanto tempo corres, ou toca em «Saltar».' }), ...weeklyHabitProblems(draft) };
-      case 'prova': return problemasDaProva;
+      case 'prova': return { ...faltasDaProva, ...problemasDaProva };
       default: return {};
     }
   })();
   const erros = passoComErros === step ? problemas : undefined;
   const continuar = () => {
-    const ilegivel = badFieldIn(scrollRef.current); // um número que o browser não leu
-    const primeiro = Object.keys(problemas)[0];
-    if (ilegivel) { focusMissingField(ilegivel.el); return; }
-    if (!primeiro) { setPassoComErros(null); avancar(); return; }
+    const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
+    if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
-    // Ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
-    focusMissingField(`arr-${primeiro}`);
+    // O primeiro pela ordem do ecrã (12.ª crítica), ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
+    const primeiro = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].find((el) => el === ilegivel || problemas[el.id.slice(4)]);
+    focusMissingField(primeiro || ilegivel);
   };
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
      topo da página, e o leitor de ecrã não dizia que o passo mudou. */
@@ -578,7 +603,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={problemasDaProva.race_date ? null : notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
@@ -642,7 +667,8 @@ export default function Onboarding({ reentry = false, onDone }) {
             <PrimaryButton onClick={continuar}>
               Continuar
             </PrimaryButton>
-            <GhostButton onClick={() => {
+            {/* Uma prova que já está marcada não tem nada para saltar: «Continuar» deixa-a como está. */}
+            {!provaExistente && <GhostButton onClick={() => {
               set('race_name', '');
               set('race_date', '');
               set('race_distance_km', '');
@@ -651,8 +677,8 @@ export default function Onboarding({ reentry = false, onDone }) {
               set('race_elevation_gain_m', '');
               avancar();
             }}>
-              Ainda não tenho prova marcada
-            </GhostButton>
+              {provaComecada ? 'Saltar sem marcar esta prova' : 'Ainda não tenho prova marcada'}
+            </GhostButton>}
           </Barra>
         );
       case 'fecho':

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 
 /* Barra de ação fixa (design-system/components/navigation/ActionBar).
    Irmã da nav, nunca dentro do scroll: a ação que confirma o ecrã
@@ -28,8 +28,19 @@ export const ACTION_BAR_SCROLL_PAD =
   'calc(var(--scroll-pad-bottom-actionbar) - var(--scroll-pad-bottom))';
 
 export default function ActionBar({ children, aboveNav = true, className = '', style, ...rest }) {
+  // A barra cresce com o bloco de uma falha: os avisos (Toast.css) ficam por cima da altura que ela tem.
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--action-bar-h', `${ref.current?.offsetHeight || 0}px`);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(ref.current);
+    return () => { ro?.disconnect(); root.style.removeProperty('--action-bar-h'); };
+  }, []);
   return (
     <div
+      ref={ref}
       data-testid="action-bar"
       className={`fixed left-1/2 -translate-x-1/2 w-full max-w-md flex items-center gap-3 ${className}`}
       style={{

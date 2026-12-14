@@ -165,7 +165,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     // Desmarcar reabre-a com os valores.
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de .* feita$/ }));
     expect(screen.getByLabelText(/^Repetições da série 2,/)).toHaveValue(10);
-    expect(screen.getByLabelText(/^Peso da série 2 \(kg\),/)).toHaveValue(80);
+    expect(screen.getByLabelText(/^Peso da série 2 \(kg\),/)).toHaveValue('80');
   });
 
   it('cardio: "Bicicleta" muda sozinha para cardio e manda tempo e km', async () => {
@@ -350,6 +350,18 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
 
     await screen.findByText('Falha a guardar treino.');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('na quota do dia, gravar com fotografias não oferece «Tentar de novo»', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+
+    expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
+    expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
   });
 
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar

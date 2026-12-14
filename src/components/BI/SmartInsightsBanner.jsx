@@ -1,3 +1,4 @@
+import { insightTerm } from '../../utils/insightTerms';
 import React, { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { withoutCoveredAdherence } from '../../utils/planDivergence';
@@ -82,6 +83,7 @@ function InsightV2({ insight, actions }) {
         <span aria-hidden="true" style={{ color: V2_ICON_COLOR[severity] || 'var(--coach)' }}><Icon size={15} /></span>
         <span id={titleId}>{insight.title}</span>
       </h3>
+      {insightTerm(insight.id) && <p className="v2-sub" data-testid="insight-term">{insightTerm(insight.id)}</p>}
       <CarolLineV2
         text={insight.message}
         id={sayId}
