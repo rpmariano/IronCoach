@@ -38,7 +38,8 @@ export function parseDurationInput(val) {
 
 // Inverso de parseDurationInput, para pré-preencher o campo de texto ao
 // editar uma sessão já gravada (duration_seconds vem sempre em segundos).
-export function formatDurationInput(totalSeconds) {
+export function formatDurationInput(seconds) {
+  const totalSeconds = Math.round(seconds);
   if (!totalSeconds) return '';
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);

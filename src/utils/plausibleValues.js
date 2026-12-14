@@ -186,7 +186,7 @@ export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }
  *  `goalUntouched`: o objetivo é o que já está gravado nessa prova, e ninguém lhe mexeu: não trava. */
 export function declaredRaceProblems({ race_date: date, race_distance_km: km, race_target_time: goal, race_type: type, race_elevation_gain_m: climb }, today = todayISO(), { goalUntouched = false, savedDate = null } = {}) {
   const out = {};
-  const badDate = raceDateProblem(date, { today, saved: savedDate });
+  const badDate = raceDateProblem(date, { today, saved: savedDate, past: 'Esta data já passou. Indica o dia de uma prova que ainda vais correr.' });
   if (badDate) out.race_date = badDate;
   const badKm = raceDistanceProblem(km);
   if (badKm) out.race_distance_km = badKm;
@@ -317,11 +317,15 @@ export function positionProblem(position, participants, saved = null) {
   return `Escreve uma posição entre 1 e ${fmt(total)}, o número de participantes.`;
 }
 
-/** O tempo de uma parcial: «5:10». «99:99» passava (12.ª crítica). */
-export function splitTimeProblem(text) {
+/** Os segundos do tempo escrito numa parcial, ou null. É o que se valida e o que se grava: com leituras
+ *  diferentes, «90s» passava e gravava uma hora e meia (revisão da 12.ª crítica). */
+export const splitSeconds = (text) => parseDurationInput(text);
+
+/** O tempo de uma parcial: «5:10». «99:99» passava (12.ª crítica). `saved`: o texto do que já estava gravado. */
+export function splitTimeProblem(text, saved = null) {
   const clean = String(text ?? '').trim();
-  if (!clean) return null;
-  return clockProblem(clean)?.message || (parseDurationInput(clean) ? null : 'Escreve o tempo em mm:ss, por exemplo 5:10.');
+  if (!clean || clean === saved) return null;
+  return clockProblem(clean)?.message || (splitSeconds(clean) ? null : 'Escreve o tempo em mm:ss, por exemplo 5:10.');
 }
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */
@@ -366,10 +370,11 @@ export function birthDateProblem(date, { saved = null, today = todayISO() } = {}
 }
 
 /** A data de uma prova: nem passada nem a mais de três anos. `saved`: a da prova já gravada; uma prova que já
- *  passou continua a poder corrigir-se para outro dia passado. */
-export function raceDateProblem(date, { saved = null, today = todayISO() } = {}) {
+ *  passou continua a poder corrigir-se para outro dia passado. `past`: a frase da data passada, onde não há
+ *  «Registar corrida» (o arranque). */
+export function raceDateProblem(date, { saved = null, today = todayISO(), past = 'Esta data já passou. Se já a correste, regista-a em «Registar corrida».' } = {}) {
   if (!date || date === saved) return null;
-  if (date < today && !(saved && saved < today && date >= OLDEST_RECORD)) return 'Esta data já passou. Se já a correste, regista-a em «Registar corrida».';
+  if (date < today && !(saved && saved < today && date >= OLDEST_RECORD)) return past;
   if (date > shiftYears(today, MAX_RACE_YEARS)) return 'Esta data está demasiado longe. Confirma o ano.';
   return null;
 }

@@ -15,6 +15,7 @@ import {
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
+import { useClientRequestId } from '../../utils/clientRequestId';
 import { badFieldIn, focusMissingField } from '../shared/registration/Field';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
@@ -252,8 +253,8 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (draft.race_type === 'trail') falta('race_elevation_gain_m', 'Indica a subida total, em metros.');
   }
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
-     formulário. Faltando alguma coisa, cai-se no comportamento antigo:
-     pré-preenche e abre o formulário para ele completar. */
+     formulário. O passo da prova já pede o que falta; só um rascunho antigo
+     chega aqui incompleto, e esse abre o formulário pré-preenchido. */
   const provaCompleta = !!(
     temProva
     // Um rascunho antigo pode trazer uma prova impossível: essa não se grava.
@@ -406,8 +407,11 @@ export default function Onboarding({ reentry = false, onDone }) {
      não é pedido duas vezes. O nível é o do perfil como ponto de partida: o
      nível POR PROVA existe para poder ser diferente, e o atleta pode mudá-lo
      depois no hub, mas obrigá-lo a declará-lo duas vezes no arranque era
-     ruído. Devolve true se ficou gravada — é isso que decide se o formulário
-     de criar prova ainda precisa de abrir. */
+     ruído. Devolve true se ficou gravada; se falhou, o formulário da prova
+     abre pré-preenchido.
+     O id nasce aqui e segue para esse formulário (`new_id`): uma gravação que
+     chegou ao servidor e só perdeu a resposta não se repete. */
+  const { get: idDaProva } = useClientRequestId();
   const gravarProva = useCallback(async () => {
     const userId = profile?.id;
     const distancia = parseNum(draft.race_distance_km);
@@ -424,6 +428,7 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (!tempoSegundos) return false;
     try {
       const payload = {
+        id: idDaProva(),
         user_id: userId,
         name: nome,
         date: draft.race_date,
@@ -443,13 +448,8 @@ export default function Onboarding({ reentry = false, onDone }) {
            'concluida' por a data ser passada criava uma prova concluída SEM
            corrida ligada, e essas são filtradas por completedRaces — o que
            cortava já a sequência no medalhão "A Sequência" a quem
-           declarasse no arranque uma prova que já correu.
-
-           NOTA: isto DIVERGE de propósito do formulário da prova, que ainda
-           põe `status: date < hoje ? 'concluida' : 'agendada'` no insert
-           (Run/RunAgenda.jsx). O mesmo defeito continua lá; não se corrigiu
-           aqui por estar fora do âmbito. Quem for alinhar os dois, alinhe o
-           formulário por este, não o contrário. */
+           declarasse no arranque uma prova que já correu. O formulário da
+           prova (Run/RunAgenda.jsx) também a grava como 'agendada'. */
       };
       const { data, error } = await supabase.from('race_events').insert(payload).select().single();
       if (error || !data) {
@@ -462,7 +462,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, raceEvents, provaExistente]);
+  }, [profile, draft, raceEvents, provaExistente, idDaProva]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
@@ -502,6 +502,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       if (!reentry) setActiveTab('home');
       if (temProva && !provaGravada) {
         setRacePrefill({
+          new_id: idDaProva(),
           name: draft.race_name.trim(),
           date: draft.race_date,
           distance_km: String(parseNum(draft.race_distance_km)),
@@ -516,7 +517,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       }
     }
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, draft, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,
@@ -658,7 +659,8 @@ export default function Onboarding({ reentry = false, onDone }) {
             <PrimaryButton onClick={continuar}>
               Continuar
             </PrimaryButton>
-            <GhostButton onClick={() => {
+            {/* Uma prova que já está marcada não tem nada para saltar: «Continuar» deixa-a como está. */}
+            {!provaExistente && <GhostButton onClick={() => {
               set('race_name', '');
               set('race_date', '');
               set('race_distance_km', '');
@@ -668,7 +670,7 @@ export default function Onboarding({ reentry = false, onDone }) {
               avancar();
             }}>
               {provaComecada ? 'Saltar sem marcar esta prova' : 'Ainda não tenho prova marcada'}
-            </GhostButton>
+            </GhostButton>}
           </Barra>
         );
       case 'fecho':

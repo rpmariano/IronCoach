@@ -37,7 +37,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -368,7 +368,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       const saved = runIdToEdit ? (runs || []).find(r => r.id === runIdToEdit) : null;
       const secs = parseDurationToSeconds(text);
       if (saved && Number(saved.distance_km) === Number(distanceKm)
-        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Number(t) === secs)) return null;
+        && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
       return runTimeProblem({ text, distanceKm });
     }
     const clock = clockProblem(text);
@@ -912,12 +912,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
   // chaves) para que o objeto vindo da BD e o construído a partir do
   // formulário sejam comparáveis campo a campo.
+  // Os tempos ao segundo, como os campos os mostram: com décimos gravados, a edição abria já a pedir reanálise.
+  const roundTime = (s) => (s == null || s === '' ? null : Math.round(Number(s)));
   const analyticalSignature = (v) => JSON.stringify({
     date: v.date,
     kind: v.kind,
     trainingType: v.trainingType || null,
     distance: v.distance === '' || v.distance == null ? null : Number(v.distance),
-    duration: v.duration ?? null,
+    duration: roundTime(v.duration),
     rpe: v.rpe || 0,
     notes: v.notes?.trim() || null,
     details: Object.fromEntries(
@@ -927,7 +929,12 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         // reanalisa o que ela lê) — mudar o valor grava-se por
         // persistRaceResultDetails, sem Gemini. Conta só se EXISTEM: apagá-los
         // tem de continuar a ir pelo caminho manual, o único que grava o null.
-        .map(([key, val]) => (RESULT_ONLY_DETAIL_KEYS.has(key) ? [key, true] : [key, val]))
+        .map(([key, val]) => {
+          if (RESULT_ONLY_DETAIL_KEYS.has(key)) return [key, true];
+          if (key === 'max_pace_seconds_per_km') return [key, roundTime(val)];
+          if (key === 'splits' && Array.isArray(val)) return [key, val.map((s) => ({ ...s, time_seconds: roundTime(s?.time_seconds) }))];
+          return [key, val];
+        })
         .sort(([a], [b]) => a.localeCompare(b)),
     ),
   });
@@ -935,7 +942,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // Métricas do formulário na mesma forma com que são gravadas em runs.details.
   const buildDetailsFromForm = () => {
     const parsedSplits = splits
-      .map(s => ({ distance_km: parseFloat(s.distance_km) || null, time_seconds: parseDurationToSeconds(s.minutes) }))
+      .map(s => ({ distance_km: parseFloat(s.distance_km) || null, time_seconds: splitSeconds(s.minutes) }))
       .filter(s => s.distance_km || s.time_seconds);
     const parsedHrZones = hrZones
       .map(z => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
@@ -2341,7 +2348,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
       const parsedSplits = splits.map(s => ({
         distance_km: parseFloat(s.distance_km) || null,
-        time_seconds: parseDurationToSeconds(s.minutes)
+        time_seconds: splitSeconds(s.minutes)
       })).filter(s => s.distance_km || s.time_seconds);
 
       const parsedHrZones = hrZones
@@ -2671,7 +2678,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   const typedFrom = (v) => {
     const distVal = parseFloat(v.runDistance);
     const parsedSplits = v.splits
-      .map((x) => ({ distance_km: parseFloat(x.distance_km) || null, time_seconds: parseDurationToSeconds(x.minutes) }))
+      .map((x) => ({ distance_km: parseFloat(x.distance_km) || null, time_seconds: splitSeconds(x.minutes) }))
       .filter((x) => x.distance_km || x.time_seconds);
     const parsedHrZones = v.hrZones
       .map((z) => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
@@ -4079,7 +4086,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-calorias-kcal" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Calorias (kcal)', 'Calorias (quilocalorias)')}</label>
                   <FieldInput id="rr-calorias-kcal" problem={valueProblem('calories_kcal', calories, savedForm?.calories)}
-                    type="number" placeholder={lbl('Ex: 450', 'Ex.: 450')}
+                    number="metros" placeholder={lbl('Ex: 450', 'Ex.: 450')}
                     value={calories} onChange={e=>{setCalories(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4171,14 +4178,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-perda-transpiracao-ml" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Perda transpiração (ml)', 'Perda por transpiração (mililitros)')}</label>
                   <FieldInput id="rr-perda-transpiracao-ml" problem={valueProblem('sweat_loss_ml', sweatLossMl, savedForm?.sweatLossMl)} 
-                    type="number" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
+                    number="metros" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
                     value={sweatLossMl} onChange={e=>{setSweatLossMl(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-passos-totais" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Passos totais</label>
                   <FieldInput id="rr-passos-totais" problem={valueProblem('total_steps', totalSteps, savedForm?.totalSteps)} 
-                    type="number" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
+                    number="metros" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
                     value={totalSteps} onChange={e=>{setTotalSteps(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4283,7 +4290,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
                 <FieldInput number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
-                <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
+                <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, savedForm?.splits?.[i]?.minutes)} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>

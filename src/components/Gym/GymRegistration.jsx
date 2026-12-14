@@ -1183,9 +1183,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             <div className="min-w-0">
               <label htmlFor="gr-calorias-kcal" className="v2-rgym-lbl is-sub">Calorias (kcal)</label>
               <FieldInput id="gr-calorias-kcal"
-                type="number"
-                min="0"
-                step="1"
+                number="metros"
                 className="v2-num"
                 value={calories}
                 problem={metricProblem({ calories })}

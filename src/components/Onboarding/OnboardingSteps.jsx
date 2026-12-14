@@ -12,7 +12,7 @@ import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
 import { raceGoalProblem } from '../../utils/plausibleValues';
-import { BAD_NUMBER_TEXT, FieldInput, isUnreadableNumber, useNumberText } from '../shared/registration/Field';
+import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -70,8 +70,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
   const numberProps = useNumberText(number, rest.value, rest.onChange);
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
-  const [bad, setBad] = useState(false);
-  const error = bad ? BAD_NUMBER_TEXT : formError;
+  const [bad, setBad] = useState(null);
+  const error = bad || formError;
   const El = as;
   const multiline = as === 'textarea';
   return (
@@ -83,8 +83,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
         <El
           {...rest}
           {...numberProps}
-          onBlur={(e) => { setBad(isUnreadableNumber(e.currentTarget)); onBlur?.(e); }}
-          onInput={(e) => { setBad(false); onInput?.(e); }}
+          onBlur={(e) => { setBad(unreadableText(e.currentTarget)); onBlur?.(e); }}
+          onInput={(e) => { setBad(null); onInput?.(e); }}
           rows={multiline ? 3 : undefined}
           className={`v2-arr-ctl${suffix ? ' has-suffix' : ''}`}
           aria-invalid={error ? true : undefined}

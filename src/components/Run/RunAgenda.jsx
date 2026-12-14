@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { goalTimeText, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -58,7 +58,7 @@ import CourseProfilePanel from './CourseProfilePanel';
 import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
-import { joinThousands } from '../../utils/numberText';
+import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { newClientRequestId } from '../../utils/clientRequestId';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
@@ -77,20 +77,22 @@ function parseFormNumber(v) {
   return text ? Number(text) : NaN;
 }
 
-// O desnível são metros inteiros: «1.200» é mil e duzentos.
-const parseMeters = (v) => parseFormNumber(joinThousands(v));
+// O desnível são metros inteiros: «1.200» é mil e duzentos; «1,200» não se adivinha.
+const parseMeters = (v) => parseFormNumber(numberFromText('metros', v) ?? 'ilegível');
 
 // "Objetivo tempo total" tem de ficar em mm:ss ou h:mm:ss — um valor gravado
 // sem separador (ex.: "50") é ambíguo na apresentação (RaceHubView/RaceCard
 // mostravam-no cru, ver bug-013). m:ss aceita minutos com 1-2 dígitos.
-// As horas vão até três algarismos: uma ultra de vários dias passa das 99 horas.
-const TARGET_TIME_FORMAT_RE = /^(?:\d{1,2}:[0-5]\d|\d{1,3}:[0-5]\d:[0-5]\d)$/;
+// As horas vão até três algarismos: uma ultra de vários dias passa das 99 horas. Os minutos também: o
+// arranque grava «100:00», e a edição dessa prova ficava presa.
+const TARGET_TIME_FORMAT_RE = /^(?:\d{1,3}:[0-5]\d|\d{1,3}:[0-5]\d:[0-5]\d)$/;
 
 // Reformata "50" -> "50:00"; usado ao abrir uma prova antiga gravada antes
 // desta validação existir, e ao sair do campo enquanto se escreve uma nova.
 function normalizeTargetTimeValue(val) {
-  const str = (val || '').trim();
-  if (!str || str.includes(':')) return str;
+  const str = goalTimeText(val);
+  // «100:00» passa a «1:40:00»: a máscara do campo lia-o como uma hora.
+  if (!str || (str.includes(':') && !/^\d{3}:[0-5]\d$/.test(str))) return str;
   const secs = parseDurationToSeconds(str);
   return secs ? formatDuration(secs) : str;
 }
@@ -161,7 +163,7 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
     const elevation = parseMeters(draft.elevation_gain_m);
-    if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = 'Escreve só o número, por exemplo 1200.';
+    if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = numberTextProblem('metros', draft.elevation_gain_m);
     else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
   }
   const time = draft.target_time?.trim();
@@ -169,13 +171,15 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   const timeSecs = parseDurationToSeconds(time);
   const paceSecs = parsePaceToSeconds(pace);
   if (!(isCupRound && !time && !pace)) {
-    if (time && !TARGET_TIME_FORMAT_RE.test(time)) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    // O objetivo já gravado em que ninguém mexeu não trava.
+    const goalUntouched = !!timeSecs && time === normalizeTargetTimeValue(saved?.target_time);
+    if (time && !TARGET_TIME_FORMAT_RE.test(time) && !goalUntouched) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
     else if (time && !timeSecs) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
     // Cada um diz o seu, no seu campo (12.ª crítica, P2).
     if (pace && !paceSecs) errors.pace = 'Escreve o ritmo em minutos e segundos, por exemplo 5:20.';
     if (errors.goal || errors.pace) { /* já ditos */ } else if (!timeSecs && !paceSecs) errors.goal = 'Indica o tempo total ou o ritmo: o outro é calculado a partir dele.';
     // Sem distância, o que falta é ela: o outro valor sai sozinho quando a houver.
-    else if ((!timeSecs || !paceSecs) && !errors.distance) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
+    else if ((!timeSecs || !paceSecs) && !errors.distance && !(goalUntouched && !pace)) errors.goal = 'Não consegui ler o tempo ou o ritmo. Escreve só um dos dois.';
     // 100 km em 47:00 (10.ª crítica): o mesmo travão de ritmo impossível da corrida.
     else if (timeSecs && !errors.distance && !(Number(saved?.distance_km) === distance && Number(saved?.target_time_seconds) === timeSecs)) {
       const impossible = runTimeProblem({ text: time, distanceKm: distance });
@@ -574,7 +578,11 @@ export default function RunAgenda({ onClose }) {
       }
     } else {
       const prefill = racePrefillRef.current;
-      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill } : EMPTY_DRAFT;
+      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
+      const km = parseFormNumber(partida.distance_km);
+      const secs = parseDurationToSeconds(partida.target_time);
+      if (prefill && !partida.target_pace && km > 0 && secs) partida.target_pace = formatPace(Math.round(secs / km));
       setDraft(persisted ? { ...partida, ...persisted } : partida);
       setExperienceLevelCategoryKey(null);
       // Vindo do arranque há mesmo alterações por gravar — o aviso de saída

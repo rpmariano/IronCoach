@@ -69,6 +69,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
   it('fora dos limites diz o que escrever, no campo, e não inventa nem corta o número', () => {
     abrir();
     fireEvent.change(distancia(), { target: { value: '99999' } });
+    fireEvent.blur(distancia());
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Escreve um valor entre 0,1 e 1000 km.');
     expect(distancia()).toHaveAttribute('aria-invalid', 'true');
     expect(distancia()).toHaveAccessibleDescription(/entre 0,1 e 1000 km/);
@@ -78,9 +79,11 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     fireEvent.change(ritmo(), { target: { value: '3000' } });
     expect(tempo()).toHaveValue('500:00:00');
     fireEvent.change(ritmo(), { target: { value: '9959' } });
+    fireEvent.blur(ritmo());
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Escreve um ritmo entre 1:30 e 30:00 por km.');
     fireEvent.change(distancia(), { target: { value: '10' } });
     fireEvent.change(tempo(), { target: { value: '100' } });
+    fireEvent.blur(tempo());
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Para 10 km, escreve um tempo entre 15:00 e 5:00:00.');
     expect(tempo()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByTestId('pace-resultado')).toBeNull();
@@ -93,6 +96,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     expect(screen.queryByTestId('pace-resultado')).not.toBeInTheDocument();
     // "abc" e "0" também não são distâncias.
     fireEvent.change(distancia(), { target: { value: '0' } });
+    fireEvent.blur(distancia());
     expect(screen.queryByTestId('pace-resultado')).toBeNull();
     expect(screen.getByTestId('pace-problema')).toBeInTheDocument();
   });

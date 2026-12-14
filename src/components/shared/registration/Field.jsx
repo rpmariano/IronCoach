@@ -1,6 +1,6 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
-import { numberFromText, textFromNumber } from '../../../utils/numberText';
+import { numberFromText, numberTextProblem, textFromNumber } from '../../../utils/numberText';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
@@ -53,7 +53,9 @@ const withKeepVisible = (onFocus) => (e) => {
 
 /* «10-5» num <input type="number"> fica à vista, mas o browser entrega '' (badInput): parecia escrito e
    não contava. Diz-se ao sair do campo e ao guardar (11.ª crítica, P2). */
-export const BAD_NUMBER_TEXT = 'Escreve só o número, por exemplo 10,5.';
+export const BAD_NUMBER_TEXT = numberTextProblem('decimal');
+/** A frase do número que não se lê neste campo, ou null se se lê. */
+export const unreadableText = (el) => (isUnreadableNumber(el) ? numberTextProblem(el.dataset?.number, el.value) : null);
 export const isUnreadableNumber = (el) => (el?.dataset?.number
   ? numberFromText(el.dataset.number, el.value) === null
   : el?.type === 'number' && !!el.validity?.badInput);
@@ -83,7 +85,7 @@ export function badFieldIn(root) {
   const all = [...(root?.querySelectorAll?.('input') || [])].filter((i) => !i.readOnly && isBadField(i));
   const [el] = all;
   if (!el) return null;
-  const text = isUnreadableNumber(el) ? BAD_NUMBER_TEXT : el.dataset.problem;
+  const text = unreadableText(el) || el.dataset.problem;
   // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
   const nome = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
   const generica = /^(Escreve|Esta data|Escolhe|Indica)/.test(text);
@@ -139,21 +141,21 @@ export function useBadFieldGuard() {
   };
 }
 
-/** Um campo de número em texto (`number`: 'decimal' ou 'metros'): vê-se o que se escreveu, com vírgula, e o
+/** Um campo de número em texto (`number`: 'decimal', ou 'metros' para os inteiros com milhares): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 export function useNumberText(number, value, onChange) {
-  const [text, setText] = useState(() => textFromNumber(value));
+  const [text, setText] = useState(() => textFromNumber(value, number));
   const mine = number ? numberFromText(number, text) : '';
   const outer = value === null || value === undefined ? '' : String(value);
   const same = !number || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
-  useEffect(() => { if (!same) setText(textFromNumber(value)); }, [same, value]);
+  useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
   if (!number) return null;
   return {
     type: 'text',
     inputMode: number === 'metros' ? 'numeric' : 'decimal',
     'data-number': number,
-    value: same ? text : textFromNumber(value),
+    value: same ? text : textFromNumber(value, number),
     onChange: (e) => {
       setText(e.target.value);
       const target = { id: e.target.id, value: numberFromText(number, e.target.value) ?? '' };
@@ -167,13 +169,13 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);
-  const [bad, setBad] = useState(false);
+  const [bad, setBad] = useState(null); // a frase do número que não se lê
   const [left, setLeft] = useState(showProblem ? 'shown' : null); // como apareceu: ao sair ('blur') ou ao guardar ('shown')
   const tries = useContext(RevealContext);
   useEffect(() => { if (tries || showProblem) setLeft('shown'); }, [tries, showProblem]);
   const own = 'aria-invalid' in props;
   const said = !own && !!ctx?.message && !!props.id && ctx.field === props.id ? ctx.message : null;
-  const message = bad ? BAD_NUMBER_TEXT : (left && problem) || said || null;
+  const message = bad || (left && problem) || said || null;
   const errorId = fieldErrorIdOf(props.id || uid);
   const report = useRef(onProblem);
   report.current = onProblem;
@@ -185,9 +187,9 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
     <input
       ref={ref}
       onFocus={withKeepVisible(onFocus)}
-      onBlur={(e) => { setBad(isUnreadableNumber(e.currentTarget)); setLeft((l) => l || 'blur'); onBlur?.(e); }}
+      onBlur={(e) => { setBad(unreadableText(e.currentTarget)); setLeft((l) => l || 'blur'); onBlur?.(e); }}
       // onInput e não onChange: de «10-5» para vazio o valor é '' dos dois lados, e o React não avisa.
-      onInput={(e) => { setBad(false); setLeft(null); onInput?.(e); }}
+      onInput={(e) => { setBad(null); setLeft(null); onInput?.(e); }}
       data-problem={problem || undefined}
       className={`${FIELD_CLS} ${className}`.trim()}
       {...props}
