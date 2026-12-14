@@ -261,6 +261,25 @@ function planRunPrefill(item) {
   };
 }
 
+/* As parciais no formulário e de volta. O desnível de cada uma só vem dos prints e não tem campo: segue com
+   ela (`climb`, com os km a que se refere) e grava-se enquanto a distância for a mesma. Sem isto, editar uma
+   corrida lida dos prints apagava-o, e só abri-la já pedia reanálise (revisão da 12.ª crítica). */
+const splitToForm = (s) => ({
+  distance_km: s.distance_km || '',
+  minutes: s.time_seconds ? formatDuration(s.time_seconds) : '',
+  ...(s.elevation_gain_m != null ? { climb: { m: s.elevation_gain_m, km: s.distance_km || null } } : {}),
+});
+const splitsFromForm = (list) => list
+  .map((s) => {
+    const km = parseFloat(s.distance_km) || null;
+    return {
+      distance_km: km,
+      time_seconds: splitSeconds(s.minutes),
+      ...(s.climb && s.climb.km === km ? { elevation_gain_m: s.climb.m } : {}),
+    };
+  })
+  .filter((s) => s.distance_km || s.time_seconds);
+
 /* As métricas de uma corrida gravada, como os campos do formulário as mostram. A edição abre com elas,
    e é com elas que se vê o que o atleta mudou (editedTypedFields). */
 const runFormValues = (r) => {
@@ -294,7 +313,7 @@ const runFormValues = (r) => {
     ageGroupPosition: d.age_group_position || '',
     genderPosition: d.gender_position || '',
     participants: d.participants || '',
-    splits: d.splits ? d.splits.map(s => ({ distance_km: s.distance_km || '', minutes: s.time_seconds ? formatDuration(s.time_seconds) : '' })) : [],
+    splits: d.splits ? d.splits.map(splitToForm) : [],
     hrZones: d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [],
   };
 };
@@ -473,7 +492,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   // Training structure
   const [warmupMinutes, setWarmupMinutes] = useState('');
   const [recoverySeconds, setRecoverySeconds] = useState('');
-  const [splits, setSplits] = useState([]); // { distance_km, minutes }
+  const [splits, setSplits] = useState([]); // { distance_km, minutes, climb? }: splitToForm
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
   
   // Competition specifics (when runKind === 'competicao')
@@ -941,9 +960,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
 
   // Métricas do formulário na mesma forma com que são gravadas em runs.details.
   const buildDetailsFromForm = () => {
-    const parsedSplits = splits
-      .map(s => ({ distance_km: parseFloat(s.distance_km) || null, time_seconds: splitSeconds(s.minutes) }))
-      .filter(s => s.distance_km || s.time_seconds);
+    const parsedSplits = splitsFromForm(splits);
     const parsedHrZones = hrZones
       .map(z => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
       .filter(z => z.zone && z.minutes);
@@ -2216,10 +2233,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       if (extractedDetails.recovery_seconds) setRecoverySeconds(extractedDetails.recovery_seconds);
 
       if (extractedDetails.splits) {
-        setSplits(extractedDetails.splits.map(s => ({
-          distance_km: s.distance_km || '',
-          minutes: s.time_seconds ? formatDuration(s.time_seconds) : ''
-        })));
+        setSplits(extractedDetails.splits.map(splitToForm));
       }
       if (extractedDetails.hr_zones) {
         setHrZones(extractedDetails.hr_zones.map(z => ({
@@ -2346,10 +2360,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
       const distVal = parseFloat(runDistance);
       const durSecs = parseDurationToSeconds(runDuration);
 
-      const parsedSplits = splits.map(s => ({
-        distance_km: parseFloat(s.distance_km) || null,
-        time_seconds: splitSeconds(s.minutes)
-      })).filter(s => s.distance_km || s.time_seconds);
+      const parsedSplits = splitsFromForm(splits);
 
       const parsedHrZones = hrZones
         .map(z => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
@@ -2614,7 +2625,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         else kept += 1;
       }
       if (Array.isArray(read.splits) && read.splits.length && !(now.splits || []).length) {
-        setSplits(read.splits.map((x) => ({ distance_km: x.distance_km || '', minutes: x.time_seconds ? formatDuration(x.time_seconds) : '' })));
+        setSplits(read.splits.map(splitToForm));
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
@@ -2677,9 +2688,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
   /** Os campos do formulário (os de runFormValues) na forma do modo manual e do `typed`. */
   const typedFrom = (v) => {
     const distVal = parseFloat(v.runDistance);
-    const parsedSplits = v.splits
-      .map((x) => ({ distance_km: parseFloat(x.distance_km) || null, time_seconds: splitSeconds(x.minutes) }))
-      .filter((x) => x.distance_km || x.time_seconds);
+    const parsedSplits = splitsFromForm(v.splits);
     const parsedHrZones = v.hrZones
       .map((z) => ({ zone: parseInt(z.zone) || null, minutes: parseFloat(z.minutes) || null }))
       .filter((z) => z.zone && z.minutes);

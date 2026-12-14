@@ -463,6 +463,8 @@ export default function Perfil() {
     try {
       const updates = {};
       for (const key of dirtyKeys.current) updates[key] = draft[key];
+      // «2.400» passa por 2,4 enquanto se escreve, por isso só aqui é que se arredonda ao inteiro da coluna.
+      for (const key of ['calorie_goal', 'water_goal_ml']) if (typeof updates[key] === 'number') updates[key] = Math.round(updates[key]);
       if (typeof updates.display_name === 'string') updates.display_name = updates.display_name.trim();
 
       /* Ativar agora começa a contagem a partir deste momento, não do último
@@ -1078,9 +1080,9 @@ export default function Perfil() {
                   Calorias (kcal/dia)
                   {draft.calorie_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-calorias" type="number" value={draft.calorie_goal ?? ''}
+                <FieldInput id="perfil-calorias" number="metros" value={draft.calorie_goal ?? ''}
                   problem={goalProblem('calorie_goal')}
-                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+                  onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
                   style={draft.calorie_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               <div className={FIELD}>
@@ -1119,9 +1121,9 @@ export default function Perfil() {
                   Meta água (ml/dia)
                   {draft.water_goal_set_by_coach && <CoachBadge v2={v2} />}
                 </label>
-                <FieldInput id="perfil-agua" type="number" step="50" value={draft.water_goal_ml ?? ''}
+                <FieldInput id="perfil-agua" number="metros" value={draft.water_goal_ml ?? ''}
                   problem={goalProblem('water_goal_ml')}
-                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+                  onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
                   style={draft.water_goal_set_by_coach ? coachStyle : plainFieldStyle} />
               </div>
               )}

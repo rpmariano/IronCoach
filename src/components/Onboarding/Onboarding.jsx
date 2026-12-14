@@ -466,8 +466,8 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
-                 tudo (gravarProva); só se faltar um obrigatório é que o
-                 formulário de Prova abre, pré-preenchido.
+                 tudo (gravarProva); se falhou ou falta um obrigatório, o
+                 formulário de Prova abre, pré-preenchido (também em 'coach').
      - 'coach' → separador Coach, e é a Carol que abre a conversa sobre o
                  plano que prometeu no arranque (intent onboarding_start).
      - 'skip'  → saída pelo "Já uso a app noutro dispositivo" do passo 1: marca
@@ -498,23 +498,27 @@ export default function Onboarding({ reentry = false, onDone }) {
          conversa, já com tudo o que ele acabou de contar (ver
          Coach/Coach.jsx, onboarding_start). */
       setCoachIntent('onboarding_start');
-    } else if (destino === 'home') {
-      if (!reentry) setActiveTab('home');
-      if (temProva && !provaGravada) {
-        setRacePrefill({
-          new_id: idDaProva(),
-          name: draft.race_name.trim(),
-          date: draft.race_date,
-          distance_km: String(parseNum(draft.race_distance_km)),
-          race_type: draft.race_type,
-          location: draft.race_location.trim(),
-          target_time: goalTimeText(draft.race_target_time),
-          ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
-            ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
-            : {}),
-        });
-        setOpenCreationMode('race');
-      }
+    } else if (destino === 'home' && !reentry) {
+      setActiveTab('home');
+    }
+    /* Por gravar, o formulário abre nos dois destinos: a sair para a Carol, a
+       prova perdia-se sem uma palavra (revisão da 12.ª crítica). O separador
+       dela só se desenha ao fechar o formulário, e é aí que a conversa começa,
+       já com a prova. */
+    if (destino !== 'skip' && temProva && !provaGravada) {
+      setRacePrefill({
+        new_id: idDaProva(),
+        name: draft.race_name.trim(),
+        date: draft.race_date,
+        distance_km: String(parseNum(draft.race_distance_km)),
+        race_type: draft.race_type,
+        location: draft.race_location.trim(),
+        target_time: goalTimeText(draft.race_target_time),
+        ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
+          ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
+          : {}),
+      });
+      setOpenCreationMode('race');
     }
     onDone?.();
   }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);

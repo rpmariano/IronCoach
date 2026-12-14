@@ -11,6 +11,7 @@ import { numberFromText, numberTextProblem, textFromNumber } from '../../utils/n
 import { formatDuration, parseDurationToSeconds } from '../../utils/run';
 import { declaredRaceProblems, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import GymRegistration from '../Gym/GymRegistration';
+import Perfil from '../Perfil/Perfil';
 import Onboarding from '../Onboarding/Onboarding';
 import RunAgenda from '../Run/RunAgenda';
 import RunRegistration from '../Run/RunRegistration';
@@ -43,6 +44,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   useAppStore.setState({
     runs: [], gymSessions: [], meals: [], bodyAssessments: [], raceEvents: [], coachPlans: [], coachPlanItems: [], shoes: [], coachNotes: [],
+    coachIntent: null, activeTab: 'home',
     profile: { id: 'u1' }, session: { user: { id: 'u1' } }, editingRaceId: null, runRacePrefill: null, racePrefill: null, planItemPrefill: null, openCreationMode: null, registerDay: null, navGuard: null,
   });
   act(() => setDesignV2(true));
@@ -85,6 +87,65 @@ describe('uma parcial com décimos', () => {
   it('o texto já gravado não trava', () => {
     expect(splitTimeProblem('4:58.3', '4:58.3')).toBeNull();
     expect(splitTimeProblem('4:58.3')).toMatch(/mm:ss/);
+  });
+});
+
+describe('o desnível de cada parcial, lido dos prints', () => {
+  const lida = () => corrida({ splits: [{ distance_km: 1, time_seconds: 300, elevation_gain_m: 12 }, { distance_km: 1, time_seconds: 298.3, elevation_gain_m: 0 }, { distance_km: 0.5, time_seconds: 150, elevation_gain_m: 7 }] }, { distance_km: 2.5, duration_seconds: 750 });
+  const enviadas = () => db.invoke.mock.calls.at(-1)[1].body.splits;
+  it('abrir a edição não pede reanálise por causa dele, e guardar não lhe toca', async () => {
+    abreCorrida(lida());
+    await screen.findByLabelText('Tempo da parcial 1');
+    expect(screen.getByRole('button', { name: /^Guardar/ })).not.toHaveTextContent(/reanalisar/i);
+    guardar();
+    await waitFor(() => expect(gravacoes()).toHaveLength(1));
+    expect(db.invoke).not.toHaveBeenCalled();
+    expect(db.updates[0].row).not.toHaveProperty('details.splits');
+  });
+  it('fica nas parciais em que a distância não mudou, e acompanha-as quando se remove uma', async () => {
+    abreCorrida(lida());
+    fireEvent.change(await screen.findByLabelText('Tempo da parcial 2'), { target: { value: '5:10' } });
+    fireEvent.change(screen.getByLabelText('Distância da parcial 3 (km)'), { target: { value: '0,6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover parcial 1' }));
+    guardar();
+    await waitFor(() => expect(db.invoke).toHaveBeenCalled());
+    expect(enviadas()).toEqual([{ distance_km: 1, time_seconds: 310, elevation_gain_m: 0 }, { distance_km: 0.6, time_seconds: 150 }]);
+  });
+  it('escrever a mesma distância outra vez não o perde', async () => {
+    abreCorrida(lida());
+    const km = await screen.findByLabelText('Distância da parcial 1 (km)');
+    fireEvent.change(km, { target: { value: '' } });
+    fireEvent.change(km, { target: { value: '1,0' } });
+    fireEvent.change(screen.getByLabelText('Tempo da parcial 1'), { target: { value: '5:01' } });
+    guardar();
+    await waitFor(() => expect(db.invoke).toHaveBeenCalled());
+    expect(enviadas()[0]).toEqual({ distance_km: 1, time_seconds: 301, elevation_gain_m: 12 });
+  });
+});
+
+describe('as metas do Perfil', () => {
+  it('«2.400» nas calorias e na água são 2400, escritos letra a letra; «2,400» pergunta', async () => {
+    useAppStore.setState({ profile: { id: 'u1', calorie_goal: 2000, water_goal_ml: 2000 } });
+    monta(<Perfil />);
+    for (const id of ['perfil-calorias', 'perfil-agua']) {
+      for (const t of ['2', '2.', '2.4', '2.40', '2.400']) escreve(id, t);
+      fireEvent.blur(campo(id));
+      expect(campo(id)).toHaveValue('2.400');
+      expect(campo(id)).not.toHaveAttribute('aria-invalid');
+    }
+    fireEvent.click(campo('perfil-guardar'));
+    await waitFor(() => expect(db.updates).toHaveLength(1));
+    expect(db.updates[0].row).toMatchObject({ calorie_goal: 2400, water_goal_ml: 2400 });
+    escreveESai('perfil-calorias', '2,400');
+    expect(campo('perfil-calorias')).toHaveAccessibleDescription(/^Escreve 2400 ou 2,4/);
+  });
+  it('um decimal grava-se ao inteiro, como a coluna', async () => {
+    useAppStore.setState({ profile: { id: 'u1', calorie_goal: 2000 } });
+    monta(<Perfil />);
+    escreveESai('perfil-calorias', '2400,5');
+    fireEvent.click(campo('perfil-guardar'));
+    await waitFor(() => expect(db.updates).toHaveLength(1));
+    expect(db.updates[0].row.calorie_goal).toBe(2401);
   });
 });
 
@@ -232,6 +293,26 @@ describe('a prova do arranque', () => {
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
     expect(ids[1]).toBe(ids[0]);
     expect(useAppStore.getState().raceEvents.map((r) => r.id)).toEqual([ids[0]]);
+  });
+  it('se a gravação falha ao sair para a Carol, o formulário abre na mesma, e a conversa espera por ele', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    db.insertResults = [{ data: null, error: { message: 'Failed to fetch' } }];
+    const clica = ateAProva();
+    preenche();
+    clica('Continuar');
+    clica('Combinar o meu plano');
+    await waitFor(() => expect(useAppStore.getState().openCreationMode).toBe('race'));
+    const { id } = db.inserts.find((i) => i.table === 'race_events').row;
+    expect(useAppStore.getState()).toMatchObject({ activeTab: 'coach', coachIntent: 'onboarding_start', racePrefill: { name: 'Meia de Lisboa', new_id: id } });
+  });
+  it('gravada, a saída para a Carol não abre formulário nenhum', async () => {
+    const clica = ateAProva();
+    preenche();
+    clica('Continuar');
+    clica('Combinar o meu plano');
+    await waitFor(() => expect(useAppStore.getState().coachIntent).toBe('onboarding_start'));
+    expect(useAppStore.getState().raceEvents).toHaveLength(1);
+    expect(useAppStore.getState().openCreationMode).toBeNull();
   });
   it('uma data passada não manda para «Registar corrida», que ali não existe', () => {
     expect(declaredRaceProblems({ race_date: addDaysISO(todayISO(), -1) }).race_date).toBe('Esta data já passou. Indica o dia de uma prova que ainda vais correr.');
