@@ -78,7 +78,7 @@ describe('MissingMetricsBottomSheet', () => {
       render(<MissingMetricsBottomSheet {...comFonte} />);
       const cabecalhos = screen.getAllByText(/^O ecrã/).map((el) => el.textContent.replace(/\s+/g, ' '));
       expect(cabecalhos).toEqual([
-        'O ecrã Zonas de frequência cardíaca da Samsung Health traz estas 2:',
+        'O ecrã Zonas de Frequência Cardíaca da Samsung Health traz estas 2:',
         'O ecrã Dinâmica de Corrida da Samsung Health traz esta:',
       ]);
     });
@@ -90,7 +90,7 @@ describe('MissingMetricsBottomSheet', () => {
       expect(screen.getByText(/Métricas biomecânicas/)).toBeInTheDocument();
       // O rótulo da métrica e o nome do ecrã são a mesma frase aqui — o que
       // tem de haver são DUAS ocorrências: o cabeçalho e a linha da métrica.
-      expect(screen.getAllByText('Zonas de frequência cardíaca')).toHaveLength(2);
+      expect(screen.getAllByText(/^Zonas de frequência cardíaca$/i)).toHaveLength(2);
     });
   });
 
