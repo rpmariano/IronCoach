@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
 import { useDraftUserId } from '../../utils/useDraftUserId';
@@ -18,6 +19,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { ecraPrincipal } from '../../../supabase/functions/_shared/sourceApps.ts';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
@@ -29,6 +31,7 @@ import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetr
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
+import { sameAccount } from '../../utils/accountScope';
 
 const BODY_METRICS = [
   { key:'weight_kg',            label:'Peso',              unit:'kg',   dec:1 },
@@ -147,7 +150,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
      volta a ler (reviewed); com prints por ler, a Carol lê-os e o que ele
      escreveu ganha; sem prints, é o registo pelos valores (mode "manual").
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
-export default function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null }) {
+function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
@@ -165,6 +168,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   const [date, setDate] = useState(dateIso || todayISO());
   /* Hora da avaliação ('HH:MM', hora local; body_assessments.assessment_time)
@@ -281,7 +285,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     // servidor), nunca contra o rascunho restaurado.
     setOriginalSnapshot(analyticalSignature(a.date, a.notes, canonicalMetrics));
     originalDateRef.current = a.date;
-    if (persisted) setIsFormDirty(true);
+    if (persisted) { setIsFormDirty(true); setResumed({ savedAt: persisted.savedAt }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assessmentIdToEdit]);
 
@@ -292,6 +296,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     if (persisted.date) setDate(persisted.date);
     if (persisted.assessmentTime) { timeTouchedRef.current = true; setAssessmentTime(persisted.assessmentTime); }
     // A hora de agora só serve à pesagem de hoje: um rascunho de outro dia sem hora fica por preencher.
@@ -340,7 +345,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     const value = normalizeStartTime(assessmentTime);
     if (value === normalizeStartTime(assessment.assessment_time)) return assessment;
     try {
-      const { error } = await supabase.from('body_assessments').update({ assessment_time: value }).eq('id', assessment.id);
+      const { error } = await sameAccount(supabase.from('body_assessments').update({ assessment_time: value }).eq('id', assessment.id));
       if (error) throw error;
       return { ...assessment, assessment_time: value };
     } catch (err) {
@@ -383,7 +388,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     try {
       let savedAssessment = null;
       if (needsReanalysis) {
-        const editRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+        const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
           body: {
             mode: 'manual',
             assessment_id: assessmentIdToEdit,
@@ -393,24 +398,24 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
             metrics: payloadMetricsOf(metrics),
             ...fastingField(notes),
           },
-        }, ANALYZE_TIMEOUT_MS);
+        }, ANALYZE_TIMEOUT_MS));
         const { data, error } = editRes;
         if (error) throw saveError(editRes);
         if (data?.error) throw saveRefusal(data.error);
         savedAssessment = data?.assessment;
         useAppStore.getState().clearDismissedIntervention(assessmentIdToEdit);
       } else {
-        const { error } = await supabase
+        const { error } = await sameAccount(supabase
           .from('body_assessments')
           .update({ date })
-          .eq('id', assessmentIdToEdit);
+          .eq('id', assessmentIdToEdit));
         if (error) throw error;
         const currentAssessment = (bodyAssessments || []).find(a => a.id === assessmentIdToEdit);
         savedAssessment = currentAssessment ? { ...currentAssessment, date } : { id: assessmentIdToEdit, date };
       }
 
       savedAssessment = await persistAssessmentTime(savedAssessment);
-      if (profile?.id) await loadInitialData(profile.id);
+      if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedAssessment, needsReanalysis ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
     } catch (err) {
       console.error(err);
@@ -460,9 +465,9 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     setReadNote(null);
     setErrorMsg('');
     try {
-      const res = await invokeEdgeFunctionWithTimeout('analyze-body', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
         body: { mode: 'preview', images: photos.map(p => p.base64), mime_type: 'image/jpeg', notes: notes.trim() || null },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
@@ -491,7 +496,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     const hasTyped = Object.keys(typed).length > 0;
     // Os prints já lidos e os mesmos, com valores no formulário: não se volta a ler.
     const reviewed = hasTyped && readState?.count === photos.length;
-    const saveRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -504,7 +509,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
         ...fastingField(notes),
         ...(photos.length ? questionsPayload(printQuestions, printAnswers) : {}),
       },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     const { data, error } = saveRes;
     if (error) throw saveError(saveRes);
     if (data?.error) throw saveRefusal(data.error);
@@ -521,9 +526,9 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-body', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
         body: { mode: 'manual', date, assessment_time: normalizeStartTime(assessmentTime), notes: notes.trim() || null, metrics: payloadMetricsOf(metrics), ...fastingField(notes), client_request_id: requestId.get() },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -644,7 +649,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
-      status={status}
+      status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
@@ -672,7 +677,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
                   {renphoExtra && <span>{renphoExtra}</span>}
                 </span>
               </label>
-              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => setManualOpen(true)}>
+              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
                 Preencher à mão
               </button>
             </>
@@ -795,3 +800,5 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(BodyRegistration);

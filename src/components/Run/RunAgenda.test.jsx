@@ -470,7 +470,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       renderAgenda();
       abrirDetalhes();
       expect(distanceInput()).toHaveAttribute('inputmode', 'decimal');
-      fireEvent.click(screen.getByRole('button', { name: /^Meia Maratona$/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Meia maratona$/ }));
       expect(distanceInput().value).toBe('21.0975');
       expect(distanceInput().validity.valid).toBe(true);
     });
@@ -550,7 +550,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       renderAgenda();
       abrirDetalhes();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Meia Maratona' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Meia maratona' }));
       expect(distanceInput().value).toBe('21.0975');
     });
   });

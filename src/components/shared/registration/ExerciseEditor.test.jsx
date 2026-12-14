@@ -13,7 +13,7 @@ function Harness({ initial = [], lockerRows = [] }) {
     </>
   );
 }
-const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: `Abrir ${nome}` }));
+const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído:\\s*)?${nome}`), expanded: false }));
 const state = () => JSON.parse(screen.getByTestId('state').textContent);
 // O editor é só v2: os campos opcionais vazios fecham-se num «Detalhes»; o resto vive no ⋯.
 const detalhes = () => fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
@@ -71,7 +71,7 @@ describe('ExerciseEditor', () => {
     abrir('Leg Press');
     expect(bloco).toHaveAttribute('data-open', 'true');
     expect(screen.getByRole('button', { name: /^Série 1 de Leg Press feita$/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Leg Press' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Leg Press/, expanded: true }));
     expect(bloco).toHaveAttribute('data-open', 'false');
   });
 
@@ -222,7 +222,7 @@ describe('ExerciseEditor', () => {
 });
 
 describe('ExerciseEditor — stepper sem valores absurdos', () => {
-  const abrirEx = (nome) => fireEvent.click(screen.getByRole('button', { name: `Abrir ${nome}` }));
+  const abrirEx = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído:\\s*)?${nome}`), expanded: false }));
   it('«−» sem valor nem sugestão não faz nada (não grava 0)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
     abrirEx('Prensa');
@@ -230,19 +230,19 @@ describe('ExerciseEditor — stepper sem valores absurdos', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
   });
-  it('descer até 0 limpa o campo; escrever «-» não deixa negativos; os campos têm min=0', () => {
+  it('descer até 0 limpa o campo; «-5» não passa a 5 (13.ª crítica)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', sets: [{ ...newSet(), reps: '1', weight: '2.5' }] })]} />);
     abrirEx('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /^Menos 1 repetição da série 1/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Menos 2,5 kg da série 1/ }));
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '-5' } });
-    expect(state()[0].sets[0].reps).toBe('5');
-    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveAttribute('min', '0');
+    expect(state()[0].sets[0].reps).toBe('-5');
     const kg = screen.getByLabelText(/^Peso da série 1 \(kg\),/);
     fireEvent.change(kg, { target: { value: '-62,5' } });
-    expect(state()[0].sets[0].weight).toBe('62.5');
-    expect(kg).toHaveValue('62,5');
+    expect(state()[0].sets[0].weight).toBe('-62.5');
+    fireEvent.change(kg, { target: { value: '1.200' } });
+    expect(state()[0].sets[0].weight).toBe('1200');
   });
 });
 
@@ -252,9 +252,9 @@ describe('ExerciseEditor — um aberto de cada vez e séries feitas (#95, #108)'
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' }), feito]} />);
     const [prensa, supino] = screen.getAllByTestId('exercicio-bloco');
     expect(supino).toHaveAttribute('data-concluido', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Prensa' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Prensa/, expanded: false }));
     expect(prensa).toHaveAttribute('data-open', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Supino' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Concluído: ?Supino/, expanded: false }));
     expect(prensa).toHaveAttribute('data-open', 'false');
     expect(supino).toHaveAttribute('data-open', 'true');
     // A série feita é uma linha verde com os valores.
@@ -265,7 +265,7 @@ describe('ExerciseEditor — um aberto de cada vez e séries feitas (#95, #108)'
 describe('ExerciseEditor — o foco depois do ✓', () => {
   it('marcar o ✓ fecha a série e o foco fica no ✓ da linha verde; desmarcar volta ao ✓ dos campos', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', sets: [{ ...newSet(), reps: '10', weight: '50' }] })]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Prensa' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Prensa/, expanded: false }));
     fireEvent.click(screen.getByRole('button', { name: 'Série 1 de Prensa feita' }));
     expect(screen.getByTestId('serie-feita')).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Série 1 de Prensa feita' }));

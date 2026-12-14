@@ -14,6 +14,15 @@ import { fmtDayShort } from '../../utils/body';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
+/* O aviso das métricas em falta, e a confirmação a seguir a ele. Com a máquina carregada (a suite
+   completa) demoram mais de 1 s: a espera curta dava-os por ausentes, o teste seguia sem os fechar e
+   falhava mais à frente. Aqui espera-se por eles a sério, e a falta deles é a falha
+   (o tempo das outras esperas está em src/setupTests.js). */
+const ESPERA = { timeout: 10000 };
+async function prosseguirSemMetricas() {
+  fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, ESPERA));
+}
+
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
@@ -426,7 +435,7 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
       localStorage.setItem('ironcoach:corrida-rascunho:nova', JSON.stringify({ createdRun: gravada, avgHeartRate: '150' }));
       render(<RunRegistration onClose={onClose} />);
       await screen.findByAltText('Print 1');
-      expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
+      expect(screen.getByLabelText('FC média (bpm)')).toHaveValue('150');
       mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, details: { avg_heart_rate_bpm: 150 } } }, error: null });
       fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
       const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i });
@@ -611,7 +620,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     expect(body.images).toEqual(['AAA']);
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('8'); // o escrito ganhou
     expect(screen.getByPlaceholderText('00:00')).toHaveValue('45:12');
-    expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
+    expect(screen.getByLabelText('FC média (bpm)')).toHaveValue('150');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -1730,7 +1739,7 @@ describe('RunRegistration — modo prova', () => {
 
     const cabecalho = screen.getByTestId('race-mode-header');
     expect(cabecalho).toHaveTextContent('Meia de Lisboa');
-    expect(cabecalho).toHaveTextContent('Meia Maratona');
+    expect(cabecalho).toHaveTextContent('Meia maratona');
     expect(cabecalho).toHaveTextContent('Lisboa');
     expect(cabecalho).toHaveTextContent('1:52:00');
 
@@ -1864,8 +1873,7 @@ describe('RunRegistration — modo prova', () => {
     await selectPhoto();
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
+    await prosseguirSemMetricas();
 
     await waitFor(() => expect(mocks.updates.some(u => u.table === 'runs' && u.payload.details)).toBe(true));
     const detalhes = mocks.updates.find(u => u.table === 'runs' && u.payload.details).payload.details;
@@ -1885,8 +1893,7 @@ describe('RunRegistration — modo prova', () => {
     await selectPhoto();
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
+    await prosseguirSemMetricas();
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(useAppStore.getState().runs.some(r => r.id === 'run-9')).toBe(true));
@@ -2143,7 +2150,7 @@ describe('RunRegistration — modo prova', () => {
       });
       await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
       expect(draftMediaStore.save).toHaveBeenCalledWith(
-        'ironcoach:corrida-rascunho:nova::medal:race-1',
+        'ironcoach:corrida-rascunho:nova:prova-race-1::medal:race-1',
         expect.objectContaining({ mime: 'image/jpeg' }),
       );
       expect(draftMediaStore.save.mock.calls.every(([, value]) => !JSON.stringify(value ?? null).includes('diploma.jpg'))).toBe(true);
@@ -2256,9 +2263,8 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
-    await dispensarConfirmacao();
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
 
     // A prova gravou-se com o que a corrida já sabia — objetivo é o próprio
     // resultado, porque a coluna não admite "sem meta" (NOT NULL, > 0).
@@ -2288,9 +2294,8 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
-    await dispensarConfirmacao();
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mocks.inserts.some(i => i.table === 'race_events')).toBe(false);
@@ -2306,9 +2311,8 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
-    await dispensarConfirmacao();
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
 
     // Tentou — e a corrida fechou-se na mesma, sem ficar presa no ecrã.
     await waitFor(() => expect(mocks.inserts.some(i => i.table === 'race_events')).toBe(true));
@@ -2327,9 +2331,8 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
-    await dispensarConfirmacao();
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
   }
 
   it('a prova agendada do mesmo dia e da mesma distância (GPS a 10,3 km num 10 km): liga-se a ela e conclui-a, em vez de duplicar', async () => {
@@ -2401,8 +2404,7 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-jaagendada' } });
     fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:50:00' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
+    await prosseguirSemMetricas();
 
     await waitFor(() => expect(
       mocks.updates.some(u => u.table === 'runs' && u.payload.race_id === 'race-jaagendada'),
@@ -2440,9 +2442,8 @@ describe('RunRegistration — a prova de uma jornada do Troféu (§4.5)', () => 
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
-    await dispensarConfirmacao();
+    await prosseguirSemMetricas();
+    await dispensarConfirmacao(ESPERA);
 
     await waitFor(() => expect(
       mocks.updates.some(u => u.table === 'runs' && u.id === 'run-j3' && u.payload.race_id === 'race-j3'),

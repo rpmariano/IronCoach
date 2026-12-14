@@ -1,6 +1,7 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import { numberFromText, numberTextProblem, textFromNumber } from '../../../utils/numberText';
+import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
@@ -79,7 +80,26 @@ export function WithFieldError({ id, children }) {
   return <>{children(onProblem)}<FieldErrorText id={fieldErrorIdOf(id)} quiet={said?.quiet}>{said?.message}</FieldErrorText></>;
 }
 
-/** O primeiro campo errado dentro de `root`: { el, field, message }, ou null. */
+/** Uma linha com vários campos lado a lado: as frases vão para baixo da linha, uma por campo. Dentro dela a
+ *  frase era mais uma coluna e encolhia a caixa a 26 px (13.ª crítica, P1). `ids`: os campos, pela ordem;
+ *  `children(report)` desenha a linha, e cada campo leva `onProblem={report(id)}`. */
+export function FieldRow({ ids, className = '', children }) {
+  const [said, setSaid] = useState({});
+  const reports = useRef({});
+  const report = (id) => {
+    reports.current[id] ||= (message, quiet) => setSaid((prev) => ({ ...prev, [id]: { message, quiet } }));
+    return reports.current[id];
+  };
+  return (
+    <div className="mb-1.5">
+      <div className={className} data-testid="field-row">{children(report)}</div>
+      {ids.map((id) => <FieldErrorText key={id} id={fieldErrorIdOf(id)} className="mt-1" quiet={said[id]?.quiet}>{said[id]?.message}</FieldErrorText>)}
+    </div>
+  );
+}
+
+const labelOf = (el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
+/** O primeiro campo errado dentro de `root`: { el, field, message, count, summary }, ou null. */
 export const isBadField = (el) => isUnreadableNumber(el) || !!el?.dataset?.problem;
 export function badFieldIn(root) {
   const all = [...(root?.querySelectorAll?.('input') || [])].filter((i) => !i.readOnly && isBadField(i));
@@ -87,9 +107,9 @@ export function badFieldIn(root) {
   if (!el) return null;
   const text = unreadableText(el) || el.dataset.problem;
   // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
-  const nome = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '').trim();
-  const generica = /^(Escreve|Esta data|Escolhe|Indica)/.test(text);
-  return { el, count: all.length, field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
+  const nome = labelOf(el);
+  const generica = /^(Escreve|Esta data|Escolhe|Indica|\d)/.test(text);
+  return { el, count: all.length, summary: fieldsSummary(all.map((i) => ({ name: labelInSentence(labelOf(i)) || 'um campo' }))), field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
 }
 
 /** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
@@ -123,7 +143,7 @@ export function useBadFieldGuard() {
   const recheck = () => {
     if (!badField) return;
     const now = badFieldIn(rootRef.current);
-    if (now?.el !== badField.el || now.count !== badField.count || now.message !== badField.message) setBadField(now);
+    if (now?.el !== badField.el || now.count !== badField.count || now.summary !== badField.summary || now.message !== badField.message) setBadField(now);
   };
   useEffect(recheck);
   const [unreadable, setUnreadable] = useState(null);
@@ -141,7 +161,7 @@ export function useBadFieldGuard() {
   };
 }
 
-/** Um campo de número em texto (`number`: 'decimal', ou 'metros' para os inteiros com milhares): vê-se o que se escreveu, com vírgula, e o
+/** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 export function useNumberText(number, value, onChange) {
   const [text, setText] = useState(() => textFromNumber(value, number));
@@ -164,7 +184,11 @@ export function useNumberText(number, value, onChange) {
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number, ...props }, ref) {
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, ...rest }, ref) {
+  /* Um inteiro (type="number") é texto como os outros (13.ª crítica, P2): o campo do browser recusava «1 200». */
+  const { min: _min, max: _max, step: _step, type, ...others } = rest;
+  const number = kind || (type === 'number' ? 'metros' : undefined);
+  const props = number ? others : rest;
   const numberProps = useNumberText(number, props.value, props.onChange);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);

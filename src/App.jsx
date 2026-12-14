@@ -1467,10 +1467,7 @@ export default function App() {
             <>
               {activeTab === 'home' && <Home />}
               {activeTab === 'calendario' && (
-                <>
-                  <ScreenTitleV2 title="Calendário" onBack={backToMainTab} testId="screen-title-calendario" />
-                  <Calendar />
-                </>
+                <Calendar header={<ScreenTitleV2 title="Calendário" onBack={backToMainTab} testId="screen-title-calendario" />} />
               )}
               {activeTab === 'provas' && <RacesScreen />}
               {DASHBOARD_TABS.includes(activeTab) && <DashboardScreen activeModule={activeTab} />}

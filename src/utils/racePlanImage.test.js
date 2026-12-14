@@ -34,7 +34,7 @@ describe('racePlanImageModel — o que a imagem diz', () => {
     const plan = meia();
     const m = racePlanImageModel(plan, race);
     expect(m.name).toBe('Meia de Lisboa');
-    expect(m.when).toBe('20 set 2026 · partida às 09:30');
+    expect(m.when).toBe('20 set 2026 · partida às 9:30');
     expect(m.finish).toMatch(/^1:4\d:\d\d$/);
     expect(m.basis).toBe(basisLabel(plan));
     expect(m.rows).toHaveLength(plan.rows.length);

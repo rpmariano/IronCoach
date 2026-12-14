@@ -129,7 +129,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     expect(mais.tagName).toBe('DETAILS');
     expect(mais).not.toHaveAttribute('open');
     expect(within(mais).getByText('5 dados lidos do relógio').tagName).toBe('SUMMARY');
-    expect(within(mais).getByLabelText(/Frequência cardíaca média/)).toHaveValue(168);
+    expect(within(mais).getByLabelText(/Frequência cardíaca média/)).toHaveValue('168');
     expect(within(mais).getByLabelText(/Frequência cardíaca média/)).not.toBeVisible();
     expect(within(mais).getByText('Fisiologia e relógio')).toBeInTheDocument();
     // O nome é obrigatório: fica à vista, fora do recolhido.
@@ -201,7 +201,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
 
     const confirma = await lerPrint({ ...READ, official_time_seconds: 6822, position: 412 });
     expect(within(confirma).getByLabelText(/Tempo oficial/)).toHaveValue('1:53:42');
-    expect(within(confirma).getByLabelText(/Posição/)).toHaveValue(412);
+    expect(within(confirma).getByLabelText(/Posição/)).toHaveValue('412');
     expect(within(confirma).getByLabelText('Tempo pessoal')).toHaveValue('49:58');
     expect(screen.getByLabelText('Hora de partida')).toBeInTheDocument();
     const mais = screen.getByTestId('v2-reg-more');

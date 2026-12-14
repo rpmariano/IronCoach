@@ -6,6 +6,7 @@ import { pt } from 'date-fns/locale';
 import { muscleGroupLabel } from './exerciseLocker';
 import { mealNutrients } from './nutrition';
 import { lisbonTodayISO } from '../lib/utils';
+import { dayLabel } from './dayLabel';
 import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL } from '@formulas/mealSuggestions.ts';
 import { isWalkPlanItem, walkIntensity } from '@formulas/runKinds.ts';
 
@@ -134,6 +135,12 @@ export function planItemTitle(item, raceName = null) {
   // Um dia só com refeições sugeridas não é um descanso que alguém decidiu.
   if (isMealOnlyItem(item)) return MEAL_ONLY_DAY_LABEL;
   return 'Descanso';
+}
+
+/** «Rodagem · 8 km, terça, 15 dez»: o treino do plano e o dia dele, no título do registo que o conclui. */
+export function planItemWithDay(item) {
+  const dia = String(item?.planned_date || '').slice(0, 10);
+  return [planItemTitle(item), dia && `${formatWeekday(dia).replace('-feira', '')}, ${dayLabel(dia)}`].filter(Boolean).join(', ');
 }
 
 export function trainingItems(items = []) {

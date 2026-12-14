@@ -27,6 +27,16 @@ export function useFocusTitleOnOpen() {
   }, []);
 }
 
+/** «Preencher à mão»: o botão sai com o formulário a abrir; o foco vai para o primeiro campo (13.ª crítica, P2). */
+export function focusFirstField() {
+  setTimeout(() => {
+    if (document.activeElement?.matches?.('input, select, textarea')) return; // já está num campo
+    const el = [...document.querySelectorAll('.reg-form input, .reg-form select, .reg-form textarea')]
+      .find((f) => !f.disabled && !['file', 'hidden', 'checkbox', 'radio'].includes(f.type) && !f.closest('[hidden], [inert], details:not([open])'));
+    if (el) el.focus(); else rescueFocus();
+  }, 0);
+}
+
 /** Só se o foco se perdeu (caiu no body). */
 export function rescueFocus(preferred = null) {
   const at = typeof document === 'undefined' ? null : document.activeElement;

@@ -6,23 +6,23 @@ import { useDesignV2 } from '../../utils/designV2';
 import { agruparCamposPorEcra, appDaFonte } from '../../../supabase/functions/_shared/sourceApps.ts';
 
 export const METRIC_CONFIGS = {
-  distance_km: { label: 'Distância da Corrida (km)', icon: <Navigation className="w-4 h-4 text-[var(--run)]" /> },
-  duration_seconds: { label: 'Duração Total da Corrida', icon: <Zap className="w-4 h-4 text-[var(--run)]" /> },
-  avg_heart_rate_bpm: { label: 'Frequência Cardíaca (Média / Máxima)', icon: <HeartPulse className="w-4 h-4 text-[var(--run)]" /> },
-  cadence_spm: { label: 'Cadência de Corrida (spm)', icon: <Zap className="w-4 h-4 text-[var(--run)]" /> },
-  elevation_gain_m: { label: 'Desnível Acumulado (m)', icon: <Navigation className="w-4 h-4 text-[var(--run)]" /> },
-  sweat_loss_ml: { label: 'Perda por Transpiração (ml)', icon: <Droplet className="w-4 h-4 text-[var(--run)]" /> },
-  biomechanics: { label: 'Métricas Biomecânicas (Contacto solo, Oscilação, Assimetria)', icon: <Activity className="w-4 h-4 text-[var(--run)]" /> },
+  distance_km: { label: 'Distância da corrida (km)', icon: <Navigation className="w-4 h-4 text-[var(--run)]" /> },
+  duration_seconds: { label: 'Duração total da corrida', icon: <Zap className="w-4 h-4 text-[var(--run)]" /> },
+  avg_heart_rate_bpm: { label: 'Frequência cardíaca (média e máxima)', icon: <HeartPulse className="w-4 h-4 text-[var(--run)]" /> },
+  cadence_spm: { label: 'Cadência (passos por minuto)', icon: <Zap className="w-4 h-4 text-[var(--run)]" /> },
+  elevation_gain_m: { label: 'Desnível acumulado (m)', icon: <Navigation className="w-4 h-4 text-[var(--run)]" /> },
+  sweat_loss_ml: { label: 'Perda por transpiração (ml)', icon: <Droplet className="w-4 h-4 text-[var(--run)]" /> },
+  biomechanics: { label: 'Métricas biomecânicas (contacto com o solo, oscilação, assimetria)', icon: <Activity className="w-4 h-4 text-[var(--run)]" /> },
   thresholds: { label: 'Limiares aeróbio e anaeróbio (batimentos por minuto)', icon: <HeartPulse className="w-4 h-4 text-[var(--run)]" /> },
-  splits: { label: 'Splits / Voltas por km', icon: <Split className="w-4 h-4 text-[var(--run)]" /> },
-  hr_zones: { label: 'Zonas de Frequência Cardíaca', icon: <HeartPulse className="w-4 h-4 text-[var(--run)]" /> },
-  total_steps: { label: 'Passos Totais', icon: <Footprints className="w-4 h-4 text-[var(--run)]" /> },
+  splits: { label: 'Parciais (voltas por km)', icon: <Split className="w-4 h-4 text-[var(--run)]" /> },
+  hr_zones: { label: 'Zonas de frequência cardíaca', icon: <HeartPulse className="w-4 h-4 text-[var(--run)]" /> },
+  total_steps: { label: 'Passos totais', icon: <Footprints className="w-4 h-4 text-[var(--run)]" /> },
 };
 
 /* Numa caminhada, "da Corrida" no rótulo estava errado. */
 const WALK_LABELS = {
-  distance_km: 'Distância da Caminhada (km)',
-  duration_seconds: 'Duração Total da Caminhada',
+  distance_km: 'Distância da caminhada (km)',
+  duration_seconds: 'Duração total da caminhada',
 };
 
 /* Uma linha por métrica em falta — o que o painel sempre mostrou. */

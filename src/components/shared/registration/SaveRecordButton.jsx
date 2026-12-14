@@ -6,18 +6,20 @@ import { Loader2, RefreshCw } from 'lucide-react';
     `retry`: a análise falhou; o botão repete-a e chama-se «Tentar de novo», sem um segundo ao lado. */
 export const ANALYSIS_NOTE = 'A análise vem logo a seguir.';
 
-/** Há um erro na barra: a nota da análise cala-se, senão prometia o que não vai acontecer (12.ª crítica). */
+/** Há um erro na barra: a nota da análise cala-se, senão prometia o que não vai acontecer (12.ª crítica).
+    Também com o botão inativo: antes de haver dados não há análise a seguir (13.ª crítica). */
 export const BarErrorContext = createContext(false);
 
-export default function SaveRecordButton({ label, onClick, disabled = false, busy = false, retry = false, note = true, 'data-testid': testId, 'aria-describedby': describedBy }) {
+export default function SaveRecordButton({ id, label, onClick, disabled = false, busy = false, retry = false, note = true, 'data-testid': testId, 'aria-describedby': describedBy }) {
   const barError = useContext(BarErrorContext);
   const again = retry || label === 'Tentar de novo';
   return (
     <div className="w-full flex flex-col gap-1.5">
-      {note && !busy && !again && !barError && (
+      {note && !busy && !disabled && !again && !barError && (
         <p id="reg-analysis-note" data-testid="reg-analysis-note" className="text-[13px] leading-snug text-center text-[var(--text-2)]">{ANALYSIS_NOTE}</p>
       )}
       <button
+        id={id}
         type="button"
         className="v2-btn is-ic mt-0!"
         data-testid={testId}

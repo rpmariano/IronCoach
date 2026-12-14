@@ -116,7 +116,7 @@ export default function CreatedRecordModal() {
   };
 
   return (
-    <PremiumModal isOpen={true} onClose={handleClose} title="Registo Guardado">
+    <PremiumModal isOpen={true} onClose={handleClose} title="Registo guardado">
       <div className="space-y-5 px-1 pb-6 pt-2">
         
         {v2 ? (

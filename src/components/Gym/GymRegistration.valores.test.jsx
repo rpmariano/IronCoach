@@ -41,7 +41,7 @@ describe('Ginásio · valores fora do possível', () => {
 
   it('a FC mudada para outro valor impossível continua a travar', async () => {
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
-    await waitFor(() => expect(FC()).toHaveValue(25));
+    await waitFor(() => expect(FC()).toHaveValue('25'));
     fireEvent.change(FC(), { target: { value: '26' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByTestId('save-error-line')).toHaveTextContent('FC média: 26 bpm está fora do possível (entre 30 e 240 bpm).');
@@ -57,7 +57,7 @@ describe('Ginásio · valores fora do possível', () => {
   it('5000 repetições dizem-se ao sair do campo, e não se gravam', async () => {
     useAppStore.setState({ gymSessions: [{ ...ANTIGO, avg_hr: 120, max_hr: 150, workout_session_sets: [{ id: 'x1', exercise_name: 'Supino', position: 1, set_number: 1, reps: 10, weight_kg: 50, created_at: '2026-01-01T10:00:00Z' }] }] });
     render(<GymRegistration onClose={vi.fn()} sessionIdToEdit="s1" />);
-    const abrir = screen.queryByRole('button', { name: 'Abrir Supino' });
+    const abrir = screen.queryByRole('button', { name: /^Supino/, expanded: false });
     if (abrir) fireEvent.click(abrir);
     await waitFor(() => expect(document.querySelector('input[id^="gs-reps-"]')).not.toBeNull());
     const reps = document.querySelector('input[id^="gs-reps-"]');
@@ -80,9 +80,9 @@ describe('Ginásio · valores fora do possível', () => {
     expect(screen.getByTestId('gr-duracao-lida')).toHaveTextContent('1 h 30 min');
     expect(campo).toHaveAccessibleDescription('1 h 30 min');
     fireEvent.change(campo, { target: { value: 'uma hora' } });
-    expect(screen.queryByTestId('gr-duracao-erro')).toBeNull(); // ainda a escrever
+    expect(screen.queryByTestId('field-error')).toBeNull(); // ainda a escrever
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
-    expect(await screen.findByTestId('gr-duracao-erro')).toHaveTextContent('não percebi «uma hora»');
+    expect(await screen.findByTestId('field-error')).toHaveTextContent('não percebi «uma hora»');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(campo).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();

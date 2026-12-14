@@ -1,3 +1,4 @@
+import { clockText } from '../../utils/startTime';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Footprints, UtensilsCrossed, Moon, Clock, Trophy } from 'lucide-react';
 import CoachAvatar from '../Coach/CoachAvatar';
@@ -160,7 +161,7 @@ export default function CarolWelcome({ welcome, onClose, now = new Date() }) {
       <div className="cw-col">
         <div className="cw-head">
           <span className="cw-date">{data}</span>
-          <span className="cw-hora v2-num">{hora}</span>
+          <span className="cw-hora v2-num">{clockText(hora)}</span>
         </div>
 
         {/* A arte: curvas de nível, o arco do dia e ela ao centro. */}

@@ -42,7 +42,7 @@ const BOTAO = { minHeight: 44 };
 
 const capitalizar = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
-/** "Domingo, 24 de janeiro · 7,4 km às 9h30 · Cascais" (+ "(provável)",
+/** "Domingo, 24 de janeiro · 7,4 km às 9:30 · Cascais" (+ "(provável)",
  *  "Adiada", "Cancelada", "Data por anunciar"). */
 export function linhaDeDados(round, today) {
   const day = typeof round?.date === 'string' ? round.date.slice(0, 10) : null;

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
+import { sameAccount } from '../../utils/accountScope';
 import { useToast } from '../shared/ToastProvider';
 import { deleteFoodRule, isQuantityRule, QUANTITY_SUFFIX, ruleLabel, saveFoodRule } from '../../utils/pantry';
 import { FieldInput } from '../shared/registration/Field';
@@ -32,8 +33,8 @@ export default function FoodRuleSheet({ rule = null, onClose }) {
     setBusy(true);
     setError('');
     try {
-      await fn();
-      await loadPantry?.();
+      await sameAccount(fn());
+      await sameAccount(loadPantry?.());
       showToast(done);
       onClose();
     } catch (e) {

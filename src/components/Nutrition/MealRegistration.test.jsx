@@ -112,7 +112,8 @@ describe('MealRegistration — Guardar refeição por foto (analyze-meal)', () =
   it('a hora é sugerida pelo tipo, segue-o até ser tocada, e grava-se em meals.meal_time a seguir à análise', async () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1' }, items: [] }, error: null });
     mocks.updateMeal.mockReset().mockResolvedValue({ error: null });
-    render(<MealRegistration onClose={onClose} />);
+    // Num dia passado: hoje, a sugestão nunca é uma hora que ainda não chegou (13.ª crítica, P3).
+    render(<MealRegistration onClose={onClose} dateIso="2026-01-10" />);
     fireEvent.click(screen.getByRole('button', { name: /^Jantar$/i }));
     expect(screen.getByLabelText('Hora da refeição')).toHaveValue('20:00');
     fireEvent.click(screen.getByRole('button', { name: /^Almoço$/i }));
@@ -134,7 +135,7 @@ describe('MealRegistration — Guardar refeição por foto (analyze-meal)', () =
   it('com a hora já gravada pela analyze-meal, não repete o update à parte', async () => {
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-2', meal_time: '20:00:00' }, items: [] }, error: null });
     mocks.updateMeal.mockReset().mockResolvedValue({ error: null });
-    render(<MealRegistration onClose={onClose} />);
+    render(<MealRegistration onClose={onClose} dateIso="2026-01-10" />);
     fireEvent.click(screen.getByRole('button', { name: /^Jantar$/i }));
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
@@ -1478,14 +1479,10 @@ describe('MealRegistration — bug #100 (o mais recente primeiro; cursor no fim 
 });
 
 describe('MealRegistration — as gramas com decimais não se juntam (revisão do #100)', () => {
-  it('cleanGrams: vírgula e ponto dão decimal; o lixo sai; um só separador', async () => {
-    const { cleanGrams } = await import('./MealRegistration');
-    expect(cleanGrams('12,5')).toBe('12.5');
-    expect(cleanGrams('12.5')).toBe('12.5');
-    expect(cleanGrams(' 12,5 g')).toBe('12.5');
-    expect(cleanGrams('1.2.3')).toBe('1.23');
-    expect(cleanGrams('150')).toBe('150');
-    expect(cleanGrams('')).toBe('');
+  it('as gramas seguem a regra dos outros campos: milhares, vírgula e o sinal (13.ª crítica)', async () => {
+    const { numberFromText } = await import('../../utils/numberText');
+    expect(['12,5', '1 200', '1.200', '-5', ''].map((t) => numberFromText('carga', t))).toEqual(['12.5', '1200', '1200', '-5', '']);
+    expect(numberFromText('carga', '1,200')).toBeNull();
   });
 
   it('escrever ou colar «12,5» no campo das gramas fica 12,5 g, não 125', () => {
@@ -1494,12 +1491,14 @@ describe('MealRegistration — as gramas com decimais não se juntam (revisão d
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
     const gramas = screen.getByLabelText('Gramas de Azeite');
     fireEvent.change(gramas, { target: { value: '12,5' } });
-    expect(gramas).toHaveValue('12.5');
-    fireEvent.change(gramas, { target: { value: '12.5' } });
-    expect(gramas).toHaveValue('12.5');
-    // Colado com texto à volta.
+    expect(gramas).toHaveValue('12,5');
+    expect(gramas).not.toHaveAttribute('data-problem');
+    // Colado com a unidade: lê-se na mesma.
     fireEvent.change(gramas, { target: { value: '12,5 g' } });
-    expect(gramas).toHaveValue('12.5');
+    fireEvent.blur(gramas);
+    expect(gramas).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(gramas, { target: { value: '-5' } });
+    expect(gramas).toHaveAttribute('data-problem');
   });
 });
 

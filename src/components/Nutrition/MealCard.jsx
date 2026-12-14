@@ -1,9 +1,10 @@
+import { fmtNumber } from '../../utils/verdicts/shared';
 import React, { useState } from 'react';
 import { deleteRecordWithUndo } from '../../utils/recordDeletion';
 import { dayLabel } from '../../utils/dayLabel';
 import { ChevronDown, ChevronUp, Sunrise, Coffee, Sun, Cookie, Moon, Utensils, Trash2, MessageSquare, Loader2, Flame, Beef, Wheat, Droplet, Award, PencilLine, HelpCircle } from 'lucide-react';
 import { mealNutrients, itemNutrients, mealTypeLabel } from '../../utils/nutrition';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import CoachText from '../shared/CoachText';
@@ -126,14 +127,14 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
               {mealTypeLabel(meal.meal_type)}
             </h4>
             <p className="text-xs text-[var(--text-3)] font-medium">
-              {[formattedDate, normalizeStartTime(meal.meal_time)].filter(Boolean).join(' · ')} · {items.length} item(s)
+              {[formattedDate, clockText(meal.meal_time)].filter(Boolean).join(' · ')} · {items.length} item(s)
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <span className="text-sm font-bold text-[var(--text-1)]">
-            {n.calories.toFixed(0)} kcal
+            {fmtNumber(n.calories, 0)} kcal
           </span>
           {/* A linha inteira é clicável, mas o chevron é o controlo real —
               é ele que dá acesso por teclado e o estado ao leitor de ecrã. */}
@@ -181,10 +182,10 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         <div className="space-y-3 pt-2 border-t border-[var(--border-glass)] fade-in">
           {/* Pílulas Coloridas com Ícones + Valores Reais */}
           <div className="flex items-center gap-2 flex-wrap">
-            <MacroPill testId="macro-kcal" color="var(--neon-kcal)" icon={Flame}>{n.calories.toFixed(0)} kcal</MacroPill>
-            <MacroPill testId="macro-proteina" color="var(--neon-proteina)" icon={Beef}>{n.protein.toFixed(1)}g Proteína</MacroPill>
-            <MacroPill testId="macro-hidratos" color="var(--neon-hidratos)" icon={Wheat}>{n.carbs.toFixed(1)}g Hidratos</MacroPill>
-            <MacroPill testId="macro-gordura" color="var(--neon-gordura)" icon={Droplet}>{n.fat.toFixed(1)}g Gordura</MacroPill>
+            <MacroPill testId="macro-kcal" color="var(--neon-kcal)" icon={Flame}>{fmtNumber(n.calories, 0)} kcal</MacroPill>
+            <MacroPill testId="macro-proteina" color="var(--neon-proteina)" icon={Beef}>{fmtNumber(n.protein, 1)}g Proteína</MacroPill>
+            <MacroPill testId="macro-hidratos" color="var(--neon-hidratos)" icon={Wheat}>{fmtNumber(n.carbs, 1)}g Hidratos</MacroPill>
+            <MacroPill testId="macro-gordura" color="var(--neon-gordura)" icon={Droplet}>{fmtNumber(n.fat, 1)}g Gordura</MacroPill>
           </div>
 
           {/* Photos if present */}
@@ -233,7 +234,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
                 </div>
 
                 <p className="text-[11px] text-[var(--text-3)] font-medium">
-                  {ni.calories.toFixed(0)} kcal · P {ni.protein.toFixed(1)}g · H {ni.carbs.toFixed(1)}g · G {ni.fat.toFixed(1)}g
+                  {fmtNumber(ni.calories, 0)} kcal · P {fmtNumber(ni.protein, 1)}g · H {fmtNumber(ni.carbs, 1)}g · G {fmtNumber(ni.fat, 1)}g
                 </p>
               </div>
             );

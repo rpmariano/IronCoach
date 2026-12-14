@@ -1138,18 +1138,17 @@ function coruja({ treinos }) {
     .sort((a, b) => (dayOf(a.run.date) || '').localeCompare(dayOf(b.run.date) || ''));
 
   const passos = noturnos.map((x, i) => ({ valor: i + 1, date: dayOf(x.run.date) }));
-  const horaTexto = (h) => `${String(h).padStart(2, '0')}h`;
 
   const sessoes = newestFirst([
-    ...noturnos.map(({ run, hora }) => sessaoDaCorrida(run, { status: 'conta', meta: `começou às ${horaTexto(hora)}`, porque: 'Treino noturno.' })),
-    ...comHora.filter((x) => !x.noturno).map(({ run, hora }) => sessaoDaCorrida(run, { status: 'falhou', meta: `começou às ${horaTexto(hora)}`, porque: 'Fora da janela da noite.' })),
+    ...noturnos.map(({ run }) => sessaoDaCorrida(run, { status: 'conta', meta: `começou às ${horaMinutoDe(run.start_time)}`, porque: 'Treino noturno.' })),
+    ...comHora.filter((x) => !x.noturno).map(({ run }) => sessaoDaCorrida(run, { status: 'falhou', meta: `começou às ${horaMinutoDe(run.start_time)}`, porque: 'Fora da janela da noite.' })),
     ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: null, porque: 'Sem hora de início no registo.' })),
   ]);
 
   return badgeDeNiveis({
     key: 'coruja',
     name: 'Coruja',
-    rule: `Treinos começados às ${CORUJA_NOITE}:00 ou mais tarde, ou antes das 0${CORUJA_MADRUGADA}:00: 5 para bronze, 15 para prata, 30 para ouro.`,
+    rule: `Treinos começados às ${CORUJA_NOITE}:00 ou mais tarde, ou antes das ${CORUJA_MADRUGADA}:00: 5 para bronze, 15 para prata, 30 para ouro.`,
     familia: 'amuletos',
     cor: 'neutro',
     glifo: 'moon',
@@ -3058,10 +3057,10 @@ function horaEMinutoDe(startTime) {
 
 const doisDigitos = (n) => String(n).padStart(2, '0');
 
-/** "07:34" — a hora de início normalizada, ou null. */
+/** "7:34": a hora de início, como se mostra, ou null. */
 function horaMinutoDe(startTime) {
   const t = horaEMinutoDe(startTime);
-  return t ? `${doisDigitos(t.h)}:${doisDigitos(t.min)}` : null;
+  return t ? `${t.h}:${doisDigitos(t.min)}` : null;
 }
 
 /** "07:30" — a meia-hora do relógio a que uma hora de início pertence. */
@@ -3070,10 +3069,10 @@ function meiaHoraDe(startTime) {
   return t ? `${doisDigitos(t.h)}:${t.min < 30 ? '00' : '30'}` : null;
 }
 
-/** "07:00-07:29" — a gaveta, dita por extenso. */
+/** "7:00-7:29": a gaveta, dita por extenso. */
 function labelMeiaHora(chave) {
   const [h, m] = chave.split(':').map(Number);
-  return `${chave}-${String(h).padStart(2, '0')}:${m === 0 ? '29' : '59'}`;
+  return m === 0 ? `${h}:00-${h}:29` : `${h}:30-${h}:59`;
 }
 
 function relogioSuico({ treinos }) {

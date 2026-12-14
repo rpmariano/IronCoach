@@ -114,11 +114,10 @@ describe('Registo da prova — a ligação falha depois de gravar à mão', () =
     renderReg();
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '56:40' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
-    const prosseguir = await screen.findByRole('button', { name: /Prosseguir/ }).catch(() => null);
-    if (prosseguir) fireEvent.click(prosseguir);
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir/ }));
     await waitFor(() => expect(mocks.ops.some((o) => o.patch?.race_id)).toBe(true));
     await screen.findByRole('button', { name: /Tentar de novo/ });
-    const rascunho = () => JSON.parse(localStorage.getItem('ironcoach:u:user-1:corrida-rascunho:nova'));
+    const rascunho = () => JSON.parse(localStorage.getItem('ironcoach:u:user-1:corrida-rascunho:nova:prova-race-1'));
     await new Promise((r) => { setTimeout(r, 800); });
     expect(rascunho()).toMatchObject({ createdRun: { id: 'run-1' }, createdManual: true });
   });

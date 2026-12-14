@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { rescueFocusSoon, useFocusTitleOnOpen } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -162,6 +163,9 @@ function Stat({ value, suffix, label, testId }) {
 export default function PlanoScreen({ onClose }) {
   const { coachPlans, coachPlanItems, raceEvents, runs, gymSessions, setActiveTab } = useAppStore();
   const { consertando, consertar } = usePlanFix();
+  // O foco entra no título ao abrir e volta ao ecrã de baixo ao fechar: ficava no topo da página.
+  useFocusTitleOnOpen();
+  useEffect(() => () => rescueFocusSoon(), []);
   const today = todayISO();
   const [mealDay, setMealDay] = useState(null);
 
@@ -377,6 +381,8 @@ export default function PlanoScreen({ onClose }) {
               : `Semana de ${formatDayMonth(w.start)} a ${formatDayMonth(addDaysISO(w.start, 6))}`;
           return (
           <div key={w.start} ref={isCurrent ? currentWeekRef : null} style={{ scrollMarginTop: 12 }}>
+            {/* As semanas são títulos de nível 2 e os dias de nível 3 (13.ª crítica, P3): o ecrã só tinha o h1. */}
+            <h2 className="v2-plano-week-h">
             <button
               type="button"
               data-testid={`plano-semana-${w.start}`}
@@ -390,6 +396,7 @@ export default function PlanoScreen({ onClose }) {
                 ? <ChevronUp size={18} aria-hidden="true" />
                 : <ChevronDown size={18} aria-hidden="true" />}
             </button>
+            </h2>
             {isOpen && w.days.map((d) => {
               const estado = estadoDoDia(d.dateISO, { today, items: d.items, raceEvents, runs, gym: gymSessions });
               const prova = estado.race;
@@ -415,7 +422,7 @@ export default function PlanoScreen({ onClose }) {
                   </span>
 
                   <div className="v2-plano-day-main">
-                    <div className={`v2-plano-day-t${unplanned && !prova ? ' is-unplanned' : ''}`}>
+                    <div role="heading" aria-level={3} className={`v2-plano-day-t${unplanned && !prova ? ' is-unplanned' : ''}`}>
                       {prova ? ['Prova', prova.name, prova.distance_km > 0 ? `${String(Number(prova.distance_km)).replace('.', ',')} km` : null].filter(Boolean).join(' · ')
                         : dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}
                     </div>

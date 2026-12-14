@@ -4,6 +4,7 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { useAppStore } from '../../store';
 import { spellFem } from '../../utils/verdicts/shared';
 import CarolQuestionsForm, { questionsImpactText, questionImpactText, learnedLine } from '../shared/CarolQuestionsForm';
+import { sameAccount } from '../../utils/accountScope';
 
 /* As perguntas da Carol sobre uma refeição (bug #52, fase B, 2026-10-04:
    «em vez de a Carol estar a adivinhar determinadas situações, pode
@@ -28,9 +29,9 @@ export default function CarolQuestions({ meal, onAnswered, onLater }) {
   const questions = openCarolQuestions(meal);
 
   const submit = async (answers) => {
-    const { data, error: err } = await invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const { data, error: err } = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
       body: { mode: 'answer', meal_id: meal.id, answers },
-    }, ANALYZE_TIMEOUT_MS);
+    }, ANALYZE_TIMEOUT_MS));
     if (err) throw new Error(err);
     if (data?.error) throw new Error(data.error);
     const updated = data.meal;

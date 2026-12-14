@@ -42,7 +42,7 @@ describe('O rascunho grava-se JÁ ao sair da app', () => {
     expect(restorePersistedFormDraft('ironcoach:teste')).toBeNull();
     setVisibility('hidden');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(restorePersistedFormDraft('ironcoach:teste')).toEqual({ a: 2 });
+    expect(restorePersistedFormDraft('ironcoach:teste')).toEqual({ a: 2, savedAt: expect.any(Number) });
   });
 
   it('um rascunho apagado não ressuscita ao sair', () => {
@@ -66,7 +66,7 @@ describe('O exercício aberto sobrevive a recarregar', () => {
     const abertos = document.querySelectorAll('[data-open="true"]');
     expect(abertos).toHaveLength(1);
     expect(abertos[0]).toHaveTextContent('Leg press');
-    act(() => { screen.getByRole('button', { name: 'Abrir Gémeos na máquina' }).click(); });
+    act(() => { screen.getByRole('button', { name: /^Concluído: ?Gémeos na máquina/, expanded: false }).click(); });
     expect(window.localStorage.getItem('k:aberto')).toBe('e1');
   });
 

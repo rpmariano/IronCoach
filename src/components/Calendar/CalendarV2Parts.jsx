@@ -1,9 +1,10 @@
 import React from 'react';
 import { format, isSameDay } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { isWalk } from '@formulas/runKinds.ts';
 import '../../styles/v2-calendar.css';
+import DayStateLegend from '../shared/DayStateLegend';
 import { CALENDAR_ALL, CALENDAR_RECORD_TYPES, RACE_STATUS_FILTERS } from '../../utils/calendarFilter';
 import { runsWithoutRaceRuns } from '../../utils/raceDay';
 import { dayStatus, openPlanItems } from '../../utils/raceDayPhase';
@@ -17,6 +18,12 @@ const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 /* A corrida, o ginásio e a prova com os tokens da faixa da semana do Início (7.ª crítica, P2: duas
    cores por módulo, uma na faixa e outra aqui). Uma cor por módulo nos dois (v2.css, --v2-week-*). */
 const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)', nutricao: 'var(--nutrition)', corpo: 'var(--body)', prova: 'var(--v2-week-race)' };
+
+/* Os sinais são os da faixa do Início (13.ª crítica, P2; DayStateLegend): o visto é feito, o anel é por
+   registar, o ponto cheio é no plano. */
+const DoneMark = ({ type, color, ...rest }) => (
+  <i className={`v2-cal-mark is-done is-${type}`} data-mark={type} data-state="feito" {...rest} style={{ background: color, ...rest.style }}><Check size={7} strokeWidth={5} /></i>
+);
 
 const NOME = { corrida: 'corrida', ginasio: 'ginásio', prova: 'prova' };
 
@@ -55,7 +62,7 @@ export function CalendarMonthV2({
           const porRegistar = dayStr < todayStr ? faltam.filter(passa) : [];
           const noPlano = dayStr >= todayStr ? faltam.filter(passa) : [];
           const marks = [
-            // O que aí vem no plano: oco e ténue, para não se ler como feito nem em falta (10.ª crítica, P2).
+            // O que aí vem no plano: o ponto cheio, sem visto (o feito) nem anel (o que falta).
             ...noPlano.map((k) => ({ key: k, planned: true, color: TYPE_COLOR[k] })),
             ...porRegistar.map((k) => ({ key: k, hollow: true, color: TYPE_COLOR[k], label: `${NOME[k]} do plano, por registar` })),
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
@@ -75,8 +82,8 @@ export function CalendarMonthV2({
           // O estado de cada prova (revisão da 7.ª crítica): com duas no mesmo dia, cada uma o seu.
           const provas = races.map((r) => ({ race: r, state: dayStatus(dayStr, { today: todayStr, raceEvents: [r], runs: corridasDaProva }).state }))
             .map((p) => ({ ...p, porRegistar: p.state === 'provaPorRegistar' }));
-          // O losango fica oco enquanto alguma prova do dia estiver por registar.
-          const raceHollow = provas.some((p) => p.porRegistar);
+          // O losango fica oco até todas as provas do dia estarem corridas e registadas.
+          const raceHollow = provas.some((p) => p.state !== 'provaRegistada');
           const label = [
             format(date, "d 'de' MMMM", { locale: pt }),
             isToday ? 'hoje' : null,
@@ -98,14 +105,15 @@ export function CalendarMonthV2({
             >
               <span className="v2-cal-n v2-num">{date.getDate()}</span>
               <span className="v2-cal-dots" aria-hidden="true">
-                {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango, o resto pontos cheios. */}
+                {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango. */}
                 {isRace && (raceHollow
-                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state="por-registar" style={{ borderColor: TYPE_COLOR.prova }} />
-                  : <i className="v2-cal-mark is-prova" data-mark="prova" style={{ background: TYPE_COLOR.prova }} />)}
-                {marks.map((m) => (m.hollow || m.planned
-                  ? <i key={`${m.key}-${m.planned ? 'plano' : 'oco'}`} className={`v2-cal-mark is-${m.key} is-hollow${m.planned ? ' is-planned' : ''}`} data-mark={m.key} data-state={m.planned ? 'planeado' : 'por-registar'} style={{ borderColor: m.color }} />
-                  : <i key={m.key} className={`v2-cal-mark is-${m.key}`} data-mark={m.key} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ background: m.color, opacity: m.walk ? 0.5 : 1 }} />
-                ))}
+                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state={provas.some((p) => p.porRegistar) ? 'por-registar' : 'por-correr'} style={{ borderColor: TYPE_COLOR.prova }} />
+                  : <DoneMark type="prova" color={TYPE_COLOR.prova} />)}
+                {marks.map((m) => {
+                  const oco = m.hollow || (m.planned && m.key === 'prova');
+                  if (!oco && !m.planned) return <DoneMark key={m.key} type={m.key} color={m.color} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ opacity: m.walk ? 0.5 : 1 }} />;
+                  return <i key={`${m.key}-${m.planned ? 'plano' : 'oco'}`} className={`v2-cal-mark is-${m.key}${oco ? ' is-hollow' : ''}`} data-mark={m.key} data-state={m.planned ? 'planeado' : 'por-registar'} style={oco ? { borderColor: m.color } : { background: m.color }} />;
+                })}
               </span>
             </button>
           );
@@ -123,11 +131,7 @@ export function CalendarMonthV2({
         ))}
       </div>
       {planByDay && filter.type !== 'nutricao' && filter.type !== 'corpo' && (
-        <p className="v2-cal-legend" data-testid="calendar-legend">
-          <span><i className="v2-cal-mark" aria-hidden="true" />feito</span>
-          <span><i className="v2-cal-mark is-hollow" aria-hidden="true" />por registar</span>
-          <span><i className="v2-cal-mark is-hollow is-planned" aria-hidden="true" />no plano</span>
-        </p>
+        <DayStateLegend testId="calendar-legend" />
       )}
       {filter.type === 'prova' && (
         <div role="group" aria-label="Estado das provas" className="v2-cal-filter v2-cal-filter-2">

@@ -13,20 +13,17 @@
   display: grid; justify-items: center; align-content: center; gap: 4px; border: 1px solid transparent;
 }
 .v2-cal-n { font: 700 17px/1 var(--v2-font-num); color: var(--v2-ink); }
-.v2-cal-dots { display: flex; align-items: center; gap: 4px; height: 8px; }
-/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango; as outras marcas, pontos cheios.
+.v2-cal-dots { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 3px; min-height: 10px; padding: 0 2px; }
+/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango; as outras marcas, círculos.
    6 px no mínimo. A legenda dos filtros usa as mesmas. */
 .v2-cal-mark { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .v2-cal-mark.is-prova { border-radius: 1px; transform: rotate(45deg); }
-/* A prova por registar (7.ª crítica, P1): o losango oco, como na faixa do Início. */
-.v2-cal-mark.is-hollow { box-sizing: border-box; width: 7px; height: 7px; border: 1.5px solid; background: transparent; }
-.v2-cal-mark.is-prova.is-hollow { width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
-/* «no plano» é um traço (11.ª crítica): com o mesmo anel, só o brilho o separava do «por registar». */
-.v2-cal-mark.is-hollow.is-planned { width: 8px; height: 2px; border-width: 1px; border-radius: 1px; }
-.v2-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 4px 0; font: 500 12.5px/1.4 var(--v2-font); color: var(--v2-ink2); }
-.v2-cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.v2-cal-legend .v2-cal-mark { background: var(--v2-ink2); }
-.v2-cal-legend .v2-cal-mark.is-hollow { background: transparent; border-color: var(--v2-ink2); }
+/* A prova por correr ou por registar: o losango oco, como na faixa do Início. */
+.v2-cal-mark.is-hollow { box-sizing: border-box; width: 9px; height: 9px; border: 1.5px solid; background: transparent; }
+.v2-cal-mark.is-prova.is-hollow { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
+/* Feito: o círculo cheio na cor do tipo, com o visto por dentro, como na faixa do Início (DayStateLegend). */
+.v2-cal-mark.is-done { display: grid; place-items: center; width: 10px; height: 10px; color: var(--v2-panel); }
+.v2-cal-mark.is-prova.is-done { width: 12px; height: 12px; transform: none; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .v2-cal-empty .v2-btn { margin-top: 10px; display: block; }
 .v2-cal-day.is-today .v2-cal-n { color: var(--v2-acc); }
 .v2-cal-day.is-today { border-color: var(--v2-acc); }

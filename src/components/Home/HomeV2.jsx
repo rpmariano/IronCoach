@@ -1,3 +1,4 @@
+import { clockText } from '../../utils/startTime';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CarolDeletionLine from '../shared/CarolDeletionLine';
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -22,6 +23,7 @@ import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { dayStatus, raceOfDay, openPlanItems, partialDayText } from '../../utils/raceDayPhase';
 import { useCupListing } from '../../utils/useCup';
 import RegisterButton from '../shared/RegisterButton';
+import DayStateLegend from '../shared/DayStateLegend';
 import CheckinCard from './CheckinCard';
 import GettingStartedCard from './GettingStartedCard';
 import { useCoachDailyMessages, MessageAction, MessageActions, MessageText } from './CarolCard';
@@ -265,7 +267,7 @@ const HalfDot = ({ done, open }) => (
   </svg>
 );
 
-/* O losango oco da prova por registar (7.ª crítica, P1): a forma diz que falta, sem depender da cor. */
+/* O losango oco da prova por correr ou por registar (13.ª crítica, P2): só a corrida leva o visto. */
 const HollowDiamond = ({ color }) => (
   <svg className="v2-week-hollow" data-kind="prova" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
@@ -307,12 +309,12 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               <span className="v2-week-k" aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
-                  : provaPorRegistar || (porRegistar && kind === 'prova') ? <HollowDiamond color={KIND_DOT.prova} />
+                  : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} />
                   : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
                   : feito ? <Check size={14} strokeWidth={3} />
-                    : KIND_DOT[kind] ? <i className={`v2-dot${kind === 'prova' ? ' is-prova' : ''}`} style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                    : KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
               </span>
               <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}</span>
             </button>
@@ -407,13 +409,8 @@ function WeekStrip({ weeks, today, selected, onSelect, statusOf, title, onPrev, 
           <WeekDays days={weeks[2]} {...shared} live={false} />
         </div>
       </div>
-      {/* O tipo está escrito por baixo de cada dia; a legenda diz só o estado (12.ª crítica, P3). O leitor
-          de ecrã já o ouve em cada dia. */}
-      <p className="v2-week-legend" aria-hidden="true" data-testid="home-v2-week-legend">
-        <span><i className="is-done"><Check size={8} strokeWidth={4} /></i>feito</span>
-        <span><i className="is-open" />por registar</span>
-        <span><i className="is-plan" />no plano</span>
-      </p>
+      {/* O tipo está escrito por baixo de cada dia; a legenda diz só o estado (12.ª crítica, P3). */}
+      <DayStateLegend testId="home-v2-week-legend" />
     </div>
   );
 }
@@ -697,7 +694,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   let hero;
   if (race) {
     const dias = diasEntre(today, raceDateISO);
-    const hora = race.start_time ? String(race.start_time).slice(0, 5) : null;
+    const hora = clockText(race.start_time);
     const right = forecast?.target
       ? { v: forecast.target.timeLabel, l: 'objetivo' }
       : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'o treino aponta' } : null;

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store';
+import { sameAccount } from '../../utils/accountScope';
 import ActionBar from '../shared/ActionBar';
 import { todayISO } from '../../lib/utils';
 import {
@@ -375,24 +376,24 @@ export default function Onboarding({ reentry = false, onDone }) {
     perfil.carol_welcome_enabled = draft.carol_welcome_enabled !== false;
     perfil.water_reminder_enabled = !!draft.water_reminder_enabled;
 
-    await markOnboardingDone(perfil);
+    await sameAccount(markOnboardingDone(perfil));
 
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
     if (objetivo) {
-      await addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title}: ${objetivo.description.toLowerCase()}.` });
+      await sameAccount(addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title}: ${objetivo.description.toLowerCase()}.` }));
     }
     const mausHabitos = weeklyHabitProblems(draft);
     const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
     const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
     if (km || dias) {
       const partes = [km ? `${km} km por semana` : null, dias ? `${dias} dias por semana` : null].filter(Boolean);
-      await addCoachNote({ category: 'disponibilidade', note: `No arranque declarou ${partes.join(', ')}.` });
+      await sameAccount(addCoachNote({ category: 'disponibilidade', note: `No arranque declarou ${partes.join(', ')}.` }));
     }
 
     if (Array.isArray(draft.coach_notes_list) && draft.coach_notes_list.length > 0) {
       for (const item of draft.coach_notes_list) {
         if (item?.note?.trim() && !item.id) {
-          await addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() });
+          await sameAccount(addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() }));
         }
       }
     }
@@ -451,7 +452,7 @@ export default function Onboarding({ reentry = false, onDone }) {
            declarasse no arranque uma prova que já correu. O formulário da
            prova (Run/RunAgenda.jsx) também a grava como 'agendada'. */
       };
-      const { data, error } = await supabase.from('race_events').insert(payload).select().single();
+      const { data, error } = await sameAccount(supabase.from('race_events').insert(payload).select().single());
       // 23505: este id já lá está. Foi o outro toque que a gravou (toque duplo no fecho).
       const jaGravada = error?.code === '23505';
       if (!jaGravada && (error || !data)) {

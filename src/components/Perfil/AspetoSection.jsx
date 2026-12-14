@@ -3,6 +3,7 @@ import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
 import { UI_THEMES, applyUiTheme, useUiTheme } from '../../utils/uiTheme';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../utils/haptics';
+import { sameAccount } from '../../utils/accountScope';
 import '../../styles/v2-perfil-seccoes.css';
 
 /* Perfil › Pessoal › Aspeto (decisão do Rui, 2026-12-06): os três temas da v2, cada um com uma
@@ -39,7 +40,7 @@ export default function AspetoSection({ className = 'v2-perfil-sec' }) {
     setErro(null);
     if (!userId || userId === 'demo-user') return;
     try {
-      const { error } = await supabase.from('profiles').update({ ui_theme: id }).eq('id', userId);
+      const { error } = await sameAccount(supabase.from('profiles').update({ ui_theme: id }).eq('id', userId));
       if (error) throw error;
       const { profile, setProfile } = useAppStore.getState();
       if (profile && setProfile) setProfile({ ...profile, ui_theme: id });

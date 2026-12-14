@@ -29,6 +29,22 @@ export function clockProblem(text) {
   return { message: `${clean} não é um tempo: os minutos e os segundos vão até 59.`, suggestion: null };
 }
 
+/* 10 km em 25:00:00 (13.ª crítica, P2). O limite é folgado: uma hora por quilómetro nem numa ultra de
+   montanha com as paragens, nem a andar; abaixo de 1 km conta a hora inteira. */
+const SLOWEST_S_PER_KM = 3600;
+/** O problema de um tempo lento de mais, ou null. «50:00:00» em 10 km quase sempre era 50:00. */
+export function slowTimeProblem({ text, distanceKm }) {
+  const km = Number(distanceKm);
+  const clean = String(text ?? '').trim();
+  const secs = parseClock(clean);
+  if (!secs || !(km > 0) || secs <= SLOWEST_S_PER_KM * Math.max(km, 1)) return null;
+  const [h, m, s] = clean.split(':').map(Number);
+  const menor = s === 0 && plausiblePace(h * 60 + m, km) ? h * 60 + m : null;
+  const suggestion = menor ? { seconds: menor, text: formatDuration(menor) } : null;
+  const what = `${clean} em ${fmt(km)} km é mais de uma hora por quilómetro.`;
+  return { message: suggestion ? `${what} Querias dizer ${suggestion.text}?` : `${what} Confirma a distância e o tempo.`, suggestion };
+}
+
 /** O problema de um tempo numa corrida qualquer, ou null: { message, suggestion: { seconds, text } | null }. */
 export function runTimeProblem({ text, distanceKm }) {
   const km = Number(distanceKm);
@@ -37,6 +53,8 @@ export function runTimeProblem({ text, distanceKm }) {
   if (clock) return clock;
   const secs = parseClock(clean);
   if (!secs || !(km > 0)) return null;
+  const lento = slowTimeProblem({ text: clean, distanceKm: km });
+  if (lento) return lento;
   if (km < SHORT_KM && secs / km >= SPRINT_FLOOR_S_PER_KM) return null;
   const res = checkRaceTime({ text: clean, distanceKm: km });
   if (res.ok) return null;
@@ -164,6 +182,17 @@ export function paceCalcProblem({ distance, km, pace, paceSecs, time, timeSecs, 
     ? { field: 'tempo', message: `Para ${fmt(km)} km, escreve um tempo entre ${formatDuration(Math.ceil(min * km))} e ${formatDuration(Math.floor(max * km))}.` } : null;
 }
 
+/** As metas de proteína, hidratos e gordura que não batem com a das calorias (13.ª crítica, P3), ou null.
+ *  Só avisa: 10% de folga, e só com as quatro preenchidas. */
+export function macroGoalsNote({ calorie_goal: kcal, protein_goal: p, carbs_goal: c, fat_goal: f } = {}) {
+  const [alvo, prot, hidr, gord] = [kcal, p, c, f].map(readNumber);
+  if (![alvo, prot, hidr, gord].every((v) => v > 0)) return null;
+  const soma = Math.round(4 * prot + 4 * hidr + 9 * gord);
+  if (Math.abs(soma - alvo) <= alvo * 0.1) return null;
+  const n = (v) => new Intl.NumberFormat('pt-PT', { useGrouping: 'always' }).format(v);
+  return `A proteína, os hidratos e a gordura somam ${n(soma)} kcal, ${soma > alvo ? 'mais' : 'menos'} do que as ${n(alvo)} kcal da meta. Podes guardar assim, mas confirma os valores.`;
+}
+
 /** O objetivo de tempo como se grava: «1h45» e «50 min» passam a «1:45:00» e «50:00». O resto fica igual. */
 export function goalTimeText(goal) {
   const time = String(goal ?? '').trim();
@@ -231,6 +260,9 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
       const reps = readNumber(s.reps);
       if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
         return { exerciseKey: ex.key, field: `gs-kg-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(kg)} kg está fora do possível (entre 0 e ${fmt(maxKg)} kg). Confirma a carga.` };
+      }
+      if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
+        return { exerciseKey: ex.key, field: `gs-reps-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. Escreve um número inteiro.` };
       }
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
       if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
@@ -326,6 +358,21 @@ export function splitTimeProblem(text, saved = null) {
   const clean = String(text ?? '').trim();
   if (!clean || clean === saved) return null;
   return clockProblem(clean)?.message || (splitSeconds(clean) ? null : 'Escreve o tempo em mm:ss, por exemplo 5:10.');
+}
+
+/** Uma parcial não é maior, nem mais demorada, do que a corrida (13.ª crítica, P2). 5% de folga, do GPS, e
+ *  nunca menos de 50 m e de 5 s: em 400 m, 5% são 20 m, menos do que os relógios arredondam. */
+const SPLIT_SLACK_KM = 0.05;
+const SPLIT_SLACK_S = 5;
+const overRun = (part, whole, slack) => part > 0 && whole > 0 && part - whole > Math.max(whole * 0.05, slack) + 1e-9;
+export function splitOverRunProblem({ splitKm, runKm }) {
+  const s = readNumber(splitKm);
+  const r = readNumber(runKm);
+  return overRun(s, r, SPLIT_SLACK_KM) ? `Esta parcial tem ${fmt(s)} km, mais do que a corrida (${fmt(r)} km). Confirma as duas distâncias.` : null;
+}
+export function splitOverTimeProblem({ splitText, runSeconds }) {
+  const s = splitSeconds(splitText);
+  return overRun(s, runSeconds, SPLIT_SLACK_S) ? `Esta parcial demora mais do que a corrida (${formatDuration(runSeconds)}). Confirma os dois tempos.` : null;
 }
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */

@@ -451,7 +451,8 @@ describe('O registo à mão · a validação no sítio', () => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const erro = await screen.findByTestId('rr-v2-field-error');
     expect(erro).toHaveTextContent('Preenche o nome da corrida.');
-    expect(erro).toHaveAttribute('role', 'alert');
+    // O foco vai para o campo, que a lê: sem role=alert, para não se ouvir duas vezes (13.ª crítica).
+    expect(erro).not.toHaveAttribute('role');
     // Junto ao campo: no mesmo bloco do nome.
     expect(document.getElementById('rr-nome-da-corrida').parentElement.contains(erro)).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('rr-nome-da-corrida')));

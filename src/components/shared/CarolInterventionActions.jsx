@@ -7,6 +7,7 @@ import {
   dismissProfileIntervention, isProfileInterventionPending, openInterventionIsFromRecord, readOpenIntervention, recordsOfType, resolvedProfile,
 } from '../../utils/profileIntervention';
 import { useToast } from './ToastProvider';
+import { sameAccount } from '../../utils/accountScope';
 
 /* A intervenção da Carol num registo, igual no cartão, no formulário de
    edição e no "Registo Guardado" (2026-10-05, convenção única dos botões da
@@ -60,7 +61,7 @@ export default function CarolInterventionActions({ record, type, onTalked, reaso
     if (!isProfileInterventionPending(profile)) return;
     let open;
     try {
-      open = await readOpenIntervention(profile.id);
+      open = await sameAccount(readOpenIntervention(profile.id));
     } catch (err) {
       // Sem saber de quem é, não se fecha nada: o registo fica dispensado, o assunto fica.
       console.warn('Não consegui ler a intervenção aberta:', err);
@@ -80,7 +81,7 @@ export default function CarolInterventionActions({ record, type, onTalked, reaso
     };
     setProfile(resolvedProfile(profile));
     try {
-      const closed = await dismissProfileIntervention(profile);
+      const closed = await sameAccount(dismissProfileIntervention(profile));
       if (closed) {
         logImpressionDismissed?.({ kind: 'alert', key: 'assuntos', title: 'A Carol precisa de falar contigo' });
         return;

@@ -30,7 +30,7 @@ import '../../styles/v2-trofeu.css';
    planas com o filete da lista (.v2-rl-list), sem caixa à volta; o
    "Registar" no âmbar da prova, como o das outras provas por registar. */
 
-/** "7,4 km às 9h30" — o percurso da jornada (o do escalão dele), com a
+/** "7,4 km às 9:30" — o percurso da jornada (o do escalão dele), com a
  *  distância da prova como recurso. null sem nenhum dos dois. */
 export function courseLine(round) {
   const course = round?.course;

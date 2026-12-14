@@ -280,7 +280,7 @@ describe('Home/RaceCard — com inscrição no Troféu', () => {
     expect(linha).toHaveClass('v2-inp-cup-line', 'is-next');
     expect(linha).toHaveTextContent('Troféu de Cascais · próxima jornada');
     expect(linha).toHaveTextContent('J3 Corrida CCD Cascais · dom 24 jan');
-    expect(linha).toHaveTextContent('Vou · controlar · 7,4 km às 9h30');
+    expect(linha).toHaveTextContent('Vou · controlar · 7,4 km às 9:30');
     // Acessibilidade: a frase inteira, e o estado em texto com o ícone escondido.
     expect(screen.getByRole('button', { name: `Troféu de Cascais, próxima jornada: ${ARIA_J3}` })).toBe(linha);
     expect(linha.querySelector('[data-testid="cup-status"] [aria-hidden="true"]')).toHaveTextContent('✓');
@@ -331,7 +331,7 @@ describe('Home/RaceCard — com inscrição no Troféu', () => {
     expect(cartao).toHaveClass('v2-inp-cupcard');
     expect(cartao).toHaveTextContent('Troféu de Cascais · próxima jornada');
     expect(cartao).toHaveTextContent('J3 · Corrida CCD Cascais');
-    expect(cartao).toHaveTextContent('dom 24 jan · 7,4 km às 9h30');
+    expect(cartao).toHaveTextContent('dom 24 jan · 7,4 km às 9:30');
     expect(screen.getByTestId('race-card-cup-days')).toHaveTextContent('4dias');
     expect(screen.getByTestId('race-card-cup-days').querySelector('b')).toHaveClass('v2-num');
     expect(cartao).toHaveTextContent('Vou · controlar');

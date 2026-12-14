@@ -14,6 +14,7 @@ import { INTERVENTION_OUTCOME, INTERVENTION_ORIGIN } from '@formulas/interventio
 import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
+import { accountGuard, accountIdOf } from '../utils/accountId';
 
 const getInitialDashboardTab = () => {
   try {
@@ -429,6 +430,9 @@ export const useAppStore = create((set, get) => ({
   // Actions
   setSession: (session) => {
     if (session) { set({ session }); return; }
+    /* Sair limpa também os dados de quem saiu (perfil, registos, conversa, plano): ficavam no store até
+       outra conta entrar, e um pedido dele ainda a meio escrevia por cima (revisão de 5502beaf). */
+    forgetLoadedAccount();
     // O pedido de abrir o ecrã do Troféu (cupSlice.js) também não passa para
     // quem entra a seguir.
     set({ cupScreenRequest: null });
@@ -446,7 +450,7 @@ export const useAppStore = create((set, get) => ({
     // para o próximo utilizador deste telemóvel.
     // A competição (cupSlice.js) também: a inscrição de quem saiu não passa
     // para quem entra.
-    set({ session, impressionShown: new Set(), impressionDismissed: new Set(), lastWelcomeAt: null, insightStates: {}, insightSnoozes: {}, proactiveKeyRequested: null, cup: CUP_EMPTY, calendarView: null });
+    set({ ...EMPTY_DATA, dataPending: false, session, impressionShown: new Set(), impressionDismissed: new Set(), lastWelcomeAt: null, insightStates: {}, insightSnoozes: {}, proactiveKeyRequested: null, cup: CUP_EMPTY, calendarView: null });
   },
   setProfile: (profile) => set({ profile, isAdmin: profile?.is_admin || false }),
 
@@ -459,9 +463,10 @@ export const useAppStore = create((set, get) => ({
   refreshProfile: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return null;
+    const still = accountGuard(get);
     try {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-      if (error || !data) return null;
+      if (error || !data || !still()) return null;
       set({ profile: data, isAdmin: data?.is_admin || false });
       return data;
     } catch (err) {
@@ -773,12 +778,14 @@ export const useAppStore = create((set, get) => ({
   reloadShoes: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return [];
+    const still = accountGuard(get);
     const { data, error } = await supabase
       .from('shoes')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     if (error) { console.error('Error loading shoes:', error); return []; }
+    if (!still()) return [];
     set({ shoes: data || [] });
     return data || [];
   },
@@ -822,12 +829,14 @@ export const useAppStore = create((set, get) => ({
   reloadCoachNotes: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return [];
+    const still = accountGuard(get);
     const { data, error } = await supabase
       .from('coach_notes')
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
     if (error) { console.error('Error loading coach notes:', error); return []; }
+    if (!still()) return [];
     set({ coachNotes: data || [] });
     return data || [];
   },
@@ -944,13 +953,14 @@ export const useAppStore = create((set, get) => ({
   reloadCoachGoalProposals: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return;
+    const still = accountGuard(get);
     const { data, error } = await supabase
       .from('coach_goal_proposals')
       .select('*')
       .eq('user_id', userId)
       .eq('status', 'proposto')
       .order('created_at', { ascending: false });
-    if (!error && data) {
+    if (!error && data && still()) {
       set({ coachGoalProposals: data });
       return data;
     }
@@ -980,6 +990,7 @@ export const useAppStore = create((set, get) => ({
   },
 
   respondToGoalProposal: async (proposalId, accept) => {
+    const still = accountGuard(get);
     const proposal = (get().coachGoalProposals || []).find(p => p.id === proposalId);
     const updates = accept
       ? { status: 'aceite', accepted_at: new Date().toISOString() }
@@ -996,6 +1007,7 @@ export const useAppStore = create((set, get) => ({
         const { error: profileError } = await supabase.from('profiles').update(proposal.goals).eq('id', userId);
         if (profileError) { console.error('Error applying accepted goals:', profileError); return false; }
         const { data: updatedProfile } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+        if (!still()) return true;
         if (updatedProfile) {
           set({ profile: updatedProfile });
         }
@@ -1015,6 +1027,7 @@ export const useAppStore = create((set, get) => ({
        motivo por um desvio ao plano sem o store saber — e fechar esse por
        engano era apagar a razão pela qual ela precisa de falar com ele. O
        update só pega se o motivo ainda for o mesmo que se leu. */
+    if (!still()) return true;
     const profileId = get().profile?.id;
     if (profileId) {
       const { data: fresh } = await supabase
@@ -1022,6 +1035,7 @@ export const useAppStore = create((set, get) => ({
         .select('coach_intervention_status, coach_intervention_reason')
         .eq('id', profileId)
         .maybeSingle();
+      if (!still()) return true;
       if (fresh && ['needed', 'in_progress'].includes(fresh.coach_intervention_status)
         && isGoalsIntervention(fresh.coach_intervention_reason)) {
         const resolved = { coach_intervention_status: 'resolved', coach_intervention_reason: null };
@@ -1032,6 +1046,7 @@ export const useAppStore = create((set, get) => ({
           .eq('id', profileId)
           .eq('coach_intervention_reason', fresh.coach_intervention_reason)
           .select('id');
+        if (!still()) return true;
         if (resolveError) console.error('Error resolving goals intervention:', resolveError);
         // Nenhuma linha: o motivo mudou entre a leitura e a escrita — o
         // servidor não mexeu, o store também não.
@@ -1078,6 +1093,8 @@ export const useAppStore = create((set, get) => ({
   },
 
   respondToPlan: async (planId, accept) => {
+    // Se a conta mudar a meio, acaba sem recarregar nada nem pedir um resumo (pago) na de quem entrou.
+    const still = accountGuard(get);
     if (!accept) {
       /* Se um aceite anterior falhou a meio, os treinos já FEITOS do bloco
          antigo podem já estar nesta proposta (a mudança vem antes do fecho —
@@ -1095,6 +1112,7 @@ export const useAppStore = create((set, get) => ({
       }
       const { error } = await supabase.from('coach_plans').update({ status: 'recusado' }).eq('id', planId);
       if (error) { console.error('Error rejecting plan:', error); return false; }
+      if (!still()) return false;
       await get().reloadCoachPlans();
       return true;
     }
@@ -1251,8 +1269,10 @@ export const useAppStore = create((set, get) => ({
         console.error('Error accepting new-objective plan:', acceptErr);
         return false;
       }
+      if (!still()) return false;
       await get().stretchPlanToRace(planId, newPlan.race_id);
       await get().reloadCoachPlans();
+      if (!still()) return false;
       get().loadDailySummary({ force: true }).catch(() => {});
       return true;
     }
@@ -1382,8 +1402,10 @@ export const useAppStore = create((set, get) => ({
     }
 
     // O bloco que ficou a valer: o original (fusão) ou a própria proposta.
+    if (!still()) return false;
     await get().stretchPlanToRace(targetPlanId && originalPlan ? targetPlanId : planId, newPlan.race_id);
     await get().reloadCoachPlans();
+    if (!still()) return false;
     get().loadDailySummary({ force: true }).catch(() => {});
     return true;
   },
@@ -1469,15 +1491,21 @@ export const useAppStore = create((set, get) => ({
     const current = get().dailySummary;
     if (!force && !reload && current?.date === today) return current;
 
-    if (dailySummaryInFlight) {
-      if (!force) return dailySummaryInFlight;
-      await dailySummaryInFlight.catch(() => null);
+    // O pedido de quem saiu não serve a quem entrou: nem se junta a ele, nem espera por ele.
+    const still = accountGuard(get);
+    const owner = accountIdOf(get());
+    if (dailySummaryInFlight && dailySummaryInFlight.owner === owner) {
+      if (!force) return dailySummaryInFlight.promise;
+      await dailySummaryInFlight.promise.catch(() => null);
+      if (!still()) return null;
     }
 
     const run = (async () => {
       set({ dailySummaryLoading: true, dailySummaryNotice: null });
       try {
         const { data, error, isQuota, quotaScope, retryAfterMinutes, isDeletionPending } = await invokeEdgeFunctionWithTimeout('coach-daily-summary', { body: { force } });
+        // A conta mudou ou saiu: nem o resumo, nem os avisos, nem a intervenção são de quem está.
+        if (!still()) return null;
         if (error) {
           /* O pedido para apagar a conta (409, 2026-11-30): sem resumo; o perfil fica com o pedido e
              o Início mostra a linha com a data e o cancelar (CarolDeletionLine). */
@@ -1513,17 +1541,19 @@ export const useAppStore = create((set, get) => ({
         }
         return null;
       } finally {
-        set({ dailySummaryLoading: false });
-        if (dailySummaryInFlight === run) dailySummaryInFlight = null;
+        if (still()) set({ dailySummaryLoading: false });
+        if (dailySummaryInFlight === entry) dailySummaryInFlight = null;
       }
     })();
-    dailySummaryInFlight = run;
+    const entry = { owner, promise: run };
+    dailySummaryInFlight = entry;
     return run;
   },
 
   // Hydration Actions
   /* Tira um copo registado há instantes (o «Anular» do aviso da água). */
   removeWaterLog: async (id) => {
+    const still = accountGuard(get);
     const { data, error } = await supabase.from('water_logs').delete().eq('id', id).select('id');
     if (error || !Array.isArray(data) || data.length === 0) { console.error('Error removing water log:', error || id); return false; }
     set((state) => ({ waterLogs: state.waterLogs.filter((w) => w.id !== id) }));
@@ -1546,11 +1576,12 @@ export const useAppStore = create((set, get) => ({
       const { data: back, error: backError } = await supabase.from('profiles')
         .update({ water_last_activity_at: before }).eq('id', a.userId).eq('water_last_activity_at', a.at).select('id');
       if (backError) { console.error('Error restoring water activity:', backError); return; }
-      if (back?.length) set((state) => ({ profile: { ...state.profile, water_last_activity_at: before } }));
+      if (back?.length && still()) set((state) => ({ profile: { ...state.profile, water_last_activity_at: before } }));
     }).catch((err) => console.error('Error restoring water activity:', err));
     return true;
   },
   addWaterLog: async (amount, userId) => {
+    const still = accountGuard(get);
     try {
       const now = new Date();
       // lisbon timezone date string
@@ -1574,7 +1605,7 @@ export const useAppStore = create((set, get) => ({
         } catch { /* fica a do store */ }
         const { error: err } = await supabase.from('profiles').update({ water_last_activity_at: at }).eq('id', userId);
         if (err) return null;
-        set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
+        if (still()) set(state => ({ profile: { ...state.profile, water_last_activity_at: at } }));
         return { userId, at, before };
       };
       // Um pedido só, com o lugar na fila guardado já: a ordem é a dos toques, e não a das respostas.
@@ -1589,7 +1620,7 @@ export const useAppStore = create((set, get) => ({
       waterActivityByLog.set(data.id, activity);
       
       // Update local store for immediate feedback
-      set(state => ({ waterLogs: [data, ...state.waterLogs] }));
+      if (still()) set(state => ({ waterLogs: [data, ...state.waterLogs] }));
       
       return data;
     } catch (err) {
@@ -1640,6 +1671,7 @@ export const useAppStore = create((set, get) => ({
 
   // scope: 'next' (o próximo lembrete), 'today' (hoje) ou 'off' (volta a lembrar: o «Anular»).
   snoozeWaterReminder: async (userId, scope = 'next') => {
+    const still = accountGuard(get);
     try {
       // lisbon time helper
       const lisbonDateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' }); 
@@ -1651,7 +1683,7 @@ export const useAppStore = create((set, get) => ({
       const { error } = await supabase.from('profiles').update(updates).eq('id', userId);
       if (error) throw error;
       
-      set(state => ({ profile: { ...state.profile, ...updates } }));
+      if (still()) set(state => ({ profile: { ...state.profile, ...updates } }));
       return true;
     } catch (err) {
       console.error('Error snoozing water reminder:', err);
@@ -1670,6 +1702,7 @@ export const useAppStore = create((set, get) => ({
     const profile = get().profile;
     const userId = get().session?.user?.id || profile?.id;
     if (!userId) return { ok: false, alarms: [] };
+    const still = accountGuard(get);
     const date = values.date || todayISO();
     const row = {
       user_id: userId,
@@ -1689,6 +1722,9 @@ export const useAppStore = create((set, get) => ({
       .select()
       .single();
     if (error) { console.error('Erro a gravar o check-in:', error); return { ok: false, alarms: [] }; }
+
+    // Gravado, mas a conta já é outra: nada disto é de quem está (nem as listas, nem o alarme, nem o resumo).
+    if (!still()) return { ok: true, alarms: [], opened: false };
 
     const before = get().dailyCheckins;
     const after = mergeCheckin(before, data || row);
@@ -1713,6 +1749,7 @@ export const useAppStore = create((set, get) => ({
         .eq('id', userId)
         .eq('coach_intervention_reason', profile.coach_intervention_reason)
         .select('id');
+      if (!still()) return { ok: true, alarms, opened: false };
       if (fechoErr) console.error('Erro a fechar a intervenção do check-in corrigido:', fechoErr);
       else if ((rows || []).length > 0) { fechou = true; set({ profile: { ...get().profile, ...resolved } }); }
     }
@@ -1730,6 +1767,7 @@ export const useAppStore = create((set, get) => ({
         // coach_interventions e limpa-a — não entra no perfil do store.
         .update({ coach_intervention_status: 'needed', coach_intervention_reason: reason, coach_intervention_origin: INTERVENTION_ORIGIN.CHECKIN })
         .eq('id', userId);
+      if (!still()) return { ok: true, alarms, opened: !upErr };
       if (upErr) console.error('Erro a abrir a intervenção do check-in:', upErr);
       else {
         opened = true;
@@ -1748,9 +1786,11 @@ export const useAppStore = create((set, get) => ({
   setCycleConsent: async (on) => {
     const profile = get().profile;
     if (!profile?.id) return false;
+    const still = accountGuard(get);
     const value = on ? new Date().toISOString() : null;
     const { error } = await supabase.from('profiles').update({ cycle_tracking_consent_at: value }).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o consentimento do ciclo:', error); return false; }
+    if (!still()) return true;
     set((s) => ({
       profile: { ...s.profile, cycle_tracking_consent_at: value },
       dailyCheckins: on ? s.dailyCheckins : s.dailyCheckins.map((c) => ({ ...c, period_today: null })),
@@ -1780,6 +1820,7 @@ export const useAppStore = create((set, get) => ({
     if (!profile?.id) return false;
     if (kind !== 'stats_pool' && kind !== 'leaderboard') return false;
 
+    const still = accountGuard(get);
     const agora = new Date().toISOString();
     const retiraTambemTabelas = kind === 'stats_pool' && !on && !!profile.leaderboard_consent_at;
     const kinds = retiraTambemTabelas ? [kind, 'leaderboard'] : [kind];
@@ -1807,6 +1848,7 @@ export const useAppStore = create((set, get) => ({
 
     const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o consentimento no perfil:', error); return false; }
+    if (!still()) return true;
     set((s) => ({ profile: { ...s.profile, ...patch } }));
     return true;
   },
@@ -1816,9 +1858,11 @@ export const useAppStore = create((set, get) => ({
   setLeaderboardDisplayName: async (nome) => {
     const profile = get().profile;
     if (!profile?.id || !profile.leaderboard_consent_at) return false;
+    const still = accountGuard(get);
     const valor = (nome || '').trim() || null;
     const { error } = await supabase.from('profiles').update({ leaderboard_display_name: valor }).eq('id', profile.id);
     if (error) { console.error('Erro a gravar o nome das tabelas:', error); return false; }
+    if (!still()) return true;
     set((s) => ({ profile: { ...s.profile, leaderboard_display_name: valor } }));
     return true;
   },
@@ -1828,9 +1872,10 @@ export const useAppStore = create((set, get) => ({
   deleteAllCheckins: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return false;
+    const still = accountGuard(get);
     const { error } = await supabase.from('daily_checkins').delete().eq('user_id', userId);
     if (error) { console.error('Erro a apagar os check-ins:', error); return false; }
-    set({ dailyCheckins: [] });
+    if (still()) set({ dailyCheckins: [] });
     return true;
   },
 
@@ -1856,12 +1901,14 @@ export const useAppStore = create((set, get) => ({
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId || !kind || !key) return;
     const k = String(key).slice(0, 200);
+    const still = accountGuard(get);
     try {
       const { error } = await supabase.from('coach_impressions').upsert(
         { user_id: userId, date: lisbonTodayISO(), kind, key: k, title: title ? String(title).slice(0, 200) : null },
         { onConflict: 'user_id,date,kind,key', ignoreDuplicates: true },
       );
       if (error) { console.warn('coach_impressions:', error.message); return; }
+      if (!still()) return;
       // Gravou: este telemóvel fica coerente sem reler (ação 5.1).
       set((s) => ({ impressionShown: new Set(s.impressionShown).add(`${kind}:${k}`) }));
     } catch (e) {
@@ -1873,12 +1920,14 @@ export const useAppStore = create((set, get) => ({
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId || !kind || !key) return;
     const k = String(key).slice(0, 200);
+    const still = accountGuard(get);
     try {
       const { error } = await supabase.from('coach_impressions').upsert(
         { user_id: userId, date: lisbonTodayISO(), kind, key: k, title: title ? String(title).slice(0, 200) : null, dismissed_at: new Date().toISOString() },
         { onConflict: 'user_id,date,kind,key' },
       );
       if (error) { console.warn('coach_impressions:', error.message); return; }
+      if (!still()) return;
       // Dispensado também foi mostrado: entra nos dois conjuntos (ação 5.1).
       set((s) => ({
         impressionShown: new Set(s.impressionShown).add(`${kind}:${k}`),
@@ -1897,9 +1946,11 @@ export const useAppStore = create((set, get) => ({
   refreshImpressionKeys: async () => {
     const userId = get().session?.user?.id || get().profile?.id;
     if (!userId) return;
+    const still = accountGuard(get);
     try {
       const { data, error } = await queryImpressionKeys(userId);
       if (error) { console.warn('coach_impressions:', error.message); return; }
+      if (!still()) return;
       applyImpressionRows(set, get, data);
     } catch (e) {
       console.warn('coach_impressions:', e);
@@ -1943,6 +1994,9 @@ export const useAppStore = create((set, get) => ({
      se for antes). Até lá isto fica vazio — ver sliceReady. */
   loadedSlices: {},
   loadInitialData: (userId, { join = false } = {}) => {
+    // Uma gravação que acabou depois de outra conta entrar pedia os dados de quem saiu, e limpava os de quem está.
+    const active = get().session?.user?.id;
+    if (active && userId !== active) return Promise.resolve();
     if (join && initialLoad && initialLoad.userId === userId) return initialLoad.promise;
     const promise = runInitialLoad(set, get, userId)
       .catch((err) => console.error('Error loading initial data:', err))
@@ -1961,7 +2015,7 @@ const sliceSeq = {}; // por fatia, o carregamento que a escreveu por último
 
 const EMPTY_DATA = {
   profile: null, isAdmin: false, meals: [], runs: [], gymSessions: [], bodyAssessments: [], waterLogs: [], goalHistory: [],
-  coachMessages: [], raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
+  coachMessages: [], coachSuggestions: [], coachLoading: false, coachIntent: null, coachNotes: [], dailySummaryLoading: false, raceEvents: [], coachPlans: [], coachGoalProposals: [], coachPlanItems: [], shoes: [], dailyCheckins: [], dailySummary: null, dailySummaryNotice: null,
   percentileSnapshots: [], leaderboardEntries: [],
   trainingLoadedFor: null,
   loadedSlices: {},
@@ -1969,6 +2023,15 @@ const EMPTY_DATA = {
 };
 // Para os testes: o que se limpa ao trocar de conta (revisão do af9d2cb4 — o aviso de quota do A ao B).
 export const __emptyDataForTests = EMPTY_DATA;
+/* Sair da conta: as listas vão-se embora (setSession) e o que se sabia delas também. Sem isto, voltar a
+   entrar com a mesma conta contava como já carregado e o arranque concluía sobre listas vazias; e um
+   carregamento dela ainda a meio escrevia no store sem ninguém lá. */
+function forgetLoadedAccount() {
+  loadedDataUserId = null;
+  completeUserId = null;
+  initialLoad = null;
+  loadSeq += 1;
+}
 /** O dataPending nunca dura mais do que isto: um pedido que nunca responde
  *  não pode deixar o onboarding, as boas-vindas e o primeiro dia à espera
  *  para sempre (revisão pré-deploy de 90bfa9b). */

@@ -50,7 +50,7 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
 
   it('mostra desnível, cadência média/máxima, calorias, FC média/máxima e VO2 máx nas pílulas', () => {
     render(<RunCard run={RUN} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
 
     expect(screen.getByText('120m Desnível')).toBeInTheDocument();
     expect(screen.getByText('165 spm méd')).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
 
   it('mostra o tempo em cada zona de FC', () => {
     render(<RunCard run={RUN} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
 
     expect(screen.getByText('Zonas de FC')).toBeInTheDocument();
     expect(screen.getByText('Z1')).toBeInTheDocument();
@@ -74,9 +74,9 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
 
   it('mostra a tabela de splits', () => {
     render(<RunCard run={RUN} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
 
-    expect(screen.getByText('Splits')).toBeInTheDocument();
+    expect(screen.getByText('Parciais')).toBeInTheDocument();
     expect(screen.getAllByText('1 km')).toHaveLength(2);
     // O tempo de cada volta (e o ritmo, que com 1 km é o mesmo número) na linha do split.
     const voltas = document.querySelectorAll('.v2-card-run-split');
@@ -95,7 +95,7 @@ describe('RunCard — eliminar a corrida de uma prova', () => {
 
   const abrirAviso = async (run) => {
     render(<RunCard run={run} onDelete={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
     fireEvent.click(screen.getByRole('button', { name: /^Eliminar$/ }));
   };
 
@@ -139,7 +139,7 @@ describe('RunCard — a intervenção da Carol', () => {
     useAppStore.setState({ profile: { id: 'user-1' }, runs: [comConvite], setRuns: () => {}, dismissedInterventions: {} });
   });
 
-  const abrir = () => fireEvent.click(screen.getByRole('button', { name: 'Ver detalhes da corrida' }));
+  const abrir = () => fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
 
   it('"Falar com a Carol" e, por baixo, "Dispensar"; "Dispensar" grava com a chave única e sai logo', () => {
     render(<RunCard run={comConvite} />);

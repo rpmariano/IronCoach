@@ -715,7 +715,7 @@ describe('Onboarding — reentrada pelo Perfil', () => {
     clicar('Continuar');
     expect(screen.getByRole('button', { name: /Mais de três anos/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText(/Km por semana/)).toHaveValue('38');
-    expect(screen.getByLabelText(/Dias por semana/)).toHaveValue(5);
+    expect(screen.getByLabelText(/Dias por semana/)).toHaveValue('5');
 
     clicar('Continuar');
     expect(screen.getByRole('button', { name: 'Sem glúten' })).toHaveAttribute('aria-pressed', 'true');

@@ -675,7 +675,7 @@ describe('CarolCard — o cartão da Carol no Início', () => {
      não lê nada da competição. */
   describe('o Troféu', () => {
     const USER = 'u1';
-    // Nasceu a 24/1/1982: na J3 (24/01/2027) faz 45 — M45, percurso longo (7,4 km às 9h30).
+    // Nasceu a 24/1/1982: na J3 (24/01/2027) faz 45 — M45, percurso longo (7,4 km às 9:30).
     const PERFIL = { id: USER, gender: 'M', birth_date: '1982-01-24', experience_level: 'medio' };
     const ENR = { id: 'enr1', user_id: USER, edition_id: F.CASCAIS_34.id, team_id: 't-naza', season_goal: 'premio', status: 'ativa', entry_by: 'atleta', bib: '4321' };
     const X3 = { id: 'x3', name: 'Corrida CCD Cascais', date: '2027-01-24', distance_km: 7.4, race_type: 'estrada', race_priority: 'b', status: 'agendada', cup_round_id: 'r-c3' };
@@ -878,7 +878,7 @@ describe('CarolCard — o cartão da Carol no Início', () => {
         const onOpenRace = vi.fn();
         render(<CarolCard onOpenRace={onOpenRace} />);
         abrir();
-        expect(secao('Troféu de Cascais')).toBe('Troféu de CascaisDomingo, Corrida CCD Cascais, 7,4 km às 9h30. Pelas contas: atacar, previsão calculada: 32:42.Ver a jornada');
+        expect(secao('Troféu de Cascais')).toBe('Troféu de CascaisDomingo, Corrida CCD Cascais, 7,4 km às 9:30. Pelas contas: atacar, previsão calculada: 32:42.Ver a jornada');
         const prev = screen.getByTestId('cup-previsao');
         expect(prev.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
         expect(prev.getAttribute('title')).toBe('Previsão calculada pelo teu treino, não fica guardada');

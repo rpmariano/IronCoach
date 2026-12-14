@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
-import { useFocusTitleOnOpen } from '../../../utils/usefulFocus';
+import { rescueFocus, useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
@@ -32,7 +32,7 @@ export const REG_ERROR_ID = 'reg-save-error';
 export { focusMissingField };
 
 export default function RegistrationShell({
-  accent, icon: Icon, title, exit, status = null, busy = false,
+  accent, icon: Icon, title, titleNote = null, exit, status = null, busy = false,
   onSaveAndLeave, isSaving = false, confirmation = null, primaryAction, children,
   // A Refeição: o cartão recorta o que sobe com o teclado, a barra sai com ele,
   // e os testes procuram o bloco dos campos pelo id.
@@ -48,12 +48,15 @@ export default function RegistrationShell({
   // O erro de gravar ou de validar ({ message, onRetry, retrying }): vive na barra fixa, por cima do
   // botão que o causou. No fim do formulário ficava fora do ecrã (8.ª crítica, 2026-12-12).
   error: formError = null,
+  // O guardar foi travado por campos errados: quem tem erros próprios mostra-os também (a Corrida, os tempos).
+  onBlocked = null,
   // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
   failure = null,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const blockBadField = () => { const bad = guard(); if (bad) onBlocked?.(); return bad; };
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
   const acc = v2Accent(accent);
@@ -84,13 +87,18 @@ export default function RegistrationShell({
     if (at && at !== document.body) return;
     barRef.current?.focus({ preventScroll: true });
   }, [error?.message, isSaving, errorField]);
+  // Um botão que sai do ecrã com o toque (remover uma foto, um exercício, um aviso) levava o foco para o topo da página.
+  const onClickCapture = (e) => {
+    const btn = e.target.closest?.('button');
+    if (btn) setTimeout(() => { if (!btn.isConnected) rescueFocus(); }, 60);
+  };
   return (
     <FieldErrorContext.Provider value={fieldError}>
     <UnreadableContext.Provider value={unreadable}>
     <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.
@@ -104,7 +112,7 @@ export default function RegistrationShell({
               </span>
             )}
             {/* O h1 do ecrã (8.ª crítica): um registo tapa o separador. No v2, maiúscula só no início (2.ª crítica): «Nova corrida», «Editar refeição». */}
-            <h1 className={isDesignV2() ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)] truncate'}>{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}</h1>
+            <h1 className={isDesignV2() ? 'v2-regsh-title min-w-0' : 'm-0 text-lg font-bold text-[var(--text-1)] truncate'}>{isDesignV2() && typeof title === 'string' ? title.charAt(0) + title.slice(1).toLowerCase() : title}{titleNote && <span className="v2-regsh-title-note" data-testid="reg-title-note">{titleNote}</span>}</h1>
           </div>
           <button
             onClick={exit.requestClose}
@@ -137,12 +145,12 @@ export default function RegistrationShell({
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
 
-      <BarErrorContext.Provider value={!!(error?.message || failure)}>
+      <BarErrorContext.Provider value={!!(error?.message || error?.field || failure)}>
       <ActionBar className={actionBarClassName || undefined}>
         <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
-            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} count={error.count} quiet={!!errorField} />
+            <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} summary={error.summary} quiet={!!errorField} />
             {/* Um só botão para repetir (11.ª crítica, P2): depois de uma falha, «Tentar de novo» toma o
                 lugar do «Guardar», que faria o mesmo; ao mexer no formulário, o «Guardar» volta. */}
             {error.onRetry ? <SaveRecordButton label="Tentar de novo" onClick={error.onRetry} busy={!!error.retrying} note={false} /> : primaryAction}

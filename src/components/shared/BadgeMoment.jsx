@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEscapeClose } from './Sheet';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import BadgeRing, { corDoBadge } from './BadgeRing';
@@ -118,11 +119,11 @@ function useContagem(texto, { ativo, atrasoMs, duracaoMs }) {
  *  tinha. Com `prender`, o Tab também não sai (há uma ação só) — é o que a
  *  escala grande faz, por ser um diálogo modal; o cartão deixa sair. */
 function useDialogoModal(botaoRef, fechar, prender) {
+  useEscapeClose(fechar); // a pilha partilhada: o Escape e o «voltar» do telemóvel
   useEffect(() => {
     const antes = typeof document !== 'undefined' ? document.activeElement : null;
     botaoRef.current?.focus({ preventScroll: true });
     const onKey = (e) => {
-      if (e.key === 'Escape') { fechar(); return; }
       if (prender && e.key === 'Tab') {
         e.preventDefault();
         botaoRef.current?.focus({ preventScroll: true });

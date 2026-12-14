@@ -74,7 +74,7 @@ export default function RunTrainingTypeHelp({ label, fieldId, children }) {
         <div className="v2-fol" data-testid="run-training-type-help">
           {RUN_TRAINING_TYPES_DOCS.map((group) => (
             <section key={group.group}>
-              <h4 className="v2-fol-h">{group.group}</h4>
+              <h3 className="v2-fol-h">{group.group}</h3>
               <ul className="v2-fol-list">
                 {group.items.map((item) => (
                   <li key={item.name}>

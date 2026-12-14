@@ -61,7 +61,7 @@ const marcar = (extra = {}) => {
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: /Guardar prova|Marcar prova|Tentar de novo/ }));
 
 describe('«Marcar prova»', () => {
-  it('o tempo, o ritmo e o site dizem cada um o seu erro, no seu campo, e a barra diz quantos são', async () => {
+  it('o tempo, o ritmo e o site dizem cada um o seu erro, no seu campo, e a barra diz quais são', async () => {
     marcar({ goal: '1:00:00' });
     fireEvent.click(screen.getByRole('button', { name: '10 km' }));
     escreve('ra-nome-da-prova', '');
@@ -72,7 +72,7 @@ describe('«Marcar prova»', () => {
     expect(document.getElementById('ra-objetivo-pace')).toHaveAccessibleDescription(/Escreve o ritmo/);
     expect(document.getElementById('ra-site-da-prova-opcional')).toHaveAccessibleDescription('Escreve o endereço do site, por exemplo www.prova.pt.');
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent('3 campos por corrigir. Indica o nome da prova.');
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: nome da prova, ritmo e site da prova.');
     expect(db.inserts).toEqual([]);
     for (const bom of ['www.prova.pt', 'https://meiadelisboa.pt/2027?x=1', '']) {
       escreve('ra-site-da-prova-opcional', bom);
@@ -112,7 +112,7 @@ describe('os valores da prova corrida', () => {
     fireEvent.change(document.getElementById('rr-posicao'), { target: { value: '212' } });
     fireEvent.change(screen.getByLabelText('Tempo da parcial 1'), { target: { value: '99:99' } });
     fireEvent.click(screen.getByRole('button', { name: /^Guardar/ }));
-    expect(await screen.findByTestId('save-error-text')).toHaveTextContent(/^2 campos por corrigir\./);
+    expect(await screen.findByTestId('save-error-text')).toHaveTextContent(/^Por corrigir: .+ e tempo da parcial 1\.$/);
     expect(db.updates).toEqual([]);
   });
 });
@@ -128,13 +128,13 @@ describe('a barra e os campos', () => {
       </RegistrationShell>
     );
   };
-  it('diz quantos campos faltam, a conta desce ao corrigir, e o primeiro erro só se anuncia uma vez', async () => {
+  it('diz que campos faltam, a lista encolhe ao corrigir, e o primeiro erro só se anuncia uma vez', async () => {
     render(<Registo />);
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent('2 campos por corrigir. a: escreve um valor entre 30 e 240 bpm.');
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Por corrigir: a e b.');
     await waitFor(() => expect(document.getElementById('a')).toHaveFocus());
-    // Anunciada só a conta: a frase lê-se no campo que recebe o foco.
-    expect(screen.getAllByRole('alert').map((e) => e.textContent.trim())).toEqual(['2 campos por corrigir.']);
+    // Anunciado só o resumo: a frase lê-se no campo que recebe o foco.
+    expect(screen.getAllByRole('alert').map((e) => e.textContent.trim())).toEqual(['Por corrigir: a e b.']);
     expect(document.getElementById('a')).toHaveAccessibleDescription('Escreve um valor entre 30 e 240 bpm.');
     escreve('a', '150');
     await waitFor(() => expect(screen.getByTestId('save-error-text')).toHaveTextContent(/^b: escreve/));
@@ -160,7 +160,7 @@ describe('a nota da análise', () => {
 describe('os termos da Evolução explicam-se no sítio', () => {
   it('«leitura» e «Reta Final», na janela da Carol', () => {
     const base = { severity: 'info', message: 'm', metric: 'x', value: 1, threshold: 2, module: 'corrida' };
-    render(<ToastProvider><CoachInsightModal insights={[{ ...base, id: 'race_final_week_p1', title: 'Reta Final: Meia' }, { ...base, id: 'outro', title: 'Outro' }]} onClose={() => {}} /></ToastProvider>);
+    render(<ToastProvider><CoachInsightModal insights={[{ ...base, id: 'race_final_week_p1', title: 'Reta final: Meia' }, { ...base, id: 'outro', title: 'Outro' }]} onClose={() => {}} /></ToastProvider>);
     expect(screen.getByTestId('reading-term')).toHaveTextContent(/^Leitura: /);
     expect(screen.getAllByTestId('insight-term').map((e) => e.textContent)).toEqual(['Reta final: os últimos 7 dias antes da prova.']);
   });

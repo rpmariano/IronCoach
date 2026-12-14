@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ScreenTitleV2 from '../shared/ScreenTitleV2';
 import { useAppStore } from '../../store';
+import { sameAccount } from '../../utils/accountScope';
 import { supabase } from '../../lib/supabase';
 import { useEscapeClose } from '../shared/Sheet';
 import { todayISO } from '../../lib/utils';
@@ -156,7 +157,7 @@ export default function CupEnrollmentScreen({ view, onClose, onEnrolled }) {
       const patch = {};
       if (precisaGenero) patch.gender = draft.gender;
       if (precisaNascimento) patch.birth_date = draft.birthDate;
-      const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id);
+      const { error } = await sameAccount(supabase.from('profiles').update(patch).eq('id', profile.id));
       if (error) { setErro('Não foi possível guardar o género/nascimento. Tenta outra vez.'); return; }
       setProfile({ ...profile, ...patch });
     }

@@ -7,7 +7,7 @@ import RaceRouteDiagram from './RaceRouteDiagram';
 function formatFetchedAt(iso) {
   if (!iso) return '';
   try {
-    return format(parseISO(iso), "d MMM yyyy 'às' HH:mm", { locale: pt });
+    return format(parseISO(iso), "d MMM yyyy 'às' H:mm", { locale: pt });
   } catch {
     return '';
   }

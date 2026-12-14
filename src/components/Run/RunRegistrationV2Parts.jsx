@@ -1,3 +1,4 @@
+import { clockText } from '../../utils/startTime';
 import React from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import '../../styles/v2-components.css';
@@ -34,7 +35,7 @@ export function readOutRows(read, { trainingTypeLabel = null } = {}) {
   }
   if (trainingTypeLabel) rows.push({ key: 'type', label: 'Tipo de treino', value: trainingTypeLabel, text: true });
   if (read.date) rows.push({ key: 'date', label: 'Data', value: formatDatePTShort(read.date), text: true });
-  if (read.start_time) rows.push({ key: 'time', label: 'Hora', value: read.start_time });
+  if (read.start_time) rows.push({ key: 'time', label: 'Hora', value: clockText(read.start_time) || read.start_time });
   return rows;
 }
 

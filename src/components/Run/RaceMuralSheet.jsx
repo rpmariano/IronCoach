@@ -6,6 +6,7 @@ import '../../styles/v2-provas-folhas.css';
 import Warning, { WarningAction } from '../shared/Warning';
 import { supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store';
+import { sameAccount } from '../../utils/accountScope';
 import { canvasToFile, muralFileName, muralCandidates } from '../../utils/raceMural';
 import { canShareFiles, downloadFile, shareOrDownload } from '../../utils/shareFile';
 import {
@@ -91,7 +92,7 @@ export default function RaceMuralSheet({ race, run, seconds, classification = ''
   const persistComposition = async (next) => {
     if (!race?.id) return;
     try {
-      const { error } = await supabase.from('race_events').update({ mural_composition: next }).eq('id', race.id);
+      const { error } = await sameAccount(supabase.from('race_events').update({ mural_composition: next }).eq('id', race.id));
       if (error) throw error;
       if (onSaved) {
         onSaved({ mural_composition: next });

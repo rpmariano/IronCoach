@@ -70,7 +70,7 @@ describe('Início v2 no dia da prova, só a prova (distill)', () => {
     useAppStore.setState({ dailyCheckins: [] });
     renderHome();
     await screen.findByTestId('home-v2-carol');
-    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 09:00');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 9:00');
     const acoes = screen.getAllByTestId('home-v2-action');
     expect(acoes).toHaveLength(1);
     expect(acoes[0]).toHaveTextContent('Registar a prova');

@@ -22,7 +22,7 @@ const EDITION_ID = F.CASCAIS_34_ABERTA.id;
 const REAL = useAppStore.getState();
 
 // O perfil da persona de Cascais: na J3 (24/01/2027) tem 44 anos — M35,
-// percurso longo (7,4 km às 9h30).
+// percurso longo (7,4 km às 9:30).
 const PROFILE = { ...F.PERSONAS.cascais, id: 'u1', experience_level: 'medio' };
 const part = (roundId, decision, extra = {}) => ({ id: `p-${roundId}`, enrollment_id: 'enr-1', round_id: roundId, decision, decision_source: 'atleta', ...extra });
 const X2 = { id: 'x2', name: 'Corta-mato do NAZA', date: '2027-01-10', distance_km: 8, race_type: 'estrada', race_priority: 'b', status: 'agendada', cup_round_id: 'r-c2' };
@@ -548,7 +548,7 @@ describe('CupTrofeuScreen', () => {
       montar(makeView({ seasonGoal: 'participar' }));
       abrirFolha('r-c3');
       const folha = screen.getByTestId('cup-jornada-sheet');
-      expect(within(folha).getByTestId('cup-jornada-dados')).toHaveTextContent('Domingo, 24 de janeiro · 7,4 km às 9h30');
+      expect(within(folha).getByTestId('cup-jornada-dados')).toHaveTextContent('Domingo, 24 de janeiro · 7,4 km às 9:30');
       expect(folha).toHaveTextContent('Próxima · Por decidir');
       expect(within(folha).getByRole('radiogroup', { name: 'Decisão para a jornada 3' })).toBeInTheDocument();
       expect(screen.queryByTestId('cup-folha-guardar')).not.toBeInTheDocument();

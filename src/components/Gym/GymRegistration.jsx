@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
+import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -16,6 +18,7 @@ import { clearGymViewState } from '../../utils/gymViewState';
 import ChipPicker from '../shared/registration/ChipPicker';
 import ExerciseEditor from '../shared/registration/ExerciseEditor';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
+import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
@@ -26,11 +29,12 @@ import { gymValueProblem, gymIsEmpty, heartRateOrderProblem, recordDateProblem }
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
+import { planItemWithDay } from '../../utils/homeModels';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldTextarea } from '../shared/registration/Field';
+import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -39,6 +43,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-partilhadas.css';
 import '../../styles/v2-registo.css';
 import '../../styles/v2-registo-ginasio.css';
+import { sameAccount } from '../../utils/accountScope';
 
 const GYM_KINDS = [
   { key: 'forca', label: 'Força', icon: Dumbbell },
@@ -64,7 +69,7 @@ function restoreGymScroll(draftKey) {
   requestAnimationFrame(() => requestAnimationFrame(() => { try { window.scrollTo(0, y); } catch { /* jsdom */ } }));
 }
 
-export default function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null }) {
+function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRestart = null }) {
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
   const requestId = useClientRequestId();
@@ -82,6 +87,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Item do plano que esta sessão vai concluir, se veio do botão "Concluir"
   // no Início — ver Home.jsx e specs/plano-de-treino.md §5.2. Só um estado de
@@ -301,7 +307,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       sets: flattenExercises(canonicalExercises),
       meta: buildExercisesMeta(canonicalExercises),
     }));
-    if (persisted) setIsFormDirty(true);
+    if (persisted) { setIsFormDirty(true); setResumed({ savedAt: persisted.savedAt }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionIdToEdit]);
 
@@ -316,6 +322,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     restoredForKeyRef.current = draftStorageKey;
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
+    setResumed({ savedAt: persisted.savedAt });
     // O dia escolhido no Calendário ganha ao do rascunho.
     if (persisted.date) setDate(persisted.date);
     if (persisted.startTime !== undefined) setStartTime(persisted.startTime);
@@ -494,7 +501,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     setReading(true);
     setReadNote(null);
     try {
-      const res = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           mode: 'preview',
           images: photos.map(p => p.base64),
@@ -503,7 +510,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           notes: notes.trim() || null,
           plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
@@ -553,7 +560,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const completePlanItemForSession = async (savedSession) => {
     if (!linkedPlanItem) return;
     try {
-      await useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource });
+      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -574,10 +581,10 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     const value = normalizeStartTime(startTime);
     if (value === normalizeStartTime(session.start_time)) return session;
     try {
-      const { error } = await supabase
+      const { error } = await sameAccount(supabase
         .from('workout_sessions')
         .update({ start_time: value })
-        .eq('id', session.id);
+        .eq('id', session.id));
       if (error) throw error;
     } catch (err) {
       console.warn('Hora de início do treino não gravada', err);
@@ -610,7 +617,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   // mesmas fotos e os mesmos campos.
   const analyzePhotosTask = async () => {
     {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           images: photos.map(p => p.base64),
@@ -626,7 +633,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           ...metricsAndSetsBody(),
           ...(photos.length ? questionsPayload(printQuestions, printAnswers) : {}),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -665,10 +672,8 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     } : null;
   };
   // A duração: o valor lido vai por baixo do campo; o que não se lê diz-se ao sair dele, ou ao guardar.
-  const [durationLeft, setDurationLeft] = useState(false);
+  const [durationSaid, setDurationSaid] = useState(null); // { message, quiet }
   const durationRead = parseDurationInput(durationStr);
-  // O mesmo cálculo do «Guardar»: também as mais de 24 h se dizem no campo (10.ª crítica).
-  const durationError = durationLeft ? (gymValueProblem({ durationStr }, savedValues())?.message || null) : null;
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
@@ -679,7 +684,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const savedHr = savedValues();
   const hrOrderProblem = savedHr && Number(savedHr.avgHr) === Number(avgHr) && Number(savedHr.maxHr) === Number(maxHr) ? null : heartRateOrderProblem(avgHr, maxHr);
   const blockImpossibleValue = () => {
-    setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
     if (!problem) return false;
     setErrorMsg(problem.message);
@@ -714,7 +718,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           mode: 'manual',
@@ -726,7 +730,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           notes: notes.trim() || null,
           ...metricsAndSetsBody(),
         },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
       if (error) throw saveError(saveRes);
       if (data?.error) throw saveRefusal(data.error);
@@ -775,7 +779,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
 
       let savedSession = null;
       if (needsReanalysis) {
-        const editRes = await invokeEdgeFunctionWithTimeout('analyze-gym', {
+        const editRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
           body: {
             mode: 'manual',
             session_id: sessionIdToEdit,
@@ -787,17 +791,17 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
             notes: notes.trim() || null,
             ...metricsAndSetsBody(),
           },
-        }, ANALYZE_TIMEOUT_MS);
+        }, ANALYZE_TIMEOUT_MS));
         const { data, error } = editRes;
         if (error) throw saveError(editRes);
         if (data?.error) throw saveRefusal(data.error);
         savedSession = data?.session ? { ...data.session, workout_session_sets: data.sets || [] } : null;
         useAppStore.getState().clearDismissedIntervention(sessionIdToEdit);
       } else {
-        const { error: sessionError } = await supabase
+        const { error: sessionError } = await sameAccount(supabase
           .from('workout_sessions')
           .update({ date, name: finalName })
-          .eq('id', sessionIdToEdit);
+          .eq('id', sessionIdToEdit));
         if (sessionError) throw sessionError;
         const currentSession = (gymSessions || []).find(s => s.id === sessionIdToEdit);
         savedSession = currentSession ? { ...currentSession, date, name: finalName } : { id: sessionIdToEdit, date, name: finalName };
@@ -806,7 +810,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       // Antes do loadInitialData, para a recarga já trazer a hora nova.
       savedSession = await persistSessionStartTime(savedSession);
 
-      if (profile?.id) await loadInitialData(profile.id);
+      if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
     } catch (err) {
       console.error(err);
@@ -855,24 +859,12 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     }
     doAnalyze();
   };
-  const closeUnfinishedDialog = () => { exit.cancelLeave(); setConfirmUnfinished(false); };
-  useEffect(() => {
-    if (!confirmUnfinished) return;
-    const onKey = (e) => { if (e.key === 'Escape') closeUnfinishedDialog(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmUnfinished]);
+  const closeUnfinishedDialog = () => { exit.cancelLeave(); setConfirmUnfinished(false); refocusIfLost('gr-guardar'); };
+  useEscapeClose(closeUnfinishedDialog, confirmUnfinished);
   // "Voltar" (ou Escape, ou tocar fora) fecha sem gravar e esquece uma saída
   // pedida pelo "Gravar e sair" (M5).
-  const closePlanSetsDialog = () => { exit.cancelLeave(); setConfirmPlanSets(false); };
-  useEffect(() => {
-    if (!confirmPlanSets) return;
-    const onKey = (e) => { if (e.key === 'Escape') closePlanSetsDialog(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmPlanSets]);
+  const closePlanSetsDialog = () => { exit.cancelLeave(); setConfirmPlanSets(false); refocusIfLost('gr-guardar'); };
+  useEscapeClose(closePlanSetsDialog, confirmPlanSets);
   const markAllAndSave = () => {
     setExercises(prev => prev.map(ex => (hasUnconfirmedPlanSets(ex) ? markAllDone(ex, lockerEntryFor(locker, ex.name)) : ex)));
     setConfirmPlanSets(false);
@@ -894,6 +886,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     <AwaitingReadAction label="Guardar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
   ) : isEditing ? (
     <SaveRecordButton
+      id="gr-guardar"
       onClick={handleSaveEdit}
       disabled={isSaving}
       busy={isSaving}
@@ -907,6 +900,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     <BlockedAction label="Guardar treino" reason={EMPTY_TEXT} />
   ) : (
     <SaveRecordButton
+      id="gr-guardar"
       onClick={handleAnalyze}
       disabled={isSaving || isAnalyzing || reading}
       busy={isSaving || isAnalyzing}
@@ -1039,8 +1033,9 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       accent="var(--gym)"
       icon={Dumbbell}
       title={isEditing ? 'Editar treino' : 'Novo treino'}
+      titleNote={planItem ? planItemWithDay(planItem) : null}
       exit={exit}
-      status={status}
+      status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
       isSaving={isSaving}
@@ -1055,7 +1050,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
       {/* #120: os prints à cabeça, como na Nova corrida. */}
       {!isEditing && printsSection}
       {shotStage && (
-        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => setManualOpen(true)}>
+        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
           Preencher à mão
         </button>
       )}
@@ -1171,13 +1166,14 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 inputMode="text"
                 className="v2-num"
                 value={durationStr}
-                onChange={e => { setDurationStr(e.target.value); setDurationLeft(false); setIsFormDirty(true); }}
-                onBlur={() => setDurationLeft(true)}
-                aria-invalid={durationError ? true : undefined}
-                aria-describedby={durationError ? 'gr-duracao-erro' : 'gr-duracao-lida'}
+                // A mesma regra dos outros campos: conta na barra e diz-se uma só vez (13.ª crítica, P2).
+                problem={metricProblem({ durationStr })}
+                onProblem={(message, quiet) => setDurationSaid(message ? { message, quiet } : null)}
+                onChange={e => { setDurationStr(e.target.value); setIsFormDirty(true); }}
+                aria-describedby={durationSaid ? undefined : 'gr-duracao-lida'}
               />
-              {durationError
-                ? <p id="gr-duracao-erro" data-testid="gr-duracao-erro" role={errorMsg === durationError ? undefined : 'alert'} className="mt-1 text-[13px]" style={{ color: 'var(--danger)' }}>{durationError}</p>
+              {durationSaid
+                ? <FieldErrorText id={fieldErrorIdOf('gr-duracao-ex-43m')} className="mt-1" quiet={durationSaid.quiet}>{durationSaid.message}</FieldErrorText>
                 : <p id="gr-duracao-lida" data-testid="gr-duracao-lida" className="v2-rgym-hint mt-1">{durationRead ? describeDuration(durationRead) : 'Por exemplo, 45 min ou 1h30.'}</p>}
             </div>
             <div className="min-w-0">
@@ -1275,3 +1271,5 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
     </RegistrationShell>
   );
 }
+
+export default withDraftRestart(GymRegistration);

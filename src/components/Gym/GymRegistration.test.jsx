@@ -164,7 +164,7 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(feitas[0]).toHaveTextContent('Série 2 · 10 reps × 80 kg');
     // Desmarcar reabre-a com os valores.
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de .* feita$/ }));
-    expect(screen.getByLabelText(/^Repetições da série 2,/)).toHaveValue(10);
+    expect(screen.getByLabelText(/^Repetições da série 2,/)).toHaveValue('10');
     expect(screen.getByLabelText(/^Peso da série 2 \(kg\),/)).toHaveValue('80');
   });
 
@@ -521,8 +521,8 @@ describe('GymRegistration — editar sessão existente', () => {
     expect(screen.getByDisplayValue('Supino')).toBeInTheDocument();
     const reps = screen.getAllByLabelText(/Repetições da série/);
     expect(reps).toHaveLength(2);
-    expect(reps[0]).toHaveValue(10);
-    expect(reps[1]).toHaveValue(8);
+    expect(reps[0]).toHaveValue('10');
+    expect(reps[1]).toHaveValue('8');
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
   });
 
@@ -600,7 +600,7 @@ describe('GymRegistration — editar sessão existente', () => {
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getAllByLabelText(/Repetições da série/)[0]).toHaveValue(12);
+    expect(screen.getAllByLabelText(/Repetições da série/)[0]).toHaveValue('12');
   });
 });
 
@@ -1100,13 +1100,13 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     // Os alvos são SUGESTÃO: vazios, com o alvo e o kg da última vez à vista.
     const reps = screen.getAllByLabelText(/Repetições da série/);
     expect(reps).toHaveLength(3);
-    reps.forEach(r => { expect(r).toHaveValue(null); expect(r).toHaveAttribute('placeholder', '12'); });
+    reps.forEach(r => { expect(r).toHaveValue(''); expect(r).toHaveAttribute('placeholder', '12'); });
     // O kg vem da última execução (Armário), que chega depois.
     await waitFor(() => screen.getAllByLabelText(/Peso da série/).forEach(w => expect(w).toHaveAttribute('placeholder', '40')));
     expect(screen.getByLabelText('Tempo (min), Bicicleta')).toHaveAttribute('placeholder', '20');
     expect(screen.getByText(/Os números do plano são sugestão/)).toBeInTheDocument();
     // Os exercícios vêm colapsados (#91): abre-se o da Extensões de pernas.
-    fireEvent.click(screen.getByRole('button', { name: /^Abrir Extensões de pernas$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Extensões de pernas/, expanded: false }));
     // "Marcar todas" confirma o exercício inteiro tal e qual.
     // No v2 está no ⋯ do exercício aberto.
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Extensões de pernas' }));
@@ -1123,7 +1123,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }));
     await waitFor(() => expect(screen.getAllByLabelText(/Peso da série/)[0]).toHaveAttribute('placeholder', '40'));
     // Fez 2 das 3 séries (o exercício vem colapsado: abre-se).
-    fireEvent.click(screen.getByRole('button', { name: /^Abrir Extensões de pernas$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Extensões de pernas/, expanded: false }));
     fireEvent.click(screen.getByRole('button', { name: /^Série 1 de Extensões de pernas feita$/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Série 2 de Extensões de pernas feita$/ }));
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));

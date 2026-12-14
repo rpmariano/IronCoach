@@ -22,9 +22,9 @@ describe('MissingMetricsBottomSheet', () => {
     render(<MissingMetricsBottomSheet {...defaultProps} />);
     expect(screen.getByText('Métricas em falta')).toBeInTheDocument();
     expect(screen.getByText(/Métricas sugeridas \(3\):/i)).toBeInTheDocument();
-    expect(screen.getByText('Frequência Cardíaca (Média / Máxima)')).toBeInTheDocument();
-    expect(screen.getByText('Cadência de Corrida (spm)')).toBeInTheDocument();
-    expect(screen.getByText('Perda por Transpiração (ml)')).toBeInTheDocument();
+    expect(screen.getByText('Frequência cardíaca (média e máxima)')).toBeInTheDocument();
+    expect(screen.getByText('Cadência (passos por minuto)')).toBeInTheDocument();
+    expect(screen.getByText('Perda por transpiração (ml)')).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: /Mais prints/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Preencher à mão/i })).toBeInTheDocument();
@@ -33,8 +33,8 @@ describe('MissingMetricsBottomSheet', () => {
 
   it('numa caminhada os rótulos dizem caminhada, não corrida', () => {
     render(<MissingMetricsBottomSheet {...defaultProps} walk missingKeys={['distance_km', 'duration_seconds']} />);
-    expect(screen.getByText('Distância da Caminhada (km)')).toBeInTheDocument();
-    expect(screen.getByText('Duração Total da Caminhada')).toBeInTheDocument();
+    expect(screen.getByText('Distância da caminhada (km)')).toBeInTheDocument();
+    expect(screen.getByText('Duração total da caminhada')).toBeInTheDocument();
     expect(screen.queryByText(/da Corrida/)).toBeNull();
   });
 
@@ -87,10 +87,10 @@ describe('MissingMetricsBottomSheet', () => {
       render(<MissingMetricsBottomSheet {...comFonte} />);
       expect(screen.getByText(/Métricas sugeridas \(3\):/i)).toBeInTheDocument();
       expect(screen.getByText('Limiares aeróbio e anaeróbio (batimentos por minuto)')).toBeInTheDocument();
-      expect(screen.getByText(/Métricas Biomecânicas/)).toBeInTheDocument();
+      expect(screen.getByText(/Métricas biomecânicas/)).toBeInTheDocument();
       // O rótulo da métrica e o nome do ecrã são a mesma frase aqui — o que
       // tem de haver são DUAS ocorrências: o cabeçalho e a linha da métrica.
-      expect(screen.getAllByText('Zonas de Frequência Cardíaca')).toHaveLength(2);
+      expect(screen.getAllByText(/^Zonas de frequência cardíaca$/i)).toHaveLength(2);
     });
   });
 
@@ -103,7 +103,7 @@ describe('MissingMetricsBottomSheet', () => {
       render(<MissingMetricsBottomSheet {...defaultProps} sourceApp={fonte} missingKeys={['hr_zones', 'thresholds']} />);
       expect(screen.queryByText(/O ecrã/)).toBeNull();
       expect(screen.getByText(/Métricas sugeridas \(2\):/i)).toBeInTheDocument();
-      expect(screen.getByText('Zonas de Frequência Cardíaca')).toBeInTheDocument();
+      expect(screen.getByText('Zonas de frequência cardíaca')).toBeInTheDocument();
       expect(screen.getByText('Limiares aeróbio e anaeróbio (batimentos por minuto)')).toBeInTheDocument();
     },
   );

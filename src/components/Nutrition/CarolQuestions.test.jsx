@@ -164,8 +164,8 @@ describe('MealCard — guardar como refeição (fase 2 do #63)', () => {
     // Nome com o 1.º alimento: só "Almoço" colidia à segunda vez (nome único).
     expect(within(ficha).getByLabelText(/^Nome/)).toHaveValue('Almoço · Arroz basmati');
     expect(within(ficha).getByRole('button', { name: 'Almoço' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(ficha).getByLabelText('Gramas de Arroz basmati')).toHaveValue(150);
-    expect(within(ficha).getByLabelText('Gramas de Peito de frango')).toHaveValue(120);
+    expect(within(ficha).getByLabelText('Gramas de Arroz basmati')).toHaveValue('150');
+    expect(within(ficha).getByLabelText('Gramas de Peito de frango')).toHaveValue('120');
     // Só o que não está na despensa leva a marca: aí a Carol estima.
     expect(within(ficha).getAllByText('fora da despensa · a Carol estima')).toHaveLength(1);
   });
@@ -193,7 +193,7 @@ describe('MealCard — as macros com as cores da Evolução (bug #76)', () => {
     expect(style('macro-proteina')).toContain('--neon-proteina');
     expect(style('macro-hidratos')).toContain('--neon-hidratos');
     expect(style('macro-gordura')).toContain('--neon-gordura');
-    expect(screen.getByTestId('macro-proteina')).toHaveTextContent('62.0g Proteína');
+    expect(screen.getByTestId('macro-proteina')).toHaveTextContent('62,0g Proteína');
     expect(screen.getByTestId('macro-hidratos')).toHaveTextContent('Hidratos');
   });
 });

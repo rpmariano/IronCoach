@@ -6,6 +6,7 @@ import { useToast } from '../shared/ToastProvider';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { raceCalendarEvent } from '@formulas/raceCalendar.ts';
 import { googleCalendarUrl, outlookCalendarUrl } from '../../utils/calendarLinks';
+import { sameAccount } from '../../utils/accountScope';
 
 /* "Adicionar ao calendário" no hub da prova: uma persiana com os destinos.
    Google e Outlook por link de "novo evento" (abre no browser, já
@@ -61,11 +62,11 @@ export default function AddToCalendar({ race, raceEventId, variant = 'hub' }) {
 
   const openIcs = async () => {
     setLoadingIcs(true);
-    const { data, error } = await invokeEdgeFunctionWithTimeout(
+    const { data, error } = await sameAccount(invokeEdgeFunctionWithTimeout(
       'race-calendar',
       { body: { race_event_id: raceEventId } },
       20000,
-    );
+    ));
     setLoadingIcs(false);
     if (error || !data?.url) {
       showToast('Não consegui preparar o ficheiro do calendário. Tenta outra vez.', 'error');

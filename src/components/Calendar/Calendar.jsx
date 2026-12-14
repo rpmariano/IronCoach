@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useEscapeClose } from '../shared/Sheet';
+import { rescueFocusSoon } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
@@ -73,7 +75,8 @@ function FilterChip({ label, color, tone, active, onClick, testId }) {
   );
 }
 
-export default function Calendar() {
+/* `header`: o título do ecrã (App.jsx). Sai com o formulário aberto daqui, que tem o seu: havia dois h1. */
+export default function Calendar({ header = null }) {
   const { coachPlans, coachPlanItems, runs, raceEvents, gymSessions, meals, bodyAssessments, setRaceEvents, setEditingRaceId, pendingCalendarDate, clearPendingCalendarDate, calendarView } = useAppStore();
   const { showToast } = useToast();
   // O Design v2 (utils/designV2.js): a grelha e a lista na forma do v2; a lógica é esta.
@@ -161,6 +164,14 @@ export default function Calendar() {
   const [editingBodyId, setEditingBodyId] = useState(null);
 
   const isEditingAny = !!(editingRunId || editingGymId || editingMealId || editingBodyId);
+  /* O formulário aberto daqui tapa o Calendário sem ser um ecrã do histórico: o «voltar» do telemóvel
+     fecha-o (com o aviso do que está por gravar), em vez de sair para o separador anterior. */
+  useEscapeClose(() => {
+    const guard = useAppStore.getState().navGuard;
+    if (guard && !guard(null)) return;
+    setEditingRunId(null); setEditingGymId(null); setEditingMealId(null); setEditingBodyId(null);
+    rescueFocusSoon();
+  }, isEditingAny, { escape: false });
   const prevEditingRef = useRef(isEditingAny);
   useEffect(() => {
     if (prevEditingRef.current !== isEditingAny) {
@@ -316,6 +327,8 @@ export default function Calendar() {
   })();
 
   return (
+    <>
+    {header}
     <div className="space-y-4 tab-enter-fade pb-8" data-testid="calendar-screen">
       
       {v2 && (
@@ -586,5 +599,6 @@ export default function Calendar() {
           Chat (pedido do utilizador). */}
       <CoachInsightsDock />
     </div>
+    </>
   );
 }

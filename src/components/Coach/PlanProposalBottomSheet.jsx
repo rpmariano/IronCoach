@@ -138,7 +138,7 @@ export function PlanProposalBottomSheet({
             plano costuma depender destes valores serem aceites. */}
         {goalProposal && (
           <section className="v2-fol-sec" data-testid="goal-proposal-section">
-            <h4 className="v2-fol-sec-t">Alteração de objetivos</h4>
+            <h3 className="v2-fol-sec-t">Alteração de objetivos</h3>
 
             {goalProposal.rationale && (
               <div className="v2-fol-say">
@@ -233,9 +233,9 @@ export function PlanProposalBottomSheet({
             )}
 
             <div className="v2-fol-days">
-              <h4 className="v2-fol-h">
+              <h3 className="v2-fol-h">
                 Sessões e refeições planeadas (<span className="v2-fol-num">{days.length}</span> dias)
-              </h4>
+              </h3>
               {days.map(day => (
                 <PlanDayCard
                   key={day.dateISO}

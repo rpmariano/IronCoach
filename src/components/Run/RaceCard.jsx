@@ -31,10 +31,11 @@ import {
 } from '../../utils/run';
 import { calculateRaceTrainingPlan } from '../../utils/racePlanEngine';
 import { todayISO } from '../../lib/utils';
-import { startTimeInputValue } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useDesignV2 } from '../../utils/designV2';
+import { phaseLabelV2 } from '../../utils/phaseLabelsV2';
 import RaceAgendaCardV2 from './RaceAgendaCardV2';
 
 function formatDatePT(isoStr) {
@@ -97,7 +98,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
         canAddToCalendar={canAddToCalendar}
         raceDayReached={raceDayReached}
         dateLabel={formatDatePT(ev.date)}
-        startTime={ev.start_time && startTimeInputValue(ev.start_time) ? startTimeInputValue(ev.start_time) : null}
+        startTime={clockText(ev.start_time)}
         onEdit={onEdit}
         onToggleStatus={onToggleStatus}
         onDelete={onDelete}
@@ -141,7 +142,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
           </p>
           <p className="text-[11px] text-[var(--text-3)] mt-1">
             {formatDatePT(ev.date)}
-            {ev.start_time && startTimeInputValue(ev.start_time) ? ` · ${startTimeInputValue(ev.start_time)}` : ''}
+            {clockText(ev.start_time) ? ` · ${clockText(ev.start_time)}` : ''}
             {isPast && !done ? ' · já passou' : ''}
             {ev.location ? ` · ${ev.location}` : ''}
           </p>
@@ -220,7 +221,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
               <span className="text-xs font-bold text-[var(--race)] truncate">
                 {plan.trainingStatus === 'not_started'
                   ? (plan.daysToStart === 1 ? 'Amanhã' : `Faltam ${plan.daysToStart} dias`)
-                  : (plan.currentPhase?.name || 'Base Aeróbica')}
+                  : phaseLabelV2(plan.currentPhase?.name || 'Base Aeróbica')}
               </span>
               <span className="text-[11px] font-medium text-[var(--text-3)] truncate">
                 {plan.trainingStatus === 'not_started'

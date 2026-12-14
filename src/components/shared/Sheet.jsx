@@ -47,10 +47,11 @@ const DIALOG_MS = 220;
    por baixo continuava no topo da pilha e respondia também.) */
 const closeStack = [];
 
-export function pushCloseStack(requestClose) {
+/* `escape: false`: só o «voltar» do telemóvel fecha (um formulário aberto por cima do Calendário). */
+export function pushCloseStack(requestClose, { escape = true } = {}) {
   closeStack.push(requestClose);
   const onKey = (e) => {
-    if (e.key !== 'Escape') return;
+    if (!escape || e.key !== 'Escape') return;
     if (closeStack[closeStack.length - 1] === requestClose) requestClose();
   };
   window.addEventListener('keydown', onKey);
@@ -81,14 +82,15 @@ export function closeTopOverlay() {
    ficar por cima ou por baixo de um dos dois — os ecrãs inteiros
    (RaceMuralSheet, RaceMemoriesSheet, OndeEstasScreen). Sem entrada/
    saída animada: fecha logo, como o botão de recuar do cabeçalho. */
-export function useEscapeClose(onClose) {
+export function useEscapeClose(onClose, active = true, options) {
   // Por ref e só ao montar: um onClose inline novo a cada render voltava a
   // empilhar este ecrã, e ele passava para cima das persianas que abriu —
   // o Escape/voltar fechava o ecrã inteiro em vez da persiana (revisão
   // pré-deploy do bug #43).
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useEffect(() => pushCloseStack(() => onCloseRef.current?.()), []);
+  const escape = options?.escape !== false;
+  useEffect(() => (active ? pushCloseStack(() => onCloseRef.current?.(), { escape }) : undefined), [active, escape]);
 }
 
 function useEnterExit(onClose, closeMs) {
@@ -226,7 +228,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         <div className="v2-sh-head flex items-start justify-between gap-2.5 pb-3">
           <div className="min-w-0">
             {eyebrow && <div id={eyebrowId} className="v2-sh-eyebrow" style={{ color: `var(--${eyebrowTone})` }}>{eyebrow}</div>}
-            {title && <div id={titleId} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
+            {title && <div id={titleId} role="heading" aria-level={2} style={{ marginTop: eyebrow ? 5 : 0 }}>{title}</div>}
           </div>
           <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center" style={{ marginTop: -8 }}>
             <X size={16} />
@@ -265,7 +267,7 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
       >
         {(header || title) && (
           <div className="flex items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1">{header || <div className="v2-sh-dialog-title">{title}</div>}</div>
+            <div className="min-w-0 flex-1">{header || <div role="heading" aria-level={2} className="v2-sh-dialog-title">{title}</div>}</div>
             <button type="button" onClick={requestClose} aria-label="Fechar" className="v2-sh-close shrink-0 flex items-center justify-center">
               <X size={15} />
             </button>

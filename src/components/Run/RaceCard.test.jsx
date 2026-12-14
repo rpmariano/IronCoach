@@ -66,6 +66,13 @@ describe('RaceCard — Detalhe da Prova no Calendário', () => {
     expect(document.querySelector('a[href^="javascript"]')).toBeNull();
   });
 
+  it('a fase do treino só tem maiúscula no início', () => {
+    render(<RaceCard ev={{ ...sampleRace, date: addDaysISO(todayISO(), 40) }} onEdit={mockOnEdit} onToggleStatus={mockOnToggleStatus} onDelete={mockOnDelete} />);
+    fireEvent.click(screen.getByText('Corrida do Tejo'));
+    const fase = screen.getByText('Fase do Treino').nextElementSibling;
+    expect(fase).toHaveTextContent(/^Base aeróbica$/);
+  });
+
   it('renderiza o cabeçalho do cartão fechado com nome e pílulas', () => {
     render(
       <RaceCard
@@ -95,10 +102,10 @@ describe('RaceCard — Detalhe da Prova no Calendário', () => {
 
     // Verifica que a hora aparece na linha, entre a data e o local
     // Procura o parágrafo que contém "09:00"
-    const dateElement = screen.getByText(/09:00/);
+    const dateElement = screen.getByText(/ 9:00/);
     expect(dateElement).toBeInTheDocument();
     // Verifica que está na mesma linha (p tag) com o nome e local
-    expect(dateElement.textContent).toMatch(/09:00/);
+    expect(dateElement.textContent).toMatch(/ 9:00/);
   });
 
   it('expande e apresenta os dados de prova prévia ao início (Início do Treino e Recomendações da Carol sem pílula de preparação adequada)', () => {

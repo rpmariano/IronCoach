@@ -7,7 +7,7 @@ import { formatPace, formatTargetTimeLabel, racePriorityTag, raceTerrainLabel } 
 import { raceResultLine } from '../../utils/raceDay';
 import { safeHttpUrl } from '../../utils/safeUrl';
 import { useRaceDayVoice } from '../../utils/raceDayVoice';
-import { phaseLabelV2, phaseTextV2 } from '../../utils/phaseLabelsV2';
+import { phaseLabelV2, phaseTextV2, sentenceCase } from '../../utils/phaseLabelsV2';
 
 /* A prova na agenda (o Calendário, as Provas) no Design v2 (pedido do Rui, 25/11; utils/designV2.js).
    Só a forma: o RaceCard de sempre calcula tudo (o plano, a corrida ligada, o que se pode fazer) e
@@ -119,7 +119,7 @@ export default function RaceAgendaCardV2({
           )}
           {ev.elevation_gain_m != null && <div><dt>Desnível</dt><dd>{`+${ev.elevation_gain_m} m D+`}</dd></div>}
           {!done && plan.trainingStatus !== 'not_started' && plan.currentPhase?.evaluation?.gradeLabel && (
-            <div><dt>A fase</dt><dd>{plan.currentPhase.evaluation.score != null ? `${plan.currentPhase.evaluation.gradeLabel}, ${plan.currentPhase.evaluation.score}%` : plan.currentPhase.evaluation.gradeLabel}</dd></div>
+            <div><dt>A fase</dt><dd>{plan.currentPhase.evaluation.score != null ? `${sentenceCase(plan.currentPhase.evaluation.gradeLabel)}, ${plan.currentPhase.evaluation.score}%` : sentenceCase(plan.currentPhase.evaluation.gradeLabel)}</dd></div>
           )}
         </dl>
         {ev.website && (

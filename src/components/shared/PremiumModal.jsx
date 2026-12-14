@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { rescueFocusSoon } from '../../utils/usefulFocus';
 import { pushCloseStack, isTopOfCloseStack } from './Sheet';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -72,6 +73,8 @@ export default function PremiumModal({
       document.removeEventListener('keydown', onKey);
       popClose();
       if (back && back !== document.body && document.contains(back)) back.focus?.();
+      // Quem o abriu já não existe (o «Registo guardado», depois de o formulário fechar): o título do ecrã.
+      rescueFocusSoon();
     };
   }, [isOpen, renderOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -232,7 +235,7 @@ export default function PremiumModal({
               </div>
             )}
             <div className="flex-1 min-w-0 pr-4">
-              {title && <h3 id="modal-title" className="v2-modal-t truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h3>}
+              {title && <h2 id="modal-title" className="v2-modal-t truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h2>}
               {subtitle && <p className="text-[12.5px] mt-0.5 leading-snug font-medium" style={{ color: 'var(--v2-ink)', opacity: .82 }}>{subtitle}</p>}
             </div>
           </div>

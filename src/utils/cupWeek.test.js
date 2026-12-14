@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 /* A semana da jornada (specs/trofeu.md §4.4, Fase 3, 2026-09-27): a linha do
-   cartão diário ("Domingo, Corrida CCD, 7,4 km às 9h30. Pelas contas:
+   cartão diário ("Domingo, Corrida CCD, 7,4 km às 9:30. Pelas contas:
    controlar, 36:40."), a previsão — que NUNCA se grava (§2.6) — e os avisos
    de prazo de inscrição. */
 
@@ -17,7 +17,7 @@ const { getRacePrediction } = await import('./biEngine');
 const F = await import('@formulas/cup.fixtures.ts');
 
 const USER = 'u-semana';
-// Nasceu a 24/1/1982: na J3 (24/01/2027) faz 45 — M45, percurso longo (7,4 km às 9h30).
+// Nasceu a 24/1/1982: na J3 (24/01/2027) faz 45 — M45, percurso longo (7,4 km às 9:30).
 const PROFILE = { id: USER, gender: 'M', birth_date: '1982-01-24', experience_level: 'medio' };
 const ENR = { id: 'enr1', user_id: USER, edition_id: F.CASCAIS_34.id, team_id: 't-naza', season_goal: 'premio', status: 'ativa', entry_by: 'atleta', bib: '4321' };
 const X3 = { id: 'x3', name: 'Corrida CCD Cascais', date: '2027-01-24', distance_km: 7.4, race_type: 'estrada', race_priority: 'b', status: 'agendada', cup_round_id: 'r-c3' };
@@ -83,28 +83,28 @@ describe('cupWeekLine', () => {
     expect(line('2027-01-19')).toEqual({
       roundId: 'r-c3',
       raceId: 'x3',
-      lead: 'Domingo, Corrida CCD Cascais, 7,4 km às 9h30. Pelas contas: atacar',
+      lead: 'Domingo, Corrida CCD Cascais, 7,4 km às 9:30. Pelas contas: atacar',
       calc: '32:42',
-      text: 'Domingo, Corrida CCD Cascais, 7,4 km às 9h30. Pelas contas: atacar, 32:42.',
+      text: 'Domingo, Corrida CCD Cascais, 7,4 km às 9:30. Pelas contas: atacar, 32:42.',
     });
   });
 
   it('com o papel escolhido por ele: "O teu papel"; sem previsão, acaba no papel', () => {
     const own = line('2027-01-19', { participation: { decision: 'vou', intent: 'atacar', intent_source: 'atleta' } });
-    expect(own.lead).toBe('Domingo, Corrida CCD Cascais, 7,4 km às 9h30. O teu papel: atacar');
+    expect(own.lead).toBe('Domingo, Corrida CCD Cascais, 7,4 km às 9:30. O teu papel: atacar');
     const semPrev = cupWeekLine({ view: makeView(), today: '2027-01-19', profile: PROFILE, runs: [] });
     expect(semPrev.calc).toBeNull();
     expect(semPrev.text).toBe(`${semPrev.lead}.`);
     // Em trote não leva um tempo de prova ao lado.
     const trote = line('2027-01-19', { participation: { decision: 'vou', intent: 'trote', intent_source: 'atleta' } });
-    expect(trote).toMatchObject({ lead: 'Domingo, Corrida CCD Cascais, 7,4 km às 9h30. O teu papel: em trote', calc: null });
+    expect(trote).toMatchObject({ lead: 'Domingo, Corrida CCD Cascais, 7,4 km às 9:30. O teu papel: em trote', calc: null });
   });
 
   // Revisão da Fase 3, aviso [d]: a D−7 é o mesmo dia da semana de hoje —
   // "Domingo, …" num domingo lia-se como hoje.
   it('a D−7 o dia diz "da próxima semana"; de D−6 a D−2, só o dia', () => {
-    expect(line('2027-01-17').lead).toBe('Domingo da próxima semana, Corrida CCD Cascais, 7,4 km às 9h30. Pelas contas: atacar');
-    expect(line('2027-01-17').text).toMatch(/^Domingo da próxima semana, Corrida CCD Cascais, 7,4 km às 9h30\. Pelas contas: atacar/);
+    expect(line('2027-01-17').lead).toBe('Domingo da próxima semana, Corrida CCD Cascais, 7,4 km às 9:30. Pelas contas: atacar');
+    expect(line('2027-01-17').text).toMatch(/^Domingo da próxima semana, Corrida CCD Cascais, 7,4 km às 9:30\. Pelas contas: atacar/);
     expect(line('2027-01-18').lead).toMatch(/^Domingo, Corrida CCD Cascais/);
     expect(line('2027-01-22').lead).toMatch(/^Domingo, Corrida CCD Cascais/);
   });

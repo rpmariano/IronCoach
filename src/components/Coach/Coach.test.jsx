@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout, supabase } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
 import { readRaceBalanceCache } from '../../utils/coachProactive';
+import { stopStrayRequests } from '../../test/noStrayRequests';
 import Coach, { LOAD_TOPIC_UNAVAILABLE_TEXT, COACH_ASYNC_FALLBACK_TEXT, COACH_EMPTY_REPLY_TEXT, COACH_IMMEDIATE_FAILURE_TEXT, COACH_INITIATED_FALLBACK_TEXT, COACH_INITIATED_NETWORK_TEXT, COACH_INITIATED_LATER_TEXT } from './Coach';
 // A região viva (só para o leitor de ecrã) repete a última mensagem: estes testes leem a conversa.
 configure({ defaultIgnore: 'script, style, [role="log"] *' });
@@ -37,6 +38,9 @@ vi.mock('../../lib/supabase', () => ({
 // jsdom não implementa scrollIntoView — Coach faz auto-scroll ao fundo do
 // chat sempre que a lista de mensagens muda.
 Element.prototype.scrollIntoView = vi.fn();
+
+// Nenhum teste deixa a sondagem dele a correr no seguinte.
+stopStrayRequests();
 
 function renderCoach() {
   return render(

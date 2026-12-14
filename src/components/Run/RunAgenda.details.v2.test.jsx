@@ -89,6 +89,17 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     expect(screen.queryByRole('heading', { name: 'A prova' })).toBeNull();
   });
 
+  it('apagar o nome não deixa o h1 vazio (13.ª crítica, P3): fica o nome gravado', () => {
+    act(() => { setDesignV2(true); });
+    renderAgenda();
+    const h1 = within(screen.getByTestId('race-hub-title')).getByRole('heading', { level: 1 });
+    const nome = h1.textContent;
+    for (const v of ['  ', '']) {
+      fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: v } });
+      expect(h1).toHaveTextContent(nome);
+    }
+  });
+
   it('v2: «Eliminar prova» é um botão secundário de perigo, largura toda, e abre o mesmo diálogo', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
@@ -100,12 +111,13 @@ describe('RunAgenda — Detalhes da prova no Design v2', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('v2 (r32, lote 3): «Guardar prova» e «Cancelar» (o <Button>) são do conjunto fechado, sem as classes da v1', () => {
-    useAppStore.setState({ editingRaceId: null });
+  it('v2 (r32, lote 3): «Guardar prova» é o botão dos outros registos, na cor da prova; «Cancelar» é do conjunto fechado, sem as classes da v1', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
-    // variant="module" na cor da prova → o primário da prova; variant="light" → o secundário.
-    expect(screen.getByRole('button', { name: /Guardar prova/ })).toHaveClass('v2-btn', 'is-race', 'is-ic', 'w-full');
+    abrirDetalhes();
+    const guardar = screen.getByRole('button', { name: /Guardar prova/ });
+    expect(guardar).toHaveClass('v2-btn', 'is-ic');
+    expect(guardar.closest('.v2-runreg-go')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveClass('v2-btn', 'is-quiet');
     expect(document.querySelectorAll('button[class*="active:scale-[0.98]"]')).toHaveLength(0);
   });

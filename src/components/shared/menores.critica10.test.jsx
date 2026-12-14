@@ -70,9 +70,9 @@ describe('«Ver tudo» e «Editar» no cartão da corrida', () => {
     const run = { id: 'r1', date: '2026-12-01', distance_km: 8, duration_seconds: 2400, details: {} };
     const props = { run, details: {}, chips: [], toggleExpand: vi.fn(), setShowDeleteConfirm: vi.fn(), onEdit: vi.fn() };
     const { rerender } = render(<ToastProvider><RunCardV2 {...props} expanded={false} /></ToastProvider>);
-    expect(screen.getByRole('button', { name: 'Ver detalhes da corrida' })).not.toHaveAttribute('aria-controls');
+    expect(screen.getByRole('button', { name: 'Ver tudo da corrida' })).not.toHaveAttribute('aria-controls');
     rerender(<ToastProvider><RunCardV2 {...props} expanded /></ToastProvider>);
-    const id = screen.getByRole('button', { name: 'Fechar detalhes da corrida' }).getAttribute('aria-controls');
+    const id = screen.getByRole('button', { name: 'Ver menos da corrida' }).getAttribute('aria-controls');
     expect(document.getElementById(id)).not.toBeNull();
   });
   it('as ações de texto têm 44 px de largura mínima', () => {

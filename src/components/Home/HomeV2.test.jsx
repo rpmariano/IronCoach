@@ -81,7 +81,7 @@ describe('Início — Design v2', () => {
     useAppStore.setState({ openRaceRun, raceEvents: [{ id: 'r1', name: 'São Silvestre', date: today, start_time: '09:00:00', location: 'Lisboa', status: 'agendada', distance_km: 10, target_time_seconds: 2880, target_time: '48:00' }] });
     renderHome();
     await screen.findByTestId('home-v2');
-    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 09:00');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 9:00');
     const acao = screen.getByTestId('home-v2-action');
     expect(acao).toHaveTextContent('Registar a prova');
     expect(acao).toHaveClass('is-race');
@@ -248,7 +248,7 @@ describe('Início — Design v2, o foco (crítica de 2026-11-25)', () => {
     });
     renderHome();
     await screen.findByTestId('home-v2');
-    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 09:00');
+    expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('São Silvestre, às 9:00');
     const acao = screen.getByTestId('home-v2-action');
     // Uma só ação, âmbar: «Registar a prova» (3.ª crítica, 2026-11-30).
     expect(screen.getAllByTestId('home-v2-action')).toHaveLength(1);

@@ -1,3 +1,4 @@
+import { fmtNumber } from '../../utils/verdicts/shared';
 import React, { useState, useId } from 'react';
 import { PersonStanding, Loader2 } from 'lucide-react';
 import { isWalk } from '@formulas/runKinds.ts';
@@ -77,7 +78,7 @@ export default function RunCardV2({
           className="v2-act is-acc"
           aria-expanded={expanded}
           aria-controls={expanded ? moreId : undefined}
-          aria-label={expanded ? 'Fechar detalhes da corrida' : 'Ver detalhes da corrida'}
+          aria-label={expanded ? 'Ver menos da corrida' : 'Ver tudo da corrida'}
           onClick={toggleExpand}
         >
           {expanded ? 'Ver menos' : 'Ver tudo'}
@@ -134,7 +135,7 @@ export default function RunCardV2({
                   <div key={i} className="v2-card-run-zone">
                     <span>Z{z.zone}</span>
                     <div className="v2-card-run-zbar"><i style={{ width: `${Math.max(4, ((Number(z.minutes) || 0) / maxMinutes) * 100)}%` }} /></div>
-                    <span className="v2-num">{Number(z.minutes).toFixed(0)} min</span>
+                    <span className="v2-num">{fmtNumber(z.minutes, 0)} min</span>
                   </div>
                 ))}
               </div>
@@ -143,7 +144,7 @@ export default function RunCardV2({
 
           {Array.isArray(splits) && splits.length > 0 && (
             <div>
-              <h5 className="v2-card-run-h">Splits</h5>
+              <h5 className="v2-card-run-h">Parciais</h5>
               {splits.map((s, i) => {
                 const splitPace = s.distance_km && s.time_seconds ? s.time_seconds / s.distance_km : null;
                 return (

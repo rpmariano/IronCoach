@@ -7,8 +7,9 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { useToast } from '../shared/ToastProvider';
 import { useAppStore } from '../../store';
 import { formatDuration } from '../../utils/run';
-import { normalizeStartTime } from '../../utils/startTime';
+import { clockText } from '../../utils/startTime';
 import RunCardV2 from './RunCardV2';
+import { sameAccount } from '../../utils/accountScope';
 
 function paceSecPerKm(run) {
   if (!run.distance_km || !run.duration_seconds) return null;
@@ -80,7 +81,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
     if (willExpand && run.photo_paths?.length > 0 && photos.length === 0) {
       setPhotosLoading(true);
       try {
-        const { data, error } = await supabase.storage.from('run-photos').createSignedUrls(run.photo_paths, 3600);
+        const { data, error } = await sameAccount(supabase.storage.from('run-photos').createSignedUrls(run.photo_paths, 3600));
         if (!error && data) {
           setPhotos(data.map(d => d.signedUrl).filter(Boolean));
         }
@@ -102,9 +103,9 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
     setIsReanalyzing(true);
     try {
       // O mesmo limite do registo: com o Gemini ocupado a reanálise demora.
-      const { data, error } = await invokeEdgeFunctionWithTimeout('analyze-run', {
+      const { data, error } = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
         body: { run_id: run.id, notes: run.notes || null },
-      }, ANALYZE_TIMEOUT_MS);
+      }, ANALYZE_TIMEOUT_MS));
       if (error) throw new Error(error);
       if (data?.error) throw new Error(data.error);
       setRuns(runs.map(r => (r.id === run.id ? { ...r, ...data.run } : r)));
@@ -171,7 +172,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
       raceThatReverts={raceThatReverts}
       raceEvents={raceEvents}
       kindLabel={kindLabel}
-      dateLine={[formatDatePT(run.date), normalizeStartTime(run.start_time)].filter(Boolean).join(' · ')}
+      dateLine={[formatDatePT(run.date), clockText(run.start_time)].filter(Boolean).join(' · ')}
       durStr={durStr}
       paceVal={paceVal}
       coachCommentary={coachCommentary}

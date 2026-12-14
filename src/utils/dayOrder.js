@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { normalizeStartTime } from './startTime';
 
 /* A ordem dos registos num dia do Calendário (pedido 2026-09-13): pela hora,
@@ -26,6 +27,15 @@ export function mealNominalTime(mealType) {
   const minutes = MEAL_NOMINAL_MINUTES[mealType];
   if (minutes === undefined) return '';
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** A hora que o registo sugere: a habitual do tipo, mas nunca uma que ainda não chegou (13.ª crítica,
+ *  P3: às 12:10 o almoço de hoje propunha 13:00). Nesse caso é a hora de agora. */
+export function suggestedMealTime(mealType, dateISO, now = new Date()) {
+  const habitual = mealNominalTime(mealType);
+  if (!habitual || dateISO !== format(now, 'yyyy-MM-dd')) return habitual;
+  const agora = format(now, 'HH:mm');
+  return habitual > agora ? agora : habitual;
 }
 
 /** 'HH:MM[:SS]' → minutos desde a meia-noite, ou null sem hora. */

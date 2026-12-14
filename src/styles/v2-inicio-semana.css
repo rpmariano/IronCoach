@@ -33,19 +33,11 @@
 .v2-week-done { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: var(--v2-panel); }
 /* A prova é um losango, como no Calendário (6.ª crítica, P2): a forma distingue-a da corrida, que é da
    mesma família de cor. Por recorte, para o visto do dia feito não rodar. */
-.v2-week-track .v2-week-k .v2-dot.is-prova { width: 14px; height: 14px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .v2-week-done[data-kind="prova"] { width: 20px; height: 20px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-/* A prova por registar (7.ª crítica, P1): o losango oco, nem cheio (planeada) nem com o visto (registada).
+/* A prova por registar (7.ª crítica, P1): o losango oco, até ter o visto (registada).
    Um treino que passou sem registo (8.ª crítica, P2): o círculo oco na cor do tipo. */
 .v2-week-hollow-dot { box-sizing: border-box; width: 14px; height: 14px; border: 2px solid; border-radius: 50%; }
 .v2-week-hollow { display: block; flex: none; }
-/* A legenda dos estados (12.ª crítica, P3): em tinta neutra, porque a cor é do tipo de treino. */
-.v2-week-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 6px 0 0; font-size: 12px; color: var(--v2-ink2); }
-.v2-week-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.v2-week-legend i { box-sizing: border-box; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; color: var(--v2-bg); }
-.v2-week-legend .is-done { background: var(--v2-ink2); }
-.v2-week-legend .is-open { border: 2px solid var(--v2-ink2); }
-.v2-week-legend .is-plan { width: 9px; height: 9px; background: var(--v2-ink2); }
 
 .v2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-label-row .v2-label { margin-right: auto; }

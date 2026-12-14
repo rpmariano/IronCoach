@@ -42,7 +42,7 @@ describe('a preparação nos detalhes da prova', () => {
 
   it('só com um aviso, fica o aviso, sem uma linha vazia da Carol', () => {
     abre(5, true);
-    expect(screen.getByTestId('race-details-flag')).toHaveTextContent('Tempo insuficiente para a preparação');
+    expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent('Tempo insuficiente para a preparação');
     expect(screen.queryByTestId('race-details-carol-line')).toBeNull();
   });
 });

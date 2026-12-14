@@ -523,6 +523,11 @@ html.design-v2[data-ui-theme="claro"] {
   --ok: #046c4e;
   --ok-soft: #046c4e;
   --ok-ink: #ffffff;
+  /* As lavagens por trás de texto da mesma cor (13.ª crítica, P3): às de base o título de um aviso
+     ficava a 4,3:1 sobre o fundo. Com 5% ficam as três a 4,67 ou mais. */
+  --tint-warn-bg: color-mix(in srgb, var(--warn) 5%, transparent);
+  --tint-ok-bg: color-mix(in srgb, var(--ok) 5%, transparent);
+  --tint-danger-bg: color-mix(in srgb, var(--danger) 5%, transparent);
   --gym: #2f6577;
   --gym-ink: #ffffff;
   /* Os pontos da faixa da semana, contra o painel #fff (e o visto branco dentro do círculo):

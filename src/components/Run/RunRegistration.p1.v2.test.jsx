@@ -67,7 +67,7 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(within(bloco).getByRole('heading', { name: 'A prova' })).toHaveClass('v2-label');
     expect(within(bloco).getByText('Meia de Lisboa')).toBeInTheDocument();
     expect(bloco).toHaveTextContent('Lisboa');
-    expect(within(bloco).getByText('Distância').nextElementSibling).toHaveTextContent('Meia Maratona');
+    expect(within(bloco).getByText('Distância').nextElementSibling).toHaveTextContent('Meia maratona');
     expect(within(screen.getByTestId('v2-runreg-objetivo')).getByText('Objetivo').nextElementSibling).toHaveTextContent('1:52:00');
     // Sem o cartão de vidro com brilho, sem pílulas com estilo inline.
     expect(bloco.querySelector('[style*="border-radius"]')).toBeNull();

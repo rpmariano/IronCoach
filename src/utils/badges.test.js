@@ -675,7 +675,7 @@ describe('Amuletos — Relógio suíço', () => {
     const b = bad(r, 'relogio_suico');
     expect(b.state).toBe('won');
     expect(b.centro).toBe('10');
-    expect(b.linha).toContain('07:00-07:29');
+    expect(b.linha).toContain('7:00-7:29');
     expect(dueDe(r, 'relogio_suico')[0]).toMatchObject({ value: 10, valueUnit: 'count', awardedOn: '2026-09-10' });
   });
 

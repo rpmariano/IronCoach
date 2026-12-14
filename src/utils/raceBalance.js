@@ -2,6 +2,7 @@ import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { useAppStore } from '../store';
 import { buildRaceAfterCandidate, markProactiveSent, wasProactiveSent, readRaceBalanceCache, writeRaceBalanceCache } from './coachProactive';
 import { raceBalanceFingerprint } from '@formulas/raceBalanceFingerprint.ts';
+import { sameAccount } from './accountScope';
 
 /* O balanço completo da Carol no hub da prova (pedido 2026-09-13).
 
@@ -59,7 +60,7 @@ export function balanceAlreadyGivenInChat({ race, run, runs, raceEvents, profile
 export async function requestRaceBalance({ race, run, runs, raceEvents, profile }) {
   const candidate = buildRaceAfterCandidate({ race, run, runs, raceEvents, profile });
   if (!candidate) throw new Error('Sem corrida registada para esta prova.');
-  const { data, error } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+  const { data, error } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
     body: JSON.stringify({
       message: '',
       proactive_trigger: 'race_after',
@@ -69,7 +70,7 @@ export async function requestRaceBalance({ race, run, runs, raceEvents, profile 
       proactive_force: true,
       userData: profile || {},
     }),
-  });
+  }));
   if (error) throw asError(error);
   const text = data?.model_message?.content;
   if (!text) throw new Error('A Carol não respondeu.');
@@ -99,9 +100,9 @@ export function balanceParagraphs(text) {
 export async function requestRaceCaption({ race, run, runs, raceEvents, profile }) {
   const candidate = buildRaceAfterCandidate({ race, run, runs, raceEvents, profile });
   if (!candidate) throw new Error('Sem corrida registada para esta prova.');
-  const { data, error } = await invokeEdgeFunctionWithTimeout('coach-chat', {
+  const { data, error } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
     body: JSON.stringify({ message: '', race_caption: true, race_outcome: candidate.raceOutcome }),
-  });
+  }));
   if (error) throw asError(error);
   const caption = typeof data?.caption === 'string' ? data.caption.trim() : '';
   if (!caption) throw new Error('A Carol não escreveu a legenda.');
