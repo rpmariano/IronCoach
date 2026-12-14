@@ -291,6 +291,9 @@ const runFormValues = (r) => {
     recoverySeconds: d.recovery_seconds || '',
     officialTime: d.official_time_seconds ? formatDuration(d.official_time_seconds) : '',
     position: d.position || '',
+    ageGroupPosition: d.age_group_position || '',
+    genderPosition: d.gender_position || '',
+    participants: d.participants || '',
     splits: d.splits ? d.splits.map(s => ({ distance_km: s.distance_km || '', minutes: s.time_seconds ? formatDuration(s.time_seconds) : '' })) : [],
     hrZones: d.hr_zones ? d.hr_zones.map(z => ({ zone: z.zone || '', minutes: z.minutes || '' })) : [],
   };
@@ -1040,9 +1043,9 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         setPosition(persisted?.position ?? saved.position);
         setBibNumber(persisted?.bibNumber ?? (d.bib_number != null ? String(d.bib_number) : ''));
         setAgeGroup(persisted?.ageGroup ?? (d.age_group || ''));
-        setAgeGroupPosition(persisted?.ageGroupPosition ?? (d.age_group_position || ''));
-        setGenderPosition(persisted?.genderPosition ?? (d.gender_position || ''));
-        setParticipants(persisted?.participants ?? (d.participants || ''));
+        setAgeGroupPosition(persisted?.ageGroupPosition ?? saved.ageGroupPosition);
+        setGenderPosition(persisted?.genderPosition ?? saved.genderPosition);
+        setParticipants(persisted?.participants ?? saved.participants);
         setGunTimeSeconds(persisted?.gunTimeSeconds ?? (d.gun_time_seconds || null));
         setOfficialSplits(persisted?.officialSplits ?? (Array.isArray(d.official_splits) ? d.official_splits : []));
         setCompletedRaceType(persisted?.completedRaceType ?? (d.race_type || '10k'));
@@ -3067,7 +3070,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <WithFieldError id="rr-distancia">{(onProblem) => (
         <div className="relative">
           <FieldInput
-            type="number" min="0" step="0.01" inputMode="decimal"
+            number="decimal"
             id="rr-distancia"
             problem={distanceProblemV2}
             onProblem={onProblem}
@@ -3168,7 +3171,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             <span className="v2-runreg-bigin">
               <FieldInput
                 problem={distanceProblemV2} onProblem={onProblem}
-                id="rr-distancia" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00"
+                id="rr-distancia" number="decimal" placeholder="0,00"
                 className="v2-num" value={runDistance}
                 onChange={e => { setRunDistance(e.target.value); setIsFormDirty(true); }}
               />
@@ -3335,15 +3338,15 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
         <div className="grid grid-cols-3 gap-2.5 mt-2.5">
           <div>
             <label htmlFor="rr-pos-escalao" className="text-[11px] text-[var(--text-3)] block mb-1.5">Pos. escalão</label>
-            <FieldInput className="px-2!" id="rr-pos-escalao" problem={valueProblem('position', ageGroupPosition)} type="number" min="1" placeholder="ex.: 41" value={ageGroupPosition} onChange={e => { setAgeGroupPosition(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-pos-escalao" problem={valueProblem('position', ageGroupPosition, savedForm?.ageGroupPosition)} type="number" min="1" placeholder="ex.: 41" value={ageGroupPosition} onChange={e => { setAgeGroupPosition(e.target.value); setIsFormDirty(true); }}  />
           </div>
           <div>
             <label htmlFor="rr-pos-genero" className="text-[11px] text-[var(--text-3)] block mb-1.5">Pos. género</label>
-            <FieldInput className="px-2!" id="rr-pos-genero" problem={valueProblem('position', genderPosition)} type="number" min="1" placeholder="ex.: 280" value={genderPosition} onChange={e => { setGenderPosition(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-pos-genero" problem={valueProblem('position', genderPosition, savedForm?.genderPosition)} type="number" min="1" placeholder="ex.: 280" value={genderPosition} onChange={e => { setGenderPosition(e.target.value); setIsFormDirty(true); }}  />
           </div>
           <div>
             <label htmlFor="rr-participantes" className="text-[11px] text-[var(--text-3)] block mb-1.5">Participantes</label>
-            <FieldInput className="px-2!" id="rr-participantes" problem={valueProblem('position', participants)} type="number" min="1" placeholder="ex.: 1850" value={participants} onChange={e => { setParticipants(e.target.value); setIsFormDirty(true); }}  />
+            <FieldInput className="px-2!" id="rr-participantes" problem={valueProblem('position', participants, savedForm?.participants)} type="number" min="1" placeholder="ex.: 1850" value={participants} onChange={e => { setParticipants(e.target.value); setIsFormDirty(true); }}  />
           </div>
         </div>
       </div>
@@ -4044,14 +4047,14 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível subida (m)', 'Desnível positivo (metros)')}</label>
                   <FieldInput id="rr-desnivel-subida-m" problem={valueProblem('elevation_m', elevationGain, savedForm?.elevationGain)} 
-                    type="number" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
+                    number="metros" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
                     value={elevationGain} onChange={e=>{setElevationGain(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível descida (m)', 'Desnível negativo (metros)')}</label>
                   <FieldInput id="rr-desnivel-descida-m" problem={valueProblem('elevation_m', elevationLoss, savedForm?.elevationLoss)} 
-                    type="number" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
+                    number="metros" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
                     value={elevationLoss} onChange={e=>{setElevationLoss(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4079,7 +4082,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-vo2-max" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('VO2 máx', 'VO2 máximo')}</label>
                   <FieldInput id="rr-vo2-max" problem={valueProblem('vo2_max', vo2Max, savedForm?.vo2Max)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
+                    number="decimal" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
                     value={vo2Max} onChange={e=>{setVo2Max(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4132,21 +4135,21 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
                 <div>
                   <label htmlFor="rr-oscilacao-vertical-cm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Oscilação Vertical (cm)', 'Oscilação vertical (centímetros)')}</label>
                   <FieldInput id="rr-oscilacao-vertical-cm" problem={valueProblem('vertical_oscillation_cm', verticalOscillation, savedForm?.verticalOscillation)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
+                    number="decimal" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
                     value={verticalOscillation} onChange={e=>{setVerticalOscillation(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-assimetria" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Assimetria (%)', 'Assimetria (percentagem)')}</label>
                   <FieldInput id="rr-assimetria" problem={valueProblem('asymmetry_pct', asymmetryPct, savedForm?.asymmetryPct)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
+                    number="decimal" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
                     value={asymmetryPct} onChange={e=>{setAsymmetryPct(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-rigidez-perna-kn-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Rigidez Perna (kN/m)', 'Rigidez da perna (quilonewtons por metro)')}</label>
                   <FieldInput id="rr-rigidez-perna-kn-m" problem={valueProblem('leg_stiffness', legStiffness, savedForm?.legStiffness)} 
-                    type="number" step="0.1" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
+                    number="decimal" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
                     value={legStiffness} onChange={e=>{setLegStiffness(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4275,7 +4278,7 @@ export default function RunRegistration({ onClose, dateIso = null, runIdToEdit =
             ) : splits.map((s, i) => (
               <div key={i} className="flex gap-1 mb-1.5 items-center">
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput type="number" step="0.01" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
+                <FieldInput number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, savedForm?.splits?.[i]?.distance_km)} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20!" />
                 <FieldInput type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={String(s.minutes ?? '').trim() && !parseDurationToSeconds(s.minutes) ? 'Escreve o tempo em mm:ss, por exemplo 5:10.' : null} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}

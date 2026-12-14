@@ -108,7 +108,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
 
     const dist = within(confirma).getByLabelText('Distância');
-    expect(dist).toHaveValue(10.04);
+    expect(dist).toHaveValue('10,04');
     expect(dist).toHaveClass('v2-num');
     expect(within(confirma).getByLabelText('Tempo')).toHaveValue('49:58');
     expect(within(confirma).getByTestId('v2-reg-pace')).toHaveTextContent('4:59 /km');

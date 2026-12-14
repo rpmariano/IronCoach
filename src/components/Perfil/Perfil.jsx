@@ -780,11 +780,11 @@ export default function Perfil() {
               <div className="grid grid-cols-2 gap-3 items-start">
                 <div className={FIELD}>
                   <label htmlFor="perfil-altura" className={LBL}>Altura (cm)</label>
-                  <FieldInput id="perfil-altura" type="number" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
+                  <FieldInput id="perfil-altura" number="decimal" value={draft.height_cm ?? ''} onChange={e => updateDraft('height_cm', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.height_cm || null} />
                 </div>
                 <div className={FIELD}>
                   <label htmlFor="perfil-peso" className={LBL}>Peso atual (kg)</label>
-                  <FieldInput id="perfil-peso" type="number" step="0.1" value={draft.weight_kg ?? ''} onChange={e => updateDraft('weight_kg', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.weight_kg || null} />
+                  <FieldInput id="perfil-peso" number="decimal" value={draft.weight_kg ?? ''} onChange={e => updateDraft('weight_kg', e.target.value === '' ? null : parseFloat(e.target.value))} problem={bodyProblems.weight_kg || null} />
                 </div>
               </div>
               <p className="text-[11px] text-[var(--text-3)] -mt-1">
@@ -1023,7 +1023,7 @@ export default function Perfil() {
                       {m.label}{m.unit ? ` (${m.unit})` : ''}
                       {isCoach && <CoachBadge v2={v2} />}
                     </label>
-                    <FieldInput id={`perfil-goal-${m.key}`} type="number" step="0.1" value={draft['goal_' + m.key] ?? ''}
+                    <FieldInput id={`perfil-goal-${m.key}`} number="decimal" value={draft['goal_' + m.key] ?? ''}
                       problem={goalProblem('goal_' + m.key)}
                       onChange={e => {
                         const v = e.target.value === '' ? null : parseFloat(e.target.value);

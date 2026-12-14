@@ -324,7 +324,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     render(<RunRegistration onClose={vi.fn()} />);
     const manual = screen.queryByTestId('v2-reg-manual');
     if (manual) fireEvent.click(manual);
-    expect(document.getElementById('rr-distancia')).toHaveValue(10);
+    expect(document.getElementById('rr-distancia')).toHaveValue('10');
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
     fireEvent.click(within(await screen.findByTestId('record-confirmation')).getByRole('button', { name: 'Juntar mais dados' }));
     return screen.findByTestId('missing-metrics-bottom-sheet');

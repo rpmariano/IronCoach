@@ -23,7 +23,7 @@
   overscroll-behavior: contain;
 }
 
-body:has([data-testid="action-bar"]) .toast-container { bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 112px); }
+body:has([data-testid="action-bar"]) .toast-container { bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + max(112px, var(--action-bar-h, 0px) + 20px)); }
 
 /* A pilha em si — o contentor já centra, isto só alinha os avisos entre si. */
 .toast-live {

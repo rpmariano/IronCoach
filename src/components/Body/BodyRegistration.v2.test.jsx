@@ -68,7 +68,7 @@ describe('Corpo v2 — começa pelo print', () => {
     await selectPhoto();
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.getByLabelText('Peso (kg)')).toHaveValue(72.4));
+    await waitFor(() => expect(screen.getByLabelText('Peso (kg)')).toHaveValue('72,4'));
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });
 
@@ -76,7 +76,7 @@ describe('Corpo v2 — começa pelo print', () => {
     window.localStorage.setItem('ironcoach:avaliacao-rascunho:nova', JSON.stringify({ metrics: { weight_kg: '78.5' } }));
     render(<BodyRegistration onClose={() => {}} />);
     expect(screen.queryByTestId('body-reg-manual')).toBeNull();
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
   });
 
   it('a editar, vai direto ao formulário, sem prints nem «Preencher à mão»', () => {

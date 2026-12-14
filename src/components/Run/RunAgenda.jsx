@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { raceDateProblem, raceDistanceProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -58,6 +58,8 @@ import CourseProfilePanel from './CourseProfilePanel';
 import CarolLineV2 from '../shared/CarolLineV2';
 import '../../styles/v2-components.css';
 import '../../styles/v2-details.css';
+import { joinThousands } from '../../utils/numberText';
+import { newClientRequestId } from '../../utils/clientRequestId';
 import { courseProfileFromFile, saveCourseProfile, readCourseProfile, COURSE_BUILD_ERRORS } from '../../utils/courseProfileUpload';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
 
@@ -75,10 +77,14 @@ function parseFormNumber(v) {
   return text ? Number(text) : NaN;
 }
 
+// O desnível são metros inteiros: «1.200» é mil e duzentos.
+const parseMeters = (v) => parseFormNumber(joinThousands(v));
+
 // "Objetivo tempo total" tem de ficar em mm:ss ou h:mm:ss — um valor gravado
 // sem separador (ex.: "50") é ambíguo na apresentação (RaceHubView/RaceCard
 // mostravam-no cru, ver bug-013). m:ss aceita minutos com 1-2 dígitos.
-const TARGET_TIME_FORMAT_RE = /^\d{1,2}:[0-5]\d(:[0-5]\d)?$/;
+// As horas vão até três algarismos: uma ultra de vários dias passa das 99 horas.
+const TARGET_TIME_FORMAT_RE = /^(?:\d{1,2}:[0-5]\d|\d{1,3}:[0-5]\d:[0-5]\d)$/;
 
 // Reformata "50" -> "50:00"; usado ao abrir uma prova antiga gravada antes
 // desta validação existir, e ao sair do campo enquanto se escreve uma nova.
@@ -152,7 +158,7 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   }
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
-    const elevation = parseFormNumber(draft.elevation_gain_m);
+    const elevation = parseMeters(draft.elevation_gain_m);
     if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = 'Escreve só o número, por exemplo 1200.';
     else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
   }
@@ -423,7 +429,7 @@ export default function RunAgenda({ onClose }) {
   const trailPredictedSeconds = useMemo(() => (draft.race_type === 'trail' ? predictRaceSeconds({
     raceType: draft.race_type,
     distanceKm: parseFormNumber(draft.distance_km),
-    elevationGainM: parseFormNumber(draft.elevation_gain_m),
+    elevationGainM: parseMeters(draft.elevation_gain_m),
     declaredLevel: draft.experience_level,
     profile,
     runs,
@@ -431,7 +437,7 @@ export default function RunAgenda({ onClose }) {
 
   const experienceLevelStale = useMemo(() => {
     if (!editingEventId || !draft.experience_level || !experienceLevelCategoryKey) return false;
-    const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseFormNumber(draft.elevation_gain_m));
+    const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m));
     return !!currentKey && currentKey !== experienceLevelCategoryKey;
   }, [editingEventId, draft.experience_level, draft.race_type, draft.distance_km, draft.elevation_gain_m, experienceLevelCategoryKey]);
 
@@ -553,7 +559,7 @@ export default function RunAgenda({ onClose }) {
         // mudar tipo/distância/D+ nesta sessão de edição.
         setExperienceLevelCategoryKey(
           ev.experience_level
-            ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseFormNumber(ev.elevation_gain_m))
+            ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseMeters(ev.elevation_gain_m))
             : null
         );
         setIsDirty(!!persisted && !locked);
@@ -751,9 +757,9 @@ export default function RunAgenda({ onClose }) {
   const applyExperienceLevelInvalidation = (prev, next) => {
     if (editingEventId) return next;
     if (!prev.experience_level) return next;
-    const prevKey = raceLevelCategoryKey(prev.race_type, parseFormNumber(prev.distance_km), parseFormNumber(prev.elevation_gain_m));
+    const prevKey = raceLevelCategoryKey(prev.race_type, parseFormNumber(prev.distance_km), parseMeters(prev.elevation_gain_m));
     if (!prevKey) return next;
-    const nextKey = raceLevelCategoryKey(next.race_type, parseFormNumber(next.distance_km), parseFormNumber(next.elevation_gain_m));
+    const nextKey = raceLevelCategoryKey(next.race_type, parseFormNumber(next.distance_km), parseMeters(next.elevation_gain_m));
     if (!nextKey || nextKey === prevKey) return next;
     return { ...next, experience_level: '' };
   };
@@ -766,7 +772,7 @@ export default function RunAgenda({ onClose }) {
     updateDraft('experience_level', level);
     setExperienceLevelCategoryKey(
       level
-        ? raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseFormNumber(draft.elevation_gain_m))
+        ? raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m))
         : null
     );
   };
@@ -931,7 +937,7 @@ export default function RunAgenda({ onClose }) {
     const targetTimeSecs = parseDurationToSeconds(draft.target_time);
     const targetPaceSecs = parsePaceToSeconds(draft.target_pace);
     const semObjetivoNaJornada = isCupRound && !draft.target_time?.trim() && !draft.target_pace?.trim();
-    const elevationGainM = draft.race_type === 'trail' ? parseFormNumber(draft.elevation_gain_m) : null;
+    const elevationGainM = draft.race_type === 'trail' ? parseMeters(draft.elevation_gain_m) : null;
 
     setIsSubmitting(true);
     setSaveError(null);
@@ -991,16 +997,30 @@ export default function RunAgenda({ onClose }) {
         if (error) throw error;
         setRaceEvents(raceEvents.map(e => e.id === editingEventId ? { ...e, ...payload } : e));
       } else {
+        // O mesmo id em todas as tentativas deste formulário (vai no rascunho): repetir não duplica.
+        const newId = draft.new_id || newClientRequestId();
+        if (!draft.new_id) setDraft((d) => ({ ...d, new_id: newId }));
         const insertObj = {
           ...payload,
+          id: newId,
           user_id: profile?.id,
-          status: draft.date < todayIso ? 'concluida' : 'agendada'
+          status: 'agendada',
         };
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('race_events')
           .insert(insertObj)
           .select()
           .single();
+        // A tentativa anterior chegou ao servidor e só a resposta se perdeu: a prova já lá está, com
+        // este id. Fica com o que está agora no formulário, que pode ter mudado entretanto.
+        if (error?.code === '23505') {
+          ({ data, error } = await supabase
+            .from('race_events')
+            .update(payload)
+            .eq('id', newId)
+            .select()
+            .single());
+        }
         if (error) throw error;
         if (data) {
           createdRaceId = data.id;
@@ -1343,6 +1363,12 @@ export default function RunAgenda({ onClose }) {
                     className={isCupRound ? 'opacity-70' : ''}
                   />
                   {errorText('date')}
+                  {v2 && !editingEventId && draft.date && draft.date < todayISO() && fieldError('date') && !recordDateProblem(draft.date) && (
+                    <button type="button" className="v2-link" data-testid="ra-registar-corrida"
+                      onClick={() => { setNavGuard(null); useAppStore.getState().openRegistrationV2('run', draft.date); }}>
+                      Registar corrida
+                    </button>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida (opcional)</label>
@@ -1469,7 +1495,7 @@ export default function RunAgenda({ onClose }) {
                 context="prova"
                 raceType={draft.race_type}
                 distanceKm={parseFormNumber(draft.distance_km)}
-                elevationGainM={parseFormNumber(draft.elevation_gain_m)}
+                elevationGainM={parseMeters(draft.elevation_gain_m)}
                 predictedSeconds={trailPredictedSeconds}
                 fieldId="ra-nivel-para-esta-prova"
               >
@@ -1504,7 +1530,7 @@ export default function RunAgenda({ onClose }) {
                 <RaceLevelSuggestion
                   raceType={draft.race_type}
                   distanceKm={parseFormNumber(draft.distance_km)}
-                  elevationGainM={parseFormNumber(draft.elevation_gain_m)}
+                  elevationGainM={parseMeters(draft.elevation_gain_m)}
                   declaredLevel={draft.experience_level}
                   profile={profile}
                   runs={runs}

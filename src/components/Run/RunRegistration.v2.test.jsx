@@ -111,7 +111,7 @@ describe('RunRegistration · Design v2', () => {
     const panel = await screen.findByTestId('v2-reg-confirm');
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
     // P2a: a distância, o tempo e o ritmo em grande, para confirmar ou corrigir.
-    expect(document.getElementById('rr-distancia')).toHaveValue(10.04);
+    expect(document.getElementById('rr-distancia')).toHaveValue('10,04');
     expect(document.getElementById('rr-duracao')).toHaveValue('49:58');
     expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent(/\/km$/);
     // O resto (a frequência cardíaca, os parciais) fica recolhido, com a conta do que se leu.
@@ -160,7 +160,7 @@ describe('RunRegistration · Design v2', () => {
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     const dist = screen.getByLabelText('Distância (km)');
     fireEvent.change(dist, { target: { value: '7.5' } });
-    expect(dist).toHaveValue(7.5);
+    expect(dist).toHaveValue('7.5');
     expect(document.getElementById('rr-duracao')).toBeInTheDocument();
     expect(screen.getByText('Como te sentiste')).toBeInTheDocument();
     expect(screen.getByText('Parciais e estrutura')).toBeInTheDocument();

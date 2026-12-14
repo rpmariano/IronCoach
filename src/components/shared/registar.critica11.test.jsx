@@ -41,10 +41,8 @@ afterEach(() => { cleanup(); Element.prototype.scrollIntoView = original; act(()
 
 const monta = (ui) => render(<ToastProvider>{ui}</ToastProvider>);
 const escreve = (el, value) => fireEvent.change(el, { target: { value } });
-/* «10-5» num type="number": o browser entrega '' e marca badInput. */
 const ilegivel = (el) => {
-  Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true, valid: false } });
-  fireEvent.input(el);
+  escreve(el, '10-5');
   fireEvent.blur(el);
 };
 
@@ -105,8 +103,7 @@ describe('2. Uma só regra de validação', () => {
     const km = screen.getByLabelText('Distância (km)');
     ilegivel(km);
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Distância (km): escreve só o número, por exemplo 10,5.');
-    Object.defineProperty(km, 'validity', { configurable: true, value: { badInput: false, valid: true } });
-    fireEvent.input(km);
+    fireEvent.input(km, { target: { value: '' } });
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta a distância.');
   });
 

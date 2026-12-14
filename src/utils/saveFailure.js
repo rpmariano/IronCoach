@@ -101,5 +101,7 @@ export function tableSaveFailureText(err, what) {
   if (cause === 'offline') return `Estás sem rede: ${what}. Tenta de novo quando ela voltar.`;
   if (cause === 'network' || cause === 'timeout') return `A ligação falhou: ${what}.`;
   if (cause === 'session') return `A tua sessão expirou: ${what}. Volta a entrar na app.`;
-  return `O servidor não aceitou: ${what}. Tenta de novo daqui a pouco.`;
+  // Só com um código da base de dados é que o servidor respondeu mesmo; sem ele não se sabe a causa.
+  const recusou = /^(?:PGRST\w+|[0-9A-Z]{5})$/.test(String(err?.code || ''));
+  return `${recusou ? 'O servidor não aceitou' : 'Não consegui guardar'}: ${what}. Tenta de novo daqui a pouco.`;
 }

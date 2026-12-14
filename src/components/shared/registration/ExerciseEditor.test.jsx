@@ -238,7 +238,11 @@ describe('ExerciseEditor — stepper sem valores absurdos', () => {
     expect(state()[0].sets[0]).toMatchObject({ reps: '', weight: '' });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '-5' } });
     expect(state()[0].sets[0].reps).toBe('5');
-    expect(screen.getByLabelText(/^Peso da série 1 \(kg\),/)).toHaveAttribute('min', '0');
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveAttribute('min', '0');
+    const kg = screen.getByLabelText(/^Peso da série 1 \(kg\),/);
+    fireEvent.change(kg, { target: { value: '-62,5' } });
+    expect(state()[0].sets[0].weight).toBe('62.5');
+    expect(kg).toHaveValue('62,5');
   });
 });
 

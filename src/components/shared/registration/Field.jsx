@@ -1,5 +1,6 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
+import { numberFromText, textFromNumber } from '../../../utils/numberText';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* O campo e o bloco dos registos — o padrão da Nutrição (MealRegistration), extraído para os
@@ -53,7 +54,9 @@ const withKeepVisible = (onFocus) => (e) => {
 /* «10-5» num <input type="number"> fica à vista, mas o browser entrega '' (badInput): parecia escrito e
    não contava. Diz-se ao sair do campo e ao guardar (11.ª crítica, P2). */
 export const BAD_NUMBER_TEXT = 'Escreve só o número, por exemplo 10,5.';
-export const isUnreadableNumber = (el) => el?.type === 'number' && !!el.validity?.badInput;
+export const isUnreadableNumber = (el) => (el?.dataset?.number
+  ? numberFromText(el.dataset.number, el.value) === null
+  : el?.type === 'number' && !!el.validity?.badInput);
 export const fieldErrorIdOf = (id) => `${id}-erro`;
 
 /* `quiet`: a mesma frase já foi anunciada pela barra. */
@@ -129,7 +132,31 @@ export function useBadFieldGuard() {
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, ...props }, ref) {
+/** Um campo de número em texto (`number`: 'decimal' ou 'metros'): vê-se o que se escreveu, com vírgula, e o
+ *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
+export function useNumberText(number, value, onChange) {
+  const [text, setText] = useState(() => textFromNumber(value));
+  const mine = number ? numberFromText(number, text) : '';
+  const outer = value === null || value === undefined ? '' : String(value);
+  const same = !number || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
+  // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
+  useEffect(() => { if (!same) setText(textFromNumber(value)); }, [same, value]);
+  if (!number) return null;
+  return {
+    type: 'text',
+    inputMode: number === 'metros' ? 'numeric' : 'decimal',
+    'data-number': number,
+    value: same ? text : textFromNumber(value),
+    onChange: (e) => {
+      setText(e.target.value);
+      const target = { id: e.target.id, value: numberFromText(number, e.target.value) ?? '' };
+      onChange?.({ target, currentTarget: target });
+    },
+  };
+}
+
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number, ...props }, ref) {
+  const numberProps = useNumberText(number, props.value, props.onChange);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);
@@ -154,6 +181,7 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
       data-problem={problem || undefined}
       className={`${FIELD_CLS} ${className}`.trim()}
       {...props}
+      {...numberProps}
       {...fromShell}
       {...(message ? { 'aria-invalid': true, 'aria-describedby': [errorId, props['aria-describedby']].filter(Boolean).join(' ') } : {})}
     />

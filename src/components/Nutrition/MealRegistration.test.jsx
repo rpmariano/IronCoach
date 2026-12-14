@@ -859,6 +859,16 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
     });
   });
 
+  it('na quota do dia, gravar com fotografias não oferece «Tentar de novo»', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<MealRegistration onClose={onClose} />);
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+
+    expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
+    expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
+  });
+
   // (b) ERRO + "Tentar de novo"
   it('ao falhar: aviso com o texto do mock e "Tentar de novo" que repete a chamada com os mesmos dados', async () => {
     mocks.invoke.mockResolvedValue({ data: null, error: 'Falha na análise.' });

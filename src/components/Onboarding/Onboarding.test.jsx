@@ -678,8 +678,8 @@ describe('Onboarding — reentrada pelo Perfil', () => {
 
     expect(screen.getByLabelText(/Como te chamo/)).toHaveValue('Rui');
     expect(screen.getByLabelText(/Nascimento/)).toHaveValue('1988-04-14');
-    expect(screen.getByLabelText(/Altura/)).toHaveValue(178);
-    expect(screen.getByLabelText(/Peso atual/)).toHaveValue(72.4);
+    expect(screen.getByLabelText(/Altura/)).toHaveValue('178');
+    expect(screen.getByLabelText(/Peso atual/)).toHaveValue('72,4');
     expect(screen.getByLabelText(/Género/)).toHaveValue('M');
 
     clicar('Continuar');
@@ -687,7 +687,7 @@ describe('Onboarding — reentrada pelo Perfil', () => {
 
     clicar('Continuar');
     expect(screen.getByRole('button', { name: /Mais de três anos/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText(/Km por semana/)).toHaveValue(38);
+    expect(screen.getByLabelText(/Km por semana/)).toHaveValue('38');
     expect(screen.getByLabelText(/Dias por semana/)).toHaveValue(5);
 
     clicar('Continuar');

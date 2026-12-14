@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-admin.css';
 import {
@@ -119,13 +120,13 @@ const int = (n) => Math.round(n).toLocaleString('pt-PT');
 // Sem valor para mostrar: texto, nunca um travessão (regra do v2).
 const SEM = 'sem valor';
 
-function NumberField({ label, value, onChange, step = 1, suffix }) {
+function NumberField({ label, value, onChange, suffix }) {
+  const numberProps = useNumberText('decimal', value, (e) => onChange(e.target.value === '' ? '' : Number(e.target.value)));
   return (
     <label className="v2-adm-field">
       <span className="v2-adm-label">{label}</span>
       <span className="v2-adm-suffix">
-        <input type="number" inputMode="decimal" step={step} value={value}
-          onChange={e => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+        <input {...numberProps}
           className="v2-adm-input" />
         {suffix && <span>{suffix}</span>}
       </span>
@@ -334,7 +335,7 @@ export default function CostsTab({ users = [] }) {
           <section className="v2-adm-sec" aria-labelledby="costs-saldo-h">
             <h2 id="costs-saldo-h" className="v2-sec-h">Saldo do carregamento (AI Studio)</h2>
             <div className="v2-adm-grid2">
-              <NumberField label="Valor carregado" value={settings.topUpEur} step={1} suffix="€" onChange={v => updateSetting('topUpEur', v)} />
+              <NumberField label="Valor carregado" value={settings.topUpEur} suffix="€" onChange={v => updateSetting('topUpEur', v)} />
               <label className="v2-adm-field">
                 <span className="v2-adm-label">Carregado em</span>
                 <input type="datetime-local" value={settings.topUpAt} onChange={e => updateSetting('topUpAt', e.target.value)} className="v2-adm-input" />
@@ -470,7 +471,7 @@ export default function CostsTab({ users = [] }) {
               <NumberField label="Margem sobre a IA" value={settings.margin} suffix="%" onChange={v => updateSetting('margin', v)} />
               <NumberField label="Comissão loja/pagamentos" value={settings.commission} suffix="%" onChange={v => updateSetting('commission', v)} />
               <NumberField label="IVA" value={settings.vat} suffix="%" onChange={v => updateSetting('vat', v)} />
-              <NumberField label="Câmbio USD→EUR" value={settings.usdToEur} step={0.01} onChange={v => updateSetting('usdToEur', v)} />
+              <NumberField label="Câmbio USD→EUR" value={settings.usdToEur} onChange={v => updateSetting('usdToEur', v)} />
             </div>
             <div className="v2-adm-figs is-2">
               <div className="v2-adm-fig">

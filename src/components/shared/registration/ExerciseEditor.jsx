@@ -101,10 +101,7 @@ function Stepper({ id, problem = null, text, inputLabel, value, placeholder, ste
           id={id}
           problem={problem}
           onProblem={onProblem}
-          type="number"
-          inputMode={inputMode}
-          min="0"
-          step={inputMode === 'decimal' ? '0.5' : undefined}
+          {...(inputMode === 'decimal' ? { number: 'decimal' } : { type: 'number', inputMode, min: '0' })}
           aria-label={inputLabel}
           value={value}
           onChange={(e) => onType(e.target.value.replace(/^-+/, ''))}
@@ -279,8 +276,7 @@ function CardioRow({ ex, onExercise }) {
             <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
               {text}
               <FieldInput
-                type="number"
-                inputMode="decimal"
+                number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
                 aria-label={`${text}, ${label(ex)}`}
                 value={s[keyOf[f]]}
                 onChange={e => patch({ [keyOf[f]]: e.target.value })}

@@ -26,8 +26,8 @@ describe('formatDurationDigits', () => {
     expect(formatDurationDigits(null)).toBe('');
   });
 
-  it('não passa de hh:mm:ss e não deixa zeros à esquerda a somar', () => {
-    expect(formatDurationDigits('1234567')).toBe('23:45:67'.replace('67', '67'));
+  it('não passa de hhh:mm:ss e não deixa zeros à esquerda a somar', () => {
+    expect(formatDurationDigits('12345678')).toBe('234:56:78');
     expect(formatDurationDigits('0005128')).toBe('51:28');
   });
 

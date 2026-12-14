@@ -157,7 +157,7 @@ export function goalTimeText(goal) {
 export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }) {
   const time = goalTimeText(goal);
   if (!time) return null;
-  if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,2}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
+  if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,3}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
     return { message: 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.', suggestion: null };
   }
   if (raceDistanceProblem(km)) return null;
@@ -254,7 +254,7 @@ export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], k
 export const VALUE_LIMITS = {
   resting_hr_bpm: [25, 120, 'bpm', { whole: true }],
   heart_rate_bpm: [30, 240, 'bpm'],
-  calories_kcal: [0, 15000, 'kcal'],
+  calories_kcal: [0, 30000, 'kcal'],
   elevation_m: [0, 30000, 'm'],
   cadence_spm: [40, 300, 'passos por minuto'],
   vo2_max: [10, 100, ''],
@@ -325,7 +325,7 @@ export function recordDateProblem(date, { saved = null, today = todayISO() } = {
 export function birthDateProblem(date, { saved = null, today = todayISO() } = {}) {
   if (!date || date === saved) return null;
   if (date > today) return 'Esta data ainda não chegou. Confirma o ano.';
-  if (date <= shiftYears(today, -MAX_AGE)) return 'Esta data é demasiado antiga. Confirma o ano.';
+  if (date < shiftYears(today, -MAX_AGE)) return 'Esta data é demasiado antiga. Confirma o ano.';
   if (date > shiftYears(today, -MIN_AGE)) return `A app é para quem tem ${MIN_AGE} anos ou mais. Confirma o ano.`;
   return null;
 }
@@ -334,7 +334,7 @@ export function birthDateProblem(date, { saved = null, today = todayISO() } = {}
  *  passou continua a poder corrigir-se para outro dia passado. */
 export function raceDateProblem(date, { saved = null, today = todayISO() } = {}) {
   if (!date || date === saved) return null;
-  if (date < today && !(saved && saved < today && date >= OLDEST_RECORD)) return 'Esta data já passou. Escolhe a data da prova.';
+  if (date < today && !(saved && saved < today && date >= OLDEST_RECORD)) return 'Esta data já passou. Se já a correste, regista-a em «Registar corrida».';
   if (date > shiftYears(today, MAX_RACE_YEARS)) return 'Esta data está demasiado longe. Confirma o ano.';
   return null;
 }

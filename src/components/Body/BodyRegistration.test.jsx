@@ -75,6 +75,17 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
 
+  it('na quota do dia, gravar com fotografias não oferece «Tentar de novo»', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<BodyRegistration onClose={onClose} />);
+    await selectPhoto();
+    setHora();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+
+    expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
+    expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
+  });
+
   it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
@@ -134,8 +145,8 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     expect(body.mode).toBe('preview');
     expect(body.images).toEqual(['AAA']);
     // O que ele escreveu ganhou; o resto veio dos prints.
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
-    expect(await screen.findByLabelText('Gordura corporal (%)')).toHaveValue(20.1);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78.5');
+    expect(await screen.findByLabelText('Gordura corporal (%)')).toHaveValue('20,1');
     expect(screen.getByText(/já tinhas escrito ficaram/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -182,8 +193,8 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '77' } });
     await act(async () => { finish({ data: { preview: PREVIEW }, error: null }); });
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(77);
-    expect(screen.getByLabelText('Gordura corporal (%)')).toHaveValue(20.1);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('77');
+    expect(screen.getByLabelText('Gordura corporal (%)')).toHaveValue('20,1');
   });
 
   it('um valor corrigido depois de ler não leva a etiqueta da Renpho; mexer nos prints obriga a ler outra vez', async () => {
@@ -427,7 +438,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     expect(screen.queryByTestId('body-reg-manual')).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
     expect(screen.queryByText('Prints da Renpho Health (opcional)')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
   });
 
@@ -496,7 +507,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(77.0);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('77.0');
   });
 });
 
@@ -633,7 +644,7 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
       // todo o estado em memória.
       render(<BodyRegistration onClose={onClose} />);
 
-      expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
+      expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
     } finally {
       vi.useRealTimers();
     }
@@ -646,7 +657,7 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-9' } }, error: null });
 
     const { unmount } = render(<BodyRegistration onClose={onClose} />);
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
 
     setHora();
 
@@ -662,7 +673,7 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     render(<BodyRegistration onClose={onClose} />);
     expect(screen.queryByLabelText('Peso (kg)')).not.toBeInTheDocument();
     abrirFormulario();
-    expect(screen.getByLabelText('Peso (kg)')).toHaveValue(null);
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('');
   });
 });
 

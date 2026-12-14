@@ -12,7 +12,7 @@ import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
 import { raceGoalProblem } from '../../utils/plausibleValues';
-import { BAD_NUMBER_TEXT, FieldInput, isUnreadableNumber } from '../shared/registration/Field';
+import { BAD_NUMBER_TEXT, FieldInput, isUnreadableNumber, useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -66,7 +66,8 @@ function FieldLabel({ children }) {
 /* Campo real: <input>/<select>/<textarea>, nunca uma <div> a fazer de campo (auditoria UX/UI,
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
-export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error: formError = null, onBlur, onInput, ...rest }) {
+export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error: formError = null, onBlur, onInput, number, ...rest }) {
+  const numberProps = useNumberText(number, rest.value, rest.onChange);
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
   const [bad, setBad] = useState(false);
@@ -81,6 +82,7 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
       <span className="v2-arr-field-wrap" style={{ display: 'block' }}>
         <El
           {...rest}
+          {...numberProps}
           onBlur={(e) => { setBad(isUnreadableNumber(e.currentTarget)); onBlur?.(e); }}
           onInput={(e) => { setBad(false); onInput?.(e); }}
           rows={multiline ? 3 : undefined}
@@ -244,8 +246,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           />
           <Field
             label="Altura"
-            type="number"
-            inputMode="numeric"
+            number="decimal"
             suffix="cm"
             narrow
             id="arr-height_cm"
@@ -257,9 +258,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         <div className="v2-arr-row">
           <Field
             label="Peso atual"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
+            number="decimal"
             suffix="kg"
             id="arr-weight_kg"
             error={errors.weight_kg}
@@ -396,8 +395,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>
         <Field
           label="Km por semana"
-          type="number"
-          inputMode="numeric"
+          number="decimal"
           id="arr-weekly_km"
           error={errors.weekly_km}
           value={draft.weekly_km}
@@ -669,9 +667,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
           />
           <Field
             label="Distância"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
+            number="decimal"
             suffix="km"
             id="arr-race_distance_km"
             error={errors.race_distance_km}
@@ -731,9 +727,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
         {draft.race_type === 'trail' && (
           <Field
             label="Desnível acumulado (D+)"
-            type="number"
-            inputMode="numeric"
-            step="1"
+            number="metros"
             suffix="m"
             id="arr-race_elevation_gain_m"
             error={errors.race_elevation_gain_m}

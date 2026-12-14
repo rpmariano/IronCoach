@@ -19,7 +19,10 @@ const CORPO = [
   'costelas?', 'barriga', 'estomago', 'musculos?', 'muscular(?:es)?', 'articulac\\w*', 'corpo',
 ].join('|');
 const QUEIXA = `queix(?:o(?=-me\\b)|(?!os?\\b)\\w+)[^.;!?\\n]{0,40}?\\b(?:${CORPO})`;
-const FALA_DE_DOR = new RegExp(`\\b(?:${SINAIS}|${QUEIXA})\\b`);
+// «O joelho a dar de si», «deu de si no tornozelo»: só com uma parte do corpo, porque uns ténis também dão de si.
+const DAR_DE_SI = '(?:dar|da|deu|dava|dando|deram|dao) de si';
+const CEDEU = `(?:${CORPO})\\b[^.;!?\\n]{0,40}?\\b${DAR_DE_SI}|${DAR_DE_SI}\\b[^.;!?\\n]{0,20}?\\b(?:${CORPO})`;
+const FALA_DE_DOR = new RegExp(`\\b(?:${SINAIS}|${QUEIXA}|${CEDEU})\\b`);
 
 const NOME = '(?:dor(?:es)?|lesao|lesoes|desconfortos?|incomodos?|ardor(?:es)?|queixas?|inchacos?|febre|cai?m?bras?|bolhas?|tonturas?|inflamac(?:ao|oes)|formigueiros?)';
 const NOMES = `(?:qualquer |quaisquer |nenhum(?:a)? )?${NOME}(?: (?:nem|ou) (?:qualquer |de )?${NOME})*`;

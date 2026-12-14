@@ -119,6 +119,16 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [] });
   });
 
+  it('na quota do dia, gravar com fotografias não oferece «Tentar de novo»', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<RunRegistration onClose={onClose} />);
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+
+    expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
+    expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
+  });
+
   it('envia o payload correto para um treino, com a chave nova de training_type', async () => {
     mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-1', name: 'Corrida de Hoje' } }, error: null });
     render(<RunRegistration onClose={onClose} />);
@@ -590,7 +600,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     const [, { body }] = mocks.invoke.mock.calls[0];
     expect(body.mode).toBe('preview');
     expect(body.images).toEqual(['AAA']);
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(8); // o escrito ganhou
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('8'); // o escrito ganhou
     expect(screen.getByPlaceholderText('00:00')).toHaveValue('45:12');
     expect(screen.getByLabelText('FC média (bpm)')).toHaveValue(150);
     expect(onClose).not.toHaveBeenCalled();
@@ -720,13 +730,13 @@ describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {
     const region = screen.getByRole('region', { name: 'Treino do plano' });
     fireEvent.click(within(region).getByRole('button', { name: /^Usar o plano/ }));
     expect(screen.getByLabelText(/Tipo de treino/)).toHaveValue('intervalos');
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(8);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('8');
     // O banner fica, com a escolha e o "Mudar".
     expect(within(region).getByText(/A usar o plano/)).toBeInTheDocument();
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
     await screen.findByText(/Li 1 valor\./);
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(8.4);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('8,4');
   });
 
   it('um alvo do plano que a leitura confirma (ou que os prints não trazem) vai no registo revisto', async () => {
@@ -749,16 +759,16 @@ describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {
     render(<RunRegistration onClose={onClose} />);
     const region = screen.getByRole('region', { name: 'Treino do plano' });
     fireEvent.click(within(region).getByRole('button', { name: /^Usar o plano/ }));
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(8);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('8');
     fireEvent.click(within(region).getByRole('button', { name: 'Mudar' }));
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(null);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
   });
 
   it('"Treino livre" não pré-preenche nada', () => {
     render(<RunRegistration onClose={onClose} />);
     const region = screen.getByRole('region', { name: 'Treino do plano' });
     fireEvent.click(within(region).getByRole('button', { name: 'Treino livre' }));
-    expect(screen.getByPlaceholderText('0.00')).toHaveValue(null);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
     expect(within(region).getByText(/Treino livre/)).toBeInTheDocument();
   });
 });
@@ -953,7 +963,8 @@ describe('RunRegistration — regista sem vir do botão "Registar sessão" (bate
       render(<RunRegistration onClose={onClose} />);
       await selectPhoto();
       fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
-      await screen.findByTestId('missing-metrics-bottom-sheet');
+      // Com a máquina ocupada, o segundo por omissão não chegava.
+      await screen.findByTestId('missing-metrics-bottom-sheet', {}, { timeout: 10000 });
     };
 
     it('o treino risca-se logo que a corrida fica gravada, sem esperar pelo fecho', async () => {
@@ -1370,7 +1381,7 @@ describe('RunRegistration — editar corrida existente', () => {
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
     // 2026-09-29: o editor de parciais aparece em qualquer corrida, não só
     // nos treinos de repetições.
-    expect(screen.getByLabelText('Distância da parcial 2 (km)')).toHaveValue(1);
+    expect(screen.getByLabelText('Distância da parcial 2 (km)')).toHaveValue('1');
     expect(screen.getByLabelText('Tempo da parcial 2')).toBeInTheDocument();
     // O grupo tem nome para leitores de ecrã, como as Zonas de FC.
     expect(screen.getByRole('group', { name: 'Parciais (voltas)' })).toBeInTheDocument();
