@@ -185,15 +185,18 @@ export default function RaceHubV2({
        Dita uma vez (7.ª crítica, P2: «50:40» aparecia à direita, na linha do plano e na leitura). */
     const planoEhOTreino = differs && predicted && Math.abs(plannedS - predicted.seconds) <= 5;
     /* A leitura da Carol quando o objetivo e o plano diferem (4.ª crítica, P2): o ritmo que o objetivo
-       pede, o ritmo de partida e o km da decisão. A chegada do plano já está na linha do herói. */
+       pede e o ritmo de partida. Num objetivo ambicioso não há ponto de decisão (Rui, 2026-12-14): a
+       frase, aprovada por ele palavra por palavra, diz o que o treino aponta e para acelerar só no fim. */
     const km = Number(race?.distance_km);
     leitura = differs && !plan.effortMode && km > 0 && plan.firstKmPaceSecPerKm > 0
-      ? `Os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km${plan.ambitious && plan.decisionKm ? ` e decide ao km ${kmN(plan.decisionKm)}` : ''}.`
+      ? (plan.ambitious && predicted
+        ? `Os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km, e o treino aponta ${predicted.timeLabel}. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km e, se no fim sobrar força, acelera.`
+        : `Os ${target.timeLabel} pedem ${formatPace(target.seconds / km)} /km. Parte a ${formatPace(plan.firstKmPaceSecPerKm)} /km.`)
       : null;
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
-      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}${plan.ambitious && plan.decisionKm ? `, decide ao km ${kmN(plan.decisionKm)}` : ''}` : null,
+      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}` : null,
       right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
       race: false,
       testId: 'race-hub-target-hero',
@@ -204,7 +207,7 @@ export default function RaceHubV2({
     // À direita, o número que não é a chegada: num objetivo ambicioso o plano monta-se sobre a
     // previsão (a chegada é ela), e o que fica a ver é o objetivo.
     const right = plan.basis === 'previsao'
-      ? (target ? { v: target.timeLabel, l: plan.ambitious ? `objetivo, decide ao km ${kmN(plan.decisionKm)}` : 'objetivo' } : null)
+      ? (target ? { v: target.timeLabel, l: 'objetivo' } : null)
       : (predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null);
     hero = {
       n: finish,
@@ -216,13 +219,13 @@ export default function RaceHubV2({
   const ambitious = plan?.ambitious ? plan.notes?.[0] : null;
   const [showWhy, setShowWhy] = useState(false);
   const longeComDois = moment === 'longe' && target && predicted;
-  // O ⓘ do objetivo ambicioso: junto do «decide ao km» (na linha do plano, quando o herói é o objetivo).
+  // O ⓘ do objetivo ambicioso: na linha do plano, quando o herói é o objetivo.
   const whyToggle = (
     <button
       type="button"
       className="v2-info"
       data-testid="race-pacing-ambitious-toggle"
-      aria-label={plan?.decisionKm ? `Porque é que a prova se decide ao km ${kmN(plan.decisionKm)}` : 'Porque é que o objetivo é ambicioso'}
+      aria-label="Porque é que o objetivo é ambicioso"
       aria-expanded={showWhy}
       aria-controls="race-pacing-ambitious"
       onClick={() => setShowWhy((v) => !v)}

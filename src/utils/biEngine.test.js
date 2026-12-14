@@ -462,7 +462,7 @@ describe('detectCoachInsights', () => {
       const finalWeek = insights.find((i) => i.id === 'race_final_week_ev-1');
       expect(finalWeek).toBeTruthy();
       expect(finalWeek.severity).toBe('warning');
-      expect(finalWeek.title).toContain('Reta Final');
+      expect(finalWeek.title).toContain('Reta final');
       expect(finalWeek.message).toContain('Meia Maratona');
     });
 
@@ -480,7 +480,7 @@ describe('detectCoachInsights', () => {
       const insights = detectCoachInsights({ runs: [], raceEvents }, {});
       const taper = insights.find((i) => i.id === 'race_tapering_ev-2');
       expect(taper).toBeTruthy();
-      expect(taper.title).toContain('Polimento');
+      expect(taper.title).toContain('polimento');
     });
 
     /* Revisão de 2026-09-26: o texto de cada marco diz só o que se sabe —

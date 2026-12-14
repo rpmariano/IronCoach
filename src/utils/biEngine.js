@@ -726,7 +726,7 @@ export function detectCoachInsights(dataIn, profile) {
           insights.push({
             id: `race_final_week_${next.id || 'next'}`,
             severity: priority === 'c' ? 'info' : 'warning',
-            title: `Reta Final: ${raceName}`,
+            title: `Reta final: ${raceName}`,
             message: `${faltam(daysLeft)} para ${raceName}${distLabel ? ` (${distLabel})` : ''}.${polimento}`,
             metric: 'Prova', value: daysLeft, threshold: 7, module: 'corrida'
           });
@@ -745,7 +745,7 @@ export function detectCoachInsights(dataIn, profile) {
           insights.push({
             id: `race_tapering_${next.id || 'next'}`,
             severity: 'info',
-            title: `Fase de Polimento (Tapering): ${raceName}`,
+            title: `Fase de polimento (tapering): ${raceName}`,
             message: `Faltam ${daysLeft} dias para ${raceName}: começou o polimento.${correuNoBloco ? ' O volume desce a partir daqui.' : ''}`,
             metric: 'Tapering', value: daysLeft, threshold: taperDaysForNext, module: 'corrida'
           });
@@ -759,7 +759,7 @@ export function detectCoachInsights(dataIn, profile) {
             insights.push({
               id: `race_cycle_start_${next.id || 'next'}`,
               severity: 'info',
-              title: `Início da Preparação: ${raceName}`,
+              title: `Início da preparação: ${raceName}`,
               message: `O ciclo para ${raceName} começa esta semana: ${plan.totalWeeks} semanas, a começar pela base.`,
               metric: 'Ciclo', value: daysLeft, threshold: plan.totalWeeks * 7, module: 'corrida'
             });
@@ -804,7 +804,7 @@ export function detectCoachInsights(dataIn, profile) {
           if (viability.flags.includes('ultra_para_iniciante')) {
             insights.push({
               id: 'race_tactic_ultra', severity: 'critical',
-              title: `Risco Elevado: Ultra-Trail`,
+              title: 'Risco elevado: ultra-trail',
               message: `Falta-te histórico de corrida de fundo (maratona) para suportar as cargas de uma Ultra. Recomendo-te reduzir a distância para evitar sobrecargas articulares.`,
               metric: 'Viabilidade', value: 0, threshold: 0, module: 'corrida'
             });
@@ -820,7 +820,7 @@ export function detectCoachInsights(dataIn, profile) {
               const temObjetivo = targetSeconds > 0 || Number(next.target_pace_seconds_per_km) > 0;
               insights.push({
                 id: 'race_tactic_time', severity: 'warning',
-                title: `Calendário Apertado: ${raceName}`,
+                title: `Calendário apertado: ${raceName}`,
                 message: `${quanto} para ${distLabel || raceName}, menos do que a distância pede. O plano fica na adaptação${temObjetivo ? ', e o objetivo de tempo tem de baixar' : ''}.`,
                 metric: 'Tempo', value: daysLeft, threshold: 0, module: 'corrida'
               });
@@ -828,7 +828,7 @@ export function detectCoachInsights(dataIn, profile) {
           } else if (viability.flags.includes('volume_insuficiente')) {
             insights.push({
               id: 'race_volume', severity: 'warning',
-              title: `Volume de Treino Insuficiente: ${raceName}`,
+              title: `Volume de treino insuficiente: ${raceName}`,
               message: `O teu volume semanal médio (${weeklyVol} km) não suporta em segurança a distância de ${dist}km. Recomendo-te aumentar a carga gradualmente (regra dos 10%/semana) ou rever a distância.`,
               metric: 'Volume', value: weeklyVol, threshold: 0, module: 'corrida', raceId: next.id || null
             });
@@ -837,7 +837,7 @@ export function detectCoachInsights(dataIn, profile) {
             if (paceDiffPct > 0.10) {
               insights.push({
                 id: 'race_tactic_pace', severity: 'warning',
-                title: `Ritmo-Alvo Irrealista: ${raceName}`,
+                title: `Ritmo-alvo irrealista: ${raceName}`,
                 message: `O teu alvo de ritmo é excessivamente otimista face ao teu VDOT atual. Aviso-te desde já: manter esse ritmo vai causar quebra a meio da prova. Recalcula o alvo.`,
                 metric: 'Pace', value: predictedPaceReal, threshold: targetPace, module: 'corrida'
               });

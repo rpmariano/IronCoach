@@ -86,7 +86,7 @@ describe('RaceHubView — Design v2', () => {
     // As secções têm título: o hub só tinha o h1.
     expect(screen.getByRole('heading', { level: 2, name: /As fases do plano/ })).toBeInTheDocument();
     // A chegada do plano é a do treino (o objetivo é ambicioso): dita uma vez, nesta linha (7.ª crítica, P2).
-    expect(plano).toHaveTextContent(/^Plano de ritmos: \d:\d\d:\d\d, o que o treino aponta, decide ao km 15$/);
+    expect(plano).toHaveTextContent(/^Plano de ritmos: \d:\d\d:\d\d, o que o treino aponta$/);
     const chegada = plano.textContent.match(/\d:\d\d:\d\d/)[0];
     const troços = screen.getAllByTestId('race-hub-v2-split');
     expect(troços.length).toBeGreaterThan(3);
@@ -99,11 +99,13 @@ describe('RaceHubView — Design v2', () => {
     // A frase inteira do objetivo ambicioso num ⓘ, recolhida.
     const why = screen.getByTestId('race-pacing-ambitious');
     expect(why).not.toBeVisible();
-    const i = screen.getByRole('button', { name: /^Porque é que a prova se decide ao km \d/ });
+    const i = screen.getByRole('button', { name: 'Porque é que o objetivo é ambicioso' });
     fireEvent.click(i);
     expect(i).toHaveAttribute('aria-expanded', 'true');
     expect(why).toBeVisible();
-    expect(why).toHaveTextContent(/decide-se ao km 15/);
+    expect(why).toHaveTextContent(/Se no fim sobrar força, acelera/);
+    // Decisão do Rui (2026-12-14): num objetivo ambicioso não há ponto de decisão.
+    expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/decid[ei]/i);
   });
 
   it('os troços: uma etiqueta curta (2 a 4 palavras); a instrução inteira a um toque', async () => {
@@ -111,7 +113,7 @@ describe('RaceHubView — Design v2', () => {
     await screen.findByTestId('race-hub-v2-main');
     const etiquetas = screen.getAllByTestId('race-hub-v2-split-label').map((e) => e.textContent);
     expect(etiquetas[0]).toBe('Arranque controlado');
-    expect(etiquetas).toContain('Decide aqui');
+    expect(etiquetas).not.toContain('Decide aqui');
     expect(etiquetas[etiquetas.length - 1]).toBe('Final');
     etiquetas.forEach((t) => expect(t.split(/\s+/).length).toBeLessThanOrEqual(4));
     const primeira = screen.getAllByTestId('race-hub-v2-split')[0];
@@ -326,15 +328,22 @@ describe('A prontidão no hub: a v1 com o texto de sempre', () => {
 
 /* 4.ª crítica (P2): quando o objetivo e o plano diferem, a leitura da Carol com os números reais. */
 describe('O hub · a leitura do objetivo contra o plano', () => {
-  it('objetivo ambicioso: «Os 1:45:00 pedem 4:59 /km. Parte a Y /km e decide ao km 15.», e a chegada do treino uma vez só', async () => {
+  it('objetivo ambicioso: a frase aprovada pelo Rui, com o que o treino aponta e sem ponto de decisão', async () => {
     render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
     const chegada = screen.getByTestId('race-hub-plan-finish').textContent.match(/\d:\d\d:\d\d/)[0];
     const leitura = screen.getByTestId('race-hub-plan-reading');
-    expect(leitura.textContent).toMatch(/^Carol\. Os 1:45:00 pedem 4:59 \/km\. Parte a \d:\d\d \/km e decide ao km 15\.$/);
+    expect(leitura.textContent).toMatch(/^Carol\. Os 1:45:00 pedem 4:59 \/km, e o treino aponta \d:\d\d:\d\d\. Parte a \d:\d\d \/km e, se no fim sobrar força, acelera\.$/);
     // 7.ª crítica, P2: a chegada do treino estava à direita do herói, na linha do plano e na leitura.
-    expect(screen.getByTestId('race-hub-v2-hero').textContent.split(chegada)).toHaveLength(2);
-    expect(leitura).not.toHaveTextContent(chegada);
+    expect(screen.getByTestId('race-hub-v2-hero').textContent.replace(leitura.textContent, '').split(chegada)).toHaveLength(2);
+    // Na leitura ela volta de propósito: é a frase aprovada (2026-12-14).
+    expect(leitura).toHaveTextContent(`o treino aponta ${chegada}`);
+  });
+
+  it('plano sobre o objetivo: «Decide aqui» continua nos troços', async () => {
+    render(<RaceHubView race={race(4, { target_time: '2:20:00', target_time_seconds: 8400 })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getAllByTestId('race-hub-v2-split-label').map((e) => e.textContent)).toContain('Decide aqui');
   });
 
   it('plano igual ao objetivo: sem leitura', async () => {
