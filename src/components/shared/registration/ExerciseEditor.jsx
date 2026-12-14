@@ -532,11 +532,12 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     <span className="v2-row-m">
                       <span className="v2-row-t flex items-center gap-1.5 break-words">
                         {concluido && (
-                          <span className="w-5 h-5 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--ok)', color: 'var(--ok-ink)' }} role="img" aria-label="Concluído">
+                          <span className="w-5 h-5 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'var(--ok)', color: 'var(--ok-ink)' }} role="img" aria-label="Concluído:">
                             <Check size={12} strokeWidth={3} aria-hidden="true" />
                           </span>
                         )}
                         {(ex.name || '').trim() || 'Novo exercício'}
+                        {(resumo || feitas > 0) && <span className="sr-only">, </span>}
                       </span>
                       {(resumo || feitas > 0) && (
                         <span data-testid="exercicio-resumo" className="v2-row-s break-words">

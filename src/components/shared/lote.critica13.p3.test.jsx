@@ -161,7 +161,7 @@ describe('títulos e nomes', () => {
     render(<ExerciseEditor exercises={[{ key: 'a', name: 'Supino', type: 'forca', sets: [{ key: 's', reps: '10', weight: '40', done: false }] }]} onChange={() => {}} locker={new Map()} />);
     const b = screen.getAllByRole('button').find((x) => x.getAttribute('aria-controls') === 'ex-detalhe-a');
     expect(b).not.toHaveAttribute('aria-label');
-    expect(b).toHaveAccessibleName(/^Supino/);
+    expect(b).toHaveAccessibleName(/^Supino ?, ?1 série × 10 reps × 40 kg$/);
   });
 });
 

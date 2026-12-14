@@ -23,7 +23,7 @@ function Harness() {
 beforeEach(() => { window.localStorage.clear(); act(() => setDesignV2(true)); });
 afterEach(() => act(() => setDesignV2(false)));
 
-const open = (name) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído\\s*)?${name}`), expanded: false }));
+const open = (name) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído:\\s*)?${name}`), expanded: false }));
 const block = (name) => screen.getAllByTestId('exercicio-bloco').find((b) => b.textContent.includes(name));
 
 describe('Ginásio v2 — o exercício (#124, #126)', () => {

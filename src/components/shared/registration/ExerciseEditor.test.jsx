@@ -13,7 +13,7 @@ function Harness({ initial = [], lockerRows = [] }) {
     </>
   );
 }
-const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído\\s*)?${nome}`), expanded: false }));
+const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído:\\s*)?${nome}`), expanded: false }));
 const state = () => JSON.parse(screen.getByTestId('state').textContent);
 // O editor é só v2: os campos opcionais vazios fecham-se num «Detalhes»; o resto vive no ⋯.
 const detalhes = () => fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
@@ -222,7 +222,7 @@ describe('ExerciseEditor', () => {
 });
 
 describe('ExerciseEditor — stepper sem valores absurdos', () => {
-  const abrirEx = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído\\s*)?${nome}`), expanded: false }));
+  const abrirEx = (nome) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(?:Concluído:\\s*)?${nome}`), expanded: false }));
   it('«−» sem valor nem sugestão não faz nada (não grava 0)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
     abrirEx('Prensa');
@@ -254,7 +254,7 @@ describe('ExerciseEditor — um aberto de cada vez e séries feitas (#95, #108)'
     expect(supino).toHaveAttribute('data-concluido', 'true');
     fireEvent.click(screen.getByRole('button', { name: /^Prensa/, expanded: false }));
     expect(prensa).toHaveAttribute('data-open', 'true');
-    fireEvent.click(screen.getByRole('button', { name: /^Concluído Supino/, expanded: false }));
+    fireEvent.click(screen.getByRole('button', { name: /^Concluído: ?Supino/, expanded: false }));
     expect(prensa).toHaveAttribute('data-open', 'false');
     expect(supino).toHaveAttribute('data-open', 'true');
     // A série feita é uma linha verde com os valores.
