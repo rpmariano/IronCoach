@@ -58,7 +58,7 @@ function renderAgenda() {
    «Obter informação». */
 function obterInfo() {
   const site = screen.getByTestId('race-hub-site');
-  const toggle = site.querySelector(':scope > button');
+  const toggle = site.querySelector(':scope > h2 > button');
   if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
   return screen.getByRole('button', { name: /Obter informação/i });
 }

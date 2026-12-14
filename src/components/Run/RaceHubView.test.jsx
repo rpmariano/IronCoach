@@ -225,7 +225,7 @@ describe('RaceHubView — marcar como concluída', () => {
   // A fase da prova abre-se pelo botão dela, no macrociclo (recolhido: abre-se primeiro).
   const expandRecovery = () => {
     const macro = screen.getByTestId('race-hub-macro');
-    const toggle = macro.querySelector(':scope > button');
+    const toggle = macro.querySelector(':scope > h2 > button');
     if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
     fireEvent.click(screen.getByTestId('race-hub-phase-race_recovery').querySelector('button'));
   };
@@ -560,7 +560,7 @@ describe('RaceHubView — plano para o dia', () => {
   it('o site da prova só é link se for http(s); um «javascript:» fica texto', () => {
     const { unmount } = render(<RaceHubView race={{ ...MEIA_PROXIMA, website: 'https://meiadelisboa.pt' }} runs={[]} profile={PROFILE} onFetchWebInfo={vi.fn()} />);
     // O site está recolhido (o hub reorganizado): abre-se.
-    fireEvent.click(screen.getByTestId('race-hub-site').querySelector(':scope > button'));
+    fireEvent.click(screen.getByTestId('race-hub-site').querySelector(':scope > h2 > button'));
     expect(screen.getByRole('link', { name: 'https://meiadelisboa.pt' })).toHaveAttribute('href', 'https://meiadelisboa.pt');
     unmount();
     render(<RaceHubView race={{ ...MEIA_PROXIMA, website: 'javascript:alert(1)' }} runs={[]} profile={PROFILE} onFetchWebInfo={vi.fn()} />);

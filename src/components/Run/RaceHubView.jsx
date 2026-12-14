@@ -91,8 +91,11 @@ export function formatKmPt(km) {
 function HubCollapsible({ id, title, summary = null, defaultOpen = false, nested = false, testId, children }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = `rh-collapsible-${id}`;
+  // Um título a sério (12.ª crítica): o hub só tinha o h1.
+  const H = nested ? 'h3' : 'h2';
   return (
     <section className={nested ? 'rh-collapsible rh-collapsible-nested' : 'rh-collapsible'} data-testid={testId} data-open={open ? 'true' : 'false'}>
+      <H className="m-0">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -106,6 +109,7 @@ function HubCollapsible({ id, title, summary = null, defaultOpen = false, nested
         </span>
         {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
       </button>
+      </H>
       <div id={panelId} hidden={!open} className="rh-collapsible-body">
         {typeof children === 'function' ? children(open) : children}
       </div>
@@ -316,6 +320,7 @@ export default function RaceHubView({
         variant="light"
         onClick={() => setConfirmCompleted(true)}
         disabled={!canMarkCompleted}
+        aria-describedby={canMarkCompleted ? undefined : 'race-hub-mark-porque'}
         type="button"
         data-testid="race-hub-mark-completed"
         className={`w-full text-xs ${canMarkCompleted ? 'text-[var(--ok)]' : ''}`}
@@ -324,7 +329,7 @@ export default function RaceHubView({
         Marcar como concluída
       </Button>
       {!canMarkCompleted && (
-        <p className="text-[11px] text-center text-[var(--text-4)]">Disponível a partir do dia da prova.</p>
+        <p id="race-hub-mark-porque" className="text-[12px] text-center text-[var(--text-4)]">Disponível a partir do dia da prova.</p>
       )}
     </div>
   ) : null;
@@ -769,7 +774,7 @@ export default function RaceHubView({
           <div className="relative">
             {/* O rótulo do herói diz o mesmo que a conquista "Prova
                 concluída" logo abaixo — o testid distingue-os. */}
-            <div data-testid="race-hub-eyebrow" className="text-[11px] font-extrabold uppercase" style={{ letterSpacing: '.08em', color: 'var(--race)' }}>
+            <div data-testid="race-hub-eyebrow" className="text-[12px] font-extrabold uppercase" style={{ letterSpacing: '.08em', color: 'var(--race)' }}>
               Prova concluída
             </div>
             <h1 className="text-[16px] font-extrabold mt-1" style={{ color: 'var(--text-1)', letterSpacing: '-.02em' }}>
@@ -785,7 +790,7 @@ export default function RaceHubView({
 
             {finalTime ? (
               <>
-                <div className="text-[11px] font-extrabold uppercase mt-3" style={{ letterSpacing: '.1em', color: 'var(--race)' }}>
+                <div className="text-[12px] font-extrabold uppercase mt-3" style={{ letterSpacing: '.1em', color: 'var(--race)' }}>
                   Tempo final
                 </div>
                 <div
@@ -828,7 +833,7 @@ export default function RaceHubView({
                 {targetOnly && (
                   <div data-testid="race-times-target-only" className="flex gap-2.5 mt-4">
                     <div className="flex-1" style={{ borderRadius: 14, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.12)', padding: 11 }}>
-                      <div className="text-[11px]" style={{ color: 'var(--text-4)' }}>Objetivo</div>
+                      <div className="text-[12px]" style={{ color: 'var(--text-4)' }}>Objetivo</div>
                       <div className="text-[14px] font-extrabold mt-1" style={{ color: 'var(--text-1)' }}>
                         {targetOnly.timeLabel}{targetOnly.paceLabel ? ` · ${targetOnly.paceLabel}` : ''}
                       </div>
@@ -1011,7 +1016,7 @@ export default function RaceHubView({
         </div>
         {/* Atenção é coral: o âmbar é da prova (ponto 3). */}
         <span
-          className="rh-carol-readiness-pill text-[11px] font-extrabold px-2.5 py-1 rounded-full border"
+          className="rh-carol-readiness-pill text-[12px] font-extrabold px-2.5 py-1 rounded-full border"
           style={{
             background: calibrating ? 'var(--surface-dim)'
               : lightLevel === 'high' ? 'color-mix(in srgb, var(--ok) 16%, var(--bg-app))'
@@ -1088,7 +1093,7 @@ export default function RaceHubView({
             <span className="rh-phase-num-badge shrink-0">{isDone ? <CheckCircle2 size={13} /> : phase.number}</span>
             <span className="min-w-0">
               <span className="block truncate font-bold text-[var(--text-1)] text-sm">{v2 ? phaseLabelV2(phase.name) : phase.name}</span>
-              <span className="block text-[11px] text-[var(--text-3)]">{phase.weeksLabel} · {formatDateDayMonth(phase.startDate)} a {formatDateDayMonth(phase.endDate)}</span>
+              <span className="block text-[12px] text-[var(--text-3)]">{phase.weeksLabel} · {formatDateDayMonth(phase.startDate)} a {formatDateDayMonth(phase.endDate)}</span>
             </span>
           </span>
           <span className="flex items-center gap-2 shrink-0">
@@ -1114,7 +1119,7 @@ export default function RaceHubView({
               </div>
             )}
             {evalData?.metrics?.runsCount > 0 && (
-              <div className="flex items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-[var(--text-3)] flex-wrap">
+              <div className="flex items-center gap-x-3 gap-y-1 pt-1 text-[12px] text-[var(--text-3)] flex-wrap">
                 <span>Corridas: <strong className="text-[var(--text-2)]">{evalData.metrics.runsCount}</strong></span>
                 <span>Volume: <strong className="text-[var(--text-2)]">{evalData.metrics.totalKm} km</strong></span>
                 {evalData.metrics.polarizedZ1Z2Pct !== null && (

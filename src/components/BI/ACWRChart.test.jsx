@@ -20,6 +20,13 @@ const frameValue = () => within(screen.getByTestId('chart-frame')).getByTestId('
 beforeEach(() => { h.calls.length = 0; });
 
 describe('R1 — o número grande é o do KPI', () => {
+  it('o método fica fechado atrás de «Como se conta» (12.ª crítica)', () => {
+    render(<ACWRChart acwr={kpi()} weeklyData={[semana()]} />);
+    const metodo = screen.getByTestId('acwr-explicacao').closest('details');
+    expect(metodo).not.toHaveAttribute('open');
+    expect(metodo.querySelector('summary')).toHaveTextContent('Como se conta');
+  });
+
   it('mostra o rácio e o estado do KPI, não o da última semana do gráfico', () => {
     render(<ACWRChart acwr={kpi()} weeklyData={[semana({ ratio: 0.5, zone: 'undertrained' }), semana({ weekLabel: '28 set', ratio: null, inProgress: true, zone: null, hasEnoughData: false })]} />);
     expect(frameValue()).toHaveTextContent('1,12');

@@ -160,11 +160,9 @@ export default function ScatterTrendChart({ data: recebidos = [], scope, classNa
         ],
         note: 'Cada ponto é uma sessão: ritmo na horizontal (mais rápido à direita), FC na vertical.',
       } : undefined}
-      footer={(
-        <>
-          <span className="block" data-testid="scatter-better" style={{ color: 'var(--v2-ink2)' }}>Melhor ↘: mais rápido (para a direita) com a FC mais baixa (para baixo).</span>
+      footer={<span className="block" data-testid="scatter-better" style={{ color: 'var(--v2-ink2)' }}>Melhor ↘: mais rápido (para a direita) com a FC mais baixa (para baixo).</span>}
+      method={(
           <span className="block">Ritmo no eixo horizontal; FC média em bpm na vertical{hrs.length ? ` (de ${Math.min(...hrs)} a ${Math.max(...hrs)})` : ''}.</span>
-        </>
       )}
     >
       <Scatter data={chartData} options={options} updateMode="period" />

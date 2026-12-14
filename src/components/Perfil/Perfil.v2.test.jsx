@@ -96,12 +96,13 @@ describe('Perfil — Design v2', () => {
 
   /* 5.ª crítica: «Pessoal» aparecia duas vezes (o separador e um h3 à vista). Fica o separador e o
      h2 só para o leitor de ecrã. */
-  it('«Pessoal» à vista só no separador; o h2 da página fica para o leitor de ecrã', () => {
+  it('«Pessoal» à vista só no separador; o h2 da página diz «Sobre ti»', () => {
     ligarV2();
     const { container } = render(<Perfil />);
     expect([...container.querySelectorAll('h3')].some((h) => h.textContent === 'Pessoal')).toBe(false);
-    const h2 = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Pessoal');
-    expect(h2).toHaveClass('sr-only');
+    const h2s = [...container.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(h2s).not.toContain('Pessoal');
+    expect(h2s[0]).toBe('Sobre ti');
   });
 
   it('nada de maiúsculas espaçadas nem gradientes escritos no código', () => {
@@ -222,6 +223,18 @@ describe('Perfil — Design v2', () => {
     fireEvent.click(within(seg).getByRole('tab', { name: 'Metas' }));
     expect(within(seg).getByRole('tab', { name: 'Metas' })).toHaveClass('is-on');
     expect(within(seg).getByRole('tab', { name: 'Pessoal' })).not.toHaveClass('is-on');
+  });
+
+  it('Pessoal separa os dados da pessoa do aspeto e da conta, por títulos (12.ª crítica)', () => {
+    ligarV2();
+    render(<Perfil />);
+    const dados = screen.getByRole('heading', { level: 2, name: 'Sobre ti' });
+    const conta = screen.getByRole('heading', { level: 2, name: 'Aspeto e conta' });
+    const antes = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(antes(dados, document.getElementById('perfil-nome'))).toBe(true);
+    expect(antes(document.getElementById('perfil-onde-treinas') || document.getElementById('perfil-nome'), conta)).toBe(true);
+    expect(antes(conta, screen.getByTestId('perfil-aspeto'))).toBe(true);
+    expect(antes(conta, screen.getByTestId('perfil-sign-out'))).toBe(true);
   });
 
   /* 6.ª crítica, P2: as páginas escondidas do carrossel continuavam no Tab (18 controlos fora do ecrã). */

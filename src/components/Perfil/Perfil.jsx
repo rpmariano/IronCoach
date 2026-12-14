@@ -723,7 +723,8 @@ export default function Perfil() {
         className="tab-swipe-carousel"
       >
       <div ref={(el) => { pageRefs.current[0] = el; setPageRef(0)(el); }} className={`tab-swipe-page ${GAP}`} {...pagina(tabKeys[0])}>
-          <h2 className="sr-only">Pessoal</h2>
+          {/* A pessoa e a conta separadas por título, na mesma página (12.ª crítica, P3). */}
+          <h2 className={v2 ? 'v2-sec-h is-big' : 'sr-only'}>{v2 ? 'Sobre ti' : 'Pessoal'}</h2>
           <div className={CARD}>
             {/* No v2 o separador já diz «Pessoal» e o h2 sr-only nomeia a página: um h3 à vista
                 repetia-o (5.ª crítica). */}
@@ -959,6 +960,7 @@ export default function Perfil() {
             </div>
           </div>
 
+          {v2 && <h2 className="v2-sec-h is-big mt-2">Aspeto e conta</h2>}
           {/* Aspeto: os três temas da v2 (2026-12-06). Grava ao tocar, fora do rascunho. */}
           {v2 && <AspetoSection className={CARD} />}
           

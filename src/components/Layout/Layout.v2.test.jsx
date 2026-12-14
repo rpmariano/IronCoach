@@ -20,7 +20,7 @@ afterEach(() => act(() => setDesignV2(false)));
 describe('Layout — o menu do «+» no v2', () => {
   it('desligado: o menu de sempre, sem a folha', () => {
     render(<Layout><div /></Layout>);
-    fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
     expect(screen.getByText('Registar corrida')).toBeInTheDocument();
   });
@@ -31,7 +31,7 @@ describe('Layout — o menu do «+» no v2', () => {
     const openRegistrationV2 = vi.fn();
     useAppStore.setState({ openRegistrationV2 });
     render(<Layout><div /></Layout>);
-    fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
     const sheet = screen.getByTestId('fab-sheet-v2');
     expect(sheet).toHaveAttribute('role', 'dialog');
     const linhas = within(sheet).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Fechar').map((b) => b.textContent);
@@ -44,7 +44,7 @@ describe('Layout — o menu do «+» no v2', () => {
   it('o ✕ fecha a folha', () => {
     act(() => setDesignV2(true));
     render(<Layout><div /></Layout>);
-    fireEvent.click(screen.getByRole('button', { name: 'Registar novo item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
     fireEvent.click(within(screen.getByTestId('fab-sheet-v2')).getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
   });
@@ -52,7 +52,7 @@ describe('Layout — o menu do «+» no v2', () => {
   it('o foco: abre na primeira linha, fica preso na folha, o Escape fecha e volta ao «+»', () => {
     act(() => setDesignV2(true));
     render(<Layout><div /></Layout>);
-    const mais = screen.getByRole('button', { name: 'Registar novo item' });
+    const mais = screen.getByRole('button', { name: 'Registar treino, refeição ou prova' });
     mais.focus();
     fireEvent.click(mais);
     const sheet = screen.getByTestId('fab-sheet-v2');
@@ -68,7 +68,7 @@ describe('Layout — o menu do «+» no v2', () => {
     // O Escape fecha, e o foco volta ao «+».
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registar novo item' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registar treino, refeição ou prova' }));
   });
 
   it('o separador da Carol: no v2 o balão do Lucide (20 px), com o nome «Carol»; na v1 a cara dela', () => {

@@ -168,6 +168,7 @@ describe('RaceCard — Detalhe da Prova no Calendário', () => {
     fireEvent.click(screen.getByText('Corrida do Tejo'));
     const btn = screen.getByRole('button', { name: /Marcar como concluída/i });
     expect(btn).toBeDisabled();
+    expect(btn).toHaveAccessibleDescription('Disponível a partir do dia da prova.');
     fireEvent.click(btn);
     expect(mockOnToggleStatus).not.toHaveBeenCalled();
   });

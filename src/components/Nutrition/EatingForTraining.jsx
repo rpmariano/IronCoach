@@ -156,16 +156,6 @@ export default function EatingForTraining({ view, onViewDay }) {
                 Sem dias com refeições para calcular a energia que sobra depois do treino.
               </p>
             )}
-            {leanNote && (
-              <p data-testid="eating-lean-mass" className="v2-evo-nutri-small">
-                {leanNote}
-              </p>
-            )}
-            {ea.trainingDaysWithoutMeals > 0 && (
-              <p className="v2-evo-nutri-small">
-                {ea.trainingDaysWithoutMeals} {plural(ea.trainingDaysWithoutMeals, 'dia de treino sem refeições registadas não entra', 'dias de treino sem refeições registadas não entram')}.
-              </p>
-            )}
             {kind === 'trimestre' || kind === 'ano' ? (
               <p data-testid="eating-low-count" className="v2-evo-nutri-p">
                 {low.length > 0
@@ -199,6 +189,21 @@ export default function EatingForTraining({ view, onViewDay }) {
                   Nenhum dia de treino ficou abaixo de 30.
                 </p>
               )
+            )}
+            {(leanNote || ea.trainingDaysWithoutMeals > 0) && (
+              <details className="v2-metodo" data-testid="eating-method">
+                <summary>Como se conta</summary>
+                {leanNote && (
+                  <p data-testid="eating-lean-mass" className="v2-evo-nutri-small">
+                    {leanNote}
+                  </p>
+                )}
+                {ea.trainingDaysWithoutMeals > 0 && (
+                  <p className="v2-evo-nutri-small">
+                    {ea.trainingDaysWithoutMeals} {plural(ea.trainingDaysWithoutMeals, 'dia de treino sem refeições registadas não entra', 'dias de treino sem refeições registadas não entram')}.
+                  </p>
+                )}
+              </details>
             )}
           </div>
         </>

@@ -96,7 +96,7 @@ function weekSummary(week, registos) {
   const items = days.flatMap(treinosPorContar);
   if (items.length === 0) return days.some((d) => d.porPlanear) ? 'Por planear' : 'Sem treinos';
   const done = days.reduce((n, d) => n + feitosDoDia(d, registos).length, 0);
-  return `${done}/${items.length} feitos`;
+  return `${done}/${items.length} do plano`; // o rótulo diz o que se conta: a faixa também conta o que se fez fora dele
 }
 
 /* O convite no primeiro dia por planear: "este dia" quando é só um, "estes
@@ -363,7 +363,7 @@ export default function PlanoScreen({ onClose }) {
       <Header subtitle={subtitle} />
 
       <div className="v2-plano-panel v2-plano-stats">
-        <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões feitas" />
+        <Stat testId="plano-sessoes" value={summary.done} suffix={`/${summary.total}`} label="sessões do plano" />
         <Stat testId="plano-km" value={summary.km} suffix=" km" label="do plano" />
         <Stat testId="plano-semana" value={week.current} suffix={`/${week.total}`} label="semana" />
       </div>

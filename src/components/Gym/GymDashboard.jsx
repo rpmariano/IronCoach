@@ -395,7 +395,7 @@ export default function GymDashboard() {
                 series: [],
                 note: `Séries por semana: ${groups.map((g) => `${g.name} ${perWeekNum(g.perWeek)}`).join(', ')}.`,
               }}
-              footer={multiNote ? <p data-testid="multi-grupo" style={{ margin: 0 }}>{multiNote}</p> : undefined}
+              method={multiNote ? <p data-testid="multi-grupo" style={{ margin: 0 }}>{multiNote}</p> : undefined}
             >
               <Bar data={muscleData} options={muscleOptions} updateMode="period" />
             </ChartFrame>

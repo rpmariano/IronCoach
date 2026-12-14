@@ -273,7 +273,7 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
         ],
         note: hasEnoughData ? `O ACWR de hoje é ${fmtRatio(ratio)} (7 dias contra a média semanal dos últimos 28).` : null,
       } : undefined}
-      footer={footer}
+      method={footer}
     >
       <Chart
         type="bar"
