@@ -237,6 +237,20 @@ export default function Onboarding({ reentry = false, onDone }) {
   )) || null;
   const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
   const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaExistente?.date?.slice(0, 10) });
+  /* Com alguma coisa escrita, pedem-se os que faltam, cada um no seu campo (12.ª crítica, P1): sem nome, o
+     «Continuar» avançava e a prova perdia-se sem uma palavra. A prova já gravada não se regrava: não pede nada. */
+  const provaComecada = [draft.race_name, draft.race_date, draft.race_distance_km, draft.race_location, draft.race_target_time, draft.race_type === 'trail' ? draft.race_elevation_gain_m : '']
+    .some((v) => String(v ?? '').trim());
+  const faltasDaProva = {};
+  if (provaComecada && !provaExistente) {
+    const falta = (campo, frase) => { if (!String(draft[campo] ?? '').trim()) faltasDaProva[campo] = frase; };
+    falta('race_name', 'Escreve o nome da prova.');
+    falta('race_date', 'Indica a data da prova.');
+    falta('race_distance_km', 'Indica a distância da prova.');
+    falta('race_location', 'Indica o local da prova.');
+    falta('race_target_time', 'Indica o tempo que queres fazer.');
+    if (draft.race_type === 'trail') falta('race_elevation_gain_m', 'Indica a subida total, em metros.');
+  }
   /* Tem tudo o que a BD exige? Então grava-se aqui e o atleta nunca vê o
      formulário. Faltando alguma coisa, cai-se no comportamento antigo:
      pré-preenche e abre o formulário para ele completar. */
@@ -513,22 +527,24 @@ export default function Onboarding({ reentry = false, onDone }) {
   const [passoComErros, setPassoComErros] = useState(null);
   const problemas = (() => {
     switch (STEP_KEYS[step]) {
-      case 'quem-es': return profileValueProblems(draft, profile);
+      case 'quem-es': return {
+        ...(draft.display_name && !draft.display_name.trim() ? { display_name: 'Escreve o teu nome, ou deixa o campo vazio.' } : {}),
+        ...profileValueProblems(draft, profile),
+      };
       case 'objetivo': return draft.goal ? {} : { goal: 'Escolhe um objetivo, ou toca em «Saltar».' };
       case 'como-corres': return { ...(draft.experience_level ? {} : { experience_level: 'Escolhe há quanto tempo corres, ou toca em «Saltar».' }), ...weeklyHabitProblems(draft) };
-      case 'prova': return problemasDaProva;
+      case 'prova': return { ...faltasDaProva, ...problemasDaProva };
       default: return {};
     }
   })();
   const erros = passoComErros === step ? problemas : undefined;
   const continuar = () => {
-    const ilegivel = badFieldIn(scrollRef.current); // um número que o browser não leu
-    const primeiro = Object.keys(problemas)[0];
-    if (ilegivel) { focusMissingField(ilegivel.el); return; }
-    if (!primeiro) { setPassoComErros(null); avancar(); return; }
+    const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
+    if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
-    // Ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
-    focusMissingField(`arr-${primeiro}`);
+    // O primeiro pela ordem do ecrã (12.ª crítica), ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
+    const primeiro = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].find((el) => el === ilegivel || problemas[el.id.slice(4)]);
+    focusMissingField(primeiro || ilegivel);
   };
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
      topo da página, e o leitor de ecrã não dizia que o passo mudou. */
@@ -578,7 +594,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={problemasDaProva.race_date ? null : notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
@@ -651,7 +667,7 @@ export default function Onboarding({ reentry = false, onDone }) {
               set('race_elevation_gain_m', '');
               avancar();
             }}>
-              Ainda não tenho prova marcada
+              {provaComecada ? 'Saltar sem marcar esta prova' : 'Ainda não tenho prova marcada'}
             </GhostButton>
           </Barra>
         );

@@ -285,6 +285,7 @@ describe('Onboarding — o que fica gravado', () => {
     for (let i = 0; i < 4; i += 1) continuar();
     expect(passo()).toBe('prova');
     muda(/Nome da prova/, 'Meia de Lisboa');
+    muda(/Local/, 'Lisboa');
     const data = muda(/Data/, '2020-03-08');
     muda(/Distância/, '99999');
     const objetivo = muda(/Objetivo de tempo/, 'banana');
@@ -487,7 +488,7 @@ describe('Onboarding — o que fica gravado', () => {
     });
   });
 
-  it('prova do passo 7 SEM os obrigatórios todos: segue para o formulário, pré-preenchida', async () => {
+  it('prova do passo 7 SEM os obrigatórios todos: pede os que faltam, e só sai com «Saltar sem marcar esta prova» (12.ª crítica)', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
     clicar('Continuar');
@@ -499,16 +500,42 @@ describe('Onboarding — o que fica gravado', () => {
     fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: 'Meia de Lisboa' } });
     fireEvent.change(screen.getByLabelText(/Data/), { target: { value: '2027-03-08' } });
     fireEvent.change(screen.getByLabelText(/Distância/), { target: { value: '21.1' } });
-    clicar('Continuar'); // → fecho
+    clicar('Continuar');
+    expect(passo()).toBe('prova');
+    expect(screen.getByLabelText(/Local/)).toHaveAccessibleDescription('Indica o local da prova.');
+    expect(screen.getByLabelText(/Objetivo de tempo/)).toHaveAccessibleDescription('Indica o tempo que queres fazer.');
+    clicar('Saltar sem marcar esta prova'); // → fecho
     clicar('Ver o Início primeiro');
+    await waitFor(() => expect(useAppStore.getState().profile.onboarding_done).toBe(true));
+    expect(useAppStore.getState().openCreationMode).toBeNull();
+  });
 
-    await waitFor(() => expect(useAppStore.getState().openCreationMode).toBe('race'));
-    expect(useAppStore.getState().racePrefill).toMatchObject({
-      name: 'Meia de Lisboa',
-      date: '2027-03-08',
-      distance_km: '21.1',
-      race_type: 'estrada',
-    });
+  it('com o nome da prova só com espaços, «Continuar» pede-o no campo em vez de deitar a prova fora (12.ª crítica, P1)', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    for (let i = 0; i < 6; i += 1) clicar('Continuar');
+    expect(passo()).toBe('prova');
+    const nome = screen.getByLabelText(/Nome da prova/);
+    fireEvent.change(nome, { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText(/Data/), { target: { value: PROXIMA } });
+    fireEvent.change(screen.getByLabelText('Distância, km'), { target: { value: '21,1' } });
+    fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '1:45:00' } });
+    clicar('Continuar');
+    expect(passo()).toBe('prova');
+    expect(nome).toHaveAccessibleDescription('Escreve o nome da prova.');
+    await waitFor(() => expect(nome).toHaveFocus());
+  });
+
+  it('um nome só com espaços no passo 1 dá erro, e o foco vai para o primeiro campo errado do ecrã (12.ª crítica)', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    const nome = screen.getByLabelText(/Como te chamo/);
+    fireEvent.change(nome, { target: { value: '  ' } });
+    fireEvent.change(screen.getByLabelText('Altura, cm'), { target: { value: '9' } });
+    clicar('Continuar');
+    expect(passo()).toBe('quem-es');
+    expect(nome).toHaveAccessibleDescription('Escreve o teu nome, ou deixa o campo vazio.');
+    await waitFor(() => expect(nome).toHaveFocus());
   });
 
   /* Relatado pelo utilizador: o arranque perguntava meia dúzia de campos da
@@ -817,6 +844,8 @@ describe('Onboarding — a Carol responde', () => {
     fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: 'Maratona do Porto' } });
     fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: iso } });
     fireEvent.change(screen.getByLabelText(/Distância/), { target: { value: '42.2' } });
+    fireEvent.change(screen.getByLabelText(/Local/), { target: { value: 'Porto' } });
+    fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '3:45:00' } });
     clicar('Continuar'); // fecho
     const semanas = screen.getByTestId('onboarding-semanas');
     expect(semanas).toHaveAttribute('aria-label', '12 semanas até Maratona do Porto');

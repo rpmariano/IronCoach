@@ -91,8 +91,9 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
           aria-describedby={error ? errorId : undefined}
         />
         {suffix && (
-          <span aria-hidden="true" className="v2-arr-suffix">
-            {suffix}
+          <span className="v2-arr-suffix">
+            {/* Dentro da <label>: sem a vírgula o nome do campo era «Alturacm» (12.ª crítica). */}
+            <span className="sr-only">, </span>{suffix}
           </span>
         )}
       </span>
@@ -232,6 +233,8 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           label="Como te chamo?"
           type="text"
           autoComplete="given-name"
+          id="arr-display_name"
+          error={errors.display_name}
           value={draft.display_name}
           onChange={(e) => set('display_name', e.target.value)}
         />
@@ -652,6 +655,8 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
         <Field
           label="Nome da prova"
           type="text"
+          id="arr-race_name"
+          error={errors.race_name}
           value={draft.race_name}
           onChange={(e) => set('race_name', e.target.value)}
         />
@@ -681,6 +686,8 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
           label="Local"
           type="text"
           placeholder="Ex.: Lisboa"
+          id="arr-race_location"
+          error={errors.race_location}
           value={draft.race_location}
           onChange={(e) => set('race_location', e.target.value)}
         />
