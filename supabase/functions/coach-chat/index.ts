@@ -457,16 +457,21 @@ const PROPOSAL_ORPHAN_RE = /(?<![a-zà-ú])(?:propost\w*|aceita(?:r|res|s)?|acei
  *  que sobra é nada, quase nada (até 12 letras: «Boa!») ou só frases presas a
  *  essa proposta. Uma alteração detetada sem pedido nunca troca a resposta: só
  *  saem as frases (revisão do ee18c74b). Sem nada a sobrar, fica o texto
- *  (pelo menos uma frase, como antes). Só de objetivos: como antes. */
-export function honestProposalReply(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false): string {
+ *  (pelo menos uma frase, como antes). Só de objetivos: como antes.
+ *  `mayBeTrue` (um plano aceite há menos de 48 h): a frase pode ser verdade e
+ *  nunca dá lugar à resposta honesta. Sai, se ficar uma resposta sem ela; senão
+ *  fica o texto todo. */
+export function honestProposalReply(
+  text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false, mayBeTrue = false,
+): string {
   const stripped = stripClaimSentences(text, kinds);
   const planKinds = kinds.plan || (kinds.change ?? kinds.plan);
   if (!planKinds || stripped === text) return stripped || text;
   const sentClaim = kinds.plan && claimedProposals(text).sent;
-  if (askedChange || sentClaim) {
+  if (askedChange || sentClaim || mayBeTrue) {
     const sentences = stripped.split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT)).map((x) => x.trim()).filter(Boolean);
     const letters = stripped.replace(/[^a-zà-ú]/gi, "").length;
-    if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return PROPOSAL_NOT_SENT_TEXT;
+    if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return mayBeTrue ? text : PROPOSAL_NOT_SENT_TEXT;
   }
   return stripped || text;
 }
@@ -506,13 +511,6 @@ const PLAN_CHANGE_ASK_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])` + PLAN_MOV
 const PLAN_CHANGE_ASK_PUT_VERB_RE = /(?<![a-zà-ú])(?:pass(?:a|ar)|p[ôõ](?:r|e)|met(?:e|er))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_OTHER_VERB_RE = /(?<![a-zà-ú])(?:antecip(?:a|ar)|adi(?:a|ar)|mud(?:a|ar)|troc(?:a|ar)|mov(?:e|er)|desloc(?:a|ar)|cancel(?:a|ar)|desmarc(?:a|ar)|tir(?:a|ar)|alter(?:a|ar)|ajust(?:a|ar)|reorganiz(?:a|ar))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
-/** A mudança de um treino: a forma de pedido, o treino e o destino (ver acima). */
-function asksTrainingMove(m: string): boolean {
-  if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
-  // Só com passar/pôr/meter: o destino tem de vir dito.
-  if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
-  return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
-}
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
  *  num turno proativo (não foi ele que pediu) nem nos casos só de leitura. */
@@ -520,31 +518,51 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (proactive) return false;
   if (turnCase === "A" || turnCase === "F_PLAN") return true;
   if (turnCase !== "E") return false;
-  return isPlanRequest(message) || asksTrainingMove(message || "");
+  if (isPlanRequest(message)) return true;
+  const m = message || "";
+  if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
+  // Só com passar/pôr/meter: o destino tem de vir dito.
+  if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
+  return PLAN_CHANGE_ASK_DAY_RE.test(m) || PLAN_CHANGE_ASK_SELF_DEST_RE.test(m);
 }
 
-/* Mexer no plano todo, sem dizer o dia: «ajusta o plano», «refaz a semana»,
-   «podes mudar os treinos?», «quero que alteres o plano». O objeto vem colado
-   ao verbo: só determinantes pelo meio. */
-const REWORK_OBJECT = String.raw`(?:-me|-lhe)?\s+(?:(?:[oa]s?|um|pouco|bocadinho|já|d[oa]s?|n[oa]s?|meus?|minhas?|teus?|tuas?|nossos?|nossas?|est[ea]s?|tod[oa]s?|resto|pr[óo]xim[oa]s?)\s+){0,4}(?:planos?|programa|semanas?|treinos?|bloco|dias)(?![a-zà-ú])`;
-const ASK_REWORK_RE = new RegExp(
-  String.raw`(?:(?:^|[.!?;,:]\s*|(?<![a-zà-ú])(?:ent[ãa]o|olha|carol|favor|sim|ok|e|mas|agora)\s+)(?:ajusta|refaz|reorganiza|altera|muda|troca|adapta)(?:e?s)?` +
-    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava\s+de|podes|podias|posso|consegues|d[áa]\s+para|pode\s+ser|preciso\s+de|prefiro|vamos)\s+(?:[a-zà-ú]+\s+){0,2}?(?:me\s+)?(?:ajustar|refazer|reorganizar|alterar|mudar|trocar|adaptar)` +
-    String.raw`|(?<![a-zà-ú])(?:quero|queria|gostava|preciso|prefiro)\s+(?:de\s+)?que\s+(?:me\s+)?(?:ajust|reorganiz|alter|mud|troqu|troc|adapt|refa[çc]|refiz)(?:es|as|asses|esses))` +
-    REWORK_OBJECT,
+/* O pedido às claras (revisões do 55b9ef3d e do f27bba6e): o verbo em forma de
+   pedido com o treino ou o plano COLADO — só determinantes pelo meio. «Podes
+   tirar-me uma dúvida sobre o treino de amanhã?» e «Quero mudar os ténis antes
+   do treino» ficam de fora. Passar, pôr e meter só com um treino e «para
+   <dia>»: «passa-me o plano» é pedir para o ver.
+   Haverá sempre uma frase que engana isto: por isso um engano custa só uma
+   ronda em AUTO, nunca uma proposta forçada (ver onlyRecentPlan). */
+const EXPLICIT_START = String.raw`(?:^|[.!?;,]\s*|(?<![a-zà-ú])(?:ent[ãa]o|olha|carol|favor|sim|ok|e|mas|agora)\s+)`;
+// «como/quando/onde/se posso…» pergunta; «não/nunca quero…» nega («não podes…?» pede).
+const EXPLICIT_MODAL = String.raw`(?<![a-zà-ú])(?<!(?:como|quando|onde|se)\s+(?:[ée]\s+que\s+)?(?:eu\s+)?)(?:podes|podias|consegues|` +
+  String.raw`(?<!(?:n[ãa]o|nunca|nem)\s+)(?:quero|queria|gostava\s+de|preciso\s+de|prefiro|vamos|` +
+  // «Posso mudar o treino se chover?» também é uma pergunta.
+  String.raw`(?:posso|d[áa]\s+para|pode\s+ser)(?![^.!?\n]*\s(?:se|quando)\s[^.!?\n]*\?)))(?:-me)?\s+(?:(?:me|s[óo]|mesmo|j[áa]|ent[ãa]o|tamb[ée]m|por\s+favor)\s+){0,2}`;
+const EXPLICIT_THAT = String.raw`(?<![a-zà-ú])(?<!(?:n[ãa]o|nunca|nem)\s+)(?:quero|queria|gostava|preciso|prefiro)\s+(?:de\s+)?que\s+(?:me\s+)?`;
+const EXPLICIT_DET = String.raw`(?:(?:[oa]s?|uma?|pouco|bocadinho|j[áa]|d[oa]s?|meus?|minhas?|teus?|tuas?|est[ea]s?|tod[oa]s?|resto|pr[óo]xim[oa]s?)\s+){0,4}`;
+const EXPLICIT_CHANGE_RE = new RegExp(
+  "(?:" +
+    "(?:" + EXPLICIT_START + String.raw`(?:antecipa|adia|muda|troca|move|desloca|cancela|desmarca|tira|altera|ajusta|reorganiza|refaz(?:es)?|adapta)` +
+    "|" + EXPLICIT_MODAL + String.raw`(?:antecipar|adiar|mudar|trocar|mover|deslocar|cancelar|desmarcar|tirar|alterar|ajustar|reorganizar|refazer|adaptar)` +
+    "|" + EXPLICIT_THAT + String.raw`(?:antecip|adi|mud|troqu|troc|cancel|tir|alter|ajust|reorganiz|adapt|refa[çc]|refiz)(?:es|as|asses|esses))` +
+    String.raw`(?:-me)?\s+` + EXPLICIT_DET + "(?:" + PLAN_TRAINING_NOUN + String.raw`|planos?|programa|semanas?|bloco|dias)(?![a-zà-ú])` +
+  "|" +
+    "(?:" + EXPLICIT_START + "(?:passa|p[õo]e|mete)|" + EXPLICIT_MODAL + "(?:passar|p[ôo]r|meter))" +
+    String.raw`\s+` + EXPLICIT_DET + PLAN_TRAINING_NOUN + String.raw`(?![a-zà-ú])[^.!?;\n]*\spara\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])` +
+  ")",
   "im",
 );
-/* «Não quero mudar o plano» não é um pedido. «Não podes mudar…?» é, e fica de fora. */
-const NOT_ASKING_RE = /(?<![a-zà-ú])n[ãa]o\s+(?:quero|queria|gostava\s+de|preciso\s+de|vamos)(?![a-zà-ú])[^.!?;,\n]*/gi;
-/** O atleta pediu às claras para mudar um treino ou o plano? Mais apertado do
- *  que athleteAskedPlanChange, e só para a isenção do plano aceite há pouco
- *  (revisão do 55b9ef3d): «Como fica a próxima semana?», «Aceitei os novos
+/* Desistiu a meio: «queria mudar o treino, mas afinal fica assim». */
+const EXPLICIT_GIVE_UP_RE = /(?<![a-zà-ú])(?:mas\s+afinal|afinal\s+(?:n[ãa]o|fica|deixa))(?![a-zà-ú])/i;
+/** O atleta pediu às claras para mudar um treino ou o plano? Só para a isenção
+ *  do plano aceite há pouco: «Como fica a próxima semana?», «Aceitei os novos
  *  objetivos.» e «Afinal deixa ficar como está.» não pedem mudança nenhuma, e
  *  «o plano já está ajustado» é a resposta certa. Conta o texto, não o caso. */
 export function athleteAskedExplicitChange(message: string, turnCase: TurnCase, proactive: boolean): boolean {
   if (proactive || (turnCase !== "E" && turnCase !== "F_PLAN")) return false;
-  const m = (message || "").replace(NOT_ASKING_RE, " ");
-  return asksTrainingMove(m) || ASK_REWORK_RE.test(m);
+  const m = message || "";
+  return EXPLICIT_CHANGE_RE.test(m) && !EXPLICIT_GIVE_UP_RE.test(m);
 }
 
 /** Um plano aceite há menos disto ainda é «o plano ajustado» de que ela fala. */
@@ -10201,10 +10219,13 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
           missing.goals = missing.goals && !pendingProposals.goals;
         }
         missing.plan = sentMissing || changeMissing;
+        // Com um plano aceite há pouco, a frase pode ser verdade e o pedido um
+        // engano do critério: corrige-se com a ferramenta à mão, sem a forçar.
+        const onlyRecentPlan = changeMissing && !sentMissing && !!pendingProposals?.recentPlan;
         if (missing.plan || missing.goals) {
           proposalClaimRetried = true;
           // O atleta pediu a alteração: a correção força a ferramenta (só nesta ronda).
-          forceProposeTool = missing.plan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);
+          forceProposeTool = missing.plan && !onlyRecentPlan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);
           console.error("coach-chat: disse que enviou uma proposta sem chamar a ferramenta — a corrigir", JSON.stringify({ round, turnCase, ...missing, forceTool: forceProposeTool }));
           contents.push({ role: "model", parts });
           contents.push({ role: "user", parts: [{ text: proposalClaimCorrection(missing) }] });
@@ -10409,7 +10430,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       if (unsent.plan || unsent.change || unsent.goals) {
         // Sem as frases; se do plano não sobrar nada com sentido, a resposta
         // honesta (incidente de 2026-12-04).
-        const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger));
+        // Só com a alteração por provar e um plano aceite há pouco, pode ser verdade.
+        const mayBeTrue = unsent.change && !unsent.plan && !!pendingProposals?.recentPlan;
+        const stripped = honestProposalReply(replyText, unsent, athleteAskedPlanChange(message, turnCase, !!proactiveTrigger), mayBeTrue);
         console.error(stripped === PROPOSAL_NOT_SENT_TEXT
           ? "coach-chat: a proposta não enviada era a resposta toda — fica a resposta honesta"
           : stripped !== replyText
