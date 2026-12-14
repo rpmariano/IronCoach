@@ -41,7 +41,7 @@ const PROFILE = { id: 'user-1' };
 
 // A hora da avaliação é obrigatória desde 2026-10-01.
 const setHora = (value = '07:15') =>
-  fireEvent.change(screen.getByLabelText('Hora da avaliação (obrigatória)'), { target: { value } });
+  fireEvent.change(screen.getByLabelText('Hora da avaliação'), { target: { value } });
 
 /* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
@@ -82,7 +82,7 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     expect(screen.getByLabelText('Peso (kg)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Foto$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Analisar avaliação/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/i })).toBeInTheDocument();
   });
 
   /* O caso do backlog (specs/carol-frases-contexto.md): o registo por foto
@@ -100,8 +100,8 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
-    expect(screen.getByRole('button', { name: /Analisar avaliação/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
+    expect(screen.getByRole('button', { name: /Guardar avaliação/i })).toBeDisabled();
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve pelo menos um valor, ou junta um print da balança.');
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
@@ -135,7 +135,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     expect(body.images).toEqual(['AAA']);
     // O que ele escreveu ganhou; o resto veio dos prints.
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue(78.5);
-    expect(screen.getByLabelText('Gordura corporal (%)')).toHaveValue(20.1);
+    expect(await screen.findByLabelText('Gordura corporal (%)')).toHaveValue(20.1);
     expect(screen.getByText(/já tinhas escrito ficaram/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -149,7 +149,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const [, { body }] = mocks.invoke.mock.calls[1];
@@ -166,7 +166,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     await selectPhoto();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -196,7 +196,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     await screen.findByText(/Li 2 valores\./);
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78' } });
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const { body } = mocks.invoke.mock.calls[1][1];
     expect(body.classifications).toEqual({ body_fat_pct: 'Alto', source_app: 'renpho' });
@@ -213,7 +213,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     fireEvent.click(screen.getByLabelText('Remover print 1'));
     await selectPhoto();
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body.reviewed).toBeUndefined();
   });
@@ -227,7 +227,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
   });
 });
 
-describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', () => {
+describe('BodyRegistration — Guardar avaliação por foto (analyze-body)', () => {
   const onClose = vi.fn();
 
   beforeEach(() => {
@@ -245,7 +245,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -279,7 +279,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
     fireEvent.click(emJejum);
     await selectPhoto();
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     expect(mocks.invoke.mock.calls[0][1].body.notes).toBe('Em jejum. depois do treino');
     // Bug #103: o jejum vai também como campo próprio.
@@ -294,7 +294,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -309,7 +309,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
@@ -324,7 +324,7 @@ describe('BodyRegistration — Analisar avaliação por foto (analyze-body)', ()
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -372,7 +372,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -387,7 +387,7 @@ describe('BodyRegistration — registo manual também passa pelo Coach (analyze-
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await screen.findByText('Falha a guardar avaliação.');
     expect(onClose).not.toHaveBeenCalled();
@@ -435,7 +435,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-3" />);
 
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '77.0' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -451,7 +451,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-3" />);
 
     fireEvent.change(screen.getByPlaceholderText(/Contexto da pesagem/), { target: { value: 'pesado em jejum' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -463,7 +463,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-3" />);
 
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: '2026-01-09' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [fnName, { body }] = mocks.invoke.mock.calls[0];
@@ -492,7 +492,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     render(<BodyRegistration onClose={onClose} assessmentIdToEdit="assess-3" />);
 
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '77.0' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar e reanalisar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
 
     await screen.findByText('Falha na análise.');
     expect(onClose).not.toHaveBeenCalled();
@@ -650,7 +650,7 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
 
     await dispensarConfirmacao();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -679,7 +679,7 @@ describe('BodyRegistration — ação primária na ActionBar', () => {
   it('renderiza o botão primário dentro da barra de ação fixa', () => {
     render(<BodyRegistration onClose={() => {}} />);
     const bar = screen.getByTestId('action-bar');
-    expect(bar).toContainElement(screen.getByRole('button', { name: /Analisar avaliação/i }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: /Guardar avaliação/i }));
   });
 });
 
@@ -699,12 +699,12 @@ describe('BodyRegistration — hora da avaliação', () => {
     await selectPhoto();
     setHora('');
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     // 8.ª crítica: o erro está na barra fixa, junto ao botão, e o foco vai para a hora.
     const erro = await screen.findByText(/Indica a hora da avaliação/);
     expect(screen.getByTestId('action-bar')).toContainElement(erro);
-    const hora = screen.getByLabelText('Hora da avaliação (obrigatória)');
+    const hora = screen.getByLabelText('Hora da avaliação');
     await waitFor(() => expect(hora).toHaveFocus());
     expect(hora).toHaveAttribute('aria-invalid', 'true');
     expect(hora).toHaveAccessibleDescription(/Indica a hora da avaliação/);
@@ -721,8 +721,9 @@ describe('BodyRegistration — hora da avaliação', () => {
     setHora();
     const peso = screen.getByLabelText(/^Peso \(kg\)/);
     fireEvent.change(peso, { target: { value: '720' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
-    expect(await screen.findByText(/^Peso: 720 kg está fora do possível/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    // No campo e na barra (11.ª crítica).
+    expect(await screen.findAllByText(/^Peso: 720 kg está fora do possível/)).toHaveLength(2);
     await waitFor(() => expect(peso).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
@@ -731,7 +732,7 @@ describe('BodyRegistration — hora da avaliação', () => {
     mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1', date: '2026-09-13' } }, error: null });
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
-    const hora = screen.getByLabelText('Hora da avaliação (obrigatória)');
+    const hora = screen.getByLabelText('Hora da avaliação');
     expect(hora.value).toMatch(/^\d{2}:\d{2}$/);
     const data = screen.getByLabelText('Data da avaliação');
     const hoje = data.value;
@@ -741,7 +742,7 @@ describe('BodyRegistration — hora da avaliação', () => {
 
     setHora();
 
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
 
     await waitFor(() => expect(mocks.updateAssessment).toHaveBeenCalledWith({ assessment_time: '07:15' }, 'assess-1'));
     expect(mocks.invoke.mock.calls[0][1].body.assessment_time).toBe('07:15');
@@ -752,7 +753,7 @@ describe('BodyRegistration — hora da avaliação', () => {
     const existing = { id: 'assess-3', date: '2026-01-08', assessment_time: '07:30:00', notes: 'nota', weight_kg: 78.5 };
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [existing], loadInitialData: vi.fn().mockResolvedValue() });
     render(<BodyRegistration onClose={() => {}} assessmentIdToEdit="assess-3" />);
-    expect(screen.getByLabelText('Hora da avaliação (obrigatória)')).toHaveValue('07:30');
+    expect(screen.getByLabelText('Hora da avaliação')).toHaveValue('07:30');
   });
 });
 
@@ -772,16 +773,16 @@ describe('BodyRegistration — #106: com prints, primeiro ler e preencher', () =
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
 
-  it('#110: «Ler os prints e preencher» junto das fotos; o «Analisar avaliação» só se ativa depois da leitura', async () => {
+  it('#110: «Ler os prints e preencher» junto das fotos; o «Guardar avaliação» só se ativa depois da leitura', async () => {
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
-    // #110: a leitura está junto das fotos desde o início; o «Analisar avaliação» fica desativado até lá.
+    // #110: a leitura está junto das fotos desde o início; o «Guardar avaliação» fica desativado até lá.
     expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeEnabled());
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });
 });
@@ -802,7 +803,7 @@ describe('BodyRegistration — #106: as perguntas da leitura seguem com a avalia
     fireEvent.click(within(card).getByRole('button', { name: 'Não' }));
     setHora();
     mocks.invoke.mockResolvedValueOnce({ data: { assessment: { id: 'a-1', date: '2026-11-01' } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const body = mocks.invoke.mock.calls[1][1].body;
     expect(body.carol_questions).toEqual([expect.objectContaining({ id: 'b1', answer: 'Não' })]);
@@ -819,7 +820,7 @@ describe('BodyRegistration — #106: trocar um print volta a pedir a leitura', (
   it('tirar o print lido e juntar outro volta ao «Ler os prints e preencher»', async () => {
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto();
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await selectPhoto({ ler: false });
     expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
@@ -846,7 +847,7 @@ describe('BodyRegistration — #106: perguntas antigas não seguem depois de tro
     await screen.findByText('O Coach está ocupado.');
     setHora();
     mocks.invoke.mockResolvedValueOnce({ data: { assessment: { id: 'a-1', date: '2026-11-01' } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar avaliação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
     expect(mocks.invoke.mock.calls[2][1].body).not.toHaveProperty('carol_questions');
   });

@@ -130,7 +130,7 @@ describe('O registo à mão · Design v2', () => {
     await screen.findByAltText('Print 1');
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -149,7 +149,7 @@ describe('O registo à mão · Design v2', () => {
     await screen.findByAltText('Print 1');
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
     fireEvent.click(within(folha).getByRole('button', { name: /Preencher à mão/ }));
     const passo5 = await screen.findByTestId('v2-reg-step5');
@@ -166,7 +166,7 @@ describe('O registo à mão · Design v2', () => {
     const guardar = screen.getByRole('button', { name: /Guardar corrida/ });
     // Gravar pelos campos não é a Carol: o botão primário neutro do v2 (4.ª crítica, P1).
     expect(guardar).toHaveClass('v2-btn');
-    expect(screen.queryByRole('button', { name: /Analisar corrida/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Analisar/ })).toBeNull();
     fireEvent.click(guardar);
     // Passa o guard: segue para a gravação pelos campos (ou para a folha das métricas opcionais).
     await waitFor(() => expect(mocks.invoke.mock.calls.length > 0 || !!screen.queryByTestId('missing-metrics-bottom-sheet')).toBe(true));
@@ -285,7 +285,7 @@ describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
     await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
     mocks.invoke.mockResolvedValueOnce({ data: { run: { ...gravada, photo_paths: ['user-1/a.jpg'] } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     const { body } = mocks.invoke.mock.calls[1][1];
     expect(body.run_id).toBe('run-m');
@@ -411,7 +411,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
     mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body.typed).toMatchObject({ distance_km: 10, duration_seconds: 3000 });
   });
@@ -420,7 +420,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
 describe('O registo à mão · v1 igual', () => {
   beforeEach(() => act(() => setDesignV2(false)));
 
-  it('sem «Mais dados», sem o grupo do esforço novo, sem cabeçalho fixo; «Analisar corrida»; o aviso de sempre', async () => {
+  it('sem «Mais dados», sem o grupo do esforço novo, sem cabeçalho fixo; «Guardar corrida»; o aviso de sempre', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
     expect(screen.queryByTestId('v2-reg-step5')).toBeNull();
     expect(screen.queryByTestId('v2-runreg-effort')).toBeNull();
@@ -429,8 +429,8 @@ describe('O registo à mão · v1 igual', () => {
     // Só o tipo de registo começa escolhido, e diz-se (8.ª crítica).
     expect([...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)).toEqual(['Treino']);
     expect(screen.queryByTestId('reg-head-sticky')).toBeNull();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Guardar corrida/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Analisar/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();

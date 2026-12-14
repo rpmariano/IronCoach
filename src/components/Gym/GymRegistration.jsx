@@ -5,7 +5,7 @@ import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
-import { CoachAnalyzeButton } from '../shared/CoachButton';
+import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
@@ -668,6 +668,11 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
   const durationRead = parseDurationInput(durationStr);
   // O mesmo cálculo do «Guardar»: também as mais de 24 h se dizem no campo (10.ª crítica).
   const durationError = durationLeft ? (gymValueProblem({ durationStr }, savedValues())?.message || null) : null;
+  // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
+  const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
+  const setProblem = (ex, setKey, field) => gymValueProblem({
+    exercises: [{ ...ex, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
+  }, savedValues())?.message || null;
   const blockImpossibleValue = () => {
     setDurationLeft(true);
     const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
@@ -881,24 +886,27 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
      preencher» e, por baixo, «Preencher à mão». A leitura, o plano e o rascunho abrem o resto. */
   const shotStage = !isEditing && !manualOpen && !isFormDirty && reviewedPhotos == null;
   const primaryAction = shotStage && !photos.length ? (
-    <AwaitingReadAction label="Analisar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
+    <AwaitingReadAction label="Guardar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
   ) : isEditing ? (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleSaveEdit}
       disabled={isSaving}
       busy={isSaving}
-      label={needsReanalysis ? "Guardar e reanalisar" : "Guardar alterações"}
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar alterações"
+      note={needsReanalysis}
     />
   ) : needsRead ? (
-    <AwaitingReadAction label="Analisar treino" />
+    <AwaitingReadAction label="Guardar treino" />
   ) : nothingToSave && !isSaving && !isAnalyzing ? (
-    <BlockedAction label="Analisar treino" reason={EMPTY_TEXT} />
+    <BlockedAction label="Guardar treino" reason={EMPTY_TEXT} />
   ) : (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleAnalyze}
       disabled={isSaving || isAnalyzing || reading}
       busy={isSaving || isAnalyzing}
-      label="Analisar treino"
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar treino"
     />
   );
 
@@ -913,7 +921,6 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
         {analysis.hasFailed && (
           <AnalysisFailure
             detail={analysis.error}
-            onRetry={analysis.quota ? undefined : analysis.retry}
             quota={analysis.quota}
             onManual={!isEditing && photos.length
               ? () => { setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true); }
@@ -1141,6 +1148,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
           onOpenLocker={() => useAppStore.getState().loadExerciseLocker?.()}
           openStorageKey={`${draftStorageKey}:aberto`}
           openRequest={openRequest}
+          setProblem={setProblem}
         />
       </RegistrationSection>
 
@@ -1172,6 +1180,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 step="1"
                 className="v2-num"
                 value={calories}
+                problem={metricProblem({ calories })}
                 onChange={e => { setCalories(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 350"
               />
@@ -1184,6 +1193,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 step="1"
                 className="v2-num"
                 value={avgHr}
+                problem={metricProblem({ avgHr })}
                 onChange={e => { setAvgHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 135"
               />
@@ -1196,6 +1206,7 @@ export default function GymRegistration({ onClose, dateIso = null, sessionIdToEd
                 step="1"
                 className="v2-num"
                 value={maxHr}
+                problem={metricProblem({ maxHr })}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
                 placeholder="Ex: 168"
               />

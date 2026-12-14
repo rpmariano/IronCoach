@@ -154,7 +154,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     expect(screen.getByTestId('v2-reg-more')).not.toContainElement(nome);
     // Vazio, o aviso aponta para um campo que se vê.
     fireEvent.change(nome, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analisar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     expect((await screen.findAllByText('Preenche o nome da corrida.')).length).toBeGreaterThan(0);
     expect(nome.closest('details')).toBeNull();
   });
@@ -172,9 +172,9 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
     await act(async () => { resolveRead({ data: { preview: { distance_km: 8.2, duration_seconds: 2500 } }, error: null }); });
-    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled());
   });
 
   it('as etiquetas do v2 dizem as unidades por extenso, com vírgula decimal nos exemplos', () => {
@@ -209,7 +209,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     expect(within(mais).getByText('Do diploma (opcional)')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Como correu' })).toBeInTheDocument();
     // O «Registar a prova» continua âmbar.
-    expect(within(screen.getByTestId('v2-runreg-go')).getByRole('button', { name: /Registar a prova/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId('v2-runreg-go')).getByRole('button', { name: /Guardar resultado/ })).toBeInTheDocument();
   });
 });
 

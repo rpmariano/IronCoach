@@ -145,14 +145,14 @@ describe('RunRegistration · Design v2', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     await selectPhoto();
     // Por ler: o «Analisar» está à vista mas desativado.
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
     expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
     await act(async () => { resolveRead({ data: { preview: { distance_km: 8.2 } }, error: null }); });
-    await waitFor(() => expect(screen.getByRole('button', { name: /Analisar corrida/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled());
   });
 
   it('os campos manuais continuam lá, sem print nenhum (por «Preencher à mão»)', () => {

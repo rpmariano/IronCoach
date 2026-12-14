@@ -441,7 +441,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     // é <input type="number">, nenhum dos dois é combobox, por isso não
     // desloca os índices entre estrada e trail.
     function comboboxes() {
-      return screen.getAllByRole('combobox');
+      // A Distância é texto com sugestões (datalist), e também tem o papel de combobox: só os <select>.
+      return screen.getAllByRole('combobox').filter((el) => el.tagName === 'SELECT');
     }
     function distanceInput() {
       return screen.getByLabelText(/Distância \(km\)/i);
@@ -468,7 +469,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
-      expect(distanceInput().getAttribute('step')).toBe('any');
+      expect(distanceInput()).toHaveAttribute('inputmode', 'decimal');
       fireEvent.click(screen.getByRole('button', { name: /^Meia Maratona$/ }));
       expect(distanceInput().value).toBe('21.0975');
       expect(distanceInput().validity.valid).toBe(true);
@@ -679,7 +680,7 @@ describe('RunAgenda — hora de partida', () => {
 
   const abrirHora = () => {
     abrirDetalhes();
-    return screen.getByLabelText('Hora de partida');
+    return screen.getByLabelText('Hora de partida (opcional)');
   };
 
   it("a hora vinda da BD ('09:00:00') abre como 09:00, grava-se em 'HH:MM' e reabre assim", async () => {
@@ -706,7 +707,7 @@ describe('RunAgenda — hora de partida', () => {
     const campo = abrirHora();
 
     // Opcional = sem asterisco de obrigatório ao lado do rótulo.
-    expect(document.querySelector('label[for="ra-hora-de-partida"]').textContent).toBe('Hora de partida');
+    expect(document.querySelector('label[for="ra-hora-de-partida"]').textContent).toBe('Hora de partida (opcional)');
 
     fireEvent.change(campo, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));

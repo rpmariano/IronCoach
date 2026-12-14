@@ -5,7 +5,7 @@ import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
-import { CoachAnalyzeButton } from '../shared/CoachButton';
+import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
 import { ChevronDown, ScanLine, ImagePlus } from 'lucide-react';
@@ -122,7 +122,7 @@ export function bodyReadNote({ filled, kept }) {
   if (filled > 0) {
     const what = filled === 1 ? 'Li 1 valor' : `Li ${filled} valores`;
     const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
-    return { text: `${what}. Revê-os e carrega em "Analisar avaliação".${keep}`, tone: 'ok' };
+    return { text: `${what}. Revê-os e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
   }
   if (kept > 0) return { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
@@ -143,7 +143,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
    um print, um rascunho ou esse botão (a editar, abre logo).
    · "Ler os prints e preencher" (analyze-body, mode "preview") enche os
      campos vazios SEM gravar; o atleta revê.
-   · "Analisar avaliação" grava: com prints já lidos e os mesmos, não se
+   · "Guardar avaliação" grava: com prints já lidos e os mesmos, não se
      volta a ler (reviewed); com prints por ler, a Carol lê-os e o que ele
      escreveu ganha; sem prints, é o registo pelos valores (mode "manual").
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
@@ -560,24 +560,27 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
   // A ação primária vive na ActionBar fixa (ponto 2 do handoff).
   const primaryAction = shotStage ? (
-    <AwaitingReadAction label="Analisar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
+    <AwaitingReadAction label="Guardar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
   ) : isEditing ? (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleSaveEdit}
       disabled={isSaving}
       busy={isSaving}
-      label={needsReanalysis ? 'Guardar e reanalisar' : 'Guardar alterações'}
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar alterações"
+      note={needsReanalysis}
     />
   ) : needsRead ? (
-    <AwaitingReadAction label="Analisar avaliação" />
+    <AwaitingReadAction label="Guardar avaliação" />
   ) : nothingToSave && !isSaving && !isAnalyzing ? (
-    <BlockedAction label="Analisar avaliação" reason={EMPTY_TEXT} />
+    <BlockedAction label="Guardar avaliação" reason={EMPTY_TEXT} />
   ) : (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleAnalyze}
       disabled={isSaving || isAnalyzing || reading}
       busy={isSaving || isAnalyzing}
-      label="Analisar avaliação"
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar avaliação"
     />
   );
 
@@ -587,7 +590,6 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
       {analysis.hasFailed && (
         <AnalysisFailure
           detail={analysis.error}
-          onRetry={analysis.quota ? undefined : analysis.retry}
             quota={analysis.quota}
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
@@ -608,16 +610,18 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
   // A editar não há a secção dos prints: os passos recuam um, como no Ginásio.
   const stepOf = (n) => (isEditing ? n - 1 : n);
 
+  // Uma medida de cada vez, com o peso ao lado: a massa muscular não pode passar dele.
+  const savedAssessment = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
+  const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
-    <label key={m.key} className="block min-w-0">
-      <span className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</span>
+    <div key={m.key} className="min-w-0">
+      <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
         type="number"
         inputMode="decimal"
         id={`br-${m.key}`}
         step={m.dec > 0 ? '0.1' : '1'}
-        aria-invalid={(badMetric?.key === m.key && errorMsg === badMetric.message) || undefined}
-        aria-describedby={badMetric?.key === m.key && errorMsg === badMetric.message ? REG_ERROR_ID : undefined}
+        problem={metricProblem(m)}
         className="v2-bodyreg-field v2-num"
         value={metrics[m.key] ?? ''}
         onChange={e => {
@@ -625,7 +629,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
           if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
         }}
       />
-    </label>
+    </div>
   );
 
   return (
@@ -690,7 +694,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
 
       {!shotStage && (<>
       {/* O peso primeiro (menores da 9.ª crítica): é o que quase todas as pesagens têm. */}
-      <RegistrationSection step={stepOf(2)} title="Peso" done={!isBlank(metrics[BODY_METRICS[0].key])}>{metricField(BODY_METRICS[0])}</RegistrationSection>
+      <RegistrationSection step={stepOf(2)} title="Peso" done={!isBlank(metrics[BODY_METRICS[0].key]) && !metricProblem(BODY_METRICS[0])}>{metricField(BODY_METRICS[0])}</RegistrationSection>
 
       {/* Data · Hora — a hora a que a pesagem foi feita, obrigatória. */}
       <RegistrationSection step={stepOf(3)} title="Quando" done={isFormDirty && !!date && !!normalizeStartTime(assessmentTime)}>
@@ -707,7 +711,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação (obrigatória)</label>
+            <label htmlFor="br-hora-da-avaliacao" className="v2-bodyreg-lbl">Hora da avaliação</label>
             <FieldInput
               id="br-hora-da-avaliacao"
               type="time"
@@ -726,7 +730,7 @@ export default function BodyRegistration({ onClose, dateIso = null, assessmentId
         </div>
       </RegistrationSection>
 
-      <RegistrationSection step={stepOf(4)} title="Outras medidas" optional done={hasOthers}>
+      <RegistrationSection step={stepOf(4)} title="Outras medidas" optional done={hasOthers && !OTHER_METRICS.some(metricProblem)}>
         <button type="button" data-testid="body-reg-others" className="v2-btn is-quiet is-sm is-ic v2-bodyreg-more" aria-expanded={othersOpen} aria-controls="br-outras" onClick={() => setOthersOpen((o) => !o)}>
           {othersOpen ? 'Fechar as outras medidas' : 'Juntar outras medidas'}
           <ChevronDown size={18} aria-hidden="true" style={othersOpen ? { transform: 'rotate(180deg)' } : undefined} />

@@ -8,7 +8,7 @@ import { useDraftUserId } from '../../utils/useDraftUserId';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
-import { CoachAnalyzeButton } from '../shared/CoachButton';
+import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import '../../styles/v2-components.css';
 import '../../styles/v2-mealreg.css';
@@ -26,7 +26,7 @@ import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, caretToEnd } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -537,7 +537,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
   // ----------------------------------
   // ALIMENTOS ESCRITOS — adicionar é só local; a estimativa de nutrientes e o
-  // comentário do Coach só acontecem ao premir "Analisar refeição". As
+  // comentário do Coach só acontecem ao premir "Guardar refeição". As
   // gramas são opcionais: quando não indicadas, o Coach estima a porção
   // típica a partir da descrição do alimento + das observações da refeição
   // (ex.: "fiambre" com a observação "1 fatia" dá o mesmo resultado que
@@ -658,7 +658,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   }, [typingFood]);
 
   /* Bug #81 (2026-10-21): o campo de gramas de "Nesta refeição" ficava
-     tapado pela barra "Analisar refeição" e pelo teclado. Ao focar, vai para o
+     tapado pela barra "Guardar refeição" e pelo teclado. Ao focar, vai para o
      meio da área visível — depois de o teclado abrir e a cada resize dela
      (o mesmo padrão do #64), enquanto o campo tiver o foco. */
   const keepFieldVisible = (e) => {
@@ -787,7 +787,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
     finishCreateAndGoToCalendar(savedMeal, 'Refeição registada');
   };
 
-  // Um só "Analisar refeição": com fotos vai tudo junto (fotos + alimentos
+  // Um só "Guardar refeição": com fotos vai tudo junto (fotos + alimentos
   // escritos), sem fotos é o registo só escrito (mode manual). Também só com
   // as observações (decisão 15 do registo unificado): a Carol tira delas os
   // alimentos — o mínimo é o mesmo do servidor (analyze-meal/notesItems.ts).
@@ -883,26 +883,29 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
   const shotStage = !isEditing && !manualOpen && !isFormDirty && !readValid && !attemptValid;
   const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly;
   const primaryAction = shotStage && !photos.length ? (
-    <AwaitingReadAction label="Analisar refeição" hint="Tira foto ao prato, ou preenche à mão." />
+    <AwaitingReadAction label="Guardar refeição" hint="Tira foto ao prato, ou preenche à mão." />
   ) : emptyEdit && !isAnalyzing ? (
-    <BlockedAction label="Guardar e reanalisar" reason={EMPTY_TEXT} />
+    <BlockedAction label="Guardar alterações" reason={EMPTY_TEXT} />
   ) : isEditing ? (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleSaveEdit}
       disabled={isAnalyzing}
       busy={isAnalyzing}
-      label={needsReanalysis ? "Guardar e reanalisar" : "Guardar alterações"}
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar alterações"
+      note={needsReanalysis}
     />
   ) : needsRead ? (
-    <AwaitingReadAction label="Analisar refeição" hint="Primeiro lê as fotos, no botão «Ler e preencher» junto delas." />
+    <AwaitingReadAction label="Guardar refeição" hint="Primeiro lê as fotos, no botão «Ler e preencher» junto delas." />
   ) : !canAnalyze && !isAnalyzing && !reading ? (
-    <BlockedAction label="Analisar refeição" reason={EMPTY_TEXT} />
+    <BlockedAction label="Guardar refeição" reason={EMPTY_TEXT} />
   ) : (
-    <CoachAnalyzeButton
+    <SaveRecordButton
       onClick={handleAnalyze}
       disabled={!canAnalyze || isAnalyzing || reading}
       busy={isAnalyzing}
-      label="Analisar refeição"
+      retry={analysis.hasFailed && !analysis.quota}
+      label="Guardar refeição"
     />
   );
 
@@ -941,7 +944,6 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
         {analysis.hasFailed && (
           <AnalysisFailure
             detail={analysis.error}
-            onRetry={analysis.quota ? undefined : analysis.retry}
             quota={analysis.quota}
             onManual={!isEditing && photos.length > 0
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
@@ -1123,7 +1125,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
 
         {/* O QUE COMESTE: os alimentos escritos (as fotos vêm à cabeça; as
             observações sozinhas também chegam para analisar, mais abaixo). */}
-        <RegistrationSection step={stepOf(3)} title="O que comeste" done={manualItems.length > 0 || (readValid && readState.items.length > 0)}>
+        <RegistrationSection step={stepOf(3)} title="O que comeste" done={(readValid ? readState.items.length > 0 && !reviewedItemsProblem(readState.items) : manualItems.length > 0 && !writtenItemsProblem(manualItems, savedItemsRef.current))}>
         {/* ALIMENTOS ESCRITOS — sozinhos, ou a completar as fotos (bug #47).
             Também a editar: como guardar passa pelo Coach quando os alimentos
             mudam, os valores de um alimento novo são estimados na mesma
@@ -1192,13 +1194,13 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               />
               <FieldInput
                 ref={itemGramsRef}
-                type="number" min="1" step="1" inputMode="numeric"
+                type="text" inputMode="decimal"
                 aria-label="Gramas do alimento a adicionar (opcional)"
                 aria-invalid={/gramas/.test(foodError) || undefined}
                 aria-describedby={/gramas/.test(foodError) ? 'mr-alimento-erro' : undefined}
                 placeholder="g"
                 value={itemGrams}
-                onChange={e => { setItemGrams(e.target.value); setFoodError(''); setIsFormDirty(true); }}
+                onChange={e => { setItemGrams(cleanGrams(e.target.value)); setFoodError(''); setIsFormDirty(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim() || itemGrams.trim()) handleAddItem(); } }}
                 className="text-center"
               />
@@ -1270,7 +1272,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
             <div className="mealreg-list mb-3" data-testid="meal-read-items">
               <p className="mealreg-label">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
               {readState.items.map(item => (
-                <div key={item.key} className="mealreg-row">
+                <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
+                <div className="mealreg-row">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-[var(--text-1)] first-letter:uppercase">{item.name}</p>
                     <p className="text-[11px] text-[var(--text-3)]">
@@ -1282,7 +1285,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                       type="text" inputMode="decimal"
                       id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
-                      aria-invalid={gramsProblem(item.quantity_grams) ? true : undefined}
+                      problem={reviewedItemsProblem([item])?.message || null}
+                      onProblem={onProblem}
                       value={item.quantity_grams ?? ''}
                       placeholder="g"
                       onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
@@ -1300,6 +1304,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
+                )}</WithFieldError>
               ))}
               {manualItems.length > 0 && (
                 <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito, ou as observações, volta a pedir a leitura.</p>
@@ -1325,7 +1330,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
               {[...manualItems].reverse().map(item => (
-                <div key={item.key} id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
+                <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
+                <div id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
                   {isEditing ? (
                     <>
                       <FieldInput
@@ -1339,7 +1345,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
-                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
+                        problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
+                        onProblem={onProblem}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
                         onChange={e => { updateManualItem(item.key, { grams: cleanGrams(e.target.value) }); setIsFormDirty(true); }}
@@ -1366,7 +1373,8 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                         type="text" inputMode="decimal"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
-                        aria-invalid={gramsProblem(item.grams) ? true : undefined}
+                        problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
+                        onProblem={onProblem}
                         value={item.grams ?? ''}
                         placeholder="g"
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
@@ -1385,6 +1393,7 @@ export default function MealRegistration({ onClose, dateIso = null, mealIdToEdit
                     <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
+                )}</WithFieldError>
               ))}
               {(!isEditing || needsReanalysis) && (
                 <p className="text-[11px] text-[var(--text-3)] text-right px-1">Valores nutricionais calculados ao analisar</p>

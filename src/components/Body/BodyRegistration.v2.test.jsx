@@ -43,17 +43,17 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(screen.queryByText('Quando')).toBeNull();
     expect(screen.queryByText('Outras medidas')).toBeNull();
     // Sem prints, o «Analisar» da barra não grava uma avaliação vazia.
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
     expect(screen.queryByTestId('body-reg-manual')).toBeNull();
     expect(screen.queryByTestId('body-reg-shot')).toBeNull();
     expect(sectionTitles()).toEqual(['Prints da balança', 'Peso', 'Quando', 'Outras medidas', 'Condições e observações']);
     // Vazio, o botão está inativo e diz porquê; com um valor, abre (8.ª crítica, P2).
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeDisabled();
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Escreve pelo menos um valor');
     fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '70.5' } });
-    expect(screen.getByRole('button', { name: /Analisar avaliação/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeEnabled();
   });
 
   it('juntar um print na área tracejada abre o formulário com o «Ler os prints e preencher»', async () => {

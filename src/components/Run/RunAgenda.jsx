@@ -50,7 +50,8 @@ import { useCarouselHaptics } from '../../utils/haptics';
 import RecordConfirmation from '../shared/RecordConfirmation';
 import DurationInput from '../shared/DurationInput';
 import { todayISO } from '../../lib/utils';
-import { FieldInput, FieldSelect, FieldTextarea } from '../shared/registration/Field';
+import { BAD_NUMBER_TEXT, FieldInput, FieldSelect, FieldTextarea, focusMissingField } from '../shared/registration/Field';
+import SaveErrorLine from '../shared/SaveErrorLine';
 import { enrichErrorText } from '../../utils/enrichErrorText';
 import CourseProfilePanel from './CourseProfilePanel';
 import CarolLineV2 from '../shared/CarolLineV2';
@@ -68,7 +69,9 @@ function formatDatePT(isoStr) {
 // para comparar categorias na invalidação do nível (ver
 // applyExperienceLevelInvalidation, mais abaixo).
 function parseFormNumber(v) {
-  return parseFloat((v ?? '').toString().replace(',', '.'));
+  // Estrito: «10-5» não é 10 (11.ª crítica, P2). Vazio também é NaN.
+  const text = (v ?? '').toString().trim().replace(',', '.');
+  return text ? Number(text) : NaN;
 }
 
 // "Objetivo tempo total" tem de ficar em mm:ss ou h:mm:ss — um valor gravado
@@ -139,7 +142,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   if (!isCupRound) {
     if (!draft.date) errors.date = 'Indica a data da prova.';
     if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
-    if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
+    if (String(draft.distance_km ?? '').trim() && Number.isNaN(distance)) errors.distance = BAD_NUMBER_TEXT;
+    else if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
     // Uma distância já gravada que ninguém mexeu não trava.
     else if (Number(saved?.distance_km) !== distance && raceDistanceProblem(distance)) errors.distance = raceDistanceProblem(distance);
     if (!draft.experience_level) errors.level = v2 ? 'Indica o teu nível para esta prova: uso-o para calibrar o plano.' : 'Indica o teu nível para esta prova: o coach usa-o para calibrar o plano.';
@@ -147,7 +151,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   if (!draft.name?.trim()) errors.name = 'Indica o nome da prova.';
   if (draft.race_type === 'trail') {
     const elevation = parseFormNumber(draft.elevation_gain_m);
-    if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
+    if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = 'Escreve só o número, por exemplo 1200.';
+    else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
   }
   const time = draft.target_time?.trim();
   const pace = draft.target_pace?.trim();
@@ -233,6 +238,7 @@ export default function RunAgenda({ onClose }) {
   const localRaceEventsWriteRef = useRef(null);
   // Os campos que falharam ao guardar: o erro fica à vista até o campo ficar bem.
   const [failedFields, setFailedFields] = useState([]);
+  const [saveTried, setSaveTried] = useState(false);
   // Categoria (tipo+distância+D+) associada ao nível ATUALMENTE em
   // draft.experience_level — atualiza-se sempre que o próprio atleta o
   // escolhe/confirma. Compara-se contra a categoria corrente para saber se
@@ -882,8 +888,15 @@ export default function RunAgenda({ onClose }) {
 
   const allErrors = raceFormErrors(draft, { isCupRound, v2, saved: editingEventId ? (raceEvents || []).find(e => e.id === editingEventId) : null });
   const fieldError = (key) => (failedFields.includes(key) ? allErrors[key] : null);
+  // Ao sair do campo, só o que foi escrito e não serve; o que falta diz-se ao guardar (a regra dos registos).
+  const leaveField = (key) => (e) => {
+    if (!String(e?.target?.value ?? '').trim()) return;
+    setFailedFields((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  };
+  const firstFailed = saveTried ? Object.keys(FIELD_IDS).find((k) => fieldError(k)) : null;
   // `extra`: a descrição que o campo já tem quando está bem.
   const errorProps = (key, extra) => ({
+    onBlur: leaveField(key),
     'aria-invalid': fieldError(key) ? true : undefined,
     'aria-describedby': [fieldError(key) && `ra-erro-${key}`, extra].filter(Boolean).join(' ') || undefined,
   });
@@ -896,11 +909,13 @@ export default function RunAgenda({ onClose }) {
   const handleSaveForm = async () => {
     const falhas = Object.keys(FIELD_IDS).filter((k) => allErrors[k]);
     setFailedFields(falhas);
+    setSaveTried(true);
     if (falhas.length) {
       // Os campos estão nos Detalhes, e o aviso de saída tapava-os.
       setLeavePrompt(null);
       if (editingEventId && activePage !== 'details') { setActivePage('details'); scrollTo(PAGE_KEYS.indexOf('details')); }
-      setTimeout(() => document.getElementById(FIELD_IDS[falhas[0]])?.focus(), 0);
+      // Ao centro: o campo ficava por trás da barra fixa, e nada parecia acontecer (11.ª crítica, P1).
+      focusMissingField(FIELD_IDS[falhas[0]]);
       return false;
     }
 
@@ -1308,7 +1323,7 @@ export default function RunAgenda({ onClose }) {
                   (specs/plano-de-prova.md, "A véspera e a hora"). */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0">
-                  <label htmlFor="ra-data" className="text-[11px] text-[var(--text-3)] mb-1 block">Data <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-data" className="text-[11px] text-[var(--text-3)] mb-1 block">Data</label>
                   <FieldInput id="ra-data"
                     type="date"
                     value={draft.date}
@@ -1320,7 +1335,7 @@ export default function RunAgenda({ onClose }) {
                   {errorText('date')}
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida</label>
+                  <label htmlFor="ra-hora-de-partida" className="text-[11px] text-[var(--text-3)] mb-1 block">Hora de partida (opcional)</label>
                   <FieldInput id="ra-hora-de-partida"
                     type="time"
                     value={draft.start_time}
@@ -1337,7 +1352,7 @@ export default function RunAgenda({ onClose }) {
 
               {/* 1.3 Local */}
               <div className="min-w-0">
-                <label htmlFor="ra-local" className="text-[11px] text-[var(--text-3)] mb-1 block">Local <span className="text-[var(--danger)]">*</span></label>
+                <label htmlFor="ra-local" className="text-[11px] text-[var(--text-3)] mb-1 block">Local</label>
                 <FieldInput id="ra-local"
                   type="text"
                   maxLength={120}
@@ -1354,7 +1369,7 @@ export default function RunAgenda({ onClose }) {
               {/* 2.1 Nome da prova · 2.2 Tipo (Estrada/Trail) */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0">
-                  <label htmlFor="ra-nome-da-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Nome da prova <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-nome-da-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Nome da prova</label>
                   <FieldInput id="ra-nome-da-prova"
                     {...errorProps('name')}
                     type="text"
@@ -1366,7 +1381,7 @@ export default function RunAgenda({ onClose }) {
                   {errorText('name')}
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="ra-tipo" className="text-[11px] text-[var(--text-3)] mb-1 block">Tipo <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-tipo" className="text-[11px] text-[var(--text-3)] mb-1 block">Tipo</label>
                   <FieldSelect id="ra-tipo"
                     value={draft.race_type}
                     onChange={e => { updateTerrain(e.target.value) }}
@@ -1379,7 +1394,7 @@ export default function RunAgenda({ onClose }) {
               {/* Distância · D+ (só em Trail) */}
               <div className={`grid gap-2 ${draft.race_type === 'trail' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <div className="min-w-0">
-                  <label htmlFor="ra-distancia" className="text-[11px] text-[var(--text-3)] mb-1 block">Distância (km) <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-distancia" className="text-[11px] text-[var(--text-3)] mb-1 block">Distância (km)</label>
                   {/* 2026-09-26 (Fase 0 do Troféu): era um <select> só com
                       RACE_DISTANCE_OPTIONS — uma prova de 3,3 km, 7,4 km ou
                       uma milha (1,609 km) não tinha como ser registada.
@@ -1390,9 +1405,7 @@ export default function RunAgenda({ onClose }) {
                       arredondavam-no. As pílulas têm 44px de altura mínima,
                       a área de toque que a UI pede. */}
                   <FieldInput id="ra-distancia"
-                    type="number"
-                    min="0.01"
-                    step="any"
+                    type="text"
                     inputMode="decimal"
                     list="ra-distancia-atalhos"
                     placeholder="Ex.: 10"
@@ -1425,12 +1438,10 @@ export default function RunAgenda({ onClose }) {
                 </div>
                 {draft.race_type === 'trail' && (
                   <div className="min-w-0">
-                    <label htmlFor="ra-d-desnivel-m" className="text-[11px] text-[var(--text-3)] mb-1 block">Subida total (m) <span className="text-[var(--danger)]">*</span></label>
+                    <label htmlFor="ra-d-desnivel-m" className="text-[11px] text-[var(--text-3)] mb-1 block">Subida total (m)</label>
                     <FieldInput id="ra-d-desnivel-m"
                       {...errorProps('elevation')}
-                      type="number"
-                      min="0"
-                      step="1"
+                      type="text"
                       inputMode="numeric"
                       placeholder="Ex.: 1200"
                       value={draft.elevation_gain_m}
@@ -1443,7 +1454,7 @@ export default function RunAgenda({ onClose }) {
 
               {/* Nível do atleta para esta prova */}
               <ExperienceLevelHelp
-                label={<>O teu nível para esta prova <span className="text-[var(--danger)]">*</span></>}
+                label="O teu nível para esta prova"
                 variant="dark"
                 context="prova"
                 raceType={draft.race_type}
@@ -1494,7 +1505,7 @@ export default function RunAgenda({ onClose }) {
 
               {/* Prioridade da prova */}
               <div>
-                <label htmlFor="ra-prioridade-desta-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Prioridade desta prova <span className="text-[var(--danger)]">*</span></label>
+                <label htmlFor="ra-prioridade-desta-prova" className="text-[11px] text-[var(--text-3)] mb-1 block">Prioridade desta prova</label>
                 <FieldSelect id="ra-prioridade-desta-prova"
                   value={draft.race_priority}
                   onChange={e => { if (promoverJornada.intercept(e.target.value, draft.race_priority)) return; updateDraft('race_priority', e.target.value) }}
@@ -1524,17 +1535,17 @@ export default function RunAgenda({ onClose }) {
               {/* Objetivo de tempo total · Objetivo de pace */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="min-w-0">
-                  <label htmlFor="ra-objetivo-tempo-total" className="text-[11px] text-[var(--text-3)] mb-1 block">Objetivo tempo total <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-objetivo-tempo-total" className="text-[11px] text-[var(--text-3)] mb-1 block">Objetivo tempo total</label>
                   <DurationInput id="ra-objetivo-tempo-total"
                     {...errorProps('goal')}
                     placeholder="Ex.: 1:45:00"
                     value={draft.target_time}
                     onChange={handleTargetTimeChange}
-                    onBlur={normalizeTargetTimeOnBlur}
+                    onBlur={(e) => { normalizeTargetTimeOnBlur(); leaveField('goal')(e); }}
                   />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'} <span className="text-[var(--danger)]">*</span></label>
+                  <label htmlFor="ra-objetivo-pace" className="text-[11px] text-[var(--text-3)] mb-1 block">{v2 ? 'Ritmo objetivo' : 'Objetivo pace'}</label>
                   <FieldInput id="ra-objetivo-pace"
                     {...errorProps('goal')}
                     type="text"
@@ -1675,6 +1686,7 @@ export default function RunAgenda({ onClose }) {
             2026-09-12). Novo registo: escrever o nome já suja o rascunho. */}
         {v2 ? (
           <div className="w-full flex flex-col gap-1">
+            {firstFailed && <SaveErrorLine className="mb-1.5" message={allErrors[firstFailed]} />}
             {raceSaveButton}
             {raceSaveHint && <p id="race-save-hint" data-testid="race-save-hint" className="sr-only">{raceSaveHint}</p>}
           </div>

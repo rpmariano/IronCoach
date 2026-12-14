@@ -102,7 +102,7 @@ describe('Registar a prova · Design v2 (P1)', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);
     const go = screen.getByTestId('v2-runreg-go');
-    expect(within(go).getByRole('button', { name: /Registar a prova/ })).toBeInTheDocument();
+    expect(within(go).getByRole('button', { name: /Guardar resultado/ })).toBeInTheDocument();
   });
 
   it('depois de gravar, diz o que acontece a seguir', async () => {
@@ -111,7 +111,7 @@ describe('Registar a prova · Design v2 (P1)', () => {
     fireEvent.click(screen.getByTestId('v2-reg-manual')); // P2a: o manual abre por «Preencher à mão»
     fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
     fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registar a prova/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     const confirmacao = await screen.findByTestId('record-confirmation');
     expect(confirmacao).toHaveAttribute('data-tone', 'race');
     expect(confirmacao).toHaveTextContent('Meia de Lisboa concluída · 1:53:42. A seguir analiso a prova e escrevo o balanço.');
