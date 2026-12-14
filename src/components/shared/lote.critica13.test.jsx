@@ -10,6 +10,8 @@ import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import RunRegistration from '../Run/RunRegistration';
+import Calendar from '../Calendar/Calendar';
+import Home from '../Home/Home';
 
 /* O lote da 13.ª crítica: rascunhos, parciais e consistência. */
 const db = vi.hoisted(() => ({ inserts: [], updates: [], invoke: null }));
@@ -137,5 +139,47 @@ describe('as parciais com erro', () => {
     const frase = screen.getByText(/99:99 não é um tempo/);
     expect(tempo.closest('[data-testid="field-row"]')).not.toContainElement(frase);
     expect(tempo.getAttribute('aria-describedby')).toContain(frase.id);
+  });
+});
+
+describe('uma só legenda dos dias', () => {
+  const hoje = todayISO();
+  const depois = addDaysISO(hoje, 1).slice(0, 7) === hoje.slice(0, 7) ? addDaysISO(hoje, 1) : null;
+  const cenario = (dia, extra = {}) => useAppStore.setState({
+    coachPlans: [{ id: 'pl', status: 'aceite', period_start: addDaysISO(hoje, -10), period_end: addDaysISO(hoje, 10) }],
+    coachPlanItems: [{ id: 'i1', plan_id: 'pl', planned_date: dia, kind: 'corrida', training_type: 'rodagem', target_distance_km: 8, status: 'pendente' }],
+    ...extra,
+  });
+  it('a legenda do Início e a do Calendário são a mesma', async () => {
+    cenario(hoje);
+    const a = monta(<Home />);
+    const inicio = (await screen.findByTestId('home-v2-week-legend', {}, { timeout: 15000 })).innerHTML;
+    a.unmount();
+    monta(<Calendar />);
+    expect(screen.getByTestId('calendar-legend').innerHTML).toBe(inicio);
+  });
+  it('no Calendário, o feito leva o visto e o que está no plano é o ponto cheio', () => {
+    cenario(hoje);
+    const a = monta(<Calendar />);
+    const marca = () => screen.getByTestId(`calendar-day-${hoje}`).querySelector('[data-mark="corrida"]');
+    expect(marca()).toHaveAttribute('data-state', 'planeado');
+    expect(marca()).not.toHaveClass('is-hollow');
+    expect(marca().querySelector('svg')).toBeNull();
+    a.unmount();
+    cenario(hoje, { runs: [{ id: 'r1', kind: 'treino', date: hoje, distance_km: 8, duration_seconds: 2800 }] });
+    monta(<Calendar />);
+    expect(marca()).toHaveAttribute('data-state', 'feito');
+    expect(marca().querySelector('svg')).not.toBeNull();
+  });
+  it.runIf(depois)('a prova por correr é um losango oco, e a corrida leva o visto', () => {
+    const prova = { id: 'p1', name: 'Tejo', date: depois, distance_km: 10, race_type: 'estrada', status: 'agendada' };
+    useAppStore.setState({ raceEvents: [prova] });
+    const a = monta(<Calendar />);
+    const marca = (d) => screen.getByTestId(`calendar-day-${d}`).querySelector('[data-mark="prova"]');
+    expect(marca(depois)).toHaveClass('is-hollow');
+    a.unmount();
+    useAppStore.setState({ raceEvents: [{ ...prova, date: hoje, status: 'concluida' }], runs: [{ id: 'r1', kind: 'competicao', race_id: 'p1', date: hoje, distance_km: 10, duration_seconds: 3000 }] });
+    monta(<Calendar />);
+    expect(marca(hoje)).toHaveClass('is-done');
   });
 });

@@ -94,14 +94,15 @@ describe('O plano, a mesma regra das Provas (raceRegisterable)', () => {
 
 describe('Calendário', () => {
   const calendario = () => render(<ToastProvider><Calendar /></ToastProvider>);
-  it('o que aí vem no plano é um ponto oco e ténue, com legenda', () => {
+  it('o que aí vem no plano é um ponto cheio, sem visto nem anel, com legenda', () => {
     useAppStore.setState({
       coachPlans: [{ id: 'pl', status: 'aceite', period_start: '2026-12-07', period_end: '2026-12-13' }],
       coachPlanItems: [{ id: 'i1', plan_id: 'pl', planned_date: '2026-12-11', kind: 'corrida', training_type: 'rodagem', target_distance_km: 8, status: 'pendente' }],
     });
     calendario();
     const marca = screen.getByTestId('calendar-day-2026-12-11').querySelector('[data-state="planeado"]');
-    expect(marca).toHaveClass('is-hollow', 'is-planned');
+    expect(marca).not.toHaveClass('is-hollow');
+    expect(marca).not.toHaveClass('is-done');
     expect(screen.getByTestId('calendar-legend')).toHaveTextContent('no plano');
   });
 

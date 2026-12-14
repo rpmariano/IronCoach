@@ -105,7 +105,7 @@ describe('Início v2 — a faixa da semana', () => {
   it('mudar de semana leva o detalhe ao mesmo dia dela, e «Nutrição de hoje» só aparece com o hoje à vista (12.ª crítica)', async () => {
     await renderHome();
     expect(screen.getByText('Nutrição de hoje')).toBeInTheDocument();
-    expect(screen.getByTestId('home-v2-week-legend')).toHaveTextContent('feitopor registarno plano');
+    expect(screen.getByTestId('home-v2-week-legend')).toHaveTextContent('feitopor registarno planoprova por correr');
     fireEvent.click(dias()[1]); // terça, 8
     fireEvent.click(screen.getByTestId('home-v2-week-prev'));
     expect(dias()[1]).toHaveAttribute('aria-pressed', 'true');
@@ -178,9 +178,8 @@ describe('Início v2 — a faixa da semana', () => {
     fireEvent.click(screen.getByTestId('home-v2-week-next'));
     expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('28 dez a 3 jan');
     expect(dias()[3]).toHaveAccessibleName(/quinta: prova/i);
-    // O ponto da prova é um losango, como no Calendário (6.ª crítica, P2); os outros, pontos.
-    expect(dias()[3].querySelector('.v2-dot')).toHaveClass('is-prova');
-    expect(dias()[3].querySelector('.v2-dot').style.background).toBe('var(--v2-week-race)');
+    // A prova por correr é um losango oco, como no Calendário (13.ª crítica, P2); os outros, pontos.
+    expect(dias()[3].querySelector('.v2-week-hollow')).toHaveAttribute('data-kind', 'prova');
     fireEvent.click(dias()[3]);
     expect(screen.getByTestId('home-v2-day-race')).toHaveTextContent('Dia de prova: São Silvestre');
   });

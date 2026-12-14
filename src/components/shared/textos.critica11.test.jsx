@@ -36,10 +36,10 @@ describe('aspas « » nos exemplos da interface', () => {
 });
 
 describe('a legenda do Calendário e o título do diálogo', () => {
-  it('«no plano» é um traço, «por registar» um anel: a forma distingue-os, e não o brilho', () => {
-    const plano = regra(css('v2-calendar.css'), '.v2-cal-mark.is-hollow.is-planned');
-    expect(plano).toMatch(/height: 2px/);
-    expect(plano).not.toMatch(/opacity/);
+  it('«por registar» é um anel: a forma distingue-o do ponto cheio, e não o brilho', () => {
+    const oco = regra(css('v2-calendar.css'), '.v2-cal-mark.is-hollow');
+    expect(oco).toMatch(/background: transparent/);
+    expect(oco).not.toMatch(/opacity/);
   });
   it('o título do diálogo é maior do que o corpo', () => {
     render(<PremiumModal isOpen onClose={() => {}} title="Tens alterações por guardar" variant="dialog"><p>Corpo</p></PremiumModal>);

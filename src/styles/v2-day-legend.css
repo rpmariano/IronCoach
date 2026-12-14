@@ -1,0 +1,9 @@
+/* A legenda dos estados do dia, a mesma no Início e no Calendário (DayStateLegend). Em tinta neutra:
+   a cor é do tipo de treino. */
+.v2-day-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 6px 4px 0; font: 500 12px/1.5 var(--v2-font); color: var(--v2-ink2); }
+.v2-day-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.v2-day-legend i { box-sizing: border-box; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; color: var(--v2-bg); }
+.v2-day-legend .is-done { background: var(--v2-ink2); }
+.v2-day-legend .is-open { border: 2px solid var(--v2-ink2); }
+.v2-day-legend .is-plan { width: 7px; height: 7px; background: var(--v2-ink2); }
+.v2-day-legend .is-race { width: 8px; height: 8px; margin: 0 2px; border: 1.5px solid var(--v2-ink2); border-radius: 1px; transform: rotate(45deg); }
