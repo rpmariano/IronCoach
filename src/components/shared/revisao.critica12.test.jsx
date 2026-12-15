@@ -398,3 +398,19 @@ describe('a prova do arranque', () => {
 it('parseDurationToSeconds continua a ler os tempos da máscara', () => {
   expect(['4:58', '1:40:00', '100:00'].map(parseDurationToSeconds)).toEqual([298, 6000, 6000]);
 });
+
+/* Revisão do 16.º lote, B3: uma corrida ligada à prova só pela data, aberta pelo hub, liga-se ao guardar.
+   É uma alteração: «Guardar alterações» não pode ficar desativado. */
+describe('ligar uma corrida à prova pelo hub', () => {
+  it('conta como alteração: «Guardar alterações» ativo, e tocar nele grava', async () => {
+    useAppStore.setState({
+      raceEvents: [{ id: 'p1', name: 'Meia', date: DIA, distance_km: 21.1, race_type: 'estrada', status: 'concluida' }],
+      runRacePrefill: { raceId: 'p1' },
+    });
+    abreCorrida(corrida({ official_time_seconds: 6300, race_type: '21k' }, { kind: 'competicao', distance_km: 21.1, duration_seconds: 6302 }));
+    const botao = await screen.findByRole('button', { name: /^Guardar alterações/ });
+    expect(botao).toBeEnabled();
+    guardar();
+    await waitFor(() => expect(gravacoes().length).toBeGreaterThan(0));
+  });
+});

@@ -1122,7 +1122,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           notes: r.notes || null,
           details: r.details,
         }));
-        if (persisted) setIsFormDirty(true);
+        /* Ligada só pela data, aberta pelo hub: guardar liga-a à prova (linkRunToRace). É uma alteração, e
+           «Guardar alterações» não pode ficar desativado (revisão do 16.º lote, B3). */
+        if (persisted || (!r.race_id && editPrefillRaceIdRef.current)) setIsFormDirty(true);
 
         // Load photos (são privadas, precisamos de signed URLs) — nunca
         // vindas do rascunho persistido (ver usePersistedFormDraft abaixo).
