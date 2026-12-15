@@ -22,11 +22,17 @@ describe('ReadPrintsButton — #119', () => {
     expect(onRead).toHaveBeenCalledTimes(1);
   });
 
-  it('a ler: desativado, com a frase de espera', () => {
-    render(<ReadPrintsButton onRead={() => {}} reading />);
+  it('a ler: desativado (aria-disabled, guarda o foco: 17.ª crítica), com a frase de espera, e não lê outra vez', () => {
+    const onRead = vi.fn();
+    render(<ReadPrintsButton onRead={onRead} reading />);
     const b = screen.getByRole('button', { name: 'A ler os prints…' });
-    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute('aria-disabled', 'true');
+    expect(b).not.toBeDisabled();
     expect(b).toHaveAttribute('aria-busy', 'true');
+    b.focus();
+    fireEvent.click(b);
+    expect(onRead).not.toHaveBeenCalled();
+    expect(b).toHaveFocus();
   });
 
   it('na secção das fotos leva a cor do módulo da secção (ginásio por omissão)', () => {

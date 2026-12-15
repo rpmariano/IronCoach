@@ -143,11 +143,11 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
       )}
       {plan && (
         <div className="v2-plan-img">
-          <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-save-image" disabled={busy} onClick={() => guardar()}>
+          <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-save-image" aria-disabled={busy || undefined} onClick={() => { if (!busy) guardar(); }}>
             {busy ? 'A preparar a imagem…' : 'Guardar como imagem'}
           </button>
           {canShareFiles() && (
-            <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-share-image" disabled={busy} onClick={() => guardar({ viaShare: true })}>
+            <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-share-image" aria-disabled={busy || undefined} onClick={() => { if (!busy) guardar({ viaShare: true }); }}>
               Partilhar
             </button>
           )}

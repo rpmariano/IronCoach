@@ -25,8 +25,10 @@ export function ReadPrintsButton({ onRead, reading = false, label = 'Ler os prin
   return (
     <button
       type="button"
-      onClick={onRead}
-      disabled={reading}
+      // aria-disabled e não disabled (17.ª crítica, P2): um botão desativado com o foco nele atirava-o
+      // para o body enquanto a Carol lia.
+      onClick={reading ? undefined : onRead}
+      aria-disabled={reading || undefined}
       aria-busy={reading || undefined}
       data-testid="read-prints-button"
       className={`v2-btn ${race ? 'is-race' : 'is-quiet'} v2-sh-read`}
