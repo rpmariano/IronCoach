@@ -43,7 +43,8 @@ export function reactToGoal(draft) {
   // Na reentrada pelo Perfil a data já vem semeada (seedDraftFrom): prometer
   // perguntá-la seria mostrar que não leu o que já sabe.
   if (draft?.goal === 'prova' && draft?.race_date) {
-    return { mood: 'happy', text: 'Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.' };
+    // «Antes de acabarmos», e não «daqui a três passos»: a prova é o passo 7 (frase aprovada pelo Rui).
+    return { mood: 'happy', text: 'Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.' };
   }
   return SOBRE_OBJETIVO[draft?.goal] || null;
 }

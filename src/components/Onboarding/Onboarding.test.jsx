@@ -892,7 +892,7 @@ describe('Onboarding — a Carol responde', () => {
     clicar('Vamos a isso');
     clicar('Continuar');
     const nota = screen.getByTestId('carol-note');
-    expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.');
+    expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.');
     expect(nota).not.toHaveTextContent(/pergunto-te/);
   });
 });
