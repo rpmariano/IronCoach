@@ -72,3 +72,21 @@ describe('DurationInput', () => {
     expect(input.value).toBe('1:53:42');
   });
 });
+
+/* 16.ª crítica, P1: «1h05» escrito tecla a tecla era 1:05 (um minuto); agora fica, e ao sair é 1:05:00. */
+describe('DurationInput com letras', () => {
+  it('«1h05» tecla a tecla, e ao sair o mesmo tempo em h:mm:ss', async () => {
+    const { render: r, fireEvent: fe } = await import('@testing-library/react');
+    const DI = (await import('./DurationInput')).default;
+    function Campo() {
+      const [v, setV] = React.useState('');
+      return <DI aria-label="tempo" value={v} onChange={setV} />;
+    }
+    const { getByLabelText } = r(<Campo />);
+    const el = getByLabelText('tempo');
+    for (const k of ['1', 'h', '0', '5']) fe.change(el, { target: { value: el.value + k } });
+    expect(el.value).toBe('1h05');
+    fe.blur(el);
+    expect(el.value).toBe('1:05:00');
+  });
+});

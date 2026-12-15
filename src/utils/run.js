@@ -2,6 +2,7 @@ import { formatPaceMinKm as sharedFormatPaceMinKm } from '@formulas/paceFormat.t
 import { isDesignV2 } from './designV2';
 import { categorizeDistance, categorizeElevationRatio } from '@formulas/vocabulary.ts';
 import { pickRaceRun } from '@formulas/raceRun.ts';
+import { parseDurationInput } from './gymSets';
 // Conversões de tempo e ritmo da Corrida, e os tipos de prova.
 //
 // Vive aqui (e não dentro de um componente) porque o registo de corrida e a
@@ -134,22 +135,11 @@ export function raceDistanceLabel(km) {
 
 // Move-se de RunRegistration.jsx sem alteração de comportamento: além do
 // tempo-alvo da prova, é isto que interpreta a duração das corridas.
+/* Um só leitor de durações para a corrida, a prova, o arranque e o ginásio (16.ª crítica, P1): o de
+   gymSets, que lê «1h05», «1h30», «45 min», «45:30» e «1:05:10» por inteiro. O de antes lia «1h05» como
+   1 minuto (parseFloat) e «5:99» como 6:39. */
 export function parseDurationToSeconds(durStr) {
-  if (!durStr) return null;
-  const str = durStr.toString().trim().toLowerCase();
-  let parts;
-  if (str.endsWith('m')) {
-    const mins = parseFloat(str.replace('m', ''));
-    if (!isNaN(mins)) return Math.round(mins * 60);
-  }
-  if (str.includes(':')) {
-    parts = str.split(':').map(Number);
-    if (parts.length === 2) return parts[0] * 60 + parts[1]; // mm:ss
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]; // hh:mm:ss
-  }
-  const val = parseFloat(str);
-  if (!isNaN(val)) return Math.round(val * 60); // assume minutos se for só um número
-  return null;
+  return parseDurationInput(durStr);
 }
 
 /** Os segundos em h:mm:ss. Arredonda: a leitura dos prints pode trazer décimos, e «4:58.3» não é um tempo

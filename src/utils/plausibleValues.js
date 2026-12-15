@@ -129,6 +129,11 @@ export function profileValueProblems({ height_cm: height, weight_kg: weight, bir
     if (v === null || v < min || v > max) out[key] = outside(raw, [min, max], unit) || `Escreve um valor entre ${fmt(min)} e ${fmt(max)} ${unit}.`;
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
+  // A altura em metros («1,78»): diz-se o que se queria (16.ª crítica, P1).
+  const m = readNumber(height);
+  if (out.height_cm && m !== null && m >= HEIGHT_LIMITS[0] / 100 && m <= HEIGHT_LIMITS[1] / 100) {
+    out.height_cm = `${fmt(m)} cm está fora do possível. Querias dizer ${Math.round(m * 100)} cm?`;
+  }
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
   const badBirth = birthDateProblem(birth, { saved: saved?.birth_date });
   if (badBirth) out.birth_date = badBirth;

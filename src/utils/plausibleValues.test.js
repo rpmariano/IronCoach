@@ -171,3 +171,12 @@ describe('as metas do Perfil (15.ª crítica, P3)', () => {
     expect(goalValueProblem('goal_muscle_mass_kg', gravado, gravado)).toBeNull();
   });
 });
+
+/* 16.ª crítica, P1: uma só regra para números e tempos. */
+describe('a altura em metros', () => {
+  it('«1,78» sugere 178 cm', async () => {
+    const { profileValueProblems } = await import('./plausibleValues');
+    expect(profileValueProblems({ height_cm: '1.78' }).height_cm).toBe('1,78 cm está fora do possível. Querias dizer 178 cm?');
+    expect(profileValueProblems({ height_cm: '17' }).height_cm).toBe('17 cm está fora do possível. Escreve um valor entre 90 e 250 cm.');
+  });
+});

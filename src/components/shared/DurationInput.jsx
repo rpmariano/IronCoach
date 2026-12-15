@@ -1,5 +1,6 @@
 import React from 'react';
 import { FieldInput } from './registration/Field';
+import { parseDurationInput, formatDurationInput } from '../../utils/gymSets';
 
 /* Campo de tempo h:mm:ss com máscara (pedido 2026-09-13): no telemóvel o
    teclado numérico não tem ":" — o atleta só conseguia escrever "51,28" ou
@@ -27,18 +28,34 @@ export function formatDurationDigits(raw) {
   return `${Number(minutes)}:${seconds}`;
 }
 
-export default function DurationInput({ value, onChange, className = '', ...rest }) {
-  const handleChange = (e) => {
-    const next = formatDurationDigits(e.target.value);
-    onChange(next);
+/* Com letras («1h05», «1h30», «45 min»), o tempo fica como se escreveu (16.ª crítica, P1): a máscara
+   lia «1h05» pelos dígitos, 1:05, um minuto e cinco segundos. O que a máscara já tinha posto antes da
+   letra («0:01» do «1») volta a ser o número escrito. Ao sair do campo, o que se lê passa a h:mm:ss,
+   o mesmo tempo; o que não se lê fica, e o campo diz o erro. */
+const hasLetters = (s) => /[a-z]/i.test(String(s ?? ''));
+export function durationText(raw) {
+  const s = String(raw ?? '');
+  if (!hasLetters(s)) return formatDurationDigits(s);
+  return s.replace(/^\s*[\d:]+/, (lead) => lead.replace(/\D/g, '').replace(/^0+(?=\d)/, ''));
+}
+
+export default function DurationInput({ value, onChange, onBlur, className = '', ...rest }) {
+  const handleChange = (e) => onChange(durationText(e.target.value));
+  const handleBlur = (e) => {
+    if (hasLetters(value)) {
+      const secs = parseDurationInput(value);
+      if (secs) onChange(formatDurationInput(secs));
+    }
+    onBlur?.(e);
   };
   return (
     <FieldInput
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      value={formatDurationDigits(value)}
+      value={hasLetters(value) ? String(value) : formatDurationDigits(value)}
       onChange={handleChange}
+      onBlur={handleBlur}
       className={className}
       {...rest}
     />

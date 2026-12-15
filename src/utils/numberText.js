@@ -8,6 +8,11 @@ export function joinThousands(text) {
   return /^[1-9]\d{0,2}(?:[.\s]\d{3})+$/.test(t) ? t.replace(/[.\s]/g, '') : t;
 }
 
+/* A unidade escrita a seguir ao número sai: a do próprio campo, que já a diz ao lado. Só a do fim, e só
+   depois de um algarismo, para «km» sozinho continuar a não ser um número. */
+const UNIT_RE = /(\d)\s*(?:km|kg|g|m|cm|mm|min|mins|minutos|s|seg|segs|segundos|bpm|spm|ppm|kcal|cal|ml|l|%|w|watts|passos(?:\s*\/\s*min)?|reps?)\.?\s*$/i;
+export const stripUnit = (raw) => String(raw ?? '').replace(UNIT_RE, '$1');
+
 // «1,200» num campo de inteiros tanto pode ser 1200 (à inglesa) como 1,2: pergunta-se, não se adivinha.
 const AMBIGUOUS_RE = /^[1-9]\d{0,2},\d{3}$/;
 const isAmbiguous = (kind, text) => kind !== 'decimal' && AMBIGUOUS_RE.test(String(text ?? '').trim());
@@ -16,8 +21,8 @@ const isAmbiguous = (kind, text) => kind !== 'decimal' && AMBIGUOUS_RE.test(Stri
  *  `kind`: 'decimal'; 'metros' (inteiros com milhares: metros, calorias, passos, mililitros); ou 'carga'
  *  (decimais que chegam aos milhares: quilos na barra, gramas, km por semana). */
 export function numberFromText(kind, raw) {
-  // Colado com a unidade («12,5 g»): conta o número.
-  const text = kind === 'carga' ? String(raw ?? '').replace(/\s*(?:g|kg|km)\s*$/i, '') : raw;
+  // Colado com a unidade («12km», «72,5 kg», «45 min»): conta o número, em todos os campos (16.ª crítica, P1).
+  const text = stripUnit(raw);
   if (isAmbiguous(kind, text)) return null;
   const t = (kind !== 'decimal' ? joinThousands(text) : String(text ?? '').trim()).replace(',', '.');
   if (!t) return '';
