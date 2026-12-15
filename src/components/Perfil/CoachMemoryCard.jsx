@@ -84,10 +84,12 @@ export default function CoachMemoryCard() {
   const [editText, setEditText] = useState('');
   const [busy, setBusy] = useState(false);
   const [showCategoryHelp, setShowCategoryHelp] = useState(false);
+  // As notas tiradas que ainda se podem anular: saem da lista já, e só se apagam quando o aviso acaba.
+  const [hidden, setHidden] = useState(() => new Set());
 
   useEffect(() => { reloadCoachNotes(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const notes = coachNotes || [];
+  const notes = (coachNotes || []).filter((n) => !hidden.has(n.id));
 
   const resetAdd = () => { setAdding(false); setDraftNote(''); setDraftCat('preferencia_alimentar'); };
 
@@ -121,12 +123,29 @@ export default function CoachMemoryCard() {
     if (setActiveTab('coach') === false) setCoachIntent(null);
   };
 
-  const handleDelete = async (id) => {
-    if (busy) return;
-    setBusy(true);
-    const ok = await deleteCoachNote(id);
-    setBusy(false);
-    showToast(ok ? 'Nota removida' : 'Não foi possível remover', ok ? 'success' : 'error');
+  /* «Remover nota» com «Anular» (17.ª crítica, P1): era um DELETE ao primeiro toque, sem volta, e o foco
+     caía no body. A nota sai já da lista; o foco vai à seguinte (ou à anterior, ou a «Acrescentar»). */
+  const setHiddenId = (id, on) => setHidden((prev) => { const s = new Set(prev); if (on) s.add(id); else s.delete(id); return s; });
+  const focusNote = (id) => setTimeout(() => {
+    const el = (id && document.querySelector(`[data-note-id="${id}"] button`)) || document.querySelector('[data-testid="cm-add"]');
+    el?.focus();
+  }, 60);
+  const handleDelete = (id) => {
+    const i = notes.findIndex((n) => n.id === id);
+    const next = notes[i + 1] || notes[i - 1] || null;
+    setHiddenId(id, true);
+    let undone = false;
+    showToast('Nota removida.', {
+      type: 'success',
+      action: { label: 'Anular', onClick: () => { undone = true; setHiddenId(id, false); showToast('Anulado.'); focusNote(id); } },
+      onExpire: async () => {
+        if (undone) return;
+        const ok = await deleteCoachNote(id);
+        setHiddenId(id, false);
+        if (!ok) showToast('Não consegui remover a nota. Voltou para a lista.', { type: 'error' });
+      },
+    });
+    focusNote(next?.id || null);
   };
 
   return (
@@ -181,6 +200,7 @@ export default function CoachMemoryCard() {
           return (
           <div
             key={n.id}
+            data-note-id={n.id}
             className={v2 ? `v2-perfil-item${byCoach ? ' is-carol' : ''}` : 'rounded-xl border bg-[var(--surface-glass)] p-3'}
             style={v2 ? undefined : {
               // Um filete na cor do coach chega para separar as duas autorias
@@ -340,6 +360,7 @@ export default function CoachMemoryCard() {
         <button
           type="button"
           onClick={() => setAdding(true)}
+          data-testid="cm-add"
           disabled={notes.length >= 40}
           className="v2-btn is-quiet is-ic"
         >

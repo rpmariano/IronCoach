@@ -14,6 +14,7 @@ import RunRegistration from '../Run/RunRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
+import CoachMemoryCard from '../Perfil/CoachMemoryCard';
 
 /* 17.ª crítica (primeira com cobertura total): os P1 e os temas transversais.
    formulários, e uma só forma de dizer que a gravação falhou. */
@@ -77,5 +78,36 @@ describe('P1 · refeição: o kg não passa a gramas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar refeição' }));
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(screen.getAllByText(/1,5 kg são 1500 g/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
+  const NOTAS = [
+    { id: 'n1', category: 'limitacao_fisica', note: 'Joelho sensível', source: 'atleta' },
+    { id: 'n2', category: 'disponibilidade', note: 'Não treino às segundas', source: 'atleta' },
+  ];
+  it('a nota sai já, o foco vai à seguinte, e só se apaga quando o aviso acaba', async () => {
+    vi.useFakeTimers();
+    const apagar = vi.fn(async () => true);
+    useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
+    monta(<CoachMemoryCard />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[0]);
+    expect(screen.queryByText('Joelho sensível')).toBeNull();
+    expect(apagar).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(document.activeElement.closest('[data-note-id]')).toHaveAttribute('data-note-id', 'n2');
+    await act(async () => { vi.advanceTimersByTime(12000); });
+    expect(apagar).toHaveBeenCalledWith('n1');
+  });
+  it('«Anular» repõe a nota sem a apagar', () => {
+    vi.useFakeTimers();
+    const apagar = vi.fn(async () => true);
+    useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
+    monta(<CoachMemoryCard />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(screen.getByText('Não treino às segundas')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(12000); });
+    expect(apagar).not.toHaveBeenCalled();
   });
 });
