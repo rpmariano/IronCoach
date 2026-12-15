@@ -191,6 +191,16 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 
+  /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
+  it('o aviso de saída com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '599' } }); // 5:99
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByTestId('unsaved-missing')).toHaveTextContent(/^Por corrigir: /);
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+  });
+
   it('o aviso de saída com tudo o que é preciso: «Gravar e sair» como antes', async () => {
     aMao();
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });

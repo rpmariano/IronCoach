@@ -650,6 +650,33 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     }
   });
 
+  /* 16.ª crítica, P2: o rascunho guardava só o número lido; «7a» (ou «72,5kg») voltava vazio. */
+  it('o rascunho guarda o texto escrito, e volta com ele', () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<BodyRegistration onClose={onClose} />);
+      abrirFormulario();
+      fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '7a' } });
+      vi.advanceTimersByTime(700);
+      unmount();
+      render(<BodyRegistration onClose={onClose} />);
+      expect(screen.getByLabelText('Peso (kg)')).toHaveValue('7a');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /* 16.ª crítica, P2: só com os valores por omissão (abrir à mão, escrever e apagar), não há alterações. */
+  it('escrever e apagar não deixa a avaliação «com alterações»: o ✕ fecha sem perguntar', () => {
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78' } });
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('button', { name: 'Sair sem guardar' })).toBeNull();
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('gravar com sucesso limpa o rascunho — a próxima avaliação nova não vem com valores antigos', async () => {
     // Simula um rascunho já persistido de uma sessão anterior (poupa esperar
     // pelo debounce real de formDraftPersistence.js).

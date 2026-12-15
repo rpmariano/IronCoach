@@ -1200,6 +1200,16 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
+  it('"Voltar" com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', () => {
+    render(<ToastProvider><RunAgenda onClose={vi.fn()} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(screen.getByTestId('unsaved-missing')).toHaveTextContent('Por corrigir: distância.');
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+  });
+
   it('os detalhes da prova ficam num cartão, com "Guardar prova" na barra', () => {
     renderAgenda();
     abrirDetalhes();

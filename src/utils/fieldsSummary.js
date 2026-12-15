@@ -6,10 +6,11 @@ export function joinNames(names) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] || '';
 }
 
-export function fieldsSummary(items) {
-  if (!items || items.length < 2) return null;
+export function fieldsSummary(items, { evenOne = false } = {}) {
+  if (!items || items.length < (evenOne ? 1 : 2)) return null;
   const list = joinNames(items.map((i) => i.name));
-  return items.every((i) => i.missing) ? `Faltam ${list}.` : `Por corrigir: ${list}.`;
+  if (items.every((i) => i.missing)) return items.length === 1 ? `Falta ${list}.` : `Faltam ${list}.`;
+  return `Por corrigir: ${list}.`;
 }
 
 /** O nome de um campo a meio de uma frase, a partir da etiqueta: «FC média (bpm)» → «FC média», «Duração» → «duração». */

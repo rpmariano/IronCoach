@@ -1232,6 +1232,7 @@ function RunAgenda({ onClose, onRestart = null }) {
     if (pending?.target) useAppStore.getState().setActiveTab(pending.target);
   };
 
+  const leaveErrors = Object.keys(FIELD_IDS).filter((k) => allErrors[k]);
   const leaveModal = (
     <UnsavedChangesModal
       isOpen={!!leavePrompt}
@@ -1241,6 +1242,9 @@ function RunAgenda({ onClose, onRestart = null }) {
       onCancel={() => setLeavePrompt(null)}
       title="Tens alterações por guardar"
       message="Se saíres agora, as alterações que fizeste nesta prova não ficam guardadas."
+      /* Com um campo por corrigir, gravar não ia dar: sem «Guardar e sair», diz-se o que falta (16.ª
+         crítica, P2, como nos registos). */
+      missing={fieldsSummary(leaveErrors.map((k) => ({ name: FIELD_NAMES[k], missing: isMissing(draft, k) })), { evenOne: true })}
     />
   );
 

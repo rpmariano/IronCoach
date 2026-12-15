@@ -109,7 +109,8 @@ export function badFieldIn(root) {
   // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
   const nome = labelOf(el);
   const generica = /^(Escreve|Esta data|Escolhe|Indica|-?\d)/.test(text);
-  return { el, count: all.length, summary: fieldsSummary(all.map((i) => ({ name: labelInSentence(labelOf(i)) || 'um campo' }))), field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
+  const items = all.map((i) => ({ name: labelInSentence(labelOf(i)) || 'um campo' }));
+  return { el, count: all.length, summary: fieldsSummary(items), leaveSummary: fieldsSummary(items, { evenOne: true }), field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
 }
 
 /** Leva o scroll e o foco ao campo em falta, como o failValidation da corrida. */
@@ -164,8 +165,10 @@ export function useBadFieldGuard() {
 
 /** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
-export function useNumberText(number, value, onChange) {
-  const [text, setText] = useState(() => textFromNumber(value, number));
+export function useNumberText(number, value, onChange, initialText = null) {
+  // `initialText`: o texto escrito, vindo de um rascunho (16.ª crítica, P2): «7a» ou «72,5kg» não é um número
+  // e voltava vazio.
+  const [text, setText] = useState(() => (initialText != null && initialText !== '' && numberFromText(number, initialText) === null ? initialText : textFromNumber(value, number)));
   const mine = number ? numberFromText(number, text) : '';
   const outer = value === null || value === undefined ? '' : String(value);
   const same = !number || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
@@ -179,18 +182,18 @@ export function useNumberText(number, value, onChange) {
     value: same ? text : textFromNumber(value, number),
     onChange: (e) => {
       setText(e.target.value);
-      const target = { id: e.target.id, value: numberFromText(number, e.target.value) ?? '' };
+      const target = { id: e.target.id, value: numberFromText(number, e.target.value) ?? '', text: e.target.value };
       onChange?.({ target, currentTarget: target });
     },
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, ...rest }, ref) {
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, initialText = null, ...rest }, ref) {
   /* Um inteiro (type="number") é texto como os outros (13.ª crítica, P2): o campo do browser recusava «1 200». */
   const { min: _min, max: _max, step: _step, type, ...others } = rest;
   const number = kind || (type === 'number' ? 'metros' : undefined);
   const props = number ? others : rest;
-  const numberProps = useNumberText(number, props.value, props.onChange);
+  const numberProps = useNumberText(number, props.value, props.onChange, initialText);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);

@@ -220,7 +220,21 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // «Preencher à mão» abre o formulário inteiro sem passar pelos prints (como no Ginásio, #120).
   const [manualOpen, setManualOpen] = useState(false);
 
-  const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  /* O texto de cada medida como se escreveu (16.ª crítica, P2): o rascunho guardava só o número lido, e
+     «7a» voltava vazio. Ao repor, os campos montam outra vez com ele (restoreSeq). */
+  const [metricTexts, setMetricTexts] = useState({});
+  const [restoreSeq, setRestoreSeq] = useState(0);
+  /* Sem alterações a sério, não há «com alterações»: abrir uma avaliação nova e mexer na data ou na hora
+     de volta ao que eram, ou escrever e apagar, não pede para guardar (16.ª crítica, P2). */
+  const initialRef = useRef(null);
+  if (initialRef.current === null) initialRef.current = { date, assessmentTime };
+  const changedForReal = isEditing || !!resumed || photos.length > 0
+    || Object.values(metricTexts).some((t) => String(t ?? '').trim() !== '')
+    || Object.values(metrics || {}).some((v) => !isBlank(v))
+    || notes.trim() !== ''
+    || date !== initialRef.current.date || assessmentTime !== initialRef.current.assessmentTime;
+  const dirtyForReal = isFormDirty && changedForReal;
+  const exit = useRegistrationExit({ isDirty: dirtyForReal, onClose, draftKey: draftStorageKey });
 
   /* Ao gravar, o check do "Registo confirmado" corre PRIMEIRO e só depois o
      ecrã fecha e leva ao Calendário no dia da avaliação. Se isto veio de
@@ -303,6 +317,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     else if (persisted.date && persisted.date !== todayISO()) setAssessmentTime('');
     if (persisted.notes !== undefined) setNotes(persisted.notes);
     if (persisted.metrics) setMetrics(persisted.metrics);
+    if (persisted.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     if (persisted.readState) setReadState(persisted.readState);
     setIsFormDirty(true);
   }, [assessmentIdToEdit, draftStorageKey]);
@@ -310,7 +325,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // O rascunho (com debounce) enquanto houver alterações por gravar; as fotos
   // à parte, em IndexedDB (draftMediaPersistence.js). Com a confirmação à
   // vista o registo está gravado: não volta a guardar-se.
-  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, readState }, { isDirty: isFormDirty && !confirmation });
+  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState }, { isDirty: dirtyForReal && !confirmation });
   usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => { setPhotos(v); setIsFormDirty(true); });
 
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
@@ -371,9 +386,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const savingWithCarol = isSaving && (!isEditing || needsReanalysis);
   const showAnalysis = isAnalyzing || savingWithCarol;
 
-  const handleMetricChange = (key, value) => {
+  const handleMetricChange = (key, value, text = value) => {
     setIsFormDirty(true);
     setMetrics(prev => ({ ...prev, [key]: value }));
+    setMetricTexts(prev => ({ ...prev, [key]: text }));
   };
 
   // ── Guardar alterações (edição) ─────────────────────────────────────
@@ -625,7 +641,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const dateProblem = recordDateProblem(date, { saved: savedAssessment?.date });
   const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
-    <div key={m.key} className="min-w-0">
+    <div key={`${m.key}-${restoreSeq}`} className="min-w-0">
       <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
         number="decimal"
@@ -634,8 +650,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
         showProblem={metricsTried}
         className="v2-bodyreg-field v2-num"
         value={metrics[m.key] ?? ''}
+        initialText={metricTexts[m.key]}
         onChange={e => {
-          handleMetricChange(m.key, e.target.value);
+          handleMetricChange(m.key, e.target.value, e.target.text);
           if (badMetric && errorMsg === badMetric.message) { setBadMetric(null); setErrorMsg(''); }
         }}
       />

@@ -8,7 +8,7 @@ import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
 import { v2Accent } from './v2Accent';
-import { FieldErrorContext, RevealContext, UnreadableContext, focusMissingField, useBadFieldGuard } from './Field';
+import { FieldErrorContext, RevealContext, UnreadableContext, badFieldIn, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
 
 /* A moldura comum dos registos (registo unificado, specs/plano-registo-plano-coach.md
@@ -141,7 +141,9 @@ export default function RegistrationShell({
         onSaveAndLeave={onSaveAndLeave ? () => { if (blockBadField()) { exit.cancelLeave(); return; } setLeaveTry(true); onSaveAndLeave(); } : undefined}
         onDiscardAndLeave={exit.close}
         onCancel={exit.cancelLeave}
-        missing={leaveMissing}
+        /* Um campo por corrigir: gravar não ia dar, por isso nem «Guardar e sair» (16.ª crítica, P2); diz-se
+           o que há para corrigir, com a frase da barra. */
+        missing={(exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
       />
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}
