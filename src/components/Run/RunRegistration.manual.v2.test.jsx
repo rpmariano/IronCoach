@@ -654,3 +654,29 @@ describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });
+
+describe('18.ª crítica (P2): as parciais verificam-se', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('2×6 km numa corrida de 10 km, uma em 0:10: o campo diz e não grava', async () => {
+    const { splitPaceProblem, splitsSumProblem } = await import('../../utils/plausibleValues');
+    expect(splitsSumProblem({ splits: [{ distance_km: '6' }, { distance_km: '6' }], runKm: '10' })).toBe('As parciais somam 12 km, mais do que a corrida (10 km). Confirma as distâncias.');
+    expect(splitsSumProblem({ splits: [{ distance_km: '5' }, { distance_km: '5' }], runKm: '10' })).toBeNull();
+    expect(splitPaceProblem({ splitText: '0:10', splitKm: '6' })).toMatch(/^Esta parcial: /);
+    expect(splitPaceProblem({ splitText: '30:00', splitKm: '6' })).toBeNull();
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    const juntar = screen.getByRole('button', { name: /Adicionar parcial/ });
+    fireEvent.click(juntar);
+    await waitFor(() => expect(document.getElementById('rr-parcial-km-0')).toHaveFocus());
+    fireEvent.click(juntar);
+    for (const [i, km, t] of [[0, '6', '0:10'], [1, '6', '30:00']]) {
+      fireEvent.change(document.getElementById(`rr-parcial-km-${i}`), { target: { value: km } });
+      fireEvent.change(document.getElementById(`rr-parcial-tempo-${i}`), { target: { value: t } });
+    }
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    await waitFor(() => expect(document.getElementById('rr-parcial-km-1')).toHaveAccessibleDescription(/As parciais somam 12 km/));
+    expect(document.getElementById('rr-parcial-tempo-0')).toHaveAccessibleDescription(/Esta parcial:/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});

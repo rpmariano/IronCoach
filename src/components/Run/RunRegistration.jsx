@@ -38,7 +38,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -4387,13 +4387,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     : savedForm?.splits?.find((g) => Number(g.distance_km) === Number(s.distance_km) && g.minutes === s.minutes)) || null;
   const kmIgual = (s) => !!parcialGravada(s) && Number(parcialGravada(s).distance_km) === Number(s.distance_km);
   const tempoIgual = (s) => !!parcialGravada(s) && parcialGravada(s).minutes === s.minutes;
+  // A soma das parciais diz-se na última com distância (18.ª crítica, P2); as gravadas iguais não travam.
+  const ultimaParcialComKm = splits.every(kmIgual) ? -1 : splits.reduce((u, s, i) => (String(s.distance_km ?? '').trim() ? i : u), -1);
   function renderSplits(boxed) {
     return (
           <div role="group" aria-labelledby="rr-parciais-titulo" className={boxed ? 'bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-white mb-4' : undefined}>
             <div className="flex items-center justify-between mb-2">
               <p id="rr-parciais-titulo" className="text-[12px] font-bold text-[var(--text-3)]">Parciais (voltas)</p>
               <AddButton
-                onClick={() => { setSplits([...splits, { distance_km: '', minutes: '' }]); setIsFormDirty(true); }}
+                onClick={() => {
+                  const i = splits.length;
+                  setSplits([...splits, { distance_km: '', minutes: '' }]);
+                  setIsFormDirty(true);
+                  // O foco vai à parcial nova, e não fica no botão (18.ª crítica).
+                  setTimeout(() => document.getElementById(`rr-parcial-km-${i}`)?.focus(), 0);
+                }}
                 variant="run"
                 type="button"
                 // Design v2: em texto normal, não em maiúsculas.
@@ -4407,8 +4415,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             ) : splits.map((s, i) => (
               <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
-                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
-                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
+                <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }) || (i === ultimaParcialComKm ? splitsSumProblem({ splits, runKm: runDistance }) : null))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>

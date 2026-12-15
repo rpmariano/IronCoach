@@ -457,6 +457,24 @@ export function splitOverTimeProblem({ splitText, runSeconds }) {
   return overRun(s, runSeconds, SPLIT_SLACK_S) ? `Esta parcial demora mais do que a corrida (${formatDuration(runSeconds)}). Confirma os dois tempos.` : null;
 }
 
+/* 18.ª crítica, P2: 2×6 km numa corrida de 10 km, um em 0:10, gravavam-se. Cada parcial passa pela regra
+   dos tempos (o ritmo possível), e as distâncias somadas não passam a da corrida. */
+/** O ritmo impossível de uma parcial, ou null. Sem sugestão: aqui não há «Usar». */
+export function splitPaceProblem({ splitText, splitKm }) {
+  const km = readNumber(splitKm);
+  const secs = splitSeconds(splitText);
+  if (!(km > 0) || !secs) return null;
+  const res = runTimeProblem({ text: formatDuration(secs), distanceKm: km });
+  return res ? `Esta parcial: ${res.message.replace(/ Querias dizer [^?]*\?$/, ' Confirma a distância e o tempo.')}` : null;
+}
+/** As parciais somadas a passar a corrida, ou null. */
+export function splitsSumProblem({ splits = [], runKm }) {
+  const r = readNumber(runKm);
+  const soma = splits.reduce((t, s) => t + (readNumber(s?.distance_km) > 0 ? readNumber(s.distance_km) : 0), 0);
+  if (!overRun(soma, r, SPLIT_SLACK_KM)) return null;
+  return `As parciais somam ${fmt(Math.round(soma * 1000) / 1000)} km, mais do que a corrida (${fmt(r)} km). Confirma as distâncias.`;
+}
+
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */
 export function heartRateOrderProblem(avg, max) {
   const a = readNumber(avg);
