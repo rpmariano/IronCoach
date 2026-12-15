@@ -199,7 +199,7 @@ describe('CreatedRecordModal', () => {
         expect(found).toBeTruthy();
         return found;
       });
-      expect(within(dialog).getByText(/avaliação corporal/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/A avaliação sai do histórico/i)).toBeInTheDocument();
 
       fireEvent.click(within(dialog).getByRole('button', { name: /Cancelar/i }));
 
