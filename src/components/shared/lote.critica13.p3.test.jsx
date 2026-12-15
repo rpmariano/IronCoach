@@ -111,6 +111,23 @@ describe('as metas que não batem', () => {
   });
 });
 
+/* 14.ª crítica, P3: «Nível por confirmar» (o título coral do aviso) a 4,45:1 no painel do Cinza. */
+describe('contraste do aviso no Cinza', () => {
+  const css = readFileSync('src/styles/v2.css', 'utf8');
+  const i = css.indexOf('html.design-v2[data-ui-theme="cinza"] {');
+  const cinza = css.slice(i, css.indexOf('\n}', i));
+  const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const lum = (c) => { const [r, g, b] = c.map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  it.each(['--v2-bg', '--v2-panel'])('o coral sobre a lavagem dele passa 4,5:1 (%s)', (base) => {
+    const cor = rgb(cinza.match(/--warn: (#[0-9a-f]{6})/)[1]);
+    const p = Number(cinza.match(/--tint-warn-bg: color-mix\(in srgb, var\(--warn\) (\d+)%/)[1]) / 100;
+    const fundo = rgb(cinza.match(new RegExp(`${base}: (#[0-9a-f]{6})`))[1]);
+    const lavado = cor.map((x, k) => x * p + fundo[k] * (1 - p));
+    const [a, b] = [lum(cor), lum(lavado)].sort((x, y) => y - x);
+    expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('contraste no Claro', () => {
   const css = readFileSync('src/styles/v2.css', 'utf8');
   const i = css.indexOf('html.design-v2[data-ui-theme="claro"] {');
