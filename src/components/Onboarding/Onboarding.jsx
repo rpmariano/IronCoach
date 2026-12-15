@@ -336,7 +336,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       });
     }
     if (temProva) {
-      linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${parseNum(draft.race_distance_km)} km` });
+      linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${String(parseNum(draft.race_distance_km)).replace('.', ',')} km` });
     }
     // Escolheu «Preparar uma prova» e avançou sem ela: diz-se aqui (11.ª crítica).
     if (!temProva && draft.goal === 'prova') {

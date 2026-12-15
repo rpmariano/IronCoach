@@ -270,6 +270,10 @@ describe('«Marcar prova» com a estrutura dos outros registos', () => {
     expect(marcadas()).toEqual(['Meia maratona']);
     escreve('ra-distancia', '7,4');
     expect(marcadas()).toEqual(['Outra']);
+    // Com vírgula, como se escreve (17.ª crítica, P2: era «21.0975»).
+    fireEvent.click(grupo.getByRole('button', { name: 'Meia maratona' }));
+    expect(campo('ra-distancia')).toHaveValue('21,0975');
+    expect(marcadas()).toEqual(['Meia maratona']);
     fireEvent.click(grupo.getByRole('button', { name: '5 km' }));
     fireEvent.click(grupo.getByRole('button', { name: 'Outra' }));
     expect(campo('ra-distancia')).toHaveValue('');

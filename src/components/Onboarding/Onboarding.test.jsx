@@ -356,6 +356,8 @@ describe('Onboarding — o que fica gravado', () => {
       meia('1h45');
       clicar('Continuar');
       expect(passo()).toBe('fecho');
+      // A distância com vírgula (17.ª crítica, P2: «21.1 km»).
+      expect(screen.getByText('A tua prova').closest('li')).toHaveTextContent('Meia de Lisboa · 21,1 km');
       clicar('Ver o Início primeiro');
       await waitFor(() => expect(raceInserts).toHaveLength(1));
       expect(raceInserts[0]).toMatchObject({ target_time: '1:45:00', target_time_seconds: 6300 });
