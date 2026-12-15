@@ -166,6 +166,15 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     expect(screen.getByTestId('calendar-plan-item')).toHaveTextContent('No plano, por fazer');
     expect(screen.queryByRole('button', { name: /^Registar/ })).toBeNull();
     expect(screen.queryByTestId('calendar-v2-empty')).toBeNull();
+    expect(screen.queryByTestId('calendar-plan-on-race-day')).toBeNull();
+  });
+
+  // 18.ª crítica, P2: a rodagem do plano no dia da prova não se assinalava.
+  it('um treino do plano no dia de uma prova da agenda diz que é no dia da prova', () => {
+    useAppStore.setState({ raceEvents: [{ id: 'rx', name: 'Meia', date: '2026-12-11', distance_km: 21.1, status: 'agendada', race_type: 'estrada' }] });
+    renderCalendario();
+    fireEvent.click(screen.getByTestId('calendar-day-2026-12-11'));
+    expect(screen.getByTestId('calendar-plan-on-race-day')).toHaveTextContent('No dia da prova: o plano ainda o tem.');
   });
 
   it('um feito e outro por registar: a marca dos dois, e o que falta com «Registar»', () => {
