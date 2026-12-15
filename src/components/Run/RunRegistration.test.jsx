@@ -2086,7 +2086,7 @@ describe('RunRegistration — modo prova', () => {
     const cartao = await screen.findByTestId('record-confirmation-achievement');
     expect(cartao).toHaveTextContent('Nova conquista');
     expect(cartao).toHaveTextContent('Prova concluída');
-    expect(cartao).toHaveTextContent('1.ª prova');
+    expect(cartao).toHaveTextContent('A tua 1.ª prova');
   });
 
   it('se o upload falhar, a corrida fica gravada e a memória oferece "Tentar de novo"', async () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { addDaysISO, todayISO } from '../../lib/utils';
 import { useAppStore } from '../../store';
@@ -116,6 +116,11 @@ describe('Onboarding — a dieta no resumo (8.ª crítica)', () => {
   };
   it('seguir sem responder fica por indicar, não «Como de tudo»', () => {
     expect(ateAoFecho('Continuar')).toHaveTextContent('Por indicar');
+  });
+  // 16.ª crítica, P3: o resumo chamava-lhes «Alertas da Carol»; o passo e o Perfil, outra coisa.
+  it('as notificações com o nome do Perfil', () => {
+    ateAoFecho('Continuar');
+    expect(screen.getByText('Presença').closest('li')).toHaveTextContent('Notificações da Carol');
   });
   it('«Como tudo» foi dito: «Como de tudo»', () => {
     expect(ateAoFecho('Como tudo')).toHaveTextContent('Como de tudo');
@@ -279,7 +284,7 @@ describe('Onboarding — o que fica gravado', () => {
     continuar();
     expect(passo()).toBe('como-corres');
     await waitFor(() => expect(km).toHaveFocus());
-    expect(dias).toHaveAccessibleDescription('99 está fora do possível. Escreve um número entre 0 e 7.');
+    expect(dias).toHaveAccessibleDescription('99 está fora do possível. Escreve um valor inteiro entre 0 e 7.');
     muda(/Km por semana/, '40');
     muda(/Dias por semana/, '4');
     for (let i = 0; i < 4; i += 1) continuar();
@@ -474,7 +479,7 @@ describe('Onboarding — o que fica gravado', () => {
     // Ligar lembretes de água
     fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i }));
     // Desligar alertas proativos
-    fireEvent.click(screen.getByRole('switch', { name: /Alertas proativos da Carol/i }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Notificações da Carol' }));
 
     clicar('Continuar'); // → a tua prova
     clicar('Ainda não tenho prova marcada'); // → fecho
@@ -848,7 +853,7 @@ describe('Onboarding — a Carol responde', () => {
     fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '3:45:00' } });
     clicar('Continuar'); // fecho
     const semanas = screen.getByTestId('onboarding-semanas');
-    expect(semanas).toHaveAttribute('aria-label', '12 semanas até Maratona do Porto');
+    expect(semanas).toHaveAttribute('aria-label', '12 semanas até à prova Maratona do Porto');
     expect(semanas.querySelectorAll('.onb-week')).toHaveLength(12);
     expect(semanas.querySelectorAll('.onb-week-race')).toHaveLength(1);
   });
@@ -887,7 +892,7 @@ describe('Onboarding — a Carol responde', () => {
     clicar('Vamos a isso');
     clicar('Continuar');
     const nota = screen.getByTestId('carol-note');
-    expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.');
+    expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.');
     expect(nota).not.toHaveTextContent(/pergunto-te/);
   });
 });
@@ -929,5 +934,84 @@ describe('Onboarding — um só anúncio por erro', () => {
     expect(frase).not.toHaveAttribute('role');
     expect(document.querySelector('[aria-describedby="arr-goal-erro"]')).not.toBeNull();
     expect(screen.queryAllByRole('alert').filter((a) => a.classList.contains('v2-arr-err'))).toHaveLength(0);
+  });
+});
+
+/* 16.ª crítica, P2: o «voltar» do telemóvel no arranque saía da app. Uma entrada por passo. */
+describe('Onboarding — o voltar do telemóvel', () => {
+  it('cada passo empilha uma entrada; o voltar recua um passo; o «Voltar» do ecrã não deixa a pilha a crescer', () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const back = vi.spyOn(window.history, 'back');
+    renderOnboarding();
+    const inicio = passo();
+    clicar('Vamos a isso');
+    const segundo = passo();
+    clicar('Continuar');
+    expect(push).toHaveBeenCalledTimes(2);
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(passo()).toBe(segundo);
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(passo()).toBe(inicio);
+    // O «Voltar» do ecrã e o avançar reusam a entrada que ficou.
+    clicar('Vamos a isso');
+    expect(push).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    clicar('Vamos a isso');
+    expect(push).toHaveBeenCalledTimes(3);
+    expect(back).not.toHaveBeenCalled();
+    push.mockRestore(); back.mockRestore();
+  });
+});
+
+/* Revisão do 16.º lote, M1: as entradas dos passos ficavam no histórico depois de fechar o arranque (até 8
+   «voltar» sem efeito; na reentrada, o histórico deixava de bater com a pilha da app). */
+describe('Onboarding — o histórico depois de fechar', () => {
+  // history.go como o browser: recua e dá um popstate, mais tarde.
+  const espiaGo = () => vi.spyOn(window.history, 'go').mockImplementation(() => {
+    setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')), 0);
+  });
+  it('no fim, as entradas dos passos saem todas antes de sair; o popstate desse recuo não chega à app', async () => {
+    const go = espiaGo();
+    const onDone = vi.fn();
+    const daApp = vi.fn();
+    window.addEventListener('popstate', daApp);
+    renderOnboarding({ onDone });
+    clicar('Vamos a isso');
+    while (passo() !== 'fecho') clicar('Continuar');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledWith(-8);
+    expect(daApp).not.toHaveBeenCalled();
+    window.removeEventListener('popstate', daApp);
+    go.mockRestore();
+  });
+  it('na reentrada, o «Voltar» do primeiro passo tira as entradas que ficaram antes de fechar', async () => {
+    const go = espiaGo();
+    const onDone = vi.fn();
+    renderOnboarding({ reentry: true, onDone });
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(go).toHaveBeenCalledWith(-2);
+    go.mockRestore();
+  });
+});
+
+/* 16.ª crítica, P2: no arranque, os erros não tinham o resumo dos registos. */
+describe('Onboarding — o resumo dos erros na barra', () => {
+  it('dois campos errados: «Por corrigir: altura e peso.» por cima do «Continuar»; corrigidos, sai', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Altura/), { target: { value: '1780' } });
+    fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '724' } });
+    clicar('Continuar');
+    expect(screen.getByTestId('arr-resumo-erros')).toHaveTextContent('Por corrigir: altura e peso.');
+    fireEvent.change(screen.getByLabelText(/Altura/), { target: { value: '178' } });
+    fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '72' } });
+    expect(screen.queryByTestId('arr-resumo-erros')).toBeNull();
   });
 });

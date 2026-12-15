@@ -133,13 +133,28 @@ async function commit(kind, id, userId, showToast) {
   return true;
 }
 
+/* Depois do «Anular», o foco vai ao registo reposto (16.ª crítica, P2): o botão do aviso sai e o foco
+   caía no body. O cartão volta num render a seguir: tenta-se até ~1 s; sem ele, o título do ecrã. */
+function focusRestored(kind, id) {
+  const tentar = (vezes) => setTimeout(() => {
+    const card = document.querySelector(`[data-record-id="${kind}:${String(id).replace(/"/g, "\\\"")}"]`);
+    const alvo = card?.querySelector('button:not([disabled]), a[href]') || card;
+    if (alvo) {
+      if (alvo === card && !card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+      alvo.focus({ preventScroll: false });
+    } else if (vezes > 0) tentar(vezes - 1);
+    else rescueFocus();
+  }, 40);
+  tentar(25);
+}
+
 export function deleteRecordWithUndo(kind, record, showToast) {
   const userId = currentUserId();
   if (!RECORD_KINDS[kind] || !record?.id || !userId) return;
   const entry = hide(kind, record, userId);
   entry.close = showToast(RECORD_KINDS[kind].done, {
     type: 'success',
-    action: { label: 'Anular', onClick: () => { restore(kind, record.id); showToast('Anulado.'); } },
+    action: { label: 'Anular', onClick: () => { restore(kind, record.id); showToast('Anulado.'); focusRestored(kind, record.id); } },
     onExpire: () => commit(kind, record.id, userId, showToast),
   });
   // O cartão e o botão de onde veio já não existem.

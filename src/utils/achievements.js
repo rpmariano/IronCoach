@@ -96,7 +96,8 @@ export function evaluateRace({ raceEvents = [], runs = [], profile = {}, today }
 
   // A lista vem da mais recente para a mais antiga: a ordem desta prova é
   // quantas há dela (inclusive) para trás.
-  earned.push(item('prova_concluida', 'Prova concluída', 'Prova', 'race', Flag, `${ordinalFem(completed.length - idx)} prova`));
+  // «A tua 3.ª prova»: sem o «A tua», «3.ª prova» lia-se como o 3.º lugar (16.ª crítica, P3). Como nos badges.
+  earned.push(item('prova_concluida', 'Prova concluída', 'Prova', 'race', Flag, `A tua ${ordinalFem(completed.length - idx)} prova`));
 
   if (bateuObjetivo(outcome)) {
     earned.push(item('objetivo_batido', 'Objetivo batido', 'Objetivo', 'ok', Target,

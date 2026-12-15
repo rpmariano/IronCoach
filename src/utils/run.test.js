@@ -166,3 +166,16 @@ describe('formatPaceKm', () => {
     }
   });
 });
+
+/* 16.ª crítica, P1: um só leitor de durações; «1h05» lia-se 1 minuto. */
+describe('parseDurationToSeconds, o mesmo do ginásio', () => {
+  it('«1h05», «1h30», «45 min», «45:30», «1:05:10»; «5:99» não se lê', async () => {
+    const { parseDurationToSeconds } = await import('./run');
+    expect(parseDurationToSeconds('1h05')).toBe(3900);
+    expect(parseDurationToSeconds('1h30')).toBe(5400);
+    expect(parseDurationToSeconds('45 min')).toBe(2700);
+    expect(parseDurationToSeconds('45:30')).toBe(2730);
+    expect(parseDurationToSeconds('1:05:10')).toBe(3910);
+    expect(parseDurationToSeconds('5:99')).toBeNull();
+  });
+});

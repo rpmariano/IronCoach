@@ -32,7 +32,8 @@ export function firstName(displayName) {
 /* ── 3 · o objetivo ─────────────────────────────────────────────────────── */
 
 const SOBRE_OBJETIVO = {
-  prova: { mood: 'happy', text: 'Com uma data marcada, cada semana tem uma função. Daqui a três passos pergunto-te qual é.' },
+  // «Antes de acabarmos»: a prova é o passo 7, não daqui a três (16.ª crítica; frase aprovada pelo Rui).
+  prova: { mood: 'happy', text: 'Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é.' },
   ritmo: { mood: 'neutral', text: 'Correr mais rápido começa por correr devagar a maior parte do tempo. Vais estranhar ao início. É de propósito.' },
   saude: { mood: 'neutral', text: 'Então a regularidade conta mais do que qualquer treino. Prefiro três corridas por semana que duram o ano a cinco que duram um mês.' },
   regresso: { mood: 'worried', text: 'Voltar é quando mais gente se lesiona: a cabeça lembra-se do ritmo antigo, as pernas não. Começamos abaixo do que achas que aguentas.' },
@@ -42,7 +43,8 @@ export function reactToGoal(draft) {
   // Na reentrada pelo Perfil a data já vem semeada (seedDraftFrom): prometer
   // perguntá-la seria mostrar que não leu o que já sabe.
   if (draft?.goal === 'prova' && draft?.race_date) {
-    return { mood: 'happy', text: 'Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.' };
+    // «Antes de acabarmos», e não «daqui a três passos»: a prova é o passo 7 (frase aprovada pelo Rui).
+    return { mood: 'happy', text: 'Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.' };
   }
   return SOBRE_OBJETIVO[draft?.goal] || null;
 }

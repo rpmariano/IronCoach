@@ -65,6 +65,20 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   }), []);
   const overlayRef = useRef({ open: false, close: null });
   overlayRef.current = { open: overlayOpen, close: closeOverlay };
+  /* As boas-vindas da Carol numa sessão nova abrem no primeiro ecrã, sem entrada nossa no histórico: o
+     «voltar» saía da app (revisão do 16.º lote). Como as folhas (guardRef): ao abrirem aí, empilha-se uma
+     entrada só para elas; fechadas por outro caminho, fica de sobra. */
+  const overlayGuardRef = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (overlayOpen && !overlayGuardRef.current && stackRef.current.length <= 1) {
+      overlayGuardRef.current = true;
+      pushEntry();
+    } else if (!overlayOpen && overlayGuardRef.current) {
+      overlayGuardRef.current = false;
+      if (stackRef.current.length <= 1) spareRef.current += 1;
+    }
+  }, [overlayOpen, ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -122,14 +136,24 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       }
       const overlay = overlayRef.current;
       if (overlay.open && overlay.close) {
+        // A entrada era só das boas-vindas: consumida, fica como estava antes de abrirem.
+        if (overlayGuardRef.current) { overlayGuardRef.current = false; overlay.close(); return; }
         overlay.close();
         window.history.pushState({ ironcoachNav: true }, '');
         if (eraSobra) spareRef.current += 1;
         return;
       }
-      if (eraSobra) return; // fica no primeiro ecrã; o próximo «voltar» sai
       const stack = stackRef.current;
+      // No primeiro ecrã, a entrada de sobra só se gasta: o próximo «voltar» sai.
+      if (eraSobra && (!wasReadyRef.current || stack.length <= 1)) return;
       if (!wasReadyRef.current || stack.length <= 1) return; // nada nosso para desfazer — deixa sair
+      /* Depois do ✕ de um registo (16.ª crítica, P3), o «voltar» gastava a entrada de sobra e não fazia
+         nada. Agora faz o recuo normal, e a entrada do ecrã que sai fica de sobra no lugar daquela: o
+         histórico não recua (o history.back que cruzava com o «+»), e o custo passa a ser só no primeiro
+         ecrã, onde já estava. */
+      const sobra = () => { if (eraSobra) spareRef.current += 1; };
+      // O «voltar» que não sai do ecrã repõe a entrada que gastou; se a gasta era de sobra, a do ecrã está lá.
+      const repor = () => { if (!eraSobra) window.history.pushState({ ironcoachNav: true }, ''); };
 
       const leaving = stack[stack.length - 1];
       if (leaving.editing) {
@@ -139,21 +163,22 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
           // comportamento do X/Cancelar quando o formulário está sujo) —
           // repõe a entrada que o "voltar" acabou de consumir, para o
           // ecrã continuar aberto até o atleta decidir no próprio aviso.
-          window.history.pushState({ ironcoachNav: true }, '');
+          repor();
           return;
         }
         stack.pop();
         // 'stay': o ecrã de topo voltou ao anterior (o hub, no v2) e continua aberto: a entrada fica.
         if (closeTopScreen() === 'stay') {
           stack.push(leaving);
-          window.history.pushState({ ironcoachNav: true }, '');
-        }
+          repor();
+        } else sobra();
         return;
       }
 
       stack.pop();
       const target = stack[stack.length - 1];
       setActiveTab(target.tab);
+      sobra();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);

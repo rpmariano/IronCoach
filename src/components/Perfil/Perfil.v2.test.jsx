@@ -9,13 +9,13 @@ import Perfil from './Perfil';
    texto simples, nada de rótulos maiúsculos escritos no código, e o «Guardar alterações» neutro
    (o âmbar é só da prova). Com o v2 desligado, a marcação de sempre. */
 
-const mocks = vi.hoisted(() => ({ updates: [] }));
+const mocks = vi.hoisted(() => ({ updates: [], hold: null }));
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: () => ({
       update: (payload) => {
         mocks.updates.push(payload);
-        return { eq: () => Promise.resolve({ error: null }) };
+        return { eq: () => mocks.hold || Promise.resolve({ error: null }) };
       },
       select: () => ({
         eq: () => ({
@@ -302,6 +302,44 @@ describe('Perfil — Design v2', () => {
       fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
     });
     expect(mocks.updates).toEqual([{ calorie_goal: 2222 }]);
+  });
+});
+
+/* 16.ª crítica, P2: a gravar, o botão desativava-se e o foco caía no body. */
+describe('Perfil — o foco a gravar', () => {
+  it('o «Guardar alterações» fica com o foco enquanto grava, e um segundo toque não grava outra vez', async () => {
+    ligarV2();
+    let soltar;
+    mocks.hold = new Promise((r) => { soltar = () => r({ error: null }); });
+    render(<Perfil />);
+    fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
+    fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: '2222' } });
+    const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
+    guardar.focus();
+    await act(async () => { fireEvent.click(guardar); });
+    expect(guardar).toHaveFocus();
+    expect(guardar).not.toBeDisabled();
+    expect(guardar).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => { fireEvent.click(guardar); });
+    expect(mocks.updates).toHaveLength(1);
+    await act(async () => { soltar(); await mocks.hold; });
+    mocks.hold = null;
+    expect(document.activeElement).not.toBe(document.body);
+  });
+  // Revisão do 16.º lote, B4: dois toques no mesmo instante, antes de o estado mudar.
+  it('dois toques no mesmo instante gravam uma vez só', async () => {
+    ligarV2();
+    let soltar;
+    mocks.updates.length = 0;
+    mocks.hold = new Promise((r) => { soltar = () => r({ error: null }); });
+    render(<Perfil />);
+    fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
+    fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: '2222' } });
+    const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
+    await act(async () => { fireEvent.click(guardar); fireEvent.click(guardar); });
+    expect(mocks.updates).toHaveLength(1);
+    await act(async () => { soltar(); await mocks.hold; });
+    mocks.hold = null;
   });
 });
 

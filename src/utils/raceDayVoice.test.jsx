@@ -94,6 +94,14 @@ describe('a fala e a ação', () => {
     expect(raceDayVoice({ race: SILVESTRE, agora: at('15:00', '2026-12-20') })).toBeNull();
   });
 
+  // Dentro do hub, a fala não manda para o hub (16.ª crítica).
+  it('no hub, o ritmo do km 1 sem «está no hub da prova»', () => {
+    const fora = raceDayVoice({ race: SILVESTRE, agora: at('10:00'), firstKmPaceLabel: '4.54' });
+    const noHub = raceDayVoice({ race: SILVESTRE, agora: at('10:00'), firstKmPaceLabel: '4.54', inHub: true });
+    expect(fora.text).toMatch(/está no hub da prova: arrancas a 4\.54\.$/);
+    expect(noHub.text).toMatch(/ Arrancas a 4\.54, como diz o teu plano km a km\.$/);
+  });
+
   it('as Leituras: a do dia da prova diz a fala; as outras ficam', () => {
     const v = raceDayVoice({ race: MANHA, agora: at('22:35') });
     const list = [{ id: 'race_day_sil', message: 'Parte com calma: a primeira metade é para guardar.' }, { id: 'acwr', message: 'x' }];

@@ -558,7 +558,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const conflitosDestaProva = diaDaProva && !depoisDaPartida ? conflitos.flatMap((a) => {
     if (a.id !== 'plano') return [];
     const desta = (a.reasons || []).filter((r) => r.fix?.raceId && r.fix.raceId === race?.id);
-    return desta.length ? [{ ...a, message: divergenceTextV2(desta), fixes: desta.map((r) => r.fix), fixesAll: true }] : [];
+    return desta.length ? [{
+      ...a, message: divergenceTextV2(desta), fixes: desta.map((r) => r.fix), fixesAll: true,
+      ...(a.lines ? { lines: a.lines.filter((l) => l.fix?.raceId && l.fix.raceId === race?.id) } : {}),
+    }] : [];
   }) : conflitos;
   const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...conflitosDestaProva] : [];
   const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert', carga: 'home-v2-load-alert' };
@@ -783,15 +786,32 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
      seguir, e o administrativo (o que falta registar, «O que falta para começar») desce para o fim.
      Nos outros dias, os conflitos continuam por cima do herói. */
   const vespera = momento === 'vespera';
+  // Dois consertos iguais (duas provas) dizem no nome acessível de que prova é cada um (16.ª crítica, P3).
+  const botaoConserto = (f, todos) => (
+    <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}
+      aria-label={f.raceLabel && consertando !== f.itemId && todos.filter((g) => g.label === f.label).length > 1 ? `${f.label}: ${f.raceLabel}` : undefined}>
+      {consertando === f.itemId ? 'A mudar o plano…' : f.label}
+    </button>
+  );
   const avisoPlano = (a, depois) => (
     <div key={a.id} className={`v2-panel v2-conflict${depois ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
       <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
-      <span className="v2-conflict-m">{a.message}</span>
-      {(a.fixes || []).filter((f) => f.itemId !== consertoDeHoje?.itemId).map((f) => (
-        <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
-          {consertando === f.itemId ? 'A mudar o plano…' : f.label}
-        </button>
-      ))}
+      {a.lines?.length > 1 ? (
+        /* Um motivo por linha, cada um com o seu conserto (14.ª crítica, P2). */
+        <ul className="v2-conflict-lines" data-testid="home-v2-plan-lines">
+          {a.lines.map((l, i) => (
+            <li key={`${l.key}-${i}`}>
+              <span className="v2-conflict-m">{l.text}</span>
+              {l.fix && l.fix.itemId !== consertoDeHoje?.itemId && botaoConserto(l.fix, a.lines.map((x) => x.fix).filter(Boolean))}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <span className="v2-conflict-m">{a.lines?.[0]?.text || a.message}</span>
+          {(a.fixes || []).filter((f) => f.itemId !== consertoDeHoje?.itemId).map((f) => botaoConserto(f, a.fixes))}
+        </>
+      )}
       {a.onTalk && !(a.fixes?.length && a.fixesAll) && <button type="button" className={`v2-act${a.fixes?.length ? '' : ' is-acc'}`} onClick={a.onTalk}>Falar com a Carol</button>}
     </div>
   );

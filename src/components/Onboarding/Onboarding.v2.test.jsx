@@ -95,7 +95,7 @@ describe('Os passos do arranque no Design v2', () => {
     const set = vi.fn();
     const draft = { carol_push_enabled: true, carol_welcome_enabled: false, water_reminder_enabled: false };
     const { container } = render(<StepAlertas draft={draft} set={set} />);
-    const push = screen.getByRole('switch', { name: 'Alertas proativos da Carol' });
+    const push = screen.getByRole('switch', { name: 'Notificações da Carol' });
     expect(push).toHaveClass('v2-arr-switch');
     expect(push).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch', { name: 'Saudação ao abrir a app' })).toHaveAttribute('aria-checked', 'false');
@@ -117,6 +117,7 @@ describe('Os passos do arranque no Design v2', () => {
     const { container } = render(<StepFecho titulo="Está feito." resumo={[]} semanas={4} raceName="Meia de Lisboa" />);
     const semanas = screen.getByTestId('onboarding-semanas');
     expect(semanas.querySelectorAll('.v2-arr-week')).toHaveLength(4);
+    expect(semanas).toHaveAccessibleName('4 semanas até à prova Meia de Lisboa'); // 16.ª crítica, P3
     expect(semanas.querySelector('.v2-arr-week-race')).not.toBeNull();
     semCoresFixas(container);
   });

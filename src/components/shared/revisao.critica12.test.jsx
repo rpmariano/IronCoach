@@ -65,12 +65,14 @@ const abreCorrida = (run) => {
 const gravacoes = () => [...db.updates.filter((u) => u.table === 'runs'), ...db.invoke.mock.calls.filter((c) => c[0] === 'analyze-run')];
 
 describe('uma parcial com décimos', () => {
-  it('mostra-se ao segundo, e abrir e guardar sem mexer grava, sem pedir reanálise', async () => {
+  it('mostra-se ao segundo, e guardar sem mexer nos números grava, sem pedir reanálise', async () => {
     abreCorrida(corrida({ splits: [{ distance_km: 1, time_seconds: 298.3 }], max_pace_seconds_per_km: 241.6 }));
     expect(await screen.findByLabelText('Tempo da parcial 1')).toHaveValue('4:58');
     const botao = screen.getByRole('button', { name: /^Guardar/ });
     expect(botao).not.toHaveTextContent(/reanalisar/i);
-    fireEvent.click(botao);
+    // Sem mudanças, «Guardar alterações» fica desativado (16.ª crítica, P3): muda-se só o nome, que não é analítico.
+    escreve('rr-nome-da-corrida', 'Corrida B');
+    guardar();
     await waitFor(() => expect(gravacoes()).toHaveLength(1));
     expect(db.invoke).not.toHaveBeenCalled();
     expect(screen.queryByTestId('save-error-text')).toBeNull();
@@ -97,6 +99,8 @@ describe('o desnível de cada parcial, lido dos prints', () => {
     abreCorrida(lida());
     await screen.findByLabelText('Tempo da parcial 1');
     expect(screen.getByRole('button', { name: /^Guardar/ })).not.toHaveTextContent(/reanalisar/i);
+    // Sem mudanças, «Guardar alterações» fica desativado (16.ª crítica, P3): muda-se só o nome, que não é analítico.
+    escreve('rr-nome-da-corrida', 'Corrida B');
     guardar();
     await waitFor(() => expect(gravacoes()).toHaveLength(1));
     expect(db.invoke).not.toHaveBeenCalled();
@@ -180,6 +184,8 @@ describe('um decimal gravado num campo inteiro', () => {
   it('a corrida guarda-se sem ir à Carol', async () => {
     abreCorrida(corrida({ calories_kcal: 450.4, sweat_loss_ml: 850.5, elevation_gain_m: 120.4, avg_heart_rate_bpm: 150.7, splits: [{ distance_km: 1, time_seconds: 298, elevation_gain_m: null }] }));
     await screen.findByLabelText('Tempo da parcial 1');
+    // Sem mudanças, «Guardar alterações» fica desativado (16.ª crítica, P3): muda-se só o nome, que não é analítico.
+    escreve('rr-nome-da-corrida', 'Corrida B');
     guardar();
     await waitFor(() => expect(gravacoes()).toHaveLength(1));
     expect(db.invoke).not.toHaveBeenCalled();
@@ -391,4 +397,20 @@ describe('a prova do arranque', () => {
 
 it('parseDurationToSeconds continua a ler os tempos da máscara', () => {
   expect(['4:58', '1:40:00', '100:00'].map(parseDurationToSeconds)).toEqual([298, 6000, 6000]);
+});
+
+/* Revisão do 16.º lote, B3: uma corrida ligada à prova só pela data, aberta pelo hub, liga-se ao guardar.
+   É uma alteração: «Guardar alterações» não pode ficar desativado. */
+describe('ligar uma corrida à prova pelo hub', () => {
+  it('conta como alteração: «Guardar alterações» ativo, e tocar nele grava', async () => {
+    useAppStore.setState({
+      raceEvents: [{ id: 'p1', name: 'Meia', date: DIA, distance_km: 21.1, race_type: 'estrada', status: 'concluida' }],
+      runRacePrefill: { raceId: 'p1' },
+    });
+    abreCorrida(corrida({ official_time_seconds: 6300, race_type: '21k' }, { kind: 'competicao', distance_km: 21.1, duration_seconds: 6302 }));
+    const botao = await screen.findByRole('button', { name: /^Guardar alterações/ });
+    expect(botao).toBeEnabled();
+    guardar();
+    await waitFor(() => expect(gravacoes().length).toBeGreaterThan(0));
+  });
 });

@@ -8,6 +8,44 @@ export function joinThousands(text) {
   return /^[1-9]\d{0,2}(?:[.\s]\d{3})+$/.test(t) ? t.replace(/[.\s]/g, '') : t;
 }
 
+/* A unidade escrita a seguir ao número sai: a do próprio campo, que já a diz ao lado. Só a do fim, e só
+   depois de um algarismo, para «km» sozinho continuar a não ser um número. */
+
+/* As unidades e os nomes delas (revisão do 16.º lote, B1): «12 kg» no campo dos km lia-se 12 km, e «800m»
+   dava 800 km. Só passa a unidade do próprio campo; outra é um erro que a diz. */
+const UNIT_NAMES = {
+  km: ['km', 'quilómetros', 'quilometros'], kg: ['kg', 'quilos'], g: ['g', 'gramas'], m: ['m', 'metros'],
+  cm: ['cm', 'centímetros', 'centimetros'], mm: ['mm', 'milímetros'], ms: ['ms', 'milissegundos'],
+  min: ['min', 'mins', 'minutos'], s: ['s', 'seg', 'segs', 'segundos'], bpm: ['bpm', 'batimentos por minuto'],
+  spm: ['spm', 'ppm', 'passos/min', 'passos / min', 'passos por minuto'], kcal: ['kcal', 'cal', 'calorias'],
+  ml: ['ml', 'mililitros'], l: ['l', 'litros'], '%': ['%'], w: ['w', 'watts'], passos: ['passos'], reps: ['rep', 'reps', 'repetições'],
+};
+const UNIT_OF = Object.fromEntries(Object.entries(UNIT_NAMES).flatMap(([k, names]) => names.map((n) => [n, k])));
+/** A unidade de um nome («metros» → «m»), ou null. */
+export const unitKey = (word) => UNIT_OF[String(word ?? '').trim().toLowerCase()] || null;
+const TAIL_RE = /(\d)\s*([^\d\s.,][^\d]*?)\.?\s*$/;
+/** A unidade escrita a seguir ao número («800m» → «m»), ou null. */
+export function writtenUnit(raw) {
+  const m = String(raw ?? '').match(TAIL_RE);
+  return m ? unitKey(m[2]) : null;
+}
+/** O texto sem a unidade do fim, se for uma que se conhece («72,5 kg» → «72,5»). */
+export const stripUnit = (raw) => {
+  const t = String(raw ?? '');
+  return writtenUnit(t) ? t.replace(TAIL_RE, '$1') : t;
+};
+/** A unidade de um campo, pela etiqueta: «Distância (km)», «Desnível positivo (metros)», «Peso (kg, opcional)». */
+export function unitFromLabel(label) {
+  const m = String(label ?? '').match(/\(([^)]*)\)[^(]*$/);
+  return m ? unitKey(m[1].split(',')[0]) : null;
+}
+const wrongUnit = (raw, unit) => {
+  const w = writtenUnit(raw);
+  return w && unit && w !== unit ? w : null;
+};
+// As que se convertem: diz-se a conta, e não se faz às escondidas.
+const FACTOR = { 'm>km': 1 / 1000, 'km>m': 1000, 'g>kg': 1 / 1000, 'kg>g': 1000, 'cm>m': 1 / 100, 'm>cm': 100, 's>min': 1 / 60, 'min>s': 60 };
+
 // «1,200» num campo de inteiros tanto pode ser 1200 (à inglesa) como 1,2: pergunta-se, não se adivinha.
 const AMBIGUOUS_RE = /^[1-9]\d{0,2},\d{3}$/;
 const isAmbiguous = (kind, text) => kind !== 'decimal' && AMBIGUOUS_RE.test(String(text ?? '').trim());
@@ -15,9 +53,11 @@ const isAmbiguous = (kind, text) => kind !== 'decimal' && AMBIGUOUS_RE.test(Stri
 /** O texto em formato de código («10,5» → «10.5»), '' se vazio, ou null se não é um número.
  *  `kind`: 'decimal'; 'metros' (inteiros com milhares: metros, calorias, passos, mililitros); ou 'carga'
  *  (decimais que chegam aos milhares: quilos na barra, gramas, km por semana). */
-export function numberFromText(kind, raw) {
-  // Colado com a unidade («12,5 g»): conta o número.
-  const text = kind === 'carga' ? String(raw ?? '').replace(/\s*(?:g|kg|km)\s*$/i, '') : raw;
+export function numberFromText(kind, raw, unit = null) {
+  // Com a unidade de outro campo, não se lê (revisão do 16.º lote, B1).
+  if (wrongUnit(raw, unit)) return null;
+  // Colado com a unidade («12km», «72,5 kg», «45 min»): conta o número, em todos os campos (16.ª crítica, P1).
+  const text = stripUnit(raw);
   if (isAmbiguous(kind, text)) return null;
   const t = (kind !== 'decimal' ? joinThousands(text) : String(text ?? '').trim()).replace(',', '.');
   if (!t) return '';
@@ -25,7 +65,17 @@ export function numberFromText(kind, raw) {
 }
 
 /** A frase de um texto que não se lê como número. */
-export function numberTextProblem(kind, text) {
+export function numberTextProblem(kind, text, unit = null) {
+  const w = wrongUnit(text, unit);
+  if (w) {
+    const n = Number(stripUnit(text).trim().replace(',', '.'));
+    const f = FACTOR[`${w}>${unit}`];
+    if (f && Number.isFinite(n)) {
+      const conta = textFromNumber(Math.round(n * f * 1000) / 1000);
+      return `${textFromNumber(n)} ${w} são ${conta} ${unit}: escreve ${conta}.`;
+    }
+    return `Este campo é em ${unit}: escreve só o número, sem «${w}».`;
+  }
   if (isAmbiguous(kind, text)) {
     const t = String(text).trim();
     return `Escreve ${t.replace(',', '')} ou ${textFromNumber(Number(t.replace(',', '.')))}: «${t}» tanto pode ser um como o outro.`;

@@ -129,6 +129,11 @@ export function profileValueProblems({ height_cm: height, weight_kg: weight, bir
     if (v === null || v < min || v > max) out[key] = outside(raw, [min, max], unit) || `Escreve um valor entre ${fmt(min)} e ${fmt(max)} ${unit}.`;
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
+  // A altura em metros («1,78»): diz-se o que se queria (16.ª crítica, P1).
+  const m = readNumber(height);
+  if (out.height_cm && m !== null && m >= HEIGHT_LIMITS[0] / 100 && m <= HEIGHT_LIMITS[1] / 100) {
+    out.height_cm = `${fmt(m)} cm está fora do possível. Querias dizer ${Math.round(m * 100)} cm?`;
+  }
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
   const badBirth = birthDateProblem(birth, { saved: saved?.birth_date });
   if (badBirth) out.birth_date = badBirth;
@@ -148,8 +153,12 @@ const RACE_ELEVATION_LIMITS = [0, 30000];
 /* A frase única de um valor fora do possível (15.ª crítica, P3, e a revisão dela): o valor escrito, e o
    intervalo que serve. Perfil, Avaliação e Prova dizem-na igual; a Avaliação põe o nome à frente. */
 const unitText = (unit) => (unit === '%' ? '%' : unit ? ` ${unit}` : '');
+// Uma só frase em todos os registos (16.ª crítica, P3): o ginásio dizia «(entre 30 e 240 bpm). Confirma o
+// valor.» e os inteiros «Escreve um número entre».
 const rangeMessage = (v, min, max, unit, whole = false) => {
-  const range = `Escreve um ${whole ? 'número' : 'valor'} entre ${fmt(min)} e ${fmt(max)}${unitText(unit)}.`;
+  const range = max === Infinity
+    ? `Escreve um valor${whole ? ' inteiro' : ''} de ${fmt(min)}${unitText(unit)} ou mais.`
+    : `Escreve um valor${whole ? ' inteiro' : ''} entre ${fmt(min)} e ${fmt(max)}${unitText(unit)}.`;
   return v !== null && (v < min || v > max) ? `${fmt(v)}${unitText(unit)} está fora do possível. ${range}` : range;
 };
 const outside = (raw, [min, max], unit, { whole = false } = {}) => {
@@ -227,6 +236,8 @@ export function goalTimeText(goal) {
 export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }) {
   const time = goalTimeText(goal);
   if (!time) return null;
+  // «99:99:99»: a mesma frase da corrida (16.ª crítica, P3).
+  if (clockProblem(time)) return clockProblem(time);
   if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,3}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
     return { message: 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.', suggestion: null };
   }
@@ -274,12 +285,16 @@ const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || 
 const SET_VALUE_KEYS = ['weight', 'reps', 'durationMin', 'distance', 'laps'];
 const hasSetValues = (ex) => (ex?.sets || []).some((s) => SET_VALUE_KEYS.some((k) => String(s?.[k] ?? '').trim()));
 
-export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr, calories }, saved = null) {
+/** Todos os valores impossíveis do treino, pela ordem do ecrã (16.ª crítica, P2: o resumo «Por corrigir: …»
+ *  dos registos). Cada um com `name`, o nome do campo no resumo. */
+export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxHr, calories }, saved = null) {
+  const out = [];
   for (const ex of exercises) {
     const name = (ex.name || '').trim();
     // Séries sem nome de exercício perdiam-se ao guardar, sem uma palavra (15.ª crítica, P2).
     if (!name && hasSetValues(ex)) {
-      return { exerciseKey: ex.key, field: `gs-name-${ex.key}`, message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' };
+      out.push({ exerciseKey: ex.key, field: `gs-name-${ex.key}`, name: 'nome do exercício', missing: true, message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
+      continue;
     }
     if (!name || ex.type === 'cardio') continue;
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
@@ -289,35 +304,38 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
       const kg = readNumber(s.weight);
       const reps = readNumber(s.reps);
       if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
-        return { exerciseKey: ex.key, field: `gs-kg-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(kg)} kg está fora do possível (entre 0 e ${fmt(maxKg)} kg). Confirma a carga.` };
+        out.push({ exerciseKey: ex.key, field: `gs-kg-${s.key}`, name: `carga (${name}, série ${i + 1})`, message: `${name}, série ${i + 1}: ${rangeMessage(kg, 0, maxKg, 'kg')}` });
       }
+      const repsName = `${ex.repUnit === 's' ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
       if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
-        return { exerciseKey: ex.key, field: `gs-reps-${s.key}`, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. Escreve um número inteiro.` };
-      }
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 0, MAX_REPS, '', true)}` });
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
-      if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
-        return { exerciseKey: ex.key, field: `gs-reps-${s.key}`, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? `${fmt(reps)} segundos está fora do possível (0 ou mais)` : `${fmt(reps)} repetições está fora do possível (entre 0 e ${fmt(MAX_REPS)})`}. Confirma o valor.` };
+      } else if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 0, Infinity, 's') : rangeMessage(reps, 0, MAX_REPS, 'repetições', true)}` });
       }
     }
   }
   const secs = parseDurationInput(String(durationStr || ''));
   // «0» lê-se: é zero, e não «não percebi» (14.ª crítica, P3).
   if (/^0+(?:[:,.]0+)*\s*(?:min|h)?$/i.test(String(durationStr ?? '').trim())) {
-    return { field: DURATION_FIELD, message: 'Duração: tem de ser mais de zero. Escreve, por exemplo, 45 min ou 1h30.' };
-  }
-  if (secs === null && String(durationStr ?? '').trim()) {
-    return { field: DURATION_FIELD, message: durationUnreadText(durationStr) };
-  }
-  if (Number.isFinite(secs) && secs > 86400 && secs !== readNumber(saved?.durationSeconds)) {
-    return { field: DURATION_FIELD, message: 'Duração: mais de 24 horas. Confirma o valor.' };
+    out.push({ field: DURATION_FIELD, name: 'duração', message: 'Duração: tem de ser mais de zero. Escreve, por exemplo, 45 min ou 1h30.' });
+  } else if (secs === null && String(durationStr ?? '').trim()) {
+    out.push({ field: DURATION_FIELD, name: 'duração', message: durationUnreadText(durationStr) });
+  } else if (Number.isFinite(secs) && secs > 86400 && secs !== readNumber(saved?.durationSeconds)) {
+    out.push({ field: DURATION_FIELD, name: 'duração', message: 'Duração: mais de 24 horas. Confirma o valor.' });
   }
   for (const m of GYM_METRICS) {
     const v = readNumber({ avgHr, maxHr, calories }[m.key]);
     if (v !== null && (v < m.min || v > m.max) && v !== readNumber(saved?.[m.key])) {
-      return { field: m.id, message: `${m.label}: ${fmt(v)} ${m.unit} está fora do possível (entre ${fmt(m.min)} e ${fmt(m.max)} ${m.unit}). Confirma o valor.` };
+      out.push({ field: m.id, name: m.key === 'calories' ? 'calorias' : m.label, message: `${m.label}: ${rangeMessage(v, m.min, m.max, m.unit)}` });
     }
   }
-  return null;
+  return out;
+}
+
+/** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }. */
+export function gymValueProblem(values, saved = null) {
+  return gymValueProblems(values, saved)[0] || null;
 }
 
 /** Um treino sem nada dentro: nem exercícios, nem métricas, nem tipo, nem observações. */
@@ -429,6 +447,8 @@ export function splitOverTimeProblem({ splitText, runSeconds }) {
 export function heartRateOrderProblem(avg, max) {
   const a = readNumber(avg);
   const m = readNumber(max);
+  // Uma média fora do possível (400) é erro dela, no campo dela: não passa para a máxima (16.ª crítica, P3).
+  if (a !== null && (a < 30 || a > 240)) return null;
   return a !== null && m !== null && m < a ? `A FC máxima (${fmt(m)} bpm) não pode ser menor do que a média (${fmt(a)} bpm).` : null;
 }
 

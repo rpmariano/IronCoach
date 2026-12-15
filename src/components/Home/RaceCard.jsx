@@ -39,13 +39,14 @@ function rotuloDoDia(dias) {
   return `há ${dias} dias`;
 }
 
-/* "Todas as provas e o Palmarés" — a porta do Início para o separador Provas (2026-09-13). Só
+/* "Todas as provas" — a porta do Início para o separador Provas (2026-09-13). O Palmarés mudou-se para o
+   Perfil (16.ª crítica, P2: o botão prometia-o e não o abria). Só
    aparece quando quem monta passa `onOpenAllRaces`. */
 function AllRacesLinkV2({ onOpen }) {
   if (!onOpen) return null;
   return (
     <button type="button" data-testid="race-card-all" className="v2-inp-all" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-      Todas as provas e o Palmarés <ChevronRight size={16} aria-hidden="true" />
+      Todas as provas <ChevronRight size={16} aria-hidden="true" />
     </button>
   );
 }

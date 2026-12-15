@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
 import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
+import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
@@ -180,10 +181,27 @@ function GhostButton({ children, ...rest }) {
   );
 }
 
-/* A barra de ação do arranque: colada ao fundo (não há nav). */
-function Barra(props) {
-  return <ActionBar aboveNav={false} {...props} />;
+/* A barra de ação do arranque: colada ao fundo (não há nav). Com erros no passo, por cima dos botões o
+   resumo dos registos («Por corrigir: …», 16.ª crítica, P2): o foco vai ao primeiro, os outros diziam-se só
+   nos campos. */
+const ResumoDosErros = React.createContext(null);
+function Barra({ children, style, ...props }) {
+  const resumo = React.useContext(ResumoDosErros);
+  return (
+    <ActionBar aboveNav={false} {...props} style={resumo ? { ...style, flexWrap: 'wrap' } : style}>
+      {/* Como a barra dos registos: alerta só com mais de um (o foco vai ao primeiro, que lê a sua frase). */}
+      {resumo && <p role={resumo.varios ? 'alert' : undefined} data-testid="arr-resumo-erros" style={{ flexBasis: '100%', margin: 0, textAlign: 'center', color: 'var(--danger)', fontSize: 13, fontWeight: 500 }}>{resumo.texto}</p>}
+      {children}
+    </ActionBar>
+  );
 }
+// O nome de um campo no resumo, quando a etiqueta não se encontra.
+const NOMES_DOS_CAMPOS = {
+  display_name: 'nome', birth_date: 'data de nascimento', height_cm: 'altura', weight_kg: 'peso', resting_hr_bpm: 'FC em repouso',
+  goal: 'objetivo', experience_level: 'há quanto tempo corres', weekly_km: 'km por semana', days_per_week: 'dias por semana',
+  race_name: 'nome da prova', race_date: 'data da prova', race_distance_km: 'distância', race_location: 'local',
+  race_target_time: 'tempo', race_elevation_gain_m: 'subida total',
+};
 
 /* ════════════════════════════════════════════════════════════════════════ */
 
@@ -325,7 +343,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
     }
     const presenca = [];
-    if (draft.carol_push_enabled !== false) presenca.push('Alertas da Carol');
+    if (draft.carol_push_enabled !== false) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
     if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
     if (draft.water_reminder_enabled) presenca.push('Água');
     if (presenca.length > 0) {
@@ -480,6 +498,21 @@ export default function Onboarding({ reentry = false, onDone }) {
                  plano que prometeu no arranque (intent onboarding_start).
      - 'skip'  → saída pelo "Já uso a app noutro dispositivo" do passo 1: marca
                  o arranque como feito sem levar ninguém a lado nenhum. */
+  const entradasRef = useRef(0);
+  /* Ao fechar o arranque, as entradas dos passos saem do histórico (revisão do 16.º lote, M1): ficavam até
+     8, e o «voltar» depois do fim não fazia nada outras tantas vezes; na reentrada, o histórico deixava de
+     bater com a pilha da app. Recua-se de uma vez e espera-se pelo popstate antes de mudar de separador
+     (o pushState seguinte já não cruza com o recuo, como no «+»). */
+  const desfazendoRef = useRef(null);
+  const desfazerEntradas = useCallback(() => new Promise((resolve) => {
+    const n = entradasRef.current;
+    if (n <= 0) { resolve(); return; }
+    entradasRef.current = 0;
+    const fim = () => { if (desfazendoRef.current === fim) { desfazendoRef.current = null; resolve(); } };
+    desfazendoRef.current = fim;
+    window.history.go(-n);
+    setTimeout(fim, 800); // sem popstate (não devia acontecer), não fica preso
+  }), []);
   const terminar = useCallback(async (destino) => {
     if (isSaving) return;
     setIsSaving(true);
@@ -499,6 +532,8 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (provaCompleta) {
       provaGravada = await gravarProva();
     }
+    // Antes de mudar de separador: as entradas dos passos saem do histórico (revisão do 16.º lote, M1).
+    await desfazerEntradas();
 
     if (destino === 'coach') {
       setActiveTab('coach');
@@ -529,7 +564,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       setOpenCreationMode('race');
     }
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone, desfazerEntradas]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,
@@ -553,6 +588,19 @@ export default function Onboarding({ reentry = false, onDone }) {
   /* Um número que não se lê («1,200» km por semana, 14.ª crítica, P2) travava o «Continuar» sem uma
      palavra: a frase só aparecia ao sair do campo. Entra nos erros do passo, como os outros. */
   const erros = passoComErros === step ? { ...problemas, ...naoLidos } : undefined;
+  const resumoDosErros = (() => {
+    const chaves = Object.keys(erros || {});
+    if (!chaves.length) return null;
+    // Pela ordem do ecrã; o que não tem campo à vista fica no fim.
+    const noEcra = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].map((el) => el.id.slice(4));
+    const ordem = [...noEcra.filter((k) => chaves.includes(k)), ...chaves.filter((k) => !noEcra.includes(k))];
+    const nome = (k) => {
+      const el = scrollRef.current?.querySelector(`#arr-${k}`);
+      const etiqueta = el?.labels?.[0]?.textContent || el?.getAttribute?.('aria-label');
+      return NOMES_DOS_CAMPOS[k] || (etiqueta ? labelInSentence(etiqueta) : 'um campo');
+    };
+    return { texto: fieldsSummary(ordem.map((k) => ({ name: nome(k), missing: !String(draft[k] ?? '').trim() })), { evenOne: true }), varios: ordem.length > 1 };
+  })();
   const continuar = () => {
     const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
     if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
@@ -580,10 +628,38 @@ export default function Onboarding({ reentry = false, onDone }) {
     .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
-    if (step === 0) { onDone?.(); return; }
+    if (step === 0) {
+      if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
+      return;
+    }
     setSentido(-1);
     setStep((s) => Math.max(0, s - 1));
   };
+  /* O «voltar» do telemóvel recua um passo, e não sai da app (16.ª crítica, P2): uma entrada no
+     histórico por passo. As entradas só se empilham (nunca history.back(), que cruzava com o pushState
+     seguinte, como no «+»): o «Voltar» do ecrã deixa a do passo de sobra, e o avançar seguinte reusa-a.
+     Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
+  useEffect(() => {
+    if (step > entradasRef.current) {
+      for (let i = entradasRef.current; i < step; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
+      entradasRef.current = step;
+    }
+  }, [step]);
+  useEffect(() => {
+    const onPop = (e) => {
+      // O recuo do fecho (desfazerEntradas): é nosso, a app não o vê.
+      if (desfazendoRef.current) { e.stopImmediatePropagation(); desfazendoRef.current(); return; }
+      if (entradasRef.current <= 0) return; // nada nosso: o voltar é o da app
+      entradasRef.current -= 1;
+      e.stopImmediatePropagation();
+      setStep((s) => {
+        if (s > 0) setSentido(-1);
+        return Math.max(0, s - 1);
+      });
+    };
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
+  }, []);
 
   /* ── cabeçalho contextual ─────────────────────────────────────────────
      "Voltar" + barra de progresso de 6 segmentos + "n/6", como o mock. O
@@ -767,7 +843,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         </div>
       </div>
 
-      {barra}
+      <ResumoDosErros.Provider value={resumoDosErros}>{barra}</ResumoDosErros.Provider>
     </div>
   );
 }

@@ -184,6 +184,12 @@ export function divergenceTextV2(reasons = []) {
   return out.map((g) => (g.race ? `${g.race}: ${g.rests.join('; ')}.` : g.text)).join(' ');
 }
 
+/** O aviso de ajuste no v2, uma linha por motivo (14.ª crítica, P2): cada uma com o nome da prova e o
+ *  seu conserto. Juntos numa frase, o conserto não dizia a que treino servia. */
+export function divergenceLinesV2(reasons = []) {
+  return reasons.map((r) => ({ key: r.key, text: r.race ? `${r.race}: ${r.rest}.` : r.text, fix: r.fix || null }));
+}
+
 function raceLabelAAbrir(race) {
   const s = raceLabel(race);
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -245,7 +251,8 @@ export function detectPlanDivergence({
   // prova sem abrir uma conversa). `{ itemId, label }`.
   const push = (key, ref, text, race = null, rest = null, fix = null) => {
     const reason = race ? { key, text, race, rest } : { key, text };
-    reasons.push(fix ? { ...reason, fix } : reason);
+    // `raceLabel` no conserto: com duas provas, dois botões iguais distinguem-se pelo nome dela (16.ª crítica, P3).
+    reasons.push(fix ? { ...reason, fix: race ? { ...fix, raceLabel: race } : fix } : reason);
     parts.push(`${key}:${ref}`);
   };
 

@@ -292,6 +292,15 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
   });
 
+  // 16.ª crítica, P3: a mesma frase da corrida.
+  it('objetivo «99:99:99»: os minutos e os segundos vão até 59', () => {
+    renderAgenda();
+    fillRequiredFields();
+    fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '99:99:99' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
+    expect(screen.getByTestId('ra-erro-goal')).toHaveTextContent('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
+  });
+
   it('um tempo escrito sem distância não se queixa do objetivo, só da distância', () => {
     renderAgenda();
     fillRequiredFields();
@@ -1198,6 +1207,16 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.getByText('Tens alterações por guardar')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
+  it('"Voltar" com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', () => {
+    render(<ToastProvider><RunAgenda onClose={vi.fn()} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(screen.getByTestId('unsaved-missing')).toHaveTextContent('Por corrigir: distância.');
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
   });
 
   it('os detalhes da prova ficam num cartão, com "Guardar prova" na barra', () => {

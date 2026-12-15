@@ -97,8 +97,8 @@ describe('os valores da prova corrida', () => {
   });
   it('no ginásio, «fora do possível» diz o intervalo', () => {
     const treino = (s) => gymValueProblem({ exercises: [{ key: 'a', name: 'Supino', sets: [{ key: 's', ...s }] }] })?.message;
-    expect(treino({ weight: '900', reps: '5' })).toContain('(entre 0 e 600 kg)');
-    expect(treino({ weight: '50', reps: '5000' })).toContain('(entre 0 e 2000)');
+    expect(treino({ weight: '900', reps: '5' })).toContain('Escreve um valor entre 0 e 600 kg.');
+    expect(treino({ weight: '50', reps: '5000' })).toContain('Escreve um valor inteiro entre 0 e 2000 repetições.');
   });
   it('«Editar o registo da prova»: h1 do tamanho dos outros e sem salto de h2 para h4', async () => {
     useAppStore.setState({

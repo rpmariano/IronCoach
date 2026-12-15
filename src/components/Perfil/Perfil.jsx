@@ -201,6 +201,8 @@ export default function Perfil() {
   const [draft, setDraft] = useState({});
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Dois toques no mesmo instante: o estado ainda não mudou no segundo; a ref já (revisão do 16.º lote, B4).
+  const savingRef = useRef(false);
   // A gravação que falhou: a causa na barra, até se mexer em alguma coisa.
   const [saveError, setSaveError] = useState(null);
   useEffect(() => { setSaveError(null); }, [draft]);
@@ -457,8 +459,10 @@ export default function Perfil() {
   };
 
   const handleSave = async () => {
+    if (isSaving || savingRef.current) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
     if (!isDirty) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
+    savingRef.current = true;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -499,6 +503,7 @@ export default function Perfil() {
       refocusIfLost('perfil-guardar');
       return false;
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -668,8 +673,9 @@ export default function Perfil() {
       /* No v2, sem nada por guardar, aria-disabled e não disabled (14.ª crítica, P3): guardado, o botão
          desativava-se e o foco caía no topo da página. Assim fica nele, que diz «Sem alterações para
          guardar»; tocar não faz nada (handleSave sai sem alterações). */
-      disabled={v2 ? isSaving : !isDirty || isSaving}
-      aria-disabled={(v2 && !isDirty) || undefined}
+      disabled={v2 ? false : !isDirty || isSaving}
+      aria-disabled={(v2 && (!isDirty || isSaving)) || undefined}
+      keepFocusWhileLoading={v2}
       aria-describedby={saveHint ? 'perfil-save-hint' : undefined}
       isLoading={isSaving}
       // A tinta vem do próprio Button (resolveModuleInk, a partir do

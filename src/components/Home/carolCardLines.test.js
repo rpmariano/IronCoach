@@ -368,6 +368,13 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
       .toBe('Hoje é dia de prova: Corrida do Tejo, partida às 9:00, daqui a 10 minutos. O teu plano km a km está no hub da prova: arrancas a 4.54.');
   });
 
+  // Dentro do próprio hub, não manda para o hub (frase aprovada pelo Rui, 16.ª crítica).
+  it('no hub: o ritmo do km 1, sem «está no hub da prova»', () => {
+    const r = race({ start_time: '09:00' });
+    expect(linhaDaProvaDeHoje({ race: r, eve: eveDe(r), firstKmPaceLabel: '4.54', agora: at('2026-09-26T08:50:00'), inHub: true }).text)
+      .toBe('Hoje é dia de prova: Corrida do Tejo, partida às 9:00, daqui a 10 minutos. Arrancas a 4.54, como diz o teu plano km a km.');
+  });
+
   it('sem objetivo: o botão marca o objetivo (longe da partida), e a frase pede-o só então', () => {
     const r = race({ start_time: '09:00', target_time_seconds: null });
     const cedo = linhaDaProvaDeHoje({ race: r, eve: eveDe(r), agora: at('2026-09-26T06:30:00') });

@@ -2,6 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
+import { rescueFocus, rescueFocusSoon } from '../../utils/usefulFocus';
+
+/* Depois do conserto e do «Anular», o foco caía no body (16.ª crítica, P2): o botão do conserto sai com
+   o aviso, e o do «Anular» com o toast. Vai ao conserto reposto, se voltou; senão ao título. */
+const SEL_CONSERTO = '[data-testid="home-v2-plan-fix"], [data-testid^="plano-tirar-"], [data-testid^="plano-vespera-"]';
+const focoDepoisDoAnular = () => {
+  // O aviso volta num render a seguir: espera-se por ele (até ~1 s), só enquanto o foco está perdido.
+  const tentar = (vezes) => setTimeout(() => {
+    const el = document.querySelector(SEL_CONSERTO);
+    const at = document.activeElement;
+    const perdido = !at || at === document.body || at.matches?.('h1, main');
+    if (!perdido) return;
+    if (el) el.focus();
+    else if (vezes > 0) tentar(vezes - 1);
+    else rescueFocus();
+  }, 40);
+  tentar(25);
+};
 
 /* O conserto de um toque (7.ª crítica, P1; decisão do Rui): «Tirar a rodagem do dia da prova» tira o
    item do plano aceite (cancelPlanItem, fica no histórico), sem mandar para o chat. O mesmo no
@@ -28,14 +46,15 @@ export default function usePlanFix() {
           showUndoToast(showToast, 'Treino trocado por ativação pré-prova.', async () => {
             const r = await useAppStore.getState().undoEasePlanItem(fix.itemId, antes);
             return r === 'mudou' ? 'O treino já tinha mudado: ficou como está.' : r;
-          });
+          }, { afterUndo: focoDepoisDoAnular });
         }
       } else {
         ok = await store.cancelPlanItem(fix.itemId);
         // O «Anular» vive no aviso: aparece mesmo que o ecrã já tenha saído (8.ª crítica, P2).
-        if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId));
+        if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId), { afterUndo: focoDepoisDoAnular });
       }
     } catch { ok = false; }
+    rescueFocusSoon();
     if (!montado.current) return;
     setConsertando(null);
     if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');

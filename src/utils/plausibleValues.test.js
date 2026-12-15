@@ -89,7 +89,7 @@ describe('gymValueProblem · a editar', () => {
 
 describe('o que se declara no arranque (10.ª crítica)', () => {
   it('km e dias por semana', () => {
-    expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: '9999 km está fora do possível. Escreve um valor entre 0 e 400 km.', days_per_week: '99 está fora do possível. Escreve um número entre 0 e 7.' });
+    expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: '9999 km está fora do possível. Escreve um valor entre 0 e 400 km.', days_per_week: '99 está fora do possível. Escreve um valor inteiro entre 0 e 7.' });
     expect(weeklyHabitProblems({ weekly_km: '-5', days_per_week: '2.5' })).toHaveProperty('days_per_week');
     expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toEqual({});
     expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '' })).toEqual({});
@@ -154,7 +154,7 @@ describe('o exercício sem nome (15.ª crítica, P2)', () => {
   it('com séries escritas, pede o nome no campo dele; vazio, não', async () => {
     const { gymValueProblem } = await import('./plausibleValues');
     const p = gymValueProblem({ exercises: [{ key: 'e9', name: '  ', sets: [{ key: 's1', weight: '40', reps: '10' }] }] });
-    expect(p).toEqual({ exerciseKey: 'e9', field: 'gs-name-e9', message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
+    expect(p).toMatchObject({ exerciseKey: 'e9', field: 'gs-name-e9', message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
     expect(gymValueProblem({ exercises: [{ key: 'e9', name: '', sets: [{ key: 's1', weight: '', reps: '' }] }] })).toBeNull();
     expect(gymValueProblem({ exercises: [{ key: 'c', name: '', type: 'cardio', sets: [{ key: 's1', durationMin: '20' }] }] })?.field).toBe('gs-name-c');
   });
@@ -169,5 +169,31 @@ describe('as metas do Perfil (15.ª crítica, P3)', () => {
     // Já gravado assim e ninguém mexeu: não trava.
     const gravado = { goal_weight_kg: 60, goal_muscle_mass_kg: 75 };
     expect(goalValueProblem('goal_muscle_mass_kg', gravado, gravado)).toBeNull();
+  });
+});
+
+/* 16.ª crítica, P1: uma só regra para números e tempos. */
+describe('a altura em metros', () => {
+  it('«1,78» sugere 178 cm', async () => {
+    const { profileValueProblems } = await import('./plausibleValues');
+    expect(profileValueProblems({ height_cm: '1.78' }).height_cm).toBe('1,78 cm está fora do possível. Querias dizer 178 cm?');
+    expect(profileValueProblems({ height_cm: '17' }).height_cm).toBe('17 cm está fora do possível. Escreve um valor entre 90 e 250 cm.');
+  });
+});
+
+/* 16.ª crítica, P3: «99:99:99» no arranque dizia o formato; na corrida, que os minutos vão até 59. */
+describe('99:99:99 no objetivo da prova do arranque', () => {
+  it('a mesma frase da corrida', async () => {
+    const { raceGoalProblem } = await import('./plausibleValues');
+    expect(raceGoalProblem({ race_distance_km: 10, race_target_time: '99:99:99' })?.message).toBe('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
+  });
+});
+
+/* 16.ª crítica, P3: FC média 400 caía na FC máxima («não pode ser menor do que a média»). */
+describe('a ordem das FC com uma média impossível', () => {
+  it('não diz nada na máxima: o erro é da média', async () => {
+    const { heartRateOrderProblem } = await import('./plausibleValues');
+    expect(heartRateOrderProblem(400, 180)).toBeNull();
+    expect(heartRateOrderProblem(170, 150)).toMatch(/não pode ser menor/);
   });
 });

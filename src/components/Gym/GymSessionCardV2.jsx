@@ -58,7 +58,7 @@ export default function GymSessionCardV2({
   if (isAula && session.duration_seconds) nums.push({ key: 'dur', n: formatDuration(session.duration_seconds), l: 'duração' });
 
   return (
-    <div className="v2-card-gym v2-panel v2-rec" data-testid="gym-card-v2">
+    <div className="v2-card-gym v2-panel v2-rec" data-testid="gym-card-v2" data-record-id={`gym:${session?.id}`}>
       <div className="v2-card-gym-head">
         <i className="v2-dot" style={{ background: 'var(--gym)' }} aria-hidden="true" />
         <span className="v2-card-gym-type">{isAula ? 'Aula' : 'Ginásio'}</span>

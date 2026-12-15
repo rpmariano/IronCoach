@@ -386,7 +386,7 @@ export function momentoDaProva(race, { hour, minute }) {
  * e o balanço, e nunca mais o horário pré-prova. `action.registar` abre o
  * registo da prova, em vez do hub.
  */
-export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora = new Date(), kmHoje = 0 }) {
+export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora = new Date(), kmHoje = 0, inHub = false }) {
   const { date: hoje, hour, minute } = lisbonParts(agora);
   const agoraMin = hour * 60 + minute;
   const raceId = race?.id;
@@ -410,7 +410,10 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
   const s = eve?.schedule || null;
   const inicio = s ? minutosDe(s.start) : null;
   const falta = inicio != null ? inicio - agoraMin : null;
-  const plano = firstKmPaceLabel ? ` O teu plano km a km está no hub da prova: arrancas a ${firstKmPaceLabel}.` : '';
+  // Dentro do próprio hub, não manda para o hub (16.ª crítica; frase aprovada pelo Rui).
+  const plano = !firstKmPaceLabel ? ''
+    : inHub ? ` Arrancas a ${firstKmPaceLabel}, como diz o teu plano km a km.`
+      : ` O teu plano km a km está no hub da prova: arrancas a ${firstKmPaceLabel}.`;
   // Cada ação diz o seu destino (utils/raceActions.js): o plano dos ritmos, ou os Detalhes para o objetivo.
   const abrirPlano = { kind: 'openRacePlan', label: 'Abrir o plano da prova', raceId };
 

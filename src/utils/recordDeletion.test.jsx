@@ -251,3 +251,37 @@ describe('eliminar com «Anular»: conta, ordem e pilha (revisão da 9.ª críti
     });
   });
 });
+
+/* 16.ª crítica, P2: depois do «Anular», o foco caía no body; vai ao registo reposto. */
+describe('«Anular»: o foco vai ao registo reposto', () => {
+  beforeEach(() => {
+    vi.useFakeTimers(); bd.ops.length = 0; bd.error = null; __resetDeletionsForTests();
+    useAppStore.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' } });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  it('o cartão volta, e o foco vai ao primeiro botão dele', async () => {
+    function Lista() {
+      const runs = useAppStore((s) => s.runs);
+      const { showToast } = useToast();
+      return (
+        <main>
+          <h1>Calendário</h1>
+          {runs.map((r) => (
+            <article key={r.id} data-record-id={`run:${r.id}`}>
+              <button type="button">Editar {r.id}</button>
+              <button type="button" onClick={() => deleteRecordWithUndo('run', r, showToast)}>Eliminar {r.id}</button>
+            </article>
+          ))}
+        </main>
+      );
+    }
+    useAppStore.setState({ runs: [A, B, C] });
+    render(<ToastProvider><Lista /></ToastProvider>);
+    fireEvent.click(screen.getByText('Eliminar b'));
+    const anular = screen.getByRole('button', { name: 'Anular' });
+    anular.focus();
+    fireEvent.click(anular);
+    await passa(200);
+    expect(screen.getByText('Editar b')).toHaveFocus();
+  });
+});

@@ -427,6 +427,10 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 /* «Dispensar» por baixo de «Falar com a Carol» lia-se como uma legenda (11.ª crítica): a tinta cheia e o sublinhado dizem que é uma ação. */
 .v2-conflict .v2-act:not(.is-acc) { color: var(--v2-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .v2-conflict-m { font-size: 14.5px; line-height: 1.45; color: var(--text-2); }
+/* Um motivo por linha, com o conserto por baixo (14.ª crítica, P2); um filete entre eles. */
+.v2-conflict-lines { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; }
+.v2-conflict-lines > li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; }
+.v2-conflict-lines > li + li { border-top: 1px solid var(--v2-rule, var(--border)); }
 .v2-pending { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; padding-bottom: 2px; font-size: 14.5px; }
 .v2-pending .v2-dot { margin-right: 8px; }
 .v2-empty { display: grid; gap: 4px; font-size: 14.5px; line-height: 1.45; color: var(--v2-ink2); }

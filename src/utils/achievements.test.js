@@ -48,7 +48,7 @@ describe('uma prova concluída', () => {
 
   it('conta a prova, diz o ordinal e aponta para ela', () => {
     expect(Object.keys(a)).toEqual(['prova_concluida', 'objetivo_batido']);
-    expect(a.prova_concluida.detail).toBe('1.ª prova');
+    expect(a.prova_concluida.detail).toBe('A tua 1.ª prova');
     expect(a.prova_concluida.raceId).toBe('r1');
     expect(a.prova_concluida.raceName).toBe('Meia de Lisboa');
     expect(a.prova_concluida.date).toBe('2026-09-10');
@@ -106,7 +106,7 @@ describe('recorde pessoal e sequência', () => {
   });
 
   it('cada prova avalia-se nela própria: a antiga é a 1.ª e não faz sequência, a nova é a 2.ª, com recorde e sequência', () => {
-    expect(achievementsForRace(dados, 'r0').map((x) => `${x.key}:${x.detail}`)).toEqual(['prova_concluida:1.ª prova']);
+    expect(achievementsForRace(dados, 'r0').map((x) => `${x.key}:${x.detail}`)).toEqual(['prova_concluida:A tua 1.ª prova']);
     expect(achievementsForRace(dados, 'r0')[0].isNew).toBe(false);
     expect(achievementsForRace(dados, 'r1').map((x) => x.key)).toEqual(['prova_concluida', 'recorde_pessoal', 'sequencia']);
     expect(byKey(achievementsForRace(dados, 'r1')).sequencia.detail).toBe('2 provas seguidas');
@@ -164,7 +164,7 @@ describe('a sequência quebra-se para a frente, não para trás', () => {
   });
 
   it('mas as provas registadas continuam a contar para o total', () => {
-    expect(byKey(achievementsForRace(dados, 'r3')).prova_concluida.detail).toBe('3.ª prova');
+    expect(byKey(achievementsForRace(dados, 'r3')).prova_concluida.detail).toBe('A tua 3.ª prova');
   });
 });
 

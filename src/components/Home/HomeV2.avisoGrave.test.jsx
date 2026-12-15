@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 // O HomeV2 é lazy no Home: pré-carregado, o primeiro findBy não espera pela importação.
@@ -97,6 +97,25 @@ describe('a véspera com um treino forte hoje', () => {
   });
 });
 
+/* 14.ª crítica, P2: o aviso de ajuste, uma linha por motivo, cada uma com a prova e o seu conserto (o dia da
+   prova: ver o describe da 15.ª crítica, abaixo). */
+describe('o aviso de ajuste do plano', () => {
+  const emDois = addDaysISO(today, 2);
+  const PROVA2 = { ...PROVA, date: emDois };
+  const PLANO2 = { ...PLANO, period_end: addDaysISO(today, 9) };
+  const NO_DIA = { id: 'nd', plan_id: 'p1', planned_date: emDois, kind: 'corrida', training_type: 'continuo', target_distance_km: 10, status: 'pendente' };
+  const NA_VESPERA = { id: 'nv', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
+  it('um motivo por linha, cada um com o nome da prova e o seu conserto', async () => {
+    useAppStore.setState({ raceEvents: [PROVA2], coachPlans: [PLANO2], coachPlanItems: [{ ...ITEM_PROVA, planned_date: emDois }, NO_DIA, NA_VESPERA] });
+    await renderHome();
+    const linhas = within(screen.getByTestId('home-v2-plan-lines')).getAllByRole('listitem');
+    expect(linhas).toHaveLength(2);
+    for (const l of linhas) expect(l).toHaveTextContent(/^Corrida do Tejo \([^)]+\): /);
+    expect(within(linhas[0]).getByRole('button')).toHaveTextContent('Tirar a rodagem do dia da prova');
+    expect(within(linhas[1]).getByRole('button')).toHaveTextContent('Trocar por ativação pré-prova');
+  });
+});
+
 /* 15.ª crítica, P2: na manhã de uma prova, o aviso de ajuste mostrava o conserto da prova de amanhã. Revisão:
    o conserto da própria prova («Tirar … do dia da prova») serve de manhã e fica. */
 describe('no dia da prova, antes da partida, só o ajuste desta prova', () => {
@@ -126,6 +145,25 @@ describe('no dia da prova, antes da partida, só o ajuste desta prova', () => {
     cenario('00:00', [naoHoje]);
     await renderHome();
     expect(screen.getByTestId('home-v2-plan-conflict')).toHaveTextContent('Trail do Sico');
+  });
+});
+
+/* 16.ª crítica, P3: duas provas com um treino no dia, dois botões iguais «Tirar a rodagem do dia da prova». */
+describe('dois consertos iguais, de duas provas', () => {
+  it('cada botão diz de que prova é, no nome acessível', async () => {
+    const d1 = addDaysISO(today, 3);
+    const d2 = addDaysISO(today, 8);
+    useAppStore.setState({
+      raceEvents: [{ ...PROVA, date: d1 }, { ...PROVA, id: 'r2', name: 'Trail do Sico', date: d2 }],
+      coachPlans: [{ ...PLANO, period_end: addDaysISO(today, 14) }],
+      coachPlanItems: [{ ...ITEM_PROVA, planned_date: d1 }, { ...ITEM_PROVA, id: 'ip2', planned_date: d2 },
+        { ...RODAGEM, planned_date: d1 }, { ...RODAGEM, id: 'i19', planned_date: d2 }],
+    });
+    await renderHome();
+    const fixes = screen.getAllByTestId('home-v2-plan-fix');
+    expect(fixes).toHaveLength(2);
+    expect(fixes[0]).toHaveAccessibleName(/^Tirar a rodagem do dia da prova: Corrida do Tejo \(/);
+    expect(fixes[1]).toHaveAccessibleName(/^Tirar a rodagem do dia da prova: Trail do Sico \(/);
   });
 });
 
@@ -172,6 +210,29 @@ describe('o treino no dia da prova sai com um toque', () => {
     await renderHome();
     expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Falar com a Carol' })).toBeInTheDocument();
+  });
+
+  /* 16.ª crítica, P2: depois do conserto e do «Anular», o foco caía no body. */
+  it('o foco não cai no body: depois do conserto, e depois do «Anular» volta ao conserto reposto', async () => {
+    const cancelPlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'cancelado' } : i)) }));
+      return true;
+    });
+    const restorePlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'pendente' } : i)) }));
+      return true;
+    });
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem, restorePlanItem });
+    await renderHome();
+    const tirar = screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' });
+    tirar.focus();
+    fireEvent.click(tirar);
+    await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body), { timeout: 1500 });
+    const anular = screen.getByRole('button', { name: 'Anular' });
+    anular.focus();
+    fireEvent.click(anular);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toHaveFocus(), { timeout: 1500 });
   });
 
   it('se o plano não muda, diz-se, e o aviso fica', async () => {

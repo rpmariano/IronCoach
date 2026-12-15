@@ -307,9 +307,11 @@ describe('os erros por corrigir têm nome', () => {
   it('o resumo: dois, três, e mais de três', () => {
     const f = (...n) => n.map((name) => ({ name, missing: true }));
     expect(fieldsSummary(f('tempo'))).toBeNull();
-    expect(fieldsSummary(f('tempo', 'distância'))).toBe('Faltam tempo e distância.');
-    expect(fieldsSummary(f('a', 'b', 'c'))).toBe('Faltam a, b e c.');
-    expect(fieldsSummary(f('a', 'b', 'c', 'd', 'e'))).toBe('Faltam a, b e mais 3.');
+    expect(fieldsSummary(f('tempo', 'distância'))).toBe('Faltam: tempo e distância.');
+    expect(fieldsSummary(f('a', 'b', 'c'))).toBe('Faltam: a, b e c.');
+    expect(fieldsSummary(f('a', 'b', 'c', 'd', 'e'))).toBe('Faltam: a, b e mais 3.');
+    // Revisão do 16.º lote: um só, também com os dois pontos («Falta nome da prova.» lia-se sem artigo).
+    expect(fieldsSummary(f('nome da prova'), { evenOne: true })).toBe('Falta: nome da prova.');
     expect(fieldsSummary([{ name: 'a', missing: true }, { name: 'b' }])).toBe('Por corrigir: a e b.');
     expect([labelInSentence('FC média (bpm)'), labelInSentence('Duração')]).toEqual(['FC média', 'duração']);
   });
@@ -385,7 +387,7 @@ describe('13.ª crítica, P2: formatos, «voltar» e números', () => {
     expect(splitOverRunProblem({ splitKm: '10,2', runKm: '10' })).toBeNull();
     expect(splitOverTimeProblem({ splitText: '70:00', runSeconds: 3000 })).toMatch(/demora mais/);
     const series = (reps) => gymValueProblem({ exercises: [{ key: 'a', name: 'Supino', sets: [{ key: 's', reps, weight: '' }] }] });
-    expect(series('8.5')?.message).toMatch(/número inteiro/);
+    expect(series('8.5')?.message).toMatch(/valor inteiro/);
     expect(series('8')).toBeNull();
   });
 });

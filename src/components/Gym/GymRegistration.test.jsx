@@ -166,6 +166,27 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  // 16.ª crítica, P2: com o nome em falta e outro valor impossível, o resumo dos registos.
+  it('nome do exercício em falta e FC média impossível: «Por corrigir: nome do exercício e FC média.»', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^FC média/), { target: { value: '400' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    expect(await screen.findByTestId('save-error-text')).toHaveTextContent('Por corrigir: nome do exercício e FC média.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  // 16.ª crítica, P3: sem nome, a frase da série não diz «exercício, série 1».
+  it('série de um exercício sem nome: «Série 1: …», sem «exercício,»', () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    const reps = screen.getByLabelText(/^Repetições da série 1,/);
+    fireEvent.change(reps, { target: { value: '12,5' } });
+    expect(reps.dataset.problem).toMatch(/^Série 1: 12,5 repetições não existe/);
+  });
+
   it('modo Live: o ✓ de uma série vazia confirma a sugestão da série anterior', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
@@ -540,6 +561,14 @@ describe('GymRegistration — editar sessão existente', () => {
     expect(reps[0]).toHaveValue('10');
     expect(reps[1]).toHaveValue('8');
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
+  });
+
+  // 16.ª crítica, P3: numa edição sem mudanças, «Guardar alterações» estava ativo (no Perfil, desativado).
+  it('sem mudanças, «Guardar alterações» fica desativado; mudado um campo, ativa', () => {
+    render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeDisabled();
+    fireEvent.change(screen.getByDisplayValue('Peito e Tríceps'), { target: { value: 'Push A' } });
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeEnabled();
   });
 
   it('mudar só o nome faz update direto, sem chamar o Gemini', async () => {

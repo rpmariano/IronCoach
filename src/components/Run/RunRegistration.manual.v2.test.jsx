@@ -88,6 +88,15 @@ describe('O registo à mão · Design v2', () => {
     expect(passo5.querySelector('summary')).toHaveTextContent('· 2 preenchidos');
   });
 
+  // 16.ª crítica, P3: numa edição sem mudanças, «Guardar alterações» desativado, como no Perfil.
+  it('a editar sem mudanças, «Guardar alterações» desativado; mudado um campo, ativa', async () => {
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-old" />);
+    await screen.findByTestId('v2-reg-step5');
+    expect(screen.getByRole('button', { name: 'Guardar alterações' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '9' } });
+    expect(screen.getByRole('button', { name: 'Guardar alterações' })).toBeEnabled();
+  });
+
   it('escrever um dado no passo 5 conta-o no resumo', () => {
     aMao();
     const passo5 = screen.getByTestId('v2-reg-step5');
@@ -97,7 +106,7 @@ describe('O registo à mão · Design v2', () => {
 
   it('o esforço: duas linhas de 5, cada botão com 44×44 px; o grupo tem nome e cada botão diz se está escolhido', () => {
     aMao();
-    const grupo = screen.getByRole('group', { name: 'Esforço (1 a 10, opcional)' });
+    const grupo = screen.getByRole('group', { name: 'Esforço (1 a 10)' });
     const botoes = within(grupo).getAllByRole('button');
     expect(botoes).toHaveLength(10);
     expect(grupo).toHaveClass('v2-runreg-effort');
@@ -191,6 +200,33 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 
+  /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
+  it('o aviso de saída com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', async () => {
+    aMao();
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '599' } }); // 5:99
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByTestId('unsaved-missing')).toHaveTextContent(/^Por corrigir: /);
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+  });
+
+  /* Revisão do 16.º lote, B1: «800m» na distância dava 800 km, e «12 kg» lia-se 12 km. */
+  it('a distância com outra unidade não se lê: diz a conta, ou que o campo é em km', () => {
+    aMao();
+    const km = screen.getByLabelText('Distância (km)');
+    fireEvent.change(km, { target: { value: '800m' } });
+    fireEvent.blur(km);
+    expect(km).toHaveAccessibleDescription('800 m são 0,8 km: escreve 0,8.');
+    fireEvent.input(km);
+    fireEvent.change(km, { target: { value: '12 kg' } });
+    fireEvent.blur(km);
+    expect(km).toHaveAccessibleDescription('Este campo é em km: escreve só o número, sem «kg».');
+    fireEvent.input(km);
+    fireEvent.change(km, { target: { value: '12km' } });
+    fireEvent.blur(km);
+    expect(km).not.toHaveAttribute('aria-invalid');
+  });
+
   it('o aviso de saída com tudo o que é preciso: «Gravar e sair» como antes', async () => {
     aMao();
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
@@ -228,6 +264,8 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
     expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('12:00 em 10 km dá 1:12 /km. Querias dizer 1:12:00?');
     await waitFor(() => expect(tempo).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();
+    // Num treino, sem o âmbar da prova (16.ª crítica, P3).
+    expect(screen.getByRole('button', { name: 'Usar 1:12:00' })).not.toHaveClass('is-race');
     fireEvent.click(screen.getByRole('button', { name: 'Usar 1:12:00' }));
     expect(tempo).toHaveValue('1:12:00');
     expect(screen.queryByTestId('rr-duracao-erro')).not.toBeInTheDocument();

@@ -115,6 +115,9 @@ export function Button({
   moduleColor,
   isLoading = false,
   disabled = false,
+  // A gravar, o botão fica com o foco (aria-disabled, não disabled): desativado, o foco caía no body
+  // (16.ª crítica, P2). Quem o usa trava o segundo toque.
+  keepFocusWhileLoading = false,
   icon,
   style,
   ...props
@@ -175,7 +178,7 @@ export function Button({
     return (
       <button
         className={cn(papel.cls, papel.cls.startsWith('v2-btn') && size === 'sm' && 'is-sm', 'is-ic is-auto', 'mt-0', className)}
-        disabled={disabled || isLoading}
+        disabled={disabled || (isLoading && !keepFocusWhileLoading)}
         style={style}
         {...props}
       >
@@ -198,7 +201,7 @@ export function Button({
   return (
     <button
       className={cn(baseClasses, v2 && variant === 'danger' ? 'v2-btn-danger' : moduleQuiet ? 'v2-btn-module' : variants[variant], sizes[size], className)}
-      disabled={disabled || isLoading}
+      disabled={disabled || (isLoading && !keepFocusWhileLoading)}
       style={inlineStyle}
       {...props}
     >

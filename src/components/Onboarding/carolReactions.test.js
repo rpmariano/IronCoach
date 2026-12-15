@@ -32,11 +32,12 @@ describe('reactToGoal', () => {
 
   it('com a prova já marcada (reentrada), não promete perguntar o que já sabe', () => {
     const r = reactToGoal({ goal: 'prova', race_name: 'Maratona do Porto', race_date: '2026-11-08', race_distance_km: '42.2' });
-    expect(r.text).toBe('Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.');
+    expect(r.text).toBe('Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.');
     expect(r.text).not.toMatch(/pergunto-te/);
     semEmojiNemExclamacao(r);
     // Sem data, continua a prometer a pergunta.
-    expect(reactToGoal({ goal: 'prova', race_date: '' }).text).toMatch(/pergunto-te qual é/);
+    // «Antes de acabarmos»: a prova é o passo 7, e não «daqui a três passos» (16.ª crítica).
+    expect(reactToGoal({ goal: 'prova', race_date: '' }).text).toBe('Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é.');
   });
 });
 

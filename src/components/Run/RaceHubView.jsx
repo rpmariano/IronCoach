@@ -140,7 +140,7 @@ export default function RaceHubView({
   const v2 = useDesignV2();
   /* No v2, a frase da Carol na véspera e no dia da prova é a fala única (utils/raceDayVoice.js):
      às 22:35 o hub dizia «Parte com calma» com a prova já corrida. */
-  const raceVoice = useRaceDayVoice(v2 ? race : null);
+  const raceVoice = useRaceDayVoice(v2 ? race : null, { inHub: true });
   const [confirmCompleted, setConfirmCompleted] = useState(false);
 
   // Os planos aceites com a Carol: antes do ciclo, o parecer manda seguir

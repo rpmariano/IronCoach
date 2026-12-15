@@ -360,9 +360,9 @@ describe('Perfil — FC em repouso (resting_hr_bpm)', () => {
     const campo = screen.getByDisplayValue('52');
     fireEvent.change(campo, { target: { value } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
-    expect(await screen.findByTestId('save-error-line')).toHaveTextContent(/: -?\d+ bpm está fora do possível\. Escreve um número entre 25 e 120 bpm\.$/);
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent(/: -?\d+ bpm está fora do possível\. Escreve um valor inteiro entre 25 e 120 bpm\.$/);
     expect(campo).toHaveAttribute('aria-invalid', 'true');
-    expect(campo).toHaveAccessibleDescription(`${value} bpm está fora do possível. Escreve um número entre 25 e 120 bpm.`);
+    expect(campo).toHaveAccessibleDescription(`${value} bpm está fora do possível. Escreve um valor inteiro entre 25 e 120 bpm.`);
     await waitFor(() => expect(campo).toHaveFocus());
     expect(mocks.updates.length).toBe(0);
     fireEvent.change(campo, { target: { value: '58' } });

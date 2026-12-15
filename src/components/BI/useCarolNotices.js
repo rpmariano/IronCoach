@@ -4,7 +4,7 @@ import { useToast } from '../shared/ToastProvider';
 import { sameAccount } from '../../utils/accountScope';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { pendingRaceBalanceCandidate, pendingBlockEndAlert, pendingPlanResumeAlert, dismissProactiveAlert } from '../../utils/coachProactive';
-import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, allReasonsFixable } from '../../utils/planDivergence';
+import { detectPlanDivergence, detectRaceConflict, raceLabel, wasDivergenceHandled, withoutCoveredAdherence, divergenceTextV2, divergenceLinesV2, allReasonsFixable } from '../../utils/planDivergence';
 import { todayISO } from '../../lib/utils';
 import { isInsightHidden } from '../../utils/insightState';
 import { interventionKey, raceConflictKey } from '@formulas/proactiveTriggers.ts';
@@ -272,6 +272,8 @@ export default function useCarolNotices() {
       title: 'O plano precisa de um ajuste',
       // No v2, o nome da prova uma vez só (4.ª crítica, P2).
       message: v2 ? divergenceTextV2(divergence.reasons) : divergence.reasons.map((r) => r.text).join(' '),
+      // No Início v2, uma linha por motivo, com o conserto dela (14.ª crítica, P2).
+      ...(v2 ? { lines: divergenceLinesV2(divergence.reasons) } : {}),
       onTalk: openCoach,
       /* Os consertos de um toque (7.ª crítica, P1): o treino no dia da prova tira-se ali mesmo
          (cancelPlanItem, que o deixa no histórico do plano). `fixesAll`: com todos os motivos

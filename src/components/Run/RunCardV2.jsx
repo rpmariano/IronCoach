@@ -40,7 +40,7 @@ export default function RunCardV2({
   const hasBio = details.ground_contact_time_ms || details.vertical_oscillation_cm || details.asymmetry_pct || details.leg_stiffness_kn_m;
 
   return (
-    <article className="v2-panel v2-card-run v2-rec" data-testid="run-card-v2">
+    <article className="v2-panel v2-card-run v2-rec" data-testid="run-card-v2" data-record-id={`run:${run?.id}`}>
       <div className="v2-card-run-head">
         <i className="v2-dot" style={{ background: 'var(--run)' }} aria-hidden="true" />
         {walk && <PersonStanding size={14} className="v2-card-run-walk" aria-label="Caminhada" data-testid="icone-caminhada" />}

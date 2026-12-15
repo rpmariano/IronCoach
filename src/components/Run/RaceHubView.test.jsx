@@ -376,7 +376,7 @@ describe('RaceHubView — conquistas da prova', () => {
 
     const seccao = screen.getByTestId('race-hub-achievements');
     expect(seccao).toHaveTextContent('Prova concluída');
-    expect(seccao).toHaveTextContent('1.ª prova');
+    expect(seccao).toHaveTextContent('A tua 1.ª prova');
     expect(seccao).toHaveTextContent('Objetivo batido');
     expect(seccao).toHaveTextContent('(objetivo 1:55:00)');
   });

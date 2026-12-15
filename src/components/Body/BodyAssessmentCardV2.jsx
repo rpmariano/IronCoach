@@ -41,7 +41,7 @@ export default function BodyAssessmentCardV2({
 
 
   return (
-    <article className="v2-panel v2-card-body v2-rec" data-testid="v2-card-body">
+    <article className="v2-panel v2-card-body v2-rec" data-testid="v2-card-body" data-record-id={`body:${assessment?.id}`}>
       <header className="v2-card-body-head">
         <span className="v2-card-body-type">
           <i className="v2-dot" style={{ background: 'var(--body)' }} aria-hidden="true" data-testid="v2-card-body-dot" />
