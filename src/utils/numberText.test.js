@@ -1,3 +1,4 @@
+import { numberFromText, numberTextProblem } from './numberText';
 
 /* 16.ª crítica, P1: a unidade colada ao número conta em todos os campos, não só na carga. */
 describe('o número com a unidade', () => {
@@ -25,5 +26,21 @@ describe('a unidade do campo', () => {
     expect(unitFromLabel('Desnível positivo (metros)')).toBe('m');
     expect(unitFromLabel('Peso da série 1 (kg), Supino')).toBe('kg');
     expect(unitFromLabel('Distância total (km, opcional)')).toBe('km');
+  });
+});
+
+describe('17.ª crítica, P2: o exemplo do erro vem do próprio campo', () => {
+  it('pela unidade do campo', () => {
+    expect(numberTextProblem('metros', '3 x', 'dias')).toBe('Escreve só o número, por exemplo 4.');
+    expect(numberTextProblem('decimal', 'abc', 'cm')).toBe('Escreve só o número, por exemplo 180.');
+    expect(numberTextProblem('metros', 'abc', 'kcal')).toBe('Escreve só o número, por exemplo 1800.');
+  });
+  it('libras e milhas convertem-se com a conta à vista', () => {
+    expect(numberTextProblem('decimal', '160 lb', 'kg')).toBe('160 lb são 72,575 kg: escreve 72,575.');
+    expect(numberTextProblem('decimal', '10 mi', 'km')).toBe('10 mi são 16,093 km: escreve 16,093.');
+  });
+  it('«3 dias» no campo dos dias lê-se 3, e «35 anos» na idade 35', () => {
+    expect(numberFromText('metros', '3 dias', 'dias')).toBe('3');
+    expect(numberFromText('metros', '35 anos', 'anos')).toBe('35');
   });
 });

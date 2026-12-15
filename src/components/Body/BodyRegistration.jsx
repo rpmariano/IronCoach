@@ -646,7 +646,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     <div key={`${m.key}-${restoreSeq}`} className="min-w-0">
       <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
-        number="decimal"
+        // Os inteiros (kcal, idade, visceral) leem os milhares: «1.800» kcal eram 1,8 (17.ª crítica, P2).
+        number={m.dec === 0 ? 'metros' : 'decimal'}
         id={`br-${m.key}`}
         problem={metricProblem(m)}
         showProblem={metricsTried}

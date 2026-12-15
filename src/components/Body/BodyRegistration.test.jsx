@@ -185,6 +185,22 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     expect(body.metrics).toEqual({ weight_kg: 78.5 });
   });
 
+  it('«1.800» e «1 800» kcal no metabolismo basal são mil e oitocentas, não 1,8 (17.ª crítica, P2)', () => {
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    fireEvent.click(screen.getByTestId('body-reg-others'));
+    const campo = screen.getByLabelText('Metabolismo basal (kcal)');
+    for (const v of ['1.800', '1 800']) {
+      fireEvent.change(campo, { target: { value: v } });
+      fireEvent.blur(campo);
+      expect(campo).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText(/kcal: .*1,8|entre/)).toBeNull();
+    }
+    fireEvent.change(campo, { target: { value: 'muito' } });
+    fireEvent.blur(campo);
+    expect(screen.getByText('Escreve só o número, por exemplo 1800.')).toBeInTheDocument();
+  });
+
   it('o que ele escreve durante a leitura não se perde', async () => {
     let finish;
     mocks.invoke.mockImplementationOnce(() => new Promise((r) => { finish = r; }));
