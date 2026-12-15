@@ -69,19 +69,6 @@ html.design-v2 .v2-runreg-go button:focus-visible { outline: 2px solid var(--rac
 .v2-runreg-effort { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 8px; }
 .v2-runreg-effort > button { min-width: 44px; min-height: 44px; }
 
-/* O cabeçalho do registo (o título e o X) fica à vista com o scroll, por baixo do cabeçalho da app. */
-.reg-head-sticky {
-  /* Com o aviso da conta a apagar (AccountDeletionBanner, --deletion-banner-h), por baixo dele. */
-  position: sticky; top: calc(var(--header-h, 0px) + var(--deletion-banner-h, 0px)); z-index: 20;
-  background: var(--bg-app); margin-left: -4px; margin-right: -4px; padding: 8px 5px;
-  /* A faixa entre o fim do cabeçalho da app e o --header-h (o padding do scroll) tapa-se com o fundo. */
-  box-shadow: 0 -12px 0 var(--bg-app);
-}
-/* O <main> e o <body> têm overflow-y: auto, mas quem rola é a raiz: com eles, o sticky ficava preso a
-   um contentor que nunca rola. Só enquanto este cabeçalho está no ecrã, deixam o overflow (o corte
-   horizontal fica no <html>, que o passa à janela). */
-html.design-v2 body:has(.reg-head-sticky),
-html.design-v2 main:has(.reg-head-sticky) { overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .v2-runreg-more > summary::after { transition: transform .15s ease; }
 }

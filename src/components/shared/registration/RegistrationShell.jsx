@@ -38,9 +38,10 @@ export default function RegistrationShell({
   // e os testes procuram o bloco dos campos pelo id.
   cardClassName = '', actionBarClassName = '', bodyTestId = undefined,
   bare = false, overlays = null, containerClassName = 'space-y-4 fade-in',
-  // Opcionais, só quem os pede (a Corrida no v2, 3.ª crítica): o cabeçalho fixo com o scroll, e o
+  // O cabeçalho fixo com o scroll, com o × sempre à mão: em todos os registos (14.ª crítica, P2; era só a
+  // Corrida no v2, 3.ª crítica). Opcional, só quem o pede: o
   // que falta para gravar — com ele, o aviso de saída não oferece «Gravar e sair».
-  stickyHeader = false, leaveMissing = null,
+  stickyHeader = isDesignV2(), leaveMissing = null,
   /* `field`: o id do campo que o causou, que se marca sozinho (FieldErrorContext); `fieldErrorId`: a
      frase dele, se não for a da barra. `onClear`: corrigido o campo (ou, sem campo, ao mexer no
      formulário), a frase sai da barra. Também a de uma gravação que falhou (10.ª crítica): mudado o

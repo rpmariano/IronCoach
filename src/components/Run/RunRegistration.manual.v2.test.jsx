@@ -41,9 +41,11 @@ vi.mock('../../lib/image', () => ({
 
 const PROFILE = { id: 'user-1' };
 const CSS = readFileSync(resolve(__dirname, '../../styles/v2-runreg.css'), 'utf8');
-const rule = (sel) => {
-  const i = CSS.indexOf(`${sel} {`);
-  return i < 0 ? '' : CSS.slice(i, CSS.indexOf('}', i));
+// O cabeçalho fixo passou para as peças partilhadas dos registos (14.ª crítica, P2).
+const SHARED_CSS = readFileSync(resolve(__dirname, '../../styles/v2-registo-partilhado.css'), 'utf8');
+const rule = (sel, css = CSS) => {
+  const i = css.indexOf(`${sel} {`);
+  return i < 0 ? '' : css.slice(i, css.indexOf('}', i));
 };
 const aMao = () => {
   render(<RunRegistration onClose={vi.fn()} />);
@@ -115,9 +117,9 @@ describe('O registo à mão · Design v2', () => {
     expect(within(cab).getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
     expect(within(cab).getByRole('heading', { name: 'Nova corrida' })).toBeInTheDocument();
     // Por baixo do cabeçalho da app e, com a conta a apagar, também do aviso (--deletion-banner-h).
-    expect(rule('.reg-head-sticky')).toMatch(/position: sticky; top: calc\(var\(--header-h, 0px\) \+ var\(--deletion-banner-h, 0px\)\)/);
+    expect(rule('.reg-head-sticky', SHARED_CSS)).toMatch(/position: sticky; top: calc\(var\(--header-h, 0px\) \+ var\(--deletion-banner-h, 0px\)\)/);
     // O <main> e o <body> (overflow-y: auto, mas quem rola é a raiz) deixam o overflow enquanto ele está no ecrã.
-    expect(CSS).toMatch(/html\.design-v2 body:has\(\.reg-head-sticky\),\s*html\.design-v2 main:has\(\.reg-head-sticky\) \{ overflow: visible; \}/);
+    expect(SHARED_CSS).toMatch(/html\.design-v2 body:has\(\.reg-head-sticky\),\s*html\.design-v2 main:has\(\.reg-head-sticky\) \{ overflow: visible; \}/);
   });
 
   it('«Preencher à mão» da folha das métricas em falta, com o que falta no passo 5: abre-o e leva o foco ao campo', async () => {
