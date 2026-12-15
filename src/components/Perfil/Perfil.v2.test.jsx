@@ -149,7 +149,7 @@ describe('Perfil — Design v2', () => {
     ligarV2();
     render(<Perfil />);
     guardar = screen.getByRole('button', { name: /Guardar alterações/ });
-    expect(guardar).toBeDisabled();
+    expect(guardar).toHaveAttribute('aria-disabled', 'true');
     const hint = screen.getByTestId('perfil-save-hint');
     expect(hint).toHaveTextContent('Sem alterações para guardar');
     expect(hint).toHaveClass('sr-only');
@@ -277,7 +277,7 @@ describe('Perfil — Design v2', () => {
     ligarV2();
     render(<Perfil />);
     const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
-    expect(guardar).toBeDisabled();
+    expect(guardar).toHaveAttribute('aria-disabled', 'true');
     expect(guardar).toHaveClass('v2-btn');
     expect(guardar.className).not.toMatch(/bg-|opacity-/);
     expect(guardar.getAttribute('style') || '').not.toMatch(/background|opacity/);

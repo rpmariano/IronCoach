@@ -11,7 +11,7 @@ import RunRegistration from '../Run/RunRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 
 /* 10.ª crítica, P2 · o foco depois de uma gravação que falhou, e o erro antigo que sai da barra. */
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), escritaOk: false }));
 vi.mock('../../lib/supabase', () => {
   const falha = { data: null, error: { message: 'rede' } };
   const q = (escrita = false) => {
@@ -19,7 +19,7 @@ vi.mock('../../lib/supabase', () => {
     for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'lte', 'in', 'is', 'not', 'neq']) o[m] = () => o;
     for (const m of ['single', 'maybeSingle']) o[m] = async () => (escrita ? falha : { data: null, error: null });
     for (const m of ['update', 'insert', 'upsert', 'delete']) o[m] = () => q(true);
-    o.then = (r, j) => Promise.resolve(escrita ? falha : { data: [], error: null }).then(r, j);
+    o.then = (r, j) => Promise.resolve(escrita && !mocks.escritaOk ? falha : { data: [], error: null }).then(r, j);
     return o;
   };
   return {
@@ -31,6 +31,7 @@ vi.mock('../../lib/supabase', () => {
 beforeEach(() => {
   window.localStorage.clear();
   mocks.invoke.mockReset();
+  mocks.escritaOk = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   useAppStore.setState({
     profile: { id: 'u1', display_name: 'Atleta', gender: 'M', height_cm: 180, weight_kg: 81 }, session: { user: { id: 'u1', email: 'a@b.pt' } },
@@ -43,6 +44,27 @@ afterEach(() => { cleanup(); act(() => setDesignV2(false)); vi.restoreAllMocks()
 
 // Como no browser: o botão que se desativa ao gravar larga o foco.
 const tocarEPerderOFoco = (b) => { b.focus(); fireEvent.click(b); b.blur(); };
+
+/* 14.ª crítica, P3: guardado o Perfil, o botão desativava-se e o foco caía no topo da página. */
+describe('o foco depois de guardar', () => {
+  it('Perfil: fica no «Guardar alterações», que diz que não há nada para guardar', async () => {
+    mocks.escritaOk = true;
+    render(<ToastProvider><Perfil /></ToastProvider>);
+    fireEvent.change(document.getElementById('perfil-altura'), { target: { value: '181' } });
+    const guardar = document.getElementById('perfil-guardar');
+    guardar.focus();
+    fireEvent.click(guardar);
+    await screen.findByText('Guardado com sucesso');
+    await waitFor(() => expect(guardar).toHaveAttribute('aria-disabled', 'true'));
+    expect(guardar).toHaveFocus();
+    expect(guardar).not.toBeDisabled();
+    expect(guardar).toHaveAccessibleDescription('Sem alterações para guardar');
+    // Tocar outra vez não grava nada.
+    const antes = useAppStore.getState().profile;
+    fireEvent.click(guardar);
+    expect(useAppStore.getState().profile).toBe(antes);
+  });
+});
 
 describe('o foco depois de falhar', () => {
   it('Perfil: volta ao «Guardar alterações»', async () => {

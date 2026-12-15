@@ -83,3 +83,8 @@ label.v2-pfs-switch.v2-aspeto-vibra { margin-top: 12px; padding-top: 12px; borde
 .v2-aspeto-amostra-painel span { display: block; height: 4px; border-radius: 2px; }
 .v2-aspeto-amostra-painel span:first-child { width: 80%; }
 .v2-aspeto-amostra-painel span:last-child { width: 45%; }
+
+/* «Guardar alterações» sem nada por guardar (14.ª crítica, P3): aria-disabled em vez de disabled, para o
+   foco ficar nele depois de guardar. Com o aspeto do :disabled comum da .v2-btn. */
+.v2-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.v2-btn[aria-disabled="true"]:active { transform: none; }
