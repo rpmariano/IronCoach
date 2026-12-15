@@ -657,6 +657,24 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     expect(screen.queryByTestId('coach-retry')).not.toBeInTheDocument();
   });
 
+  // Revisão da 18.ª: só com imagens (retryText vazio), startsWith('') apagava a mensagem anterior.
+  it('«Reenviar» de uma mensagem só com imagens não apaga a mensagem anterior do atleta', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { model_message: { id: 'r2', content: 'Vi a imagem.' }, suggestions: [] }, error: null });
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: [], error: null });
+      return profilesChain({ data: { coach_chat_busy_since: null }, error: null });
+    });
+    renderCoach();
+    act(() => useAppStore.setState({ coachMessages: [
+      { id: 'u0', role: 'user', content: 'Mensagem antiga' },
+      { id: 'a0', role: 'assistant', content: 'Resposta antiga' },
+      { id: 'f1', role: 'assistant', content: COACH_IMMEDIATE_FAILURE_TEXT, retryText: '', retryExtras: { images: ['data:image/jpeg;base64,AAA'] } },
+    ] }));
+    const retry = await screen.findByTestId('coach-retry');
+    await act(async () => { fireEvent.click(retry); });
+    expect(useAppStore.getState().coachMessages.map((m) => m.id)).toContain('u0');
+  });
+
   it('sem rede nenhuma: não espera os 3 minutos — avisa ao fim de ~12 s, com o "Reenviar"', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
     supabase.from.mockImplementation((table) => {

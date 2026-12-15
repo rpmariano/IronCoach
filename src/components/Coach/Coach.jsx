@@ -1691,7 +1691,9 @@ export default function Coach() {
     const i = visibleMessages.indexOf(retryMsg);
     const antes = [...visibleMessages.slice(0, i)].reverse().find((m) => m.role === 'user');
     removeCoachMessage(retryMsg.id);
-    if (antes && String(antes.content || '').startsWith(String(retryMsg.retryText || '').trim())) removeCoachMessage(antes.id);
+    // Só com texto: sem ele (só imagens), startsWith('') apagava a mensagem anterior, fosse qual fosse.
+    const texto = String(retryMsg.retryText || '').trim();
+    if (texto && antes && String(antes.content || '').startsWith(texto)) removeCoachMessage(antes.id);
     handleSend(retryMsg.retryText, retryMsg.retryExtras);
     setTimeout(() => textareaRef.current?.focus(), 0);
   };
