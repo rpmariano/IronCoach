@@ -9,7 +9,7 @@ import { todayISO, addDaysISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
 import { planWeekLabel, noPlanCopy } from './DayPlanCard';
-import { formatDayMonth, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
+import { formatDayMonth, formatDayRange, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
 import { dayOfRaceFixLabel } from '../../utils/planDivergence';
@@ -360,7 +360,7 @@ export default function PlanoScreen({ onClose }) {
 
   const endISO = addDaysISO(planWindow.start, planWindow.days - 1);
   // Sem travessões no texto: «1 set. a 7 set.» (era «1 set. – 7 set.»).
-  const subtitle = [`${formatDayMonth(planWindow.start)} a ${formatDayMonth(endISO)}`, raceName].filter(Boolean).join(' · ');
+  const subtitle = [formatDayRange(planWindow.start, endISO), raceName].filter(Boolean).join(' · ');
 
   return (
     <div className="v2-screen v2-plano fade-in" data-testid="plano-screen">
@@ -378,7 +378,7 @@ export default function PlanoScreen({ onClose }) {
           const isCurrent = w.start === thisWeekStart;
           const label = isCurrent ? 'Esta semana'
             : w.start === addDaysISO(thisWeekStart, 7) ? 'Próxima semana'
-              : `Semana de ${formatDayMonth(w.start)} a ${formatDayMonth(addDaysISO(w.start, 6))}`;
+              : `Semana de ${formatDayRange(w.start, addDaysISO(w.start, 6))}`;
           return (
           <div key={w.start} ref={isCurrent ? currentWeekRef : null} style={{ scrollMarginTop: 12 }}>
             {/* As semanas são títulos de nível 2 e os dias de nível 3 (13.ª crítica, P3): o ecrã só tinha o h1. */}

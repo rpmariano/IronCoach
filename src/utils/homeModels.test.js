@@ -266,3 +266,11 @@ describe('homeModels — caminhada no plano', () => {
     expect(planItemTitle({ kind: 'corrida', training_type: 'caminhada' })).toBe('Caminhada');
   });
 });
+
+describe('formatDayRange (14.ª crítica, P3)', () => {
+  it('no mesmo mês, o mês uma vez; entre dois, os dois', async () => {
+    const { formatDayRange } = await import('./homeModels');
+    expect(formatDayRange('2027-01-04', '2027-01-10')).toBe('4 a 10 jan');
+    expect(formatDayRange('2026-12-09', '2027-01-04')).toBe('9 dez a 4 jan');
+  });
+});

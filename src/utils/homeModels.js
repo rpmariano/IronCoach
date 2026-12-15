@@ -25,6 +25,13 @@ export function formatDayMonth(dateISO) {
   return format(parseISO(dateISO), 'd MMM', { locale: pt });
 }
 
+/** «4 a 10 jan» no mesmo mês, «28 dez a 3 jan» entre dois (14.ª crítica, P3: «4 jan a 10 jan»). */
+export function formatDayRange(startISO, endISO) {
+  if (!startISO || !endISO) return '';
+  const mesmoMes = String(startISO).slice(0, 7) === String(endISO).slice(0, 7);
+  return `${mesmoMes ? format(parseISO(startISO), 'd', { locale: pt }) : formatDayMonth(startISO)} a ${formatDayMonth(endISO)}`;
+}
+
 /** "domingo" — para o eyebrow da persiana das refeições. */
 export function formatWeekday(dateISO) {
   if (!dateISO) return '';
