@@ -91,7 +91,9 @@ describe('o que se declara no arranque (10.ª crítica)', () => {
   it('km e dias por semana', () => {
     expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: '9999 km está fora do possível. Escreve um valor entre 0 e 400 km.', days_per_week: '99 está fora do possível. Escreve um valor inteiro entre 0 e 7.' });
     expect(weeklyHabitProblems({ weekly_km: '-5', days_per_week: '2.5' })).toHaveProperty('days_per_week');
-    expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toEqual({});
+    // 37,5 km em 0 dias deixou de passar (18.ª crítica, P2).
+    expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toHaveProperty('days_per_week');
+    expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '3' })).toEqual({});
     expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '' })).toEqual({});
   });
   it('a prova: passada, longa de mais, objetivo ilegível ou impossível', () => {
@@ -195,5 +197,24 @@ describe('a ordem das FC com uma média impossível', () => {
     const { heartRateOrderProblem } = await import('./plausibleValues');
     expect(heartRateOrderProblem(400, 180)).toBeNull();
     expect(heartRateOrderProblem(170, 150)).toMatch(/não pode ser menor/);
+  });
+});
+
+describe('18.ª crítica (P2): validação', () => {
+  it('a caminhada tem limites próprios: 3:00 /km não passa, 9:00 /km sim; a corrida a 3:00 /km continua a passar', async () => {
+    const { runTimeProblem: rtp } = await import('./plausibleValues');
+    expect(rtp({ text: '15:00', distanceKm: 5, walk: true })?.message).toMatch(/a andar, não se vai tão depressa/);
+    expect(rtp({ text: '45:00', distanceKm: 5, walk: true })).toBeNull();
+    expect(rtp({ text: '15:00', distanceKm: 5 })).toBeNull();
+  });
+  it('0 repetições numa série não passa', async () => {
+    const { gymValueProblems } = await import('./plausibleValues');
+    const out = gymValueProblems({ exercises: [{ key: 'a', name: 'Supino', type: 'forca', sets: [{ key: 's1', weight: '60', reps: '0' }] }] });
+    expect(out.map((p) => p.field)).toContain('gs-reps-s1');
+  });
+  it('km por semana com 0 dias não passa', async () => {
+    const { weeklyHabitProblems } = await import('./plausibleValues');
+    expect(weeklyHabitProblems({ weekly_km: '80', days_per_week: '0' }).days_per_week).toBe('Com 80 km por semana, corres pelo menos um dia. Escreve quantos.');
+    expect(weeklyHabitProblems({ weekly_km: '0', days_per_week: '0' })).toEqual({});
   });
 });

@@ -14,8 +14,11 @@ import { todayISO } from '../../lib/utils';
 import { raceGoalProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { numberFromText, numberTextProblem, unitKey } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
+import { ensurePushSubscription } from '../../lib/push';
+import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
+import '../../styles/v2-perfil.css';
 
 /* Os ecrãs do arranque (os passos + o fecho), recriados a partir da secção "Onboarding · o
    arranque" de specs/design-handoff-2026-09/design/"IronCoach - App.dc.html". No Design v2 (lote 2
@@ -294,7 +297,11 @@ export function StepQuemEs({ draft, set, errors = {} }) {
             type="text"
             placeholder="Ex.: Lisboa, Porto"
             value={draft.training_city || ''}
-            onChange={(e) => set('training_city', e.target.value)}
+            onChange={(e) => {
+              // Escrito à mão, o sítio escolhido deixa de valer: as coordenadas eram dele.
+              set('training_city', e.target.value);
+              if (draft.training_lat != null) { set('training_lat', null); set('training_lon', null); set('training_altitude_m', null); }
+            }}
           />
           <Field
             label="FC em repouso (opcional)"
@@ -310,10 +317,66 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         </div>
       </div>
 
+      <ProcurarCidade draft={draft} set={set} />
+
       <CarolNote>
         A cidade permite-me ver a previsão do tempo para os teus treinos. A FC em repouso ajuda-me a vigiar a fadiga.
       </CarolNote>
     </>
+  );
+}
+
+/* A cidade com coordenadas (18.ª crítica, P1): sem training_lat/lon não há previsão do tempo,
+   e a Carol prometia-a. A mesma procura do Perfil; escolhido um sítio, gravam-se as quatro colunas. */
+function ProcurarCidade({ draft, set }) {
+  const [escolhas, setEscolhas] = useState(null);
+  const [aProcurar, setAProcurar] = useState(false);
+  const [falha, setFalha] = useState('');
+  const seq = useRef(0);
+  const texto = String(draft.training_city || '').trim();
+  if (!texto && !escolhas) return null;
+  const escolhido = draft.training_lat != null;
+  const procurar = async () => {
+    const n = ++seq.current;
+    setAProcurar(true);
+    setFalha('');
+    try {
+      const r = await searchTrainingPlaces(texto);
+      if (n === seq.current) setEscolhas(r);
+    } catch {
+      if (n === seq.current) { setEscolhas(null); setFalha('Não consegui procurar agora. Tenta daqui a pouco.'); }
+    } finally {
+      if (n === seq.current) setAProcurar(false);
+    }
+  };
+  const escolher = (p) => {
+    for (const [k, v] of Object.entries(trainingPlaceFields(p))) set(k, v);
+    setEscolhas(null);
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      {escolhido ? (
+        <p data-testid="arr-cidade-escolhida" style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>Sítio escolhido: {texto}.</p>
+      ) : (
+        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} disabled={aProcurar || texto.length < 2} onClick={procurar}>
+          {aProcurar ? 'A procurar…' : 'Procurar a cidade'}
+        </button>
+      )}
+      <div aria-live="polite">
+        {falha && <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--danger)' }}>{falha}</p>}
+        {escolhas && escolhas.length === 0 && (
+          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--v2-ink2)' }}>Não encontrei esse sítio. Experimenta a cidade ou a vila mais perto.</p>
+        )}
+        {escolhas && escolhas.length > 0 && (
+          <div data-testid="arr-cidade-escolhas" style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>{escolhas.length === 1 ? 'Encontrei. É aqui?' : 'Encontrei vários. Qual é o teu?'}</p>
+            {escolhas.map((p) => (
+              <button key={p.id} type="button" className="v2-perfil-choice" onClick={() => escolher(p)}>{p.label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -405,7 +468,8 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>
         <Field
           label="Km por semana"
-          number="carga"
+          /* Decimal, como a distância (18.ª crítica, P2): «1.200» era 1200 aqui e 1,2 na prova. */
+          number="decimal"
           id="arr-weekly_km"
           error={errors.weekly_km}
           value={draft.weekly_km}
@@ -492,17 +556,19 @@ export const CATEGORIAS_MEMORIAS = [
   { key: 'preferencia_treino', label: 'Preferência de treino', hint: 'Ex.: Prefiro correr ao ar livre' },
 ];
 
+/* O que se grava é o que o chip diz, palavra por palavra (18.ª crítica, P2): o texto escondido
+   inventava pormenores («joelho direito», «pé esquerdo», «bebé em casa») que o atleta não disse. */
 export const EXEMPLOS_MEMORIAS = [
-  { category: 'disponibilidade', note: 'Só posso treinar de manhã cedo (antes das 7h)', icon: Clock, label: 'Manhã cedo (< 7h)' },
-  { category: 'disponibilidade', note: 'Treino ao final do dia, após o trabalho', icon: Moon, label: 'Treino à noite' },
-  { category: 'disponibilidade', note: 'Disponível às terças, quintas e sábados', icon: CalendarDays, label: 'Ter, Qui e Sáb' },
-  { category: 'disponibilidade', note: 'Segunda-feira é sempre dia de descanso', icon: BedDouble, label: 'Segundas descanso' },
-  { category: 'limitacao_fisica', note: 'Sensibilidade no joelho direito em descidas longas', icon: Stethoscope, label: 'Joelho em descidas' },
-  { category: 'limitacao_fisica', note: 'Histórico de fascite plantar no pé esquerdo', icon: Stethoscope, label: 'Fascite plantar' },
-  { category: 'limitacao_fisica', note: 'Asma induzida por esforço em tempo frio', icon: Stethoscope, label: 'Asma no frio' },
-  { category: 'contexto_vida', note: 'Trabalho por turnos rotativos, sono irregular', icon: Briefcase, label: 'Trabalho por turnos' },
-  { category: 'contexto_vida', note: 'Bebé pequeno em casa, noites mal dormidas frequentes', icon: Baby, label: 'Noites mal dormidas' },
-];
+  { category: 'disponibilidade', icon: Clock, label: 'Treino de manhã cedo, antes das 7h' },
+  { category: 'disponibilidade', icon: Moon, label: 'Treino ao fim do dia' },
+  { category: 'disponibilidade', icon: CalendarDays, label: 'Treino à terça, quinta e sábado' },
+  { category: 'disponibilidade', icon: BedDouble, label: 'À segunda descanso' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Dor no joelho nas descidas' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Fascite plantar' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Asma com o frio' },
+  { category: 'contexto_vida', icon: Briefcase, label: 'Trabalho por turnos' },
+  { category: 'contexto_vida', icon: Baby, label: 'Noites mal dormidas' },
+].map((ex) => ({ ...ex, note: ex.label }));
 
 export function StepMemorias({ draft, set }) {
   const [categoria, setCategoria] = useState('disponibilidade');
@@ -773,7 +839,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
 /* ── Presença e alertas da Carol ─────────────────────────────────────────── */
 
 /* Uma linha do painel dos alertas: o ícone, o que é, e o interruptor (52 × 44 px). */
-function AlertRow({ icon, tone = 'coach', title, text, on, onToggle }) {
+function AlertRow({ icon, tone = 'coach', title, text, on, onToggle, busy = false }) {
   return (
     <div>
       <span className={`v2-arr-ic${on ? ` is-${tone}` : ''}`} aria-hidden="true">{icon}</span>
@@ -786,6 +852,8 @@ function AlertRow({ icon, tone = 'coach', title, text, on, onToggle }) {
         role="switch"
         aria-label={title}
         aria-checked={on}
+        aria-busy={busy || undefined}
+        disabled={busy}
         onClick={onToggle}
         className={`v2-arr-switch${tone === 'nutrition' ? ' is-nutrition' : ''}`}
       >
@@ -801,6 +869,21 @@ export function StepAlertas({ draft, set }) {
   const aguaAtiva = !!draft.water_reminder_enabled;
   // A água tem interruptor (v1 lite): desligada, o terceiro interruptor não aparece.
   const waterOn = useFeature('water');
+  /* Ligar subscreve já, com o toque (18.ª crítica, P1): só gravar o «ligado» deixava a Carol sem
+     forma de avisar. Se o browser recusar, fica desligado e diz-se porquê. */
+  const [aLigar, setALigar] = useState(null);
+  const [recusa, setRecusa] = useState('');
+  const ligar = async (campo, ligado) => {
+    if (ligado) { set(campo, false); return; }
+    setALigar(campo);
+    setRecusa('');
+    const { ok, error } = await ensurePushSubscription();
+    setALigar(null);
+    if (ok) { set(campo, true); set('push_subscribed', true); return; }
+    set(campo, false);
+    if (campo === 'carol_push_enabled') set('push_refused', true);
+    setRecusa(error || 'O browser não deixou ligar as notificações.');
+  };
 
   return (
     <>
@@ -814,7 +897,8 @@ export function StepAlertas({ draft, set }) {
           title="Notificações da Carol" // o mesmo nome do Perfil e do resumo (16.ª crítica, P3)
           text="Aviso-te de sinais de sobretreino ou quebra de rendimento, faço o balanço semanal e preparo-te na véspera da prova."
           on={pushAtivo}
-          onToggle={() => set('carol_push_enabled', !pushAtivo)}
+          busy={aLigar === 'carol_push_enabled'}
+          onToggle={() => ligar('carol_push_enabled', pushAtivo)}
         />
         <AlertRow
           icon={<MessageSquare size={18} />}
@@ -830,10 +914,12 @@ export function StepAlertas({ draft, set }) {
             title="Lembretes de hidratação"
             text="Notificações suaves ao longo do dia para não te esqueceres de beber água e manteres o corpo pronto para os treinos."
             on={aguaAtiva}
-            onToggle={() => set('water_reminder_enabled', !aguaAtiva)}
+            busy={aLigar === 'water_reminder_enabled'}
+            onToggle={() => ligar('water_reminder_enabled', aguaAtiva)}
           />
         )}
       </div>
+      <p role="status" data-testid="arr-push-recusa" style={{ margin: recusa ? '12px 0 0' : 0, color: 'var(--danger)', fontSize: 13 }}>{recusa}</p>
 
       <CarolNote style={{ marginTop: 22 }}>
         Podes ligar, desligar ou mudar a frequência destes avisos a qualquer momento em Perfil · Carol.

@@ -32,7 +32,10 @@ describe('CheckinCard', () => {
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
     const guardar = screen.getByRole('button', { name: /Falta escolher/ });
-    expect(guardar).toBeDisabled();
+    // aria-disabled, para o foco não cair no body (18.ª crítica, P2).
+    expect(guardar).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(guardar);
+    expect(saveDailyCheckin).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
     fireEvent.click(screen.getByRole('button', { name: /Como está a energia\? 3 de 5/ }));
@@ -234,3 +237,30 @@ describe('CheckinCard — pedido das boas-vindas', () => {
   });
 });
 
+
+describe('18.ª crítica (P2): o foco do check-in nunca cai no body', () => {
+  it('gravado o primeiro check-in, o foco vai ao «Editar» do cartão', async () => {
+    saveDailyCheckin.mockImplementation(async () => {
+      useAppStore.setState({ dailyCheckins: [{ date: todayISO(), sleep: 4, energy: 3, stress: 2, pain: 0 }] });
+      return { ok: true, alarms: [] };
+    });
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Como está a energia\? 3 de 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /E o stress\? 2 de 5/ }));
+    const guardar = screen.getByRole('button', { name: 'Guardar' });
+    guardar.focus();
+    fireEvent.click(guardar);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', 'Editar o check-in de hoje'));
+  });
+  it('«Apagar todos os meus check-ins» foca o «Manter», e o «Manter» volta ao link', async () => {
+    useAppStore.setState({ dailyCheckins: [{ date: '2026-01-01', sleep: 3, energy: 3, stress: 3, pain: 0 }] });
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Manter'));
+    fireEvent.click(document.activeElement);
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Apagar todos os meus check-ins'));
+  });
+});

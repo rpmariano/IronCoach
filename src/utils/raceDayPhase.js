@@ -141,7 +141,8 @@ export function dayStatus(iso, { today, items = [], raceEvents = [], runs = [], 
   if (abertos.length && (corridas.length || ginasio || feitos > 0)) {
     const doneKind = corridas.length ? 'corrida' : ginasio ? 'ginasio' : treinos.find((i) => !abertos.includes(i)).kind;
     const done = Math.max(1, feitos);
-    return { kind: doneKind, state: 'parcial', race: null, done, total: done + abertos.length, open: abertos };
+    // `planDone`/`planTotal`: só os do plano, como o cabeçalho d'O plano conta (18.ª crítica, P2).
+    return { kind: doneKind, state: 'parcial', race: null, done, total: done + abertos.length, open: abertos, planDone: feitos, planTotal: treinos.length };
   }
   if (corridas.length) return { kind: 'corrida', state: 'feito', race: null };
   if (ginasio) return { kind: 'ginasio', state: 'feito', race: null };

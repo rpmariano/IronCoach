@@ -144,8 +144,10 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
         return;
       }
       const stack = stackRef.current;
-      // No primeiro ecrã, a entrada de sobra só se gasta: o próximo «voltar» sai.
-      if (eraSobra && (!wasReadyRef.current || stack.length <= 1)) return;
+      /* No primeiro ecrã, a entrada de sobra era morta: o «voltar» não fazia nada (18.ª crítica, P2, depois
+         de fechar uma folha pelo ✕ ou a arrastar). Gasta-se e o «voltar» segue: um back a seguir, aqui
+         dentro do popstate, sem pushState nenhum à espera com que cruzar. */
+      if (eraSobra && (!wasReadyRef.current || stack.length <= 1)) { window.history.back(); return; }
       if (!wasReadyRef.current || stack.length <= 1) return; // nada nosso para desfazer — deixa sair
       /* Depois do ✕ de um registo (16.ª crítica, P3), o «voltar» gastava a entrada de sobra e não fazia
          nada. Agora faz o recuo normal, e a entrada do ecrã que sai fica de sobra no lugar daquela: o

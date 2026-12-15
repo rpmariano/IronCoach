@@ -1040,11 +1040,7 @@ export default function App() {
     const st = useAppStore.getState();
     // #125: o exercício aberto e o scroll do ginásio são de um registo aberto; fechado, saem.
     if (st.openCreationMode) clearAllGymViewState();
-    if (v2 && st.runRegistrationReturn?.editingRaceId) {
-      if (st.openCreationMode === 'run') st.closeRunRegistration();
-      else st.closeCreationV2();
-      return 'stay';
-    }
+    if (v2 && st.backFromRegistrationV2()) return 'stay';
     setOpenCreationMode(null);
     setEditingRaceId(null);
     setEditingRunId(null);

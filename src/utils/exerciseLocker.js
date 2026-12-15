@@ -62,11 +62,16 @@ export async function saveExercise({ userId, values, existing = null }) {
     // Um exercício acrescentado à mão ainda não foi feito: 0 vezes, sem data.
     : supabase.from('athlete_exercises').insert({ ...row, user_id: userId, times_performed: 0 });
   const { data, error } = await q.select().single();
-  if (error) throw new Error(error.code === '23505' ? 'Já tens um exercício com esse nome.' : error.message);
+  // O texto do servidor não se mostra (18.ª crítica, P2): vai para a consola.
+  if (error && error.code !== '23505') console.error('Erro ao guardar o exercício:', error);
+  if (error) throw new Error(error.code === '23505' ? 'Já tens um exercício com esse nome.' : 'Não consegui guardar. Tenta outra vez.');
   return data;
 }
 
-export async function deleteExercise(id) {
-  const { error } = await supabase.from('athlete_exercises').delete().eq('id', id);
-  if (error) throw new Error(error.message);
+export async function deleteExercise(id, userId = null) {
+  let q = supabase.from('athlete_exercises').delete().eq('id', id);
+  // Com a conta de quem tirou (18.ª crítica): o aviso do «Anular» pode acabar já com outra.
+  if (userId) q = q.eq('user_id', userId);
+  const { error } = await q;
+  if (error) { console.error('Erro ao tirar o exercício:', error); throw new Error('Não consegui tirar o exercício.'); }
 }

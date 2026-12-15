@@ -1096,7 +1096,8 @@ export default function Coach() {
   const mountedRef = useRef(true);
   const seenIds = useRef(null);
   if (seenIds.current === null) seenIds.current = new Set((coachMessages || []).map((m) => m.id));
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  // Volta a true no efeito (18.ª crítica, P1): no StrictMode o efeito corre duas vezes e ficava false, preso em «a escrever…».
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
   const setVisibleChunks = (id, n) => {
     revealRef.current = { ...revealRef.current, [id]: n };
@@ -1585,8 +1586,9 @@ export default function Coach() {
         } else {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a,
           // não só no caso 409 busy. Sem frase — um erro do gateway que só
-          // traz o texto em inglês da supabase-js — cai no aviso genérico.
-          handleImmediateFailure(serverText || undefined, serverMessageId, retry);
+          // traz o texto em inglês da supabase-js — cai no aviso genérico, que não é o da rede: um 500
+          // dizia «A rede falhou» (18.ª crítica, P2).
+          handleImmediateFailure(serverText || COACH_ASYNC_FALLBACK_TEXT, serverMessageId, retry);
         }
         return;
       }
@@ -1682,6 +1684,17 @@ export default function Coach() {
   // mensagem qualquer, já não é "a última" que falhou.
   const lastVisibleMsg = visibleMessages[visibleMessages.length - 1];
   const retryMsg = lastVisibleMsg?.retryText || lastVisibleMsg?.retryExtras?.images?.length ? lastVisibleMsg : null;
+  /* Reenviar (18.ª crítica, P2): a mensagem saía duas vezes, com a bolha de falha no meio, e o foco caía no
+     body. Saem a falha e a mensagem que falhou (vai de novo já a seguir), e o foco fica no campo. */
+  const reenviar = () => {
+    if (!retryMsg) return;
+    const i = visibleMessages.indexOf(retryMsg);
+    const antes = [...visibleMessages.slice(0, i)].reverse().find((m) => m.role === 'user');
+    removeCoachMessage(retryMsg.id);
+    if (antes && String(antes.content || '').startsWith(String(retryMsg.retryText || '').trim())) removeCoachMessage(antes.id);
+    handleSend(retryMsg.retryText, retryMsg.retryExtras);
+    setTimeout(() => textareaRef.current?.focus(), 0);
+  };
 
   // A cara dela no chat (CAROL.md §4). Enquanto pensa ou escreve, "a pensar";
   // depois, a emoção do que acabou de dizer — a que o modelo escolheu junto
@@ -1915,7 +1928,7 @@ export default function Coach() {
         {/* Reenviar a mensagem que falhou, sem a escrever outra vez. */}
         {!coachLoading && !typingActive && retryMsg && v2 && (
           <div className="v2-chat-chips">
-            <V2Chip data-testid="coach-retry" onClick={() => handleSend(retryMsg.retryText, retryMsg.retryExtras)}>
+            <V2Chip data-testid="coach-retry" onClick={reenviar}>
               <RotateCcw size={14} aria-hidden="true" />
               Reenviar a mensagem
             </V2Chip>
@@ -1926,7 +1939,7 @@ export default function Coach() {
             <button
               type="button"
               data-testid="coach-retry"
-              onClick={() => handleSend(retryMsg.retryText, retryMsg.retryExtras)}
+              onClick={reenviar}
               className="min-h-[44px] inline-flex items-center gap-2 text-xs rounded-xl px-3.5 py-2 transition font-semibold"
               style={{
                 color: 'var(--mod-coach-to)',

@@ -37,13 +37,13 @@ describe('ReadPrintsButton — #119', () => {
 
   it('na secção das fotos leva a cor do módulo da secção (ginásio por omissão)', () => {
     render(<PhotoReadSection photos={[{ dataUrl: 'data:,' }]} maxPhotos={6} onSelect={() => {}} onRemove={() => {}} onRead={() => {}} />);
-    const b = screen.getByRole('button', { name: 'Ler os prints e preencher' });
+    const b = screen.getByRole('button', { name: 'Ler e preencher' });
     expect(b.style.getPropertyValue('--v2-sh-accent')).toBe('var(--mod-ginasio-to)');
   });
 
   it('na prova: cheio de âmbar (is-race), sem a variável do ícone', () => {
     render(<ReadPrintsButton onRead={() => {}} accent="var(--race)" />);
-    const b = screen.getByRole('button', { name: 'Ler os prints e preencher' });
+    const b = screen.getByRole('button', { name: 'Ler e preencher' });
     expect(b.className).toMatch(/\bis-race\b/);
     expect(b.style.getPropertyValue('--v2-sh-accent')).toBe('');
   });

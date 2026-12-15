@@ -3,7 +3,9 @@ import { Search, Plus, ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
 import Chip from '../shared/Chip';
 import ExerciseSheet from './ExerciseSheet';
-import { muscleGroupLabel, exerciseSubline, filterExercises, groupsOf } from '../../utils/exerciseLocker';
+import { muscleGroupLabel, exerciseSubline, filterExercises, groupsOf, deleteExercise } from '../../utils/exerciseLocker';
+import { useToast } from '../shared/ToastProvider';
+import { accountIdOf } from '../../utils/accountId';
 import '../../styles/v2-perfil-seccoes.css';
 import '../../styles/v2-armario.css';
 
@@ -17,7 +19,41 @@ export default function ExerciseLockerSection() {
   const { exerciseLocker, exerciseLockerUserId, session, profile, loadExerciseLocker } = useAppStore();
   // O Armário em memória pode ser de outra conta: até chegar o de quem está, fica vazio.
   const myId = session?.user?.id || profile?.id;
-  const rows = !myId || exerciseLockerUserId === myId ? (exerciseLocker || []) : [];
+  // Os tirados à espera do fim do «Anular»: fora da lista mesmo que um carregamento os traga.
+  const [hidden, setHidden] = useState(() => new Set());
+  const rows = (!myId || exerciseLockerUserId === myId ? (exerciseLocker || []) : []).filter((r) => !hidden.has(r.id));
+  const { showToast } = useToast();
+  const hide = (id, on) => setHidden((h) => { const n = new Set(h); if (on) n.add(id); else n.delete(id); return n; });
+  const focusRow = (id) => setTimeout(() => {
+    (document.querySelector(`[data-exercise-id="${id}"]`) || document.querySelector('[data-testid="locker-add-exercise"]'))?.focus();
+  }, 0);
+
+  /* Tirar do Armário com «Anular» (18.ª crítica, P2), como a Despensa: sai já da lista, o aviso diz qual,
+     e só se apaga quando o aviso acaba, na conta de quem tirou. O foco vai à linha seguinte, ou ao «+». */
+  const removeExercise = (ex) => {
+    const userId = accountIdOf(useAppStore.getState());
+    const i = visible.findIndex((r) => r.id === ex.id);
+    const next = visible[i + 1] || visible[i - 1];
+    hide(ex.id, true);
+    let undone = false;
+    showToast?.(`«${ex.name}» tirado do Armário.`, {
+      type: 'success',
+      action: { label: 'Anular', onClick: () => { undone = true; hide(ex.id, false); showToast?.('Anulado.'); focusRow(ex.id); } },
+      onExpire: async () => {
+        if (undone) return;
+        if (accountIdOf(useAppStore.getState()) !== userId) { hide(ex.id, false); return; }
+        try {
+          await deleteExercise(ex.id, userId);
+        } catch {
+          hide(ex.id, false);
+          if (accountIdOf(useAppStore.getState()) === userId) showToast?.(`Não consegui tirar «${ex.name}». Voltou para a lista.`, { type: 'error' });
+          return;
+        }
+        try { await loadExerciseLocker?.(); } catch { /* fica para o próximo carregamento */ }
+      },
+    });
+    focusRow(next?.id);
+  };
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState(null);
   const [sheet, setSheet] = useState(null); // { exercise } | { exercise: null } (novo)
@@ -65,7 +101,7 @@ export default function ExerciseLockerSection() {
         <ul className="v2-arm-list" aria-label="Exercícios do Armário">
           {visible.map((r) => (
             <li key={r.id}>
-              <button type="button" onClick={() => setSheet({ exercise: r })} className="v2-row v2-arm-row">
+              <button type="button" data-exercise-id={r.id} onClick={() => setSheet({ exercise: r })} className="v2-row v2-arm-row">
                 <span className="v2-arm-row-m">
                   <span className="v2-arm-row-t">{r.name}</span>
                   <span className="v2-arm-row-s">{[muscleGroupLabel(r.category), exerciseSubline(r)].filter(Boolean).join(' · ')}</span>
@@ -80,7 +116,7 @@ export default function ExerciseLockerSection() {
         </ul>
       )}
 
-      {sheet && <ExerciseSheet exercise={sheet.exercise} onClose={() => setSheet(null)} />}
+      {sheet && <ExerciseSheet exercise={sheet.exercise} onClose={() => setSheet(null)} onRemove={removeExercise} />}
     </section>
   );
 }

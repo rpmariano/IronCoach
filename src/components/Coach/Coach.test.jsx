@@ -646,10 +646,13 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('coach-retry'));
     });
-    await vi.waitFor(() => expect(useAppStore.getState().coachMessages).toHaveLength(4));
+    await vi.waitFor(() => expect(useAppStore.getState().coachMessages.map((m) => m.content)).toContain('Agora sim.'));
     expect(invokeEdgeFunctionWithTimeout).toHaveBeenCalledTimes(2);
     expect(JSON.parse(invokeEdgeFunctionWithTimeout.mock.calls[1][1].body).message).toBe('Olá');
-    expect(useAppStore.getState().coachMessages.map((m) => m.content)).toEqual(['Olá', COACH_IMMEDIATE_FAILURE_TEXT, 'Olá', 'Agora sim.']);
+    // Uma vez só, sem a bolha de falha no meio (18.ª crítica, P2); o foco fica no campo.
+    expect(useAppStore.getState().coachMessages.map((m) => m.content)).toEqual(['Olá', 'Agora sim.']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Escreve a tua pergunta...'));
     // Já não é a última mensagem que falhou: o botão sai.
     expect(screen.queryByTestId('coach-retry')).not.toBeInTheDocument();
   });
@@ -839,9 +842,9 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     fireEvent.change(screen.getByPlaceholderText('Escreve a tua pergunta...'), { target: { value: 'Olá' } });
     fireEvent.click(screen.getByRole('button', { name: /Enviar pergunta à Carol/i }));
 
-    // O aviso genérico (COACH_IMMEDIATE_FAILURE_TEXT) sai partido em bolhas.
-    expect(COACH_IMMEDIATE_FAILURE_TEXT).toMatch(/A rede falhou/);
-    await waitFor(() => expect(screen.getByText(/A rede falhou/i)).toBeInTheDocument());
+    // O aviso genérico, e não o da rede: um 500 não é a rede a falhar (18.ª crítica, P2).
+    await waitFor(() => expect(useAppStore.getState().coachMessages.map((m) => m.content)).toContain(COACH_ASYNC_FALLBACK_TEXT));
+    expect(useAppStore.getState().coachMessages.map((m) => m.content)).not.toContain(COACH_IMMEDIATE_FAILURE_TEXT);
     expect(screen.queryByText(/non-2xx/)).not.toBeInTheDocument();
     expect(useAppStore.getState().coachLoading).toBe(false);
   });

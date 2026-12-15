@@ -123,6 +123,14 @@ export function focusMissingField(target) {
     // Ao centro: um campo só «à vista» podia ficar por baixo da barra fixa (11.ª crítica, P1).
     el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
     el?.focus?.({ preventScroll: true });
+    /* O scroll suave podia ser cortado a meio (o teclado a abrir muda a altura, data-keyboard), e o
+       campo focado ficava fora do ecrã (18.ª crítica, P2). Acabado o tempo dele, confere-se. */
+    setTimeout(() => {
+      if (!el?.getBoundingClientRect || document.activeElement !== el) return;
+      const r = el.getBoundingClientRect();
+      const alto = window.visualViewport?.height || window.innerHeight;
+      if (r.top < 0 || r.bottom > alto) el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    }, 450);
   }, 0);
 }
 

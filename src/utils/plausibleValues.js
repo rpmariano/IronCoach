@@ -45,8 +45,13 @@ export function slowTimeProblem({ text, distanceKm }) {
   return { message: suggestion ? `${what} Querias dizer ${suggestion.text}?` : `${what} Confirma a distância e o tempo.`, suggestion };
 }
 
-/** O problema de um tempo numa corrida qualquer, ou null: { message, suggestion: { seconds, text } | null }. */
-export function runTimeProblem({ text, distanceKm }) {
+/* A caminhada tem limites próprios (18.ª crítica, P2): a 3:00 /km passava, pelo limite da corrida. Nem a
+   marcha atlética de elite anda abaixo de 4:00 /km. */
+export const WALK_FASTEST_S_PER_KM = 240;
+
+/** O problema de um tempo numa corrida qualquer, ou null: { message, suggestion: { seconds, text } | null }.
+    `walk`: é uma caminhada, com os limites e as palavras dela. */
+export function runTimeProblem({ text, distanceKm, walk = false }) {
   const km = Number(distanceKm);
   const clean = String(text ?? '').trim();
   const clock = clockProblem(clean);
@@ -55,6 +60,10 @@ export function runTimeProblem({ text, distanceKm }) {
   if (!secs || !(km > 0)) return null;
   const lento = slowTimeProblem({ text: clean, distanceKm: km });
   if (lento) return lento;
+  if (walk) {
+    if (secs / km >= WALK_FASTEST_S_PER_KM) return null;
+    return { message: `${clean} em ${fmt(km)} km dá ${formatPaceKm(secs / km)}: a andar, não se vai tão depressa. Confirma a distância e o tempo.`, suggestion: null };
+  }
   if (km < SHORT_KM && secs / km >= SPRINT_FLOOR_S_PER_KM) return null;
   const res = checkRaceTime({ text: clean, distanceKm: km });
   if (res.ok) return null;
@@ -175,6 +184,10 @@ export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
   const badDays = outside(days, DAYS_PER_WEEK_LIMITS, '', { whole: true });
   if (badKm) out.weekly_km = badKm;
   if (badDays) out.days_per_week = badDays;
+  // 80 km por semana em 0 dias passava (18.ª crítica, P2).
+  if (!badKm && !badDays && readNumber(km) > 0 && readNumber(days) === 0) {
+    out.days_per_week = `Com ${fmt(readNumber(km))} km por semana, corres pelo menos um dia. Escreve quantos.`;
+  }
   return out;
 }
 
@@ -308,10 +321,11 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
       }
       const repsName = `${ex.repUnit === 's' ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
       if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 0, MAX_REPS, '', true)}` });
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 1, MAX_REPS, '', true)}` });
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
-      } else if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 0, Infinity, 's') : rangeMessage(reps, 0, MAX_REPS, 'repetições', true)}` });
+      // Uma série tem pelo menos 1 repetição, ou 1 segundo (18.ª crítica, P2: 0 reps gravava-se).
+      } else if (reps !== null && (reps < 1 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 1, Infinity, 's') : rangeMessage(reps, 1, MAX_REPS, 'repetições', true)}` });
       }
     }
   }
@@ -441,6 +455,24 @@ export function splitOverRunProblem({ splitKm, runKm }) {
 export function splitOverTimeProblem({ splitText, runSeconds }) {
   const s = splitSeconds(splitText);
   return overRun(s, runSeconds, SPLIT_SLACK_S) ? `Esta parcial demora mais do que a corrida (${formatDuration(runSeconds)}). Confirma os dois tempos.` : null;
+}
+
+/* 18.ª crítica, P2: 2×6 km numa corrida de 10 km, um em 0:10, gravavam-se. Cada parcial passa pela regra
+   dos tempos (o ritmo possível), e as distâncias somadas não passam a da corrida. */
+/** O ritmo impossível de uma parcial, ou null. Sem sugestão: aqui não há «Usar». */
+export function splitPaceProblem({ splitText, splitKm }) {
+  const km = readNumber(splitKm);
+  const secs = splitSeconds(splitText);
+  if (!(km > 0) || !secs) return null;
+  const res = runTimeProblem({ text: formatDuration(secs), distanceKm: km });
+  return res ? `Esta parcial: ${res.message.replace(/ Querias dizer [^?]*\?$/, ' Confirma a distância e o tempo.')}` : null;
+}
+/** As parciais somadas a passar a corrida, ou null. */
+export function splitsSumProblem({ splits = [], runKm }) {
+  const r = readNumber(runKm);
+  const soma = splits.reduce((t, s) => t + (readNumber(s?.distance_km) > 0 ? readNumber(s.distance_km) : 0), 0);
+  if (!overRun(soma, r, SPLIT_SLACK_KM)) return null;
+  return `As parciais somam ${fmt(Math.round(soma * 1000) / 1000)} km, mais do que a corrida (${fmt(r)} km). Confirma as distâncias.`;
 }
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */

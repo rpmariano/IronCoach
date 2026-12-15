@@ -144,7 +144,7 @@ describe('Início v2 na véspera', () => {
     expect(within(carol).queryByRole('button', { name: /Abrir a prova/ })).toBeNull();
     // A ação do dia logo a seguir ao herói (e ao conflito do plano, 8.ª crítica, P2), não no fundo.
     const acao = screen.getByTestId('home-v2-action');
-    expect(acao).toHaveTextContent('Começar a corrida de hoje');
+    expect(acao).toHaveTextContent('Registar a corrida de hoje');
     const conflito = screen.getByTestId('home-v2-hero').nextElementSibling;
     expect(conflito).toHaveAttribute('data-testid', 'home-v2-plan-conflict');
     expect(conflito.nextElementSibling).toBe(acao);

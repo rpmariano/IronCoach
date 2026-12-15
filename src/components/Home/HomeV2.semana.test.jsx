@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 // O HomeV2 é lazy no Home: pré-carregado, o primeiro findBy não espera pela importação (2026-12-07).
@@ -318,6 +318,8 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     fireEvent.click(sab);
     expect(screen.getByTestId('home-v2-day-race-state')).toHaveTextContent('Por registar');
     expect(screen.getByTestId('home-v2-day-race-register')).toHaveAccessibleName('Registar a prova: São Silvestre');
+    // 18.ª crítica, P2: a linha «Falta registar» da mesma prova não repete o «Registar».
+    expect(screen.getAllByRole('button', { name: 'Registar a prova: São Silvestre' })).toHaveLength(1);
   });
 
   it('com a corrida ligada à prova, fica registada (o losango com o visto)', async () => {
@@ -441,5 +443,26 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     fireEvent.click(dias()[0]);
     expect(screen.getAllByTestId('home-v2-checkin')).toHaveLength(1);
     expect(porCima()).toEqual(antes);
+  });
+});
+
+describe('18.ª crítica (P2): o dia escolhido fica, e «Voltar a hoje» não deixa o foco no body', () => {
+  it('sair do Início e voltar mantém a semana e o dia escolhidos', async () => {
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    fireEvent.click(screen.getAllByTestId('home-v2-week-day')[3]);
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('qui, 3 dez');
+    cleanup();
+    await renderHome();
+    expect(screen.getByTestId('home-v2-week-title')).toHaveTextContent('Semana passada');
+    expect(screen.getByTestId('home-v2-day-title')).toHaveTextContent('qui, 3 dez');
+  });
+  it('«Voltar a hoje» põe o foco no dia de hoje da faixa', async () => {
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-week-prev'));
+    const voltar = screen.getByTestId('home-v2-back-today');
+    voltar.focus();
+    fireEvent.click(voltar);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', expect.stringMatching(/hoje/)));
   });
 });

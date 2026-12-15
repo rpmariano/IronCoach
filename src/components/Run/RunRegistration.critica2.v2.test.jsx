@@ -216,7 +216,7 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     return screen.findByTestId('missing-metrics-bottom-sheet');
@@ -240,9 +240,27 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     const folha = await chegarAFolha(onClose);
     fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
     await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manter' }));
     expect(mocks.deleted).toHaveLength(0);
     await waitFor(() => expect(screen.queryByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeNull());
+  });
+
+  // 18.ª crítica, P2: «Sair sem guardar» abria «Eliminar a corrida?» por cima dele.
+  it('sair pelo ✕ com alterações: um diálogo de cada vez, e o «Manter e sair» diz o que faz', async () => {
+    const onClose = vi.fn();
+    const folha = await chegarAFolha(onClose);
+    fireEvent.click(within(folha).getByRole('button', { name: /Fechar/ }));
+    await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/);
+    fireEvent.click(screen.getByRole('button', { name: 'Manter' }));
+    await waitFor(() => expect(screen.queryByText(/A corrida ficou guardada sem distância e sem tempo/)).toBeNull());
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '5' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /Fechar|Sair/ })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    await screen.findByText(/A corrida ficou guardada sem distância e sem tempo/);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sair sem guardar' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Manter e sair' }));
+    expect(mocks.deleted).toHaveLength(0);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 
@@ -267,7 +285,7 @@ describe('Revisão do 85ad7d3c · apagar a corrida vazia como o cartão', () => 
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     return screen.findByTestId('missing-metrics-bottom-sheet');

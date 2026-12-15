@@ -723,7 +723,8 @@ export default function RaceHubView({
                   run={raceRun}
                   runs={runs}
                   profile={profile}
-                  numbersLine={raceOutcome ? describeRaceOutcome(raceOutcome, race) : carolAnalysis.overviewText}
+                  /* As diferenças já estão no herói e em «Os tempos»: aqui eram a terceira vez (18.ª crítica, P2). */
+                  numbersLine={raceOutcome ? null : carolAnalysis.overviewText}
                   onLeave={() => leaveTo(null)}
                   onSaved={onMemoriesSaved}
                   v2
@@ -1010,7 +1011,9 @@ export default function RaceHubView({
 
   const carol = (
     <section className="rh-carol-box" data-testid="race-hub-carol">
-      <div className="rh-carol-header">
+      {/* No v2, a fala e a prontidão já estão à vista (a fala por cima, a prontidão no resumo da secção):
+          «Como chegaste aqui» repetia-as palavra por palavra (18.ª crítica, P2). Fica o que é só daqui. */}
+      {!v2 && <div className="rh-carol-header">
         <div className="rh-carol-badge">
           <CoachAvatar size={28} />
           <span>Evolução e prontidão</span>
@@ -1033,10 +1036,9 @@ export default function RaceHubView({
         >
           {calibrating ? 'Prontidão a calibrar' : `Prontidão ${readinessTitle} (${readiness.score}%)`}
         </span>
-      </div>
+      </div>}
 
-      {/* No v2, a mesma fala do resto do hub na véspera e no dia da prova (utils/raceDayVoice.js). */}
-      <p className="rh-carol-body">{(v2 && raceVoice?.text) || (v2 ? phaseTextV2(carolAnalysis.overviewText) : carolAnalysis.overviewText)}</p>
+      {!v2 && <p className="rh-carol-body">{carolAnalysis.overviewText}</p>}
 
       {volumeLine && (
         <div data-testid="volume-outlook" className="mt-3">
@@ -1148,7 +1150,8 @@ export default function RaceHubView({
       <div className="rh-track-container" style={{ marginTop: 4 }}>
         <div className="rh-track-bar">
           <div className="rh-track-fill" style={{ '--rh-track-scale': Math.max(0, Math.min(100, progressPercentage)) / 100 }} />
-          <div className="rh-runner-dot" style={{ left: `${progressPercentage}%` }}>
+          {/* O ponto fica sempre inteiro dentro da barra (18.ª crítica: a 96% ficava cortado). */}
+          <div className="rh-runner-dot" style={{ left: `calc(13px + (100% - 26px) * ${Math.max(0, Math.min(100, progressPercentage)) / 100})` }}>
             <RunIcon size={14} color="var(--race-deep)" />
           </div>
         </div>

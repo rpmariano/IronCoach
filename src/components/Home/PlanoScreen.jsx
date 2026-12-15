@@ -58,7 +58,9 @@ function dayPill(day, today, estado) {
   const status = dayStatus(day, today);
   // O resto do estado é o da faixa e do Calendário (9.ª crítica, P2: um só estado do dia).
   if (estado.state === 'porRegistar') return { text: 'Por registar', color: estado.kind === 'prova' ? 'var(--race)' : 'var(--warn)' };
-  if (estado.state === 'parcial') return { text: `${estado.done} de ${estado.total} feitos`, color: day.dateISO < today ? 'var(--warn)' : 'var(--text-1)' };
+  /* O plano conta só os do plano (18.ª crítica, P2): «1 de 2 feitos» num dia com 1 item, por fazer, e uma
+     corrida fora dele, ao lado do cabeçalho «0/4». */
+  if (estado.state === 'parcial') return { text: `${estado.planDone ?? estado.done} de ${estado.planTotal ?? estado.total} ${(estado.planTotal ?? estado.total) === 1 ? 'feito' : 'feitos'}`, color: day.dateISO < today ? 'var(--warn)' : 'var(--text-1)' };
   if (status.tone === 'race') return { text: 'Prova', color: 'var(--race)' };
   if (estado.state === 'feito') {
     const extra = !treinosPorContar(day).length; // um treino fora do plano, num dia sem treino
@@ -429,7 +431,7 @@ export default function PlanoScreen({ onClose }) {
 
                   <div className="v2-plano-day-main">
                     <div role="heading" aria-level={3} className={`v2-plano-day-t${unplanned && !prova ? ' is-unplanned' : ''}`}>
-                      {prova ? ['Prova', prova.name, prova.distance_km > 0 ? `${String(Number(prova.distance_km)).replace('.', ',')} km` : null].filter(Boolean).join(' · ')
+                      {prova ? ['Prova', prova.name, prova.distance_km > 0 ? `${String(Math.round(Number(prova.distance_km) * 10) / 10).replace('.', ',')} km` : null /* «21,1 km», não «21,0975» (18.ª crítica) */].filter(Boolean).join(' · ')
                         : dayTitle(d.items, raceNameForDate(raceEvents, d.dateISO), { porPlanear: d.porPlanear })}
                     </div>
                     {treinosNaProva.map((it) => (

@@ -223,7 +223,13 @@ export default function Calendar({ header = null }) {
     const n = racePageInfo.total;
     const provas = n === 1 ? 'prova' : 'provas';
     if (filter.raceStatus === 'concluida') return `${n} ${provas} ${n === 1 ? 'concluída' : 'concluídas'}`;
-    return `${n} ${provas} por realizar`;
+    /* As que já passaram sem resultado não estão «por realizar» (18.ª crítica, P2): estão por registar. */
+    const hoje = todayISO();
+    const passadas = raceList.filter((r) => String(r?.date || '').slice(0, 10) < hoje).length;
+    if (!passadas) return `${n} ${provas} por realizar`;
+    const porVir = n - passadas;
+    if (!porVir) return `${n} ${provas} por registar`;
+    return `${porVir} ${porVir === 1 ? 'prova' : 'provas'} por realizar e ${passadas} por registar`;
   })();
 
   // A grelha e a lista do dia leem os mesmos registos já filtrados: um dia
@@ -323,7 +329,9 @@ export default function Calendar({ header = null }) {
       if (filter.type !== CALENDAR_ALL && filter.type !== (prova ? 'prova' : item.kind)) return null;
       if (prova && provaNaAgenda) return null;
       if (item.kind === 'descanso') return isMealOnlyItem(item) || hasRecords || passou ? null : { item, estado: null };
-      if (abertos.includes(item) || (prova && item.status === 'pendente')) return { item, estado: passou ? 'Por registar' : 'Por fazer', registar: !prova && selectedDayStr <= hojeISO };
+      /* Um treino do plano no dia da prova (18.ª crítica, P2: a rodagem de 18 km não se assinalava). */
+      const naProva = provaNaAgenda && !prova;
+      if (abertos.includes(item) || (prova && item.status === 'pendente')) return { item, estado: passou ? 'Por registar' : 'Por fazer', registar: !prova && selectedDayStr <= hojeISO, naProva };
       return temRegisto(item.kind) ? null : { item, estado: 'Feito' };
     }).filter(Boolean);
   })();
@@ -505,10 +513,10 @@ export default function Calendar({ header = null }) {
 
         {!isRaceList && planoDoDia.length > 0 && (
           <ul className="v2-cal-plan" data-testid="calendar-plan" aria-label="No plano">
-            {planoDoDia.map(({ item, estado, registar }) => (
+            {planoDoDia.map(({ item, estado, registar, naProva }) => (
               <li key={item.id} data-testid="calendar-plan-item">
                 <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--v2-week-gym)' : isRacePlanItem(item) ? 'var(--v2-week-race)' : item.kind === 'corrida' ? 'var(--v2-week-run)' : 'var(--text-3)' }} aria-hidden="true" />
-                <span className="v2-cal-plan-t"><b>{planItemTitle(item)}</b><small>{`No plano${estado ? `, ${estado.toLowerCase()}` : ''}`}</small></span>
+                <span className="v2-cal-plan-t"><b>{planItemTitle(item)}</b><small>{`No plano${estado ? `, ${estado.toLowerCase()}` : ''}`}</small>{naProva && <small className="v2-cal-plan-race" data-testid="calendar-plan-on-race-day">No dia da prova: o plano ainda o tem.</small>}</span>
                 {registar && <RegisterButton onClick={() => useAppStore.getState().registerPlanItem(item)} what={planItemTitle(item)} />}
               </li>
             ))}

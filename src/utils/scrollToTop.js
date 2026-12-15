@@ -16,6 +16,20 @@ export function scrollToTop(main = typeof document !== 'undefined' ? document.qu
   }
 }
 
+/* Subir ao topo depois de repor o foco deixava-o fora do ecrã (18.ª crítica, P2: voltar ao
+   Início com o foco no gatilho a 1021 px num ecrã de 844). Com o foco num elemento do ecrã
+   fora da vista, é ele que se mostra. */
+export function keepFocusInView(main = typeof document !== 'undefined' ? document.querySelector('main') : null) {
+  if (typeof document === 'undefined' || !main) return false;
+  const el = document.activeElement;
+  if (!el || el === document.body || !main.contains(el)) return false;
+  const r = el.getBoundingClientRect();
+  const alto = window.innerHeight || document.documentElement.clientHeight;
+  if (r.top >= 0 && r.bottom <= alto) return false;
+  el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  return true;
+}
+
 // Os separadores do carrossel da Evolução (Dashboard.jsx). Passar de um para
 // outro é um deslize horizontal — levar a página ao topo a meio do gesto
 // dava um salto vertical.

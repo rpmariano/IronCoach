@@ -227,9 +227,10 @@ export default function CoachMemoryCard() {
               >
                 {categoryLabel(n.category)}
               </span>
+              {/* Em v2, tokens do tema (18.ª crítica, P1): as cores fixas davam 1,48:1 no tema Claro. */}
               <span
-                className="text-[11px]"
-                style={{ color: byCoach ? 'var(--mod-coach-to)' : 'rgb(100 116 139)', opacity: byCoach ? 0.8 : 1 }}
+                className={v2 ? `v2-perfil-who${byCoach ? ' is-carol' : ''}` : 'text-[11px]'}
+                style={v2 ? undefined : { color: byCoach ? 'var(--mod-coach-to)' : 'rgb(100 116 139)', opacity: byCoach ? 0.8 : 1 }}
               >
                 {byCoach ? 'registado pela Carol' : 'escrito por ti'}
               </span>
@@ -316,8 +317,8 @@ export default function CoachMemoryCard() {
               </div>
             ) : (
               <p
-                className="text-xs leading-relaxed"
-                style={{ color: byCoach ? 'var(--mod-coach-to)' : 'rgb(203 213 225)' }}
+                className={v2 ? 'v2-perfil-note-text' : 'text-xs leading-relaxed'}
+                style={v2 ? undefined : { color: byCoach ? 'var(--mod-coach-to)' : 'rgb(203 213 225)' }}
               >
                 {n.note}
               </p>

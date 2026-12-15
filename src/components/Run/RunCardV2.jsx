@@ -9,6 +9,8 @@ import { formatDuration, formatPace } from '../../utils/run';
 import '../../styles/v2-components.css';
 import '../../styles/v2-card-run.css';
 
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
 /* O cartão da corrida no Design v2 (direção C · Painel): uma linha plana. O tipo com o ponto da
    corrida, o título e a hora; os números grandes (km e ritmo); a Carol numa linha com «Ler mais»;
    Editar e Eliminar discretos. Tudo o que o cartão de sempre mostra continua cá, atrás de «Ver
@@ -35,6 +37,10 @@ export default function RunCardV2({
   // pt-PT: «8,04», «10» (sem os zeros a mais).
   const km = run.distance_km ? new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 }).format(Number(run.distance_km)) : null;
   const pace = paceVal ? formatPace(paceVal) : null;
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(run.date || ''));
+  // «14 dez» à mão: o toLocaleDateString do Node e de alguns browsers dá «14/12».
+  const quando = ymd ? `${Number(ymd[3])} ${MESES_CURTOS[Number(ymd[2]) - 1]}` : '';
+  const qual = `«${title}»${quando ? `, de ${quando}` : ''}${km ? `, ${km} km` : ''},`;
   const extraChips = (chips || []).filter((c) => c.key !== 'dur');
   const hasPhotos = run.photo_paths?.length > 0;
   const hasBio = details.ground_contact_time_ms || details.vertical_oscillation_cm || details.asymmetry_pct || details.leg_stiffness_kn_m;
@@ -210,14 +216,16 @@ export default function RunCardV2({
         </div>
       )}
 
+      {/* Diz qual é (18.ª crítica, P2): três «Corrida de hoje» iguais e um «Eliminar corrida?» sem nome. */}
       <ConfirmDeleteModal
-        confirmLabel="Eliminar corrida"
+        confirmLabel={walk ? 'Eliminar caminhada' : 'Eliminar corrida'}
+        title={`Eliminar «${title}»${quando ? ` de ${quando}` : ''}?`}
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         message={raceThatReverts
-          ? `A corrida sai do histórico. É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Podes anular logo a seguir.`
-          : 'A corrida sai do histórico e dos totais. Podes anular logo a seguir.'}
+          ? `${qual} sai do histórico. É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Podes anular logo a seguir.`
+          : `${qual} sai do histórico e dos totais. Podes anular logo a seguir.`}
       />
     </article>
   );

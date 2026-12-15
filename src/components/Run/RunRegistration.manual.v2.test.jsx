@@ -139,7 +139,7 @@ describe('O registo à mão · Design v2', () => {
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
@@ -158,7 +158,7 @@ describe('O registo à mão · Design v2', () => {
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
@@ -266,8 +266,11 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     // Num treino, sem o âmbar da prova (16.ª crítica, P3).
     expect(screen.getByRole('button', { name: 'Usar 1:12:00' })).not.toHaveClass('is-race');
+    screen.getByRole('button', { name: 'Usar 1:12:00' }).focus();
     fireEvent.click(screen.getByRole('button', { name: 'Usar 1:12:00' }));
     expect(tempo).toHaveValue('1:12:00');
+    // O foco volta ao campo, não ao título (18.ª crítica, P2).
+    await waitFor(() => expect(tempo).toHaveFocus());
     expect(screen.queryByTestId('rr-duracao-erro')).not.toBeInTheDocument();
     expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
   });
@@ -599,3 +602,81 @@ describe('O registo à mão · a validação no sítio (revisão)', () => {
   });
 });
 
+
+describe('18.ª crítica (P2): a prova escolhida no «Qual prova?» troca-se sem perder o escrito', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('«Trocar de prova» volta ao seletor, com o foco nele, e o que se escreveu fica', async () => {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    useAppStore.setState({ raceEvents: [{ id: 'race-1', name: 'Meia de Lisboa', date: hoje, distance_km: 21.1, race_type: 'estrada', status: 'agendada' }] });
+    aMao();
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(screen.getByTestId('race-mode-header')).toHaveTextContent('Meia de Lisboa');
+    const notas = screen.getByLabelText(/Notas da prova/);
+    fireEvent.change(notas, { target: { value: 'Calor ao km 15' } });
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    expect(screen.queryByTestId('race-mode-header')).toBeNull();
+    const seletor = screen.getByLabelText('Qual prova?');
+    await waitFor(() => expect(seletor).toHaveFocus());
+    expect(seletor.value).toBe('');
+    fireEvent.change(seletor, { target: { value: 'race-1' } });
+    expect(screen.getByLabelText(/Notas da prova/)).toHaveValue('Calor ao km 15');
+  });
+});
+
+describe('18.ª crítica (P2): a caminhada fala de caminhada', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('o botão, a data, o nome e o título dizem «caminhada»; e 3:00 /km não passa', async () => {
+    aMao();
+    fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
+    expect(screen.getByLabelText('Data da caminhada')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome da caminhada')).toBeInTheDocument();
+    expect(screen.getByTestId('v2-runreg-save')).toHaveTextContent('Guardar caminhada');
+    expect(screen.queryByLabelText('Nome da corrida')).toBeNull();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '5' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '15:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('a andar, não se vai tão depressa');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('«99:99» não diz «Falta o tempo.»; ao guardar, o campo diz o erro de formato', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '99:99' } });
+    expect(screen.queryByTestId('reg-blocked-reason')?.textContent || '').not.toMatch(/Falta o tempo/);
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toBeInTheDocument();
+    expect(screen.getByTestId('rr-duracao-erro').textContent).not.toMatch(/Falta/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('18.ª crítica (P2): as parciais verificam-se', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('2×6 km numa corrida de 10 km, uma em 0:10: o campo diz e não grava', async () => {
+    const { splitPaceProblem, splitsSumProblem } = await import('../../utils/plausibleValues');
+    expect(splitsSumProblem({ splits: [{ distance_km: '6' }, { distance_km: '6' }], runKm: '10' })).toBe('As parciais somam 12 km, mais do que a corrida (10 km). Confirma as distâncias.');
+    expect(splitsSumProblem({ splits: [{ distance_km: '5' }, { distance_km: '5' }], runKm: '10' })).toBeNull();
+    expect(splitPaceProblem({ splitText: '0:10', splitKm: '6' })).toMatch(/^Esta parcial: /);
+    expect(splitPaceProblem({ splitText: '30:00', splitKm: '6' })).toBeNull();
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    const juntar = screen.getByRole('button', { name: /Adicionar parcial/ });
+    fireEvent.click(juntar);
+    await waitFor(() => expect(document.getElementById('rr-parcial-km-0')).toHaveFocus());
+    fireEvent.click(juntar);
+    for (const [i, km, t] of [[0, '6', '0:10'], [1, '6', '30:00']]) {
+      fireEvent.change(document.getElementById(`rr-parcial-km-${i}`), { target: { value: km } });
+      fireEvent.change(document.getElementById(`rr-parcial-tempo-${i}`), { target: { value: t } });
+    }
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    await waitFor(() => expect(document.getElementById('rr-parcial-km-1')).toHaveAccessibleDescription(/As parciais somam 12 km/));
+    expect(document.getElementById('rr-parcial-tempo-0')).toHaveAccessibleDescription(/Esta parcial:/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});

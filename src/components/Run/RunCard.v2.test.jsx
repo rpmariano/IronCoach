@@ -82,10 +82,18 @@ describe('RunCard v2 — o cartão plano', () => {
     expect(onEdit).toHaveBeenCalledWith('run-1');
   });
 
+  // 18.ª crítica, P2: «Eliminar corrida?» não dizia qual.
+  it('o aviso de eliminar diz qual corrida: o nome, a data e os km', async () => {
+    render(<RunCard run={{ ...RUN, date: '2026-12-14', distance_km: 8.04 }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    expect(await screen.findByRole('dialog', { name: 'Eliminar «Corrida de Hoje» de 14 dez?' })).toBeInTheDocument();
+    expect(screen.getByText('«Corrida de Hoje», de 14 dez, 8,04 km, sai do histórico e dos totais. Podes anular logo a seguir.')).toBeInTheDocument();
+  });
+
   it('Eliminar abre o aviso de sempre e confirma com «Anular» (recordDeletion)', async () => {
     render(<RunCard run={RUN} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(await screen.findByText('A corrida sai do histórico e dos totais. Podes anular logo a seguir.')).toBeInTheDocument();
+    expect(await screen.findByText(/sai do histórico e dos totais\. Podes anular logo a seguir\./)).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
     await waitFor(() => expect(deleteRecordWithUndo).toHaveBeenCalledWith('run', RUN, expect.any(Function)));

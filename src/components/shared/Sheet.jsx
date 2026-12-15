@@ -4,6 +4,15 @@ import { X } from 'lucide-react';
 import { prefersReducedMotion } from '../../utils/coachBubbles';
 import { rescueFocusSoon } from '../../utils/usefulFocus';
 import '../../styles/v2-partilhadas.css';
+import { FieldErrorContext, RevealContext } from './registration/Field';
+
+/* Uma folha é um formulário à parte (18.ª crítica, P2): um «Guardar» falhado no ecrã de baixo (o Perfil)
+   fazia as folhas abrirem com os erros todos à vista, pelo contexto que as envolvia. */
+const OwnForm = ({ children }) => (
+  <FieldErrorContext.Provider value={null}>
+    <RevealContext.Provider value={0}>{children}</RevealContext.Provider>
+  </FieldErrorContext.Provider>
+);
 
 /* Persiana e popup do redesenho 2026-09 (design-system/components/feedback/
    Sheet). Os dois montam-se na mesma coluna max-w-md do header e da nav,
@@ -244,7 +253,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
             <X size={16} />
           </button>
         </div>
-        <div ref={bodyRef} className="data-form overflow-y-auto no-scrollbar mt-1 min-h-0">{children}</div>
+        <div ref={bodyRef} className="data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
       </div>
     </>
   );
@@ -283,7 +292,7 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
             </button>
           </div>
         )}
-        <div className="data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5">{children}</div>
+        <div className="data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5"><OwnForm>{children}</OwnForm></div>
         {actions && <div className="flex gap-2 mt-1">{actions}</div>}
       </div>
     </>

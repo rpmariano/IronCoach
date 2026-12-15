@@ -612,6 +612,17 @@ export const useAppStore = create((set, get) => ({
     get().setOpenCreationMode(mode);
     return true;
   },
+  /* O «voltar» do telemóvel sobre um registo do v2 aberto por cima de outro ecrã de topo (o hub, O plano):
+     volta a esse ecrã, como o ✕, e diz 'stay' (continua um ecrã de topo). O plano ficava de fora e o voltar
+     ia ao Início (18.ª crítica, P2). Sem regresso, null: quem chama fecha tudo. */
+  backFromRegistrationV2: () => {
+    const st = get();
+    const r = st.runRegistrationReturn;
+    if (!r || !(r.editingRaceId || r.openCreationMode)) return null;
+    if (st.openCreationMode === 'run') st.closeRunRegistration();
+    else st.closeCreationV2();
+    return 'stay';
+  },
   /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
   closeCreationV2: (opts) => {
     const ret = registrationReturn(get(), opts);
@@ -809,9 +820,13 @@ export const useAppStore = create((set, get) => ({
     return true;
   },
 
-  deleteShoe: async (id) => {
-    const { error } = await supabase.from('shoes').delete().eq('id', id);
+  deleteShoe: async (id, userId = null) => {
+    // Com a conta de quem apagou (18.ª crítica): o «Anular» pode acabar já com outra conta.
+    let q = supabase.from('shoes').delete().eq('id', id);
+    if (userId) q = q.eq('user_id', userId);
+    const { error } = await q;
     if (error) { console.error('Error deleting shoe:', error); return false; }
+    if (userId && accountIdOf(get()) !== userId) return true;
     // runs.shoe_id é ON DELETE SET NULL — as corridas sobrevivem, só ficam
     // sem par associado. Espelhar isso já em memória evita que a UI continue
     // a contar km para um par que deixou de existir.

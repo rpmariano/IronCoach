@@ -94,7 +94,8 @@ const NO_DAYS = 'Ainda sem dias completos';
 const BEFORE_DATA = { label: 'Antes do 1.º registo', color: 'neutral' };
 const beforeText = (coisa, dataStart) => `Ainda não registavas ${coisa}: o primeiro registo é de ${dataCurta(dataStart)}.`;
 /* Semana que começa a meio dos registos: os zeros só valem a partir dessa data. */
-const partialText = (coisa, dataStart) => `Só há ${coisa} registados desde ${dataCurta(dataStart)}.`;
+// A concordância (18.ª crítica, P2): «corridas registadas», «treinos registados».
+const partialText = (coisa, dataStart) => `Só há ${coisa} ${/s$/.test(coisa) && /(as|ões)$/.test(coisa) ? 'registadas' : 'registados'} desde ${dataCurta(dataStart)}.`;
 /* A nota do fundo diz o que os pilares fazem MESMO: o Corpo conta a pesagem de
    hoje e o ACWR da Corrida é o de hoje (revisão 2026-10-04: a frase genérica
    "hoje não entra nas contas" estava ao lado do número que a desmentia). */

@@ -1166,6 +1166,14 @@ function RunAgenda({ onClose, onRestart = null }) {
       // guardada" ficava presa por cima, sem se poder dispensar (revisão
       // pré-deploy de 79c0bf9; já acontecia em produção).
       setConfirmation(null);
+      /* Editada a partir do hub (18.ª crítica, P2): volta ao hub dela, não à lista. */
+      if (editingEventId && !leavePrompt?.target) {
+        clearPersistedFormDraft(draftStorageKey);
+        setActivePage('hub');
+        scrollToRef.current?.(0);
+        rescueFocusSoon();
+        return;
+      }
       handleCloseForm();
       // Gravar uma prova NOVA aterra no HUB dessa prova (pedido do
       // utilizador): acabada de criar, o que o atleta quer é a página dela

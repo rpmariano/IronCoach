@@ -15,6 +15,13 @@ vi.mock('../../lib/supabase', () => ({
   supabase: { from: vi.fn() },
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
+// Ligar as notificações subscreve o push (18.ª crítica): aqui o browser deixa.
+vi.mock('../../lib/push', () => ({ ensurePushSubscription: vi.fn(async () => ({ ok: true })) }));
+// A cidade escrita procura-se ao gravar (18.ª crítica): sem rede nos testes.
+vi.mock('../../utils/trainingPlace', async (orig) => ({
+  ...(await orig()),
+  searchTrainingPlaces: vi.fn(async () => [{ id: 1, label: 'Lisboa', lat: 38.72, lon: -9.14, altitudeM: 60 }]),
+}));
 
 let profileUpdates;
 let coachNoteInserts;
@@ -428,6 +435,8 @@ describe('Onboarding — o que fica gravado', () => {
       weight_kg: 72.4,
       gender: 'M',
       training_city: 'Lisboa',
+      training_lat: 38.72,
+      training_lon: -9.14,
       resting_hr_bpm: 54,
       experience_level: 'medio',
       dietary_restrictions: ['sem_lactose'],
@@ -474,7 +483,7 @@ describe('Onboarding — o que fica gravado', () => {
     // Toca no chip de exemplo de fascite plantar
     clicar(/Fascite plantar/);
     expect(screen.getByTestId('onboarding-memorias-lista')).toBeInTheDocument();
-    expect(screen.getByText(/Histórico de fascite plantar/)).toBeInTheDocument();
+    expect(screen.getByTestId('onboarding-memorias-lista')).toHaveTextContent('Fascite plantar');
 
     clicar('Continuar'); // → alertas
     clicar('Continuar'); // → a tua prova
@@ -482,7 +491,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Ver o Início primeiro');
 
     await waitFor(() => expect(coachNoteInserts.length).toBeGreaterThan(0));
-    expect(coachNoteInserts.some((n) => n.category === 'limitacao_fisica' && /fascite plantar/i.test(n.note))).toBe(true);
+    expect(coachNoteInserts.some((n) => n.category === 'limitacao_fisica' && n.note === 'Fascite plantar')).toBe(true);
   });
 
   it('permite alternar os switches de alertas e grava no perfil', async () => {
@@ -495,7 +504,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → alertas
 
     // Ligar lembretes de água
-    fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i }));
+    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i })); });
     // Desligar alertas proativos
     fireEvent.click(screen.getByRole('switch', { name: 'Notificações da Carol' }));
 
@@ -971,19 +980,20 @@ describe('Onboarding — a Carol responde', () => {
 
 /* 14.ª crítica, P2: «1,200» km por semana travava o «Continuar» sem uma palavra. */
 describe('Onboarding — um número que não se lê', () => {
-  it('«1,200» km por semana: o «Continuar» não avança e diz porquê, no campo', async () => {
+  // 18.ª crítica, P2: os km por semana são decimais, como a distância («1,200» é 1,2). O que não se lê é «abc».
+  it('«abc» km por semana: o «Continuar» não avança e diz porquê, no campo', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
     clicar('Continuar');
     clicar('Continuar');
     expect(passo()).toBe('como-corres');
     fireEvent.click(document.querySelector('.v2-arr-opt'));
-    fireEvent.change(screen.getByLabelText('Km por semana'), { target: { value: '1,200' } });
+    fireEvent.change(screen.getByLabelText('Km por semana'), { target: { value: 'abc' } });
     clicar('Continuar');
     expect(passo()).toBe('como-corres');
     const campo = screen.getByLabelText('Km por semana');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
-    expect(document.getElementById(campo.getAttribute('aria-describedby'))).toHaveTextContent('Escreve 1200 ou 1,2');
+    expect(document.getElementById(campo.getAttribute('aria-describedby'))).toHaveTextContent('Escreve só o número, por exemplo 10,5.');
     // Corrigido, a frase sai e o passo avança.
     fireEvent.change(campo, { target: { value: '30' } });
     expect(campo).not.toHaveAttribute('aria-invalid');

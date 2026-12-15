@@ -106,7 +106,7 @@ describe('RunRegistration · Design v2', () => {
     });
     render(<RunRegistration onClose={vi.fn()} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
 
     const panel = await screen.findByTestId('v2-reg-confirm');
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
@@ -134,7 +134,7 @@ describe('RunRegistration · Design v2', () => {
     fireEvent.click(screen.getByTestId('v2-reg-manual'));
     fireEvent.change(document.getElementById('rr-tipo-de-treino'), { target: { value: 'fartlek' } });
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-read');
     expect(document.getElementById('rr-tipo-de-treino')).toHaveValue('fartlek');
   });
@@ -147,7 +147,7 @@ describe('RunRegistration · Design v2', () => {
     // Por ler: o «Analisar» está à vista mas desativado.
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
@@ -188,7 +188,7 @@ describe('RunRegistration · Design v2, a data lida', () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 10, duration_seconds: 3000, date } }, error: null });
     render(<RunRegistration onClose={vi.fn()} {...props} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
   };
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

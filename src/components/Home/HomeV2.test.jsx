@@ -63,7 +63,7 @@ describe('Início — Design v2', () => {
     expect(screen.getByTestId('home-v2-nutrition-empty')).toHaveTextContent(/Ainda sem refeições hoje\. O objetivo são 2.400 kcal e 160 g de proteína\./);
     // A ação principal é a do dia; a prova abre-se no herói, que é tocável.
     expect(screen.getAllByTestId('home-v2-action')).toHaveLength(1);
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Registar a corrida de hoje');
     // As ações da prova são âmbar (4.ª crítica, P1).
     expect(screen.getByTestId('home-v2-open-race')).toHaveClass('v2-hero-btn');
     fireEvent.click(screen.getByTestId('home-v2-open-race'));
@@ -89,21 +89,24 @@ describe('Início — Design v2', () => {
     expect(openRaceRun).toHaveBeenCalledWith('r1');
   });
 
-  it('ligado, sem prova: o herói é o treino de hoje; tocar em «Hoje» abre o registo com o item do plano', async () => {
+  /* 18.ª crítica, P2: «Começar» sugeria cronómetro, e o botão, o «Registar» do cartão e o cartão faziam o
+     mesmo. Fica o botão «Registar a corrida de hoje»; o cartão mostra o treino. */
+  it('ligado, sem prova: o herói é o treino de hoje; «Registar a corrida de hoje» abre o registo com o item do plano', async () => {
     act(() => setDesignV2(true));
     const setPlanItemPrefill = vi.fn();
     useAppStore.setState({ ...PLANO, setPlanItemPrefill });
     renderHome();
     await screen.findByTestId('home-v2');
     expect(screen.getByTestId('home-v2-hero')).toHaveTextContent('8 km');
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
-    fireEvent.click(screen.getByTestId('home-v2-today'));
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Registar a corrida de hoje');
+    expect(screen.getByTestId('home-v2-today').tagName).not.toBe('BUTTON');
+    fireEvent.click(screen.getByTestId('home-v2-action'));
     expect(setPlanItemPrefill).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
     expect(useAppStore.getState().openCreationMode).toBe('run');
     useAppStore.setState({ openCreationMode: null });
   });
 
-  it('dia de ginásio: os exercícios do plano em «Hoje» e «Começar o treino»', async () => {
+  it('dia de ginásio: os exercícios do plano em «Hoje» e «Registar o treino de hoje»', async () => {
     act(() => setDesignV2(true));
     const setPlanItemPrefill = vi.fn();
     useAppStore.setState({
@@ -117,7 +120,7 @@ describe('Início — Design v2', () => {
     const ex = screen.getByTestId('home-v2-today-exercises');
     expect(ex).toHaveTextContent('Agachamento3×10');
     expect(ex).toHaveTextContent('Prancha3×40 s');
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar o treino');
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Registar o treino de hoje');
     fireEvent.click(screen.getByTestId('home-v2-action'));
     expect(setPlanItemPrefill).toHaveBeenCalledWith(expect.objectContaining({ id: 'g1' }));
     expect(useAppStore.getState().openCreationMode).toBe('workout');

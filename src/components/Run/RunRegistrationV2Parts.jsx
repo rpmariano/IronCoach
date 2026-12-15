@@ -6,6 +6,7 @@ import '../../styles/v2-registo.css';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { formatDuration, formatPace } from '../../utils/run';
 import { formatDatePTShort } from '../../utils/racePlanEngine';
+import { printsCount } from '../../utils/printsText';
 
 /* O registo de corrida no Design v2 (direção C · Painel, 2026-11-25; utils/designV2.js). Só a
    forma: o RunRegistration continua a fazer tudo (as fotos, a leitura «preview», o rascunho, a
@@ -71,7 +72,7 @@ export function RunShotV2({ photos, maxPhotos, onSelect, onRemove, onRead, readi
           <input ref={inputRef} type="file" accept="image/*" multiple className="sr-only" onChange={onSelect} />
           <ImagePlus size={16} aria-hidden="true" />
           <span>Juntar outro print</span>
-          <small className="v2-num">{photos.length}/{maxPhotos}</small>
+          <small className="v2-num">{printsCount(photos.length, maxPhotos)}</small>
         </label>
       )}
       {onRead && <ReadPrintsButton onRead={onRead} reading={reading} accent={accent} />}

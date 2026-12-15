@@ -28,4 +28,13 @@ describe('clientRequestId (idempotência das gravações)', () => {
     expect(t).toMatch(/Tenta de novo/);
     expect(saveErrorText({ error: 'Não percebi.', serverText: 'Não percebi.', status: 400 })).toBe('Não percebi.');
   });
+  it('18.ª crítica (P2): num 500 nunca o texto do servidor, e não se diz que foi a rede', async () => {
+    const { readErrorText, SAVE_SERVER_TEXT, READ_FALLBACK_TEXT } = await import('./clientRequestId');
+    const pg = { error: 'duplicate key value violates unique constraint "runs_pkey"', serverText: 'duplicate key value violates unique constraint "runs_pkey"', status: 500, isNetwork: false };
+    expect(saveErrorText(pg)).toBe(SAVE_SERVER_TEXT);
+    expect(SAVE_SERVER_TEXT).toMatch(/não da tua ligação/);
+    expect(readErrorText(pg)).toBe(READ_FALLBACK_TEXT);
+    expect(saveErrorText({ error: 'null value in column "x" violates not-null constraint' })).not.toMatch(/column/);
+    expect(readErrorText({ serverText: 'Amanhã continuo.', status: 429 })).toBe('Amanhã continuo.');
+  });
 });

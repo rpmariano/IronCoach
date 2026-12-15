@@ -67,14 +67,14 @@ const render = (...args) => {
   return r;
 };
 
-/* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
+/* #106: com prints, o primeiro passo é «Ler e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
    para os testes da leitura. */
 const passarLeitura = async () => {
   mocks.skipRead = true;
   try {
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler os prints e preencher' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
   } finally {
     mocks.skipRead = false;
   }
@@ -1029,11 +1029,11 @@ describe('GymRegistration — ler os prints e as notas para o formulário (F2, O
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
     // #110: a leitura está junto das fotos desde o início; o «Guardar treino» fica desativado até lá.
-    expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Ler e preencher' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Guardar treino/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: PREVIEW, readable: true }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByDisplayValue('Extensões de pernas')).toBeInTheDocument());
     expect(mocks.invoke.mock.calls[0][1].body).toMatchObject({ mode: 'preview', images: ['AAA'] });
     // Lidos: o botão principal passa a «Guardar treino».
@@ -1048,7 +1048,7 @@ describe('GymRegistration — ler os prints e as notas para o formulário (F2, O
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'O Coach está ocupado.' });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByText('O Coach está ocupado.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeEnabled();
   });
@@ -1590,7 +1590,7 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q, Q2] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByTestId('carol-question-q1')).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
@@ -1607,7 +1607,7 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeInTheDocument());
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
@@ -1623,13 +1623,13 @@ describe('GymRegistration — #106: trocar um print volta a pedir a leitura', ()
     useAppStore.setState({ profile: PROFILE, gymSessions: [], exerciseLocker: [], planItemPrefill: null });
   });
 
-  it('tirar o print lido e juntar outro (mesma contagem) volta a pedir «Ler os prints e preencher»', async () => {
+  it('tirar o print lido e juntar outro (mesma contagem) volta a pedir «Ler e preencher»', async () => {
     render(<GymRegistration onClose={vi.fn()} />);
     await selectPhoto(); // lido (leitura falhada simulada): o Analisar abre-se
     expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await selectPhoto({ ler: false });
-    expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Guardar treino/i })).toBeDisabled();
   });
 });
@@ -1638,7 +1638,7 @@ describe('GymRegistration — #106: as perguntas são dos prints que estão lá'
   const Q = { id: 'q1', kind: 'contexto', topic: 'máquina', item_name: null, question: 'Era a prensa a 45°?', options: ['Sim', 'Não'], assumed: 'Sim', impact_kcal: 0, impact_protein_g: 0, answer: null, answered_at: null };
   const lerComPergunta = async () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     fireEvent.click(within(await screen.findByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
   };
   beforeEach(() => {
@@ -1654,7 +1654,7 @@ describe('GymRegistration — #106: as perguntas são dos prints que estão lá'
     expect(screen.queryByTestId('carol-question-q1')).not.toBeInTheDocument();
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'O Coach está ocupado.' });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByText('O Coach está ocupado.');
     mocks.invoke.mockResolvedValueOnce({ data: { session: { id: 'sess-1' }, sets: [] }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
@@ -1722,7 +1722,7 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     mocks.invoke.mockResolvedValue({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
     render(<GymRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty('client_request_id');

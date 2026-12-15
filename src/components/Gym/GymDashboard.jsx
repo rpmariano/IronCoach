@@ -25,7 +25,7 @@ import { GYM_MIN_CLOSED, fmtRange, dayLabel } from '../../store/evolution/views/
 import ExerciseProgression, { progressionEmptyText } from './ExerciseProgression';
 import GymClassesCard from './GymClassesCard';
 import { perWeekNum, diasFechados, semanasFechadas, treinosForca, aulasN, cap } from './gymText';
-import { chartGrid, chartTooltip, chartAccent } from '../../utils/chartTheme';
+import { chartGrid, chartTooltip, chartAccent, chartInk } from '../../utils/chartTheme';
 import { useUiTheme } from '../../utils/uiTheme';
 import '../../styles/v2-evo-ginasio.css';
 
@@ -103,7 +103,8 @@ export default function GymDashboard() {
     indexAxis: 'y',
     scales: {
       x: { beginAtZero: true, grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
-      y: { grid: { display: false }, ticks: { display: false }, border: { display: false } },
+      // Os nomes dos músculos no eixo (18.ª crítica, P2): sem eles, as barras não diziam de quem eram.
+      y: { grid: { display: false }, ticks: { display: true, color: chartInk(), font: { size: 12 } }, border: { display: false } },
     },
   }), [reduced, muscleCount, uiTheme]);
 

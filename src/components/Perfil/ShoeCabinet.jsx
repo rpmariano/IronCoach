@@ -5,7 +5,7 @@ import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
 import PremiumModal from '../shared/PremiumModal';
-import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
+import { accountIdOf } from '../../utils/accountId';
 import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
 } from '../../utils/shoes';
@@ -88,20 +88,21 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [askingCarol, setAskingCarol] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  // Os pares apagados à espera do fim do «Anular» (18.ª crítica, P2).
+  const [hidden, setHidden] = useState(() => new Set());
+  const hide = (id, on) => setHidden((h) => { const n = new Set(h); if (on) n.add(id); else n.delete(id); return n; });
   const [tried, setTried] = useState(false); // tentou guardar com erros: todos os campos dizem a sua frase
 
   const weightKg = profile?.weight_kg;
 
   const { active, retired } = useMemo(() => {
-    const withWear = (shoes || []).map(s => ({ shoe: s, wear: wearStatus(s, runs || [], weightKg) }));
+    const withWear = (shoes || []).filter((s) => !hidden.has(s.id)).map(s => ({ shoe: s, wear: wearStatus(s, runs || [], weightKg) }));
     return {
       active: withWear.filter(x => x.shoe.status !== 'aposentada')
         .sort((a, b) => (b.wear.pct ?? -1) - (a.wear.pct ?? -1)),
       retired: withWear.filter(x => x.shoe.status === 'aposentada'),
     };
-  }, [shoes, runs, weightKg]);
+  }, [shoes, runs, weightKg, hidden]);
 
   const setField = (key, value) => setForm(f => ({ ...f, [key]: value }));
 
@@ -233,17 +234,31 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    const ok = await deleteShoe(deleteTarget.id);
-    setDeleting(false);
-    if (ok) {
-      showToast('Par removido do armário');
-      setDeleteTarget(null);
-    } else {
-      showToast('Não consegui remover o par.', 'error');
-    }
+  /* Apagar com «Anular», como a Despensa e a Memória (18.ª crítica, P2): era uma janela de pergunta e um
+     DELETE imediato, com o foco no título. Sai já da lista, o aviso diz qual, e só se apaga quando o aviso
+     acaba, na conta de quem apagou. O foco vai ao par seguinte, ou ao «+». */
+  const handleDelete = (shoe) => {
+    const userId = accountIdOf(useAppStore.getState());
+    const lista = [...active, ...retired].map((x) => x.shoe);
+    const i = lista.findIndex((x) => x.id === shoe.id);
+    const next = lista[i + 1] || lista[i - 1];
+    const focar = (id) => setTimeout(() => {
+      (document.querySelector(`[data-shoe-id="${id}"] button`) || document.querySelector('[aria-label="Adicionar sapatilhas"]'))?.focus();
+    }, 0);
+    hide(shoe.id, true);
+    let undone = false;
+    showToast(`«${shoeLabel(shoe)}» apagado do armário.`, {
+      type: 'success',
+      action: { label: 'Anular', onClick: () => { undone = true; hide(shoe.id, false); showToast('Anulado.'); focar(shoe.id); } },
+      onExpire: async () => {
+        if (undone) return;
+        if (accountIdOf(useAppStore.getState()) !== userId) { hide(shoe.id, false); return; }
+        const ok = await deleteShoe(shoe.id, userId);
+        hide(shoe.id, false);
+        if (!ok && accountIdOf(useAppStore.getState()) === userId) showToast(`Não consegui apagar «${shoeLabel(shoe)}». Voltou para o armário.`, 'error');
+      },
+    });
+    focar(next?.id);
   };
 
   return (
@@ -279,7 +294,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
               wear={wear}
               onEdit={() => openEdit(shoe)}
               onToggleRetired={() => handleToggleRetired(shoe)}
-              onDelete={() => setDeleteTarget(shoe)}
+              onDelete={() => handleDelete(shoe)}
             />
           ))}
         </div>
@@ -296,7 +311,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
                 wear={wear}
                 onEdit={() => openEdit(shoe)}
                 onToggleRetired={() => handleToggleRetired(shoe)}
-                onDelete={() => setDeleteTarget(shoe)}
+                onDelete={() => handleDelete(shoe)}
               />
             ))}
           </div>
@@ -420,20 +435,6 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
           </div>
         </div>
       </PremiumModal>
-
-      <ConfirmDeleteModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
-        isDeleting={deleting}
-        title="Apagar estas sapatilhas?"
-        confirmLabel="Apagar o par"
-        message={
-          deleteTarget
-            ? `Apagar «${shoeLabel(deleteTarget)}» do armário? As corridas que fizeste com elas mantêm-se, apenas deixam de ter par associado. Se só as queres tirar da rotação, aposenta-as em vez de as apagares.`
-            : ''
-        }
-      />
     </section>
   );
 });
@@ -463,7 +464,7 @@ function ShoeRow({ shoe, wear, onEdit, onToggleRetired, onDelete }) {
   const sub = [startedOnLabel(shoe.started_on), shoe.shoe_category].filter(Boolean).join(' · ');
 
   return (
-    <div className={`v2-pfs-shoe${retired ? ' is-retired' : ''}`}>
+    <div className={`v2-pfs-shoe${retired ? ' is-retired' : ''}`} data-shoe-id={shoe.id}>
       <div className="v2-pfs-shoe-top">
         <div className="min-w-0">
           <p className="v2-pfs-shoe-n">{shoeLabel(shoe)}</p>

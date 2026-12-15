@@ -335,7 +335,8 @@ describe('O regresso ao hub · a sair para outro separador e o voltar', () => {
 
   it('o voltar do telemóvel (closeTopScreen) volta ao hub no v2, com o regresso guardado', () => {
     const src = app();
-    expect(src).toMatch(/if \(v2 && st\.runRegistrationReturn\?\.editingRaceId\) \{[\s\S]*?return 'stay';/);
+    // 18.ª crítica: pelo store (backFromRegistrationV2), que cobre também O plano.
+    expect(src).toMatch(/if \(v2 && st\.backFromRegistrationV2\(\)\) return 'stay';/);
   });
 });
 
@@ -354,5 +355,18 @@ describe('a folha do + devolve o foco a quem a abriu', () => {
     fireEvent.click(within(folha).getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
     expect(abridor).toHaveFocus();
+  });
+});
+
+describe('18.ª crítica (P2): + → «Registar corrida» com a corrida nova já aberta', () => {
+  it('só fecha o menu: não pergunta nem deita fora o rascunho', () => {
+    act(() => setDesignV2(true));
+    const guard = vi.fn(() => false);
+    useAppStore.setState({ ...BASE, openCreationMode: 'run', navGuard: guard });
+    render(<Layout><div /></Layout>);
+    abrirNovaCorrida();
+    expect(guard).not.toHaveBeenCalled();
+    expect(useAppStore.getState().openCreationMode).toBe('run');
+    expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
   });
 });

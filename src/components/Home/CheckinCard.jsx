@@ -39,6 +39,16 @@ export default function CheckinCard() {
   }, [checkinRequested]);
   const today = todayISO();
   const checkin = todaysCheckin(dailyCheckins, today);
+  /* Gravado o primeiro check-in, o botão que abriu a folha dá lugar ao cartão: o foco ia ao body
+     (18.ª crítica, P2). Fechada a folha, se o foco se perdeu, vai ao botão que está agora no lugar. */
+  const fechar = () => {
+    setOpen(false);
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      (document.querySelector('[data-testid="checkin-edit"]') || document.querySelector('[data-testid="checkin-card"]'))?.focus();
+    }, 50);
+  };
   // A resposta dela sabe o que o dia é — descanso, prova, treino por fazer —
   // tal como as boas-vindas (pedido 2026-09-26).
   const coachPlans = useAppStore((s) => s.coachPlans);
@@ -82,7 +92,7 @@ export default function CheckinCard() {
               </p>
               <p className="text-[11.5px] leading-[1.45] mt-1" style={{ color: reply?.tone === 'warn' ? 'var(--warn)' : 'var(--text-4)' }}>{summarizeCheckin(checkin)}</p>
             </div>
-            <button type="button" onClick={() => setOpen(true)} aria-label="Editar o check-in de hoje" className="v2-act is-icon shrink-0">
+            <button type="button" onClick={() => setOpen(true)} aria-label="Editar o check-in de hoje" data-testid="checkin-edit" className="v2-act is-icon shrink-0">
               <Pencil size={18} aria-hidden="true" />
             </button>
           </div>
@@ -100,7 +110,7 @@ export default function CheckinCard() {
           <ChevronRight aria-hidden="true" />
         </button>
       )}
-      {open && <CheckinSheet initial={checkin} onClose={() => setOpen(false)} onSaved={() => setJustSaved(true)} />}
+      {open && <CheckinSheet initial={checkin} onClose={fechar} onSaved={() => setJustSaved(true)} />}
     </>
   );
 }
@@ -165,6 +175,9 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const set = (field) => (v) => setValues((s) => ({ ...s, [field]: v }));
+  /* Cada botão que se troca por outro bloco levava o foco ao body (18.ª crítica, P2): vai para o
+     botão que fica no lugar dele. */
+  const focar = (key) => setTimeout(() => document.querySelector(`[data-checkin-foco="${key}"]`)?.focus(), 0);
 
   const showCycle = canTrackCycle(profile);
   const hasConsent = !!profile?.cycle_tracking_consent_at;
@@ -210,6 +223,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     setConsentOpen(false);
     setConfirmRevoke(false);
     if (!on) setValues((s) => ({ ...s, period_today: null }));
+    focar(on ? 'ciclo-sim' : 'ciclo-abrir');
     showToast(on ? 'Ciclo ligado.' : 'Ciclo desligado. Apaguei os dias que tinhas marcado.');
   };
 
@@ -274,7 +288,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 {[{ v: true, t: 'Sim' }, { v: false, t: 'Não' }].map(({ v, t }) => {
                   const on = values.period_today === v;
                   return (
-                    <button key={t} type="button" aria-pressed={on} onClick={() => set('period_today')(on ? null : v)} className="v2-btn is-quiet is-sm">
+                    <button key={t} type="button" aria-pressed={on} data-checkin-foco={v ? 'ciclo-sim' : undefined} onClick={() => set('period_today')(on ? null : v)} className="v2-btn is-quiet is-sm">
                       {t}
                     </button>
                   );
@@ -289,13 +303,13 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                     <button type="button" onClick={() => toggleConsent(false)} className="v2-btn is-danger-quiet is-sm">
                       Apagar e desligar
                     </button>
-                    <button type="button" onClick={() => setConfirmRevoke(false)} className="v2-btn is-quiet is-sm">
+                    <button type="button" data-checkin-foco="ciclo-manter" onClick={() => { setConfirmRevoke(false); focar('ciclo-deixar'); }} className="v2-btn is-quiet is-sm">
                       Manter
                     </button>
                   </div>
                 </div>
               ) : (
-                <button type="button" onClick={() => setConfirmRevoke(true)} className="v2-link">
+                <button type="button" data-checkin-foco="ciclo-deixar" onClick={() => { setConfirmRevoke(true); focar('ciclo-manter'); }} className="v2-link">
                   Deixar de registar o ciclo
                 </button>
               )}
@@ -306,20 +320,20 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 Registar os dias de menstruação ajuda-me a apanhar um sinal de que estás a comer pouco para o que treinas (défice energético, RED-S). Fica guardado na tua conta e só serve para eu te acompanhar: entra nas minhas análises, que são feitas por um modelo de IA. Podes desligar aqui a qualquer momento, e apago os dias que tiveres marcado.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mt-2.5">
-                <button type="button" onClick={() => toggleConsent(true)} className="v2-btn is-coach is-sm">
+                <button type="button" data-checkin-foco="ciclo-aceito" onClick={() => toggleConsent(true)} className="v2-btn is-coach is-sm">
                   Aceito registar
                 </button>
                 {/* "Mais tarde" (era "Agora não", 2026-10-05): só fecha a
                     explicação, não grava nada — o convite continua no cartão.
                     Na convenção dos botões da Carol, "Agora não" é "até
                     amanhã", e aqui não há prazo nenhum. */}
-                <button type="button" onClick={() => setConsentOpen(false)} className="v2-btn is-quiet is-sm">
+                <button type="button" onClick={() => { setConsentOpen(false); focar('ciclo-abrir'); }} className="v2-btn is-quiet is-sm">
                   Mais tarde
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConsentOpen(true)} className="v2-act">
+            <button type="button" data-checkin-foco="ciclo-abrir" onClick={() => { setConsentOpen(true); focar('ciclo-aceito'); }} className="v2-act">
               Registar também o ciclo menstrual (opcional)
             </button>
           )}
@@ -327,9 +341,11 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
       )}
 
       {saveError && <p role="alert" className="mt-4 text-[13px] font-semibold" style={{ color: 'var(--danger)' }} data-testid="checkin-save-error">{saveError}</p>}
+      {/* aria-disabled e não disabled (18.ª crítica, P2): um botão desativado perde o foco, que caía no
+          body durante o envio e depois de uma falha. O save já não faz nada sem as três escalas. */}
       <button
         type="button"
-        disabled={!ready || busy}
+        aria-disabled={!ready || busy}
         onClick={save}
         className="v2-btn is-coach mt-5"
       >
@@ -347,13 +363,13 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
                 <button type="button" onClick={deleteAll} className="v2-btn is-danger-quiet is-sm">
                   Apagar tudo
                 </button>
-                <button type="button" onClick={() => setConfirmDeleteAll(false)} className="v2-btn is-quiet is-sm">
+                <button type="button" data-checkin-foco="apagar-manter" onClick={() => { setConfirmDeleteAll(false); focar('apagar-abrir'); }} className="v2-btn is-quiet is-sm">
                   Manter
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmDeleteAll(true)} className="v2-link">
+            <button type="button" data-checkin-foco="apagar-abrir" onClick={() => { setConfirmDeleteAll(true); focar('apagar-manter'); }} className="v2-link">
               Apagar todos os meus check-ins
             </button>
           )}

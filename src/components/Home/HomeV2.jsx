@@ -40,6 +40,7 @@ import { checkinDay } from '../../utils/carolWelcome';
 import { isSafetyIntervention } from '../../utils/carolTopics';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { haptic } from '../../utils/haptics';
+import { useHomeDayStore } from '../../store/homeDayStore';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -160,7 +161,7 @@ function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
 
 /* «Hoje»: o treino do dia por extenso (o título, o que o plano diz e o estado), e, se está por
    fazer, o toque abre o registo já com o item do plano (o mesmo caminho do «Começar treino»). */
-function TodayBlock({ items, open = null, raceName, onStart, doneMoment = false, racePassed = false, raceInAgenda = false, raceToRegister = null, onRegisterRace = null, onMarkRace = null }) {
+function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, doneMoment = false, racePassed = false, raceInAgenda = false, raceToRegister = null, onRegisterRace = null, onMarkRace = null }) {
   const vivos = liveItems(items);
   const treinos = trainingItems(vivos).filter((i) => i.status !== 'cancelado' && !isRacePlanItem(i) && !i.isRace);
   if (!treinos.length) {
@@ -209,7 +210,9 @@ function TodayBlock({ items, open = null, raceName, onStart, doneMoment = false,
             state={<span className={`v2-today-state${feito ? ' is-done' : ''}${feito && doneMoment ? ' day-done-check' : ''}`} data-testid="home-v2-today-state">{feito ? 'Feito' : 'Por fazer'}</span>}
           />
         );
-        return feito ? (
+        /* O treino que o botão principal já regista: o cartão só o mostra (18.ª crítica, P2: o botão, o
+           «Registar» do cartão e o cartão inteiro faziam o mesmo). */
+        return feito || item.id === heroItemId ? (
           <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-today">{detalhe}</div>
         ) : (
           <button key={item.id} type="button" className="v2-panel v2-today v2-today-btn" data-testid="home-v2-today" onClick={() => onStart(item)} aria-label={`${titulo}, por fazer. Começar a registar`}>
@@ -595,9 +598,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A faixa que desliza: a semana que se vê (0 é esta) e o dia escolhido. Tudo do store: as semanas
      vizinhas não pedem nada ao servidor. Fora desta semana, os itens são os de todos os planos
      aceites (o que se planeou e fez antes), não só os do plano em curso. */
-  const [semanaOffset, setSemanaOffset] = useState(0);
-  const [diaEscolhido, setDiaEscolhido] = useState(today);
-  useEffect(() => { setSemanaOffset(0); setDiaEscolhido(today); }, [today]);
+  const pick = useHomeDayStore((s) => s.pick);
+  const setPick = useHomeDayStore((s) => s.setPick);
+  const escolha = pick?.today === today ? pick : { offset: 0, day: today };
+  const semanaOffset = escolha.offset;
+  const diaEscolhido = escolha.day;
+  const setSemanaOffset = (v) => setPick(today, (a) => ({ offset: typeof v === 'function' ? v(a.offset) : v }));
+  const setDiaEscolhido = (v) => setPick(today, (a) => ({ day: typeof v === 'function' ? v(a.day) : v }));
   const segundaVista = addDaysISO(mondayOf(today), semanaOffset * 7);
   // A semana que se vê e as duas vizinhas (a faixa desliza entre elas e mostra-as durante o gesto).
   const semanasFaixa = useMemo(() => {
@@ -639,7 +646,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   };
   // O detalhe acompanha a faixa: o mesmo dia da semana que passa a ver-se (12.ª crítica, P2).
   const mudarSemana = (dir) => { setSemanaOffset((o) => o + dir); setDiaEscolhido((d) => addDaysISO(d, dir * 7)); };
-  const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
+  /* O botão sai com o clique: o foco vai ao dia de hoje na faixa, não ao body (18.ª crítica, P2). */
+  const voltarHoje = () => {
+    setSemanaOffset(0); setDiaEscolhido(today);
+    setTimeout(() => document.querySelector('[data-testid="home-v2-week-day"][aria-pressed="true"]')?.focus(), 0);
+  };
   const foraDeHoje = diaEscolhido !== today;
   const itensEscolhido = useMemo(() => {
     if (!foraDeHoje) return [];
@@ -759,7 +770,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     : consertoDeHoje
       ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
     : pendenteHoje
-      ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
+      /* «Registar», e não «Começar» (18.ª crítica, P2): a app regista o que se fez, não cronometra. */
+      ? { label: pendenteHoje.kind === 'ginasio' ? 'Registar o treino de hoje' : 'Registar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje), itemId: pendenteHoje.id }
       : race || !checkinFeito
         ? null
         : { label: 'Marcar prova', cls: 'is-quiet', onClick: onCreateRace };
@@ -825,7 +837,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   );
   const avisosNoTopo = avisosDoTopo.map((a) => avisoPlano(a, vespera));
   // As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela.
-  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
+  /* Com outro dia escolhido na faixa, a prova dele tem o «Registar» no painel do dia: a linha não o
+     repete (18.ª crítica, P2). */
+  const provaDoDiaEscolhido = foraDeHoje ? raceOfDay(raceEvents, diaEscolhido) : null;
+  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id) && p.id !== provaDoDiaEscolhido?.id).map((p) => (
     <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
       <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
       <RegisterButton onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`} />
@@ -998,7 +1013,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <button type="button" className={`v2-btn ${semPlano.raceId ? 'is-race' : 'is-quiet'}`} data-testid="home-v2-no-plan-cta" onClick={semPlanoAcao}>{semPlano.cta}</button>
         </div>
       ) : (
-        <TodayBlock items={hoje} open={abertosHoje} raceName={raceName} onStart={onCompleteItem} doneMoment={doneMoment} racePassed={raceDoneToday(raceOfDay(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} onMarkRace={marcarNasProvas} />
+        <TodayBlock items={hoje} open={abertosHoje} raceName={raceName} onStart={onCompleteItem} heroItemId={action?.itemId || null} doneMoment={doneMoment} racePassed={raceDoneToday(raceOfDay(raceEvents, today), runs, new Date(agoraMin * 60000))} raceInAgenda={!!estadoHoje.race} raceToRegister={hojeLevaRegistar ? estadoHoje.race : null} onRegisterRace={onRegisterRace} onMarkRace={marcarNasProvas} />
       )}
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.

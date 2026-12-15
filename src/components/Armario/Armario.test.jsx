@@ -1,14 +1,14 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import Armario from './Armario';
 
-const mocks = vi.hoisted(() => ({ calls: [], error: null }));
+const mocks = vi.hoisted(() => ({ calls: [], error: null, toast: null }));
 vi.mock('../../lib/supabase', () => {
   const chainFor = (table, op) => {
     const chain = {
-      eq: () => chain,
+      eq: (k, v) => { if (op === 'delete') mocks.calls.push({ table, op: 'eq', k, v }); return chain; },
       select: () => chain,
       single: () => Promise.resolve(mocks.error ? { data: null, error: mocks.error } : { data: { id: 'novo' }, error: null }),
       then: (resolve) => resolve({ error: mocks.error }),
@@ -27,7 +27,7 @@ vi.mock('../../lib/supabase', () => {
     invokeEdgeFunctionWithTimeout: vi.fn(),
   };
 });
-vi.mock('../shared/ToastProvider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('../shared/ToastProvider', () => ({ useToast: () => ({ showToast: mocks.toast }) }));
 
 const ROWS = [
   { id: 'e1', name: 'Leg Press', name_key: 'leg press', category: 'Pernas Inferiores', block_type: 'forca', last_weight: 100, last_reps: 10, personal_record_weight: 120, times_performed: 4, machine_settings: 'banco furo 3', last_performed_at: '2026-10-17T12:00:00.000Z' },
@@ -39,6 +39,7 @@ describe('Armário — submenus por secção (decisão 14)', () => {
   beforeEach(() => {
     mocks.calls.length = 0;
     mocks.error = null;
+    mocks.toast = vi.fn();
     localStorage.clear();
     useAppStore.setState({
       profile: { id: 'u1' }, session: { user: { id: 'u1' } },
@@ -174,13 +175,39 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Já tens um exercício com esse nome.');
   });
 
-  it('tirar do Armário pede confirmação antes de apagar', async () => {
+  // 18.ª crítica, P2: com «Anular», como a Despensa; o aviso diz qual; só se apaga no fim, na conta de quem tirou.
+  it('tirar do Armário sai já da lista com «Anular», e só se apaga quando o aviso acaba', async () => {
     render(<Armario />);
     fireEvent.click(screen.getByText('Supino'));
     fireEvent.click(screen.getByRole('button', { name: 'Tirar do Armário' }));
+    expect(screen.queryByText('Supino')).toBeNull();
+    expect(mocks.calls.filter((c) => c.op === 'delete')).toHaveLength(0);
+    const [msg, opts] = mocks.toast.mock.calls.at(-1);
+    expect(msg).toBe('«Supino» tirado do Armário.');
+    expect(opts.action.label).toBe('Anular');
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-exercise-id'));
+    await opts.onExpire();
+    expect(mocks.calls).toEqual(expect.arrayContaining([{ table: 'athlete_exercises', op: 'delete' }, { table: 'athlete_exercises', op: 'eq', k: 'user_id', v: 'u1' }]));
+  });
+  it('«Anular» repõe o exercício sem o apagar', async () => {
+    render(<Armario />);
+    fireEvent.click(screen.getByText('Supino'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar do Armário' }));
+    const [, opts] = mocks.toast.mock.calls.at(-1);
+    act(() => opts.action.onClick());
+    expect(screen.getByText('Supino')).toBeInTheDocument();
+    await opts.onExpire();
+    expect(mocks.calls.filter((c) => c.op === 'delete')).toHaveLength(0);
+  });
+  it('sem nome, o erro fica no campo, com o foco nele', async () => {
+    render(<Armario />);
+    fireEvent.click(screen.getByTestId('locker-add-exercise'));
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar ao Armário' }));
+    const nome = screen.getByLabelText('Nome');
+    expect(nome).toHaveAttribute('aria-invalid', 'true');
+    expect(nome).toHaveAccessibleDescription('Escreve o nome do exercício.');
+    await waitFor(() => expect(nome).toHaveFocus());
     expect(mocks.calls).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Tirar o exercício' }));
-    await waitFor(() => expect(mocks.calls).toEqual([{ table: 'athlete_exercises', op: 'delete' }]));
   });
 });
 
