@@ -45,9 +45,9 @@ export function slowTimeProblem({ text, distanceKm }) {
   return { message: suggestion ? `${what} Querias dizer ${suggestion.text}?` : `${what} Confirma a distância e o tempo.`, suggestion };
 }
 
-/* A caminhada tem limites próprios (18.ª crítica, P2): a 3:00 /km passava, pelo limite da corrida. Nem a
-   marcha atlética de elite anda abaixo de 4:00 /km. */
-export const WALK_FASTEST_S_PER_KM = 240;
+/* A caminhada tem limites próprios (18.ª crítica, P2): a 3:00 /km passava, pelo limite da corrida. A
+   marcha atlética de elite anda a cerca de 3:50 /km; o limite fica abaixo, a 3:30 /km. */
+export const WALK_FASTEST_S_PER_KM = 210;
 
 /** O problema de um tempo numa corrida qualquer, ou null: { message, suggestion: { seconds, text } | null }.
     `walk`: é uma caminhada, com os limites e as palavras dela. */

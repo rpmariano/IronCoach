@@ -863,7 +863,7 @@ function AlertRow({ icon, tone = 'coach', title, text, on, onToggle, busy = fals
   );
 }
 
-export function StepAlertas({ draft, set }) {
+export function StepAlertas({ draft, set, contaComPush = false }) {
   const pushAtivo = draft.carol_push_enabled !== false;
   const welcomeAtivo = draft.carol_welcome_enabled !== false;
   const aguaAtiva = !!draft.water_reminder_enabled;
@@ -879,10 +879,12 @@ export function StepAlertas({ draft, set }) {
     setRecusa('');
     const { ok, error } = await ensurePushSubscription();
     setALigar(null);
-    if (ok) { set(campo, true); set('push_subscribed', true); return; }
+    if (ok) { set(campo, true); set('push_subscribed', true); set('push_device_off', false); return; }
+    setRecusa(error || 'O browser não deixou ligar as notificações.');
+    // A conta já as tinha ligadas (reentrada): fica ligada, só este dispositivo é que não (revisão da 18.ª).
+    if (campo === 'carol_push_enabled' && contaComPush) { set(campo, true); set('push_device_off', true); return; }
     set(campo, false);
     if (campo === 'carol_push_enabled') set('push_refused', true);
-    setRecusa(error || 'O browser não deixou ligar as notificações.');
   };
 
   return (

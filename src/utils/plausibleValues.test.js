@@ -205,6 +205,9 @@ describe('18.ª crítica (P2): validação', () => {
     const { runTimeProblem: rtp } = await import('./plausibleValues');
     expect(rtp({ text: '15:00', distanceKm: 5, walk: true })?.message).toMatch(/a andar, não se vai tão depressa/);
     expect(rtp({ text: '45:00', distanceKm: 5, walk: true })).toBeNull();
+    // Revisão: a marcha de elite (~3:50 /km) passa; abaixo de 3:30 /km, não.
+    expect(rtp({ text: '19:10', distanceKm: 5, walk: true })).toBeNull();
+    expect(rtp({ text: '17:00', distanceKm: 5, walk: true })).not.toBeNull();
     expect(rtp({ text: '15:00', distanceKm: 5 })).toBeNull();
   });
   it('0 repetições numa série não passa', async () => {
