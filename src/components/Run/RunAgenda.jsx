@@ -630,7 +630,8 @@ function RunAgenda({ onClose, onRestart = null }) {
          principal por vir nem um plano aceite a preparar outra; senão «Secundária», e o aviso «Vai
          chocar com o plano» não aparece por uma escolha que o atleta não fez. */
       const hoje = todayISO();
-      const jaHaPrincipal = (raceEvents || []).some((r) => r?.race_priority === 'a' && String(r.date || '') >= hoje)
+      // Só as provas por fazer (revisão da 17.ª): uma cancelada ou já concluída não é «outra principal».
+      const jaHaPrincipal = (raceEvents || []).some((r) => r?.race_priority === 'a' && (r.status ?? 'agendada') === 'agendada' && String(r.date || '') >= hoje)
         || (coachPlans || []).some((p) => p?.status === 'aceite' && p.race_id && String(p.period_end || '').slice(0, 10) >= hoje);
       const partida = !prefill?.race_priority && jaHaPrincipal ? { ...base, race_priority: 'b' } : base;
       // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
