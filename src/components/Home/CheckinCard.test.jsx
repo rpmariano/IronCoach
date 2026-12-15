@@ -6,6 +6,8 @@ import { ToastProvider } from '../shared/ToastProvider';
 import { todayISO } from '../../lib/utils';
 import CheckinCard from './CheckinCard';
 import { DIA_NORMAL } from '../../utils/checkinReply';
+import { setDesignV2 } from '../../utils/designV2';
+import { act } from '@testing-library/react';
 
 /* O check-in diário no Início (Fase 2 da omnisciência): dez segundos, três
    escalas, a dor com o local, e o ciclo só para quem se aplica e só depois de
@@ -88,6 +90,31 @@ describe('CheckinCard', () => {
     await guardarComDor();
     fireEvent.click(await screen.findByRole('button', { name: 'Falar com a Carol' }));
     expect(useAppStore.getState().coachIntent).toBeNull();
+  });
+
+  it('17.ª crítica (P2): no v2, um só aviso de dor (o do Início), sem o toast; «Onde?» a 16 px', async () => {
+    act(() => setDesignV2(true));
+    try {
+      saveDailyCheckin.mockResolvedValue({ ok: true, alarms: [{ code: 'G2' }], opened: true });
+      renderCard();
+      fireEvent.click(screen.getByTestId('checkin-card'));
+      fireEvent.change(screen.getByLabelText('Dores?'), { target: { value: '5' } });
+      expect(screen.getByLabelText('Onde?').className).toMatch(/text-\[16px\]/);
+      fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Como está a energia\? 3 de 5/ }));
+      fireEvent.click(screen.getByRole('button', { name: /E o stress\? 2 de 5/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await waitFor(() => expect(saveDailyCheckin).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Guardado. Quero falar contigo sobre isto.')).not.toBeInTheDocument();
+    } finally { act(() => setDesignV2(false)); }
+  });
+
+  it('17.ª crítica (P2): a falha diz-se dentro da folha, e a folha fica', async () => {
+    saveDailyCheckin.mockResolvedValue({ ok: false });
+    await guardarComDor();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui guardar o check-in. Tenta outra vez.');
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByTestId('checkin-save-error'));
   });
 
   it('com outra conversa já pendente, o alarme não abre nada e o aviso não a promete', async () => {

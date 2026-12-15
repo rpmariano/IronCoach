@@ -158,6 +158,9 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     period_today: initial?.period_today ?? null,
   });
   const [busy, setBusy] = useState(false);
+  // A falha diz-se dentro da folha, junto ao «Guardar» (17.ª crítica, P2): o toast tapava o «Onde?».
+  const [saveError, setSaveError] = useState('');
+  const v2 = useDesignV2();
   const [consentOpen, setConsentOpen] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
@@ -178,9 +181,10 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const save = async () => {
     if (!ready || busy) return;
     setBusy(true);
+    setSaveError('');
     const { ok, opened } = await saveDailyCheckin(values);
     setBusy(false);
-    if (!ok) { showToast('Não consegui guardar o check-in. Tenta outra vez.', 'error'); return; }
+    if (!ok) { setSaveError('Não consegui guardar o check-in. Tenta outra vez.'); return; }
     haptic('success');
     // A confirmação é a resposta dela no cartão; o aviso só fica para quando
     // o check-in abre mesmo uma conversa — com outra já pendente, não abre.
@@ -188,7 +192,9 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     // conversa prometida ficava a um separador de distância. Mesmo padrão dos
     // botões da Carol (useCarolNotices.openCoach): coachIntent primeiro,
     // separador depois, e o intent desfaz-se se a mudança for travada.
-    if (opened) {
+    // No v2 o Início já põe o assunto no aviso do topo, com o «Falar com a Carol» dele: um só aviso
+    // de dor (17.ª crítica, P2), sem o toast por cima.
+    if (opened && !v2) {
       showToast('Guardado. Quero falar contigo sobre isto.', {
         type: 'coach',
         action: { label: 'Falar com a Carol', onClick: falarComACarol },
@@ -252,7 +258,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
               value={values.pain_location}
               onChange={(e) => set('pain_location')(e.target.value)}
               placeholder="ex.: gémeo direito, canela, joelho"
-              className="w-full mt-1.5 min-h-[44px] px-3 rounded-[11px] text-[13px]"
+              className="w-full mt-1.5 min-h-[44px] px-3 rounded-[11px] text-[16px]"
               style={{ background: 'var(--surface-well)', border: '1px solid var(--border-well)', color: 'var(--text-1)' }}
             />
           </div>
@@ -320,6 +326,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
         </div>
       )}
 
+      {saveError && <p role="alert" className="mt-4 text-[13px] font-semibold" style={{ color: 'var(--danger)' }} data-testid="checkin-save-error">{saveError}</p>}
       <button
         type="button"
         disabled={!ready || busy}
