@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -220,16 +220,26 @@ describe('ShoeCabinet', () => {
     expect(deleteShoe).not.toHaveBeenCalled();
   });
 
-  it('pede confirmação antes de apagar, explicando que as corridas ficam', async () => {
+  // 18.ª crítica, P2: com «Anular», como a Despensa e a Memória; era uma janela e um DELETE imediato.
+  it('apagar sai já do armário com «Anular» e o nome no aviso; só se apaga quando o aviso acaba', async () => {
+    vi.useFakeTimers();
     renderCabinet();
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
-
-    const dialog = await screen.findByText(/As corridas que fizeste com elas mantêm-se/);
-    expect(dialog).toBeInTheDocument();
+    expect(screen.queryByText('Nike Pegasus 40')).toBeNull();
+    expect(screen.getByText('«Nike Pegasus 40» apagado do armário.')).toBeInTheDocument();
     expect(deleteShoe).not.toHaveBeenCalled();
-
-    // O botão diz o que apaga (v2, lote 2).
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar o par' }));
-    await waitFor(() => expect(deleteShoe).toHaveBeenCalledWith('shoe-1'));
+    await act(async () => { vi.advanceTimersByTime(9000); });
+    expect(deleteShoe).toHaveBeenCalledWith('shoe-1', 'u1');
+    vi.useRealTimers();
+  });
+  it('«Anular» repõe o par sem o apagar', async () => {
+    vi.useFakeTimers();
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(screen.getByText('Nike Pegasus 40')).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(9000); });
+    expect(deleteShoe).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

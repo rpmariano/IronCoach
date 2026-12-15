@@ -809,9 +809,13 @@ export const useAppStore = create((set, get) => ({
     return true;
   },
 
-  deleteShoe: async (id) => {
-    const { error } = await supabase.from('shoes').delete().eq('id', id);
+  deleteShoe: async (id, userId = null) => {
+    // Com a conta de quem apagou (18.ª crítica): o «Anular» pode acabar já com outra conta.
+    let q = supabase.from('shoes').delete().eq('id', id);
+    if (userId) q = q.eq('user_id', userId);
+    const { error } = await q;
     if (error) { console.error('Error deleting shoe:', error); return false; }
+    if (userId && accountIdOf(get()) !== userId) return true;
     // runs.shoe_id é ON DELETE SET NULL — as corridas sobrevivem, só ficam
     // sem par associado. Espelhar isso já em memória evita que a UI continue
     // a contar km para um par que deixou de existir.
