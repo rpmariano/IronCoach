@@ -325,7 +325,8 @@ export function detectPlanDivergence({
         `${raceLabelAAbrir(race)}: no dia da prova o plano ainda tem ${treinoFalado([item], date)}.`,
         raceLabelAAbrir(race),
         `no dia da prova o plano ainda tem ${treinoFalado([item], date)}`,
-        { itemId: item.id, label: dayOfRaceFixLabel(item) },
+        // `raceId`: no dia da prova, o Início mostra antes da partida só o conserto desta (15.ª crítica).
+        { itemId: item.id, label: dayOfRaceFixLabel(item), raceId: race.id },
       );
     }
 
