@@ -7,7 +7,7 @@ import '../../styles/v2-folhas.css';
 /* Design v2 (lote 2, 2026-12-07): o texto e os botões do v2. O botão destrutivo é o vermelho do tema
    com a tinta própria (--danger / --danger-ink, AA nos três temas); quem monta diz o que se apaga
    (`confirmLabel`, ex.: «Eliminar corrida»), e o título pergunta o mesmo (10.ª crítica). */
-export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, message, isDeleting, confirmLabel = 'Eliminar', busyLabel = 'A eliminar…' }) {
+export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, message, isDeleting, confirmLabel = 'Eliminar', busyLabel = 'A eliminar…', cancelLabel = 'Cancelar' }) {
   useHapticOnOpen(isOpen, 'warn');
   return (
     <PremiumModal
@@ -39,7 +39,7 @@ export default function ConfirmDeleteModal({ isOpen, onClose, onConfirm, title, 
             disabled={isDeleting}
             className="v2-fol-btn is-quiet"
           >
-            Cancelar
+            {cancelLabel}
           </button>
         </div>
       </div>

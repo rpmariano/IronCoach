@@ -749,7 +749,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     return !(Number(r.distance_km) > 0) && !hasTime ? r : null;
   };
   const closeOrAskEmptyRun = (opts) => {
-    if (emptyCreatedRunV2()) { setEmptyRunPrompt({ kind: 'exit', opts }); return; }
+    /* O «Sair sem guardar?» sai antes: ficavam dois diálogos empilhados (18.ª crítica, P2). */
+    if (emptyCreatedRunV2()) { exit.hideUnsaved(); setEmptyRunPrompt({ kind: 'exit', opts }); return; }
     onClose?.(opts);
   };
   const finishEmptyRunPrompt = (prompt) => {
@@ -4535,7 +4536,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         isDeleting={deletingEmptyRun}
         title="Eliminar a corrida?"
         confirmLabel="Eliminar corrida"
-        message="A corrida ficou guardada sem distância e sem tempo. Queres eliminá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
+        cancelLabel={emptyRunPrompt?.kind === 'exit' ? 'Manter e sair' : 'Manter'}
+        message="A corrida ficou guardada sem distância e sem tempo. Se a mantiveres, podes completá-la depois. Eliminar não se desfaz."
       />
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:
