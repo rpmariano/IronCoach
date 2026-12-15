@@ -174,6 +174,29 @@ describe('o treino no dia da prova sai com um toque', () => {
     expect(screen.getByRole('button', { name: 'Falar com a Carol' })).toBeInTheDocument();
   });
 
+  /* 16.ª crítica, P2: depois do conserto e do «Anular», o foco caía no body. */
+  it('o foco não cai no body: depois do conserto, e depois do «Anular» volta ao conserto reposto', async () => {
+    const cancelPlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'cancelado' } : i)) }));
+      return true;
+    });
+    const restorePlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, status: 'pendente' } : i)) }));
+      return true;
+    });
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem, restorePlanItem });
+    await renderHome();
+    const tirar = screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' });
+    tirar.focus();
+    fireEvent.click(tirar);
+    await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body), { timeout: 1500 });
+    const anular = screen.getByRole('button', { name: 'Anular' });
+    anular.focus();
+    fireEvent.click(anular);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toHaveFocus(), { timeout: 1500 });
+  });
+
   it('se o plano não muda, diz-se, e o aviso fica', async () => {
     useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, RODAGEM], cancelPlanItem: vi.fn(async () => false) });
     await renderHome();

@@ -61,7 +61,7 @@ export default function MealCardV2({
   };
 
   return (
-    <article className="v2-card-meal v2-rec" data-testid="meal-card-v2">
+    <article className="v2-card-meal v2-rec" data-testid="meal-card-v2" data-record-id={`meal:${meal?.id}`}>
       <div className="v2-card-meal-head">
         <i className="v2-dot" style={{ background: 'var(--nutrition)' }} aria-hidden="true" />
         <span className="v2-card-meal-type">Refeição</span>
