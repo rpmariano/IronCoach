@@ -137,3 +137,15 @@ describe('gymIsEmpty', () => {
     expect(gymIsEmpty({ notes: 'treino de peito' })).toBe(false);
   });
 });
+
+describe('a duração do ginásio a zero (14.ª crítica, P3)', () => {
+  it('«0» lê-se como zero, e não «não percebi «0»»', async () => {
+    const { gymValueProblem } = await import('./plausibleValues');
+    for (const t of ['0', '0:00', '0 min']) {
+      const p = gymValueProblem({ durationStr: t });
+      expect(p.message).toBe('Duração: tem de ser mais de zero. Escreve, por exemplo, 45 min ou 1h30.');
+      expect(p.message).not.toMatch(/não percebi/);
+    }
+    expect(gymValueProblem({ durationStr: '45 min' })).toBeNull();
+  });
+});

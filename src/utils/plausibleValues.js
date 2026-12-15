@@ -286,6 +286,10 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
     }
   }
   const secs = parseDurationInput(String(durationStr || ''));
+  // «0» lê-se: é zero, e não «não percebi» (14.ª crítica, P3).
+  if (/^0+(?:[:,.]0+)*\s*(?:min|h)?$/i.test(String(durationStr ?? '').trim())) {
+    return { field: DURATION_FIELD, message: 'Duração: tem de ser mais de zero. Escreve, por exemplo, 45 min ou 1h30.' };
+  }
   if (secs === null && String(durationStr ?? '').trim()) {
     return { field: DURATION_FIELD, message: durationUnreadText(durationStr) };
   }
