@@ -205,6 +205,10 @@ export default function Layout({ children }) {
      trocar de separador antes; fechar volta a esse ecrã. Com um formulário por gravar à frente
      (navGuard), o caminho de sempre, que pergunta antes de sair. */
   const goRegister = (tab, mode, day = null) => {
+    /* O mesmo registo novo já aberto (18.ª crítica, P2): o + só fecha o menu. Perguntava «Sair sem
+       guardar?» para abrir o mesmo formulário, e «Sair» deitava fora o rascunho. */
+    const st = useAppStore.getState();
+    if (v2 && !day && st.openCreationMode === mode && !st.editingRunId && !st.editingRaceId) return;
     if (v2 && !useAppStore.getState().navGuard) {
       // Exclusivo (4.ª crítica, P1): a partir do hub, o hub sai e fica como regresso.
       useAppStore.getState().openRegistrationV2(mode, day);
