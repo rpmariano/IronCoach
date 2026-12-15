@@ -26,6 +26,34 @@ describe('useAppNavigationHistory', () => {
   beforeEach(() => {
     useAppStore.setState({ navGuard: null });
     vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    vi.spyOn(window.history, 'back').mockImplementation(() => {});
+  });
+
+  /* 14.ª crítica, P3: no primeiro ecrã, o «voltar» com o menu + aberto saía da app. */
+  it('no primeiro ecrã, abrir uma folha empilha uma entrada só para ela; o «voltar» fecha-a e não sai', () => {
+    const { setActiveTab } = setup();
+    const onClose = vi.fn();
+    const folha = renderHook(() => useEscapeClose(onClose));
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    window.history.pushState.mockClear();
+    act(() => { firePopState(); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    // A entrada era da folha: não se repõe.
+    expect(window.history.pushState).not.toHaveBeenCalled();
+    folha.unmount();
+    expect(window.history.back).not.toHaveBeenCalled();
+  });
+
+  it('fechada por outro caminho (o ✕), a entrada da folha desfaz-se', () => {
+    setup();
+    const onClose = vi.fn();
+    const folha = renderHook(() => useEscapeClose(onClose));
+    folha.unmount();
+    expect(window.history.back).toHaveBeenCalledTimes(1);
+    // O popstate desse «back» não conta como um «voltar».
+    act(() => { firePopState(); });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   afterEach(() => {
