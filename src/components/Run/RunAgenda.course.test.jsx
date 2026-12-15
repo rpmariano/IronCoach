@@ -133,7 +133,7 @@ describe('RunAgenda — percurso (GPX)', () => {
     expect(campo.value).toBe('10');
     const aplicar = await screen.findByRole('button', { name: 'Usar os valores do GPX' });
     fireEvent.click(aplicar);
-    await waitFor(() => expect(campo.value).toBe('2.4'));
+    await waitFor(() => expect(campo.value).toBe('2,4'));
     // A distância não se grava sozinha: espera pelo «Guardar prova».
     expect(mocks.updates).toHaveLength(1);
   });
