@@ -2630,7 +2630,7 @@ describe('RunRegistration — Caminhada', () => {
     // O select dos tipos de corrida sai: a caminhada não tem subtipos.
     expect(document.getElementById('rr-tipo-de-treino')).toBeNull();
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar caminhada/ }));
 
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -2672,7 +2672,7 @@ describe('RunRegistration — Caminhada', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
     goManual();
-    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar caminhada/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
 
     await waitFor(() => expect(itensDoPlano()).toHaveLength(1));

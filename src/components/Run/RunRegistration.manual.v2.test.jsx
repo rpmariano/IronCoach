@@ -623,3 +623,20 @@ describe('18.ª crítica (P2): a prova escolhida no «Qual prova?» troca-se sem
     expect(screen.getByLabelText(/Notas da prova/)).toHaveValue('Calor ao km 15');
   });
 });
+
+describe('18.ª crítica (P2): a caminhada fala de caminhada', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('o botão, a data, o nome e o título dizem «caminhada»; e 3:00 /km não passa', async () => {
+    aMao();
+    fireEvent.click(screen.getByRole('button', { name: 'Caminhada' }));
+    expect(screen.getByLabelText('Data da caminhada')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome da caminhada')).toBeInTheDocument();
+    expect(screen.getByTestId('v2-runreg-save')).toHaveTextContent('Guardar caminhada');
+    expect(screen.queryByLabelText('Nome da corrida')).toBeNull();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '5' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '15:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toHaveTextContent('a andar, não se vai tão depressa');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
