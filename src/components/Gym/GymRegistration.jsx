@@ -677,8 +677,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
+  // O nome em falta é erro do campo do nome, não de cada série (daí o nome de recurso).
   const setProblem = (ex, setKey, field) => gymValueProblem({
-    exercises: [{ ...ex, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
+    exercises: [{ ...ex, name: (ex.name || '').trim() || 'exercício', sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
   }, savedValues())?.message || null;
   // A editar, um par antigo em que ninguém mexeu não trava.
   const savedHr = savedValues();

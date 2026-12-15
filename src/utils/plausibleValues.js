@@ -263,9 +263,16 @@ const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || 
 /** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }.
  *  `saved`: o treino já gravado, a editar ({ exercises, durationSeconds, avgHr, maxHr, calories }); um
  *  valor antigo que ninguém mexeu não trava, como na corrida e no corpo. */
+const SET_VALUE_KEYS = ['weight', 'reps', 'durationMin', 'distance', 'laps'];
+const hasSetValues = (ex) => (ex?.sets || []).some((s) => SET_VALUE_KEYS.some((k) => String(s?.[k] ?? '').trim()));
+
 export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr, calories }, saved = null) {
   for (const ex of exercises) {
     const name = (ex.name || '').trim();
+    // Séries sem nome de exercício perdiam-se ao guardar, sem uma palavra (15.ª crítica, P2).
+    if (!name && hasSetValues(ex)) {
+      return { exerciseKey: ex.key, field: `gs-name-${ex.key}`, message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' };
+    }
     if (!name || ex.type === 'cardio') continue;
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
     const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
@@ -308,7 +315,8 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
 /** Um treino sem nada dentro: nem exercícios, nem métricas, nem tipo, nem observações. */
 export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], kind, durationStr, calories, avgHr, maxHr, exertion, name, notes }) {
   const filled = (v) => String(v ?? '').trim() !== '';
-  if (exercises.some((ex) => filled(ex.name))) return false;
+  // Séries escritas sem nome também contam: o guardar diz que falta o nome (15.ª crítica, P2).
+  if (exercises.some((ex) => filled(ex.name) || hasSetValues(ex))) return false;
   if (kind === 'aula' ? classTypes.length : categories.length) return false;
   // O esforço vai de 1 a 10: um 0 (de um rascunho antigo) é «sem esforço».
   return !(Number(exertion) > 0) && ![durationStr, calories, avgHr, maxHr, name, notes].some(filled);

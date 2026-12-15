@@ -152,6 +152,20 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(body.exercises_meta).toEqual([{ name: 'Extensões de pernas', goal: 'chegar às 12', block_type: 'forca', rep_unit: 'reps', plan_block_index: null, goal_met: null }]);
   });
 
+  // 15.ª crítica, P2: as séries de um exercício sem nome perdiam-se ao guardar, em silêncio.
+  it('séries sem nome de exercício: não grava, diz porquê e leva o foco ao nome', async () => {
+    mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-9' }, sets: [] }, error: null });
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    expect((await screen.findAllByText('Falta o nome do exercício: sem ele, as séries não se guardam.')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByPlaceholderText('Nome do exercício')).toHaveFocus());
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('modo Live: o ✓ de uma série vazia confirma a sugestão da série anterior', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));

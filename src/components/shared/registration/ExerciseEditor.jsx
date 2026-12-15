@@ -577,7 +577,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
 
                 {/* O detalhe fica no DOM (escondido quando fechado): o que se escreveu não se perde. */}
                 <div id={panelId} hidden={!isOpen} className="px-3 pb-3 pt-0.5 space-y-2.5">
-                  <Field label="Nome do exercício">
+                  <Field label="Nome do exercício" id={`gs-name-${ex.key}`}>
                     {(id) => (
                       <FieldInput
                         id={id}

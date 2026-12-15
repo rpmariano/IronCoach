@@ -149,3 +149,13 @@ describe('a duração do ginásio a zero (14.ª crítica, P3)', () => {
     expect(gymValueProblem({ durationStr: '45 min' })).toBeNull();
   });
 });
+
+describe('o exercício sem nome (15.ª crítica, P2)', () => {
+  it('com séries escritas, pede o nome no campo dele; vazio, não', async () => {
+    const { gymValueProblem } = await import('./plausibleValues');
+    const p = gymValueProblem({ exercises: [{ key: 'e9', name: '  ', sets: [{ key: 's1', weight: '40', reps: '10' }] }] });
+    expect(p).toEqual({ exerciseKey: 'e9', field: 'gs-name-e9', message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
+    expect(gymValueProblem({ exercises: [{ key: 'e9', name: '', sets: [{ key: 's1', weight: '', reps: '' }] }] })).toBeNull();
+    expect(gymValueProblem({ exercises: [{ key: 'c', name: '', type: 'cardio', sets: [{ key: 's1', durationMin: '20' }] }] })?.field).toBe('gs-name-c');
+  });
+});
