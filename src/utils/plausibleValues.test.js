@@ -180,3 +180,11 @@ describe('a altura em metros', () => {
     expect(profileValueProblems({ height_cm: '17' }).height_cm).toBe('17 cm está fora do possível. Escreve um valor entre 90 e 250 cm.');
   });
 });
+
+/* 16.ª crítica, P3: «99:99:99» no arranque dizia o formato; na corrida, que os minutos vão até 59. */
+describe('99:99:99 no objetivo da prova do arranque', () => {
+  it('a mesma frase da corrida', async () => {
+    const { raceGoalProblem } = await import('./plausibleValues');
+    expect(raceGoalProblem({ race_distance_km: 10, race_target_time: '99:99:99' })?.message).toBe('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
+  });
+});

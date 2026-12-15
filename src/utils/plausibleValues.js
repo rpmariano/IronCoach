@@ -232,6 +232,8 @@ export function goalTimeText(goal) {
 export function raceGoalProblem({ race_distance_km: km, race_target_time: goal }) {
   const time = goalTimeText(goal);
   if (!time) return null;
+  // «99:99:99»: a mesma frase da corrida (16.ª crítica, P3).
+  if (clockProblem(time)) return clockProblem(time);
   if (!/^\d{1,3}$|^\d{1,3}:[0-5]\d$|^\d{1,3}:[0-5]\d:[0-5]\d$/.test(time) || !parseDurationToSeconds(time)) {
     return { message: 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.', suggestion: null };
   }

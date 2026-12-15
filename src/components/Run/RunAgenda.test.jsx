@@ -292,6 +292,15 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
   });
 
+  // 16.ª crítica, P3: a mesma frase da corrida.
+  it('objetivo «99:99:99»: os minutos e os segundos vão até 59', () => {
+    renderAgenda();
+    fillRequiredFields();
+    fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '99:99:99' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
+    expect(screen.getByTestId('ra-erro-goal')).toHaveTextContent('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
+  });
+
   it('um tempo escrito sem distância não se queixa do objetivo, só da distância', () => {
     renderAgenda();
     fillRequiredFields();

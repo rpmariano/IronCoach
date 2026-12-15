@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { goalTimeText, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, goalTimeText, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -192,7 +192,9 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
   if (!(isCupRound && !time && !pace)) {
     // O objetivo já gravado em que ninguém mexeu não trava.
     const goalUntouched = !!timeSecs && time === normalizeTargetTimeValue(saved?.target_time);
-    if (time && !TARGET_TIME_FORMAT_RE.test(time) && !goalUntouched) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
+    // «99:99:99»: a mesma frase da corrida (16.ª crítica, P3).
+    if (time && clockProblem(time) && !goalUntouched) errors.goal = clockProblem(time).message;
+    else if (time && !TARGET_TIME_FORMAT_RE.test(time) && !goalUntouched) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
     else if (time && !timeSecs) errors.goal = 'Escreve o tempo em mm:ss ou h:mm:ss, por exemplo 50:00 ou 1:45:00.';
     // Cada um diz o seu, no seu campo (12.ª crítica, P2).
     if (pace && !paceSecs) errors.pace = 'Escreve o ritmo em minutos e segundos, por exemplo 5:20.';
