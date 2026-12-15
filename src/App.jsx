@@ -1409,9 +1409,9 @@ export default function App() {
   /* O arranque não tem navegação inferior — o mock não a mostra e não há para
      onde navegar antes de a app saber quem é o atleta. Por isso vive FORA do
      <Layout>, como ecrã inteiro, tanto no primeiro acesso como na reentrada
-     pelo Perfil (ver Onboarding.jsx). `reentry` muda só duas coisas: o
-     primeiro passo ganha "Voltar", e terminar devolve ao Perfil em vez de
-     mudar de separador. */
+     pelo Perfil (ver Onboarding.jsx). `reentry` começa em «Quem és» (sem a
+     apresentação) com "Voltar"; «Ver o Início primeiro» vai para o Início
+     também aqui (17.ª crítica). */
   /* Primeiro acesso: o Tutorial da Carol entra ANTES do Onboarding, para o atleta
      conhecer a sua PT empática e omnipresente antes de preencher os dados. */
   if (showTutorial && isFirstArrival) {
@@ -1438,7 +1438,8 @@ export default function App() {
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
             reentry={!needsOnboarding}
-            onDone={() => setOnboardingOpen(false)}
+            // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
+            onDone={() => { setOnboardingOpen(false); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>
