@@ -1150,7 +1150,8 @@ export default function RaceHubView({
       <div className="rh-track-container" style={{ marginTop: 4 }}>
         <div className="rh-track-bar">
           <div className="rh-track-fill" style={{ '--rh-track-scale': Math.max(0, Math.min(100, progressPercentage)) / 100 }} />
-          <div className="rh-runner-dot" style={{ left: `${progressPercentage}%` }}>
+          {/* O ponto fica sempre inteiro dentro da barra (18.ª crítica: a 96% ficava cortado). */}
+          <div className="rh-runner-dot" style={{ left: `calc(13px + (100% - 26px) * ${Math.max(0, Math.min(100, progressPercentage)) / 100})` }}>
             <RunIcon size={14} color="var(--race-deep)" />
           </div>
         </div>

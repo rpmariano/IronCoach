@@ -90,9 +90,11 @@
   transition: left 0.5s ease;
 }
 
+/* Duas etiquetas, uma em cada ponta (18.ª crítica, P2): a grelha de três colunas punha a «Meta» no meio. */
 .rh-track-labels {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   align-items: center;
   font-size: 0.75rem;
   font-weight: 700;

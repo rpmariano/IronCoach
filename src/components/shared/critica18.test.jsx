@@ -263,3 +263,10 @@ describe('P2 · um «Guardar» falhado por baixo não contamina as folhas', () =
     expect(el('folha-kg')).not.toHaveAttribute('aria-invalid', 'true');
   });
 });
+
+describe('P2 · a régua das fases', () => {
+  it('as duas etiquetas nas pontas e o ponto sempre inteiro', () => {
+    expect(css('src/components/Run/RaceHubView.css')).toMatch(/\.rh-track-labels \{\s*display: flex;\s*justify-content: space-between;/);
+    expect(readFileSync(resolve(process.cwd(), 'src/components/Run/RaceHubView.jsx'), 'utf8')).toMatch(/left: `calc\(13px \+ \(100% - 26px\)/);
+  });
+});
