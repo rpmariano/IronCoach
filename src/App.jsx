@@ -13,7 +13,7 @@ import { registerServiceWorker, maybeSyncPushSubscription, pushWantedFor, forget
 import { cenasPreviewAtiva } from './utils/cenasPreview';
 import { isBusy, entryTabFromSearch, stripResumeParam, markEntryApplied, markEntryWelcomeHandled } from './lib/appUpdate';
 import { prefetchScreensWhenIdle, rememberDefaultExport } from './utils/prefetchScreens';
-import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
+import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, applyDemoNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
 import { useAppStore, whenDataReady } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
@@ -1223,7 +1223,7 @@ export default function App() {
         );
         // Também em demo, como com sessão: é onde isto se consegue ver sem conta.
         if (!forcarOnboarding && shouldRestoreNavigation({ tabParam, carolParam, saved: savedNavigation })) {
-          applyNavigation(useAppStore, savedNavigation);
+          applyDemoNavigation(useAppStore, savedNavigation);
         }
         setNavigationDecided(true);
         setIsInitializing(false);

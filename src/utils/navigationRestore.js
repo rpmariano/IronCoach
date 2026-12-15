@@ -153,6 +153,13 @@ export function dropMissingScreen(store) {
   }
 }
 
+/** No demo os dados já estão todos (15.ª crítica, P3): o ecrã reposto de outra variante (uma prova de
+ *  `&provas=1` aberta em `&carga=1`) abria um hub fantasma. Repõe e fecha logo o que não existe aqui. */
+export function applyDemoNavigation(store, saved) {
+  applyNavigation(store, saved);
+  dropMissingScreen(store);
+}
+
 /** Esquece o ecrã guardado (terminar a sessão: não passa para outra conta). */
 export function clearNavigation(storage = defaultStorage()) {
   try { storage?.removeItem(KEY); } catch { /* sem storage */ }
