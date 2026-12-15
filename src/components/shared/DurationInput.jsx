@@ -36,7 +36,10 @@ const hasLetters = (s) => /[a-z]/i.test(String(s ?? ''));
 export function durationText(raw) {
   const s = String(raw ?? '');
   if (!hasLetters(s)) return formatDurationDigits(s);
-  return s.replace(/^\s*[\d:]+/, (lead) => lead.replace(/\D/g, '').replace(/^0+(?=\d)/, ''));
+  /* Só o «0:0X» / «0:XX» que a máscara fez de um ou dois algarismos volta ao número escrito. Um tempo já
+     com minutos («1:05», de «105») fica como está (revisão do 16.º lote, B4): juntar-lhe os algarismos
+     dava «105h», cento e cinco horas, sem uma palavra; assim, «1:05h» não se lê e o campo di-lo. */
+  return s.replace(/^\s*[\d:]+/, (lead) => (/^\s*0:\d\d$/.test(lead) ? String(Number(lead.replace(/\D/g, ''))) : lead));
 }
 
 export default function DurationInput({ value, onChange, onBlur, className = '', ...rest }) {

@@ -90,3 +90,25 @@ describe('DurationInput com letras', () => {
     expect(el.value).toBe('1:05:00');
   });
 });
+
+/* Revisão do 16.º lote, B4: «105» (1:05 na máscara) e depois «h» dava «105h», cento e cinco horas. */
+describe('DurationInput: uma letra depois de um tempo já com minutos', () => {
+  it('«1:05» + «h» fica «1:05h», que não se lê; nunca «105h»', async () => {
+    const { render: r, fireEvent: fe } = await import('@testing-library/react');
+    const DI = (await import('./DurationInput')).default;
+    const { durationText } = await import('./DurationInput');
+    function Campo() {
+      const [v, setV] = React.useState('');
+      return <DI aria-label="tempo" value={v} onChange={setV} />;
+    }
+    const { getByLabelText } = r(<Campo />);
+    const el = getByLabelText('tempo');
+    for (const k of ['1', '0', '5', 'h']) fe.change(el, { target: { value: el.value + k } });
+    expect(el.value).toBe('1:05h');
+    fe.blur(el);
+    expect(el.value).toBe('1:05h');
+    // O «1» da máscara («0:01») continua a voltar ao número escrito.
+    expect(durationText('0:01h')).toBe('1h');
+    expect(durationText('0:12 min')).toBe('12 min');
+  });
+});
