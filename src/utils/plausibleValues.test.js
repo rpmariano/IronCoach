@@ -42,7 +42,7 @@ describe('runTimeProblem: uma corrida qualquer', () => {
 describe('bodyMetricProblem', () => {
   it('apanha o zero a mais no peso e a percentagem acima de 100', () => {
     expect(bodyMetricProblem({ weight_kg: '720' }, LABELS)).toMatchObject({ key: 'weight_kg' });
-    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: expect.stringContaining('182%') });
+    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: 'Gordura corporal: escreve um valor entre 2 e 75%.' });
   });
   it('a massa muscular não pode pesar mais do que o corpo', () => {
     expect(bodyMetricProblem({ weight_kg: '60', muscle_mass_kg: '75' }, LABELS).message).toMatch(/mais do que o peso \(60 kg\)/);
@@ -147,5 +147,27 @@ describe('a duração do ginásio a zero (14.ª crítica, P3)', () => {
       expect(p.message).not.toMatch(/não percebi/);
     }
     expect(gymValueProblem({ durationStr: '45 min' })).toBeNull();
+  });
+});
+
+describe('o exercício sem nome (15.ª crítica, P2)', () => {
+  it('com séries escritas, pede o nome no campo dele; vazio, não', async () => {
+    const { gymValueProblem } = await import('./plausibleValues');
+    const p = gymValueProblem({ exercises: [{ key: 'e9', name: '  ', sets: [{ key: 's1', weight: '40', reps: '10' }] }] });
+    expect(p).toEqual({ exerciseKey: 'e9', field: 'gs-name-e9', message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
+    expect(gymValueProblem({ exercises: [{ key: 'e9', name: '', sets: [{ key: 's1', weight: '', reps: '' }] }] })).toBeNull();
+    expect(gymValueProblem({ exercises: [{ key: 'c', name: '', type: 'cardio', sets: [{ key: 's1', durationMin: '20' }] }] })?.field).toBe('gs-name-c');
+  });
+});
+
+describe('as metas do Perfil (15.ª crítica, P3)', () => {
+  it('a massa muscular maior do que o peso-alvo não passa', async () => {
+    const { goalValueProblem } = await import('./plausibleValues');
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_weight_kg: 60, goal_muscle_mass_kg: 75 })).toBe('Massa muscular: 75 kg é mais do que o peso-alvo (60 kg). Confirma os dois valores.');
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_weight_kg: 80, goal_muscle_mass_kg: 35 })).toBeNull();
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_muscle_mass_kg: 35 })).toBeNull();
+    // Já gravado assim e ninguém mexeu: não trava.
+    const gravado = { goal_weight_kg: 60, goal_muscle_mass_kg: 75 };
+    expect(goalValueProblem('goal_muscle_mass_kg', gravado, gravado)).toBeNull();
   });
 });

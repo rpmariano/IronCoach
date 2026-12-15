@@ -558,3 +558,21 @@ describe('PlanoScreen — Design v2', () => {
     expect(corpo.querySelector('.v2-plano-meal.is-main')).toHaveTextContent('Atum com grão-de-bico');
   });
 });
+
+/* 15.ª crítica, P3: na véspera, o Início oferecia trocar o treino forte de hoje e o plano não. */
+describe('PlanoScreen — o conserto da véspera', () => {
+  it('o treino forte de hoje, na véspera de uma prova, tem o mesmo conserto do Início', () => {
+    const easePlanItem = vi.fn(async () => ({ training_type: 'intervalos' }));
+    const amanha = addDaysISO(today, 1);
+    setup({
+      coachPlans: [{ ...plan, period_end: addDaysISO(sunday, 7) }],
+      coachPlanItems: [hoje, { id: 'ip', plan_id: 'p1', planned_date: amanha, kind: 'corrida', training_type: 'prova', status: 'pendente' }],
+      raceEvents: [{ id: 'r1', name: 'Corrida do Tejo', date: amanha, status: 'agendada', distance_km: 10, race_priority: 'a' }],
+      runs: [], gymSessions: [], easePlanItem,
+    });
+    const botao = screen.getByTestId('plano-vespera-i2');
+    expect(botao).toHaveTextContent('Trocar por ativação pré-prova');
+    fireEvent.click(botao);
+    expect(easePlanItem).toHaveBeenCalledWith('i2');
+  });
+});

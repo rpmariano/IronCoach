@@ -205,6 +205,20 @@ describe('O registo à mão · Design v2', () => {
 describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
   beforeEach(() => act(() => setDesignV2(true)));
 
+  // 15.ª crítica, P3: «-3» dizia «Falta a distância.», com o botão desativado.
+  it('«-3» km não falta: o botão fica ativo e o campo diz o erro de valor', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '-3' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '30:00' } });
+    expect(screen.queryByText('Falta a distância.')).toBeNull();
+    const guardar = screen.getByTestId('v2-runreg-save');
+    expect(guardar).not.toBeDisabled();
+    fireEvent.click(guardar);
+    await waitFor(() => expect(document.getElementById('rr-distancia')).toHaveAttribute('aria-invalid', 'true'));
+    expect(document.body.textContent).toMatch(/Escreve um valor entre/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('10 km em 12:00 não se grava: diz porquê, e «Usar 1:12:00» corrige', async () => {
     aMao();
     fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });

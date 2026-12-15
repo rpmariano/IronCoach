@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useEscapeClose } from '../shared/Sheet';
-import { rescueFocusSoon } from '../../utils/usefulFocus';
+import { rescueFocusSoon, useReturnFocusToOpener } from '../../utils/usefulFocus';
 import RegisterButton from '../shared/RegisterButton';
 import { useAppStore } from '../../store';
 import { supabase } from '../../lib/supabase';
@@ -288,6 +288,8 @@ export default function Calendar({ header = null }) {
   // As provas canceladas: uma prova do plano num desses dias não fica por registar (dayStatus).
   // Antes dos returns de baixo: um hook depois deles rebentava ao abrir «Editar» (menos hooks).
   const canceladas = useMemo(() => (raceEvents || []).filter((r) => r?.status === 'cancelada'), [raceEvents]);
+  // Fechada a edição, o foco volta ao «Editar» que a abriu (15.ª crítica, P3), e não ao título.
+  useReturnFocusToOpener(isEditingAny);
 
   if (editingRunId) return <RunRegistration onClose={() => setEditingRunId(null)} runIdToEdit={editingRunId} />;
   if (editingGymId) return <GymRegistration onClose={() => setEditingGymId(null)} sessionIdToEdit={editingGymId} />;

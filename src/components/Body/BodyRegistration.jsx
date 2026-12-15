@@ -693,7 +693,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                 reading={reading}
                 note={readNote}
                 accent={ACCENT}
-                emptyTitle="Prints da Renpho Health (opcional)"
+                // O «opcional» já está no título da secção (15.ª crítica, P3).
+                emptyTitle="Prints da Renpho Health"
                 emptyHint="Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres."
                 emptyExtra={renphoExtra}
               />
@@ -773,7 +774,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
               );
             })}
           </div>
-          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações (opcional), ex.: «após treino»</label>
+          <label htmlFor="br-observacoes-opcional-ex-em-jejum-a" className="v2-bodyreg-lbl">Observações, ex.: «após treino»</label>
           <FieldTextarea id="br-observacoes-opcional-ex-em-jejum-a"
             rows={2}
             maxLength={500}

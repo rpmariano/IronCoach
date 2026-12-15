@@ -597,8 +597,8 @@ describe('R5 — ▲/▼ só contra o anterior equivalente e fechado', () => {
     monta({ runs: [...corridasDeAgosto(4, 5), ...corridasDeSetembro(6, 5)], kind: 'mes', offset: -1 });
     const d = screen.getByTestId('run-deltas');
     expect(d).toHaveTextContent('Corridas');
-    expect(d).toHaveTextContent('▲ 2 corridas face a 1 – 30 ago');
-    expect(d).toHaveTextContent('▲ 10,0 km face a 1 – 30 ago');
+    expect(d).toHaveTextContent('▲ 2 corridas face ao período de 1 a 30 ago');
+    expect(d).toHaveTextContent('▲ 10,0 km face ao período de 1 a 30 ago');
   });
 
   it('o 1.º período com registos não tem seta e diz-o', () => {
@@ -623,7 +623,7 @@ describe('R5 — ▲/▼ só contra o anterior equivalente e fechado', () => {
       ],
       kind: 'semana',
     });
-    expect(screen.getByTestId('run-deltas')).toHaveTextContent('▲ 4,0 km face a 21 – 26 set');
+    expect(screen.getByTestId('run-deltas')).toHaveTextContent('▲ 4,0 km face ao período de 21 a 26 set');
   });
 
   it('o pace é "melhor" quando desce (verde), com ≥2 corridas com tempo em cada período', () => {
@@ -638,7 +638,7 @@ describe('R5 — ▲/▼ só contra o anterior equivalente e fechado', () => {
       offset: -1,
     });
     const delta = within(screen.getByTestId('run-deltas')).getAllByTestId('delta-vs-previous').find((e) => e.textContent.includes('s/km'));
-    expect(delta).toHaveTextContent('▼ 30 s/km face a 1 – 30 ago');
+    expect(delta).toHaveTextContent('▼ 30 s/km face ao período de 1 a 30 ago');
     expect(delta).toHaveStyle({ color: 'var(--ok)' });
   });
 });
@@ -695,7 +695,7 @@ describe('revisão da Corrida (2026-10-04) — janelas, rótulos e contradiçõe
       runs: [corrida({ id: 'a', date: '2025-01-01', distance_km: 10 }), corrida({ id: 'b', date: '2026-03-10', distance_km: 14 })],
       kind: 'ano',
     });
-    expect(screen.getByTestId('run-deltas')).toHaveTextContent('face a 1 jan – 3 out 2025');
+    expect(screen.getByTestId('run-deltas')).toHaveTextContent('face ao período de 1 jan a 3 out 2025');
   });
 
   it('o aviso "cedo" diz que conta desde o 1.º registo quando o período começou antes dele', () => {
@@ -795,7 +795,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     monta({ runs: [corrida({ id: 'a', date: '2026-09-01', distance_km: 5 }), corrida({ id: 'b', date: '2026-09-29', distance_km: 6 }), corrida({ id: 'c', date: '2026-10-06', distance_km: 10 })], kind: 'mes', offset: 0 });
     const l = linha('Média por semana');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('8,0 km');
-    expect(within(l).getByText('em 2 semanas')).toBeInTheDocument();
+    expect(within(l).getByText('em 2 semanas completas')).toBeInTheDocument();
     expect(screen.getByText(/A média por semana usa as semanas completas \(seg–dom\) que tocam o período \(28 set – 11 out\)\./)).toBeInTheDocument();
   });
 

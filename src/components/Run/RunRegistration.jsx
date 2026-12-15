@@ -712,7 +712,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (runIdToEdit) return null;
     const official = (isRaceMode || runKind === 'competicao') ? parseDurationToSeconds(officialTime) : 0;
     const distOptional = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
-    const noDist = !distOptional && !(parseFloat(String(liveForm.current?.runDistance ?? runDistance).replace(',', '.')) > 0);
+    // Escrita e fora do possível («-3») não falta: é um valor errado, que o campo diz (15.ª crítica, P3).
+    const distRaw = String(liveForm.current?.runDistance ?? runDistance ?? '').trim();
+    const noDist = !distOptional && !distRaw;
     const noTime = !(parseDurationToSeconds(liveForm.current?.runDuration ?? runDuration) > 0) && !(official > 0);
     if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
     if (noDist) return 'Para guardar, falta a distância.';
@@ -4018,11 +4020,22 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     return (
       <>
         {renderEditPhotos()}
-        {/* Design v2: sem caixas dentro do cartão do resultado; cada grupo só com o título. */}
-        <div className="space-y-3 mb-4">
-          {renderWatchMetrics(!v2, v2)}
-        </div>
-        {renderHrZones(!v2)}
+        {/* Design v2: sem caixas dentro do cartão do resultado; cada grupo só com o título. No
+            formulário inteiro da prova, a fisiologia e o relógio (umas 30 caixas) ficam fechados
+            por omissão, como no treino e nas «Outras medidas» da Avaliação (15.ª crítica, P2). */}
+        {v2 && v2Stage === 'full' ? renderStep5MoreV2(
+          <>
+            <div className="space-y-3 mb-4">{renderWatchMetrics(false, true)}</div>
+            {renderHrZones(false)}
+          </>,
+        ) : (
+          <>
+            <div className="space-y-3 mb-4">
+              {renderWatchMetrics(!v2, v2)}
+            </div>
+            {renderHrZones(!v2)}
+          </>
+        )}
         {renderRepeatStructure(!v2)}
         {renderSplits(!v2)}
         {renderCarolIntervention()}

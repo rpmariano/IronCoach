@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 // O HomeV2 é lazy no Home: pré-carregado, o primeiro findBy não espera pela importação.
@@ -94,6 +94,26 @@ describe('a véspera com um treino forte hoje', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     expect(await screen.findByText('O treino já tinha mudado: ficou como está.')).toBeInTheDocument();
     expect(screen.queryByText('Não consegui anular. Tenta outra vez.')).toBeNull();
+  });
+});
+
+/* 15.ª crítica, P2: na manhã de uma prova, o aviso de ajuste mostrava o conserto da prova de amanhã. */
+describe('no dia da prova, o ajuste do plano só depois da partida', () => {
+  it('antes da partida, nenhum aviso de ajuste; depois, sim', async () => {
+    const amanha = { ...PROVA, id: 'r2', name: 'Trail do Sico', date: tomorrow, race_priority: 'b' };
+    const forteHoje = { id: 'fh', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
+    const cenario = (hora) => useAppStore.setState({
+      raceEvents: [{ ...PROVA, date: today, start_time: hora }, amanha], coachPlans: [PLANO],
+      coachPlanItems: [{ ...ITEM_PROVA, planned_date: today }, { ...ITEM_PROVA, id: 'ip2', planned_date: tomorrow }, forteHoje],
+    });
+    cenario('23:59');
+    await renderHome();
+    expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull();
+    expect(screen.queryByTestId('home-v2-plan-fix')).toBeNull();
+    cleanup();
+    cenario('00:00');
+    await renderHome();
+    expect(screen.getByTestId('home-v2-plan-conflict')).toBeInTheDocument();
   });
 });
 

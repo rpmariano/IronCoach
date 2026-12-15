@@ -131,7 +131,7 @@ describe('Mês/trimestre FECHADO — o anterior por extenso com a % (reparo 7)',
     setData({ meals: [...prev, ...cur] });
     render(<NutritionDashboard />);
     const footer = plain(within(screen.getByRole('region', { name: 'Resumo do período' })).getByTestId('summary-footer'));
-    expect(footer).toMatch(/▲ 2 face a 21 – 26 set/);
+    expect(footer).toMatch(/▲ 2 face ao período de 21 a 26 set/);
     expect(footer).not.toMatch(/\(\d+%\)/);
   });
 });

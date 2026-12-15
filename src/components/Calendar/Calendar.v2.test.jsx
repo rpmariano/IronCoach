@@ -198,6 +198,22 @@ describe('Calendário v2 — o treino do plano por registar', () => {
     expect(screen.queryByTestId('calendar-plan-item')).toBeNull();
   });
 
+  // 15.ª crítica, P2: a prova do plano de hoje ou futura não tinha marca nenhuma.
+  it('uma prova só no plano, hoje ou por vir: o losango oco, «no plano: prova»', () => {
+    useAppStore.setState({ coachPlanItems: [
+      { id: 'h', plan_id: 'p1', planned_date: '2026-12-09', kind: 'corrida', training_type: 'prova', status: 'pendente' },
+      { id: 'f', plan_id: 'p1', planned_date: '2026-12-13', kind: 'corrida', training_type: 'competicao', status: 'pendente' },
+    ] });
+    renderCalendario();
+    for (const d of ['2026-12-09', '2026-12-13']) {
+      const dia = screen.getByTestId(`calendar-day-${d}`);
+      expect(dia).toHaveAttribute('aria-label', expect.stringMatching(/no plano: prova/));
+      const marca = dia.querySelector('[data-mark="prova"]');
+      expect(marca).toHaveClass('is-hollow');
+      expect(marca).toHaveAttribute('data-state', 'planeado');
+    }
+  });
+
   it('com a corrida registada, a marca é a da corrida', () => {
     useAppStore.setState({ runs: [{ id: 'r1', user_id: 'user-1', date: '2026-12-07', distance_km: 8, duration_seconds: 2700 }] });
     renderCalendario();

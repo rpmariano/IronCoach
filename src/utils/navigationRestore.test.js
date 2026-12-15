@@ -152,3 +152,16 @@ describe('shouldRestoreNavigation — quando manda o URL (revisão pré-deploy d
     expect(shouldRestoreNavigation({ saved: comEcra })).toBe(true);
   });
 });
+
+/* 15.ª crítica, P3: no demo, o ecrã reposto de outra variante abria um hub de uma prova que aqui não existe. */
+describe('applyDemoNavigation', () => {
+  it('repõe o ecrã, e fecha-o se a prova ou a corrida não existe nesta variante', async () => {
+    const { applyDemoNavigation } = await import('./navigationRestore');
+    const fantasma = makeStore({ raceEvents: [{ id: 'outra' }] });
+    applyDemoNavigation(fantasma, { activeTab: 'corrida', screen: { openCreationMode: null, editingRaceId: 'prova-de-provas1', editingRunId: null } });
+    expect(fantasma.getState().editingRaceId).toBeNull();
+    const existe = makeStore({ raceEvents: [{ id: 'p1' }] });
+    applyDemoNavigation(existe, { activeTab: 'corrida', screen: { openCreationMode: null, editingRaceId: 'p1', editingRunId: null } });
+    expect(existe.getState().editingRaceId).toBe('p1');
+  });
+});

@@ -211,6 +211,16 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
   });
 
+  // 15.ª crítica, P3: «-5» dizia «Indica a distância…», como se faltasse.
+  it('«-5» km é um valor que não serve, e não uma distância em falta', () => {
+    act(() => { setDesignV2(true); });
+    renderAgenda();
+    abrirDetalhes();
+    fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar prova/ }));
+    expect(screen.getByTestId('ra-erro-distance')).toHaveTextContent('Escreve um valor entre 0,1 e 1000 km.');
+  });
+
   it('v2: sem o nome, o botão guarda e diz o que falta junto do campo; corrigido, o erro sai', () => {
     act(() => { setDesignV2(true); });
     renderAgenda();

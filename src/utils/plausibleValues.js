@@ -109,7 +109,8 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
     if (saved && readNumber(saved[key]) === v) continue;
     const u = unit === '%' ? '%' : unit ? ` ${unit}` : '';
     if (v < limits[0] || v > limits[1]) {
-      return { key, message: `${label}: ${fmt(v)}${u} está fora do possível (entre ${fmt(limits[0])} e ${fmt(limits[1])}${u}). Confirma o valor.` };
+      // A mesma frase do Perfil e da Prova (15.ª crítica, P3), com o nome à frente: diz-se também na barra.
+      return { key, message: `${label}: escreve um valor entre ${fmt(limits[0])} e ${fmt(limits[1])}${u}.` };
     }
     if (weight && PART_OF_WEIGHT.includes(key) && v > weight) {
       return { key, message: `${label}: ${fmt(v)} kg é mais do que o peso (${fmt(weight)} kg). Confirma os dois valores.` };
@@ -125,7 +126,7 @@ export function profileValueProblems({ height_cm: height, weight_kg: weight, bir
   const check = (key, raw, [min, max], unit) => {
     if (String(raw ?? '').trim() === '' || (saved && saved[key] != null && readNumber(saved[key]) === readNumber(raw))) return;
     const v = readNumber(raw);
-    if (v === null || v < min || v > max) out[key] = `Escreve um valor entre ${min} e ${max} ${unit}.`;
+    if (v === null || v < min || v > max) out[key] = outside(raw, [min, max], unit) || `Escreve um valor entre ${fmt(min)} e ${fmt(max)} ${unit}.`;
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
@@ -263,9 +264,16 @@ const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || 
 /** O primeiro valor impossível do treino, ou null: { message, field?, exerciseKey? }.
  *  `saved`: o treino já gravado, a editar ({ exercises, durationSeconds, avgHr, maxHr, calories }); um
  *  valor antigo que ninguém mexeu não trava, como na corrida e no corpo. */
+const SET_VALUE_KEYS = ['weight', 'reps', 'durationMin', 'distance', 'laps'];
+const hasSetValues = (ex) => (ex?.sets || []).some((s) => SET_VALUE_KEYS.some((k) => String(s?.[k] ?? '').trim()));
+
 export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr, calories }, saved = null) {
   for (const ex of exercises) {
     const name = (ex.name || '').trim();
+    // Séries sem nome de exercício perdiam-se ao guardar, sem uma palavra (15.ª crítica, P2).
+    if (!name && hasSetValues(ex)) {
+      return { exerciseKey: ex.key, field: `gs-name-${ex.key}`, message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' };
+    }
     if (!name || ex.type === 'cardio') continue;
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
     const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
@@ -308,7 +316,8 @@ export function gymValueProblem({ exercises = [], durationStr = '', avgHr, maxHr
 /** Um treino sem nada dentro: nem exercícios, nem métricas, nem tipo, nem observações. */
 export function gymIsEmpty({ exercises = [], categories = [], classTypes = [], kind, durationStr, calories, avgHr, maxHr, exertion, name, notes }) {
   const filled = (v) => String(v ?? '').trim() !== '';
-  if (exercises.some((ex) => filled(ex.name))) return false;
+  // Séries escritas sem nome também contam: o guardar diz que falta o nome (15.ª crítica, P2).
+  if (exercises.some((ex) => filled(ex.name) || hasSetValues(ex))) return false;
   if (kind === 'aula' ? classTypes.length : categories.length) return false;
   // O esforço vai de 1 a 10: um 0 (de um rascunho antigo) é «sem esforço».
   return !(Number(exertion) > 0) && ![durationStr, calories, avgHr, maxHr, name, notes].some(filled);
@@ -356,6 +365,21 @@ export function valueProblem(key, raw, saved = null) {
   if (!limits || sameAsSaved(raw, saved)) return null;
   const [min, max, unit, opts] = limits;
   return outside(raw, [min, max], unit, opts);
+}
+
+/** As metas do Perfil (15.ª crítica, P3): a massa muscular ou magra não pode passar do peso-alvo. A mesma
+ *  frase da avaliação. `saved`: o perfil gravado; o par que ninguém mexeu não trava. */
+export function goalValueProblem(key, draft = {}, saved = null) {
+  const own = valueProblem(key, draft[key], saved?.[key]);
+  if (own) return own;
+  const part = key.replace(/^goal_/, '');
+  if (!PART_OF_WEIGHT.includes(part)) return null;
+  const v = readNumber(draft[key]);
+  const w = readNumber(draft.goal_weight_kg);
+  if (v === null || w === null || v <= w) return null;
+  if (saved && readNumber(saved[key]) === v && readNumber(saved.goal_weight_kg) === w) return null;
+  const nome = part === 'muscle_mass_kg' ? 'Massa muscular' : part === 'lean_body_mass_kg' ? 'Massa magra' : 'Massa óssea';
+  return `${nome}: ${fmt(v)} kg é mais do que o peso-alvo (${fmt(w)} kg). Confirma os dois valores.`;
 }
 
 /** A posição numa prova: um inteiro, e nunca acima dos participantes quando se sabem quantos são. */

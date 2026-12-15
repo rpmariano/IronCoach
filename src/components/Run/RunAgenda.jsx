@@ -172,6 +172,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
     else if (raceDateProblem(draft.date, { saved: saved?.date })) errors.date = raceDateProblem(draft.date, { saved: saved?.date });
     if (!draft.location?.trim()) errors.location = 'Indica o local da prova.';
     if (String(draft.distance_km ?? '').trim() && Number.isNaN(distance)) errors.distance = BAD_NUMBER_TEXT;
+    // «-5» está escrito: é um valor que não serve, e não uma distância em falta (15.ª crítica, P3).
+    else if (String(draft.distance_km ?? '').trim() && !(distance > 0)) errors.distance = raceDistanceProblem(distance);
     else if (!(distance > 0)) errors.distance = v2 ? 'Indica a distância: é dela que sai o ritmo-alvo.' : 'Indica a distância da prova.';
     // Uma distância já gravada que ninguém mexeu não trava.
     else if (Number(saved?.distance_km) !== distance && raceDistanceProblem(distance)) errors.distance = raceDistanceProblem(distance);

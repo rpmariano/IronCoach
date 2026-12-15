@@ -89,7 +89,7 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
   it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
-    expect(screen.getByText('Prints da Renpho Health (opcional)')).toBeInTheDocument();
+    expect(screen.getByText('Prints da Renpho Health')).toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Foto$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();
@@ -437,7 +437,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     expect(screen.getByText('Editar avaliação')).toBeInTheDocument();
     expect(screen.queryByTestId('body-reg-manual')).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
-    expect(screen.queryByText('Prints da Renpho Health (opcional)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prints da Renpho Health')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
   });
@@ -734,7 +734,8 @@ describe('BodyRegistration — hora da avaliação', () => {
     fireEvent.change(peso, { target: { value: '720' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     // No campo e na barra (11.ª crítica).
-    expect(await screen.findAllByText(/^Peso: 720 kg está fora do possível/)).toHaveLength(2);
+    // A mesma frase do Perfil e da Prova (15.ª crítica, P3).
+    expect(await screen.findAllByText('Peso: escreve um valor entre 20 e 350 kg.')).toHaveLength(2);
     await waitFor(() => expect(peso).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();
   });

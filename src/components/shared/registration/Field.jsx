@@ -269,8 +269,10 @@ export const FieldTextarea = forwardRef(function FieldTextarea({ className = '',
 });
 
 /** Etiqueta + controlo. `children` é uma função (id) => controlo, para o par label/id ficar ligado. */
-export function Field({ label, hint = null, className = '', children }) {
-  const id = useId();
+export function Field({ label, hint = null, className = '', children, id: fixedId = null }) {
+  const autoId = useId();
+  // Um id fixo quando um erro tem de apontar para o campo (o nome do exercício, 15.ª crítica).
+  const id = fixedId || autoId;
   return (
     <div className={`min-w-0 ${className}`.trim()}>
       <label htmlFor={id} className="v2-regsh-lbl">{label}</label>

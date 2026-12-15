@@ -11,7 +11,7 @@ import { DIETARY_RESTRICTIONS, toggleRestriction, normalizeRestrictions } from '
 import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
-import { raceGoalProblem } from '../../utils/plausibleValues';
+import { raceGoalProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
@@ -372,7 +372,9 @@ export const TEMPO_A_CORRER = [
 ];
 
 export function StepComoCorres({ draft, set, errors = {} }) {
-  const reacao = reactToRunning(draft);
+  // Com um valor que não serve nos campos, a Carol não o comenta (15.ª crítica, P3): «Dá 300 km por
+  // saída» sobre um número errado. As frases dela não mudam.
+  const reacao = Object.keys(weeklyHabitProblems(draft)).length ? null : reactToRunning(draft);
   return (
     <>
       <CarolHead title="Onde estás agora?" mood={reacao?.mood}>
@@ -567,8 +569,8 @@ export function StepMemorias({ draft, set }) {
 
       <div className="v2-arr-panel" style={{ marginTop: 20 }}>
         <div className="v2-arr-panel-h">
+          {/* Sem o nome da categoria ao lado: o botão dela, logo abaixo, já está marcado (15.ª crítica, P3). */}
           <b>Escrever nova memória</b>
-          <span>{catAtual.label}</span>
         </div>
 
         <div className="v2-arr-chips">

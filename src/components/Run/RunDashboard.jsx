@@ -278,7 +278,9 @@ export default function RunDashboard({ heroShown = false } = {}) {
       label: 'Média por semana',
       value: !noDays && enough ? `${fmtNumber(w.avgKm, 1)} km` : null,
       // R4 (2026-10-05): semanas seg–dom fechadas que TOCAM o período; o intervalo vai na nota.
-      statusText: enough ? `em ${w.weeks} ${plural(w.weeks, 'semana', 'semanas')}` : undefined,
+      // «completas» (15.ª crítica, P3): a semana a meio não entra na média, e o total do período sim; sem
+      // o dizer, «22 km em 2 corridas» contra «média de 14 km em 2 semanas» parecia não bater certo.
+      statusText: enough ? `em ${w.weeks} ${plural(w.weeks, 'semana completa', 'semanas completas')}` : undefined,
       missingText: noDays ? missingNoDays : (!enough
         ? (w.weeks === 0
           ? (w.nextCloseISO ? `a 1.ª semana fecha a ${dayLabel(w.nextCloseISO)}` : 'sem semanas completas')

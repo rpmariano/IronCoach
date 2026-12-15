@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { rescueFocusSoon } from './utils/usefulFocus';
+import { rescueFocusSoon, useReturnFocusToOpener } from './utils/usefulFocus';
 import { offerPlanGapAfterLoad } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
@@ -13,7 +13,7 @@ import { registerServiceWorker, maybeSyncPushSubscription, pushWantedFor, forget
 import { cenasPreviewAtiva } from './utils/cenasPreview';
 import { isBusy, entryTabFromSearch, stripResumeParam, markEntryApplied, markEntryWelcomeHandled } from './lib/appUpdate';
 import { prefetchScreensWhenIdle, rememberDefaultExport } from './utils/prefetchScreens';
-import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
+import { isScreenOpen, startNavigationPersistence, readRecentNavigation, applyNavigation, applyDemoNavigation, clearNavigation, dropMissingScreen, shouldRestoreNavigation } from './utils/navigationRestore';
 import { useAppStore, whenDataReady } from './store';
 import { useAppNavigationHistory } from './utils/appNavigationHistory';
 import Auth from './components/Auth/Auth';
@@ -964,6 +964,8 @@ export default function App() {
      baixo repunha o rascunho com os valores do servidor. */
   const formOpenRef = useRef(false);
   formOpenRef.current = isCreatingOrEditing || !!editingRunId;
+  // Fechado o ecrã de topo, o foco volta ao botão que o abriu (15.ª crítica, P3), e não ao título.
+  useReturnFocusToOpener(isCreatingOrEditing || !!editingRunId);
   const lastVisibleReloadRef = useRef(Date.now());
   useEffect(() => {
     // Voltar à app numa faixa nova também é "abrir a app" — com nada a
@@ -1221,7 +1223,7 @@ export default function App() {
         );
         // Também em demo, como com sessão: é onde isto se consegue ver sem conta.
         if (!forcarOnboarding && shouldRestoreNavigation({ tabParam, carolParam, saved: savedNavigation })) {
-          applyNavigation(useAppStore, savedNavigation);
+          applyDemoNavigation(useAppStore, savedNavigation);
         }
         setNavigationDecided(true);
         setIsInitializing(false);

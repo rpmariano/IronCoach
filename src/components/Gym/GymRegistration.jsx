@@ -677,8 +677,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
+  // O nome em falta é erro do campo do nome, não de cada série (daí o nome de recurso).
   const setProblem = (ex, setKey, field) => gymValueProblem({
-    exercises: [{ ...ex, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
+    exercises: [{ ...ex, name: (ex.name || '').trim() || 'exercício', sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
   }, savedValues())?.message || null;
   // A editar, um par antigo em que ninguém mexeu não trava.
   const savedHr = savedValues();
@@ -1159,7 +1160,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
       <RegistrationSection step={stepOf(4)} title="Como correu" optional className="[&>*]:mb-0!">
         <div>
-          <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
+          {/* Sem «(opcional)»: a secção «Como correu» já o diz (15.ª crítica, P3). */}
+          <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio</p>
           <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
             <div className="min-w-0">
               <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração</label>
