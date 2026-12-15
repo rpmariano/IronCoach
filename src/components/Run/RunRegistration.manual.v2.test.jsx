@@ -602,3 +602,24 @@ describe('O registo à mão · a validação no sítio (revisão)', () => {
   });
 });
 
+
+describe('18.ª crítica (P2): a prova escolhida no «Qual prova?» troca-se sem perder o escrito', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('«Trocar de prova» volta ao seletor, com o foco nele, e o que se escreveu fica', async () => {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    useAppStore.setState({ raceEvents: [{ id: 'race-1', name: 'Meia de Lisboa', date: hoje, distance_km: 21.1, race_type: 'estrada', status: 'agendada' }] });
+    aMao();
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(screen.getByTestId('race-mode-header')).toHaveTextContent('Meia de Lisboa');
+    const notas = screen.getByLabelText(/Notas da prova/);
+    fireEvent.change(notas, { target: { value: 'Calor ao km 15' } });
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    expect(screen.queryByTestId('race-mode-header')).toBeNull();
+    const seletor = screen.getByLabelText('Qual prova?');
+    await waitFor(() => expect(seletor).toHaveFocus());
+    expect(seletor.value).toBe('');
+    fireEvent.change(seletor, { target: { value: 'race-1' } });
+    expect(screen.getByLabelText(/Notas da prova/)).toHaveValue('Calor ao km 15');
+  });
+});

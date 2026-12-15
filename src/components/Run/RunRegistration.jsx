@@ -931,9 +931,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* Escolher uma prova entra no modo prova e traz o que a prova já sabe — o
      que aqui não se edita (nome, data, distância, piso) tem mesmo de vir
      dela, senão o cabeçalho do bloco "A prova" e o registo divergiam. */
+  // A prova escolhida aqui (no «Qual prova?»), e não vinda do hub: pode trocar-se (18.ª crítica, P2).
+  const [racePickedHere, setRacePickedHere] = useState(false);
   const applyRaceSelection = (id) => {
     const ev = id ? (raceEvents || []).find(e => e.id === id) || null : null;
     setRaceId(ev?.id || null);
+    setRacePickedHere(!!ev);
     setIsFormDirty(true);
     if (!ev) return;
     setRunKind('competicao');
@@ -3461,6 +3464,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               {objetivo && <div data-testid="v2-runreg-objetivo"><dt>Objetivo</dt><dd className="v2-num">{objetivo}</dd></div>}
             </dl>
             <p className="v2-runreg-hint">Estes dados vêm da agenda, e é lá que se mudam.</p>
+            {/* Escolhida no «Qual prova?», só se saía pelo ✕, e o escrito perdia-se (18.ª crítica, P2). */}
+            {racePickedHere && !runIdToEdit && (
+              <button
+                type="button"
+                className="v2-act is-race"
+                data-testid="rr-trocar-prova"
+                onClick={() => {
+                  setRaceId(null);
+                  setRacePickedHere(false);
+                  setTimeout(() => document.getElementById('rr-qual-prova')?.focus(), 0);
+                }}
+              >
+                Trocar de prova
+              </button>
+            )}
           </section>
         ) : (
         <GlassCard tone="race" glow data-testid="race-mode-header">
