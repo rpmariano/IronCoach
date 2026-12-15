@@ -59,3 +59,20 @@ describe('cancelPlanItem', () => {
     expect(useAppStore.getState().coachPlanItems[0].status).toBe('pendente');
   });
 });
+
+/* 14.ª crítica, P1: o treino forte da véspera troca-se por corrida leve, e o «Anular» repõe o que estava. */
+describe('easePlanItem', () => {
+  const FORTE = { ...ITEM, training_type: 'intervalos', target_distance_km: 8, notes: '6x800', prescription: { blocks: [] } };
+  beforeEach(() => useAppStore.setState({ coachPlanItems: [FORTE] }));
+  it('passa a ativação de 25 min e devolve o que estava', async () => {
+    mocks.rows = [{ id: 'i18' }];
+    const antes = await useAppStore.getState().easePlanItem('i18');
+    expect(antes).toEqual({ training_type: 'intervalos', target_distance_km: 8, target_duration_min: null, notes: '6x800', prescription: { blocks: [] } });
+    expect(mocks.updates).toEqual([{ training_type: 'ativacao', target_distance_km: null, target_duration_min: 25, notes: null, prescription: null }]);
+    expect(useAppStore.getState().coachPlanItems[0]).toMatchObject({ training_type: 'ativacao', target_duration_min: 25, status: 'pendente' });
+  });
+  it('sem linha de volta, falha e o item fica como estava', async () => {
+    expect(await useAppStore.getState().easePlanItem('i18')).toBeNull();
+    expect(useAppStore.getState().coachPlanItems[0]).toEqual(FORTE);
+  });
+});

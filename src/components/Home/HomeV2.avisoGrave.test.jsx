@@ -56,6 +56,35 @@ const PLANO = { id: 'p1', status: 'aceite', period_start: today, period_end: add
 const ITEM_PROVA = { id: 'ip', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'prova', status: 'pendente' };
 const RODAGEM = { id: 'i18', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'longo', target_distance_km: 18, status: 'pendente' };
 
+/* 14.ª crítica, P1: na véspera o aviso dizia «só cabe corrida leve» e o botão principal era «Começar a
+   corrida de hoje» para os intervalos. O botão passa a ser o conserto, e o aviso não o repete. */
+describe('a véspera com um treino forte hoje', () => {
+  const INTERVALOS = { id: 'iv', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
+  it('o botão principal troca-o por corrida leve, e o «Anular» repõe o que estava', async () => {
+    const easePlanItem = vi.fn(async (id) => {
+      useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, training_type: 'ativacao', target_distance_km: null, target_duration_min: 25 } : i)) }));
+      return { training_type: 'intervalos', target_distance_km: 8, target_duration_min: null, notes: null, prescription: null };
+    });
+    const updatePlanItem = vi.fn(async () => true);
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, INTERVALOS], easePlanItem, updatePlanItem });
+    await renderHome();
+    expect(screen.getByTestId('home-v2-plan-conflict')).toHaveTextContent('só cabe corrida leve');
+    expect(screen.queryByRole('button', { name: 'Começar a corrida de hoje' })).toBeNull();
+    const botao = screen.getByTestId('home-v2-action');
+    expect(botao).toHaveTextContent('Trocar por corrida leve');
+    // Uma só vez: o aviso não repete o conserto que o botão principal já tem.
+    expect(screen.getAllByRole('button', { name: 'Trocar por corrida leve' })).toHaveLength(1);
+    fireEvent.click(botao);
+    await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
+    expect(easePlanItem).toHaveBeenCalledWith('iv');
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText('Anulado.')).toBeInTheDocument();
+    expect(updatePlanItem).toHaveBeenCalledWith('iv', expect.objectContaining({ training_type: 'intervalos', target_distance_km: 8 }));
+    expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
+  });
+});
+
 describe('o treino no dia da prova sai com um toque', () => {
   it('a véspera com uma rodagem no dia da prova: «Tirar a rodagem do dia da prova» tira-a do plano, sem chat', async () => {
     const cancelPlanItem = vi.fn(async (id) => {

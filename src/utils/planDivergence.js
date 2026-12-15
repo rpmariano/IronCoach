@@ -150,6 +150,13 @@ export function dayOfRaceFixLabel(item) {
   return `Tirar ${o} do dia da prova`;
 }
 
+/** O conserto do treino forte na véspera ou na antevéspera (14.ª crítica, P1): a corrida passa a
+ *  corrida leve (ativação, como a véspera pede); o ginásio sai do plano. */
+export function eveFix(item, gap) {
+  if (item?.kind === 'corrida') return { itemId: item.id, kind: 'leve', label: 'Trocar por corrida leve' };
+  return { itemId: item.id, label: `Tirar o ginásio ${gap === 1 ? 'da véspera' : 'da antevéspera'}` };
+}
+
 /** Todos os motivos se consertam com um toque (o `fixesAll` do aviso do plano). Sem motivos, nada se
  *  conserta: o every de uma lista vazia dava true (aviso do hook do push de 8b78ed08). */
 export function allReasonsFixable(reasons) {
@@ -319,6 +326,7 @@ export function detectPlanDivergence({
           `${raceLabelAAbrir(race)}: a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)}. ${EVE_LABEL[gap]} da prova só cabe corrida leve.`,
           raceLabelAAbrir(race),
           `a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)} (${EVE_LABEL[gap].toLowerCase()} da prova só cabe corrida leve)`,
+          eveFix(item, gap),
         );
       }
     }

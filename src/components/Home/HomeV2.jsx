@@ -724,8 +724,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A ação principal é a do dia: começar o treino de hoje. No dia da prova é a da fase (raceDayAction,
      em baixo): nunca «Registar a prova» antes da partida. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
      P1): a prova abre-se no próprio herói, e o check-in é o cartão dele (eram dois «check-in»). */
+  /* O treino de hoje que o aviso do plano diz que não cabe (14.ª crítica, P1: «na véspera só cabe
+     corrida leve» e o botão era «Começar a corrida de hoje» para intervalos): o botão principal é o
+     conserto, e o aviso não o repete. */
+  const consertoDeHoje = pendenteHoje
+    ? conflitos.flatMap((a) => a.fixes || []).find((f) => f.itemId === pendenteHoje.id) || null
+    : null;
   const action = diaDaProva
     ? null
+    : consertoDeHoje
+      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
     : pendenteHoje
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
       : race || !checkinFeito
@@ -766,7 +774,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     <div key={a.id} className={`v2-panel v2-conflict${depois ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
       <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
       <span className="v2-conflict-m">{a.message}</span>
-      {(a.fixes || []).map((f) => (
+      {(a.fixes || []).filter((f) => f.itemId !== consertoDeHoje?.itemId).map((f) => (
         <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
           {consertando === f.itemId ? 'A mudar o plano…' : f.label}
         </button>
@@ -829,7 +837,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
       {action && (
-        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
+        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action">{action.label}</button>
       )}
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}

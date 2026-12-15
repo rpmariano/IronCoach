@@ -603,3 +603,11 @@ describe('allReasonsFixable', () => {
     expect(allReasonsFixable([{ fix: { itemId: 'a' } }, { key: 'prova_sem_item' }])).toBe(false);
   });
 });
+
+describe('eveFix (14.ª crítica, P1)', () => {
+  it('a corrida forte da véspera troca-se por leve; o ginásio sai', async () => {
+    const { eveFix } = await import('./planDivergence');
+    expect(eveFix({ id: 'a', kind: 'corrida', training_type: 'intervalos' }, 1)).toEqual({ itemId: 'a', kind: 'leve', label: 'Trocar por corrida leve' });
+    expect(eveFix({ id: 'g', kind: 'ginasio' }, 2)).toEqual({ itemId: 'g', label: 'Tirar o ginásio da antevéspera' });
+  });
+});
