@@ -45,15 +45,32 @@ describe('useAppNavigationHistory', () => {
     expect(window.history.back).not.toHaveBeenCalled();
   });
 
-  it('fechada por outro caminho (o ✕), a entrada da folha desfaz-se', () => {
-    setup();
+  /* 15.ª crítica, P1: o «+» numa sessão nova saía da app. A folha fechava, o history.back() da entrada
+     dela cruzava com o pushState do registo que a escolha abria, e o «back» tirava a do registo. Uma
+     escolha que abre um ecrã nunca recua o histórico: a entrada da folha passa a ser a do ecrã. */
+  it('fechada por outro caminho (o ✕ ou uma escolha), não recua o histórico; a entrada fica de sobra', () => {
+    const { setActiveTab } = setup();
     const onClose = vi.fn();
     const folha = renderHook(() => useEscapeClose(onClose));
     folha.unmount();
-    expect(window.history.back).toHaveBeenCalledTimes(1);
-    // O popstate desse «back» não conta como um «voltar».
+    expect(window.history.back).not.toHaveBeenCalled();
+    // Um «voltar» no primeiro ecrã gasta-a e fica onde está.
     act(() => { firePopState(); });
     expect(onClose).not.toHaveBeenCalled();
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
+
+  it('o «+» abre um registo: a entrada da folha passa a ser a do registo, sem back nem entrada a mais', () => {
+    const { rerender, closeTopScreen } = setup();
+    const folha = renderHook(() => useEscapeClose(vi.fn()));
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    folha.unmount();
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true });
+    expect(window.history.back).not.toHaveBeenCalled();
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    // O «voltar» fecha o registo.
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalledTimes(1);
   });
 
   afterEach(() => {
