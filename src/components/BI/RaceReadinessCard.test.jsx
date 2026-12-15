@@ -85,3 +85,24 @@ describe('RaceReadinessCard — a calibrar', () => {
     expect(screen.getByTestId('readiness-hint')).toHaveTextContent('Regista corridas e refeições');
   });
 });
+
+/* 15.ª crítica, P2: «100 %» com 2 de 4 temas lia-se como tudo pronto. A conta fica; diz-se com quantos conta. */
+describe('RaceReadinessCard — com quantos temas conta', () => {
+  it('2 de 4 com dados: diz-o por baixo, sem mudar o número', async () => {
+    const { calculateReadinessIndex } = await import('../../utils/biEngine');
+    calculateReadinessIndex.mockReturnValueOnce({
+      score: 100, level: 'high', calibrating: false,
+      pillars: [
+        { key: 'acwr', label: 'Carga de Treino', score: 100, hasData: true, desc: '' },
+        { key: 'ea', label: 'Disponibilidade Energética', score: 0, hasData: false, desc: '' },
+        { key: 'calories', label: 'Nutrição', score: 0, hasData: false, desc: '' },
+        { key: 'vdot', label: 'Forma Aeróbica (VDOT)', score: 100, hasData: true, desc: '' },
+      ],
+    });
+    useAppStore.setState?.({ dailyCheckins: [] });
+    render(<RaceReadinessCard runs={[]} meals={[]} bodyAssessments={[]} gymSessions={[]} raceEvents={[]} profile={{}} />);
+    const linha = screen.getByTestId('readiness-coverage').textContent;
+    // A energia e a nutrição são um tema só no ecrã (pillarTiles): 3 linhas, 2 com dados.
+    expect(linha).toBe('Conta com 2 de 3 temas: o outro ainda não tem dados.');
+  });
+});
