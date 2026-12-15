@@ -137,6 +137,8 @@ describe('Home/RaceCard — o dia a seguir à prova', () => {
     expect(onOpenRace).toHaveBeenCalledWith('race-1');
     fireEvent.click(screen.getByTestId('race-card-next'));
     expect(onCreateRace).toHaveBeenCalled();
+    // 16.ª crítica, P2: o Palmarés está no Perfil; o botão não o promete.
+    expect(screen.getByTestId('race-card-all')).toHaveTextContent(/^Todas as provas$/);
     fireEvent.click(screen.getByTestId('race-card-all'));
     expect(onOpenAllRaces).toHaveBeenCalled();
   });
