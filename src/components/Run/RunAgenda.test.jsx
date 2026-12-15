@@ -976,6 +976,24 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
     expect(screen.getByText(/Outra Prova/i)).toBeInTheDocument();
   });
 
+  it('17.ª crítica (P2): uma prova nova com um plano aceite a preparar outra começa «Secundária», sem o aviso', () => {
+    useAppStore.setState({
+      editingRaceId: null,
+      coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra-prova', period_start: todayISO(), period_end: EXISTING_RACE.date }],
+    });
+    renderAgenda();
+    abrirDetalhes();
+    expect(screen.getByLabelText('Prioridade desta prova')).toHaveValue('b');
+    expect(screen.queryByText(/Vai chocar com o plano/i)).not.toBeInTheDocument();
+  });
+
+  it('17.ª crítica (P2): sem outra principal nem plano, uma prova nova começa «Principal»', () => {
+    useAppStore.setState({ editingRaceId: null, coachPlans: [], raceEvents: [] });
+    renderAgenda();
+    abrirDetalhes();
+    expect(screen.getByLabelText('Prioridade desta prova')).toHaveValue('a');
+  });
+
   it('a prova cai um dia DEPOIS do fim do plano: não avisa', () => {
     useAppStore.setState({
       coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra-prova', period_start: todayISO(), period_end: addDaysISO(EXISTING_RACE.date, -1) }],

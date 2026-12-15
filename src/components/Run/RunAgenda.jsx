@@ -625,7 +625,14 @@ function RunAgenda({ onClose, onRestart = null }) {
       // Uma prova nova não depende das gravadas: a lista a chegar depois esvaziava o que já estava no formulário.
       if (alreadyRestored) return;
       const prefill = racePrefillRef.current;
-      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      const base = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      /* A prioridade por omissão (17.ª crítica, P2): «Principal» só quando ainda não há outra prova
+         principal por vir nem um plano aceite a preparar outra; senão «Secundária», e o aviso «Vai
+         chocar com o plano» não aparece por uma escolha que o atleta não fez. */
+      const hoje = todayISO();
+      const jaHaPrincipal = (raceEvents || []).some((r) => r?.race_priority === 'a' && String(r.date || '') >= hoje)
+        || (coachPlans || []).some((p) => p?.status === 'aceite' && p.race_id && String(p.period_end || '').slice(0, 10) >= hoje);
+      const partida = !prefill?.race_priority && jaHaPrincipal ? { ...base, race_priority: 'b' } : base;
       // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
       const km = parseFormNumber(partida.distance_km);
       const secs = parseDurationToSeconds(partida.target_time);
