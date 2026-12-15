@@ -579,7 +579,7 @@ describe('detectPlanDivergence — o conserto do treino no dia da prova', () => 
       raceEvents: [race()],
       coachPlanItems: [item({ id: 'i-prova', training_type: 'prova' }), item({ id: 'i-longo', training_type: 'longo', target_distance_km: 18 })],
     });
-    expect(r.reasons[0].fix).toEqual({ itemId: 'i-longo', label: 'Tirar a rodagem do dia da prova', raceId: race().id });
+    expect(r.reasons[0].fix).toMatchObject({ itemId: 'i-longo', label: 'Tirar a rodagem do dia da prova', raceId: race().id });
   });
 
   it('a prova fora do plano não tem conserto de um toque', () => {

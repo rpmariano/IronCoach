@@ -129,6 +129,25 @@ describe('no dia da prova, antes da partida, só o ajuste desta prova', () => {
   });
 });
 
+/* 16.ª crítica, P3: duas provas com um treino no dia, dois botões iguais «Tirar a rodagem do dia da prova». */
+describe('dois consertos iguais, de duas provas', () => {
+  it('cada botão diz de que prova é, no nome acessível', async () => {
+    const d1 = addDaysISO(today, 3);
+    const d2 = addDaysISO(today, 8);
+    useAppStore.setState({
+      raceEvents: [{ ...PROVA, date: d1 }, { ...PROVA, id: 'r2', name: 'Trail do Sico', date: d2 }],
+      coachPlans: [{ ...PLANO, period_end: addDaysISO(today, 14) }],
+      coachPlanItems: [{ ...ITEM_PROVA, planned_date: d1 }, { ...ITEM_PROVA, id: 'ip2', planned_date: d2 },
+        { ...RODAGEM, planned_date: d1 }, { ...RODAGEM, id: 'i19', planned_date: d2 }],
+    });
+    await renderHome();
+    const fixes = screen.getAllByTestId('home-v2-plan-fix');
+    expect(fixes).toHaveLength(2);
+    expect(fixes[0]).toHaveAccessibleName(/^Tirar a rodagem do dia da prova: Corrida do Tejo \(/);
+    expect(fixes[1]).toHaveAccessibleName(/^Tirar a rodagem do dia da prova: Trail do Sico \(/);
+  });
+});
+
 describe('o treino no dia da prova sai com um toque', () => {
   it('a véspera com uma rodagem no dia da prova: «Tirar a rodagem do dia da prova» tira-a do plano, sem chat', async () => {
     const cancelPlanItem = vi.fn(async (id) => {

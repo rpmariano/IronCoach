@@ -245,7 +245,8 @@ export function detectPlanDivergence({
   // prova sem abrir uma conversa). `{ itemId, label }`.
   const push = (key, ref, text, race = null, rest = null, fix = null) => {
     const reason = race ? { key, text, race, rest } : { key, text };
-    reasons.push(fix ? { ...reason, fix } : reason);
+    // `raceLabel` no conserto: com duas provas, dois botões iguais distinguem-se pelo nome dela (16.ª crítica, P3).
+    reasons.push(fix ? { ...reason, fix: race ? { ...fix, raceLabel: race } : fix } : reason);
     parts.push(`${key}:${ref}`);
   };
 

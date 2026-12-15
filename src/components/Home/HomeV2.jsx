@@ -788,7 +788,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
       <span className="v2-conflict-m">{a.message}</span>
       {(a.fixes || []).filter((f) => f.itemId !== consertoDeHoje?.itemId).map((f) => (
-        <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
+        <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}
+          aria-label={f.raceLabel && consertando !== f.itemId && (a.fixes || []).filter((g) => g.label === f.label).length > 1 ? `${f.label}: ${f.raceLabel}` : undefined}>
           {consertando === f.itemId ? 'A mudar o plano…' : f.label}
         </button>
       ))}
