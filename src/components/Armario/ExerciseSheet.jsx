@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useCloseGuard } from '../shared/useCloseGuard';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
-import { MAX_MACHINE_SETTINGS, MUSCLE_GROUPS, muscleGroupLabel, deleteExercise, exerciseSubline, saveExercise } from '../../utils/exerciseLocker';
+import { MAX_MACHINE_SETTINGS, MUSCLE_GROUPS, muscleGroupLabel, exerciseSubline, saveExercise } from '../../utils/exerciseLocker';
 import { FieldInput } from '../shared/registration/Field';
 import Chip from '../shared/Chip';
 import '../../styles/v2-folhas.css';
@@ -15,7 +15,7 @@ import '../../styles/v2-armario.css';
    dos registos — não se editam aqui.
    Design v2 (lote 3, 2026-12-07): o tipo e o grupo em Chip, os botões das folhas, a confirmação
    de tirar sem caixa (um filete); o resto em v2-armario.css. */
-export default function ExerciseSheet({ exercise = null, onClose }) {
+export default function ExerciseSheet({ exercise = null, onClose, onRemove }) {
   const { profile, session, loadExerciseLocker } = useAppStore();
   const { showToast } = useToast();
   const [name, setName] = useState(exercise?.name ?? '');
@@ -24,7 +24,9 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
   const [settings, setSettings] = useState(exercise?.machine_settings ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Sem nome, o erro fica no campo, com o foco nele (18.ª crítica, P2): era um alerta solto.
+  const [nameError, setNameError] = useState('');
+  const nameRef = useRef(null);
 
   const run = async (fn, done) => {
     setBusy(true);
@@ -35,12 +37,20 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
       showToast?.(done);
       onClose();
     } catch (e) {
-      setError(e?.message || 'Não consegui guardar.');
+      setError(e?.message || 'Não consegui guardar. Tenta outra vez.');
       setBusy(false);
     }
   };
 
-  const save = () => run(
+  const save = () => {
+    if (!name.trim()) {
+      setNameError('Escreve o nome do exercício.');
+      setTimeout(() => nameRef.current?.focus(), 0);
+      return;
+    }
+    return saveNow();
+  };
+  const saveNow = () => run(
     () => saveExercise({
       userId: session?.user?.id || profile?.id,
       values: { name, category, block_type: blockType, machine_settings: settings },
@@ -48,12 +58,11 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
     }),
     exercise ? 'Exercício atualizado' : 'Exercício guardado',
   );
-  const remove = () => run(() => deleteExercise(exercise.id), 'Exercício tirado do Armário');
 
   const sub = exercise ? exerciseSubline(exercise) : '';
   const dirty = name !== (exercise?.name ?? '') || category !== (exercise?.category ?? 'Outro')
     || blockType !== (exercise?.block_type === 'cardio' ? 'cardio' : 'forca') || settings !== (exercise?.machine_settings ?? '');
-  const { requestClose, guardModal } = useCloseGuard({ dirty, onClose, onSave: save, busy, missing: name.trim() ? null : 'Para guardar, falta o nome.' });
+  const { requestClose, guardModal } = useCloseGuard({ dirty, onClose, onSave: saveNow, busy, missing: name.trim() ? null : 'Para guardar, falta o nome.' });
 
   return (
     <>
@@ -62,8 +71,18 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
       <div className="v2-arm-form" data-testid="exercise-sheet">
         <label className="v2-arm-field" htmlFor="exercise-name">
           <span className="v2-arm-lbl">Nome</span>
-          <FieldInput id="exercise-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="v2-arm-in" />
+          <FieldInput
+            ref={nameRef}
+            id="exercise-name"
+            value={name}
+            maxLength={80}
+            onChange={(e) => { setName(e.target.value); setNameError(''); }}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? 'exercise-name-err' : undefined}
+            className="v2-arm-in"
+          />
         </label>
+        {nameError && <p id="exercise-name-err" className="v2-arm-err">{nameError}</p>}
 
         <div>
           <span id="exercise-type" className="v2-arm-lbl">Tipo</span>
@@ -96,22 +115,14 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
         {error && <p role="alert" className="v2-arm-err">{error}</p>}
 
         <div className="v2-fol-actions">
-          <button type="button" onClick={save} disabled={busy} className="v2-fol-btn">
+          <button type="button" onClick={() => { if (!busy) save(); }} aria-disabled={busy} className="v2-fol-btn">
             {exercise ? 'Guardar' : 'Juntar ao Armário'}
           </button>
-          {exercise && !confirmDelete && (
-            <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy} className="v2-fol-btn is-danger-quiet">
+          {/* Tirar com «Anular», como a Despensa e a Memória (18.ª crítica, P2): sem confirmação. */}
+          {exercise && onRemove && (
+            <button type="button" onClick={() => { if (!busy) { onClose(); onRemove(exercise); } }} aria-disabled={busy} className="v2-fol-btn is-danger-quiet">
               Tirar do Armário
             </button>
-          )}
-          {exercise && confirmDelete && (
-            <div role="alertdialog" aria-label="Tirar o exercício do Armário" className="v2-arm-confirm">
-              <p>Os treinos já registados ficam como estão; só sai da lista e da última carga.</p>
-              <div className="v2-arm-confirm-acts">
-                <button type="button" onClick={remove} disabled={busy} className="v2-fol-btn is-danger">Tirar o exercício</button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className="v2-fol-btn is-quiet">Manter</button>
-              </div>
-            </div>
           )}
         </div>
       </div>
