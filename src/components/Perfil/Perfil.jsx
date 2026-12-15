@@ -43,7 +43,7 @@ import { isDemoSession, exitDemoHref } from '../../utils/demoLinks';
 import '../../styles/v2-perfil.css';
 import '../../styles/v2-perfil-seccoes.css';
 import { tabPanelProps, useReturnFocusToTab } from '../../utils/tabPanels';
-import { goalDateProblem, macroGoalsNote, profileValueProblems, valueProblem } from '../../utils/plausibleValues';
+import { goalDateProblem, goalValueProblem, macroGoalsNote, profileValueProblems } from '../../utils/plausibleValues';
 import { tableSaveFailureText } from '../../utils/saveFailure';
 import { refocusIfLost } from '../../utils/usefulFocus';
 
@@ -648,7 +648,7 @@ export default function Perfil() {
   /* A regra dos registos (11.ª crítica, P2): o valor que não serve diz-se ao sair do campo e trava o
      guardar, com a frase também na barra. Um valor antigo em que ninguém mexeu não trava. */
   const bodyProblems = profileValueProblems(draft, profile);
-  const goalProblem = (key) => valueProblem(key, draft[key], profile?.[key]);
+  const goalProblem = (key) => goalValueProblem(key, draft, profile);
   // Só espaços não é um nome.
   const nameProblem = draft.display_name && !draft.display_name.trim() ? 'Escreve o teu nome.' : null;
   if (!bodyProblems.height_cm && draft.height_cm != null && draft.height_cm !== profile?.height_cm && !Number.isInteger(draft.height_cm)) {

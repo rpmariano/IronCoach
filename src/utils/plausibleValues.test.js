@@ -159,3 +159,15 @@ describe('o exercício sem nome (15.ª crítica, P2)', () => {
     expect(gymValueProblem({ exercises: [{ key: 'c', name: '', type: 'cardio', sets: [{ key: 's1', durationMin: '20' }] }] })?.field).toBe('gs-name-c');
   });
 });
+
+describe('as metas do Perfil (15.ª crítica, P3)', () => {
+  it('a massa muscular maior do que o peso-alvo não passa', async () => {
+    const { goalValueProblem } = await import('./plausibleValues');
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_weight_kg: 60, goal_muscle_mass_kg: 75 })).toBe('Massa muscular: 75 kg é mais do que o peso-alvo (60 kg). Confirma os dois valores.');
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_weight_kg: 80, goal_muscle_mass_kg: 35 })).toBeNull();
+    expect(goalValueProblem('goal_muscle_mass_kg', { goal_muscle_mass_kg: 35 })).toBeNull();
+    // Já gravado assim e ninguém mexeu: não trava.
+    const gravado = { goal_weight_kg: 60, goal_muscle_mass_kg: 75 };
+    expect(goalValueProblem('goal_muscle_mass_kg', gravado, gravado)).toBeNull();
+  });
+});

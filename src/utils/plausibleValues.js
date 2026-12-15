@@ -367,6 +367,21 @@ export function valueProblem(key, raw, saved = null) {
   return outside(raw, [min, max], unit, opts);
 }
 
+/** As metas do Perfil (15.ª crítica, P3): a massa muscular ou magra não pode passar do peso-alvo. A mesma
+ *  frase da avaliação. `saved`: o perfil gravado; o par que ninguém mexeu não trava. */
+export function goalValueProblem(key, draft = {}, saved = null) {
+  const own = valueProblem(key, draft[key], saved?.[key]);
+  if (own) return own;
+  const part = key.replace(/^goal_/, '');
+  if (!PART_OF_WEIGHT.includes(part)) return null;
+  const v = readNumber(draft[key]);
+  const w = readNumber(draft.goal_weight_kg);
+  if (v === null || w === null || v <= w) return null;
+  if (saved && readNumber(saved[key]) === v && readNumber(saved.goal_weight_kg) === w) return null;
+  const nome = part === 'muscle_mass_kg' ? 'Massa muscular' : part === 'lean_body_mass_kg' ? 'Massa magra' : 'Massa óssea';
+  return `${nome}: ${fmt(v)} kg é mais do que o peso-alvo (${fmt(w)} kg). Confirma os dois valores.`;
+}
+
 /** A posição numa prova: um inteiro, e nunca acima dos participantes quando se sabem quantos são. */
 export function positionProblem(position, participants, saved = null) {
   const own = valueProblem('position', position, saved?.position);
