@@ -795,7 +795,7 @@ describe('limiares (2026-10-05) — onde estão os dados', () => {
     monta({ runs: [corrida({ id: 'a', date: '2026-09-01', distance_km: 5 }), corrida({ id: 'b', date: '2026-09-29', distance_km: 6 }), corrida({ id: 'c', date: '2026-10-06', distance_km: 10 })], kind: 'mes', offset: 0 });
     const l = linha('Média por semana');
     expect(within(l).getByTestId('row-value')).toHaveTextContent('8,0 km');
-    expect(within(l).getByText('em 2 semanas')).toBeInTheDocument();
+    expect(within(l).getByText('em 2 semanas completas')).toBeInTheDocument();
     expect(screen.getByText(/A média por semana usa as semanas completas \(seg–dom\) que tocam o período \(28 set – 11 out\)\./)).toBeInTheDocument();
   });
 
