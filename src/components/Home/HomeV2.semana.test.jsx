@@ -318,6 +318,8 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     fireEvent.click(sab);
     expect(screen.getByTestId('home-v2-day-race-state')).toHaveTextContent('Por registar');
     expect(screen.getByTestId('home-v2-day-race-register')).toHaveAccessibleName('Registar a prova: São Silvestre');
+    // 18.ª crítica, P2: a linha «Falta registar» da mesma prova não repete o «Registar».
+    expect(screen.getAllByRole('button', { name: 'Registar a prova: São Silvestre' })).toHaveLength(1);
   });
 
   it('com a corrida ligada à prova, fica registada (o losango com o visto)', async () => {

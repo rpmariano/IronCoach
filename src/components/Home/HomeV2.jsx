@@ -837,7 +837,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   );
   const avisosNoTopo = avisosDoTopo.map((a) => avisoPlano(a, vespera));
   // As provas que já passaram e faltam registar: uma linha secundária cada, com a ação dela.
-  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id)).map((p) => (
+  /* Com outro dia escolhido na faixa, a prova dele tem o «Registar» no painel do dia: a linha não o
+     repete (18.ª crítica, P2). */
+  const provaDoDiaEscolhido = foraDeHoje ? raceOfDay(raceEvents, diaEscolhido) : null;
+  const linhasPorRegistar = porRegistar.filter((p) => p.id !== race?.id && !(hojeLevaRegistar && p.id === estadoHoje.race.id) && p.id !== provaDoDiaEscolhido?.id).map((p) => (
     <div key={p.id} className="v2-panel v2-pending" data-testid="home-v2-pending-race">
       <span><i className="v2-dot" style={{ background: 'var(--text-3)' }} aria-hidden="true" />Falta registar: {p.name}</span>
       <RegisterButton onClick={() => onRegisterRace(p.id)} aria-label={`Registar a prova: ${p.name}`} />
