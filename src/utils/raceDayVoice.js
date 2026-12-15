@@ -75,7 +75,7 @@ export const VOICE_TEXT = {
  * hoje nem amanhã). `action`: { label, raceId, registar? }, a mesma forma das ações do cartão da
  * Carol (`registar` abre o registo da prova; sem ele, o hub).
  */
-export function raceDayVoice({ race, agora = new Date(), registered = false, kmHoje = 0, eve = null, firstKmPaceLabel = null }) {
+export function raceDayVoice({ race, agora = new Date(), registered = false, kmHoje = 0, eve = null, firstKmPaceLabel = null, inHub = false }) {
   if (!race) return null;
   const { date: hoje, hour } = lisbonParts(agora);
   const raceId = race.id;
@@ -90,7 +90,7 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   const phase = raceDayPhase(race, { agora, registered });
   if (phase === 'registada') return { phase, text: VOICE_TEXT.registada, action: abrir };
   if (phase === 'antes') {
-    const { text, action } = linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel, agora });
+    const { text, action } = linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel, agora, inHub });
     return { phase, text, action };
   }
   if (phase === 'aCorrer') return { phase, text: VOICE_TEXT.aCorrer, action: registar };
@@ -117,7 +117,8 @@ export function useMinuteClock(enabled) {
 
 /** A fala de uma prova (`race`), ou, sem ela, a da prova de hoje e, sem essa, a de amanhã. Só no v2:
  *  com ele desligado devolve sempre null, sem relógio (a v1 não se redesenha a cada minuto). */
-export function useRaceDayVoice(race = undefined) {
+/** `inHub`: a fala dita dentro do hub da prova, que não manda para o hub. */
+export function useRaceDayVoice(race = undefined, { inHub = false } = {}) {
   const v2 = useDesignV2();
   const raceEvents = useAppStore((s) => s.raceEvents);
   const runs = useAppStore((s) => s.runs);
@@ -141,8 +142,8 @@ export function useRaceDayVoice(race = undefined) {
     if (!alvo) return null;
     const registered = !!findRaceRun(runs, alvo);
     const kmHoje = runsOnly(runs).filter((r) => day(r) === hoje).reduce((s, r) => s + (Number(r.distance_km) || 0), 0);
-    return raceDayVoice({ race: alvo, agora, registered, kmHoje, eve, firstKmPaceLabel: firstKm });
-  }, [alvo, runs, agora, hoje, eve, firstKm]);
+    return raceDayVoice({ race: alvo, agora, registered, kmHoje, eve, firstKmPaceLabel: firstKm, inHub });
+  }, [alvo, runs, agora, hoje, eve, firstKm, inHub]);
 }
 
 /** As leituras sem a do dia da prova quando há a fala única (4.ª crítica, P2: a fala do dia vive no
