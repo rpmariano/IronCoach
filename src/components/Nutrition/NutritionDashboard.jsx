@@ -343,6 +343,8 @@ export default function NutritionDashboard() {
             state="a_comecar"
             kind={kind}
             module="nutricao"
+            // Logo a seguir ao h1 da Evolução: h2, e não h3 (14.ª crítica, P3).
+            headingLevel={2}
             // O período começou antes, mas o 1.º registo é hoje: "A semana
             // começou hoje" não seria verdade.
             title={v.dataStartISO === today && v.period.start < today ? 'Os teus registos começaram hoje' : undefined}

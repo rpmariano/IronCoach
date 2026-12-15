@@ -40,6 +40,8 @@ import { earlyVerdict, kindText, viewPreviousLabel } from './periodText';
  */
 export default function EarlyPeriodState({
   state,
+  // O nível do título, pela página onde fica (14.ª crítica, P3: na Nutrição vinha logo a seguir ao h1).
+  headingLevel = 3,
   kind = 'semana',
   module = 'nutricao',
   title,
@@ -94,7 +96,7 @@ export default function EarlyPeriodState({
         ...style,
       }}
     >
-      <h3 style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 900, color: 'var(--text-1)' }}>{heading}</h3>
+      {React.createElement(`h${headingLevel}`, { style: { margin: 0, fontSize: 'var(--text-lg)', fontWeight: 900, color: 'var(--text-1)' } }, heading)}
       {text && (
         <p
           style={{
