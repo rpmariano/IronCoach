@@ -9,6 +9,7 @@ import { compressImage } from '../../lib/image';
 import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, pantryFormProblem, pantryValueProblem, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { sameAccount } from '../../utils/accountScope';
+import { hidePantryFoods, pantryAccount, unhidePantryFoods } from '../../utils/pantryHidden';
 import '../../styles/v2-folhas.css';
 import '../../styles/v2-despensa.css';
 
@@ -166,28 +167,39 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     const gone = before.filter((f) => f.id === food.id || f.parent_id === food.id);
     const goneIds = new Set(gone.map((f) => f.id));
     const nextFocus = nextRowAfter(food.id);
-    st.setPantryFoods(before.filter((f) => !goneIds.has(f.id)));
+    // A conta de quem tira (revisão da 17.ª): o aviso pode acabar já com outra conta.
+    const userId = pantryAccount();
+    hidePantryFoods([...goneIds], userId);
     const nVar = gone.length - 1;
     const message = variantMode ? 'Variante apagada.' : `Tirado da despensa${nVar > 0 ? `, com ${nVar === 1 ? 'a variante' : `as ${nVar} variantes`}` : ''}.`;
     const restore = () => {
+      unhidePantryFoods([...goneIds]);
+      if (pantryAccount() !== userId) return; // a lista já é de outra conta
       const now = useAppStore.getState().pantryFoods || [];
-      const nowIds = new Set(now.map((f) => f.id));
-      // Na ordem de antes; o que entrou entretanto fica no fim.
-      useAppStore.getState().setPantryFoods([...before.filter((f) => nowIds.has(f.id) || goneIds.has(f.id)), ...now.filter((f) => !before.some((b) => b.id === f.id))]);
+      const nowById = new Map(now.map((f) => [f.id, f]));
+      // Na ordem de antes, com a versão de agora (um loadPantry a meio pode ter trazido outra); os tirados
+      // voltam como eram; o que entrou entretanto fica no fim.
+      const back = before.map((f) => nowById.get(f.id) ?? (goneIds.has(f.id) ? f : null)).filter(Boolean);
+      useAppStore.getState().setPantryFoods([...back, ...now.filter((f) => !before.some((b) => b.id === f.id))]);
     };
     let undone = false;
     showToast(message, {
       type: 'success',
       action: { label: 'Anular', onClick: () => { undone = true; restore(); showToast('Anulado.'); focusRow(food.id); } },
       onExpire: async () => {
-        if (undone || isDemo) return;
+        if (undone || isDemo) { if (isDemo) unhidePantryFoods([...goneIds]); return; }
+        if (pantryAccount() !== userId) { unhidePantryFoods([...goneIds]); return; }
         try {
-          await sameAccount(deletePantryFood(food.id));
-          await sameAccount(loadPantry?.());
+          await deletePantryFood(food.id, userId);
         } catch {
+          if (pantryAccount() !== userId) { unhidePantryFoods([...goneIds]); return; }
           restore();
           showToast(variantMode ? 'Não consegui apagar a variante. Voltou para a lista.' : 'Não consegui tirar da despensa. Voltou para a lista.', { type: 'error' });
+          return;
         }
+        // Apagado: um carregamento pedido antes ainda o podia trazer; fica escondido mais um minuto.
+        try { await sameAccount(loadPantry?.()); } catch { /* a lista atualiza-se no próximo carregamento */ }
+        setTimeout(() => unhidePantryFoods([...goneIds]), 60000);
       },
     });
     onClose();

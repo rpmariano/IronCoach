@@ -2,7 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { resetPantryHidden } from '../../utils/pantryHidden';
 import { useAppStore } from '../../store';
 import PantrySection from './PantrySection';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -20,12 +21,12 @@ vi.mock('../../lib/supabase', () => ({
         update: (row) => { mocks.calls.push({ table, op: 'update', row }); return chain; },
         insert: (row) => { mocks.calls.push({ table, op: 'insert', row }); return chain; },
         delete: () => { mocks.calls.push({ table, op: 'delete' }); return chain; },
-        eq: () => chain,
+        eq: (k, v) => { const last = mocks.calls.at(-1); if (last) (last.eq ||= []).push([k, v]); return chain; },
         select: () => chain,
         order: () => (mocks.load ? mocks.load(table) : Promise.resolve({ data: [], error: null })),
         single: () => Promise.resolve({ data: { id: 'novo' }, error: null }),
         maybeSingle: () => Promise.resolve({ data: null, error: null }),
-        then: (resolve) => resolve({ error: null }),
+        then: (resolve) => resolve({ error: mocks.calls.at(-1)?.op === 'delete' ? (mocks.deleteError || null) : null }),
       };
       return chain;
     },
@@ -50,6 +51,7 @@ describe('PantrySection', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
     mocks.calls.length = 0;
+    resetPantryHidden();
     useAppStore.setState({ profile: { id: 'u1' }, pantryFoods: FOODS, foodRules: RULES, pantryLoaded: true, pantryUserId: 'u1', loadPantry: vi.fn() });
   });
 
@@ -327,6 +329,41 @@ describe('PantrySection', () => {
     expect(screen.getByText('Escreve um valor entre 0 e 100 g por 100 g.')).toBeInTheDocument();
     expect(screen.getByLabelText('kcal por 100 g')).toHaveAttribute('aria-invalid', 'true');
     expect(mocks.calls.some((c) => c.op === 'upsert' || c.op === 'update')).toBe(false);
+  });
+
+  describe('revisão da 17.ª: tirar da despensa à espera do «Anular»', () => {
+    const tira = () => {
+      render(<ToastProvider><PantrySection /></ToastProvider>);
+      fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tirar da despensa' }));
+    };
+    afterEach(() => { mocks.deleteError = null; vi.useRealTimers(); });
+
+    it('um loadPantry a meio não o traz de volta; «Anular» repõe-no com a versão nova dos outros', () => {
+      vi.useFakeTimers();
+      tira();
+      act(() => { useAppStore.setState({ pantryFoods: [{ ...FOODS[0] }, { ...FOODS[1], name: 'Iogurte grego novo' }] }); });
+      expect(useAppStore.getState().pantryFoods.map((f) => f.id)).toEqual(['i']);
+      fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+      expect(useAppStore.getState().pantryFoods.map((f) => [f.id, f.name])).toEqual([['a', 'Aveia em flocos'], ['i', 'Iogurte grego novo']]);
+    });
+
+    it('apaga só na conta de quem tirou (user_id no DELETE)', async () => {
+      vi.useFakeTimers();
+      tira();
+      await act(async () => { vi.advanceTimersByTime(12000); });
+      const del = mocks.calls.find((c) => c.op === 'delete');
+      expect(del.eq).toEqual(expect.arrayContaining([['id', 'a'], ['user_id', 'u1']]));
+    });
+
+    it('mudada a conta antes de o aviso acabar, nada se apaga e nada volta à lista da outra conta', async () => {
+      vi.useFakeTimers();
+      tira();
+      act(() => { useAppStore.setState({ profile: { id: 'u2' }, pantryFoods: [{ id: 'b2', name: 'Da outra conta' }], pantryUserId: 'u2' }); });
+      await act(async () => { vi.advanceTimersByTime(12000); });
+      expect(mocks.calls.some((c) => c.op === 'delete')).toBe(false);
+      expect(useAppStore.getState().pantryFoods.map((f) => f.id)).toEqual(['b2']);
+    });
   });
 
   it('«Tirar da despensa» com variantes diz quantas, e «Anular» repõe tudo sem apagar (17.ª crítica, P1)', () => {

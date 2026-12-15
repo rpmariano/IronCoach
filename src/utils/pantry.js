@@ -422,8 +422,11 @@ export async function savePantryFood({ userId, values, confirmed, existing = nul
   return data;
 }
 
-export async function deletePantryFood(id) {
-  const { error } = await supabase.from('athlete_foods').delete().eq('id', id);
+export async function deletePantryFood(id, userId = null) {
+  // Com a conta de quem o tirou: um aviso que acaba depois de mudar de conta não apaga na outra.
+  let q = supabase.from('athlete_foods').delete().eq('id', id);
+  if (userId) q = q.eq('user_id', userId);
+  const { error } = await q;
   if (error) throw new Error(error.message);
 }
 
