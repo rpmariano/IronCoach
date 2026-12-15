@@ -156,7 +156,8 @@ export function useBadFieldGuard() {
   };
   return {
     rootRef, badField, blockBadField, unreadable, tries,
-    onInputCapture: () => { recheck(); if (unreadable) findUnreadable(); },
+    // A cada tecla (14.ª crítica, P2): sem sair do campo, a barra dizia «Falta a distância» com «10-5» escrito.
+    onInputCapture: () => { recheck(); findUnreadable(); },
     onBlurCapture: findUnreadable,
   };
 }
