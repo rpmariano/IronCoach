@@ -29,7 +29,13 @@ export function parseDurationInput(val) {
     const words = s.match(new RegExp(`^(?:${H})?\\s*(?:e\\s+)?(?:${M})?\\s*(?:e\\s+)?(?:${S})?$`));
     const hm = s.match(new RegExp(`^${H}\\s*(?:e\\s+)?${N}$`));
     const plain = s.match(new RegExp(`^${N}$`));
-    if (plain) secs = Number(plain[1]) * 60;
+    /* Uma só regra para os algarismos sozinhos (17.ª crítica, P2), em todos os campos de tempo: até três são
+       minutos («90» é 1h30), quatro ou mais leem-se como no cronómetro («4500» é 45:00, «15128» 1:51:28). */
+    const stopwatch = /^\d{4,}$/.test(s) ? s.padStart(6, '0') : null;
+    // Como no relógio, minutos e segundos até 59: «9999» não é um tempo.
+    if (stopwatch) secs = Number(stopwatch.slice(-4, -2)) > 59 || Number(stopwatch.slice(-2)) > 59 ? null
+      : Number(stopwatch.slice(0, -4)) * 3600 + Number(stopwatch.slice(-4, -2)) * 60 + Number(stopwatch.slice(-2));
+    else if (plain) secs = Number(plain[1]) * 60;
     else if (hm) secs = Number(hm[1]) * 3600 + Number(hm[2]) * 60;
     else if (words) secs = Number(words[1] || 0) * 3600 + Number(words[2] || 0) * 60 + Number(words[3] || 0);
   }

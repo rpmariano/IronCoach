@@ -59,10 +59,38 @@ describe('DurationInput', () => {
   it('apagar tudo com backspace deixa o campo vazio, não preso em 0:00', () => {
     render(<Campo />);
     const input = screen.getByLabelText('Tempo');
-    fireEvent.change(input, { target: { value: '5' } });
-    expect(input.value).toBe('0:05');
+    fireEvent.change(input, { target: { value: '5128' } });
+    expect(input.value).toBe('51:28');
     fireEvent.change(input, { target: { value: '0:0' } });
     expect(input.value).toBe('');
+  });
+
+  /* A regra única (17.ª crítica, P2): «90» era «0:90» aqui, 90 minutos nas parciais e 1h30 no ginásio. Até
+     três algarismos são minutos, e a leitura diz-se por baixo; de quatro em diante, o cronómetro. */
+  it('«90» são 90 minutos, «4500» 45:00, e a leitura vai por baixo', () => {
+    render(<Campo />);
+    const input = screen.getByLabelText('Tempo');
+    fireEvent.change(input, { target: { value: '90' } });
+    expect(input.value).toBe('90');
+    expect(screen.getByTestId('duration-reading')).toHaveTextContent('1 h 30 min');
+    expect(input).toHaveAccessibleDescription('1 h 30 min');
+    fireEvent.change(input, { target: { value: '4500' } });
+    expect(input.value).toBe('45:00');
+    expect(screen.getByTestId('duration-reading')).toHaveTextContent('45 min');
+    fireEvent.change(input, { target: { value: '90' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('1:30:00');
+  });
+
+  it('«abc» e «1:05h» dão erro no campo', () => {
+    render(<Campo />);
+    const input = screen.getByLabelText('Tempo');
+    for (const v of ['abc', '1:05h']) {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.blur(input);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(`Não percebi «${v}». Escreve, por exemplo, 45:30, 1:05:10 ou 1h05.`)).toBeInTheDocument();
+    }
   });
 
   it('aceita um tempo colado com separadores', () => {
@@ -103,7 +131,7 @@ describe('DurationInput: uma letra depois de um tempo já com minutos', () => {
     }
     const { getByLabelText } = r(<Campo />);
     const el = getByLabelText('tempo');
-    for (const k of ['1', '0', '5', 'h']) fe.change(el, { target: { value: el.value + k } });
+    for (const k of ['1', ':', '0', '5', 'h']) fe.change(el, { target: { value: el.value + k } });
     expect(el.value).toBe('1:05h');
     fe.blur(el);
     expect(el.value).toBe('1:05h');

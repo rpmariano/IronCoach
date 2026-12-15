@@ -68,7 +68,7 @@ describe('Registo da prova — tempo impossível', () => {
   it('«1:23» em 10 km com objetivo 56:40: a frase explica, sugere 1:23:00, e um toque corrige', () => {
     renderReg();
     const campo = screen.getByLabelText(/Tempo oficial/);
-    fireEvent.change(campo, { target: { value: '123' } });
+    fireEvent.change(campo, { target: { value: '1:23' } });
     expect(campo).toHaveValue('1:23');
     // A escrever não se acusa nada; ao sair do campo, sim.
     expect(screen.queryByTestId('rr-tempo-oficial-erro')).not.toBeInTheDocument();
@@ -84,7 +84,7 @@ describe('Registo da prova — tempo impossível', () => {
 
   it('ao gravar, bloqueia — nada vai à análise', async () => {
     renderReg();
-    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:23' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
     expect((await screen.findAllByText('Tempo oficial: 1:23 parece minutos — querias dizer 1:23:00?')).length).toBeGreaterThan(0);
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('Registo da prova — tempo impossível', () => {
   it('a duração (tempo pessoal) segue a mesma regra', () => {
     renderReg();
     const duracao = screen.getByPlaceholderText('00:00');
-    fireEvent.change(duracao, { target: { value: '124' } });
+    fireEvent.change(duracao, { target: { value: '1:24' } });
     fireEvent.blur(duracao);
     expect(screen.getByTestId('rr-duracao-erro')).toHaveTextContent('1:24 parece minutos — querias dizer 1:24:00?');
   });

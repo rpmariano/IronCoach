@@ -96,7 +96,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     fireEvent.blur(ritmo());
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Escreve um ritmo entre 1:30 e 30:00 por km.');
     fireEvent.change(distancia(), { target: { value: '10' } });
-    fireEvent.change(tempo(), { target: { value: '100' } });
+    fireEvent.change(tempo(), { target: { value: '1000' } }); // 10:00: três algarismos seriam minutos (17.ª crítica)
     fireEvent.blur(tempo());
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Para 10 km, escreve um tempo entre 15:00 e 5:00:00.');
     expect(tempo()).toHaveAttribute('aria-invalid', 'true');

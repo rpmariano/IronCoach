@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { FieldInput } from './registration/Field';
 import { parseDurationInput, formatDurationInput } from '../../utils/gymSets';
+import { describeDuration } from '../../utils/run';
 
 /* Campo de tempo h:mm:ss com máscara (pedido 2026-09-13): no telemóvel o
    teclado numérico não tem ":" — o atleta só conseguia escrever "51,28" ou
@@ -33,8 +34,15 @@ export function formatDurationDigits(raw) {
    letra («0:01» do «1») volta a ser o número escrito. Ao sair do campo, o que se lê passa a h:mm:ss,
    o mesmo tempo; o que não se lê fica, e o campo diz o erro. */
 const hasLetters = (s) => /[a-z]/i.test(String(s ?? ''));
-export function durationText(raw) {
+/* A regra única dos tempos (17.ª crítica, P2): até três algarismos sozinhos são minutos e ficam como se
+   escreveram («90», 1 h 30 min; a máscara fazia «0:90», que não é um tempo); de quatro em diante, a máscara
+   do cronómetro («4500» → 45:00). «51,28» continua a ser 51:28: o teclado do telemóvel não tem «:». */
+const MINUTES_RE = /^\s*\d{1,3}\s*$/;
+export const DURATION_UNREAD = (text) => `Não percebi «${String(text).trim()}». Escreve, por exemplo, 45:30, 1:05:10 ou 1h05.`;
+export function durationText(raw, { clock = false } = {}) {
   const s = String(raw ?? '');
+  // `clock`: um ritmo («5:00 /km»), sempre m:ss; «500» é 5:00, nunca 500 minutos.
+  if (!clock && MINUTES_RE.test(s)) return s.trim().replace(/^0+(?=\d)/, '');
   if (!hasLetters(s)) return formatDurationDigits(s);
   /* Só o «0:0X» / «0:XX» que a máscara fez de um ou dois algarismos volta ao número escrito. Um tempo já
      com minutos («1:05», de «105») fica como está (revisão do 16.º lote, B4): juntar-lhe os algarismos
@@ -42,25 +50,44 @@ export function durationText(raw) {
   return s.replace(/^\s*[\d:]+/, (lead) => (/^\s*0:\d\d$/.test(lead) ? String(Number(lead.replace(/\D/g, ''))) : lead));
 }
 
-export default function DurationInput({ value, onChange, onBlur, className = '', ...rest }) {
-  const handleChange = (e) => onChange(durationText(e.target.value));
+const shown = (value, clock) => (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? ''))) ? String(value ?? '') : formatDurationDigits(value));
+
+/** `reading`: a leitura por baixo do campo («1 h 30 min»), como no ginásio. O que não se lê é erro do
+ *  campo, e não um «Falta o tempo» na barra com o texto à vista. */
+export default function DurationInput({ value, onChange, onBlur, className = '', reading = true, clock = false, problem = null, ...rest }) {
+  const uid = useId();
+  const text = shown(value, clock);
+  const secs = text.trim() ? parseDurationInput(text) : null;
+  // Quem já diz o erro do campo (aria-invalid, a calculadora) fica com a frase dele.
+  const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid'] ? DURATION_UNREAD(text) : null;
+  const handleChange = (e) => onChange(durationText(e.target.value, { clock }));
   const handleBlur = (e) => {
-    if (hasLetters(value)) {
-      const secs = parseDurationInput(value);
+    if (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? '')))) {
       if (secs) onChange(formatDurationInput(secs));
     }
     onBlur?.(e);
   };
-  return (
+  const readingId = `${rest.id || uid}-lida`;
+  const showReading = reading && !clock && !!secs && !unread && !problem;
+  const input = (
     <FieldInput
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      value={hasLetters(value) ? String(value) : formatDurationDigits(value)}
+      value={text}
       onChange={handleChange}
       onBlur={handleBlur}
       className={className}
+      problem={unread || problem}
       {...rest}
+      aria-describedby={[rest['aria-describedby'], showReading ? readingId : null].filter(Boolean).join(' ') || undefined}
     />
+  );
+  if (!showReading) return input;
+  return (
+    <>
+      {input}
+      <p id={readingId} data-testid="duration-reading" className="mt-1 text-[12px] leading-snug" style={{ color: 'var(--text-3)' }}>{describeDuration(secs)}</p>
+    </>
   );
 }
