@@ -133,3 +133,10 @@ describe('P2 · arranque: Memórias', () => {
     expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
   });
 });
+
+describe('P1 · Carol (dev): mountedRef volta a true', () => {
+  it('o efeito repõe o mountedRef, para o StrictMode não o deixar preso a false', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/Coach/Coach.jsx'), 'utf8');
+    expect(src).toMatch(/useEffect\(\(\) => \{ mountedRef\.current = true; return \(\) => \{ mountedRef\.current = false; \}; \}, \[\]\)/);
+  });
+});

@@ -1096,7 +1096,8 @@ export default function Coach() {
   const mountedRef = useRef(true);
   const seenIds = useRef(null);
   if (seenIds.current === null) seenIds.current = new Set((coachMessages || []).map((m) => m.id));
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  // Volta a true no efeito (18.ª crítica, P1): no StrictMode o efeito corre duas vezes e ficava false, preso em «a escrever…».
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
   const setVisibleChunks = (id, n) => {
     revealRef.current = { ...revealRef.current, [id]: n };
