@@ -154,7 +154,8 @@ export function dayOfRaceFixLabel(item) {
 /** O conserto do treino forte na véspera ou na antevéspera (14.ª crítica, P1): a corrida passa a
  *  corrida leve (ativação, como a véspera pede); o ginásio sai do plano. */
 export function eveFix(item, gap) {
-  if (item?.kind === 'corrida') return { itemId: item.id, kind: 'leve', label: 'Trocar por corrida leve' };
+  // O nome do plano (homeModels: «Ativação pré-prova»), o mesmo no botão, no aviso e no plano.
+  if (item?.kind === 'corrida') return { itemId: item.id, kind: 'leve', label: 'Trocar por ativação pré-prova' };
   return { itemId: item.id, label: `Tirar o ginásio ${gap === 1 ? 'da véspera' : 'da antevéspera'}` };
 }
 

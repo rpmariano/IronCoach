@@ -65,23 +65,35 @@ describe('a véspera com um treino forte hoje', () => {
       useAppStore.setState((s) => ({ coachPlanItems: s.coachPlanItems.map((i) => (i.id === id ? { ...i, training_type: 'ativacao', target_distance_km: null, target_duration_min: 25 } : i)) }));
       return { training_type: 'intervalos', target_distance_km: 8, target_duration_min: null, notes: null, prescription: null };
     });
-    const updatePlanItem = vi.fn(async () => true);
-    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, INTERVALOS], easePlanItem, updatePlanItem });
+    const undoEasePlanItem = vi.fn(async () => true);
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, INTERVALOS], easePlanItem, undoEasePlanItem });
     await renderHome();
     expect(screen.getByTestId('home-v2-plan-conflict')).toHaveTextContent('só cabe corrida leve');
     expect(screen.queryByRole('button', { name: 'Começar a corrida de hoje' })).toBeNull();
     const botao = screen.getByTestId('home-v2-action');
-    expect(botao).toHaveTextContent('Trocar por corrida leve');
+    expect(botao).toHaveTextContent('Trocar por ativação pré-prova');
     // Uma só vez: o aviso não repete o conserto que o botão principal já tem.
-    expect(screen.getAllByRole('button', { name: 'Trocar por corrida leve' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Trocar por ativação pré-prova' })).toHaveLength(1);
     fireEvent.click(botao);
     await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
     expect(easePlanItem).toHaveBeenCalledWith('iv');
     expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
+    // O mesmo nome que o plano dá ao treino novo (revisão de 1087aa58).
+    expect(screen.getByText('Treino trocado por ativação pré-prova.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
     expect(await screen.findByText('Anulado.')).toBeInTheDocument();
-    expect(updatePlanItem).toHaveBeenCalledWith('iv', expect.objectContaining({ training_type: 'intervalos', target_distance_km: 8 }));
+    expect(undoEasePlanItem).toHaveBeenCalledWith('iv', expect.objectContaining({ training_type: 'intervalos', target_distance_km: 8 }));
     expect(useAppStore.getState().setActiveTab).not.toHaveBeenCalledWith('coach');
+  });
+  it('se o treino já mudou entretanto, o «Anular» não o repõe e diz porquê', async () => {
+    const easePlanItem = vi.fn(async () => ({ training_type: 'intervalos', target_distance_km: 8, target_duration_min: null, notes: null, prescription: null }));
+    const undoEasePlanItem = vi.fn(async () => 'mudou');
+    useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, INTERVALOS], easePlanItem, undoEasePlanItem });
+    await renderHome();
+    fireEvent.click(screen.getByTestId('home-v2-action'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText('O treino já tinha mudado: ficou como está.')).toBeInTheDocument();
+    expect(screen.queryByText('Não consegui anular. Tenta outra vez.')).toBeNull();
   });
 });
 

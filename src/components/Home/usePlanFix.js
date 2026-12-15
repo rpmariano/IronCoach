@@ -20,10 +20,16 @@ export default function usePlanFix() {
     const store = useAppStore.getState();
     try {
       if (fix.kind === 'leve') {
-        // A corrida da véspera passa a leve (14.ª crítica, P1); o «Anular» repõe a que lá estava.
+        // A corrida da véspera passa a ativação (14.ª crítica, P1), com o nome que o plano lhe dá; o
+        // «Anular» repõe a que lá estava, se ainda for a ativação que pusemos (revisão de 1087aa58).
         const antes = await store.easePlanItem(fix.itemId);
         ok = !!antes;
-        if (ok) showUndoToast(showToast, 'Treino trocado por corrida leve.', () => useAppStore.getState().updatePlanItem(fix.itemId, antes));
+        if (ok) {
+          showUndoToast(showToast, 'Treino trocado por ativação pré-prova.', async () => {
+            const r = await useAppStore.getState().undoEasePlanItem(fix.itemId, antes);
+            return r === 'mudou' ? 'O treino já tinha mudado: ficou como está.' : r;
+          });
+        }
       } else {
         ok = await store.cancelPlanItem(fix.itemId);
         // O «Anular» vive no aviso: aparece mesmo que o ecrã já tenha saído (8.ª crítica, P2).
