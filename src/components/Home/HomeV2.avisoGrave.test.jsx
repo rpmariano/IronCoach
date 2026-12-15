@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 // O HomeV2 é lazy no Home: pré-carregado, o primeiro findBy não espera pela importação.
@@ -94,6 +94,25 @@ describe('a véspera com um treino forte hoje', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     expect(await screen.findByText('O treino já tinha mudado: ficou como está.')).toBeInTheDocument();
     expect(screen.queryByText('Não consegui anular. Tenta outra vez.')).toBeNull();
+  });
+});
+
+/* 14.ª crítica, P2: o aviso de ajuste, uma linha por motivo, cada uma com a prova e o seu conserto (o dia da
+   prova: ver o describe da 15.ª crítica, abaixo). */
+describe('o aviso de ajuste do plano', () => {
+  const emDois = addDaysISO(today, 2);
+  const PROVA2 = { ...PROVA, date: emDois };
+  const PLANO2 = { ...PLANO, period_end: addDaysISO(today, 9) };
+  const NO_DIA = { id: 'nd', plan_id: 'p1', planned_date: emDois, kind: 'corrida', training_type: 'continuo', target_distance_km: 10, status: 'pendente' };
+  const NA_VESPERA = { id: 'nv', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
+  it('um motivo por linha, cada um com o nome da prova e o seu conserto', async () => {
+    useAppStore.setState({ raceEvents: [PROVA2], coachPlans: [PLANO2], coachPlanItems: [{ ...ITEM_PROVA, planned_date: emDois }, NO_DIA, NA_VESPERA] });
+    await renderHome();
+    const linhas = within(screen.getByTestId('home-v2-plan-lines')).getAllByRole('listitem');
+    expect(linhas).toHaveLength(2);
+    for (const l of linhas) expect(l).toHaveTextContent(/^Corrida do Tejo \([^)]+\): /);
+    expect(within(linhas[0]).getByRole('button')).toHaveTextContent('Tirar a rodagem do dia da prova');
+    expect(within(linhas[1]).getByRole('button')).toHaveTextContent('Trocar por ativação pré-prova');
   });
 });
 
