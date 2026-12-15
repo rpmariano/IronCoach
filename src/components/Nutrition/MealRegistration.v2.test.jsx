@@ -165,3 +165,16 @@ describe('Refeição v2 — respostas na primeira fase', () => {
     expect(useAppStore.getState().navGuard).toBeNull();
   });
 });
+
+/* 15.ª crítica, P1: o cartão com overflow-hidden prendia o cabeçalho fixo a ele (tapava o passo 1 e o ×
+   saía de vista ao rolar). Nenhum antepassado do cabeçalho pode cortar com overflow: hidden. */
+describe('Refeição v2 — o cabeçalho fixo', () => {
+  it('nenhum antepassado do cabeçalho tem overflow-hidden', async () => {
+    const { setDesignV2 } = await import('../../utils/designV2');
+    setDesignV2(true);
+    render(<MealRegistration onClose={() => {}} />);
+    let p = screen.getByTestId('reg-head-sticky').parentElement;
+    while (p) { expect(p.className || '').not.toMatch(/\boverflow-hidden\b/); p = p.parentElement; }
+    setDesignV2(false);
+  });
+});

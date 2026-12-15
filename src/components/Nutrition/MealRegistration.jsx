@@ -1082,7 +1082,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         ? { message: errorMsg, field: errorMsg ? errorField : null, onClear: () => { setErrorMsg(''); setErrorField(null); } }
         : { message: saveFailedText, onClear: analysis.reset, onRetry: isEditing ? handleSaveEdit : handleAnalyze }}
       containerClassName="mealreg space-y-4 fade-in"
-      cardClassName="relative overflow-hidden"
+      // overflow-clip e não overflow-hidden (15.ª crítica, P1): o hidden faz do cartão o contentor do
+      // sticky, e o cabeçalho descia 85 px dentro dele, por cima do passo 1, e o × saía de vista.
+      cardClassName="relative overflow-clip"
       // Bug #64: colada ao teclado, a barra tapava as sugestões da despensa.
       // Bug #79: só sai enquanto ele escreve um alimento — nas Observações (e
       // nos outros campos) fica colada ao teclado; antes "desaparecia".
