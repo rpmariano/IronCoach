@@ -11,3 +11,19 @@ describe('o número com a unidade', () => {
     expect(numberFromText('decimal', 'km')).toBeNull();
   });
 });
+
+/* Revisão do 16.º lote, B1: «12 kg» no campo dos km lia-se 12 km, e «800m» dava 800 km. */
+describe('a unidade do campo', () => {
+  it('só passa a do próprio campo; outra não se lê, e o erro di-lo', async () => {
+    const { numberFromText, numberTextProblem, unitFromLabel } = await import('./numberText');
+    expect(numberFromText('decimal', '12 km', 'km')).toBe('12');
+    expect(numberFromText('decimal', '12 quilómetros', 'km')).toBe('12');
+    expect(numberFromText('decimal', '12 kg', 'km')).toBeNull();
+    expect(numberFromText('decimal', '800m', 'km')).toBeNull();
+    expect(numberTextProblem('decimal', '800m', 'km')).toBe('800 m são 0,8 km: escreve 0,8.');
+    expect(numberTextProblem('decimal', '12 kg', 'km')).toBe('Este campo é em km: escreve só o número, sem «kg».');
+    expect(unitFromLabel('Desnível positivo (metros)')).toBe('m');
+    expect(unitFromLabel('Peso da série 1 (kg), Supino')).toBe('kg');
+    expect(unitFromLabel('Distância total (km, opcional)')).toBe('km');
+  });
+});

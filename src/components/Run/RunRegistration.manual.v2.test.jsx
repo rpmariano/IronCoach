@@ -210,6 +210,23 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
   });
 
+  /* Revisão do 16.º lote, B1: «800m» na distância dava 800 km, e «12 kg» lia-se 12 km. */
+  it('a distância com outra unidade não se lê: diz a conta, ou que o campo é em km', () => {
+    aMao();
+    const km = screen.getByLabelText('Distância (km)');
+    fireEvent.change(km, { target: { value: '800m' } });
+    fireEvent.blur(km);
+    expect(km).toHaveAccessibleDescription('800 m são 0,8 km: escreve 0,8.');
+    fireEvent.input(km);
+    fireEvent.change(km, { target: { value: '12 kg' } });
+    fireEvent.blur(km);
+    expect(km).toHaveAccessibleDescription('Este campo é em km: escreve só o número, sem «kg».');
+    fireEvent.input(km);
+    fireEvent.change(km, { target: { value: '12km' } });
+    fireEvent.blur(km);
+    expect(km).not.toHaveAttribute('aria-invalid');
+  });
+
   it('o aviso de saída com tudo o que é preciso: «Gravar e sair» como antes', async () => {
     aMao();
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });

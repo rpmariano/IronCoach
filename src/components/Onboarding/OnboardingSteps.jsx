@@ -12,7 +12,7 @@ import { prefersReducedMotion, typingDelayFor } from '../../utils/coachBubbles';
 import { firstName, reactToGoal, reactToRunning, reactToFood } from './carolReactions';
 import { todayISO } from '../../lib/utils';
 import { raceGoalProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
-import { numberFromText, numberTextProblem } from '../../utils/numberText';
+import { numberFromText, numberTextProblem, unitKey } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
@@ -68,13 +68,15 @@ function FieldLabel({ children }) {
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
 export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error: formError = null, onBlur, onInput, number, ...rest }) {
-  const numberProps = useNumberText(number, rest.value, rest.onChange);
+  // A unidade do campo é a do sufixo: «12 kg» na distância não passa por 12 km (revisão do 16.º lote, B1).
+  const unit = typeof suffix === 'string' ? unitKey(suffix) : null;
+  const numberProps = useNumberText(number, rest.value, rest.onChange, null, unit);
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
   const [bad, setBad] = useState(null);
   // «abc» na distância não está por preencher (13.ª crítica, P3): em vez de «Indica a distância», diz-se como se escreve.
-  const ilegivel = number && formError && numberFromText(number, numberProps.value) === null;
-  const error = bad || (ilegivel ? numberTextProblem(number, numberProps.value) : formError);
+  const ilegivel = number && formError && numberFromText(number, numberProps.value, unit) === null;
+  const error = bad || (ilegivel ? numberTextProblem(number, numberProps.value, unit) : formError);
   const El = as;
   const multiline = as === 'textarea';
   return (

@@ -1,6 +1,6 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
-import { numberFromText, numberTextProblem, textFromNumber } from '../../../utils/numberText';
+import { numberFromText, numberTextProblem, textFromNumber, unitFromLabel } from '../../../utils/numberText';
 import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
 import '../../../styles/v2-registo-partilhado.css';
 
@@ -56,9 +56,9 @@ const withKeepVisible = (onFocus) => (e) => {
    não contava. Diz-se ao sair do campo e ao guardar (11.ª crítica, P2). */
 export const BAD_NUMBER_TEXT = numberTextProblem('decimal');
 /** A frase do número que não se lê neste campo, ou null se se lê. */
-export const unreadableText = (el) => (isUnreadableNumber(el) ? numberTextProblem(el.dataset?.number, el.value) : null);
+export const unreadableText = (el) => (isUnreadableNumber(el) ? numberTextProblem(el.dataset?.number, el.value, el.dataset?.unit || null) : null);
 export const isUnreadableNumber = (el) => (el?.dataset?.number
-  ? numberFromText(el.dataset.number, el.value) === null
+  ? numberFromText(el.dataset.number, el.value, el.dataset.unit || null) === null
   : el?.type === 'number' && !!el.validity?.badInput);
 export const fieldErrorIdOf = (id) => `${id}-erro`;
 
@@ -165,11 +165,12 @@ export function useBadFieldGuard() {
 
 /** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
-export function useNumberText(number, value, onChange, initialText = null) {
+/** `unit`: a unidade do campo («km»); outra escrita no campo não se lê (revisão do 16.º lote, B1). */
+export function useNumberText(number, value, onChange, initialText = null, unit = null) {
   // `initialText`: o texto escrito, vindo de um rascunho (16.ª crítica, P2): «7a» ou «72,5kg» não é um número
   // e voltava vazio.
-  const [text, setText] = useState(() => (initialText != null && initialText !== '' && numberFromText(number, initialText) === null ? initialText : textFromNumber(value, number)));
-  const mine = number ? numberFromText(number, text) : '';
+  const [text, setText] = useState(() => (initialText != null && initialText !== '' && numberFromText(number, initialText, unit) === null ? initialText : textFromNumber(value, number)));
+  const mine = number ? numberFromText(number, text, unit) : '';
   const outer = value === null || value === undefined ? '' : String(value);
   const same = !number || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
@@ -179,21 +180,32 @@ export function useNumberText(number, value, onChange, initialText = null) {
     type: 'text',
     inputMode: number === 'metros' ? 'numeric' : 'decimal',
     'data-number': number,
+    'data-unit': unit || undefined,
     value: same ? text : textFromNumber(value, number),
     onChange: (e) => {
       setText(e.target.value);
-      const target = { id: e.target.id, value: numberFromText(number, e.target.value) ?? '', text: e.target.value };
+      const target = { id: e.target.id, value: numberFromText(number, e.target.value, unit) ?? '', text: e.target.value };
       onChange?.({ target, currentTarget: target });
     },
   };
 }
 
-export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, initialText = null, ...rest }, ref) {
+export const FieldInput = forwardRef(function FieldInput({ className = '', onFocus, onBlur, onInput, problem = null, onProblem, showProblem = false, number: kind, initialText = null, unit: fixedUnit = null, ...rest }, ref) {
   /* Um inteiro (type="number") é texto como os outros (13.ª crítica, P2): o campo do browser recusava «1 200». */
   const { min: _min, max: _max, step: _step, type, ...others } = rest;
   const number = kind || (type === 'number' ? 'metros' : undefined);
   const props = number ? others : rest;
-  const numberProps = useNumberText(number, props.value, props.onChange, initialText);
+  // A unidade do campo: a passada, ou a da etiqueta («Distância (km)»), lida depois de montar.
+  const elRef = useRef(null);
+  const [labelUnit, setLabelUnit] = useState(null);
+  useLayoutEffect(() => {
+    if (!number || fixedUnit) return;
+    const el = elRef.current;
+    const text = el?.labels?.[0]?.textContent || el?.getAttribute('aria-label') || '';
+    setLabelUnit(unitFromLabel(text));
+  });
+  const setRefs = (el) => { elRef.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
+  const numberProps = useNumberText(number, props.value, props.onChange, initialText, fixedUnit || labelUnit);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);
@@ -213,7 +225,7 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
   useEffect(() => { report.current?.(message, quiet); }, [message, quiet]);
   const input = (
     <input
-      ref={ref}
+      ref={setRefs}
       onFocus={withKeepVisible(onFocus)}
       onBlur={(e) => { setBad(unreadableText(e.currentTarget)); setLeft((l) => l || 'blur'); onBlur?.(e); }}
       // onInput e não onChange: de «10-5» para vazio o valor é '' dos dois lados, e o React não avisa.
