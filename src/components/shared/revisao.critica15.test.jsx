@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /* 15.ª crítica, P1: o zoom estava bloqueado (maximum-scale=1, user-scalable=0). Os campos já têm 16 px ou
@@ -12,6 +12,21 @@ describe('o zoom', () => {
     expect(meta).not.toMatch(/maximum-scale/);
     expect(meta).not.toMatch(/user-scalable/);
     expect(meta).toMatch(/width=device-width/);
+  });
+  it('nenhum campo de texto ou seletor abaixo de 16 px (o iOS ampliava ao focar)', () => {
+    const dir = resolve(process.cwd(), 'src/styles');
+    const pequenos = [];
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
+      const css = readFileSync(resolve(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const fs = body.match(/font(?:-size)?:[^;]*?\b([\d.]+)(px|rem)\b/);
+        if (!fs) continue;
+        const px = Number(fs[1]) * (fs[2] === 'rem' ? 16 : 1);
+        const campo = /\binput\b|textarea|\bselect\b|-input\b/i.test(sel) || body.includes('input-bg');
+        if (px < 16 && campo && !/::placeholder|\[type="?(checkbox|radio|range|file)/.test(sel)) pequenos.push(`${f}: ${sel.trim()}`);
+      }
+    }
+    expect(pequenos).toEqual([]);
   });
 });
 
