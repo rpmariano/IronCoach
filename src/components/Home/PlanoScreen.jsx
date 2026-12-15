@@ -12,7 +12,7 @@ import { planWeekLabel, noPlanCopy } from './DayPlanCard';
 import { formatDayMonth, formatDayRange, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
-import { dayOfRaceFixLabel } from '../../utils/planDivergence';
+import { dayOfRaceFixLabel, detectPlanDivergence } from '../../utils/planDivergence';
 import usePlanFix from './usePlanFix';
 import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
@@ -167,6 +167,12 @@ export default function PlanoScreen({ onClose }) {
   useFocusTitleOnOpen();
   useEffect(() => () => rescueFocusSoon(), []);
   const today = todayISO();
+  // O conserto do treino forte na véspera (15.ª crítica, P3): o Início oferecia-o e o plano não. O mesmo
+  // motivo (detectPlanDivergence), por item: itemId → conserto.
+  const consertosDaVespera = useMemo(() => new Map(
+    detectPlanDivergence({ coachPlans, coachPlanItems, raceEvents, runs, gymSessions, today }).reasons
+      .filter((r) => r.key === 'treino_forte_na_vespera' && r.fix).map((r) => [r.fix.itemId, r.fix]),
+  ), [coachPlans, coachPlanItems, raceEvents, runs, gymSessions, today]);
   const [mealDay, setMealDay] = useState(null);
 
   const planWindow = useMemo(() => computeAcceptedWindow(coachPlans, coachPlanItems, today), [coachPlans, coachPlanItems, today]);
@@ -436,6 +442,14 @@ export default function PlanoScreen({ onClose }) {
                         )}
                       </div>
                     ))}
+                    {treinosVivos(d).filter((it) => consertosDaVespera.has(it.id)).map((it) => {
+                      const fix = consertosDaVespera.get(it.id);
+                      return (
+                        <button key={`vespera-${it.id}`} type="button" data-testid={`plano-vespera-${it.id}`} disabled={!!consertando} onClick={() => consertar(fix)} className="v2-plano-act is-fix">
+                          {consertando === it.id ? 'A mudar o plano…' : fix.label}
+                        </button>
+                      );
+                    })}
                     {convite && !prova && (convite.proposta ? (
                       <button
                         type="button"
