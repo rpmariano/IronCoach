@@ -56,6 +56,20 @@ describe('water', () => {
     expect(screen.queryByTestId('day-row-water')).toBeNull();
     expect(screen.getByTestId('day-row-kcal')).toBeInTheDocument();
   });
+
+  it('17.ª crítica (P2): desligada, não conta nos objetivos do dia nem tem linha no resumo do período', async () => {
+    setFlag('water', false);
+    const ok = [
+      { key: 'kcal', label: 'Calorias', unit: 'kcal', value: 2000, target: 2000, status: 'ok' },
+      { key: 'water', label: 'Água', unit: 'ml', value: 500, target: 2000, status: 'abaixo' },
+    ];
+    render(<DayNutritionCard dayISO="2026-11-21" todayISO="2026-11-22" rows={ok} />);
+    expect(screen.getByText('1 de 1 objetivos atingidos')).toBeInTheDocument();
+    const { summaryRowsOf } = await import('../components/Nutrition/NutritionDashboard');
+    const view = { period: { isCurrent: false }, summary: { byKey: new Proxy({}, { get: () => ({ nDays: 0 }) }) }, goalsToday: {} };
+    expect(summaryRowsOf(view, { waterOn: false }).map((r) => r.key)).not.toContain('water');
+    expect(summaryRowsOf(view).map((r) => r.key)).toContain('water');
+  });
 });
 
 describe('pantry_advanced', () => {
