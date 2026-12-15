@@ -1013,6 +1013,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const printsSection = (
     <RegistrationSection step={1} title="Prints da sessão" optional done={photos.length > 0} className="[&>*]:mb-0!">
       <PhotoReadSection
+        // O «opcional» já está no título da secção (14.ª crítica, P3: aparecia duas vezes).
+        emptyTitle="Prints da app de treino"
         photos={photos}
         maxPhotos={MAX_PHOTOS}
         onSelect={handlePhotoSelect}
