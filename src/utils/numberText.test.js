@@ -44,3 +44,12 @@ describe('17.ª crítica, P2: o exemplo do erro vem do próprio campo', () => {
     expect(numberFromText('metros', '35 anos', 'anos')).toBe('35');
   });
 });
+
+describe('18.ª crítica (P2): «g/dia» nas metas', () => {
+  it('a unidade é «g»: o exemplo é de gramas e «150 g/dia» lê-se', async () => {
+    const { numberFromText, numberTextProblem, unitFromLabel } = await import('./numberText');
+    expect(unitFromLabel('Proteína (g/dia)')).toBe('g');
+    expect(numberTextProblem('metros', 'abc', 'g')).toBe('Escreve só o número, por exemplo 150.');
+    expect(numberFromText('metros', '150 g/dia', 'g')).toBe('150');
+  });
+});

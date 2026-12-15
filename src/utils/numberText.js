@@ -23,7 +23,11 @@ const UNIT_NAMES = {
 };
 const UNIT_OF = Object.fromEntries(Object.entries(UNIT_NAMES).flatMap(([k, names]) => names.map((n) => [n, k])));
 /** A unidade de um nome («metros» → «m»), ou null. */
-export const unitKey = (word) => UNIT_OF[String(word ?? '').trim().toLowerCase()] || null;
+/* «g/dia» e «km/semana» (18.ª crítica, P2): a unidade é a da frente; o «por dia» não muda o número. */
+export const unitKey = (word) => {
+  const w = String(word ?? '').trim().toLowerCase();
+  return UNIT_OF[w] || UNIT_OF[w.replace(/\s*(?:\/|por)\s*(?:dia|semana|mês|mes)$/, '')] || null;
+};
 const TAIL_RE = /(\d)\s*([^\d\s.,][^\d]*?)\.?\s*$/;
 /** A unidade escrita a seguir ao número («800m» → «m»), ou null. */
 export function writtenUnit(raw) {
