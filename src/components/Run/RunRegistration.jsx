@@ -4440,6 +4440,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       {/* Modal Bottom Sheet para métricas em falta */}
       <MissingMetricsBottomSheet
         isOpen={showMissingMetricsSheet}
+        saved={!!createdRunRef.current?.run}
         missingKeys={missingKeysList}
         sourceApp={runSourceApp}
         walk={isWalkSelected}
@@ -4490,9 +4491,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         onClose={() => finishEmptyRunPrompt(emptyRunPrompt)}
         onConfirm={deleteEmptyRun}
         isDeleting={deletingEmptyRun}
-        title="Apagar a corrida?"
+        title="Eliminar a corrida?"
         confirmLabel="Eliminar corrida"
-        message="A corrida ficou guardada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
+        message="A corrida ficou guardada sem distância e sem tempo. Queres eliminá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:

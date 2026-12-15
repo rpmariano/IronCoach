@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import MissingMetricsBottomSheet from './MissingMetricsBottomSheet';
+import { act } from '@testing-library/react';
+import { setDesignV2 } from '../../utils/designV2';
 
 describe('MissingMetricsBottomSheet', () => {
   const defaultProps = {
@@ -120,5 +122,15 @@ describe('MissingMetricsBottomSheet', () => {
     vi.runAllTimers();
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it('17.ª crítica (P2): com a corrida já guardada, não diz «não se guarda»', () => {
+    act(() => setDesignV2(true));
+    try {
+      const { rerender } = render(<MissingMetricsBottomSheet {...defaultProps} missingKeys={['distance_km']} saved />);
+      expect(screen.getByTestId('missing-metrics-core')).toHaveTextContent('A corrida ficou guardada sem a distância. Junta um print que a mostre ou preenche à mão para a completar.');
+      rerender(<MissingMetricsBottomSheet {...defaultProps} missingKeys={['distance_km']} />);
+      expect(screen.getByTestId('missing-metrics-core')).toHaveTextContent('Sem a distância a corrida não se guarda.');
+    } finally { act(() => setDesignV2(false)); }
   });
 });
