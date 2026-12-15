@@ -540,7 +540,7 @@ describe('MealRegistration — editar refeição existente', () => {
     expect(body.mode).toBe('manual');
     expect(body.meal_id).toBe('meal-3');
     expect(body.items).toEqual([
-      { name: 'Arroz', grams: '120' },
+      { name: 'Arroz', grams: 120 }, // em número, não texto (17.ª crítica, P1)
       { name: 'Frango', grams: 150 },
     ]);
     // O update direto não é usado neste caminho — quem grava é a Edge Function.

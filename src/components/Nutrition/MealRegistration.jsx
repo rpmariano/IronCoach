@@ -32,7 +32,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, unreadableText } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -817,8 +817,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setErrorField(problem.key ? `mr-gramas-${problem.key}` : null);
     if (problem.key) focusMissingField(`mr-gramas-${problem.key}`);
   };
+  /* Gramas que não se leem na lista («0,2 kg», 17.ª crítica, P1): o campo entrega vazio, e o alimento
+     ia gravado sem gramas, como se fosse «a Carol estima». Trava como as impossíveis. */
+  const unreadableGrams = () => {
+    const el = [...document.querySelectorAll('input[id^="mr-gramas-"]')].find(isUnreadableNumber);
+    return el ? { key: el.id.slice('mr-gramas-'.length), message: unreadableText(el) } : null;
+  };
   const blockBadGrams = () => {
-    const problem = writtenItemsProblem(manualItems, savedItemsRef.current);
+    const problem = unreadableGrams() || writtenItemsProblem(manualItems, savedItemsRef.current);
     if (problem) failGrams(problem);
     return !!problem;
   };
@@ -827,7 +833,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = reviewedItemsProblem(readState.items);
+      const problem = unreadableGrams() || reviewedItemsProblem(readState.items);
       if (problem) { failGrams(problem); return; }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
@@ -1223,6 +1229,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               <FieldInput
                 ref={itemGramsRef}
                 number="carga"
+                unit="g"
                 aria-label="Gramas do alimento a adicionar (opcional)"
                 aria-invalid={/gramas|número|Escreve \d/.test(foodError) || undefined}
                 aria-describedby={/gramas|número|Escreve \d/.test(foodError) ? 'mr-alimento-erro' : undefined}
@@ -1311,6 +1318,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                   <label className="flex items-center gap-1 shrink-0">
                     <FieldInput
                       number="carga"
+                      unit="g"
                       id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
                       problem={reviewedItemsProblem([item])?.message || null}
@@ -1371,13 +1379,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       />
                       <FieldInput
                         number="carga"
+                        unit="g"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
                         onProblem={onProblem}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
-                        onChange={e => { updateManualItem(item.key, { grams: e.target.value }); setIsFormDirty(true); }}
+                        onChange={e => { const v = e.target.value; updateManualItem(item.key, { grams: v === '' ? null : Number(v) }); setIsFormDirty(true); }}
                         className="w-16! px-2! text-right"
                       />
                       <span className="text-[11px] text-[var(--text-3)]">g</span>
@@ -1399,6 +1408,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                     <label className="flex items-center gap-1 shrink-0">
                       <FieldInput
                         number="carga"
+                        unit="g"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
