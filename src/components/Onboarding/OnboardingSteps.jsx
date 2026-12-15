@@ -555,17 +555,19 @@ export const CATEGORIAS_MEMORIAS = [
   { key: 'preferencia_treino', label: 'Preferência de treino', hint: 'Ex.: Prefiro correr ao ar livre' },
 ];
 
+/* O que se grava é o que o chip diz, palavra por palavra (18.ª crítica, P2): o texto escondido
+   inventava pormenores («joelho direito», «pé esquerdo», «bebé em casa») que o atleta não disse. */
 export const EXEMPLOS_MEMORIAS = [
-  { category: 'disponibilidade', note: 'Só posso treinar de manhã cedo (antes das 7h)', icon: Clock, label: 'Manhã cedo (< 7h)' },
-  { category: 'disponibilidade', note: 'Treino ao final do dia, após o trabalho', icon: Moon, label: 'Treino à noite' },
-  { category: 'disponibilidade', note: 'Disponível às terças, quintas e sábados', icon: CalendarDays, label: 'Ter, Qui e Sáb' },
-  { category: 'disponibilidade', note: 'Segunda-feira é sempre dia de descanso', icon: BedDouble, label: 'Segundas descanso' },
-  { category: 'limitacao_fisica', note: 'Sensibilidade no joelho direito em descidas longas', icon: Stethoscope, label: 'Joelho em descidas' },
-  { category: 'limitacao_fisica', note: 'Histórico de fascite plantar no pé esquerdo', icon: Stethoscope, label: 'Fascite plantar' },
-  { category: 'limitacao_fisica', note: 'Asma induzida por esforço em tempo frio', icon: Stethoscope, label: 'Asma no frio' },
-  { category: 'contexto_vida', note: 'Trabalho por turnos rotativos, sono irregular', icon: Briefcase, label: 'Trabalho por turnos' },
-  { category: 'contexto_vida', note: 'Bebé pequeno em casa, noites mal dormidas frequentes', icon: Baby, label: 'Noites mal dormidas' },
-];
+  { category: 'disponibilidade', icon: Clock, label: 'Treino de manhã cedo, antes das 7h' },
+  { category: 'disponibilidade', icon: Moon, label: 'Treino ao fim do dia' },
+  { category: 'disponibilidade', icon: CalendarDays, label: 'Treino à terça, quinta e sábado' },
+  { category: 'disponibilidade', icon: BedDouble, label: 'À segunda descanso' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Dor no joelho nas descidas' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Fascite plantar' },
+  { category: 'limitacao_fisica', icon: Stethoscope, label: 'Asma com o frio' },
+  { category: 'contexto_vida', icon: Briefcase, label: 'Trabalho por turnos' },
+  { category: 'contexto_vida', icon: Baby, label: 'Noites mal dormidas' },
+].map((ex) => ({ ...ex, note: ex.label }));
 
 export function StepMemorias({ draft, set }) {
   const [categoria, setCategoria] = useState('disponibilidade');

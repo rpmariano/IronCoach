@@ -483,7 +483,7 @@ describe('Onboarding — o que fica gravado', () => {
     // Toca no chip de exemplo de fascite plantar
     clicar(/Fascite plantar/);
     expect(screen.getByTestId('onboarding-memorias-lista')).toBeInTheDocument();
-    expect(screen.getByText(/Histórico de fascite plantar/)).toBeInTheDocument();
+    expect(screen.getByTestId('onboarding-memorias-lista')).toHaveTextContent('Fascite plantar');
 
     clicar('Continuar'); // → alertas
     clicar('Continuar'); // → a tua prova
@@ -491,7 +491,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Ver o Início primeiro');
 
     await waitFor(() => expect(coachNoteInserts.length).toBeGreaterThan(0));
-    expect(coachNoteInserts.some((n) => n.category === 'limitacao_fisica' && /fascite plantar/i.test(n.note))).toBe(true);
+    expect(coachNoteInserts.some((n) => n.category === 'limitacao_fisica' && n.note === 'Fascite plantar')).toBe(true);
   });
 
   it('permite alternar os switches de alertas e grava no perfil', async () => {

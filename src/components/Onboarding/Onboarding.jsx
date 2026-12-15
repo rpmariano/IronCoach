@@ -773,7 +773,8 @@ export default function Onboarding({ reentry = false, onDone }) {
         return (
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={avancar}>Saltar</GhostButton>
+            {/* Com memórias na lista, «Saltar» guardava-as na mesma (18.ª crítica, P2): sai. */}
+            {!(draft.coach_notes_list || []).length && <GhostButton onClick={avancar}>Saltar</GhostButton>}
           </Barra>
         );
       case 'alertas':

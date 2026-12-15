@@ -117,3 +117,19 @@ describe('P1 · arranque: a cidade com coordenadas', () => {
     expect(set).toHaveBeenCalledWith('training_city', 'Porto');
   });
 });
+
+describe('P2 · arranque: Memórias', () => {
+  it('o que se grava é o texto do chip, e nada de lados ou bebés inventados', async () => {
+    const { EXEMPLOS_MEMORIAS } = await import('../Onboarding/OnboardingSteps');
+    for (const ex of EXEMPLOS_MEMORIAS) expect(ex.note).toBe(ex.label);
+    expect(EXEMPLOS_MEMORIAS.map((e) => e.note).join(' ')).not.toMatch(/direito|esquerdo|Bebé/i);
+  });
+  it('com memórias na lista, o «Saltar» sai', () => {
+    useAppStore.setState({ profile: { id: 'u1' }, onboardingOpen: false });
+    monta(<Onboarding />);
+    for (const b of ['Vamos a isso', 'Continuar', 'Saltar', 'Saltar', 'Continuar']) fireEvent.click(screen.getByRole('button', { name: b }));
+    expect(screen.getByRole('button', { name: 'Saltar' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Fascite plantar/ }));
+    expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
+  });
+});
