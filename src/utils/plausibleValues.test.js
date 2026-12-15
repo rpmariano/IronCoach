@@ -188,3 +188,12 @@ describe('99:99:99 no objetivo da prova do arranque', () => {
     expect(raceGoalProblem({ race_distance_km: 10, race_target_time: '99:99:99' })?.message).toBe('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
   });
 });
+
+/* 16.ª crítica, P3: FC média 400 caía na FC máxima («não pode ser menor do que a média»). */
+describe('a ordem das FC com uma média impossível', () => {
+  it('não diz nada na máxima: o erro é da média', async () => {
+    const { heartRateOrderProblem } = await import('./plausibleValues');
+    expect(heartRateOrderProblem(400, 180)).toBeNull();
+    expect(heartRateOrderProblem(170, 150)).toMatch(/não pode ser menor/);
+  });
+});

@@ -443,6 +443,8 @@ export function splitOverTimeProblem({ splitText, runSeconds }) {
 export function heartRateOrderProblem(avg, max) {
   const a = readNumber(avg);
   const m = readNumber(max);
+  // Uma média fora do possível (400) é erro dela, no campo dela: não passa para a máxima (16.ª crítica, P3).
+  if (a !== null && (a < 30 || a > 240)) return null;
   return a !== null && m !== null && m < a ? `A FC máxima (${fmt(m)} bpm) não pode ser menor do que a média (${fmt(a)} bpm).` : null;
 }
 
