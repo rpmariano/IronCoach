@@ -1095,3 +1095,65 @@ describe('Onboarding — o resumo dos erros na barra', () => {
     expect(screen.queryByTestId('arr-resumo-erros')).toBeNull();
   });
 });
+
+/* Revisão da 18.ª: a cidade, o push na reentrada e a resposta tardia do push. */
+describe('Onboarding — revisão da 18.ª', () => {
+  const ateAoFim = (cidade, { reentrada = false } = {}) => {
+    if (!reentrada) clicar('Vamos a isso');
+    if (cidade) fireEvent.change(screen.getByLabelText(/Onde treinas/), { target: { value: cidade } });
+    for (let i = 0; i < 6; i += 1) clicar('Continuar');
+    clicar('Ainda não tenho prova marcada');
+  };
+
+  it('a cidade escrita sem escolher fica com o nome que a pessoa escreveu, e as coordenadas da procura', async () => {
+    renderOnboarding();
+    ateAoFim('lisboa');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    expect(profileUpdates[0]).toMatchObject({ training_city: 'lisboa', training_lat: 38.72, training_lon: -9.14 });
+  });
+
+  it('a procura da cidade que não responde: ao fim do limite grava-se só o nome', async () => {
+    const { searchTrainingPlaces } = await import('../../utils/trainingPlace');
+    const { CITY_TIMEOUT_MS } = await import('./Onboarding');
+    expect(CITY_TIMEOUT_MS).toBeGreaterThanOrEqual(3000);
+    expect(CITY_TIMEOUT_MS).toBeLessThanOrEqual(5000);
+    searchTrainingPlaces.mockImplementationOnce(() => new Promise(() => {}));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderOnboarding();
+      ateAoFim('Sintra');
+      clicar('Ver o Início primeiro');
+      await act(async () => { vi.advanceTimersByTime(CITY_TIMEOUT_MS + 100); });
+      await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+      expect(profileUpdates[0]).toMatchObject({ training_city: 'Sintra', training_lat: null, training_lon: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('na reentrada, com a conta já ligada, um dispositivo sem push não desliga as notificações', async () => {
+    const { ensurePushSubscription } = await import('../../lib/push');
+    ensurePushSubscription.mockResolvedValueOnce({ ok: false, error: 'Sem push.' });
+    seedStore({ id: 'user-1', onboarding_done: true, carol_push_enabled: true });
+    renderOnboarding({ reentry: true });
+    ateAoFim(null, { reentrada: true });
+    expect(await screen.findByText('Neste dispositivo não ligaram: o browser não deixou. Nos outros continuam ligadas.')).toBeInTheDocument();
+    expect(screen.queryByText(/Ficaram desligadas/)).toBeNull();
+  });
+
+  it('a resposta do push que chega depois de gravar não volta a sujar o rascunho', async () => {
+    const { ensurePushSubscription } = await import('../../lib/push');
+    let responder;
+    ensurePushSubscription.mockImplementationOnce(() => new Promise((r) => { responder = r; }));
+    renderOnboarding();
+    ateAoFim(null);
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await waitFor(() => expect(localStorage.getItem('ironcoach_onboarding_draft_user-1')).toBeNull());
+    await act(async () => { responder({ ok: false }); });
+    // O rascunho grava-se com debounce: espera-se mais do que ele.
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(localStorage.getItem('ironcoach_onboarding_draft_user-1')).toBeNull();
+  });
+});

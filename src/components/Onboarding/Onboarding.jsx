@@ -209,6 +209,9 @@ const NOMES_DOS_CAMPOS = {
 
 const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0]);
 
+/** Quanto o fim do arranque espera pela procura da cidade escrita sem a escolher. */
+export const CITY_TIMEOUT_MS = 4000;
+
 export default function Onboarding({ reentry = false, onDone }) {
   const profile = useAppStore((s) => s.profile);
   const coachNotes = useAppStore((s) => s.coachNotes);
@@ -352,7 +355,11 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (draft.carol_push_enabled === false && draft.push_refused) {
       linhas.push({ label: 'Notificações da Carol', value: 'Ficaram desligadas: o browser não as deixou ligar. Podes tentar de novo no Perfil.' });
     }
-    if (draft.carol_push_enabled !== false) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
+    // A conta já as tinha ligadas: um dispositivo sem push não as desliga (revisão da 18.ª).
+    if (draft.carol_push_enabled !== false && draft.push_device_off) {
+      linhas.push({ label: 'Notificações da Carol', value: 'Neste dispositivo não ligaram: o browser não deixou. Nos outros continuam ligadas.' });
+    }
+    if (draft.carol_push_enabled !== false && !draft.push_device_off) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
     if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
     if (draft.water_reminder_enabled) presenca.push('Água');
     if (presenca.length > 0) {
@@ -376,7 +383,24 @@ export default function Onboarding({ reentry = false, onDone }) {
      As notas da Carol (objetivo, disponibilidade e memórias livres) vão à
      parte: falham em silêncio no seu próprio store se o utilizador não tiver
      sessão (modo demo), sem travar o fim do arranque. */
+  /* A resposta do push que chega depois de gravar (ou com o arranque fechado) já não mexe no rascunho:
+     sujava-o depois do clearPersistedFormDraft, e um set() a meio do «terminar» trocava o destino
+     (revisão da 18.ª). */
+  const gravadoRef = useRef(false);
+  const vivoRef = useRef(true);
+  useEffect(() => { vivoRef.current = true; return () => { vivoRef.current = false; }; }, []);
+  const contaComPush = reentry && profile?.carol_push_enabled === true;
+  const respostaDoPush = ({ ok }) => {
+    if (gravadoRef.current || !vivoRef.current) return;
+    if (ok) { set('push_subscribed', true); return; }
+    // Na reentrada, com a conta já ligada, a falha é deste dispositivo: a conta não se desliga.
+    if (contaComPush) { set('push_device_off', true); return; }
+    set('carol_push_enabled', false);
+    set('push_refused', true);
+  };
+
   const gravar = useCallback(async () => {
+    gravadoRef.current = true;
     const perfil = {};
     if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
     // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
@@ -395,13 +419,21 @@ export default function Onboarding({ reentry = false, onDone }) {
       let sitio = draft.training_lat != null
         ? { training_city: draft.training_city.trim(), training_lat: draft.training_lat, training_lon: draft.training_lon, training_altitude_m: draft.training_altitude_m ?? null }
         : null;
-      /* Escrita sem escolher (18.ª crítica, P1): procura-se e fica o primeiro (Portugal primeiro),
-         para haver previsão do tempo. Sem rede ou sem resultado, fica só o nome. */
+      /* Escrita sem escolher (18.ª crítica, P1): procura-se e ficam as coordenadas do primeiro (Portugal
+         primeiro), para haver previsão do tempo. O nome fica o que a pessoa escreveu: o rótulo só entra
+         se ela o escolheu no passo 1. Sem rede, sem resultado ou ao fim de CITY_TIMEOUT_MS, fica só o
+         nome (revisão da 18.ª: o fim do arranque esperava pela Open-Meteo sem limite). */
       if (!sitio) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), CITY_TIMEOUT_MS);
+        const esgotou = new Promise((_, reject) => ctrl.signal.addEventListener('abort', () => reject(new Error('timeout'))));
         try {
-          const [primeiro] = await searchTrainingPlaces(draft.training_city);
-          if (primeiro) sitio = trainingPlaceFields(primeiro);
-        } catch { /* fica só o nome */ }
+          const [primeiro] = await Promise.race([
+            searchTrainingPlaces(draft.training_city, { fetchImpl: (url, opts) => fetch(url, { ...opts, signal: ctrl.signal }) }),
+            esgotou,
+          ]);
+          if (primeiro) sitio = { ...trainingPlaceFields(primeiro), training_city: draft.training_city.trim() };
+        } catch { /* fica só o nome */ } finally { clearTimeout(timer); }
       }
       Object.assign(perfil, sitio || { training_city: draft.training_city.trim(), training_lat: null, training_lon: null, training_altitude_m: null });
     }
@@ -594,11 +626,7 @@ export default function Onboarding({ reentry = false, onDone }) {
   const sairDosAlertas = () => {
     if (draft.carol_push_enabled !== false && !draft.push_subscribed) {
       // O pedido ao browser sai já, com o toque; a resposta chega antes do resumo, e avança-se sem esperar.
-      ensurePushSubscription().then(({ ok }) => {
-        if (ok) { set('push_subscribed', true); return; }
-        set('carol_push_enabled', false);
-        set('push_refused', true);
-      });
+      ensurePushSubscription().then(respostaDoPush);
     }
     avancar();
   };
@@ -734,7 +762,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-corres': return <StepComoCorres draft={draft} set={set} errors={erros} />;
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
-      case 'alertas': return <StepAlertas draft={draft} set={set} />;
+      case 'alertas': return <StepAlertas draft={draft} set={set} contaComPush={contaComPush} />;
       case 'prova': return <StepProva draft={draft} set={set} carolNote={problemasDaProva.race_date ? null : notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
