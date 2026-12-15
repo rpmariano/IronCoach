@@ -385,7 +385,7 @@ describe('13.ª crítica, P2: formatos, «voltar» e números', () => {
     expect(splitOverRunProblem({ splitKm: '10,2', runKm: '10' })).toBeNull();
     expect(splitOverTimeProblem({ splitText: '70:00', runSeconds: 3000 })).toMatch(/demora mais/);
     const series = (reps) => gymValueProblem({ exercises: [{ key: 'a', name: 'Supino', sets: [{ key: 's', reps, weight: '' }] }] });
-    expect(series('8.5')?.message).toMatch(/número inteiro/);
+    expect(series('8.5')?.message).toMatch(/valor inteiro/);
     expect(series('8')).toBeNull();
   });
 });

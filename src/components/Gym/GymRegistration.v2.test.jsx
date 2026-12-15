@@ -90,7 +90,8 @@ describe('Ginásio v2 — começa pelo print (#120)', () => {
     expect(within(tipo).getByRole('button', { name: /Aula/ })).toHaveAttribute('aria-pressed', 'true');
     expect(within(tipo).getByRole('button', { name: /Força/ })).toHaveAttribute('aria-pressed', 'false');
 
-    const esforco = screen.getByRole('group', { name: 'Esforço (1 a 10, opcional)' });
+    const esforco = screen.getByRole('group', { name: 'Esforço (1 a 10)' });
+    expect(screen.queryByText(/Observações \(opcional\)/)).toBeNull(); // a secção já o diz (16.ª crítica, P3)
     expect(within(esforco).getAllByRole('button')).toHaveLength(10);
     fireEvent.click(within(esforco).getByRole('button', { name: '8' }));
     expect(within(esforco).getByRole('button', { name: '8' })).toHaveAttribute('aria-pressed', 'true');

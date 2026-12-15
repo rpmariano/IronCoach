@@ -117,6 +117,11 @@ describe('Onboarding — a dieta no resumo (8.ª crítica)', () => {
   it('seguir sem responder fica por indicar, não «Como de tudo»', () => {
     expect(ateAoFecho('Continuar')).toHaveTextContent('Por indicar');
   });
+  // 16.ª crítica, P3: o resumo chamava-lhes «Alertas da Carol»; o passo e o Perfil, outra coisa.
+  it('as notificações com o nome do Perfil', () => {
+    ateAoFecho('Continuar');
+    expect(screen.getByText('Presença').closest('li')).toHaveTextContent('Notificações da Carol');
+  });
   it('«Como tudo» foi dito: «Como de tudo»', () => {
     expect(ateAoFecho('Como tudo')).toHaveTextContent('Como de tudo');
   });
@@ -279,7 +284,7 @@ describe('Onboarding — o que fica gravado', () => {
     continuar();
     expect(passo()).toBe('como-corres');
     await waitFor(() => expect(km).toHaveFocus());
-    expect(dias).toHaveAccessibleDescription('99 está fora do possível. Escreve um número entre 0 e 7.');
+    expect(dias).toHaveAccessibleDescription('99 está fora do possível. Escreve um valor inteiro entre 0 e 7.');
     muda(/Km por semana/, '40');
     muda(/Dias por semana/, '4');
     for (let i = 0; i < 4; i += 1) continuar();
@@ -474,7 +479,7 @@ describe('Onboarding — o que fica gravado', () => {
     // Ligar lembretes de água
     fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i }));
     // Desligar alertas proativos
-    fireEvent.click(screen.getByRole('switch', { name: /Alertas proativos da Carol/i }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Notificações da Carol' }));
 
     clicar('Continuar'); // → a tua prova
     clicar('Ainda não tenho prova marcada'); // → fecho
@@ -848,7 +853,7 @@ describe('Onboarding — a Carol responde', () => {
     fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '3:45:00' } });
     clicar('Continuar'); // fecho
     const semanas = screen.getByTestId('onboarding-semanas');
-    expect(semanas).toHaveAttribute('aria-label', '12 semanas até Maratona do Porto');
+    expect(semanas).toHaveAttribute('aria-label', '12 semanas até à prova Maratona do Porto');
     expect(semanas.querySelectorAll('.onb-week')).toHaveLength(12);
     expect(semanas.querySelectorAll('.onb-week-race')).toHaveLength(1);
   });

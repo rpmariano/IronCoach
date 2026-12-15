@@ -901,6 +901,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const shotStage = !isEditing && !manualOpen && !isFormDirty && reviewedPhotos == null;
   const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Guardar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
+  ) : isEditing && !isFormDirty && !isSaving && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
+    <BlockedAction label="Guardar alterações" reason={null} />
   ) : isEditing ? (
     <SaveRecordButton
       id="gr-guardar"
@@ -1240,7 +1242,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         {/* O esforço como no registo de corrida: duas linhas de 5, cada botão com 44×44 px no mínimo
             (dez numa linha não cabiam a 375 px); o grupo tem nome e cada botão diz se está escolhido. */}
         <div>
-          <p id="gr-esforco-t" className="v2-rgym-lbl">Esforço (1 a 10, opcional)</p>
+          {/* Sem «opcional»: a secção «Como correu» já o diz (16.ª crítica, P3). */}
+          <p id="gr-esforco-t" className="v2-rgym-lbl">Esforço (1 a 10)</p>
           <div role="group" aria-labelledby="gr-esforco-t" aria-describedby="gr-esforco-d" className="v2-rgym-effort" data-testid="gr-effort">
             {Array.from({ length: 10 }).map((_, i) => (
               <button
@@ -1262,7 +1265,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
         <div>
           <label htmlFor="gr-observacoes-opcional-ex" className="v2-rgym-lbl">
-            Observações (opcional), por exemplo «{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}»
+            Observações, por exemplo «{kind === 'aula' ? 'aula puxada, professor novo' : 'treino de força, peso corporal'}»
           </label>
           <FieldTextarea id="gr-observacoes-opcional-ex"
             rows={2}

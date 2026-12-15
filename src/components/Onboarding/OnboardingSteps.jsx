@@ -792,7 +792,7 @@ export function StepAlertas({ draft, set }) {
       <div className="v2-arr-rows" style={{ marginTop: 24 }}>
         <AlertRow
           icon={<Bell size={18} />}
-          title="Alertas proativos da Carol"
+          title="Notificações da Carol" // o mesmo nome do Perfil e do resumo (16.ª crítica, P3)
           text="Aviso-te de sinais de sobretreino ou quebra de rendimento, faço o balanço semanal e preparo-te na véspera da prova."
           on={pushAtivo}
           onToggle={() => set('carol_push_enabled', !pushAtivo)}
@@ -846,7 +846,8 @@ export function RaceWeeks({ semanas, raceName }) {
     <div
       data-testid="onboarding-semanas"
       role="img"
-      aria-label={`${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até ${raceName}`}
+      // «até à prova», e o nome dela: «até Maratona de Lisboa» não se diz, e o artigo muda com o nome (16.ª crítica, P3).
+      aria-label={`${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até à prova ${raceName}`}
       className="v2-arr-weeks"
     >
       {Array.from({ length: semanas }, (_, i) => (

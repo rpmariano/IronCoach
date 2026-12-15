@@ -904,6 +904,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     <AwaitingReadAction label="Guardar refeição" hint="Tira foto ao prato, ou preenche à mão." />
   ) : emptyEdit && !isAnalyzing ? (
     <BlockedAction label="Guardar alterações" reason={EMPTY_TEXT} />
+  ) : isEditing && !isFormDirty && !isAnalyzing && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
+    <BlockedAction label="Guardar alterações" reason={null} />
   ) : isEditing ? (
     <SaveRecordButton
       onClick={handleSaveEdit}

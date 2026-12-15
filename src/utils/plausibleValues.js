@@ -153,8 +153,12 @@ const RACE_ELEVATION_LIMITS = [0, 30000];
 /* A frase única de um valor fora do possível (15.ª crítica, P3, e a revisão dela): o valor escrito, e o
    intervalo que serve. Perfil, Avaliação e Prova dizem-na igual; a Avaliação põe o nome à frente. */
 const unitText = (unit) => (unit === '%' ? '%' : unit ? ` ${unit}` : '');
+// Uma só frase em todos os registos (16.ª crítica, P3): o ginásio dizia «(entre 30 e 240 bpm). Confirma o
+// valor.» e os inteiros «Escreve um número entre».
 const rangeMessage = (v, min, max, unit, whole = false) => {
-  const range = `Escreve um ${whole ? 'número' : 'valor'} entre ${fmt(min)} e ${fmt(max)}${unitText(unit)}.`;
+  const range = max === Infinity
+    ? `Escreve um valor${whole ? ' inteiro' : ''} de ${fmt(min)}${unitText(unit)} ou mais.`
+    : `Escreve um valor${whole ? ' inteiro' : ''} entre ${fmt(min)} e ${fmt(max)}${unitText(unit)}.`;
   return v !== null && (v < min || v > max) ? `${fmt(v)}${unitText(unit)} está fora do possível. ${range}` : range;
 };
 const outside = (raw, [min, max], unit, { whole = false } = {}) => {
@@ -300,14 +304,14 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
       const kg = readNumber(s.weight);
       const reps = readNumber(s.reps);
       if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
-        out.push({ exerciseKey: ex.key, field: `gs-kg-${s.key}`, name: `carga (${name}, série ${i + 1})`, message: `${name}, série ${i + 1}: ${fmt(kg)} kg está fora do possível (entre 0 e ${fmt(maxKg)} kg). Confirma a carga.` });
+        out.push({ exerciseKey: ex.key, field: `gs-kg-${s.key}`, name: `carga (${name}, série ${i + 1})`, message: `${name}, série ${i + 1}: ${rangeMessage(kg, 0, maxKg, 'kg')}` });
       }
       const repsName = `${ex.repUnit === 's' ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
       if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. Escreve um número inteiro.` });
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 0, MAX_REPS, '', true)}` });
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
       } else if (reps !== null && (reps < 0 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? `${fmt(reps)} segundos está fora do possível (0 ou mais)` : `${fmt(reps)} repetições está fora do possível (entre 0 e ${fmt(MAX_REPS)})`}. Confirma o valor.` });
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 0, Infinity, 's') : rangeMessage(reps, 0, MAX_REPS, 'repetições', true)}` });
       }
     }
   }
@@ -323,7 +327,7 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
   for (const m of GYM_METRICS) {
     const v = readNumber({ avgHr, maxHr, calories }[m.key]);
     if (v !== null && (v < m.min || v > m.max) && v !== readNumber(saved?.[m.key])) {
-      out.push({ field: m.id, name: m.key === 'calories' ? 'calorias' : m.label, message: `${m.label}: ${fmt(v)} ${m.unit} está fora do possível (entre ${fmt(m.min)} e ${fmt(m.max)} ${m.unit}). Confirma o valor.` });
+      out.push({ field: m.id, name: m.key === 'calories' ? 'calorias' : m.label, message: `${m.label}: ${rangeMessage(v, m.min, m.max, m.unit)}` });
     }
   }
   return out;

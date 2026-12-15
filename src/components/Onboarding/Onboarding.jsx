@@ -343,7 +343,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
     }
     const presenca = [];
-    if (draft.carol_push_enabled !== false) presenca.push('Alertas da Carol');
+    if (draft.carol_push_enabled !== false) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
     if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
     if (draft.water_reminder_enabled) presenca.push('Água');
     if (presenca.length > 0) {

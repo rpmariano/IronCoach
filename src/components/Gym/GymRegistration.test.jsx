@@ -563,6 +563,14 @@ describe('GymRegistration — editar sessão existente', () => {
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
   });
 
+  // 16.ª crítica, P3: numa edição sem mudanças, «Guardar alterações» estava ativo (no Perfil, desativado).
+  it('sem mudanças, «Guardar alterações» fica desativado; mudado um campo, ativa', () => {
+    render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeDisabled();
+    fireEvent.change(screen.getByDisplayValue('Peito e Tríceps'), { target: { value: 'Push A' } });
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeEnabled();
+  });
+
   it('mudar só o nome faz update direto, sem chamar o Gemini', async () => {
     render(<GymRegistration onClose={onClose} sessionIdToEdit="sess-3" />);
 

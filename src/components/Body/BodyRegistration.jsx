@@ -585,6 +585,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // A ação primária vive na ActionBar fixa (ponto 2 do handoff).
   const primaryAction = shotStage ? (
     <AwaitingReadAction label="Guardar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
+  ) : isEditing && !isFormDirty && !isSaving && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
+    <BlockedAction label="Guardar alterações" reason={null} />
   ) : isEditing ? (
     <SaveRecordButton
       onClick={handleSaveEdit}

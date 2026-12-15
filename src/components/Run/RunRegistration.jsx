@@ -2901,7 +2901,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Sem quota: com ela, repetir agora não resolve, e o aviso já o diz.
   const analysisFailed = analysis.hasFailed && !analysis.quota;
   const saveLabel = isRaceMode ? 'Guardar resultado' : 'Guardar corrida';
-  const primaryActionBase = runIdToEdit ? (
+  const primaryActionBase = runIdToEdit && !isFormDirty && !isSubmitting && !analysisFailed && !needsReanalysis ? (
+    <BlockedAction label="Guardar alterações" reason={null} />
+  ) : runIdToEdit ? (
     <SaveRecordButton
       onClick={() => handleSaveCorrida(false, needsReanalysis)}
       busy={isSubmitting}
@@ -3016,7 +3018,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     /* Design v2 (3.ª crítica): duas linhas de 5, cada botão com 44×44 px no mínimo (eram dez numa
        linha, 25,5 px de largura a 375 px); o grupo tem nome e cada botão diz se está escolhido. */
     <div className={spaced ? 'mb-4' : undefined}>
-      <p id="rr-esforco-t" className="text-[11px] text-[var(--text-3)] mb-1.5">Esforço (1 a 10, opcional)</p>
+      {/* Dentro de uma secção «opcional» (spaced=false), o «opcional» não se repete (16.ª crítica, P3). */}
+      <p id="rr-esforco-t" className="text-[11px] text-[var(--text-3)] mb-1.5">{spaced ? 'Esforço (1 a 10, opcional)' : 'Esforço (1 a 10)'}</p>
       <div role="group" aria-labelledby="rr-esforco-t" className="v2-runreg-effort" data-testid="v2-runreg-effort">
         {Array.from({ length: 10 }).map((_, i) => (
           <button
@@ -3059,7 +3062,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const renderShoesField = (spaced = true) => (shoesOn && activeShoes.length > 0 ? (
     <div className={spaced ? 'mb-4' : undefined}>
       <label htmlFor="rr-sapatilhas-opcional" className="text-[11px] text-[var(--text-3)] mb-1.5 flex items-center gap-1.5">
-        <Footprints size={14} /> Sapatilhas (opcional)
+        <Footprints size={14} /> {spaced ? 'Sapatilhas (opcional)' : 'Sapatilhas'}
       </label>
       <FieldSelect id="rr-sapatilhas-opcional"
         value={shoeId || ''}
@@ -3079,7 +3082,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const renderNotesField = (spaced = true) => (
     <div className={spaced ? 'mb-4' : undefined}>
       <label htmlFor="rr-observacoes-opcional" className="text-[11px] text-[var(--text-3)] mb-1.5 flex items-center gap-1.5">
-        <PencilLine size={14} /> {isRaceMode ? 'Notas da prova (opcional)' : 'Observações (opcional)'}
+        <PencilLine size={14} /> {`${isRaceMode ? 'Notas da prova' : 'Observações'}${spaced ? ' (opcional)' : ''}`}
       </label>
       <FieldTextarea id="rr-observacoes-opcional"
         className="resize-y"
@@ -3165,7 +3168,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           <button
             type="button"
             onClick={() => apply(problem.suggestion.text)}
-            className="v2-act is-race"
+            // O âmbar é da prova; num treino, a cor da corrida (16.ª crítica, P3).
+            className={`v2-act ${isRaceMode ? 'is-race' : 'is-acc'}`}
           >
             Usar {problem.suggestion.text}
           </button>
