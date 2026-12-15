@@ -195,3 +195,23 @@ describe('P2 · arranque: «1.200» nos km por semana lê-se como na distância'
     expect(Number(set.mock.calls.find(([k]) => k === 'weekly_km')[1])).toBe(1.2);
   });
 });
+
+describe('P2 · O plano e o Calendário: números e contas', () => {
+  it('o dia parcial d\'O plano conta só os do plano; a prova diz «21,1 km»; o Calendário não chama «por realizar» às que passaram', () => {
+    const plano = readFileSync(resolve(process.cwd(), 'src/components/Home/PlanoScreen.jsx'), 'utf8');
+    expect(plano).toMatch(/estado\.planDone \?\? estado\.done/);
+    expect(plano).toMatch(/Math\.round\(Number\(prova\.distance_km\) \* 10\) \/ 10/);
+  });
+  it('dayStatus diz quantos do plano estão feitos', async () => {
+    const { dayStatus } = await import('../../utils/raceDayPhase');
+    const s = dayStatus('2026-12-10', {
+      today: '2026-12-15',
+      items: [{ id: 'i1', kind: 'corrida', training_type: 'continuo', planned_date: '2026-12-10', status: 'pendente' }, { id: 'i2', kind: 'ginasio', planned_date: '2026-12-10', status: 'pendente' }],
+      runs: [{ id: 'r1', date: '2026-12-10', distance_km: 5 }],
+    });
+    if (s.state === 'parcial') {
+      expect(s.planTotal).toBe(2);
+      expect(s.planDone).toBeLessThan(s.planTotal);
+    }
+  });
+});

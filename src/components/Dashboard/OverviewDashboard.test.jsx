@@ -331,6 +331,13 @@ describe('OverviewDashboard — semanas anteriores ao 1.º registo (R7)', () => 
     expect(g.textContent).toMatch(/Só há treinos registados desde 3 out\./);
   });
 
+  // 18.ª crítica, P2: «corridas registados».
+  it('a corrida começa a meio da semana passada: «Só há corridas registadas desde…»', () => {
+    renderOverview({ runs: [corrida(7)] });
+    recuar(1);
+    expect(pilar('Corrida').textContent).toMatch(/Só há corridas registadas desde 3 out\./);
+  });
+
   it('uma semana passada com histórico antes dela continua a dizer "Abaixo do alvo"', () => {
     renderOverview({ gymSessions: [forca(20), forca(7)] });
     recuar(1);

@@ -240,6 +240,17 @@ describe('Calendário — filtro', () => {
     expect(screen.getByTestId('calendar-filter-prova-por_realizar')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  // 18.ª crítica, P2: «5 provas por realizar» contava as que já passaram sem resultado.
+  it('as que passaram sem resultado dizem-se «por registar» no título', () => {
+    useAppStore.setState({ raceEvents: [
+      { id: 'a', name: 'Futura', date: iso(addMonths(HOJE, 1)), distance_km: 10, status: 'agendada', race_type: 'estrada' },
+      { id: 'b', name: 'Passada', date: iso(addMonths(HOJE, -1)), distance_km: 10, status: 'agendada', race_type: 'estrada' },
+    ] });
+    renderCalendario();
+    fireEvent.click(screen.getByTestId('calendar-filter-prova'));
+    expect(screen.getByTestId('calendar-list-title').textContent).toBe('1 prova por realizar e 1 por registar');
+  });
+
   it('lista todas as provas do estado, não só as do dia, 5 de cada vez', () => {
     // 7 por realizar em meses diferentes e 2 concluídas.
     const porFazer = Array.from({ length: 7 }, (_, i) => ({

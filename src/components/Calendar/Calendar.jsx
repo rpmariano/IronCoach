@@ -223,7 +223,13 @@ export default function Calendar({ header = null }) {
     const n = racePageInfo.total;
     const provas = n === 1 ? 'prova' : 'provas';
     if (filter.raceStatus === 'concluida') return `${n} ${provas} ${n === 1 ? 'concluída' : 'concluídas'}`;
-    return `${n} ${provas} por realizar`;
+    /* As que já passaram sem resultado não estão «por realizar» (18.ª crítica, P2): estão por registar. */
+    const hoje = todayISO();
+    const passadas = raceList.filter((r) => String(r?.date || '').slice(0, 10) < hoje).length;
+    if (!passadas) return `${n} ${provas} por realizar`;
+    const porVir = n - passadas;
+    if (!porVir) return `${n} ${provas} por registar`;
+    return `${porVir} ${porVir === 1 ? 'prova' : 'provas'} por realizar e ${passadas} por registar`;
   })();
 
   // A grelha e a lista do dia leem os mesmos registos já filtrados: um dia
