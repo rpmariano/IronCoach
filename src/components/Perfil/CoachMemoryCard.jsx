@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Brain, Plus, Trash2, Pencil, Check, Loader2, MessageCircle, HelpCircle } from 'lucide-react';
 import { useAppStore } from '../../store';
+import { accountIdOf } from '../../utils/accountId';
 import { useToast } from '../shared/ToastProvider';
 import Button from '../shared/Button';
 import PremiumModal from '../shared/PremiumModal';
@@ -134,13 +135,17 @@ export default function CoachMemoryCard() {
     const i = notes.findIndex((n) => n.id === id);
     const next = notes[i + 1] || notes[i - 1] || null;
     setHiddenId(id, true);
+    // A conta de quem remove (revisão da 17.ª): mudada antes de o aviso acabar, nada se apaga.
+    const userId = accountIdOf(useAppStore.getState());
     let undone = false;
     showToast('Nota removida.', {
       type: 'success',
       action: { label: 'Anular', onClick: () => { undone = true; setHiddenId(id, false); showToast('Anulado.'); focusNote(id); } },
       onExpire: async () => {
         if (undone) return;
-        const ok = await deleteCoachNote(id);
+        if (accountIdOf(useAppStore.getState()) !== userId) { setHiddenId(id, false); return; }
+        const ok = await deleteCoachNote(id, userId);
+        if (accountIdOf(useAppStore.getState()) !== userId) { setHiddenId(id, false); return; }
         setHiddenId(id, false);
         if (!ok) showToast('Não consegui remover a nota. Voltou para a lista.', { type: 'error' });
       },

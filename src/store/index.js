@@ -875,9 +875,14 @@ export const useAppStore = create((set, get) => ({
     return true;
   },
 
-  deleteCoachNote: async (id) => {
-    const { error } = await supabase.from('coach_notes').delete().eq('id', id);
+  // `userId`: a conta de quem pediu (o «Anular» da Memória acaba 8 s depois): não apaga noutra conta.
+  deleteCoachNote: async (id, userId = null) => {
+    const still = accountGuard(get);
+    let q = supabase.from('coach_notes').delete().eq('id', id);
+    if (userId) q = q.eq('user_id', userId);
+    const { error } = await q;
     if (error) { console.error('Error deleting coach note:', error); return false; }
+    if (!still()) return true;
     set((state) => ({ coachNotes: (state.coachNotes || []).filter(n => n.id !== id) }));
     return true;
   },

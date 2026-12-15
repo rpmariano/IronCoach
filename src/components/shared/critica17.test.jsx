@@ -98,7 +98,18 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     act(() => { vi.advanceTimersByTime(100); });
     expect(document.activeElement.closest('[data-note-id]')).toHaveAttribute('data-note-id', 'n2');
     await act(async () => { vi.advanceTimersByTime(12000); });
-    expect(apagar).toHaveBeenCalledWith('n1');
+    // Com a conta de quem removeu (revisão da 17.ª).
+    expect(apagar).toHaveBeenCalledWith('n1', 'u1');
+  });
+  it('revisão da 17.ª: mudada a conta antes de o aviso acabar, nada se apaga', async () => {
+    vi.useFakeTimers();
+    const apagar = vi.fn(async () => true);
+    useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
+    monta(<CoachMemoryCard />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[0]);
+    act(() => { useAppStore.setState({ session: { user: { id: 'u2' } }, profile: { id: 'u2' } }); });
+    await act(async () => { vi.advanceTimersByTime(12000); });
+    expect(apagar).not.toHaveBeenCalled();
   });
   it('«Anular» repõe a nota sem a apagar', () => {
     vi.useFakeTimers();
