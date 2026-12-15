@@ -25,6 +25,12 @@ export function fmtNumber(value, decimals = 1) {
   return decPart ? `${sign}${grouped},${decPart}` : `${sign}${grouped}`;
 }
 
+/** Gramas com uma casa, sem o «,0» (14.ª crítica, P3): «0 g» e «0,0 g» na mesma linha. */
+export function fmtGrams(value) {
+  const n = Math.round(Number(value) * 10) / 10;
+  return fmtNumber(n, Number.isInteger(n) ? 0 : 1);
+}
+
 /** "duas semanas seguidas" lê-se melhor que "2 semanas seguidas". */
 const WORDS = ['zero', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 export function spellFem(n) {

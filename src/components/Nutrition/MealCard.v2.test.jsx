@@ -79,6 +79,10 @@ describe('MealCard — Design v2', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('Frango');
     expect(items[0]).toHaveTextContent('200 g');
+    // 14.ª crítica, P3: as gramas sem o «,0» («0 g», não «0,0 g» ao lado de «200 g»).
+    expect(items[0]).toHaveTextContent('P 62 g · H 0 g · G 8 g');
+    expect(items[1]).toHaveTextContent('P 4,1 g · H 42 g · G 0,5 g');
+    expect(det).not.toHaveTextContent(/\d,0 g/);
     expect(within(det).getByRole('button', { name: /Guardar como refeição/ })).toBeInTheDocument();
   });
 

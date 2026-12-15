@@ -1,4 +1,4 @@
-import { fmtNumber } from '../../utils/verdicts/shared';
+import { fmtGrams, fmtNumber } from '../../utils/verdicts/shared';
 import React, { useEffect, useState } from 'react';
 import CarolLineV2 from '../shared/CarolLineV2';
 import { itemNutrients, mealTypeLabel } from '../../utils/nutrition';
@@ -138,8 +138,8 @@ export default function MealCardV2({
         <div id={`meal-v2-more-${id}`} className="v2-card-meal-more" data-testid="meal-card-v2-details">
           {coach && <CarolLineV2 text={coach} id={`meal-v2-carol-${id}-inteira`} pinned testId="meal-card-v2-carol-inteira" />}
           <dl className="v2-card-meal-macros">
-            <div><dt>Hidratos</dt><dd className="v2-num">{fmtNumber(n.carbs, 1)} g</dd></div>
-            <div><dt>Gordura</dt><dd className="v2-num">{fmtNumber(n.fat, 1)} g</dd></div>
+            <div><dt>Hidratos</dt><dd className="v2-num">{fmtGrams(n.carbs)} g</dd></div>
+            <div><dt>Gordura</dt><dd className="v2-num">{fmtGrams(n.fat)} g</dd></div>
           </dl>
 
           {hasPhotos && (
@@ -170,7 +170,7 @@ export default function MealCardV2({
                     <span className="v2-card-meal-item-name">{item.name || item.food_item?.name || 'Alimento'}</span>
                     <span className="v2-card-meal-item-g"><b className="v2-num">{grams}</b> g</span>
                     <span className="v2-card-meal-item-n">
-                      {fmtNumber(ni.calories, 0)} kcal · P {fmtNumber(ni.protein, 1)} g · H {fmtNumber(ni.carbs, 1)} g · G {fmtNumber(ni.fat, 1)} g
+                      {fmtNumber(ni.calories, 0)} kcal · P {fmtGrams(ni.protein)} g · H {fmtGrams(ni.carbs)} g · G {fmtGrams(ni.fat)} g
                     </span>
                   </li>
                 );
