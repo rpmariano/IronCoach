@@ -17,9 +17,25 @@ export default function usePlanFix() {
     if (consertando) return;
     setConsertando(fix.itemId);
     let ok = false;
-    try { ok = await useAppStore.getState().cancelPlanItem(fix.itemId); } catch { ok = false; }
-    // O «Anular» vive no aviso: aparece mesmo que o ecrã já tenha saído (8.ª crítica, P2).
-    if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId));
+    const store = useAppStore.getState();
+    try {
+      if (fix.kind === 'leve') {
+        // A corrida da véspera passa a ativação (14.ª crítica, P1), com o nome que o plano lhe dá; o
+        // «Anular» repõe a que lá estava, se ainda for a ativação que pusemos (revisão de 1087aa58).
+        const antes = await store.easePlanItem(fix.itemId);
+        ok = !!antes;
+        if (ok) {
+          showUndoToast(showToast, 'Treino trocado por ativação pré-prova.', async () => {
+            const r = await useAppStore.getState().undoEasePlanItem(fix.itemId, antes);
+            return r === 'mudou' ? 'O treino já tinha mudado: ficou como está.' : r;
+          });
+        }
+      } else {
+        ok = await store.cancelPlanItem(fix.itemId);
+        // O «Anular» vive no aviso: aparece mesmo que o ecrã já tenha saído (8.ª crítica, P2).
+        if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId));
+      }
+    } catch { ok = false; }
     if (!montado.current) return;
     setConsertando(null);
     if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');

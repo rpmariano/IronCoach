@@ -34,6 +34,7 @@ import { treinoFalado } from '../components/Home/carolCardLines';
 import { PRE_RACE_HARD_RUN_TYPES, PRE_RACE_EASY_DAYS } from '@formulas/vocabulary.ts';
 import { missedTrainings } from './missedTrainings';
 import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
+import { openPlanItems } from './raceDayPhase';
 
 /** Trabalho duro que não tem lugar nos dois dias antes de uma prova — a
  *  MESMA lista que o servidor recusa no runProposeTrainingPlan
@@ -150,6 +151,14 @@ export function dayOfRaceFixLabel(item) {
   return `Tirar ${o} do dia da prova`;
 }
 
+/** O conserto do treino forte na véspera ou na antevéspera (14.ª crítica, P1): a corrida passa a
+ *  corrida leve (ativação, como a véspera pede); o ginásio sai do plano. */
+export function eveFix(item, gap) {
+  // O nome do plano (homeModels: «Ativação pré-prova»), o mesmo no botão, no aviso e no plano.
+  if (item?.kind === 'corrida') return { itemId: item.id, kind: 'leve', label: 'Trocar por ativação pré-prova' };
+  return { itemId: item.id, label: `Tirar o ginásio ${gap === 1 ? 'da véspera' : 'da antevéspera'}` };
+}
+
 /** Todos os motivos se consertam com um toque (o `fixesAll` do aviso do plano). Sem motivos, nada se
  *  conserta: o every de uma lista vazia dava true (aviso do hook do push de 8b78ed08). */
 export function allReasonsFixable(reasons) {
@@ -222,7 +231,11 @@ export function detectPlanDivergence({
   );
   // Para os motivos ligados à prova só contam itens pendentes e por
   // acontecer: os intervalos feitos anteontem já não se mudam.
-  const upcoming = items.filter((i) => i.status === 'pendente' && dayOf(i.planned_date) >= today);
+  // Um treino de hoje registado sem ligação ao plano já está feito (openPlanItems, o mesmo do botão
+  // do Início): nem motivo nem conserto, que trocava um treino feito (revisão de 1087aa58).
+  const abertosHoje = new Set(openPlanItems(today, { items, runs, gym: gymSessions }).map((i) => i.id));
+  const upcoming = items.filter((i) => i.status === 'pendente' && dayOf(i.planned_date) >= today
+    && (dayOf(i.planned_date) !== today || abertosHoje.has(i.id) || isRacePlanItem(i) || i.kind === 'descanso'));
 
   const reasons = [];
   const parts = [];
@@ -272,6 +285,19 @@ export function detectPlanDivergence({
     );
   }
 
+  // O mesmo treino na véspera de uma prova e na antevéspera de outra: um motivo só, o da mais perto
+  // (revisão de 1087aa58: saíam dois botões iguais). itemId → { raceId, gap } da mais perto.
+  const naVespera = new Map();
+  for (const race of races) {
+    if (conflicting.has(race.id) || race.race_priority === 'c') continue;
+    for (let gap = 1; gap <= RACE_EVE_DAYS; gap += 1) {
+      const eve = addDays(dayOf(race.date), -gap);
+      for (const item of upcoming.filter((i) => dayOf(i.planned_date) === eve)) {
+        const antes = naVespera.get(item.id);
+        if (!antes || gap < antes.gap) naVespera.set(item.id, { raceId: race.id, gap });
+      }
+    }
+  }
   for (const race of races) {
     if (conflicting.has(race.id)) continue;
     const date = dayOf(race.date);
@@ -313,12 +339,15 @@ export function detectPlanDivergence({
         const hardRun = item.kind === 'corrida' && HARD_RUN_TYPES.includes(item.training_type);
         const ginasio = item.kind === 'ginasio' && !ginasioLeve(item);
         if (!hardRun && !ginasio) continue;
+        const maisPerto = naVespera.get(item.id);
+        if (maisPerto && (maisPerto.raceId !== race.id || maisPerto.gap !== gap)) continue;
         push(
           'treino_forte_na_vespera',
           `${race.id}:${item.id}`,
           `${raceLabelAAbrir(race)}: a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)}. ${EVE_LABEL[gap]} da prova só cabe corrida leve.`,
           raceLabelAAbrir(race),
           `a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)} (${EVE_LABEL[gap].toLowerCase()} da prova só cabe corrida leve)`,
+          eveFix(item, gap),
         );
       }
     }

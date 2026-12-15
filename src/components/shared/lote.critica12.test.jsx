@@ -162,7 +162,7 @@ describe('os termos da Evolução explicam-se no sítio', () => {
     const base = { severity: 'info', message: 'm', metric: 'x', value: 1, threshold: 2, module: 'corrida' };
     render(<ToastProvider><CoachInsightModal insights={[{ ...base, id: 'race_final_week_p1', title: 'Reta final: Meia' }, { ...base, id: 'outro', title: 'Outro' }]} onClose={() => {}} /></ToastProvider>);
     expect(screen.getByTestId('reading-term')).toHaveTextContent(/^Leitura: /);
-    expect(screen.getAllByTestId('insight-term').map((e) => e.textContent)).toEqual(['Reta final: os últimos 7 dias antes da prova.']);
+    expect(screen.getAllByTestId('insight-term').map((e) => e.textContent)).toEqual(['Os últimos 7 dias antes da prova.']);
   });
   it('a prontidão e «a calibrar», no cartão', () => {
     render(<RaceReadinessCard runs={[]} meals={[]} bodyAssessments={[]} gymSessions={[]} raceEvents={[]} profile={{}} />);

@@ -46,10 +46,19 @@ const DIALOG_MS = 220;
    seu PRÓPRIO listener, fora desta pilha, trouxe o bug de volta — a persiana
    por baixo continuava no topo da pilha e respondia também.) */
 const closeStack = [];
+// Quem quer saber quando a pilha muda (o «voltar» do telemóvel no primeiro ecrã, appNavigationHistory).
+const closeStackListeners = new Set();
+const notifyCloseStack = () => { for (const fn of closeStackListeners) fn(closeStack.length); };
+/** Chama `fn(quantos)` sempre que algo abre ou fecha na pilha. Devolve a função para deixar de ouvir. */
+export function onCloseStackChange(fn) {
+  closeStackListeners.add(fn);
+  return () => closeStackListeners.delete(fn);
+}
 
 /* `escape: false`: só o «voltar» do telemóvel fecha (um formulário aberto por cima do Calendário). */
 export function pushCloseStack(requestClose, { escape = true } = {}) {
   closeStack.push(requestClose);
+  notifyCloseStack();
   const onKey = (e) => {
     if (!escape || e.key !== 'Escape') return;
     if (closeStack[closeStack.length - 1] === requestClose) requestClose();
@@ -59,6 +68,7 @@ export function pushCloseStack(requestClose, { escape = true } = {}) {
     window.removeEventListener('keydown', onKey);
     const idx = closeStack.lastIndexOf(requestClose);
     if (idx !== -1) closeStack.splice(idx, 1);
+    notifyCloseStack();
   };
 }
 

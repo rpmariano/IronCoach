@@ -1360,6 +1360,17 @@ describe('RunRegistration — editar corrida existente', () => {
       expect(mocks.removed).toEqual(['user-1/a.jpg', 'user-1/b.jpg']);
     });
 
+    /* 14.ª crítica, P3: o foco caía no topo da página depois de «Remover print». */
+    it('depois de «Remover print», o foco vai para o print que fica, e sem prints para «Adicionar»', async () => {
+      useAppStore.setState({ profile: PROFILE, runs: [COM_PRINTS], raceEvents: [] });
+      render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+      await screen.findByAltText('Print 2');
+      fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Remover print 1' })).toHaveFocus());
+      fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+      await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-testid="edit-run-photos"] input[type="file"]')));
+    });
+
     it('sem prints, a edição continua a oferecer "Adicionar prints"', () => {
       useAppStore.setState({ profile: PROFILE, runs: [EXISTING_RUN], raceEvents: [] });
       render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);

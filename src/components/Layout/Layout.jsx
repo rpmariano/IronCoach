@@ -630,6 +630,8 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
      outras folhas (Sheet.jsx); ao fechar volta ao «+». */
   useEscapeClose(onClose);
   useEffect(() => {
+    /* Quem a abriu (14.ª crítica, P3): o «Registar neste dia» do Calendário também, e não só o «+». */
+    const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     const sheet = sheetRef?.current;
     const focusables = () => (sheet ? [...sheet.querySelectorAll('button:not([disabled])')] : []);
     focusables()[1]?.focus(); // [0] é o ✕; a primeira linha é a ação que se procura
@@ -651,7 +653,7 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
     const back = returnFocusRef?.current;
     return () => {
       document.removeEventListener('keydown', onKey);
-      back?.focus?.();
+      (opener?.isConnected ? opener : back)?.focus?.();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (

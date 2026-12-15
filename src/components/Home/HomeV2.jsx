@@ -267,10 +267,12 @@ const HalfDot = ({ done, open }) => (
   </svg>
 );
 
-/* O losango oco da prova por correr ou por registar (13.ª crítica, P2): só a corrida leva o visto. */
-const HollowDiamond = ({ color }) => (
-  <svg className="v2-week-hollow" data-kind="prova" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+/* O losango oco da prova por correr (13.ª crítica, P2): só a corrida leva o visto. A que já passou e
+   falta registar leva um ponto no meio (14.ª crítica, P2): oca, parecia «por correr». */
+const HollowDiamond = ({ color, pending = false }) => (
+  <svg className="v2-week-hollow" data-kind="prova" data-state={pending ? 'por-registar' : 'por-correr'} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+    {pending && <circle cx="8" cy="8" r="2" fill={color} />}
   </svg>
 );
 
@@ -309,7 +311,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               <span className="v2-week-k" aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
-                  : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} />
+                  : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} pending={porRegistar} />
                   : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
@@ -724,8 +726,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A ação principal é a do dia: começar o treino de hoje. No dia da prova é a da fase (raceDayAction,
      em baixo): nunca «Registar a prova» antes da partida. Sem treino por fazer não há botão quando outro sítio já cumpre a ação (6.ª crítica,
      P1): a prova abre-se no próprio herói, e o check-in é o cartão dele (eram dois «check-in»). */
+  /* O treino de hoje que o aviso do plano diz que não cabe (14.ª crítica, P1: «na véspera só cabe
+     corrida leve» e o botão era «Começar a corrida de hoje» para intervalos): o botão principal é o
+     conserto, e o aviso não o repete. */
+  const consertoDeHoje = pendenteHoje
+    ? conflitos.flatMap((a) => a.fixes || []).find((f) => f.itemId === pendenteHoje.id) || null
+    : null;
   const action = diaDaProva
     ? null
+    : consertoDeHoje
+      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
     : pendenteHoje
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Começar o treino' : 'Começar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje) }
       : race || !checkinFeito
@@ -766,7 +776,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     <div key={a.id} className={`v2-panel v2-conflict${depois ? ' is-after' : ''}`} role="alert" data-testid={TOPO_TESTID[a.id] || 'home-v2-plan-conflict'}>
       <b className="v2-conflict-t"><i className="v2-dot" style={{ background: 'var(--warn)' }} aria-hidden="true" />{a.title}</b>
       <span className="v2-conflict-m">{a.message}</span>
-      {(a.fixes || []).map((f) => (
+      {(a.fixes || []).filter((f) => f.itemId !== consertoDeHoje?.itemId).map((f) => (
         <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}>
           {consertando === f.itemId ? 'A mudar o plano…' : f.label}
         </button>
@@ -829,7 +839,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
       {action && (
-        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} data-testid="home-v2-action">{action.label}</button>
+        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action">{action.label}</button>
       )}
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}

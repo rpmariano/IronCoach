@@ -266,13 +266,13 @@ describe('Onboarding — o que fica gravado', () => {
     continuar();
     continuar(); // sem objetivo escolhido
     expect(passo()).toBe('objetivo');
-    expect(screen.getByRole('alert')).toHaveTextContent('Escolhe um objetivo, ou toca em «Saltar».');
+    expect(document.querySelector('.v2-arr-err')).toHaveTextContent('Escolhe um objetivo, ou toca em «Saltar».');
     clicar(/Preparar uma prova/);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('.v2-arr-err')).toBeNull();
     continuar();
     continuar(); // sem dizer há quanto tempo corre (11.ª crítica)
     expect(passo()).toBe('como-corres');
-    expect(screen.getByRole('alert')).toHaveTextContent('Escolhe há quanto tempo corres, ou toca em «Saltar».');
+    expect(document.querySelector('.v2-arr-err')).toHaveTextContent('Escolhe há quanto tempo corres, ou toca em «Saltar».');
     clicar(/Um a três anos/);
     const km = muda(/Km por semana/, '9999');
     const dias = muda(/Dias por semana/, '99');
@@ -292,7 +292,7 @@ describe('Onboarding — o que fica gravado', () => {
     continuar();
     expect(passo()).toBe('prova');
     await waitFor(() => expect(data).toHaveFocus());
-    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(document.querySelectorAll('.v2-arr-err')).toHaveLength(3);
     expect(objetivo).toHaveAttribute('aria-invalid', 'true');
     muda(/Data/, PROXIMA);
     muda(/Distância/, '21.1');
@@ -889,5 +889,45 @@ describe('Onboarding — a Carol responde', () => {
     const nota = screen.getByTestId('carol-note');
     expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Daqui a três passos confirmamos a data.');
     expect(nota).not.toHaveTextContent(/pergunto-te/);
+  });
+});
+
+/* 14.ª crítica, P2: «1,200» km por semana travava o «Continuar» sem uma palavra. */
+describe('Onboarding — um número que não se lê', () => {
+  it('«1,200» km por semana: o «Continuar» não avança e diz porquê, no campo', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar('Continuar');
+    expect(passo()).toBe('como-corres');
+    fireEvent.click(document.querySelector('.v2-arr-opt'));
+    fireEvent.change(screen.getByLabelText('Km por semana'), { target: { value: '1,200' } });
+    clicar('Continuar');
+    expect(passo()).toBe('como-corres');
+    const campo = screen.getByLabelText('Km por semana');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById(campo.getAttribute('aria-describedby'))).toHaveTextContent('Escreve 1200 ou 1,2');
+    // Corrigido, a frase sai e o passo avança.
+    fireEvent.change(campo, { target: { value: '30' } });
+    expect(campo).not.toHaveAttribute('aria-invalid');
+    clicar('Continuar');
+    expect(passo()).not.toBe('como-corres');
+  });
+});
+
+/* 14.ª crítica, P3: cada erro anuncia-se uma vez. O campo errado recebe o foco e lê a frase pelo
+   aria-describedby; um role="alert" na mesma frase dizia-a outra vez. */
+describe('Onboarding — um só anúncio por erro', () => {
+  it('as frases dos erros não são alertas; o campo e a escolha apontam para elas', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' })); // objetivo, sem escolher
+    expect(passo()).toBe('objetivo');
+    const frase = document.getElementById('arr-goal-erro');
+    expect(frase).toHaveTextContent('Escolhe um objetivo');
+    expect(frase).not.toHaveAttribute('role');
+    expect(document.querySelector('[aria-describedby="arr-goal-erro"]')).not.toBeNull();
+    expect(screen.queryAllByRole('alert').filter((a) => a.classList.contains('v2-arr-err'))).toHaveLength(0);
   });
 });

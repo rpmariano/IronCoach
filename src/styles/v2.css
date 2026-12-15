@@ -472,6 +472,9 @@ html.design-v2[data-ui-theme="cinza"] {
      O ginásio longe do ciano da Carol (#3ee0f7, ΔE 35,7). */
   --v2-week-run: #ecc75a;
   --v2-week-gym: #a3bff0;
+  /* A lavagem do aviso mais leve (14.ª crítica, P3): a 10%, o título coral («Nível por confirmar») ficava a
+     4,5:1 sobre o painel; a 6%, 4,8:1. */
+  --tint-warn-bg: color-mix(in srgb, var(--warn) 6%, transparent);
   --nutrition: #d6a2ff;
   --body: #ff9cc8;
 }

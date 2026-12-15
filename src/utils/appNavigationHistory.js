@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../store';
-import { closeTopOverlay } from '../components/shared/Sheet';
+import { closeTopOverlay, onCloseStackChange } from '../components/shared/Sheet';
 
 function sameScreen(a, b) {
   return a.tab === b.tab && a.editing === b.editing;
@@ -37,6 +37,25 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   /* A camada que vive por cima de tudo sem ser um ecrã (as boas-vindas da
      Carol): o "voltar" fecha-a primeiro, e repõe a entrada que consumiu para
      o ecrã por baixo ficar onde estava. */
+  /* No primeiro ecrã não há entrada nossa no histórico: com o menu + (ou outra folha) aberto, o
+     «voltar» saía da app em vez de o fechar (14.ª crítica, P3). Ao abrir-se a primeira folha aí,
+     empilha-se uma entrada só para ela (guardRef); se a folha fechar por outro caminho, essa entrada
+     desfaz-se (history.back, cujo popstate se ignora). */
+  const guardRef = useRef(false);
+  const ignorePopRef = useRef(false);
+  useEffect(() => onCloseStackChange((abertas) => {
+    if (abertas > 0 && !guardRef.current && wasReadyRef.current && stackRef.current.length <= 1) {
+      guardRef.current = true;
+      window.history.pushState({ ironcoachNav: true }, '');
+    } else if (abertas === 0 && guardRef.current) {
+      guardRef.current = false;
+      // Só se nada se empilhou por cima dela entretanto: o «back» tiraria essa entrada, e não a da folha.
+      if (stackRef.current.length <= 1) {
+        ignorePopRef.current = true;
+        window.history.back();
+      }
+    }
+  }), []);
   const overlayRef = useRef({ open: false, close: null });
   overlayRef.current = { open: overlayOpen, close: closeOverlay };
 
@@ -77,7 +96,10 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       // Uma persiana, diálogo ou ecrã inteiro aberto (a pilha do Escape,
       // shared/Sheet.jsx) fecha-se primeiro, e o ecrã por baixo fica onde
       // estava — o mesmo que as boas-vindas logo abaixo.
+      if (ignorePopRef.current) { ignorePopRef.current = false; return; }
       if (closeTopOverlay()) {
+        // A entrada era só da folha (guardRef): consumida, fica como estava antes de ela abrir.
+        if (guardRef.current) { guardRef.current = false; return; }
         window.history.pushState({ ironcoachNav: true }, '');
         return;
       }

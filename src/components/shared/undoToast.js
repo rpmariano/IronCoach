@@ -8,7 +8,9 @@ export function showUndoToast(showToast, message, undo, options = {}) {
     onClick: async () => {
       let ok = false;
       try { ok = await undo(); } catch { ok = false; }
-      if (ok) showToast('Anulado.');
+      // Uma frase em vez de true/false: não há nada a anular, e diz-se porquê, sem o «Tentar outra vez».
+      if (typeof ok === 'string') showToast(ok);
+      else if (ok) showToast('Anulado.');
       else showToast('Não consegui anular. Tenta outra vez.', { type: 'error', action });
     },
   };

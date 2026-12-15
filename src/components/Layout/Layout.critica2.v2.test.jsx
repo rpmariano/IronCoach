@@ -339,3 +339,20 @@ describe('O regresso ao hub · a sair para outro separador e o voltar', () => {
   });
 });
 
+
+/* 14.ª crítica, P3: aberta pelo «Registar neste dia» do Calendário, a folha devolvia o foco ao «+». */
+describe('a folha do + devolve o foco a quem a abriu', () => {
+  it('fechada, o foco volta ao botão do Calendário que a pediu', () => {
+    act(() => setDesignV2(true));
+    const Abridor = () => <button type="button" onClick={() => useAppStore.setState({ registerSheetDay: '2026-12-03' })}>Registar neste dia</button>;
+    render(<Layout><Abridor /></Layout>);
+    const abridor = screen.getByRole('button', { name: 'Registar neste dia' });
+    abridor.focus();
+    fireEvent.click(abridor);
+    const folha = screen.getByTestId('fab-sheet-v2');
+    expect(folha).toHaveTextContent('Registar em 3 de dezembro');
+    fireEvent.click(within(folha).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
+    expect(abridor).toHaveFocus();
+  });
+});

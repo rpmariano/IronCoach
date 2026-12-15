@@ -55,7 +55,8 @@ export function reactToRunning(draft) {
   const nivel = draft?.experience_level;
 
   // Primeiro o que preocupa — é isso que uma treinadora diz primeiro.
-  if (dias != null && dias >= 7) {
+  // Só com sete: «9» é um número que não cabe numa semana, e o campo já o diz (14.ª crítica, P3).
+  if (dias === 7) {
     return { mood: 'worried', text: 'Sete dias por semana não deixa espaço para recuperar, e é na recuperação que o treino rende. Vou propor-te pelo menos um de descanso.' };
   }
   if (nivel === 'iniciante' && km != null && km >= 35) {

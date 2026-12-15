@@ -43,7 +43,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
   it('mudar a distância mantém o que foi escrito e recalcula o outro', () => {
     abrir();
     // Ritmo escrito: mudar de 10 km para a meia mantém o ritmo e cresce o tempo.
-    fireEvent.click(screen.getByLabelText('Distância Meia'));
+    fireEvent.click(screen.getByLabelText('Distância Meia maratona'));
     expect(ritmo()).toHaveValue('5:30');
     expect(tempo()).toHaveValue('1:56:03');
 
@@ -64,6 +64,20 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     fireEvent.change(tempo(), { target: { value: '4000' } });
     expect(screen.getAllByText('calculado')).toHaveLength(1);
     expect(screen.getAllByText('escrito por ti')).toHaveLength(1);
+  });
+
+  /* 14.ª crítica, P3: «-5» km e «5:99» de ritmo, cada um com a sua frase, por baixo do seu campo. */
+  it('dois campos errados: uma frase em cada um, ao mesmo tempo', () => {
+    abrir();
+    fireEvent.change(distancia(), { target: { value: '-5' } });
+    fireEvent.blur(distancia());
+    fireEvent.change(ritmo(), { target: { value: '599' } });
+    fireEvent.blur(ritmo());
+    const frases = screen.getAllByTestId('pace-problema');
+    expect(frases.map((f) => f.dataset.field)).toEqual(['distancia', 'ritmo']);
+    expect(distancia()).toHaveAccessibleDescription('Escreve um valor entre 0,1 e 1000 km.');
+    expect(ritmo()).toHaveAccessibleDescription('5:99 não é um tempo: os minutos e os segundos vão até 59.');
+    expect(screen.queryByTestId('pace-resultado-vazio')).toBeNull();
   });
 
   it('fora dos limites diz o que escrever, no campo, e não inventa nem corta o número', () => {
@@ -117,5 +131,12 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     vi.runAllTimers();
     expect(onClose).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe('as distâncias rápidas (14.ª crítica, P3)', () => {
+  it('a meia diz-se por extenso', () => {
+    abrir();
+    expect(screen.getByRole('button', { name: 'Distância Meia maratona' })).toHaveTextContent('Meia maratona');
   });
 });

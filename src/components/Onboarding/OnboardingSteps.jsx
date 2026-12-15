@@ -101,7 +101,8 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
         )}
       </span>
     </label>
-    {error && <p id={errorId} role="alert" className="v2-arr-err">{error}</p>}
+    {/* Sem role="alert" (14.ª crítica, P3): o «Continuar» leva o foco ao campo, que a lê pelo aria-describedby; com os dois, ouvia-se duas vezes. */}
+    {error && <p id={errorId} className="v2-arr-err">{error}</p>}
     </div>
   );
 }
@@ -350,7 +351,7 @@ export function StepObjetivo({ draft, set, errors = {} }) {
         ))}
       </div>
 
-      {errors.goal && <p id="arr-goal-erro" role="alert" className="v2-arr-err">{errors.goal}</p>}
+      {errors.goal && <p id="arr-goal-erro" className="v2-arr-err">{errors.goal}</p>}
 
       {/* No mock este passo não tem nota: só aparece quando há uma escolha a que responder. */}
       <CarolReply reaction={reacao} />
@@ -394,7 +395,7 @@ export function StepComoCorres({ draft, set, errors = {} }) {
             />
           ))}
         </div>
-        {errors.experience_level && <p id="arr-experience_level-erro" role="alert" className="v2-arr-err">{errors.experience_level}</p>}
+        {errors.experience_level && <p id="arr-experience_level-erro" className="v2-arr-err">{errors.experience_level}</p>}
       </div>
 
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>

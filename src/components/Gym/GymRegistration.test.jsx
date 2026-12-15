@@ -114,7 +114,9 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
 
   it('prints opcionais, exercícios e métricas à vista ao mesmo tempo — sem "Foto | Manual"', () => {
     render(<GymRegistration onClose={onClose} />);
-    expect(screen.getByText('Prints da app de treino (opcional)')).toBeInTheDocument();
+    expect(screen.getByText('Prints da app de treino')).toBeInTheDocument();
+    // Um só «opcional» (14.ª crítica, P3): o da secção.
+    expect(screen.getAllByText(/opcional/).filter((e) => e.closest('section')?.textContent.includes('Prints da sessão'))).toHaveLength(1);
     expect(screen.getByLabelText('Duração')).toBeInTheDocument();
     expect(screen.getByText('Exercícios e séries')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();

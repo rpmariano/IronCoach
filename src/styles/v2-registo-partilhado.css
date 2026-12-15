@@ -62,3 +62,18 @@
 .v2-regsh-plan-btn:hover { background: var(--surface-glass-hover); }
 .v2-regsh-plan-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 .v2-regsh-plan-btn.is-wide { width: 100%; margin-top: 8px; color: var(--v2-ink2); }
+
+/* Em todos os registos (14.ª crítica, P2; era só a Corrida, que trazia estas regras em v2-runreg.css). */
+/* O cabeçalho do registo (o título e o X) fica à vista com o scroll, por baixo do cabeçalho da app. */
+.reg-head-sticky {
+  /* Com o aviso da conta a apagar (AccountDeletionBanner, --deletion-banner-h), por baixo dele. */
+  position: sticky; top: calc(var(--header-h, 0px) + var(--deletion-banner-h, 0px)); z-index: 20;
+  background: var(--bg-app); margin-left: -4px; margin-right: -4px; padding: 8px 5px;
+  /* A faixa entre o fim do cabeçalho da app e o --header-h (o padding do scroll) tapa-se com o fundo. */
+  box-shadow: 0 -12px 0 var(--bg-app);
+}
+/* O <main> e o <body> têm overflow-y: auto, mas quem rola é a raiz: com eles, o sticky ficava preso a
+   um contentor que nunca rola. Só enquanto este cabeçalho está no ecrã, deixam o overflow (o corte
+   horizontal fica no <html>, que o passa à janela). */
+html.design-v2 body:has(.reg-head-sticky),
+html.design-v2 main:has(.reg-head-sticky) { overflow: visible; }

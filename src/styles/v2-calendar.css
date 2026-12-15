@@ -21,6 +21,9 @@
 /* A prova por correr ou por registar: o losango oco, como na faixa do Início. */
 .v2-cal-mark.is-hollow { box-sizing: border-box; width: 9px; height: 9px; border: 1.5px solid; background: transparent; }
 .v2-cal-mark.is-prova.is-hollow { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid; background: transparent; }
+/* A prova que passou e falta registar: o losango oco com um ponto no meio (14.ª crítica, P2; DayStateLegend). */
+.v2-cal-mark.is-prova.is-hollow[data-state="por-registar"] { display: grid; place-items: center; width: 9px; height: 9px; }
+.v2-cal-mark.is-prova.is-hollow[data-state="por-registar"]::after { content: ''; width: 2px; height: 2px; background: currentColor; }
 /* Feito: o círculo cheio na cor do tipo, com o visto por dentro, como na faixa do Início (DayStateLegend). */
 .v2-cal-mark.is-done { display: grid; place-items: center; width: 10px; height: 10px; color: var(--v2-panel); }
 .v2-cal-mark.is-prova.is-done { width: 12px; height: 12px; transform: none; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }

@@ -47,6 +47,9 @@ const getInitialDashboardTab = () => {
      pode vir duas vezes: deduplica-se por `id`.
    - Pressuposto: pageSize <= max_rows do servidor; uma página curta é o fim. */
 export const FETCH_PAGE_SIZE = 1000;
+/* A troca do treino forte da véspera (14.ª crítica, P1): a ativação pré-prova, 25 min. */
+const EASE_PATCH = Object.freeze({ training_type: 'ativacao', target_distance_km: null, target_duration_min: 25, notes: null, prescription: null });
+
 const FETCH_MAX_PAGES = 200; // trava de segurança: 200 mil linhas
 
 export async function fetchAllPaged(queryBuilderFactory, pageSize = FETCH_PAGE_SIZE) {
@@ -1458,6 +1461,44 @@ export const useAppStore = create((set, get) => ({
     set((state) => ({
       coachPlanItems: state.coachPlanItems.map(i => i.id === itemId ? { ...i, status: 'cancelado' } : i),
     }));
+    return true;
+  },
+
+  /* Troca um treino forte da véspera por corrida leve (14.ª crítica, P1): a ativação de 25 minutos que
+     a véspera pede, sem a distância nem a prescrição do treino que lá estava. Devolve o que estava
+     (para o «Anular»), ou null. */
+  easePlanItem: async (itemId) => {
+    const before = (get().coachPlanItems || []).find((i) => i.id === itemId);
+    if (!before) return null;
+    const patch = EASE_PATCH;
+    const ok = await get().updatePlanItem(itemId, patch);
+    if (!ok) return null;
+    return Object.fromEntries(Object.keys(patch).map((k) => [k, before[k] ?? null]));
+  },
+  /* O «Anular» da troca (revisão de 1087aa58): só repõe se o item ainda for a ativação que lá pusemos;
+     se entretanto mudou (outro dispositivo, a Carol), fica como está. Na BD, o mesmo filtro. Devolve
+     true (reposto), 'mudou' ou false (falhou). */
+  undoEasePlanItem: async (itemId, before) => {
+    const now = (get().coachPlanItems || []).find((i) => i.id === itemId);
+    const eased = (i) => !!i && i.status === 'pendente' && i.training_type === EASE_PATCH.training_type
+      && Number(i.target_duration_min) === EASE_PATCH.target_duration_min && i.target_distance_km == null;
+    if (!eased(now)) return 'mudou';
+    const still = accountGuard(get);
+    const { data, error } = await supabase.from('coach_plan_items').update(before).eq('id', itemId).eq('status', 'pendente')
+      .eq('training_type', EASE_PATCH.training_type).eq('target_duration_min', EASE_PATCH.target_duration_min).select('id');
+    if (error) { console.error('Error undoing ease:', error); return false; }
+    if (!Array.isArray(data) || data.length === 0) return 'mudou';
+    if (!still()) return false;
+    set((state) => ({ coachPlanItems: state.coachPlanItems.map((i) => (i.id === itemId ? { ...i, ...before } : i)) }));
+    return true;
+  },
+  /* Muda campos de um treino por fazer do plano. */
+  updatePlanItem: async (itemId, patch) => {
+    const still = accountGuard(get);
+    const { data, error } = await supabase.from('coach_plan_items').update(patch).eq('id', itemId).eq('status', 'pendente').select('id');
+    if (error || !Array.isArray(data) || data.length === 0) { console.error('Error updating plan item:', error || itemId); return false; }
+    if (!still()) return false;
+    set((state) => ({ coachPlanItems: state.coachPlanItems.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }));
     return true;
   },
 

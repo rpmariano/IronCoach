@@ -105,7 +105,7 @@ describe('Início v2 — a faixa da semana', () => {
   it('mudar de semana leva o detalhe ao mesmo dia dela, e «Nutrição de hoje» só aparece com o hoje à vista (12.ª crítica)', async () => {
     await renderHome();
     expect(screen.getByText('Nutrição de hoje')).toBeInTheDocument();
-    expect(screen.getByTestId('home-v2-week-legend')).toHaveTextContent('feitopor registarno planoprova por correr');
+    expect(screen.getByTestId('home-v2-week-legend')).toHaveTextContent('feitopor registarno planoprova por correrprova por registarfeito em parte');
     fireEvent.click(dias()[1]); // terça, 8
     fireEvent.click(screen.getByTestId('home-v2-week-prev'));
     expect(dias()[1]).toHaveAttribute('aria-pressed', 'true');

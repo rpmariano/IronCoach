@@ -107,6 +107,25 @@ describe('2. Uma só regra de validação', () => {
     expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Falta a distância.');
   });
 
+  /* 14.ª crítica, P2: escrito sem sair do campo, a barra dizia «Falta a distância»; o botão estava
+     inativo e não levava a lado nenhum; e com o resumo à vista a frase repetia-se por baixo dele. */
+  it('corrida: «10-5» ainda no campo, a barra diz o que é, o botão leva ao campo, e a frase não se repete', async () => {
+    monta(<RunRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    escreve(document.getElementById('rr-duracao'), '45:00');
+    const km = screen.getByLabelText('Distância (km)');
+    fireEvent.input(km, { target: { value: '10-5' } });
+    expect(screen.getByTestId('reg-blocked-reason')).toHaveTextContent('Distância (km): escreve só o número, por exemplo 10,5.');
+    const botao = screen.getByTestId('v2-runreg-save');
+    expect(botao).not.toBeDisabled();
+    fireEvent.click(botao);
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent('Distância (km): escreve só o número, por exemplo 10,5.');
+    await waitFor(() => expect(km).toHaveFocus());
+    expect(screen.queryByTestId('reg-blocked-reason')).toBeNull();
+    expect(screen.queryByText(/Falta a distância/)).toBeNull();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('corpo: 900 kg não deixa o passo com ✓, nem antes nem depois do erro', async () => {
     monta(<BodyRegistration onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('body-reg-manual'));

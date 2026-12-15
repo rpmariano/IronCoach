@@ -665,7 +665,11 @@ export default function Perfil() {
       // Design v2: o âmbar é só da prova; guardar o perfil é neutro (a tinta, com o texto escuro).
       moduleColor={v2 ? 'var(--v2-ink)' : 'var(--mod-prova)'}
       onClick={handleSave}
-      disabled={!isDirty || isSaving}
+      /* No v2, sem nada por guardar, aria-disabled e não disabled (14.ª crítica, P3): guardado, o botão
+         desativava-se e o foco caía no topo da página. Assim fica nele, que diz «Sem alterações para
+         guardar»; tocar não faz nada (handleSave sai sem alterações). */
+      disabled={v2 ? isSaving : !isDirty || isSaving}
+      aria-disabled={(v2 && !isDirty) || undefined}
       aria-describedby={saveHint ? 'perfil-save-hint' : undefined}
       isLoading={isSaving}
       // A tinta vem do próprio Button (resolveModuleInk, a partir do

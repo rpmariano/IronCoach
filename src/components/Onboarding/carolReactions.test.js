@@ -135,3 +135,10 @@ describe('reactToRace', () => {
     }
   });
 });
+
+describe('reactToRunning — um número de dias que não cabe numa semana (14.ª crítica, P3)', () => {
+  it('«9» dias não leva a fala dos sete dias', () => {
+    expect(reactToRunning({ experience_level: 'avancado', weekly_km: '40', days_per_week: '9' })?.text || '').not.toMatch(/Sete dias/);
+    expect(reactToRunning({ experience_level: 'avancado', weekly_km: '40', days_per_week: '7' }).text).toMatch(/^Sete dias/);
+  });
+});

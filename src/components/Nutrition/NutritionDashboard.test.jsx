@@ -193,6 +193,8 @@ describe('NutritionDashboard — Semana a começar (mock-up "Semana · segunda-f
 
   it('sem dias fechados: linhas a "—", o que já se comeu hoje e a semana passada (R8)', () => {
     render(<NutritionDashboard />);
+    // 14.ª crítica, P3: o título do «a começar» é um h2 (vinha h3 logo a seguir ao h1).
+    expect(within(screen.getByTestId('early-a-comecar')).getByRole('heading').tagName).toBe('H2');
     expect(within(summary()).getByTestId('summary-columns')).toHaveTextContent('Média por dia registado (0 dias)');
     expect(within(summary()).getAllByText('ainda sem dias completos')).toHaveLength(5);
     const early = screen.getByTestId('early-a-comecar');
