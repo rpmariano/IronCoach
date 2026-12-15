@@ -54,10 +54,11 @@ describe('useAppNavigationHistory', () => {
     const folha = renderHook(() => useEscapeClose(onClose));
     folha.unmount();
     expect(window.history.back).not.toHaveBeenCalled();
-    // Um «voltar» no primeiro ecrã gasta-a e fica onde está.
+    // 18.ª crítica, P2: um «voltar» no primeiro ecrã gasta-a e segue (era uma entrada morta).
     act(() => { firePopState(); });
     expect(onClose).not.toHaveBeenCalled();
     expect(setActiveTab).not.toHaveBeenCalled();
+    expect(window.history.back).toHaveBeenCalledTimes(1);
   });
 
   it('o «+» abre um registo: a entrada da folha passa a ser a do registo, sem back nem entrada a mais', () => {
