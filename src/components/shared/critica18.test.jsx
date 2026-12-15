@@ -234,3 +234,10 @@ describe('P2 · voz da Carol: «Como chegaste aqui» não repete a fala', () => 
     expect(src).toMatch(/\{!v2 && <p className="rh-carol-body">/);
   });
 });
+
+describe('P2 · balanço da prova: as diferenças uma vez', () => {
+  it('no v2, o balanço não repete a linha dos números', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/Run/RaceHubView.jsx'), 'utf8');
+    expect(src).toMatch(/numbersLine=\{raceOutcome \? null : carolAnalysis\.overviewText\}/);
+  });
+});

@@ -723,7 +723,8 @@ export default function RaceHubView({
                   run={raceRun}
                   runs={runs}
                   profile={profile}
-                  numbersLine={raceOutcome ? describeRaceOutcome(raceOutcome, race) : carolAnalysis.overviewText}
+                  /* As diferenças já estão no herói e em «Os tempos»: aqui eram a terceira vez (18.ª crítica, P2). */
+                  numbersLine={raceOutcome ? null : carolAnalysis.overviewText}
                   onLeave={() => leaveTo(null)}
                   onSaved={onMemoriesSaved}
                   v2
