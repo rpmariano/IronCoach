@@ -215,3 +215,14 @@ describe('P2 · O plano e o Calendário: números e contas', () => {
     }
   });
 });
+
+describe('P2 · «Faltam…» só se anuncia ao guardar', () => {
+  it('corrigir um campo muda o texto, mas já não é um alerta', async () => {
+    const { default: SaveErrorLine } = await import('./SaveErrorLine');
+    const { rerender } = render(<SaveErrorLine message="Corrige os campos." summary="Faltam tempo e distância." />);
+    expect(screen.getByTestId('save-error-text')).toHaveAttribute('role', 'alert');
+    rerender(<SaveErrorLine message="Corrige os campos." summary="Falta o tempo." />);
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent('Falta o tempo.');
+    expect(screen.getByTestId('save-error-text')).not.toHaveAttribute('role');
+  });
+});
