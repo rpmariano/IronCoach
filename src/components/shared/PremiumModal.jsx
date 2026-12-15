@@ -94,11 +94,15 @@ export default function PremiumModal({
     }
   }, [isOpen, renderOpen]);
 
+  // Quem chama pode recusar o fecho (alterações por gravar, useCloseGuard): a folha volta ao lugar.
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
   const handleDismiss = () => {
     if (isClosing) return;
     setIsClosing(true);
     setTimeout(() => {
       onCloseRef.current?.();
+      setTimeout(() => { if (isOpenRef.current) setIsClosing(false); }, 0);
     }, 400); // match animation duration
   };
   dismissRef.current = handleDismiss;

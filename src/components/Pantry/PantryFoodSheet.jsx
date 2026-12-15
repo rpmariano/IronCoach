@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Camera, ImagePlus, PencilLine, Check, Loader2, ChevronRight } from 'lucide-react';
 import { instantLabel } from '../../utils/dayLabel';
 import PremiumModal from '../shared/PremiumModal';
+import { useCloseGuard } from '../shared/useCloseGuard';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { compressImage } from '../../lib/image';
@@ -76,6 +77,8 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   const [description, setDescription] = useState('');
   const [confirmed, setConfirmed] = useState(food); // o que a Carol devolveu (ou o gravado)
   const [form, setForm] = useState(food ? toForm(food) : (parent ? { ...toForm(parent), name: '', variant_label: '' } : null));
+  // A ficha como veio (aberta, ou acabada de confirmar pela Carol): o que mudou daí perde-se ao fechar.
+  const [baseline, setBaseline] = useState(() => JSON.stringify(form));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false); // tentou guardar com um valor errado: todos dizem a sua frase
@@ -87,6 +90,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
       const f = await sameAccount(confirmPantryFood(payload));
       setConfirmed(f);
       setForm(toForm(f));
+      setBaseline(JSON.stringify(toForm(f)));
     } catch (e) {
       setError(e?.message || 'Não consegui ler este alimento.');
     } finally {
@@ -205,8 +209,15 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     </label>
   );
 
+  /* Uma confirmação da Carol por guardar também é trabalho: perde-se ao fechar. */
+  const dirty = (!!form && (JSON.stringify(form) !== baseline || (!editing && !!confirmed))) || (!form && !!description.trim());
+  const nomeFalta = form && !String(variantMode ? form.variant_label : form.name).trim();
+  const { requestClose, guardModal } = useCloseGuard({ dirty, onClose, onSave: save, busy, missing: !form ? 'Para guardar, a Carol ainda tem de confirmar o alimento.' : (nomeFalta ? 'Para guardar, falta o nome.' : null) });
+
   return (
-    <PremiumModal isOpen onClose={onClose} title={editing ? food.name : (variantMode ? `Nova variante · ${parent.name}` : 'Adicionar à despensa')} subtitle={editing ? undefined : (variantMode ? 'Os valores partem dos do genérico; ajusta-os.' : 'A Carol confirma os valores; tu podes ajustar.')} theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
+    <>
+    {guardModal}
+    <PremiumModal isOpen onClose={requestClose} title={editing ? food.name : (variantMode ? `Nova variante · ${parent.name}` : 'Adicionar à despensa')} subtitle={editing ? undefined : (variantMode ? 'Os valores partem dos do genérico; ajusta-os.' : 'A Carol confirma os valores; tu podes ajustar.')} theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
       <div className="v2-dsp-form" data-testid="pantry-food-sheet">
         {!editing && !form && (
           <>
@@ -342,5 +353,6 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
         )}
       </div>
     </PremiumModal>
+    </>
   );
 }

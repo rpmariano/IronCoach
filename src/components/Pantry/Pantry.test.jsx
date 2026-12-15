@@ -307,6 +307,16 @@ describe('PantrySection', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('o ✕ da ficha com alterações avisa, como o Perfil (17.ª crítica, P2)', async () => {
+    render(<PantrySection />);
+    fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));
+    fireEvent.change(screen.getByLabelText('kcal por 100 g'), { target: { value: '380' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    await waitFor(() => expect(screen.queryByLabelText('kcal por 100 g')).toBeNull());
+  });
+
   it('valores fora do possível dizem-se no campo e não se gravam (17.ª crítica, P2)', () => {
     render(<PantrySection />);
     fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));

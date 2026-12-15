@@ -141,6 +141,20 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     expect(mocks.calls[0].row.user_id).toBeUndefined();
   });
 
+  it('o ✕ com alterações avisa, como o Perfil; sem alterações fecha logo (17.ª crítica, P2)', async () => {
+    render(<Armario />);
+    fireEvent.click(screen.getByText('Supino'));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByTestId('exercise-sheet')).toBeNull());
+    fireEvent.click(screen.getByText('Supino'));
+    fireEvent.change(screen.getByLabelText(/Afinação da máquina/), { target: { value: 'furo 5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText(/Afinação da máquina/)).toHaveValue('furo 5');
+    expect(mocks.calls).toHaveLength(0);
+  });
+
   it('"+" junta um exercício novo à mão (0 vezes) e o nome repetido avisa', async () => {
     render(<Armario />);
     fireEvent.click(screen.getByTestId('locker-add-exercise'));
