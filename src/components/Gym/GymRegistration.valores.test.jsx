@@ -67,7 +67,7 @@ describe('Ginásio · valores fora do possível', () => {
     expect(reps).toHaveAttribute('aria-invalid', 'true');
     expect(reps).toHaveAccessibleDescription(/5000 repetições está fora do possível/);
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
-    expect(await screen.findByTestId('save-error-line')).toHaveTextContent('5000 repetições está fora do possível. Escreve um valor inteiro entre 0 e 2000 repetições.');
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent('5000 repetições está fora do possível. Escreve um valor inteiro entre 1 e 2000 repetições.');
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
   });

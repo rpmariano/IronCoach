@@ -399,7 +399,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (saved && (official || Number(saved.distance_km) === Number(distanceKm))
       && [saved.duration_seconds, saved.details?.official_time_seconds].some((t) => Math.round(Number(t)) === secs)) return null;
     // Fora da prova: a mesma regra, sem objetivo a comparar (8.ª crítica).
-    if (!isRaceMode) return runTimeProblem({ text, distanceKm });
+    if (!isRaceMode) return runTimeProblem({ text, distanceKm, walk: runKind === 'treino' && runTrainingType === WALK_TRAINING_TYPE });
     const clock = clockProblem(text) || slowTimeProblem({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) });
     if (clock) return clock;
     const res = checkRaceTime({ text, distanceKm: Number(distanceKm) || Number(raceEvent?.distance_km) || null, referenceSeconds: raceTimeReference() });
