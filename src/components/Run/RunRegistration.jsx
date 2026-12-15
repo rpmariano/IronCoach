@@ -3188,7 +3188,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         {problem.suggestion && (
           <button
             type="button"
-            onClick={() => apply(problem.suggestion.text)}
+            onClick={() => {
+              // O botão sai com o erro: o foco volta ao campo do tempo, não ao título (18.ª crítica, P2).
+              const campo = document.querySelector(`[aria-describedby~="${id}"]`);
+              apply(problem.suggestion.text);
+              setTimeout(() => campo?.isConnected && campo.focus(), 0);
+            }}
             // O âmbar é da prova; num treino, a cor da corrida (16.ª crítica, P3).
             className={`v2-act ${isRaceMode ? 'is-race' : 'is-acc'}`}
           >

@@ -266,8 +266,11 @@ describe('O registo à mão · valores impossíveis (8.ª crítica)', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     // Num treino, sem o âmbar da prova (16.ª crítica, P3).
     expect(screen.getByRole('button', { name: 'Usar 1:12:00' })).not.toHaveClass('is-race');
+    screen.getByRole('button', { name: 'Usar 1:12:00' }).focus();
     fireEvent.click(screen.getByRole('button', { name: 'Usar 1:12:00' }));
     expect(tempo).toHaveValue('1:12:00');
+    // O foco volta ao campo, não ao título (18.ª crítica, P2).
+    await waitFor(() => expect(tempo).toHaveFocus());
     expect(screen.queryByTestId('rr-duracao-erro')).not.toBeInTheDocument();
     expect(screen.getByTestId('v2-reg-pace')).toHaveTextContent('7:12 /km');
   });

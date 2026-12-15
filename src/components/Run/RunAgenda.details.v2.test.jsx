@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -186,7 +186,7 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     expect(guardar).toHaveAttribute('aria-describedby', 'race-save-hint');
   });
 
-  it('100 km em 47:00 não se guarda, e 99999 km dá o erro na distância (10.ª crítica)', () => {
+  it('100 km em 47:00 não se guarda, e 99999 km dá o erro na distância (10.ª crítica)', async () => {
     act(() => { setDesignV2(true); });
     renderAgenda();
     abrirDetalhes();
@@ -204,6 +204,8 @@ describe('RunAgenda — «Guardar prova» desativado diz porquê', () => {
     fireEvent.change(tempo, { target: { value: '1:05' } });
     fireEvent.click(screen.getByRole('button', { name: 'Usar 1:05:00' }));
     expect(tempo).toHaveValue('1:05:00');
+    // O foco volta ao campo (18.ª crítica, P2).
+    await waitFor(() => expect(tempo).toHaveFocus());
     expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
     fireEvent.change(distancia, { target: { value: '99999' } });
     guardar();
