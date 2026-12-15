@@ -16,3 +16,18 @@ describe('setOpenCreationMode', () => {
     useAppStore.setState({ openCreationMode: null, editingRunId: null });
   });
 });
+
+describe('18.ª crítica (P2): o voltar de um registo aberto n\'O plano volta a O plano', () => {
+  it('registerPlanItem a partir d\'O plano e depois o voltar: fica O plano, e diz stay', async () => {
+    const { setDesignV2 } = await import('../utils/designV2');
+    setDesignV2(true);
+    try {
+      useAppStore.setState({ openCreationMode: 'plano', editingRaceId: null, navGuard: null, runRegistrationReturn: null });
+      useAppStore.getState().registerPlanItem({ id: 'i1', kind: 'corrida' });
+      expect(useAppStore.getState().openCreationMode).toBe('run');
+      expect(useAppStore.getState().backFromRegistrationV2()).toBe('stay');
+      expect(useAppStore.getState().openCreationMode).toBe('plano');
+      expect(useAppStore.getState().backFromRegistrationV2()).toBeNull();
+    } finally { setDesignV2(false); }
+  });
+});

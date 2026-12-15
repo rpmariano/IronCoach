@@ -612,6 +612,17 @@ export const useAppStore = create((set, get) => ({
     get().setOpenCreationMode(mode);
     return true;
   },
+  /* O «voltar» do telemóvel sobre um registo do v2 aberto por cima de outro ecrã de topo (o hub, O plano):
+     volta a esse ecrã, como o ✕, e diz 'stay' (continua um ecrã de topo). O plano ficava de fora e o voltar
+     ia ao Início (18.ª crítica, P2). Sem regresso, null: quem chama fecha tudo. */
+  backFromRegistrationV2: () => {
+    const st = get();
+    const r = st.runRegistrationReturn;
+    if (!r || !(r.editingRaceId || r.openCreationMode)) return null;
+    if (st.openCreationMode === 'run') st.closeRunRegistration();
+    else st.closeCreationV2();
+    return 'stay';
+  },
   /* O fecho de qualquer registo no v2: volta ao regresso guardado (o hub), ou fecha tudo. */
   closeCreationV2: (opts) => {
     const ret = registrationReturn(get(), opts);
