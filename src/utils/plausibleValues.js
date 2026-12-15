@@ -477,6 +477,16 @@ export function recordDateProblem(date, { saved = null, today = todayISO() } = {
   return null;
 }
 
+/** A hora de um registo de hoje que ainda não chegou (17.ª crítica, P2): 23:50 com o relógio nas 12:07
+ *  passava. Uns minutos de folga, para o relógio do telemóvel. `saved`: a hora já gravada, a editar. */
+export function recordTimeProblem(date, time, { saved = null, today = todayISO(), now = new Date() } = {}) {
+  const t = String(time || '').slice(0, 5);
+  if (!t || date !== today || t === String(saved || '').slice(0, 5)) return null;
+  const agora = new Date(now.getTime() + 5 * 60000);
+  const limite = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  return agora.getDate() === now.getDate() && t > limite ? 'Esta hora ainda não chegou. Escolhe uma hora até agora.' : null;
+}
+
 /** A data de nascimento. Vazia é null: é opcional. */
 export function birthDateProblem(date, { saved = null, today = todayISO() } = {}) {
   if (!date || date === saved) return null;

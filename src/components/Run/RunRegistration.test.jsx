@@ -1311,6 +1311,18 @@ describe('RunRegistration — editar corrida existente', () => {
         expect(body).not.toHaveProperty('typed');
         expect(body).not.toHaveProperty('keep_paths');
       });
+
+      it('uma edição não abre a folha «Registo guardado» por cima da confirmação (17.ª crítica, P2)', async () => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [], newlyCreatedRecord: null });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        escrever('rr-distancia', '12');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        await dispensarConfirmacao();
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+      });
     });
 
     it('com as signed URLs a falhar, nada se remove: guardar continua pelos campos e não toca nos prints', async () => {
@@ -1442,6 +1454,17 @@ describe('RunRegistration — editar corrida existente', () => {
     fireEvent.change(posicao, { target: { value: '' } });
     expect(screen.getByRole('button', { name: /Guardar alterações/ })).toBeInTheDocument();
     unmount();
+  });
+
+  it.each([
+    ['ligada a uma meia da agenda', 'race-9', 18],
+    ['sem prova ligada, pela distância', null, 21.1],
+  ])('uma prova gravada sem disciplina, %s, não abre como 10 km nem pede reanálise (17.ª crítica, P1)', (_, raceId, km) => {
+    const MEIA = { ...EXISTING_RUN, kind: 'competicao', training_type: null, race_id: raceId, distance_km: km, duration_seconds: 6300, details: { cadence_spm: 165, official_time_seconds: 6300 } };
+    useAppStore.setState({ profile: PROFILE, runs: [MEIA], raceEvents: [{ id: 'race-9', name: 'Meia de Lisboa', date: '2026-08-01', race_type: 'estrada', distance_km: 21.0975, status: 'concluida' }] });
+    render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+    // Sem mudanças, nada a gravar: o botão fica desativado (com a reanálise ficava ativo).
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeDisabled();
   });
 
   /* As sapatilhas seguem pelo caminho leve de propósito: trocar o par muda
@@ -1821,6 +1844,33 @@ describe('RunRegistration — modo prova', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
 
     expect(screen.queryByLabelText('Qual prova?')).not.toBeInTheDocument();
+  });
+
+  it('a prova de amanhã não entra no seletor: o resultado é de uma prova por correr (17.ª crítica, P1)', () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    const ontem = new Date();
+    ontem.setDate(ontem.getDate() - 1);
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    useAppStore.setState({
+      profile: PROFILE, runs: [], shoes: [], runRacePrefill: null,
+      raceEvents: [{ ...PROVA, date: iso(amanha) }, { ...PROVA, id: 'race-2', name: 'Corrida de ontem', date: iso(ontem) }],
+    });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    expect(screen.queryByRole('option', { name: /Meia de Lisboa/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Corrida de ontem/ })).toBeInTheDocument();
+  });
+
+  it('o resultado de uma prova de amanhã não se envia, mesmo vindo da prova (17.ª crítica, P1)', async () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    entrarPeloPrefill({ date: `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}` });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/i), { target: { value: '1:45:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/i }));
+    expect(await screen.findAllByText('Esta prova ainda não chegou: o resultado regista-se no dia dela ou depois.')).not.toHaveLength(0);
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it('guarda no máximo 6 fotografias e diz porquê', async () => {

@@ -191,6 +191,8 @@ describe('o aviso do conflito com o plano', () => {
       coachPlans: [{ id: 'pl', status: 'aceite', race_id: 'p1', period_start: todayISO(), period_end: addDaysISO(todayISO(), 50) }],
     });
     escreve('ra-data', date);
+    // Com um plano aceite, a prova nova começa «Secundária» (17.ª crítica); o aviso é de quem a faz principal.
+    fireEvent.change(campo('ra-prioridade-desta-prova'), { target: { value: 'a' } });
     expect(screen.getByTestId('ra-mais-dados').open).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Mudar a prioridade' }));
     await waitFor(() => expect(campo('ra-prioridade-desta-prova')).toHaveFocus());

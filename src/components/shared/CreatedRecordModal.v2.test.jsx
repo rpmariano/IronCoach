@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { setDesignV2 } from '../../utils/designV2';
 import CreatedRecordModal from './CreatedRecordModal';
@@ -36,10 +36,24 @@ beforeEach(() => {
 afterEach(() => act(() => setDesignV2(false)));
 
 describe('CreatedRecordModal — Design v2', () => {
-  it('a mensagem numa linha; o cartão aberto e sem ações; «Fechar» fecha', () => {
+  const comIntervencao = () => useAppStore.mockReturnValue({
+    ...useAppStore(), newlyCreatedRecord: { type: 'run', record: { id: 'run-1', distance_km: 8, intervention_needed: true } },
+  });
+
+  it('uma confirmação por gravação (17.ª crítica, P2): sem nada para pedir, a folha não abre e o registo limpa-se', async () => {
     act(() => setDesignV2(true));
     render(<CreatedRecordModal />);
-    expect(screen.getByTestId('created-record-ok')).toHaveTextContent('O teu registo foi analisado e guardado com sucesso.');
+    expect(screen.queryByText(/guardado com sucesso/)).toBeNull();
+    expect(screen.queryByTestId('run-card')).toBeNull();
+    await waitFor(() => expect(clear).toHaveBeenCalled());
+  });
+
+  it('com o que pedir: sem o segundo «guardado com sucesso»; o cartão aberto e sem ações; «Fechar» fecha', () => {
+    act(() => setDesignV2(true));
+    comIntervencao();
+    render(<CreatedRecordModal />);
+    expect(screen.queryByText(/guardado com sucesso/)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Sobre este registo' })).toBeInTheDocument();
     expect(screen.getByTestId('run-card')).toHaveAttribute('data-expanded', 'true');
     expect(screen.getByTestId('run-card')).toHaveAttribute('data-hide-actions', 'true');
     fireEvent.click(screen.getByTestId('created-record-close'));
@@ -48,9 +62,10 @@ describe('CreatedRecordModal — Design v2', () => {
 
   it('«Eliminar» discreto abre a confirmação de sempre', () => {
     act(() => setDesignV2(true));
+    comIntervencao();
     render(<CreatedRecordModal />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(screen.getByText(/Tens a certeza de que queres eliminar esta corrida\?/)).toBeInTheDocument();
+    expect(screen.getByText(/A corrida sai do histórico e dos totais\./)).toBeInTheDocument();
   });
 
   it('desligado: a faixa de sempre', () => {

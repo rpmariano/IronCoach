@@ -221,7 +221,10 @@ export default function Onboarding({ reentry = false, onDone }) {
   const userId = profile?.id || 'anon';
   const draftKey = `ironcoach_onboarding_draft_${userId}`;
 
-  const [step, setStep] = useState(0);
+  /* Na reentrada pelo Perfil não há a apresentação de primeira vez nem «Já uso a app noutro
+     dispositivo» (que regravava o perfil): começa em «Quem és» (17.ª crítica, P2). */
+  const PRIMEIRO = reentry ? 1 : 0;
+  const [step, setStep] = useState(PRIMEIRO);
   const [isSaving, setIsSaving] = useState(false);
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
@@ -321,12 +324,12 @@ export default function Onboarding({ reentry = false, onDone }) {
       });
     }
     const restricoes = draft.dietary_restrictions || [];
+    // As notas juntam-se às opções (17.ª crítica, P1): com uma opção marcada, a alergia escrita nas notas sumia.
+    const aMesa = [restricoes.map(dietaryRestrictionLabel).join(', '), draft.dietary_notes?.trim()].filter(Boolean).join(' · ');
     linhas.push({
       label: 'À mesa',
-      value: restricoes.length
-        ? restricoes.map(dietaryRestrictionLabel).join(', ')
-        // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
-        : draft.dietary_notes?.trim() || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
+      // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
+      value: aMesa || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
     });
     const totalMemorias = (draft.coach_notes_list || []).length;
     if (totalMemorias > 0) {
@@ -336,7 +339,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       });
     }
     if (temProva) {
-      linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${parseNum(draft.race_distance_km)} km` });
+      linhas.push({ label: 'A tua prova', value: `${draft.race_name.trim()} · ${String(parseNum(draft.race_distance_km)).replace('.', ',')} km` });
     }
     // Escolheu «Preparar uma prova» e avançou sem ela: diz-se aqui (11.ª crítica).
     if (!temProva && draft.goal === 'prova') {
@@ -541,7 +544,8 @@ export default function Onboarding({ reentry = false, onDone }) {
          conversa, já com tudo o que ele acabou de contar (ver
          Coach/Coach.jsx, onboarding_start). */
       setCoachIntent('onboarding_start');
-    } else if (destino === 'home' && !reentry) {
+    } else if (destino === 'home') {
+      // Também na reentrada (17.ª crítica, P2): «Ver o Início primeiro» deixava no Perfil.
       setActiveTab('home');
     }
     /* Por gravar, o formulário abre nos dois destinos: a sair para a Carol, a
@@ -628,21 +632,21 @@ export default function Onboarding({ reentry = false, onDone }) {
     .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
-    if (step === 0) {
+    if (step === PRIMEIRO) {
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }
     setSentido(-1);
-    setStep((s) => Math.max(0, s - 1));
+    setStep((s) => Math.max(PRIMEIRO, s - 1));
   };
   /* O «voltar» do telemóvel recua um passo, e não sai da app (16.ª crítica, P2): uma entrada no
      histórico por passo. As entradas só se empilham (nunca history.back(), que cruzava com o pushState
      seguinte, como no «+»): o «Voltar» do ecrã deixa a do passo de sobra, e o avançar seguinte reusa-a.
      Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
   useEffect(() => {
-    if (step > entradasRef.current) {
-      for (let i = entradasRef.current; i < step; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
-      entradasRef.current = step;
+    if (step - PRIMEIRO > entradasRef.current) {
+      for (let i = entradasRef.current; i < step - PRIMEIRO; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
+      entradasRef.current = step - PRIMEIRO;
     }
   }, [step]);
   useEffect(() => {
@@ -653,8 +657,8 @@ export default function Onboarding({ reentry = false, onDone }) {
       entradasRef.current -= 1;
       e.stopImmediatePropagation();
       setStep((s) => {
-        if (s > 0) setSentido(-1);
-        return Math.max(0, s - 1);
+        if (s > PRIMEIRO) setSentido(-1);
+        return Math.max(PRIMEIRO, s - 1);
       });
     };
     window.addEventListener('popstate', onPop, true);
@@ -723,15 +727,21 @@ export default function Onboarding({ reentry = false, onDone }) {
             <GhostButton onClick={() => { for (const k of Object.keys(problemas)) set(k, ''); avancar(); }}>Saltar</GhostButton>
           </Barra>
         );
-      case 'como-comes':
+      case 'como-comes': {
+        /* Com opções ou notas escritas, «Como tudo» apagava-as sem aviso (17.ª crítica, P1), mesmo uma
+           alergia: só aparece com o passo ainda em branco. */
+        const disseAlgo = (draft.dietary_restrictions || []).length > 0 || !!draft.dietary_notes?.trim();
         return (
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={() => { set('eats_everything', false); avancar(); }}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); set('eats_everything', true); avancar(); }}>
-              Como tudo
-            </GhostButton>
+            {!disseAlgo && (
+              <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); set('eats_everything', true); avancar(); }}>
+                Como tudo
+              </GhostButton>
+            )}
           </Barra>
         );
+      }
       case 'memorias':
         return (
           <Barra>

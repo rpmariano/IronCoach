@@ -24,10 +24,10 @@ import BodyAssessmentCard from '../Body/BodyAssessmentCard';
 // (pointer-events-none) e agora está escondido (hideActions) a favor deste,
 // para não haver dois "Eliminar" — um deles sempre inerte.
 const DELETE_MESSAGE = {
-  run: 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.',
-  gym: 'Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir.',
-  meal: 'Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir.',
-  body: 'Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir.',
+  run: 'A corrida sai do histórico e dos totais. Podes anular logo a seguir.',
+  gym: 'O treino sai do histórico e dos totais. Podes anular logo a seguir.',
+  meal: 'A refeição sai do histórico e dos totais do dia. Podes anular logo a seguir.',
+  body: 'A avaliação sai do histórico. Podes anular logo a seguir.',
 };
 
 /** A nota das respostas que não se aplicaram ao gravar (dev-back 33fccf8a). */
@@ -35,6 +35,19 @@ export function unappliedText(n) {
   return n === 1
     ? 'Há 1 pergunta por aplicar. Responde-lhe de novo.'
     : `Há ${n} perguntas por aplicar. Responde-lhes de novo.`;
+}
+
+/* Uma confirmação por gravação (17.ª crítica, P2): o registo já disse «Corrida registada»; esta folha
+   só abre (no v2) quando tem o que pedir: as perguntas da Carol, o rótulo que entrou na despensa, as
+   respostas que não se aplicaram, ou a intervenção deste registo. Sem nada disso, era um segundo
+   «guardado» por cima do primeiro. */
+function hasSomethingToAsk(nr) {
+  if (!nr?.record) return false;
+  const { type, record } = nr;
+  if (type === 'meal' && openCarolQuestions(record).length > 0) return true;
+  if (nr.pantryAdded?.length > 0) return true;
+  if ((nr.unappliedQuestionIds || []).length > 0) return true;
+  return Boolean(record.intervention_needed || record.coach_intervention_status === 'needed');
 }
 
 export default function CreatedRecordModal() {
@@ -61,9 +74,11 @@ export default function CreatedRecordModal() {
   // a Carol" deste modal (2026-10-05): uma intervenção no perfil pode ser de
   // outro registo ou da carga semanal, e aqui só aparece a que é deste
   // registo — a outra vive no aviso da Carol, com a sua confirmação.
+  const quiet = v2 && newlyCreatedRecord?.record && !hasSomethingToAsk(newlyCreatedRecord);
   useEffect(() => {
     setQuestionsLater(false);
-    if (!newlyCreatedRecord?.record || !profile?.id) return;
+    if (!newlyCreatedRecord?.record) return;
+    if (!profile?.id) { if (quiet) clearNewlyCreatedRecord(); return; }
 
     let cancelled = false;
     (async () => {
@@ -79,6 +94,7 @@ export default function CreatedRecordModal() {
       } catch (err) {
         console.warn('Erro ao verificar coach_intervention_status', err);
       }
+      if (!cancelled && quiet) clearNewlyCreatedRecord();
     })();
 
     return () => { cancelled = true; };
@@ -93,7 +109,7 @@ export default function CreatedRecordModal() {
     [recordId],
   );
 
-  if (!newlyCreatedRecord) return null;
+  if (!newlyCreatedRecord || quiet) return null;
 
   const { type, record } = newlyCreatedRecord;
   const unappliedIds = new Set(newlyCreatedRecord.unappliedQuestionIds || []);
@@ -116,15 +132,10 @@ export default function CreatedRecordModal() {
   };
 
   return (
-    <PremiumModal isOpen={true} onClose={handleClose} title="Registo guardado">
+    <PremiumModal isOpen={true} onClose={handleClose} title={v2 ? 'Sobre este registo' : 'Registo guardado'}>
       <div className="space-y-5 px-1 pb-6 pt-2">
         
-        {v2 ? (
-          <p className="v2-crm-ok" data-testid="created-record-ok">
-            <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
-            O teu registo foi analisado e guardado com sucesso.
-          </p>
-        ) : (
+        {v2 ? null : (
         <div className="flex items-center gap-3 text-[var(--green)] bg-[var(--green)]/10 px-4 py-3 rounded-2xl">
           <CheckCircle2 size={24} className="shrink-0" />
           <p className="text-sm font-bold">O teu registo foi analisado e guardado com sucesso.</p>

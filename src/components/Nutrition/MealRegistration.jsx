@@ -3,7 +3,7 @@ import { showUndoToast } from '../shared/undoToast';
 import { useToast } from '../shared/ToastProvider';
 import { focusFirstField, rescueFocus } from '../../utils/usefulFocus';
 import { useFeature } from '../../utils/features';
-import { recordDateProblem } from '../../utils/plausibleValues';
+import { recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
@@ -32,7 +32,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, unreadableText } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -244,7 +244,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !isEditing) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...extras });
         }
         useAppStore.getState().setPendingCalendarDate(date);
@@ -416,7 +416,22 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
   };
 
-  const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); forgetRead(); };
+  // Tirar uma foto leva o que se leu: com «Anular», como «Remover todas» (17.ª crítica, P2).
+  const removePhoto = (idx) => {
+    const antes = { photo: photos[idx], readState, readNote, readAttempt, readQs, readAnswers };
+    setPhotos(prev => prev.filter((_, i) => i !== idx));
+    forgetRead();
+    if (!antes.photo) return;
+    showUndoToast(showToast, 'Foto removida.', () => {
+      setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
+      setReadState(antes.readState);
+      setReadNote(antes.readNote);
+      setReadAttempt(antes.readAttempt);
+      setReadQs(antes.readQs);
+      setReadAnswers(antes.readAnswers);
+      return true;
+    });
+  };
   // Com «Anular» (13.ª crítica, P2): voltam as fotos e o que se leu delas.
   const clearPhotos = () => {
     const antes = { photos, readState, readNote, readAttempt, readQs, readAnswers };
@@ -438,6 +453,21 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const writtenSig = writtenSignature(manualItems, notes);
   const readValid = !!readState && readState.count === photos.length && readState.written === writtenSig;
   const attemptValid = !!readAttempt && readAttempt.count === photos.length && readAttempt.written === writtenSig;
+  /* Mexer na lista ou nas observações depois de ler deixa a leitura por refazer (17.ª crítica, P2): era
+     sem aviso, e as gramas corrigidas e as respostas iam-se. Avisa uma vez, com «Anular», que repõe a
+     lista e as observações como estavam, e a leitura com elas. */
+  const validSnapRef = useRef(null);
+  useEffect(() => {
+    if (readValid) { validSnapRef.current = { manualItems, notes }; return; }
+    const snap = validSnapRef.current;
+    validSnapRef.current = null;
+    if (!snap || !readState || readState.count !== photos.length) return;
+    showUndoToast(showToast, 'A lista mudou: a leitura das fotos fica por refazer.', () => {
+      setManualItems(snap.manualItems);
+      setNotes(snap.notes);
+      return true;
+    });
+  }, [writtenSig, readValid]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsRead = !mealIdToEdit && printsNeedRead({
     photosCount: photos.length,
     readCount: readValid ? readState.count : null,
@@ -817,8 +847,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setErrorField(problem.key ? `mr-gramas-${problem.key}` : null);
     if (problem.key) focusMissingField(`mr-gramas-${problem.key}`);
   };
+  /* Gramas que não se leem na lista («0,2 kg», 17.ª crítica, P1): o campo entrega vazio, e o alimento
+     ia gravado sem gramas, como se fosse «a Carol estima». Trava como as impossíveis. */
+  const unreadableGrams = () => {
+    const el = [...document.querySelectorAll('input[id^="mr-gramas-"]')].find(isUnreadableNumber);
+    return el ? { key: el.id.slice('mr-gramas-'.length), message: unreadableText(el) } : null;
+  };
   const blockBadGrams = () => {
-    const problem = writtenItemsProblem(manualItems, savedItemsRef.current);
+    const problem = unreadableGrams() || writtenItemsProblem(manualItems, savedItemsRef.current);
     if (problem) failGrams(problem);
     return !!problem;
   };
@@ -827,7 +863,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = reviewedItemsProblem(readState.items);
+      const problem = unreadableGrams() || reviewedItemsProblem(readState.items);
       if (problem) { failGrams(problem); return; }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
@@ -931,6 +967,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
   const mealSuggestions = isEditing ? [] : mealSuggestionsFor(date, coachPlans, coachPlanItems, meals, mealType);
   const dateProblem = recordDateProblem(date, { saved: mealIdToEdit ? (meals || []).find((m) => m.id === mealIdToEdit)?.date : null });
+  const timeProblem = recordTimeProblem(date, mealTime, { saved: mealIdToEdit ? (meals || []).find((m) => m.id === mealIdToEdit)?.meal_time : null });
   const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : dayLabel(date);
   const handleUseMealSuggestion = (item) => {
     setMealType(item.tipo);
@@ -1032,7 +1069,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             <div data-testid="meal-read">
               <ReadPrintsButton onRead={handleRead} reading={reading} label="Ler e preencher" busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
               <p role="status" aria-live="polite" data-testid="meal-read-note" className={`mealreg-note${readNote?.tone === 'warn' ? ' is-warn' : ''}`}>
-                {readNote?.text || ''}
+                {/* A nota da leitura que já não vale (a lista mudou) sai: dizia «Li 2 alimentos…» por cima de «Primeiro lê as fotos». */}
+                {readNote && !(readNote.tone === 'ok' && !readValid) ? readNote.text : ''}
               </p>
             </div>
           </>
@@ -1122,6 +1160,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             <FieldInput
               id="mr-hora-da-refeicao"
               type="time"
+              problem={timeProblem}
               value={mealTime}
               onChange={e => { mealTimeTouchedRef.current = true; setMealTime(e.target.value); setIsFormDirty(true); }}
             />
@@ -1223,6 +1262,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               <FieldInput
                 ref={itemGramsRef}
                 number="carga"
+                unit="g"
                 aria-label="Gramas do alimento a adicionar (opcional)"
                 aria-invalid={/gramas|número|Escreve \d/.test(foodError) || undefined}
                 aria-describedby={/gramas|número|Escreve \d/.test(foodError) ? 'mr-alimento-erro' : undefined}
@@ -1311,6 +1351,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                   <label className="flex items-center gap-1 shrink-0">
                     <FieldInput
                       number="carga"
+                      unit="g"
                       id={`mr-gramas-${item.key}`}
                       aria-label={`Gramas de ${item.name}`}
                       problem={reviewedItemsProblem([item])?.message || null}
@@ -1371,13 +1412,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       />
                       <FieldInput
                         number="carga"
+                        unit="g"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}
                         onProblem={onProblem}
                         value={item.grams}
                         onFocus={(e) => { keepFieldVisible(e); caretToEnd(e.currentTarget); }}
-                        onChange={e => { updateManualItem(item.key, { grams: e.target.value }); setIsFormDirty(true); }}
+                        onChange={e => { const v = e.target.value; updateManualItem(item.key, { grams: v === '' ? null : Number(v) }); setIsFormDirty(true); }}
                         className="w-16! px-2! text-right"
                       />
                       <span className="text-[11px] text-[var(--text-3)]">g</span>
@@ -1399,6 +1441,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                     <label className="flex items-center gap-1 shrink-0">
                       <FieldInput
                         number="carga"
+                        unit="g"
                         aria-label={`Gramas de ${item.name}`}
                         id={`mr-gramas-${item.key}`}
                         problem={writtenItemsProblem([item], savedItemsRef.current)?.message || null}

@@ -148,7 +148,7 @@ describe('RunRegistration · Design v2', () => {
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
 
     await act(async () => { resolveRead({ data: { preview: { distance_km: 8.2 } }, error: null }); });

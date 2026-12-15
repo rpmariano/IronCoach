@@ -286,7 +286,8 @@ describe('a prova do arranque', () => {
   const ateAProva = (props = {}) => {
     monta(<Onboarding onDone={() => {}} {...props} />);
     const clica = (nome) => fireEvent.click(screen.getByRole('button', { name: nome }));
-    clica('Vamos a isso');
+    // A reentrada já começa em «Quem és» (17.ª crítica).
+    if (!props.reentry) clica('Vamos a isso');
     for (let i = 0; i < 10 && screen.getByTestId('onboarding').dataset.step !== 'prova'; i += 1) {
       clica(['objetivo', 'como-corres'].includes(screen.getByTestId('onboarding').dataset.step) ? 'Saltar' : 'Continuar');
     }

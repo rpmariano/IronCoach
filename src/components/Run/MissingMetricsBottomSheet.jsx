@@ -46,6 +46,8 @@ export default function MissingMetricsBottomSheet({
   onGoManual,
   onProceedAnyway,
   onClose,
+  // A corrida já ficou guardada (a análise dos prints grava-a): não se diz «não se guarda».
+  saved = false,
 }) {
   /* `sourceApp` é a chave gravada em `runs.details.source_app` pela extração
      (ver supabase/functions/_shared/sourceApps.ts). Uma chave que o catálogo
@@ -62,7 +64,11 @@ export default function MissingMetricsBottomSheet({
   const nucleoFalta = missingKeys.includes('distance_km') && missingKeys.includes('duration_seconds')
     ? 'À mão: falta a distância e o tempo.'
     : missingKeys.includes('distance_km') ? 'À mão: falta a distância.' : 'À mão: falta o tempo.';
-  const nucleoMsg = missingKeys.includes('distance_km') && missingKeys.includes('duration_seconds')
+  const nucleoQue = missingKeys.includes('distance_km') && missingKeys.includes('duration_seconds')
+    ? 'a distância e o tempo' : missingKeys.includes('distance_km') ? 'a distância' : 'o tempo';
+  const nucleoMsg = saved
+    ? `A corrida ficou guardada sem ${nucleoQue}. Junta um print que ${nucleoQue === 'a distância e o tempo' ? 'os' : nucleoQue === 'a distância' ? 'a' : 'o'} mostre ou preenche à mão para a completar.`
+    : missingKeys.includes('distance_km') && missingKeys.includes('duration_seconds')
     ? 'Sem a distância e o tempo a corrida não se guarda. Junta um print que os mostre ou preenche à mão.'
     : missingKeys.includes('distance_km')
       ? 'Sem a distância a corrida não se guarda. Junta um print que a mostre ou preenche à mão.'

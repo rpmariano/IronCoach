@@ -559,7 +559,8 @@ function RunAgenda({ onClose, onRestart = null }) {
           location: ev.location || '',
           name: ev.name || '',
           race_type: ev.race_type || 'estrada',
-          distance_km: ev.distance_km?.toString() || '',
+          // Com vírgula, como se escreve (17.ª crítica, P2: a meia aparecia «21.0975»).
+          distance_km: ev.distance_km?.toString().replace('.', ',') || '',
           // Ao metro: «850.125» lia-se como 850 mil, com o ponto dos milhares.
           elevation_gain_m: ev.elevation_gain_m ? String(Math.round(Number(ev.elevation_gain_m))) : (ev.elevation_gain_m?.toString() || ''),
           experience_level: ev.experience_level || '',
@@ -624,7 +625,14 @@ function RunAgenda({ onClose, onRestart = null }) {
       // Uma prova nova não depende das gravadas: a lista a chegar depois esvaziava o que já estava no formulário.
       if (alreadyRestored) return;
       const prefill = racePrefillRef.current;
-      const partida = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      const base = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
+      /* A prioridade por omissão (17.ª crítica, P2): «Principal» só quando ainda não há outra prova
+         principal por vir nem um plano aceite a preparar outra; senão «Secundária», e o aviso «Vai
+         chocar com o plano» não aparece por uma escolha que o atleta não fez. */
+      const hoje = todayISO();
+      const jaHaPrincipal = (raceEvents || []).some((r) => r?.race_priority === 'a' && String(r.date || '') >= hoje)
+        || (coachPlans || []).some((p) => p?.status === 'aceite' && p.race_id && String(p.period_end || '').slice(0, 10) >= hoje);
+      const partida = !prefill?.race_priority && jaHaPrincipal ? { ...base, race_priority: 'b' } : base;
       // O arranque não traz o ritmo: sem ele, guardar dizia que não lia o objetivo que está à vista.
       const km = parseFormNumber(partida.distance_km);
       const secs = parseDurationToSeconds(partida.target_time);
@@ -782,7 +790,7 @@ function RunAgenda({ onClose, onRestart = null }) {
   // A sugestão do GPX (distância, D+) só entra quando o atleta a aceita — e pelo caminho dos
   // campos, para o ritmo/tempo e o nível acompanharem como se a escrevesse à mão.
   const handleCourseApply = (s) => {
-    if (s?.distance_km != null) updateDistance(String(s.distance_km));
+    if (s?.distance_km != null) updateDistance(String(s.distance_km).replace('.', ','));
     if (s?.elevation_gain_m != null) updateElevation(String(s.elevation_gain_m));
   };
   const courseSuggest = { distance: !isCupRound && !detailsLocked, elevation: draft.race_type === 'trail' && !detailsLocked };
@@ -1545,7 +1553,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                   {errorText('distance')}
                   <datalist id="ra-distancia-atalhos">
                     {RACE_DISTANCE_OPTIONS.map(opt => (
-                      <option key={opt.km} value={opt.km}>{opt.label}</option>
+                      <option key={opt.km} value={String(opt.km).replace('.', ',')}>{opt.label}</option>
                     ))}
                   </datalist>
                   {!isCupRound && (
@@ -1556,7 +1564,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                         key={opt.km}
                         type="button"
                         aria-pressed={chosenDistance === opt}
-                        onClick={() => { updateDistance(String(opt.km)) }}
+                        onClick={() => { updateDistance(String(opt.km).replace('.', ',')) }}
                         className={v2 ? 'v2-details-chip' : V1_CHIP}
                       >
                         {opt.label}

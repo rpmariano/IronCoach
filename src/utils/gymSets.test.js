@@ -3,6 +3,13 @@ import { describe, it, expect } from 'vitest';
 import { parseDurationInput, formatDurationInput, flattenExercises, describeSavedSet, exercisesFromPreview } from './gymSets';
 
 describe('parseDurationInput', () => {
+  // A regra única dos tempos (17.ª crítica, P2): até três algarismos são minutos, quatro ou mais o cronómetro.
+  it('«90» são 1h30; «4500» é 45:00; «15128» é 1:51:28; «9999» não é um tempo', () => {
+    expect(parseDurationInput('90')).toBe(5400);
+    expect(parseDurationInput('4500')).toBe(2700);
+    expect(parseDurationInput('15128')).toBe(6688);
+    expect(parseDurationInput('9999')).toBeNull();
+  });
   it('lê minutos, mm:ss e hh:mm:ss', () => {
     expect(parseDurationInput('45')).toBe(2700);
     expect(parseDurationInput('45m')).toBe(2700);

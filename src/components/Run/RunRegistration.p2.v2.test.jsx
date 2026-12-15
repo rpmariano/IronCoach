@@ -171,7 +171,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     render(<RunRegistration onClose={vi.fn()} />);
     await selectPhoto();
     fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
     await act(async () => { resolveRead({ data: { preview: { distance_km: 8.2, duration_seconds: 2500 } }, error: null }); });
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled());

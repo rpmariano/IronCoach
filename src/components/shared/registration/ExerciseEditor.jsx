@@ -3,6 +3,8 @@ import { X, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lu
 import '../../../styles/v2-exed.css';
 import '../../../styles/v2-armario.css';
 import AddButton from '../AddButton';
+import { useToast } from '../ToastProvider';
+import { showUndoToast } from '../undoToast';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
 import { Field, FieldInput, FieldTextarea, WithFieldError, keepVisible } from './Field';
 import { isMeasurableGoal } from '@formulas/goalCheck.ts';
@@ -375,7 +377,28 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     if (openRequest?.key) setOpenKey(openRequest.key);
   }, [openRequest]);
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
-  const remove = (key) => onChange(exercises.filter(e => e.key !== key));
+  /* Eliminar um exercício leva as séries dele: com «Anular» (17.ª crítica, P2). O foco vai a «Adicionar
+     exercício» (menuItem); o «Anular» repõe-no no mesmo sítio, sobre a lista desse momento, aberto. */
+  const { showToast } = useToast();
+  const latestRef = useRef(exercises);
+  latestRef.current = exercises;
+  const focusMenu = (key) => setTimeout(() => {
+    const el = (key && menuBtnRefs.current.get(key)) || document.querySelector('[data-testid="exed-add"]');
+    el?.focus();
+  }, 60);
+  const remove = (key) => {
+    const i = exercises.findIndex(e => e.key === key);
+    const ex = exercises[i];
+    onChange(exercises.filter(e => e.key !== key));
+    if (!ex) return;
+    showUndoToast(showToast, `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`, () => {
+      const cur = latestRef.current;
+      if (cur.some(e => e.key === key)) return true;
+      onChange([...cur.slice(0, i), ex, ...cur.slice(i)]);
+      setOpenKey(key);
+      return true;
+    }, { afterUndo: (ok) => { if (ok) focusMenu(key); } });
+  };
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);
   const toggleOpen = (key) => { openTouchedRef.current = true; setOpenKey((cur) => (cur === key ? null : key)); };
 
@@ -415,6 +438,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
         </button>
         <button
           onClick={addNew}
+          data-testid="exed-add"
           ref={addBtnRef}
           type="button"
           className="v2-arm-add"

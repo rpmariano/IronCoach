@@ -540,7 +540,7 @@ describe('MealRegistration — editar refeição existente', () => {
     expect(body.mode).toBe('manual');
     expect(body.meal_id).toBe('meal-3');
     expect(body.items).toEqual([
-      { name: 'Arroz', grams: '120' },
+      { name: 'Arroz', grams: 120 }, // em número, não texto (17.ª crítica, P1)
       { name: 'Frango', grams: 150 },
     ]);
     // O update direto não é usado neste caminho — quem grava é a Edge Function.
@@ -1536,6 +1536,38 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     mocks.updateMeal.mockReset().mockResolvedValue({ error: null });
     onClose.mockClear();
     useAppStore.setState({ profile: PROFILE, meals: [] });
+  });
+
+  it('17.ª crítica (P2): mexer na lista depois de ler avisa com «Anular», que repõe a lista e a leitura', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/Li 2/);
+    expect(analyzeBtn()).toBeEnabled();
+    addItem('Café', 50);
+    expect(await screen.findByText('A lista mudou: a leitura das fotos fica por refazer.')).toBeInTheDocument();
+    // A nota da leitura que já não vale sai.
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('');
+    expect(analyzeBtn()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(analyzeBtn()).toBeEnabled());
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/Li 2/);
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+  });
+
+  it('17.ª crítica (P2): tirar uma foto lida traz «Anular», que a repõe com a leitura', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.click(screen.getByRole('button', { name: /Remover foto 1/ }));
+    expect(screen.queryByAltText('Foto da refeição 1')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(await screen.findByAltText('Foto da refeição 1')).toBeInTheDocument();
+    await waitFor(() => expect(analyzeBtn()).toBeEnabled());
   });
 
   it('gate: com fotos por ler, «Guardar refeição» fica desativado e a leitura está junto das fotos', async () => {

@@ -125,6 +125,22 @@ describe('Onboarding — a dieta no resumo (8.ª crítica)', () => {
   it('«Como tudo» foi dito: «Como de tudo»', () => {
     expect(ateAoFecho('Como tudo')).toHaveTextContent('Como de tudo');
   });
+  // 17.ª crítica, P1: «Como tudo» apagava sem aviso o que se tinha marcado ou escrito.
+  it('com uma opção ou uma nota, «Como tudo» sai, e o resumo junta as notas às opções', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    for (let i = 0; i < 3; i += 1) clicar('Continuar');
+    expect(passo()).toBe('como-comes');
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: 'alergia a amendoim' } });
+    expect(screen.queryByRole('button', { name: 'Como tudo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vegetariano' }));
+    expect(screen.queryByRole('button', { name: 'Como tudo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: 'alergia a amendoim' } });
+    for (let i = 0; i < 4; i += 1) clicar('Continuar');
+    expect(passo()).toBe('fecho');
+    expect(screen.getByText('À mesa').closest('li')).toHaveTextContent('Vegetariano · alergia a amendoim');
+  });
 });
 
 describe('Onboarding — os passos guiados', () => {
@@ -340,6 +356,8 @@ describe('Onboarding — o que fica gravado', () => {
       meia('1h45');
       clicar('Continuar');
       expect(passo()).toBe('fecho');
+      // A distância com vírgula (17.ª crítica, P2: «21.1 km»).
+      expect(screen.getByText('A tua prova').closest('li')).toHaveTextContent('Meia de Lisboa · 21,1 km');
       clicar('Ver o Início primeiro');
       await waitFor(() => expect(raceInserts).toHaveLength(1));
       expect(raceInserts[0]).toMatchObject({ target_time: '1:45:00', target_time_seconds: 6300 });
@@ -706,7 +724,6 @@ describe('Onboarding — reentrada pelo Perfil', () => {
     });
 
     renderOnboarding({ reentry: true });
-    clicar('Vamos a isso');
 
     expect(screen.getByLabelText(/Como te chamo/)).toHaveValue('Rui');
     expect(screen.getByLabelText(/Nascimento/)).toHaveValue('1988-04-14');
@@ -734,6 +751,24 @@ describe('Onboarding — reentrada pelo Perfil', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  it('17.ª crítica (P2): a reentrada começa em «Quem és», sem a apresentação nem «Já uso a app noutro dispositivo»', () => {
+    renderOnboarding({ reentry: true });
+    expect(screen.queryByRole('button', { name: 'Vamos a isso' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Já uso a app/ })).toBeNull();
+    expect(screen.getByLabelText(/Como te chamo/)).toBeInTheDocument();
+  });
+
+  it('17.ª crítica (P2): na reentrada, «Ver o Início primeiro» vai de facto para o Início', async () => {
+    useAppStore.setState({ activeTab: 'perfil' });
+    const onDone = vi.fn();
+    renderOnboarding({ reentry: true, onDone });
+    percorrerTudoAPartirDoPasso2();
+    if (screen.queryByRole('button', { name: 'Ainda não tenho prova marcada' })) clicar('Ainda não tenho prova marcada');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(useAppStore.getState().activeTab).toBe('home');
+  });
+
   it('no primeiro acesso o primeiro passo não tem "Voltar"', () => {
     renderOnboarding();
     expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
@@ -744,7 +779,6 @@ describe('Onboarding — reentrada pelo Perfil', () => {
       raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: PROXIMA, distance_km: 21.1, race_type: 'trail' }],
     });
     renderOnboarding({ reentry: true });
-    clicar('Vamos a isso');
     clicar('Continuar'); // quem-es
     clicar('Continuar'); // objetivo
     clicar('Continuar'); // como-corres
@@ -800,6 +834,45 @@ describe('Onboarding — progresso anunciado', () => {
     expect(barra).toHaveAttribute('aria-valuenow', '1');
     expect(barra).toHaveAttribute('aria-valuemax', '7');
     expect(barra).toHaveAttribute('aria-valuetext', 'Passo 1 de 7');
+  });
+});
+
+describe('Onboarding — memórias (17.ª crítica, P2)', () => {
+  const irParaMemorias = () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar'); // objetivo
+    clicar('Continuar'); // como-corres
+    clicar('Continuar'); // como-comes
+    clicar('Continuar'); // memorias
+  };
+
+  it('uma memória repetida diz-se no campo e o texto fica; juntar deixa o foco no campo', () => {
+    irParaMemorias();
+    const campo = screen.getByLabelText('Nova memória');
+    fireEvent.change(campo, { target: { value: 'Joelho sensível' } });
+    clicar('Adicionar à memória');
+    expect(campo).toHaveValue('');
+    expect(campo).toHaveFocus();
+    fireEvent.change(campo, { target: { value: 'joelho sensível' } });
+    clicar('Adicionar à memória');
+    expect(campo).toHaveValue('joelho sensível');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(campo).toHaveAccessibleDescription(/Já tens esta memória na lista\./);
+    expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
+  });
+
+  it('tirar uma nota leva o foco à seguinte, e a última ao campo', async () => {
+    irParaMemorias();
+    const campo = screen.getByLabelText('Nova memória');
+    for (const t of ['Primeira', 'Segunda']) {
+      fireEvent.change(campo, { target: { value: t } });
+      clicar('Adicionar à memória');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Primeira' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover nota: Segunda' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Segunda' }));
+    await waitFor(() => expect(campo).toHaveFocus());
   });
 });
 
@@ -889,7 +962,6 @@ describe('Onboarding — a Carol responde', () => {
       raceEvents: [{ id: 'r1', name: 'Meia de Lisboa', date: PROXIMA, distance_km: 21.1, race_type: 'estrada' }],
     });
     renderOnboarding({ reentry: true });
-    clicar('Vamos a isso');
     clicar('Continuar');
     const nota = screen.getByTestId('carol-note');
     expect(nota).toHaveTextContent('Com a prova marcada, cada semana tem uma função. Antes de acabarmos, confirmamos a data.');
@@ -990,13 +1062,11 @@ describe('Onboarding — o histórico depois de fechar', () => {
     const go = espiaGo();
     const onDone = vi.fn();
     renderOnboarding({ reentry: true, onDone });
-    clicar('Vamos a isso');
     clicar('Continuar');
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(go).toHaveBeenCalledWith(-2);
+    expect(go).toHaveBeenCalledWith(-1);
     go.mockRestore();
   });
 });

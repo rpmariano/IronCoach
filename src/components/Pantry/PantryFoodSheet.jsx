@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Camera, ImagePlus, PencilLine, Check, Loader2, ChevronRight } from 'lucide-react';
 import { instantLabel } from '../../utils/dayLabel';
 import PremiumModal from '../shared/PremiumModal';
+import { useCloseGuard } from '../shared/useCloseGuard';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { compressImage } from '../../lib/image';
-import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
+import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, pantryFormProblem, pantryValueProblem, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { sameAccount } from '../../utils/accountScope';
 import '../../styles/v2-folhas.css';
@@ -49,6 +50,22 @@ function MicrosNote({ food, fresh }) {
 /* `parent` (bug #87): a ficha é de uma VARIANTE dele — "sem pele" de "coxa de
    frango". Sem Carol: o atleta dá o rótulo e os valores (por omissão os do
    genérico). `onVariant`: abre a ficha de uma variante nova deste alimento. */
+/* A linha a seguir à que sai (ou a anterior), ou o «+»: o foco não fica no body. */
+function nextRowAfter(id) {
+  const row = document.querySelector(`[data-food-id="${id}"]`);
+  const li = row?.closest('li');
+  const sib = li?.nextElementSibling || li?.previousElementSibling;
+  return sib?.querySelector('[data-food-id]')?.getAttribute('data-food-id') || null;
+}
+function focusRow(id) {
+  const tentar = (vezes) => setTimeout(() => {
+    const el = (id && document.querySelector(`[data-food-id="${id}"]`)) || (vezes === 0 ? document.querySelector('[data-testid="pantry-add-food"]') : null);
+    if (el) el.focus();
+    else if (vezes > 0) tentar(vezes - 1);
+  }, 60);
+  tentar(id ? 10 : 0);
+}
+
 export default function PantryFoodSheet({ food = null, parent = null, onClose, onVariant, onOpenVariant }) {
   const { profile, loadPantry, pantryFoods } = useAppStore();
   const { showToast } = useToast();
@@ -60,8 +77,11 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   const [description, setDescription] = useState('');
   const [confirmed, setConfirmed] = useState(food); // o que a Carol devolveu (ou o gravado)
   const [form, setForm] = useState(food ? toForm(food) : (parent ? { ...toForm(parent), name: '', variant_label: '' } : null));
+  // A ficha como veio (aberta, ou acabada de confirmar pela Carol): o que mudou daí perde-se ao fechar.
+  const [baseline, setBaseline] = useState(() => JSON.stringify(form));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false); // tentou guardar com um valor errado: todos dizem a sua frase
 
   const ask = async (payload) => {
     setBusy(true);
@@ -70,6 +90,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
       const f = await sameAccount(confirmPantryFood(payload));
       setConfirmed(f);
       setForm(toForm(f));
+      setBaseline(JSON.stringify(toForm(f)));
     } catch (e) {
       setError(e?.message || 'Não consegui ler este alimento.');
     } finally {
@@ -89,6 +110,13 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   };
 
   const save = async () => {
+    // Um valor fora do possível diz-se no campo e leva-se lá o foco, como no Perfil.
+    const bad = pantryFormProblem(form);
+    if (bad) {
+      setTried(true);
+      document.getElementById(`dsp-${bad.key}`)?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -129,29 +157,51 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     }
   };
 
-  const remove = async () => {
-    setBusy(true);
-    try {
-      if (isDemo) {
-        const st = useAppStore.getState();
-        st.setPantryFoods(st.pantryFoods.filter((f) => f.id !== food.id && f.parent_id !== food.id));
-      } else {
-        await sameAccount(deletePantryFood(food.id));
-        await sameAccount(loadPantry?.());
-      }
-      showToast(variantMode ? 'Variante apagada' : 'Tirado da despensa');
-      onClose();
-    } catch (e) {
-      setError(e?.message || 'Não consegui tirar.');
-      setBusy(false);
-    }
+  /* Tirar sai logo da lista, com «Anular» (17.ª crítica, P1): apagava no servidor ao primeiro toque, com as
+     variantes, sem aviso. Como os registos: só se apaga quando o aviso acaba. O foco vai à linha seguinte,
+     ou ao «+»; com «Anular», à linha reposta. */
+  const remove = () => {
+    const st = useAppStore.getState();
+    const before = st.pantryFoods || [];
+    const gone = before.filter((f) => f.id === food.id || f.parent_id === food.id);
+    const goneIds = new Set(gone.map((f) => f.id));
+    const nextFocus = nextRowAfter(food.id);
+    st.setPantryFoods(before.filter((f) => !goneIds.has(f.id)));
+    const nVar = gone.length - 1;
+    const message = variantMode ? 'Variante apagada.' : `Tirado da despensa${nVar > 0 ? `, com ${nVar === 1 ? 'a variante' : `as ${nVar} variantes`}` : ''}.`;
+    const restore = () => {
+      const now = useAppStore.getState().pantryFoods || [];
+      const nowIds = new Set(now.map((f) => f.id));
+      // Na ordem de antes; o que entrou entretanto fica no fim.
+      useAppStore.getState().setPantryFoods([...before.filter((f) => nowIds.has(f.id) || goneIds.has(f.id)), ...now.filter((f) => !before.some((b) => b.id === f.id))]);
+    };
+    let undone = false;
+    showToast(message, {
+      type: 'success',
+      action: { label: 'Anular', onClick: () => { undone = true; restore(); showToast('Anulado.'); focusRow(food.id); } },
+      onExpire: async () => {
+        if (undone || isDemo) return;
+        try {
+          await sameAccount(deletePantryFood(food.id));
+          await sameAccount(loadPantry?.());
+        } catch {
+          restore();
+          showToast(variantMode ? 'Não consegui apagar a variante. Voltou para a lista.' : 'Não consegui tirar da despensa. Voltou para a lista.', { type: 'error' });
+        }
+      },
+    });
+    onClose();
+    focusRow(nextFocus);
   };
 
   const field = (key, label, props = {}) => (
     <label className="v2-dsp-field">
       <span className="v2-dsp-lbl">{label}</span>
       <FieldInput
+        id={`dsp-${key}`}
         value={form[key]}
+        problem={pantryValueProblem(key, form)}
+        showProblem={tried}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         className="v2-dsp-in"
         {...props}
@@ -159,8 +209,15 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     </label>
   );
 
+  /* Uma confirmação da Carol por guardar também é trabalho: perde-se ao fechar. */
+  const dirty = (!!form && (JSON.stringify(form) !== baseline || (!editing && !!confirmed))) || (!form && !!description.trim());
+  const nomeFalta = form && !String(variantMode ? form.variant_label : form.name).trim();
+  const { requestClose, guardModal } = useCloseGuard({ dirty, onClose, onSave: save, busy, missing: !form ? 'Para guardar, a Carol ainda tem de confirmar o alimento.' : (nomeFalta ? 'Para guardar, falta o nome.' : null) });
+
   return (
-    <PremiumModal isOpen onClose={onClose} title={editing ? food.name : (variantMode ? `Nova variante · ${parent.name}` : 'Adicionar à despensa')} subtitle={editing ? undefined : (variantMode ? 'Os valores partem dos do genérico; ajusta-os.' : 'A Carol confirma os valores; tu podes ajustar.')} theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
+    <>
+    {guardModal}
+    <PremiumModal isOpen onClose={requestClose} title={editing ? food.name : (variantMode ? `Nova variante · ${parent.name}` : 'Adicionar à despensa')} subtitle={editing ? undefined : (variantMode ? 'Os valores partem dos do genérico; ajusta-os.' : 'A Carol confirma os valores; tu podes ajustar.')} theme="nutri" variant="bottom-sheet" maxWidth="max-w-md">
       <div className="v2-dsp-form" data-testid="pantry-food-sheet">
         {!editing && !form && (
           <>
@@ -225,8 +282,11 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
                 {EDITABLE_NUTRIENTS.map(({ key, label }) => (
                   <label key={key}>
                     <FieldInput
+                      id={`dsp-${key}`}
                       aria-label={`${label} por 100 g`}
                       inputMode="decimal"
+                      problem={pantryValueProblem(key, form)}
+                      showProblem={tried}
                       value={form[key]}
                       onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                       className="v2-dsp-in is-num"
@@ -293,5 +353,6 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
         )}
       </div>
     </PremiumModal>
+    </>
   );
 }

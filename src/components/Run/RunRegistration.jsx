@@ -834,7 +834,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !runIdToEdit) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord });
         }
         useAppStore.getState().setPendingCalendarDate(runDate);
@@ -918,13 +918,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (store.runRacePrefill) store.clearRunRacePrefill();
   }, []);
 
-  /* Seletor "Qual prova?" do FAB → chip "Competição": as provas agendadas a
-     ±7 dias de hoje, mais "Prova fora da agenda". Fora desta janela a
-     resposta certa é a agenda, não este ecrã. */
+  /* Seletor "Qual prova?" do FAB → chip "Competição": as provas agendadas até 7 dias atrás e até
+     hoje, mais "Prova fora da agenda". Fora desta janela a resposta certa é a agenda, não este ecrã.
+     A de amanhã já não entra (17.ª crítica, P1): gravava o resultado de uma prova por correr. */
   const racePickerOptions = useMemo(() => {
     const hoje = todayISO();
     return (raceEvents || [])
-      .filter(e => e?.date && e.status === 'agendada' && Math.abs(daysBetweenIso(e.date, hoje)) <= RACE_PICKER_WINDOW_DAYS)
+      .filter(e => e?.date && e.status === 'agendada' && e.date <= hoje && Math.abs(daysBetweenIso(e.date, hoje)) <= RACE_PICKER_WINDOW_DAYS)
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [raceEvents]);
 
@@ -1042,6 +1042,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
         const d = r.details || {};
         const saved = runFormValues(r);
+        /* A disciplina de uma prova gravada sem ela (17.ª crítica, P1): era sempre «10k», e uma meia aberta
+           e gravada sem mudanças ia reanalisada como 10 km. Vem da prova ligada, ou da distância. */
+        const linkedRace = (raceEvents || []).find((e) => e.id === (r.race_id || editPrefillRaceIdRef.current));
+        const savedRaceType = d.race_type || raceTypeFromRaceEvent(linkedRace) || (Number(r.distance_km) > 0 ? raceTypeFromRaceEvent({ distance_km: r.distance_km }) : '10k');
 
         setRunKind(persisted?.runKind ?? (r.kind || 'treino'));
         setRunTrainingType(persisted?.runTrainingType ?? (r.training_type || 'continuo'));
@@ -1094,7 +1098,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setParticipants(persisted?.participants ?? saved.participants);
         setGunTimeSeconds(persisted?.gunTimeSeconds ?? (d.gun_time_seconds || null));
         setOfficialSplits(persisted?.officialSplits ?? (Array.isArray(d.official_splits) ? d.official_splits : []));
-        setCompletedRaceType(persisted?.completedRaceType ?? (d.race_type || '10k'));
+        setCompletedRaceType(persisted?.completedRaceType ?? savedRaceType);
         // Uma corrida já ligada a uma prova reabre SEMPRE em modo prova — é
         // assim que se voltam a ver (e a corrigir) as memórias já guardadas.
         setRaceId(persisted?.raceId ?? (r.race_id || editPrefillRaceIdRef.current || null));
@@ -1120,7 +1124,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           duration: r.duration_seconds,
           rpe: r.effort_rpe,
           notes: r.notes || null,
-          details: r.details,
+          // Sem disciplina gravada, a que o formulário mostra não é uma mudança.
+          details: (r.kind === 'competicao' && !d.race_type) ? { ...d, race_type: savedRaceType } : r.details,
         }));
         /* Ligada só pela data, aberta pelo hub: guardar liga-a à prova (linkRunToRace). É uma alteração, e
            «Guardar alterações» não pode ficar desativado (revisão do 16.º lote, B3). */
@@ -1964,6 +1969,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       failValidation('Preenche o nome da corrida.');
       return;
     }
+    if (dateBlock()) {
+      failValidation(dateBlock());
+      return;
+    }
     if (runKind === 'treino' && !runTrainingType) {
       failValidation('Escolhe o tipo de treino.');
       return;
@@ -2324,6 +2333,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
     if (!runName.trim()) {
       failValidation('Preenche o nome da corrida.');
+      return;
+    }
+    if (dateBlock()) {
+      failValidation(dateBlock());
       return;
     }
     /* Design v2 (2.ª crítica, 2026-11-25): uma corrida sem distância nem tempo não se grava, nem
@@ -3110,6 +3123,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const savedForm = savedRun ? runFormValues(savedRun) : null;
   const hrOrderProblem = savedForm && Number(savedForm.avgHeartRate) === Number(avgHeartRate) && Number(savedForm.maxHeartRate) === Number(maxHeartRate) ? null : heartRateOrderProblem(avgHeartRate, maxHeartRate);
   const runDateProblem = recordDateProblem(runDate, { saved: savedRun?.date });
+  /* A data trava também no envio (17.ª crítica, P1): no modo prova a data vem da prova e o campo não
+     chegava a dizer nada; o resultado de uma prova de amanhã gravava-se. */
+  function dateBlock() {
+    if (!runDateProblem) return null;
+    return isRaceMode && runDate > todayISO() ? 'Esta prova ainda não chegou: o resultado regista-se no dia dela ou depois.' : runDateProblem;
+  }
   // A distância impossível (a da corrida já gravada, em que ninguém mexeu, não trava).
   const savedDistance = runIdToEdit ? Number((runs || []).find((r) => r.id === runIdToEdit)?.distance_km) : null;
   const distanceProblemV2 = savedDistance && Number(runDistance) === savedDistance ? null : raceDistanceProblem(runDistance);
@@ -4421,6 +4440,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       {/* Modal Bottom Sheet para métricas em falta */}
       <MissingMetricsBottomSheet
         isOpen={showMissingMetricsSheet}
+        saved={!!createdRunRef.current?.run}
         missingKeys={missingKeysList}
         sourceApp={runSourceApp}
         walk={isWalkSelected}
@@ -4471,9 +4491,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         onClose={() => finishEmptyRunPrompt(emptyRunPrompt)}
         onConfirm={deleteEmptyRun}
         isDeleting={deletingEmptyRun}
-        title="Apagar a corrida?"
+        title="Eliminar a corrida?"
         confirmLabel="Eliminar corrida"
-        message="A corrida ficou guardada sem distância e sem tempo. Queres apagá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
+        message="A corrida ficou guardada sem distância e sem tempo. Queres eliminá-la? Se não, fica como está e podes completá-la depois. Isto não se desfaz."
       />
 
       {/* O mesmo diálogo do formulário da prova (RunAgenda), pela mesma razão:

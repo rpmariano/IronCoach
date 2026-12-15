@@ -204,7 +204,7 @@ describe('O registo à mão · Design v2', () => {
   it('o aviso de saída com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', async () => {
     aMao();
     fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '8' } });
-    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '599' } }); // 5:99
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '5:99' } }); // três algarismos são minutos (17.ª crítica)
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByTestId('unsaved-missing')).toHaveTextContent(/^Por corrigir: /);
     expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();

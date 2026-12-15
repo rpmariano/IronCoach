@@ -569,6 +569,14 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
      os assuntos fora do dia da prova) ocupa o lugar da linha da Carol, com a ação dele. No dia da
      prova, o Início é só a prova. */
+  /* Dispensado o aviso, o painel sai: o foco vai à linha da Carol que fica no lugar dele, e não ao body
+     (17.ª crítica, P2). */
+  const focusAfterAlert = () => setTimeout(() => {
+    const el = document.querySelector('[data-testid="home-v2-carol"]') || document.querySelector('h1');
+    if (!el) return;
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus();
+  }, 60);
   const avisoGrave = diaDaProva ? null
     : (notices?.alerts || []).find((a) => a && a.severity && a.severity !== 'info' && !avisosDoTopo.some((t) => t.id === a.id)) || null;
   const forecast = useMemo(() => (race ? raceForecast({ race, runs, profile }) : null), [race, runs, profile]);
@@ -898,7 +906,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           <b className="v2-conflict-t"><i className="v2-dot" style={{ background: avisoGrave.severity === 'critical' ? 'var(--danger)' : 'var(--warn)' }} aria-hidden="true" />{avisoGrave.title}</b>
           <span className="v2-conflict-m">{avisoGrave.message}</span>
           {avisoGrave.onTalk && <button type="button" className="v2-act is-acc" onClick={avisoGrave.onTalk}>Falar com a Carol</button>}
-          {avisoGrave.onDismiss && <button type="button" className="v2-act" onClick={avisoGrave.onDismiss}>{avisoGrave.dismissLabel || 'Dispensar'}</button>}
+          {avisoGrave.onDismiss && <button type="button" className="v2-act" onClick={() => { avisoGrave.onDismiss(); focusAfterAlert(); }}>{avisoGrave.dismissLabel || 'Dispensar'}</button>}
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCloseGuard } from '../shared/useCloseGuard';
 import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
@@ -50,9 +51,14 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
   const remove = () => run(() => deleteExercise(exercise.id), 'Exercício tirado do Armário');
 
   const sub = exercise ? exerciseSubline(exercise) : '';
+  const dirty = name !== (exercise?.name ?? '') || category !== (exercise?.category ?? 'Outro')
+    || blockType !== (exercise?.block_type === 'cardio' ? 'cardio' : 'forca') || settings !== (exercise?.machine_settings ?? '');
+  const { requestClose, guardModal } = useCloseGuard({ dirty, onClose, onSave: save, busy, missing: name.trim() ? null : 'Para guardar, falta o nome.' });
 
   return (
-    <PremiumModal isOpen onClose={onClose} title={exercise ? exercise.name : 'Novo exercício'} subtitle={sub || 'O que fazes, e como afinas a máquina'} theme="gym" variant="bottom-sheet" maxWidth="max-w-md">
+    <>
+    {guardModal}
+    <PremiumModal isOpen onClose={requestClose} title={exercise ? exercise.name : 'Novo exercício'} subtitle={sub || 'O que fazes, e como afinas a máquina'} theme="gym" variant="bottom-sheet" maxWidth="max-w-md">
       <div className="v2-arm-form" data-testid="exercise-sheet">
         <label className="v2-arm-field" htmlFor="exercise-name">
           <span className="v2-arm-lbl">Nome</span>
@@ -110,5 +116,6 @@ export default function ExerciseSheet({ exercise = null, onClose }) {
         </div>
       </div>
     </PremiumModal>
+    </>
   );
 }

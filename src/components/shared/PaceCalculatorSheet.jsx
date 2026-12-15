@@ -167,6 +167,7 @@ function CampoTempo({ id, rotulo, sufixo, valor, derivado, erro, onChange, onBlu
       <div className="v2-fol-wrap">
         <DurationInput
           id={id}
+          clock={sufixo === '/km'}
           value={valor}
           onChange={onChange}
           onBlur={onBlur}

@@ -19,6 +19,7 @@ const UNIT_NAMES = {
   min: ['min', 'mins', 'minutos'], s: ['s', 'seg', 'segs', 'segundos'], bpm: ['bpm', 'batimentos por minuto'],
   spm: ['spm', 'ppm', 'passos/min', 'passos / min', 'passos por minuto'], kcal: ['kcal', 'cal', 'calorias'],
   ml: ['ml', 'mililitros'], l: ['l', 'litros'], '%': ['%'], w: ['w', 'watts'], passos: ['passos'], reps: ['rep', 'reps', 'repetições'],
+  anos: ['anos', 'ano'], dias: ['dias', 'dia'], lb: ['lb', 'lbs', 'libras'], mi: ['mi', 'milhas'],
 };
 const UNIT_OF = Object.fromEntries(Object.entries(UNIT_NAMES).flatMap(([k, names]) => names.map((n) => [n, k])));
 /** A unidade de um nome («metros» → «m»), ou null. */
@@ -44,7 +45,11 @@ const wrongUnit = (raw, unit) => {
   return w && unit && w !== unit ? w : null;
 };
 // As que se convertem: diz-se a conta, e não se faz às escondidas.
-const FACTOR = { 'm>km': 1 / 1000, 'km>m': 1000, 'g>kg': 1 / 1000, 'kg>g': 1000, 'cm>m': 1 / 100, 'm>cm': 100, 's>min': 1 / 60, 'min>s': 60 };
+const FACTOR = { 'm>km': 1 / 1000, 'km>m': 1000, 'g>kg': 1 / 1000, 'kg>g': 1000, 'cm>m': 1 / 100, 'm>cm': 100, 's>min': 1 / 60, 'min>s': 60, 'lb>kg': 0.45359237, 'mi>km': 1.609344, 'l>ml': 1000, 'ml>l': 1 / 1000 };
+/* O exemplo da frase vem do próprio campo (17.ª crítica, P2): «3 dias» dava «por exemplo 1200», e «160 lb»
+   na altura «por exemplo 10,5». Pela unidade; sem ela, pelo tipo de número. */
+const EXAMPLE = { km: '10,5', kg: '72,5', g: '150', m: '1200', cm: '180', kcal: '1800', anos: '35', dias: '4', bpm: '150', spm: '170', min: '45', s: '30', '%': '18,5', ml: '500', l: '1,5', w: '250', passos: '8000', reps: '12' };
+const exampleFor = (kind, unit) => EXAMPLE[unit] || (kind === 'metros' ? '1200' : '10,5');
 
 // «1,200» num campo de inteiros tanto pode ser 1200 (à inglesa) como 1,2: pergunta-se, não se adivinha.
 const AMBIGUOUS_RE = /^[1-9]\d{0,2},\d{3}$/;
@@ -80,7 +85,7 @@ export function numberTextProblem(kind, text, unit = null) {
     const t = String(text).trim();
     return `Escreve ${t.replace(',', '')} ou ${textFromNumber(Number(t.replace(',', '.')))}: «${t}» tanto pode ser um como o outro.`;
   }
-  return `Escreve só o número, por exemplo ${kind === 'metros' ? '1200' : '10,5'}.`;
+  return `Escreve só o número, por exemplo ${exampleFor(kind, unit)}.`;
 }
 
 /** O valor guardado, como se mostra no campo. Nos inteiros, no máximo uma casa, e na carga duas: um 450.125

@@ -86,6 +86,33 @@ export const EDITABLE_NUTRIENTS = [
 export const toNumber = (v) => Number(String(v ?? '').trim().replace(',', '.'));
 const round1 = (n) => Math.round(toNumber(n) * 10) / 10;
 
+/* Os limites da despensa (17.ª crítica, P2): 5 000 kcal ou 150 g de proteína por 100 g passavam, e um -3
+   gravava-se 0 sem uma palavra. Por 100 g, nada passa de 900 kcal (gordura pura) nem de 100 g. */
+const PANTRY_LIMITS = { calories_per_100g: [0, 900, 'kcal'], protein_per_100g: [0, 100, 'g'], carbs_per_100g: [0, 100, 'g'], fat_per_100g: [0, 100, 'g'], portion_grams: [1, 5000, 'g'] };
+const fmtN = (n) => String(n).replace('.', ',');
+/** O problema de um valor da ficha da despensa, ou null. `values`: a ficha inteira (a soma dos macros). */
+export function pantryValueProblem(key, values) {
+  const raw = String(values?.[key] ?? '').trim();
+  if (!raw || !PANTRY_LIMITS[key]) return null;
+  const v = toNumber(raw);
+  const [min, max, unit] = PANTRY_LIMITS[key];
+  if (!Number.isFinite(v)) return 'Escreve só o número, por exemplo 12,5.';
+  if (v < min || v > max) return `Escreve um valor entre ${fmtN(min)} e ${fmtN(max)} ${unit}${key === 'portion_grams' ? '' : ' por 100 g'}.`;
+  if (['protein_per_100g', 'carbs_per_100g', 'fat_per_100g'].includes(key)) {
+    const soma = ['protein_per_100g', 'carbs_per_100g', 'fat_per_100g'].reduce((t, k) => t + (toNumber(values?.[k]) || 0), 0);
+    if (soma > 100.5) return `Proteína, hidratos e gordura somam ${fmtN(Math.round(soma * 10) / 10)} g em 100 g. Confirma os três.`;
+  }
+  return null;
+}
+/** O primeiro valor errado da ficha: { key, message } ou null. */
+export function pantryFormProblem(values) {
+  for (const key of ['portion_grams', ...EDITABLE_NUTRIENTS.map((n) => n.key)]) {
+    const message = pantryValueProblem(key, values);
+    if (message) return { key, message };
+  }
+  return null;
+}
+
 /** "1 fatia, 40 g" · "170 g" · "" */
 export function portionText(food) {
   const g = Number(food?.portion_grams);

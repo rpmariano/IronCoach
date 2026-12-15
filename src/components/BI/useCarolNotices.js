@@ -64,6 +64,8 @@ export default function useCarolNotices() {
   // marca em localStorage, que não é estado do React — este contador faz os
   // useMemo voltarem a ler.
   const [alertDismissals, setAlertDismissals] = useState(0);
+  // O aviso da carga dispensado há pouco: some já, e só se grava quando o «Anular» deixa de estar à mão.
+  const [loadHidden, setLoadHidden] = useState(null);
 
   const today = todayISO();
 
@@ -301,7 +303,7 @@ export default function useCarolNotices() {
         logImpressionDismissed({ kind: 'alert', key: planResume.candidate.key, title: PLAN_RESUME_TITLE });
       },
     });
-  } else if (loadTopic) {
+  } else if (loadTopic && loadHidden !== loadTopic.signature) {
     alerts.push({
       id: 'carga',
       state: loadTopic.state,
@@ -315,10 +317,22 @@ export default function useCarolNotices() {
         setCoachIntent({ kind: 'load_topic', raceId: loadTopic.raceId, state: loadTopic.state, signature: loadTopic.signature });
         setActiveTab('coach');
       },
+      /* «Dispensar» com «Anular» (17.ª crítica, P2): era definitivo, sem retorno, e o foco caía no body. */
       onDismiss: () => {
-        markLoadTopicHandled(profile?.id, loadTopic.signature);
-        setAlertDismissals((n) => n + 1);
-        logImpressionDismissed({ kind: 'alert', key: loadTopic.signature, title: LOAD_TOPIC_TITLE });
+        const { signature } = loadTopic;
+        const userId = profile?.id;
+        let undone = false;
+        setLoadHidden(signature);
+        showToast('Aviso da carga dispensado.', {
+          type: 'success',
+          action: { label: 'Anular', onClick: () => { undone = true; setLoadHidden(null); showToast('Anulado.'); } },
+          onExpire: () => {
+            if (undone) return;
+            markLoadTopicHandled(userId, signature);
+            setAlertDismissals((n) => n + 1);
+            logImpressionDismissed({ kind: 'alert', key: signature, title: LOAD_TOPIC_TITLE });
+          },
+        });
       },
     });
   } else if (cupMap) {

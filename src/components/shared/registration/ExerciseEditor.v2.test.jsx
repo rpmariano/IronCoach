@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import ExerciseEditor from './ExerciseEditor';
+import { ToastProvider } from '../ToastProvider';
 import { setDesignV2 } from '../../../utils/designV2';
 
 /* #124 e #126 (v2): só o exercício ativo aberto, com o nome, o resumo e o ⋯; o tipo, «Marcar
@@ -107,6 +108,18 @@ describe('Ginásio v2 — o exercício (#124, #126)', () => {
     fireEvent.click(mais);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar Gémeos na máquina' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Adicionar exercício/ }));
+  });
+
+  it('eliminar um exercício traz «Anular», que o repõe no mesmo sítio com as séries (17.ª crítica, P2)', () => {
+    render(<ToastProvider><Harness /></ToastProvider>);
+    open('Gémeos na máquina');
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Gémeos na máquina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Gémeos na máquina' }));
+    expect(block('Gémeos na máquina')).toBeUndefined();
+    expect(screen.getByText('Gémeos na máquina eliminado.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+    expect(screen.getAllByTestId('exercicio-bloco').map((b) => b.textContent.includes('Gémeos'))[0]).toBe(true);
+    expect(within(block('Gémeos na máquina')).getAllByTestId('serie-feita').length).toBeGreaterThan(0);
   });
 
   it('força → cardio → força repõe as séries escritas', () => {

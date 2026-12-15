@@ -480,7 +480,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       abrirDetalhes();
       expect(distanceInput()).toHaveAttribute('inputmode', 'decimal');
       fireEvent.click(screen.getByRole('button', { name: /^Meia maratona$/ }));
-      expect(distanceInput().value).toBe('21.0975');
+      expect(distanceInput().value).toBe('21,0975');
       expect(distanceInput().validity.valid).toBe(true);
     });
 
@@ -560,7 +560,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       abrirDetalhes();
 
       fireEvent.click(screen.getByRole('button', { name: 'Meia maratona' }));
-      expect(distanceInput().value).toBe('21.0975');
+      expect(distanceInput().value).toBe('21,0975');
     });
   });
 
@@ -974,6 +974,24 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
     expect(screen.getByText(/Vai chocar com o plano/i)).toBeInTheDocument();
     expect(screen.getByText(/depois de guardares, quero falar/)).toBeInTheDocument();
     expect(screen.getByText(/Outra Prova/i)).toBeInTheDocument();
+  });
+
+  it('17.ª crítica (P2): uma prova nova com um plano aceite a preparar outra começa «Secundária», sem o aviso', () => {
+    useAppStore.setState({
+      editingRaceId: null,
+      coachPlans: [{ id: 'p1', status: 'aceite', race_id: 'outra-prova', period_start: todayISO(), period_end: EXISTING_RACE.date }],
+    });
+    renderAgenda();
+    abrirDetalhes();
+    expect(screen.getByLabelText('Prioridade desta prova')).toHaveValue('b');
+    expect(screen.queryByText(/Vai chocar com o plano/i)).not.toBeInTheDocument();
+  });
+
+  it('17.ª crítica (P2): sem outra principal nem plano, uma prova nova começa «Principal»', () => {
+    useAppStore.setState({ editingRaceId: null, coachPlans: [], raceEvents: [] });
+    renderAgenda();
+    abrirDetalhes();
+    expect(screen.getByLabelText('Prioridade desta prova')).toHaveValue('a');
   });
 
   it('a prova cai um dia DEPOIS do fim do plano: não avisa', () => {

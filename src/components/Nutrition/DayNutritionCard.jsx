@@ -60,8 +60,10 @@ export default function DayNutritionCard({
   // A água tem interruptor (v1 lite): desligada, a linha dela sai.
   const waterOn = useFeature('water');
   const isToday = dayISO >= todayISO;
-  const hits = rows.filter((r) => r.status === 'ok').length;
-  const recorded = rows.some((r) => r.status !== 'sem_registo');
+  // A água desligada não conta (17.ª crítica, P2): dizia «0 de 5» com quatro linhas à vista.
+  const shown = rows.filter((r) => waterOn || r.key !== 'water');
+  const hits = shown.filter((r) => r.status === 'ok').length;
+  const recorded = shown.some((r) => r.status !== 'sem_registo');
   return (
     <section data-testid="day-nutrition-card" className="v2-evo-nutri-card v2-evo-nutri-day">
       <div className="v2-evo-nutri-daynav">
@@ -73,7 +75,7 @@ export default function DayNutritionCard({
           <p className="v2-evo-nutri-daysub">
             {isToday
               ? (recorded ? 'Ainda em curso, só conta quando acabar' : 'Ainda sem registos hoje')
-              : (recorded ? `${hits} de ${rows.length} objetivos atingidos` : 'Sem registos neste dia')}
+              : (recorded ? `${hits} de ${shown.length} objetivos atingidos` : 'Sem registos neste dia')}
           </p>
         </div>
         <button type="button" onClick={onNext} disabled={isToday} aria-label="Dia seguinte" className="v2-evo-nutri-arrow">
@@ -89,7 +91,7 @@ export default function DayNutritionCard({
       )}
 
       <ul ref={bars.ref} className="v2-evo-nutri-rows" aria-label="Objetivos do dia">
-        {rows.filter((r) => waterOn || r.key !== 'water').map((r, i) => {
+        {shown.map((r, i) => {
           // Em hoje, só o que já vai ("Até agora · 52%"); sem registo continua a dizê-lo.
           const s = isToday && r.status !== 'sem_registo' ? IN_PROGRESS : STATUS[r.status];
           const pct = r.target > 0 ? Math.min(1, r.value / r.target) : 0;

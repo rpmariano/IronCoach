@@ -28,6 +28,7 @@ import { NUTRIENT_META, NUTRIENT_ORDER } from '../../utils/nutrition';
 import { capitalize } from '../../utils/verdicts/shared';
 import { useCalendarPeriod } from '../../utils/useCalendarPeriod';
 import { useTodayISO } from '../../utils/useTodayISO';
+import { useFeature } from '../../utils/features';
 import { fmtInt, markedDaysNote, rangeText, summaryHeaderText, wherePast } from './nutritionText';
 
 /**
@@ -52,8 +53,9 @@ import { fmtInt, markedDaysNote, rangeText, summaryHeaderText, wherePast } from 
  */
 
 /** As 5 linhas do resumo (PeriodSummary) a partir da vista. */
-export function summaryRowsOf(view, { aComecar = false } = {}) {
-  return NUTRIENT_ORDER.map((key) => {
+export function summaryRowsOf(view, { aComecar = false, waterOn = true } = {}) {
+  // A água desligada não tem linha (17.ª crítica, P2), como no Dia.
+  return NUTRIENT_ORDER.filter((key) => waterOn || key !== 'water').map((key) => {
     const meta = NUTRIENT_META[key];
     const s = view.summary.byKey[key];
     const goalVal = s.goal ?? Number(view.goalsToday?.[GOAL_KEY[key]]);
@@ -196,6 +198,7 @@ function EnteredProviders({ entered, children }) {
 }
 
 export default function NutritionDashboard() {
+  const waterOn = useFeature('water');
   /* Seletor com useShallow em vez de `useAppStore()` inteiro (2026-10-04): sem
      seletor, qualquer alteração ao store — um deslize entre separadores
      mexe em `lastDashboardTab` — redesenhava este separador mesmo escondido. */
@@ -328,7 +331,7 @@ export default function NutritionDashboard() {
   const cedo = v.earlyState === 'cedo';
   const desde = v.startsBeforeData ? rangeText(v.dataStartISO, v.dataStartISO, today) : null;
   const nav = <PeriodNav cal={cal} module="nutricao" closedDays={v.closedDays.length} dataStartISO={v.dataStartISO} />;
-  const rows = summaryRowsOf(v, { aComecar });
+  const rows = summaryRowsOf(v, { aComecar, waterOn });
 
   if (aComecar) {
     // R8 (ecrã "Semana · segunda-feira"): nada fechado ainda — o resumo a "—",

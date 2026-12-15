@@ -83,6 +83,8 @@ describe('Calendário — Design v2', () => {
     expect(mais).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(within(card).getByRole('button', { name: 'Eliminar prova' }));
     expect(await screen.findByTestId('race-remove-race')).toHaveTextContent('«Meia de Lisboa» sai do calendário');
+    // 17.ª crítica (P2): uma prova que não é objetivo do plano não fala do plano.
+    expect(screen.getByTestId('race-remove-race')).not.toHaveTextContent(/plano/);
   });
 
   it('o «Ver tudo» da prova diz o que o cartão de sempre dizia: o ritmo-alvo e as semanas do ciclo', () => {

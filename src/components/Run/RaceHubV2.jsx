@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, TrendingUp } from 'lucide-react';
+import { ChevronDown, Info, TrendingUp } from 'lucide-react';
 import '../../styles/v2-components.css';
 import { semTravessao } from '../../utils/noDash';
 import { formatDuration, formatPace } from '../../utils/run';
@@ -52,7 +52,9 @@ function Split({ row, effort }) {
   const id = `v2-sp-${row.fromKm}-${row.toKm}`;
   return (
     <div className={`v2-sp-wrap${row.label === 'subida' ? ' is-up' : ''}`} data-testid="race-hub-v2-split">
-      <button type="button" className="v2-sp" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+      {/* O nome diz as unidades (17.ª crítica, P2): era «6 a 7 5:00 Decide aqui 35:14». */}
+      <button type="button" className="v2-sp" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}
+        aria-label={`Do km ${kmN(row.fromKm)} ao ${kmN(row.toKm)}: ${formatPace(row.paceSecPerKm)} por km, ${splitShortLabel(row)}. Ao fim deste troço, ${formatDuration(row.cumulativeSeconds)}.`}>
         <span className="v2-km">{kmN(row.fromKm)} a {kmN(row.toKm)}</span>
         <span className="min-w-0">
           <span className="v2-pace" style={effort ? { color: 'var(--v2-ink2)' } : undefined}>
@@ -60,7 +62,7 @@ function Split({ row, effort }) {
             {/* A subida: a tinta de sempre e um ícone (4.ª crítica, P1: o ciano é da Carol). */}
             {row.label === 'subida' && <TrendingUp size={14} className="v2-sp-up" aria-hidden="true" data-testid="race-hub-v2-split-up" />}
           </span>
-          <span className="v2-w" data-testid="race-hub-v2-split-label">{splitShortLabel(row)}</span>
+          <span className="v2-w" data-testid="race-hub-v2-split-label">{splitShortLabel(row)}<ChevronDown size={13} className={`v2-sp-chev${open ? ' is-open' : ''}`} aria-hidden="true" /></span>
         </span>
         <span className="v2-cum">{formatDuration(row.cumulativeSeconds)}</span>
       </button>
@@ -73,6 +75,7 @@ function Splits({ plan }) {
   const effort = plan.effortMode;
   return (
     <div className="v2-splits" data-testid="race-hub-v2-splits">
+      <div className="v2-sp is-head" aria-hidden="true" data-testid="race-hub-v2-splits-head"><span>Km</span><span>Ritmo /km</span><span>Acumulado</span></div>
       {plan.rows.map((row) => <Split key={`${row.fromKm}-${row.toKm}`} row={row} effort={effort} />)}
       {plan.fuel?.length > 0 && (
         <div className="v2-sp is-stop" data-testid="race-hub-v2-fuel">
@@ -140,11 +143,11 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
       )}
       {plan && (
         <div className="v2-plan-img">
-          <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-save-image" disabled={busy} onClick={() => guardar()}>
+          <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-save-image" aria-disabled={busy || undefined} onClick={() => { if (!busy) guardar(); }}>
             {busy ? 'A preparar a imagem…' : 'Guardar como imagem'}
           </button>
           {canShareFiles() && (
-            <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-share-image" disabled={busy} onClick={() => guardar({ viaShare: true })}>
+            <button type="button" className="v2-btn is-quiet" data-testid="race-pacing-share-image" aria-disabled={busy || undefined} onClick={() => { if (!busy) guardar({ viaShare: true }); }}>
               Partilhar
             </button>
           )}

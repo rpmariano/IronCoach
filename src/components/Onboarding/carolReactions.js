@@ -33,7 +33,7 @@ export function firstName(displayName) {
 
 const SOBRE_OBJETIVO = {
   // «Antes de acabarmos»: a prova é o passo 7, não daqui a três (16.ª crítica; frase aprovada pelo Rui).
-  prova: { mood: 'happy', text: 'Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é.' },
+  prova: { mood: 'happy', text: 'Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é a prova.' },
   ritmo: { mood: 'neutral', text: 'Correr mais rápido começa por correr devagar a maior parte do tempo. Vais estranhar ao início. É de propósito.' },
   saude: { mood: 'neutral', text: 'Então a regularidade conta mais do que qualquer treino. Prefiro três corridas por semana que duram o ano a cinco que duram um mês.' },
   regresso: { mood: 'worried', text: 'Voltar é quando mais gente se lesiona: a cabeça lembra-se do ritmo antigo, as pernas não. Começamos abaixo do que achas que aguentas.' },

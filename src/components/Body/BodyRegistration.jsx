@@ -25,7 +25,7 @@ import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/re
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
-import { bodyMetricProblem, recordDateProblem } from '../../utils/plausibleValues';
+import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -256,7 +256,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !isEditing) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord });
         }
         useAppStore.getState().setPendingCalendarDate(date);
@@ -641,12 +641,14 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // Uma medida de cada vez, com o peso ao lado: a massa muscular não pode passar dele.
   const savedAssessment = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
   const dateProblem = recordDateProblem(date, { saved: savedAssessment?.date });
+  const timeProblem = recordTimeProblem(date, assessmentTime, { saved: savedAssessment?.assessment_time || savedAssessment?.time });
   const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
     <div key={`${m.key}-${restoreSeq}`} className="min-w-0">
       <label htmlFor={`br-${m.key}`} className="v2-bodyreg-lbl">{m.label} {m.unit && `(${m.unit})`}</label>
       <FieldInput
-        number="decimal"
+        // Os inteiros (kcal, idade, visceral) leem os milhares: «1.800» kcal eram 1,8 (17.ª crítica, P2).
+        number={m.dec === 0 ? 'metros' : 'decimal'}
         id={`br-${m.key}`}
         problem={metricProblem(m)}
         showProblem={metricsTried}
@@ -748,6 +750,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
               id="br-hora-da-avaliacao"
               type="time"
               required
+              problem={timeProblem}
               className="v2-bodyreg-field v2-num"
               aria-invalid={errorMsg === TIME_MISSING_TEXT || undefined}
               aria-describedby={errorMsg === TIME_MISSING_TEXT ? REG_ERROR_ID : undefined}

@@ -81,12 +81,36 @@ describe('useCarolNotices — o aviso da carga no lugar do cartão', () => {
     expect(useAppStore.getState().activeTab).toBe('coach');
   });
 
-  it('«Dispensar» cala este estado', () => {
-    useAppStore.setState({ logImpressionDismissed: vi.fn() });
+  it('«Dispensar» cala este estado; só se grava quando o «Anular» deixa de estar à mão (17.ª crítica, P2)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+    const dispensado = vi.fn();
+    useAppStore.setState({ logImpressionDismissed: dispensado });
     const wrapper = ({ children }) => <ToastProvider>{children}</ToastProvider>;
     const { result, rerender } = renderHook(() => useCarolNotices(), { wrapper });
     act(() => { result.current.alerts.find((a) => a.id === 'carga').onDismiss(); });
     rerender();
     expect(result.current.alerts.find((a) => a.id === 'carga')).toBeUndefined();
+    expect(dispensado).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(12000); });
+    rerender();
+    expect(dispensado).toHaveBeenCalledWith(expect.objectContaining({ kind: 'alert', key: 'load:meia:conflito' }));
+    expect(result.current.alerts.find((a) => a.id === 'carga')).toBeUndefined();
+  });
+
+  it('«Anular» repõe o aviso da carga, sem o gravar', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+    const dispensado = vi.fn();
+    useAppStore.setState({ logImpressionDismissed: dispensado });
+    const { fireEvent } = await import('@testing-library/react');
+    const wrapper = ({ children }) => <ToastProvider>{children}</ToastProvider>;
+    const { result, rerender } = renderHook(() => useCarolNotices(), { wrapper });
+    act(() => { result.current.alerts.find((a) => a.id === 'carga').onDismiss(); });
+    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Anular'));
+    rerender();
+    expect(result.current.alerts.find((a) => a.id === 'carga')).toBeDefined();
+    act(() => { vi.advanceTimersByTime(12000); });
+    expect(dispensado).not.toHaveBeenCalled();
   });
 });
