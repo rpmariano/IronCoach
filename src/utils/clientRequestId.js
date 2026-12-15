@@ -49,14 +49,20 @@ export const SAVE_NETWORK_TEXT = 'A ligação falhou. Pode já ter ficado guarda
 export const READ_NETWORK_TEXT = 'A ligação falhou. Os prints não chegaram a sair do telemóvel.';
 export const READ_TIMEOUT_TEXT = 'A leitura demorou demais. A rede está lenta, ou o servidor está ocupado.';
 export const READ_FALLBACK_TEXT = 'Não consegui ler os prints agora.';
-export function readErrorText(res) {
+/* 18.ª crítica, P2: o texto do servidor num 500 podia ser o do Postgres, em inglês. Só passa o de uma
+   resposta 4xx (a quota, a sessão, uma validação), que é a frase escrita para o atleta; num 5xx não. */
+const athleteText = (res) => (res?.serverText && !(Number(res?.status) >= 500) ? res.serverText : null);
+/** Um 5xx: o servidor respondeu, e a ligação não teve culpa. */
+export const SAVE_SERVER_TEXT = 'Não consegui guardar agora: a falha foi do servidor, não da tua ligação. Tenta de novo. Não fica repetido.';
+export function readErrorText(res, fallback = READ_FALLBACK_TEXT) {
   if (res?.isNetwork) return READ_NETWORK_TEXT;
   if (res?.isTimeout) return READ_TIMEOUT_TEXT;
-  if (res?.serverText) return res.serverText;
+  if (Number(res?.status) >= 500) return fallback;
+  if (athleteText(res)) return athleteText(res);
   // Um erro já em PT (de quem chama, ou do servidor sem serverText) passa; o técnico em inglês, não.
   const e = typeof res?.error === 'string' ? res.error : '';
   if (e && !/edge function|failed to|non-2xx|fetch|network|typeerror|status code/i.test(e)) return e;
-  return READ_FALLBACK_TEXT;
+  return fallback;
 }
 
 export function saveErrorText(res) {
@@ -65,6 +71,10 @@ export function saveErrorText(res) {
   /* #116: só o texto que o servidor escreveu para o atleta (serverText). Sem ele, o error é o da
      supabase-js, em inglês («Edge Function returned a non-2xx status code») — um 502/546 do gateway
      — e o atleta via «Edge Function». O servidor não gravou (ou gravou e a idempotência apanha). */
-  if (res && 'serverText' in res) return res.serverText || 'Não consegui guardar agora. Tenta de novo. Não fica repetido.';
-  return res?.error || 'Falha a guardar. Tenta novamente.';
+  if (Number(res?.status) >= 500) return SAVE_SERVER_TEXT;
+  if (res && 'serverText' in res) return athleteText(res) || 'Não consegui guardar agora. Tenta de novo. Não fica repetido.';
+  // Um erro já em PT (de quem chama) passa; o técnico em inglês, não.
+  const e = typeof res?.error === 'string' ? res.error : '';
+  if (e && !/edge function|failed to|non-2xx|fetch|network|typeerror|status code|duplicate key|violates|constraint|column|relation|syntax|null value/i.test(e)) return e;
+  return 'Não consegui guardar agora. Tenta de novo. Não fica repetido.';
 }

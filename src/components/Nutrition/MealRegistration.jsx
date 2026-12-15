@@ -498,7 +498,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       }, ANALYZE_TIMEOUT_MS));
       if (seq !== readSeqRef.current) return; // as fotos mudaram a meio: esta leitura já não vale
       // A quota do dia (429): saveError marca-a — a frase da Carol, sem «Tentar de novo».
-      if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res));
+      if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
       if (!items.length) {

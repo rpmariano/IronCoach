@@ -1684,12 +1684,13 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
   });
 
   it('leitura falhada: diz porquê, abre o gravar, e grava pelo caminho de antes (a Carol lê ao gravar)', async () => {
-    mocks.preview.mockResolvedValue({ data: null, error: 'Não consegui ler as fotos.', serverText: 'Não consegui ler as fotos.', status: 502, isNetwork: false });
+    // 18.ª crítica: num 5xx, a frase é a da app, não a do servidor.
+    mocks.preview.mockResolvedValue({ data: null, error: 'Internal error', serverText: 'Internal error', status: 502, isNetwork: false });
     mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-f' }, items: [] }, error: null });
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
     await readPhotos();
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos. Podes tentar outra vez, ou guardar assim');
+    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('Não consegui ler as fotos agora. Podes tentar outra vez, ou guardar assim');
     expect(screen.queryByTestId('meal-read-items')).toBeNull();
     expect(analyzeBtn()).toBeEnabled();
 
