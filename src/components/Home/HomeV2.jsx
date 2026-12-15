@@ -267,10 +267,12 @@ const HalfDot = ({ done, open }) => (
   </svg>
 );
 
-/* O losango oco da prova por correr ou por registar (13.ª crítica, P2): só a corrida leva o visto. */
-const HollowDiamond = ({ color }) => (
-  <svg className="v2-week-hollow" data-kind="prova" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+/* O losango oco da prova por correr (13.ª crítica, P2): só a corrida leva o visto. A que já passou e
+   falta registar leva um ponto no meio (14.ª crítica, P2): oca, parecia «por correr». */
+const HollowDiamond = ({ color, pending = false }) => (
+  <svg className="v2-week-hollow" data-kind="prova" data-state={pending ? 'por-registar' : 'por-correr'} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+    {pending && <circle cx="8" cy="8" r="2" fill={color} />}
   </svg>
 );
 
@@ -309,7 +311,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               <span className="v2-week-k" aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
-                  : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} />
+                  : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} pending={provaPorRegistar} />
                   : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>

@@ -3,6 +3,8 @@ import { render, screen, fireEvent, cleanup, act, waitFor, within } from '@testi
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAppStore } from '../../store';
 import { setDesignV2 } from '../../utils/designV2';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { addDaysISO, todayISO } from '../../lib/utils';
 import { ToastProvider } from './ToastProvider';
 import { resumedText } from './registration/DraftResumed';
@@ -183,6 +185,47 @@ describe('uma só legenda dos dias', () => {
     useAppStore.setState({ raceEvents: [{ ...prova, date: hoje, status: 'concluida' }], runs: [{ id: 'r1', kind: 'competicao', race_id: 'p1', date: hoje, distance_km: 10, duration_seconds: 3000 }] });
     monta(<Calendar />);
     expect(marca(hoje)).toHaveClass('is-done');
+  });
+});
+
+/* 14.ª crítica, P2: a prova que passou e falta registar parecia «por correr» (o mesmo losango oco). */
+describe('a prova por registar tem o seu sinal', () => {
+  const hoje = todayISO();
+  const ontem = addDaysISO(hoje, -1);
+  // Na mesma semana (a faixa começa à segunda) e no mesmo mês (o Calendário abre neste).
+  const naMesma = new Date(`${hoje}T12:00:00`).getDay() !== 1 && ontem.slice(0, 7) === hoje.slice(0, 7);
+  const prova = { id: 'p1', name: 'Tejo', date: ontem, distance_km: 10, race_type: 'estrada', status: 'agendada' };
+  // A faixa só aparece com um plano aceite.
+  beforeEach(() => useAppStore.setState({
+    coachPlans: [{ id: 'pl', status: 'aceite', period_start: addDaysISO(hoje, -10), period_end: addDaysISO(hoje, 10) }],
+    coachPlanItems: [{ id: 'i1', plan_id: 'pl', planned_date: hoje, kind: 'corrida', training_type: 'rodagem', target_distance_km: 8, status: 'pendente' }],
+  }));
+  it('a legenda diz o losango por registar e o dia feito em parte', async () => {
+    monta(<Home />);
+    const legenda = await screen.findByTestId('home-v2-week-legend', {}, { timeout: 15000 });
+    expect(legenda).toHaveTextContent('prova por correrprova por registarfeito em parte');
+  });
+  it.runIf(naMesma)('na faixa do Início e no Calendário, o losango leva o ponto', async () => {
+    useAppStore.setState({ raceEvents: [prova], runs: [] });
+    const a = monta(<Home />);
+    await screen.findByTestId('home-v2-week', {}, { timeout: 15000 });
+    expect(document.querySelector('[data-testid="home-v2-week"] svg[data-kind="prova"]')).toHaveAttribute('data-state', 'por-registar');
+    expect(document.querySelector('[data-testid="home-v2-week"] svg[data-kind="prova"] circle')).not.toBeNull();
+    a.unmount();
+    useAppStore.setState({ raceEvents: [{ ...prova, date: addDaysISO(hoje, 1) }] });
+    const b = monta(<Home />);
+    await screen.findByTestId('home-v2-week', {}, { timeout: 15000 });
+    const porCorrer = document.querySelector('[data-testid="home-v2-week"] svg[data-kind="prova"]');
+    if (porCorrer) { expect(porCorrer).toHaveAttribute('data-state', 'por-correr'); expect(porCorrer.querySelector('circle')).toBeNull(); }
+    b.unmount();
+    useAppStore.setState({ raceEvents: [prova] });
+    monta(<Calendar />);
+    const marca = screen.getByTestId(`calendar-day-${ontem}`).querySelector('[data-mark="prova"]');
+    expect(marca).toHaveAttribute('data-state', 'por-registar');
+    // O ponto do meio é um ::after na cor da prova (o jsdom não desenha pseudo-elementos: lê-se a regra).
+    expect(marca.style.color).not.toBe('');
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/v2-calendar.css'), 'utf8');
+    expect(css).toMatch(/\.v2-cal-mark\.is-prova\.is-hollow\[data-state="por-registar"\]::after \{[^}]*background: currentColor/);
   });
 });
 

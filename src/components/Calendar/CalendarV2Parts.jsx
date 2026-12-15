@@ -107,7 +107,7 @@ export function CalendarMonthV2({
               <span className="v2-cal-dots" aria-hidden="true">
                 {/* A forma também diz o tipo (3.ª crítica, P2): a prova é um losango. */}
                 {isRace && (raceHollow
-                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state={provas.some((p) => p.porRegistar) ? 'por-registar' : 'por-correr'} style={{ borderColor: TYPE_COLOR.prova }} />
+                  ? <i className="v2-cal-mark is-prova is-hollow" data-mark="prova" data-state={provas.some((p) => p.porRegistar) ? 'por-registar' : 'por-correr'} style={{ borderColor: TYPE_COLOR.prova, color: TYPE_COLOR.prova }} />
                   : <DoneMark type="prova" color={TYPE_COLOR.prova} />)}
                 {marks.map((m) => {
                   const oco = m.hollow || (m.planned && m.key === 'prova');
