@@ -401,7 +401,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
   });
 
-  it('a editar uma prova: ao gravar, volta ao separador de origem sem tocar no Calendário', async () => {
+  // 18.ª crítica, P2: editada a partir do hub, volta ao hub dela, não à lista.
+  it('a editar uma prova: ao gravar, volta ao hub dela, no separador de origem e sem tocar no Calendário', async () => {
     useAppStore.setState({ editingRaceId: 'race-1', activeTab: 'holistica' });
     renderAgenda();
     abrirDetalhes();
@@ -410,9 +411,9 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     await dispensarConfirmacao();
 
-    await waitFor(() => {
-      expect(useAppStore.getState().editingRaceId).toBeNull();
-    });
+    await waitFor(() => expect(screen.getByTestId('race-hub-countdown')).toBeVisible());
+    expect(useAppStore.getState().editingRaceId).toBe('race-1');
+    expect(screen.getByRole('tab', { name: /Treino e evolução/i })).toHaveAttribute('aria-selected', 'true');
     expect(useAppStore.getState().activeTab).toBe('holistica');
     expect(useAppStore.getState().pendingCalendarDate).toBeNull();
   });
