@@ -567,8 +567,8 @@ export function StepMemorias({ draft, set }) {
 
       <div className="v2-arr-panel" style={{ marginTop: 20 }}>
         <div className="v2-arr-panel-h">
+          {/* Sem o nome da categoria ao lado: o botão dela, logo abaixo, já está marcado (15.ª crítica, P3). */}
           <b>Escrever nova memória</b>
-          <span>{catAtual.label}</span>
         </div>
 
         <div className="v2-arr-chips">

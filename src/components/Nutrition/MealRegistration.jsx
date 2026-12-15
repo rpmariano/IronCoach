@@ -1432,7 +1432,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         {/* OBSERVAÇÕES, opcionais. */}
         <RegistrationSection step={stepOf(4)} title="Observações" optional done={!!notes.trim()}>
         <div>
-          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações (opcional), ex.: «Big Mac», «bife frito em azeite»</label>
+          <label htmlFor="mr-observacoes-opcional-ex-big-mac-bi" className="text-[11px] text-[var(--text-3)] mb-1.5 block px-1">Observações, ex.: «Big Mac», «bife frito em azeite»</label>
           <FieldTextarea id="mr-observacoes-opcional-ex-big-mac-bi"
             rows="2"
             maxLength="500"

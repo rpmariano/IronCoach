@@ -89,7 +89,7 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
   it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();
-    expect(screen.getByText('Prints da Renpho Health (opcional)')).toBeInTheDocument();
+    expect(screen.getByText('Prints da Renpho Health')).toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Foto$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Manual$/ })).not.toBeInTheDocument();
@@ -437,7 +437,7 @@ describe('BodyRegistration — editar avaliação existente', () => {
     expect(screen.getByText('Editar avaliação')).toBeInTheDocument();
     expect(screen.queryByTestId('body-reg-manual')).not.toBeInTheDocument();
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
-    expect(screen.queryByText('Prints da Renpho Health (opcional)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prints da Renpho Health')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78,5');
     expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
   });

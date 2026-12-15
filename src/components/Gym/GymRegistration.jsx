@@ -1160,7 +1160,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
       <RegistrationSection step={stepOf(4)} title="Como correu" optional className="[&>*]:mb-0!">
         <div>
-          <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio (opcional)</p>
+          {/* Sem «(opcional)»: a secção «Como correu» já o diz (15.ª crítica, P3). */}
+          <p id="gr-metricas-t" className="v2-rgym-lbl">Métricas do relógio</p>
           <div role="group" aria-labelledby="gr-metricas-t" className="v2-rgym-grid">
             <div className="min-w-0">
               <label htmlFor="gr-duracao-ex-43m" className="v2-rgym-lbl is-sub">Duração</label>

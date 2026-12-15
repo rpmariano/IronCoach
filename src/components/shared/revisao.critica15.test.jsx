@@ -14,3 +14,26 @@ describe('o zoom', () => {
     expect(meta).toMatch(/width=device-width/);
   });
 });
+
+/* 15.ª crítica, P3: «opcional» duas vezes (a secção e o campo), e «Horários e dias» duas vezes no passo 5. */
+import React from 'react';
+import { render, screen, within, act } from '@testing-library/react';
+import { setDesignV2 } from '../../utils/designV2';
+import { StepMemorias } from '../Onboarding/OnboardingSteps';
+
+describe('o que se dizia duas vezes', () => {
+  it('nos registos, nenhum campo repete o «opcional» da secção', () => {
+    const fontes = {
+      'src/components/Gym/GymRegistration.jsx': /Métricas do relógio \(opcional\)/,
+      'src/components/Nutrition/MealRegistration.jsx': /Observações \(opcional\)/,
+      'src/components/Body/BodyRegistration.jsx': /Renpho Health \(opcional\)|Observações \(opcional\)/,
+    };
+    for (const [f, re] of Object.entries(fontes)) expect(readFileSync(resolve(process.cwd(), f), 'utf8')).not.toMatch(re);
+  });
+  it('arranque, memórias: o nome da categoria só no botão dela', () => {
+    act(() => setDesignV2(true));
+    render(<StepMemorias draft={{ coach_notes_list: [] }} set={() => {}} />);
+    expect(screen.getAllByText('Horários e dias')).toHaveLength(1);
+    act(() => setDesignV2(false));
+  });
+});
