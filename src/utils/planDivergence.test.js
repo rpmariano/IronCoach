@@ -611,3 +611,30 @@ describe('eveFix (14.ª crítica, P1)', () => {
     expect(eveFix({ id: 'g', kind: 'ginasio' }, 2)).toEqual({ itemId: 'g', label: 'Tirar o ginásio da antevéspera' });
   });
 });
+
+describe('treino forte na véspera — revisão de 1087aa58', () => {
+  const amanha = '2026-09-14';
+  const intervalos = item({ id: 'iv', training_type: 'intervalos' });
+  it('os intervalos de hoje já registados (sem ligação ao plano) não dão motivo nem conserto', () => {
+    const r = detect({ coachPlanItems: [intervalos], raceEvents: [race({ date: amanha, race_priority: 'a' })], runs: [{ id: 'run1', date: TODAY, distance_km: 8 }] });
+    expect(keys(r)).not.toContain('treino_forte_na_vespera');
+    // Sem registo, continua.
+    const sem = detect({ coachPlanItems: [intervalos], raceEvents: [race({ date: amanha, race_priority: 'a' })] });
+    expect(keys(sem)).toContain('treino_forte_na_vespera');
+  });
+  it('o ginásio de hoje já registado também não', () => {
+    const g = item({ id: 'g', kind: 'ginasio', training_type: 'forca' });
+    const r = detect({ coachPlanItems: [g], raceEvents: [race({ date: amanha, race_priority: 'a' })], gymSessions: [{ id: 'gs1', date: TODAY }] });
+    expect(keys(r)).not.toContain('treino_forte_na_vespera');
+  });
+  it('véspera de uma prova e antevéspera de outra: um motivo só, o da véspera', () => {
+    const r = detect({
+      coachPlanItems: [intervalos],
+      raceEvents: [race({ id: 'ra', date: amanha, race_priority: 'a' }), race({ id: 'rb', name: 'Trail do Sico', date: '2026-09-15', race_priority: 'b' })],
+    });
+    const vesp = r.reasons.filter((x) => x.key === 'treino_forte_na_vespera');
+    expect(vesp).toHaveLength(1);
+    expect(vesp[0].text).toMatch(/^Corrida do Tejo.*Na véspera/i);
+    expect(vesp[0].fix.itemId).toBe('iv');
+  });
+});

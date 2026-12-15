@@ -34,6 +34,7 @@ import { treinoFalado } from '../components/Home/carolCardLines';
 import { PRE_RACE_HARD_RUN_TYPES, PRE_RACE_EASY_DAYS } from '@formulas/vocabulary.ts';
 import { missedTrainings } from './missedTrainings';
 import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
+import { openPlanItems } from './raceDayPhase';
 
 /** Trabalho duro que não tem lugar nos dois dias antes de uma prova — a
  *  MESMA lista que o servidor recusa no runProposeTrainingPlan
@@ -229,7 +230,11 @@ export function detectPlanDivergence({
   );
   // Para os motivos ligados à prova só contam itens pendentes e por
   // acontecer: os intervalos feitos anteontem já não se mudam.
-  const upcoming = items.filter((i) => i.status === 'pendente' && dayOf(i.planned_date) >= today);
+  // Um treino de hoje registado sem ligação ao plano já está feito (openPlanItems, o mesmo do botão
+  // do Início): nem motivo nem conserto, que trocava um treino feito (revisão de 1087aa58).
+  const abertosHoje = new Set(openPlanItems(today, { items, runs, gym: gymSessions }).map((i) => i.id));
+  const upcoming = items.filter((i) => i.status === 'pendente' && dayOf(i.planned_date) >= today
+    && (dayOf(i.planned_date) !== today || abertosHoje.has(i.id) || isRacePlanItem(i) || i.kind === 'descanso'));
 
   const reasons = [];
   const parts = [];
@@ -279,6 +284,19 @@ export function detectPlanDivergence({
     );
   }
 
+  // O mesmo treino na véspera de uma prova e na antevéspera de outra: um motivo só, o da mais perto
+  // (revisão de 1087aa58: saíam dois botões iguais). itemId → { raceId, gap } da mais perto.
+  const naVespera = new Map();
+  for (const race of races) {
+    if (conflicting.has(race.id) || race.race_priority === 'c') continue;
+    for (let gap = 1; gap <= RACE_EVE_DAYS; gap += 1) {
+      const eve = addDays(dayOf(race.date), -gap);
+      for (const item of upcoming.filter((i) => dayOf(i.planned_date) === eve)) {
+        const antes = naVespera.get(item.id);
+        if (!antes || gap < antes.gap) naVespera.set(item.id, { raceId: race.id, gap });
+      }
+    }
+  }
   for (const race of races) {
     if (conflicting.has(race.id)) continue;
     const date = dayOf(race.date);
@@ -320,6 +338,8 @@ export function detectPlanDivergence({
         const hardRun = item.kind === 'corrida' && HARD_RUN_TYPES.includes(item.training_type);
         const ginasio = item.kind === 'ginasio' && !ginasioLeve(item);
         if (!hardRun && !ginasio) continue;
+        const maisPerto = naVespera.get(item.id);
+        if (maisPerto && (maisPerto.raceId !== race.id || maisPerto.gap !== gap)) continue;
         push(
           'treino_forte_na_vespera',
           `${race.id}:${item.id}`,
