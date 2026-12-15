@@ -78,8 +78,6 @@ export const DUR_CONFIRM_EXIT_FIRST = 3000;
 /* O visto simples sai sozinho ao fim disto (bug #49). */
 export const DUR_CONFIRM_AUTO_CLOSE = 3000;
 
-/* Com uma segunda ação («Juntar mais dados», 8.ª crítica), 3 s não chegam para ler e escolher. */
-export const DUR_CONFIRM_AUTO_CLOSE_ACTION = 8000;
 
 export default function RecordConfirmation({ label = 'Registo guardado', tone = 'ok', achievement = null, first = null, action = null, onDone }) {
   const { cls, btn, Icon } = TONES[tone] || TONES.ok;
@@ -110,7 +108,9 @@ export default function RecordConfirmation({ label = 'Registo guardado', tone = 
        único de SAÍDA é o do visto simples (bug #49). */
     if (achievement && !first) timers.push(setTimeout(() => setShowAchievement(true), reduced ? 0 : DUR_ACHIEVEMENT_IN));
     if (first && !reduced) timers.push(setTimeout(() => setShowFirst(true), DUR_FIRST_IN));
-    if (tone !== 'race' && !achievement && !first) timers.push(setTimeout(finish, action ? DUR_CONFIRM_AUTO_CLOSE_ACTION : DUR_CONFIRM_AUTO_CLOSE));
+    /* Com uma ação («Juntar mais dados») não se fecha sozinha (18.ª crítica, P2): aos 8 s a escolha
+       desaparecia a meio da leitura. Espera pela dispensa, como a conquista. */
+    if (tone !== 'race' && !achievement && !first && !action) timers.push(setTimeout(finish, DUR_CONFIRM_AUTO_CLOSE));
     return () => timers.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

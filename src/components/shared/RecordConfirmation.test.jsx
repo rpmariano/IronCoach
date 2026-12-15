@@ -275,3 +275,15 @@ describe('RecordConfirmation — o registo já está gravado', () => {
     expect(useAppStore.getState().recordSaved).toBe(false);
   });
 });
+
+describe('RecordConfirmation — com uma ação (18.ª crítica, P2)', () => {
+  beforeEach(() => { window.matchMedia = () => ({ matches: false }); });
+  it('não se fecha sozinha: espera pela escolha', () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    render(<RecordConfirmation label="Corrida registada" action={{ label: 'Juntar mais dados', onClick: () => {} }} onDone={onDone} />);
+    act(() => { vi.advanceTimersByTime(60000); });
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Juntar mais dados' })).toBeInTheDocument();
+  });
+});
