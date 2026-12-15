@@ -5,5 +5,6 @@ export const READINESS_TERM = 'A prontidão vai de 0 a 100% e junta os temas des
 
 /** A explicação do título de um aviso, ou null: «Reta Final» (biEngine, race_final_week_*). */
 export function insightTerm(id) {
-  return String(id || '').startsWith('race_final_week_') ? 'Reta final: os últimos 7 dias antes da prova.' : null;
+  // Sem repetir «Reta final»: o título logo por cima já começa por ela (14.ª crítica, P3).
+  return String(id || '').startsWith('race_final_week_') ? 'Os últimos 7 dias antes da prova.' : null;
 }
