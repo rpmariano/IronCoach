@@ -192,7 +192,7 @@ describe('CreatedRecordModal', () => {
 
       // Duas modais abertas ao mesmo tempo — "Registo Guardado" (a de
       // fora) e a confirmação de eliminação (aninhada) — ambas com
-      // role="dialog" e o mesmo id="modal-title" (PremiumModal), por isso
+      // role="dialog" (o id do título é de cada uma desde a 17.ª crítica), e
       // desambigua pelo conteúdo em vez do accessible name computado.
       const dialog = await waitFor(() => {
         const found = screen.getAllByRole('dialog').find((d) => within(d).queryByText(/^Eliminar (avaliação|treino)\?$/i));

@@ -140,3 +140,19 @@ describe('P2 · o rascunho não perde o texto inválido', () => {
     expect(screen.getByText('Este campo é em %: escreve só o número, sem «kg».')).toBeInTheDocument();
   });
 });
+
+describe('17.ª crítica (P2): duas folhas abertas, cada uma com o nome dela', () => {
+  it('o título de cada PremiumModal tem um id próprio', async () => {
+    const { default: PremiumModal } = await import('./PremiumModal');
+    render(
+      <>
+        <PremiumModal isOpen onClose={() => {}} title="De baixo"><p>a</p></PremiumModal>
+        <PremiumModal isOpen onClose={() => {}} title="De cima" variant="dialog"><p>b</p></PremiumModal>
+      </>,
+    );
+    expect(screen.getByRole('dialog', { name: 'De baixo' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'De cima' })).toBeInTheDocument();
+    const ids = [...document.querySelectorAll('h2[id^="modal-title"]')].map((h) => h.id);
+    expect(new Set(ids).size).toBe(2);
+  });
+});

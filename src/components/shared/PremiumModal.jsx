@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { rescueFocusSoon } from '../../utils/usefulFocus';
 import { pushCloseStack, isTopOfCloseStack } from './Sheet';
 import { createPortal } from 'react-dom';
@@ -22,6 +22,9 @@ export default function PremiumModal({
   testId,
 }) {
   const [isClosing, setIsClosing] = useState(false);
+  // Um id por folha (17.ª crítica, P2): com duas abertas, «modal-title» repetia-se e o nome da de cima
+  // podia ser o da de baixo.
+  const titleId = `modal-title-${useId().replace(/:/g, '')}`;
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [renderOpen, setRenderOpen] = useState(isOpen);
@@ -210,7 +213,7 @@ export default function PremiumModal({
         data-testid={testId}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? "modal-title" : undefined}
+        aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
         className={`relative z-10 w-full ${maxWidth} flex flex-col overflow-hidden v2-modal ${isDialog ? 'is-dialog max-h-[90vh]' : 'is-sheet max-h-[90vh] pb-safe'}`}
         style={transformStyle}
@@ -239,7 +242,7 @@ export default function PremiumModal({
               </div>
             )}
             <div className="flex-1 min-w-0 pr-4">
-              {title && <h2 id="modal-title" className="v2-modal-t truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h2>}
+              {title && <h2 id={titleId} className="v2-modal-t truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h2>}
               {subtitle && <p className="text-[12.5px] mt-0.5 leading-snug font-medium" style={{ color: 'var(--v2-ink)', opacity: .82 }}>{subtitle}</p>}
             </div>
           </div>
