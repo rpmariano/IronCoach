@@ -918,13 +918,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (store.runRacePrefill) store.clearRunRacePrefill();
   }, []);
 
-  /* Seletor "Qual prova?" do FAB → chip "Competição": as provas agendadas a
-     ±7 dias de hoje, mais "Prova fora da agenda". Fora desta janela a
-     resposta certa é a agenda, não este ecrã. */
+  /* Seletor "Qual prova?" do FAB → chip "Competição": as provas agendadas até 7 dias atrás e até
+     hoje, mais "Prova fora da agenda". Fora desta janela a resposta certa é a agenda, não este ecrã.
+     A de amanhã já não entra (17.ª crítica, P1): gravava o resultado de uma prova por correr. */
   const racePickerOptions = useMemo(() => {
     const hoje = todayISO();
     return (raceEvents || [])
-      .filter(e => e?.date && e.status === 'agendada' && Math.abs(daysBetweenIso(e.date, hoje)) <= RACE_PICKER_WINDOW_DAYS)
+      .filter(e => e?.date && e.status === 'agendada' && e.date <= hoje && Math.abs(daysBetweenIso(e.date, hoje)) <= RACE_PICKER_WINDOW_DAYS)
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [raceEvents]);
 
@@ -1964,6 +1964,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       failValidation('Preenche o nome da corrida.');
       return;
     }
+    if (dateBlock()) {
+      failValidation(dateBlock());
+      return;
+    }
     if (runKind === 'treino' && !runTrainingType) {
       failValidation('Escolhe o tipo de treino.');
       return;
@@ -2324,6 +2328,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
     if (!runName.trim()) {
       failValidation('Preenche o nome da corrida.');
+      return;
+    }
+    if (dateBlock()) {
+      failValidation(dateBlock());
       return;
     }
     /* Design v2 (2.ª crítica, 2026-11-25): uma corrida sem distância nem tempo não se grava, nem
@@ -3110,6 +3118,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const savedForm = savedRun ? runFormValues(savedRun) : null;
   const hrOrderProblem = savedForm && Number(savedForm.avgHeartRate) === Number(avgHeartRate) && Number(savedForm.maxHeartRate) === Number(maxHeartRate) ? null : heartRateOrderProblem(avgHeartRate, maxHeartRate);
   const runDateProblem = recordDateProblem(runDate, { saved: savedRun?.date });
+  /* A data trava também no envio (17.ª crítica, P1): no modo prova a data vem da prova e o campo não
+     chegava a dizer nada; o resultado de uma prova de amanhã gravava-se. */
+  function dateBlock() {
+    if (!runDateProblem) return null;
+    return isRaceMode && runDate > todayISO() ? 'Esta prova ainda não chegou: o resultado regista-se no dia dela ou depois.' : runDateProblem;
+  }
   // A distância impossível (a da corrida já gravada, em que ninguém mexeu, não trava).
   const savedDistance = runIdToEdit ? Number((runs || []).find((r) => r.id === runIdToEdit)?.distance_km) : null;
   const distanceProblemV2 = savedDistance && Number(runDistance) === savedDistance ? null : raceDistanceProblem(runDistance);

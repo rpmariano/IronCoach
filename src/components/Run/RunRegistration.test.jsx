@@ -1823,6 +1823,33 @@ describe('RunRegistration — modo prova', () => {
     expect(screen.queryByLabelText('Qual prova?')).not.toBeInTheDocument();
   });
 
+  it('a prova de amanhã não entra no seletor: o resultado é de uma prova por correr (17.ª crítica, P1)', () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    const ontem = new Date();
+    ontem.setDate(ontem.getDate() - 1);
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    useAppStore.setState({
+      profile: PROFILE, runs: [], shoes: [], runRacePrefill: null,
+      raceEvents: [{ ...PROVA, date: iso(amanha) }, { ...PROVA, id: 'race-2', name: 'Corrida de ontem', date: iso(ontem) }],
+    });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    expect(screen.queryByRole('option', { name: /Meia de Lisboa/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Corrida de ontem/ })).toBeInTheDocument();
+  });
+
+  it('o resultado de uma prova de amanhã não se envia, mesmo vindo da prova (17.ª crítica, P1)', async () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    entrarPeloPrefill({ date: `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}` });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/i), { target: { value: '1:45:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/i }));
+    expect(await screen.findAllByText('Esta prova ainda não chegou: o resultado regista-se no dia dela ou depois.')).not.toHaveLength(0);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('guarda no máximo 6 fotografias e diz porquê', async () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);
