@@ -79,6 +79,22 @@ describe('o foco volta ao botão que abriu o ecrã', () => {
     screen.getByRole('heading', { name: 'Calendário' }).focus();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar' })).toHaveFocus());
   });
+  it('com vários «Editar» iguais, volta ao que abriu (o segundo), mesmo remontado', async () => {
+    function Lista() {
+      const [aberto, setAberto] = React.useState(false);
+      useReturnFocusToOpener(aberto);
+      return aberto ? (
+        <div><h1 tabIndex={-1}>Editar corrida</h1><button type="button" onClick={() => setAberto(false)}>Fechar</button></div>
+      ) : (
+        <ul><h1 tabIndex={-1}>Calendário</h1>{['a', 'b', 'c'].map((k) => <li key={k} data-row={k}><button type="button" onClick={() => setAberto(true)}>Editar</button></li>)}</ul>
+      );
+    }
+    render(<Lista />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    screen.getByRole('heading', { name: 'Calendário' }).focus();
+    await waitFor(() => expect(document.activeElement?.closest('li')?.dataset.row).toBe('b'));
+  });
   it('um campo ou botão que já tem o foco fica com ele', async () => {
     render(<Ecra />);
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));

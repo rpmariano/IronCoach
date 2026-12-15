@@ -65,19 +65,27 @@ export function refocusIfLost(id) {
    sair pelo diálogo de descartar, o foco ia para o título do ecrã por baixo. O botão que o abriu saiu
    com o ecrã (o separador remonta), por isso guarda-se como se encontra outra vez: o id, o data-testid,
    ou o rótulo e o texto. O último botão tocado fica num ouvinte em captura. */
+/* Revisão: com vários «Editar» iguais, procurar pelo texto ia ao primeiro. Guarda-se a referência do
+   botão (o mesmo elemento, se continuar na página) e, para quando o ecrã remonta, a posição dele entre os
+   botões iguais. */
 let lastActivated = null;
+const usable = (el) => el && el.isConnected && !el.disabled && !el.closest('[inert], [hidden]');
+const sameControls = (d) => [...document.querySelectorAll(d.tag === 'A' ? 'a[href]' : 'button, [role="button"]')].filter((el) => usable(el)
+  && (d.testid ? el.getAttribute('data-testid') === d.testid : true)
+  && el.getAttribute('aria-label') === d.label && (el.textContent || '').trim() === d.text);
 const describeControl = (el) => {
   const c = el?.closest?.('button, a[href], [role="button"]');
   if (!c) return null;
-  return { id: c.id || null, testid: c.getAttribute('data-testid'), label: c.getAttribute('aria-label'), text: (c.textContent || '').trim(), tag: c.tagName };
+  const d = { el: c, id: c.id || null, testid: c.getAttribute('data-testid'), label: c.getAttribute('aria-label'), text: (c.textContent || '').trim(), tag: c.tagName };
+  d.nth = Math.max(0, sameControls(d).indexOf(c));
+  return d;
 };
 const findControl = (d) => {
   if (!d) return null;
-  const usable = (el) => el && el.isConnected && !el.disabled && !el.closest('[inert], [hidden]');
+  if (usable(d.el)) return d.el;
   if (d.id) { const el = document.getElementById(d.id); if (usable(el)) return el; }
-  return [...document.querySelectorAll(d.tag === 'A' ? 'a[href]' : 'button, [role="button"]')].find((el) => usable(el)
-    && (d.testid ? el.getAttribute('data-testid') === d.testid : true)
-    && el.getAttribute('aria-label') === d.label && (el.textContent || '').trim() === d.text) || null;
+  const iguais = sameControls(d);
+  return iguais[d.nth] || null;
 };
 if (typeof document !== 'undefined') {
   const remember = (e) => { const d = describeControl(e.target); if (d) lastActivated = d; };
