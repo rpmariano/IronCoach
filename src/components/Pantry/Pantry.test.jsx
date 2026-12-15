@@ -307,6 +307,18 @@ describe('PantrySection', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('valores fora do possível dizem-se no campo e não se gravam (17.ª crítica, P2)', () => {
+    render(<PantrySection />);
+    fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));
+    fireEvent.change(screen.getByLabelText('kcal por 100 g'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('gordura g por 100 g'), { target: { value: '-3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(screen.getByText('Escreve um valor entre 0 e 900 kcal por 100 g.')).toBeInTheDocument();
+    expect(screen.getByText('Escreve um valor entre 0 e 100 g por 100 g.')).toBeInTheDocument();
+    expect(screen.getByLabelText('kcal por 100 g')).toHaveAttribute('aria-invalid', 'true');
+    expect(mocks.calls.some((c) => c.op === 'upsert' || c.op === 'update')).toBe(false);
+  });
+
   it('«Tirar da despensa» com variantes diz quantas, e «Anular» repõe tudo sem apagar (17.ª crítica, P1)', () => {
     vi.useFakeTimers();
     try {

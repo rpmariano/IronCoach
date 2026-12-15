@@ -5,7 +5,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { compressImage } from '../../lib/image';
-import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
+import { confirmPantryFood, deletePantryFood, EDITABLE_NUTRIENTS, foodKey, listWords, missingMicroWords, pantryFormProblem, pantryValueProblem, saveFoodVariant, savePantryFood, variantsOf } from '../../utils/pantry';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { sameAccount } from '../../utils/accountScope';
 import '../../styles/v2-folhas.css';
@@ -78,6 +78,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   const [form, setForm] = useState(food ? toForm(food) : (parent ? { ...toForm(parent), name: '', variant_label: '' } : null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false); // tentou guardar com um valor errado: todos dizem a sua frase
 
   const ask = async (payload) => {
     setBusy(true);
@@ -105,6 +106,13 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
   };
 
   const save = async () => {
+    // Um valor fora do possível diz-se no campo e leva-se lá o foco, como no Perfil.
+    const bad = pantryFormProblem(form);
+    if (bad) {
+      setTried(true);
+      document.getElementById(`dsp-${bad.key}`)?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -186,7 +194,10 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     <label className="v2-dsp-field">
       <span className="v2-dsp-lbl">{label}</span>
       <FieldInput
+        id={`dsp-${key}`}
         value={form[key]}
+        problem={pantryValueProblem(key, form)}
+        showProblem={tried}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         className="v2-dsp-in"
         {...props}
@@ -260,8 +271,11 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
                 {EDITABLE_NUTRIENTS.map(({ key, label }) => (
                   <label key={key}>
                     <FieldInput
+                      id={`dsp-${key}`}
                       aria-label={`${label} por 100 g`}
                       inputMode="decimal"
+                      problem={pantryValueProblem(key, form)}
+                      showProblem={tried}
                       value={form[key]}
                       onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                       className="v2-dsp-in is-num"
