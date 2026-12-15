@@ -249,8 +249,8 @@ describe('Onboarding — o que fica gravado', () => {
     expect(screen.getByTestId('onboarding')).toHaveAttribute('data-step', 'quem-es');
     await waitFor(() => expect(altura).toHaveFocus());
     expect(altura).toHaveAttribute('aria-invalid', 'true');
-    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
-    expect(peso).toHaveAccessibleDescription('Escreve um valor entre 20 e 350 kg.');
+    expect(altura).toHaveAccessibleDescription('1780 cm está fora do possível. Escreve um valor entre 90 e 250 cm.');
+    expect(peso).toHaveAccessibleDescription('724 kg está fora do possível. Escreve um valor entre 20 e 350 kg.');
     fireEvent.change(altura, { target: { value: '178' } });
     expect(altura).not.toHaveAttribute('aria-invalid');
     fireEvent.change(peso, { target: { value: '72.4' } });
@@ -279,7 +279,7 @@ describe('Onboarding — o que fica gravado', () => {
     continuar();
     expect(passo()).toBe('como-corres');
     await waitFor(() => expect(km).toHaveFocus());
-    expect(dias).toHaveAccessibleDescription('Escreve um número entre 0 e 7.');
+    expect(dias).toHaveAccessibleDescription('99 está fora do possível. Escreve um número entre 0 e 7.');
     muda(/Km por semana/, '40');
     muda(/Dias por semana/, '4');
     for (let i = 0; i < 4; i += 1) continuar();

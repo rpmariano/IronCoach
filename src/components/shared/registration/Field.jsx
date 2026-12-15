@@ -108,7 +108,7 @@ export function badFieldIn(root) {
   const text = unreadableText(el) || el.dataset.problem;
   // Na barra, longe do campo, a frase leva o nome dele: «Escreve um valor entre 30 e 240 bpm» não dizia de quê.
   const nome = labelOf(el);
-  const generica = /^(Escreve|Esta data|Escolhe|Indica|\d)/.test(text);
+  const generica = /^(Escreve|Esta data|Escolhe|Indica|-?\d)/.test(text);
   return { el, count: all.length, summary: fieldsSummary(all.map((i) => ({ name: labelInSentence(labelOf(i)) || 'um campo' }))), field: el.id || null, message: nome && generica ? `${nome}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text };
 }
 

@@ -42,7 +42,7 @@ describe('runTimeProblem: uma corrida qualquer', () => {
 describe('bodyMetricProblem', () => {
   it('apanha o zero a mais no peso e a percentagem acima de 100', () => {
     expect(bodyMetricProblem({ weight_kg: '720' }, LABELS)).toMatchObject({ key: 'weight_kg' });
-    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: 'Gordura corporal: escreve um valor entre 2 e 75%.' });
+    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: 'Gordura corporal: 182% está fora do possível. Escreve um valor entre 2 e 75%.' });
   });
   it('a massa muscular não pode pesar mais do que o corpo', () => {
     expect(bodyMetricProblem({ weight_kg: '60', muscle_mass_kg: '75' }, LABELS).message).toMatch(/mais do que o peso \(60 kg\)/);
@@ -89,7 +89,7 @@ describe('gymValueProblem · a editar', () => {
 
 describe('o que se declara no arranque (10.ª crítica)', () => {
   it('km e dias por semana', () => {
-    expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: 'Escreve um valor entre 0 e 400 km.', days_per_week: 'Escreve um número entre 0 e 7.' });
+    expect(weeklyHabitProblems({ weekly_km: '9999', days_per_week: '99' })).toEqual({ weekly_km: '9999 km está fora do possível. Escreve um valor entre 0 e 400 km.', days_per_week: '99 está fora do possível. Escreve um número entre 0 e 7.' });
     expect(weeklyHabitProblems({ weekly_km: '-5', days_per_week: '2.5' })).toHaveProperty('days_per_week');
     expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toEqual({});
     expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '' })).toEqual({});
