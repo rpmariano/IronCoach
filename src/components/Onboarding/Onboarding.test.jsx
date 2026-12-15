@@ -837,6 +837,45 @@ describe('Onboarding — progresso anunciado', () => {
   });
 });
 
+describe('Onboarding — memórias (17.ª crítica, P2)', () => {
+  const irParaMemorias = () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar'); // objetivo
+    clicar('Continuar'); // como-corres
+    clicar('Continuar'); // como-comes
+    clicar('Continuar'); // memorias
+  };
+
+  it('uma memória repetida diz-se no campo e o texto fica; juntar deixa o foco no campo', () => {
+    irParaMemorias();
+    const campo = screen.getByLabelText('Nova memória');
+    fireEvent.change(campo, { target: { value: 'Joelho sensível' } });
+    clicar('Adicionar à memória');
+    expect(campo).toHaveValue('');
+    expect(campo).toHaveFocus();
+    fireEvent.change(campo, { target: { value: 'joelho sensível' } });
+    clicar('Adicionar à memória');
+    expect(campo).toHaveValue('joelho sensível');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(campo).toHaveAccessibleDescription(/Já tens esta memória na lista\./);
+    expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
+  });
+
+  it('tirar uma nota leva o foco à seguinte, e a última ao campo', async () => {
+    irParaMemorias();
+    const campo = screen.getByLabelText('Nova memória');
+    for (const t of ['Primeira', 'Segunda']) {
+      fireEvent.change(campo, { target: { value: t } });
+      clicar('Adicionar à memória');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Primeira' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover nota: Segunda' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Segunda' }));
+    await waitFor(() => expect(campo).toHaveFocus());
+  });
+});
+
 describe('Onboarding — a Carol responde', () => {
   it('trata o atleta pelo nome a partir do passo 3 e no fecho', () => {
     renderOnboarding();

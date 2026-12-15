@@ -507,20 +507,32 @@ export const EXEMPLOS_MEMORIAS = [
 export function StepMemorias({ draft, set }) {
   const [categoria, setCategoria] = useState('disponibilidade');
   const [textoNota, setTextoNota] = useState('');
+  // Uma memória que já está na lista diz-se no campo e o texto fica (17.ª crítica, P2): apagava-se sem aviso.
+  const [repetida, setRepetida] = useState(false);
+  const inputRef = useRef(null);
+  const listaRef = useRef(null);
   const notas = Array.isArray(draft.coach_notes_list) ? draft.coach_notes_list : [];
 
   const adicionarNota = (cat, texto) => {
     const limpo = (texto || '').trim();
-    if (!limpo) return;
+    if (!limpo) return false;
     const jaExiste = notas.some((n) => n.note.toLowerCase() === limpo.toLowerCase());
-    if (jaExiste) return;
+    if (jaExiste) return false;
     const novaLista = [...notas, { category: cat, note: limpo }];
     set('coach_notes_list', novaLista);
+    return true;
   };
 
-  const removerNota = (index) => {
+  /* O foco nunca cai no body (17.ª crítica, P2): ao tirar uma nota, vai para a seguinte (ou a anterior,
+     ou o campo); depois de juntar, fica no campo. */
+  const removerNota = (index, { foco = false } = {}) => {
     const novaLista = notas.filter((_, i) => i !== index);
     set('coach_notes_list', novaLista);
+    if (!foco) return;
+    setTimeout(() => {
+      const botoes = listaRef.current?.querySelectorAll('.v2-arr-del') || [];
+      (botoes[Math.min(index, botoes.length - 1)] || inputRef.current)?.focus();
+    }, 0);
   };
 
   const toggleExemplo = (ex) => {
@@ -535,8 +547,10 @@ export function StepMemorias({ draft, set }) {
   const handleSubmeterTexto = (e) => {
     e.preventDefault();
     if (!textoNota.trim()) return;
-    adicionarNota(categoria, textoNota);
+    if (!adicionarNota(categoria, textoNota)) { setRepetida(true); inputRef.current?.focus(); return; }
     setTextoNota('');
+    setRepetida(false);
+    inputRef.current?.focus();
   };
 
   const catAtual = CATEGORIAS_MEMORIAS.find((c) => c.key === categoria) || CATEGORIAS_MEMORIAS[0];
@@ -598,8 +612,11 @@ export function StepMemorias({ draft, set }) {
             aria-label="Nova memória"
             className="v2-arr-input"
             placeholder={catAtual.hint}
+            ref={inputRef}
             value={textoNota}
-            onChange={(e) => setTextoNota(e.target.value)}
+            onChange={(e) => { setTextoNota(e.target.value); setRepetida(false); }}
+            problem={repetida ? 'Já tens esta memória na lista.' : undefined}
+            showProblem={repetida}
           />
           <button type="submit" className="v2-btn is-quiet" disabled={!textoNota.trim()} aria-describedby={textoNota.trim() ? undefined : 'arr-memoria-motivo'}>
             <Plus size={16} aria-hidden="true" /> Adicionar à memória
@@ -613,7 +630,7 @@ export function StepMemorias({ draft, set }) {
           <div className="v2-arr-sec">
             Memórias que vou guardar (<span className="v2-num">{notas.length}</span>)
           </div>
-          <ul className="v2-arr-rows">
+          <ul className="v2-arr-rows" ref={listaRef}>
             {notas.map((n, i) => {
               const rotuloCat = CATEGORIAS_MEMORIAS.find((c) => c.key === n.category)?.label || n.category;
               return (
@@ -625,7 +642,7 @@ export function StepMemorias({ draft, set }) {
                   <button
                     type="button"
                     aria-label={`Remover nota: ${n.note}`}
-                    onClick={() => removerNota(i)}
+                    onClick={() => removerNota(i, { foco: true })}
                     className="v2-arr-del"
                   >
                     <Trash2 size={18} />
