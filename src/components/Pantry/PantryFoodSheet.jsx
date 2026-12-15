@@ -49,6 +49,22 @@ function MicrosNote({ food, fresh }) {
 /* `parent` (bug #87): a ficha é de uma VARIANTE dele — "sem pele" de "coxa de
    frango". Sem Carol: o atleta dá o rótulo e os valores (por omissão os do
    genérico). `onVariant`: abre a ficha de uma variante nova deste alimento. */
+/* A linha a seguir à que sai (ou a anterior), ou o «+»: o foco não fica no body. */
+function nextRowAfter(id) {
+  const row = document.querySelector(`[data-food-id="${id}"]`);
+  const li = row?.closest('li');
+  const sib = li?.nextElementSibling || li?.previousElementSibling;
+  return sib?.querySelector('[data-food-id]')?.getAttribute('data-food-id') || null;
+}
+function focusRow(id) {
+  const tentar = (vezes) => setTimeout(() => {
+    const el = (id && document.querySelector(`[data-food-id="${id}"]`)) || (vezes === 0 ? document.querySelector('[data-testid="pantry-add-food"]') : null);
+    if (el) el.focus();
+    else if (vezes > 0) tentar(vezes - 1);
+  }, 60);
+  tentar(id ? 10 : 0);
+}
+
 export default function PantryFoodSheet({ food = null, parent = null, onClose, onVariant, onOpenVariant }) {
   const { profile, loadPantry, pantryFoods } = useAppStore();
   const { showToast } = useToast();
@@ -129,22 +145,41 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
     }
   };
 
-  const remove = async () => {
-    setBusy(true);
-    try {
-      if (isDemo) {
-        const st = useAppStore.getState();
-        st.setPantryFoods(st.pantryFoods.filter((f) => f.id !== food.id && f.parent_id !== food.id));
-      } else {
-        await sameAccount(deletePantryFood(food.id));
-        await sameAccount(loadPantry?.());
-      }
-      showToast(variantMode ? 'Variante apagada' : 'Tirado da despensa');
-      onClose();
-    } catch (e) {
-      setError(e?.message || 'Não consegui tirar.');
-      setBusy(false);
-    }
+  /* Tirar sai logo da lista, com «Anular» (17.ª crítica, P1): apagava no servidor ao primeiro toque, com as
+     variantes, sem aviso. Como os registos: só se apaga quando o aviso acaba. O foco vai à linha seguinte,
+     ou ao «+»; com «Anular», à linha reposta. */
+  const remove = () => {
+    const st = useAppStore.getState();
+    const before = st.pantryFoods || [];
+    const gone = before.filter((f) => f.id === food.id || f.parent_id === food.id);
+    const goneIds = new Set(gone.map((f) => f.id));
+    const nextFocus = nextRowAfter(food.id);
+    st.setPantryFoods(before.filter((f) => !goneIds.has(f.id)));
+    const nVar = gone.length - 1;
+    const message = variantMode ? 'Variante apagada.' : `Tirado da despensa${nVar > 0 ? `, com ${nVar === 1 ? 'a variante' : `as ${nVar} variantes`}` : ''}.`;
+    const restore = () => {
+      const now = useAppStore.getState().pantryFoods || [];
+      const nowIds = new Set(now.map((f) => f.id));
+      // Na ordem de antes; o que entrou entretanto fica no fim.
+      useAppStore.getState().setPantryFoods([...before.filter((f) => nowIds.has(f.id) || goneIds.has(f.id)), ...now.filter((f) => !before.some((b) => b.id === f.id))]);
+    };
+    let undone = false;
+    showToast(message, {
+      type: 'success',
+      action: { label: 'Anular', onClick: () => { undone = true; restore(); showToast('Anulado.'); focusRow(food.id); } },
+      onExpire: async () => {
+        if (undone || isDemo) return;
+        try {
+          await sameAccount(deletePantryFood(food.id));
+          await sameAccount(loadPantry?.());
+        } catch {
+          restore();
+          showToast(variantMode ? 'Não consegui apagar a variante. Voltou para a lista.' : 'Não consegui tirar da despensa. Voltou para a lista.', { type: 'error' });
+        }
+      },
+    });
+    onClose();
+    focusRow(nextFocus);
   };
 
   const field = (key, label, props = {}) => (

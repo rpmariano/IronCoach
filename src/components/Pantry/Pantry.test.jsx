@@ -5,6 +5,8 @@ import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import PantrySection from './PantrySection';
+import { ToastProvider } from '../shared/ToastProvider';
+import { act } from '@testing-library/react';
 
 /* Bugs #48/#52, fase C: a despensa no Armário do Perfil (mockup "Despensa e
    perguntas da Carol", ecrãs 6 a 9). */
@@ -126,11 +128,16 @@ describe('PantrySection', () => {
       expect(mocks.invoke).not.toHaveBeenCalled();
     });
 
-    it('apagar uma variante apaga só essa linha', async () => {
-      render(<PantrySection />);
-      fireEvent.click(within(screen.getByRole('list', { name: 'Variantes de Coxa de frango' })).getByRole('button', { name: /com pele/ }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Apagar variante' }));
-      await waitFor(() => expect(mocks.calls.find((c) => c.table === 'athlete_foods' && c.op === 'delete')).toBeTruthy());
+    it('apagar uma variante apaga só essa linha, quando o aviso acaba', async () => {
+      vi.useFakeTimers();
+      try {
+        render(<ToastProvider><PantrySection /></ToastProvider>);
+        fireEvent.click(within(screen.getByRole('list', { name: 'Variantes de Coxa de frango' })).getByRole('button', { name: /com pele/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Apagar variante' }));
+        expect(screen.getByRole('button', { name: /Coxa de frango/ })).toBeInTheDocument();
+        await act(async () => { vi.advanceTimersByTime(12000); });
+        expect(mocks.calls.filter((c) => c.table === 'athlete_foods' && c.op === 'delete')).toHaveLength(1);
+      } finally { vi.useRealTimers(); }
     });
 
     it('um alimento normal também pode ganhar uma variante, a partir da ficha dele', async () => {
@@ -283,12 +290,38 @@ describe('PantrySection', () => {
     expect(screen.getByTestId('pantry-micros')).toHaveTextContent('Micronutrientes: os 7 conhecidos.');
   });
 
-  it('tocar num alimento abre-o para ajustar, e dá para o tirar da despensa', async () => {
-    render(<PantrySection />);
-    fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));
-    expect(screen.getByDisplayValue('Aveia em flocos')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tirar da despensa' }));
-    await waitFor(() => expect(mocks.calls.some((c) => c.op === 'delete' && c.table === 'athlete_foods')).toBe(true));
+  it('tocar num alimento abre-o para ajustar, e dá para o tirar da despensa: sai logo, apaga-se quando o aviso acaba', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<ToastProvider><PantrySection /></ToastProvider>);
+      fireEvent.click(screen.getByRole('button', { name: /Aveia em flocos/ }));
+      expect(screen.getByDisplayValue('Aveia em flocos')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Tirar da despensa' }));
+      expect(screen.queryByRole('button', { name: /Aveia em flocos/ })).toBeNull();
+      expect(mocks.calls.some((c) => c.op === 'delete')).toBe(false);
+      act(() => { vi.advanceTimersByTime(500); });
+      // O foco vai à linha seguinte, e não ao body.
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Iogurte grego/ }));
+      await act(async () => { vi.advanceTimersByTime(12000); });
+      expect(mocks.calls.some((c) => c.op === 'delete' && c.table === 'athlete_foods')).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('«Tirar da despensa» com variantes diz quantas, e «Anular» repõe tudo sem apagar (17.ª crítica, P1)', () => {
+    vi.useFakeTimers();
+    try {
+      useAppStore.setState({ pantryFoods: [...FOODS, { id: 'v1', parent_id: 'a', name: 'Aveia em flocos', variant_label: 'fina', name_key: 'aveia fina' }] });
+      render(<ToastProvider><PantrySection /></ToastProvider>);
+      fireEvent.click(screen.getByRole('button', { name: /^Aveia em flocos/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tirar da despensa' }));
+      expect(screen.getByText('Tirado da despensa, com a variante.')).toBeInTheDocument();
+      expect(useAppStore.getState().pantryFoods.map((f) => f.id)).toEqual(['i']);
+      fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
+      expect(useAppStore.getState().pantryFoods.map((f) => f.id)).toEqual(['a', 'i', 'v1']);
+      act(() => { vi.advanceTimersByTime(12000); });
+      expect(mocks.calls.some((c) => c.op === 'delete')).toBe(false);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Aveia em flocos/ }));
+    } finally { vi.useRealTimers(); }
   });
 });
 
