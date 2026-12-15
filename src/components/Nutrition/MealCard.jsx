@@ -297,7 +297,7 @@ export default function MealCard({ meal, onEdit, defaultExpanded = false, hideAc
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteMeal}
-        message="Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir."
+        message="A refeição sai do histórico e dos totais do dia. Podes anular logo a seguir."
       />
     </div>
   );

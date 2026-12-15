@@ -216,8 +216,8 @@ export default function RunCardV2({
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         message={raceThatReverts
-          ? `Tens a certeza de que queres eliminar esta corrida? É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Podes anular logo a seguir.`
-          : 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.'}
+          ? `A corrida sai do histórico. É o registo de ${raceThatReverts.name ? `«${raceThatReverts.name}»` : 'uma prova'}: a prova volta a ficar por registar e o balanço da Carol sai. O diploma, a medalha e as fotos da prova ficam guardados. Podes anular logo a seguir.`
+          : 'A corrida sai do histórico e dos totais. Podes anular logo a seguir.'}
       />
     </article>
   );

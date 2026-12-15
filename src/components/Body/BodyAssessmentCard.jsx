@@ -211,7 +211,7 @@ export default function BodyAssessmentCard({ assessment, onEdit, defaultExpanded
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        message="Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir."
+        message="A avaliação sai do histórico. Podes anular logo a seguir."
       />
     </div>
   );

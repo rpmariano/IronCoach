@@ -85,7 +85,7 @@ describe('RunCard v2 — o cartão plano', () => {
   it('Eliminar abre o aviso de sempre e confirma com «Anular» (recordDeletion)', async () => {
     render(<RunCard run={RUN} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-    expect(await screen.findByText('Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.')).toBeInTheDocument();
+    expect(await screen.findByText('A corrida sai do histórico e dos totais. Podes anular logo a seguir.')).toBeInTheDocument();
     // O botão do diálogo diz o que apaga (lote 2).
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar corrida' }));
     await waitFor(() => expect(deleteRecordWithUndo).toHaveBeenCalledWith('run', RUN, expect.any(Function)));

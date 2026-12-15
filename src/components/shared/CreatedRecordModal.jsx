@@ -24,10 +24,10 @@ import BodyAssessmentCard from '../Body/BodyAssessmentCard';
 // (pointer-events-none) e agora está escondido (hideActions) a favor deste,
 // para não haver dois "Eliminar" — um deles sempre inerte.
 const DELETE_MESSAGE = {
-  run: 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.',
-  gym: 'Tens a certeza de que queres eliminar este treino? Podes anular logo a seguir.',
-  meal: 'Tens a certeza de que queres eliminar esta refeição? Podes anular logo a seguir.',
-  body: 'Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir.',
+  run: 'A corrida sai do histórico e dos totais. Podes anular logo a seguir.',
+  gym: 'O treino sai do histórico e dos totais. Podes anular logo a seguir.',
+  meal: 'A refeição sai do histórico e dos totais do dia. Podes anular logo a seguir.',
+  body: 'A avaliação sai do histórico. Podes anular logo a seguir.',
 };
 
 /** A nota das respostas que não se aplicaram ao gravar (dev-back 33fccf8a). */

@@ -16,7 +16,7 @@ const { default: PremiumModal } = await import('./PremiumModal');
 const { useAppStore } = await import('../../store');
 const { setDesignV2 } = await import('../../utils/designV2');
 
-const MSG = 'Tens a certeza de que queres eliminar esta corrida? Podes anular logo a seguir.';
+const MSG = 'A corrida sai do histórico e dos totais. Podes anular logo a seguir.';
 
 beforeEach(() => {
   window.localStorage.clear();

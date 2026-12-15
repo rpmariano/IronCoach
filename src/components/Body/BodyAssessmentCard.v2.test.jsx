@@ -98,7 +98,7 @@ describe('BodyAssessmentCard · Design v2', () => {
   it('Eliminar abre a mesma confirmação e apaga como antes', async () => {
     render(<BodyAssessmentCard assessment={A} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar avaliação' }));
-    expect(await screen.findByText('Tens a certeza de que queres eliminar esta avaliação corporal? Podes anular logo a seguir.')).toBeInTheDocument();
+    expect(await screen.findByText('A avaliação sai do histórico. Podes anular logo a seguir.')).toBeInTheDocument();
     expect(fromMock).not.toHaveBeenCalled();
     // O botão do diálogo diz o que apaga (lote 2): o mesmo nome do do cartão, por isso procura-se no diálogo.
     fireEvent.click(within(screen.getAllByRole('dialog').at(-1)).getByRole('button', { name: 'Eliminar avaliação' }));
