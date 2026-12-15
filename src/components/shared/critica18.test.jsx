@@ -241,3 +241,10 @@ describe('P2 · balanço da prova: as diferenças uma vez', () => {
     expect(src).toMatch(/numbersLine=\{raceOutcome \? null : carolAnalysis\.overviewText\}/);
   });
 });
+
+describe('P2 · Séries por músculo: os nomes no eixo', () => {
+  it('o eixo y mostra as etiquetas', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/Gym/GymDashboard.jsx'), 'utf8');
+    expect(src).toMatch(/y: \{ grid: \{ display: false \}, ticks: \{ display: true/);
+  });
+});
