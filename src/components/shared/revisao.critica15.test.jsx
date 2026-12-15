@@ -86,3 +86,17 @@ describe('o delta diz contra quê', () => {
     expect(screen.getByTestId('delta-vs-previous').firstChild.textContent).toBe('▲ 2 corridas face a outubro');
   });
 });
+
+/* 15.ª crítica, P3: a Carol do arranque comentava valores que não servem («Dá 150 km por saída»). */
+import { StepComoCorres } from '../Onboarding/OnboardingSteps';
+
+describe('a Carol do arranque não comenta valores errados', () => {
+  it('com um valor fora do possível, nenhuma fala; corrigido, volta', () => {
+    act(() => setDesignV2(true));
+    const { rerender } = render(<StepComoCorres draft={{ experience_level: 'medio', weekly_km: '9000', days_per_week: '3' }} set={() => {}} />);
+    expect(document.body.textContent).not.toMatch(/por saída/);
+    rerender(<StepComoCorres draft={{ experience_level: 'medio', weekly_km: '90', days_per_week: '3' }} set={() => {}} />);
+    expect(document.body.textContent).toMatch(/Dá 30 km por saída/);
+    act(() => setDesignV2(false));
+  });
+});
