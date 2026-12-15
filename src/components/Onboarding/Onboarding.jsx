@@ -584,6 +584,30 @@ export default function Onboarding({ reentry = false, onDone }) {
     setSentido(-1);
     setStep((s) => Math.max(0, s - 1));
   };
+  /* O «voltar» do telemóvel recua um passo, e não sai da app (16.ª crítica, P2): uma entrada no
+     histórico por passo. As entradas só se empilham (nunca history.back(), que cruzava com o pushState
+     seguinte, como no «+»): o «Voltar» do ecrã deixa a do passo de sobra, e o avançar seguinte reusa-a.
+     Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
+  const entradasRef = useRef(0);
+  useEffect(() => {
+    if (step > entradasRef.current) {
+      for (let i = entradasRef.current; i < step; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
+      entradasRef.current = step;
+    }
+  }, [step]);
+  useEffect(() => {
+    const onPop = (e) => {
+      if (entradasRef.current <= 0) return; // nada nosso: o voltar é o da app
+      entradasRef.current -= 1;
+      e.stopImmediatePropagation();
+      setStep((s) => {
+        if (s > 0) setSentido(-1);
+        return Math.max(0, s - 1);
+      });
+    };
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
+  }, []);
 
   /* ── cabeçalho contextual ─────────────────────────────────────────────
      "Voltar" + barra de progresso de 6 segmentos + "n/6", como o mock. O

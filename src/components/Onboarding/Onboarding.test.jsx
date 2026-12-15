@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { addDaysISO, todayISO } from '../../lib/utils';
 import { useAppStore } from '../../store';
@@ -929,5 +929,31 @@ describe('Onboarding — um só anúncio por erro', () => {
     expect(frase).not.toHaveAttribute('role');
     expect(document.querySelector('[aria-describedby="arr-goal-erro"]')).not.toBeNull();
     expect(screen.queryAllByRole('alert').filter((a) => a.classList.contains('v2-arr-err'))).toHaveLength(0);
+  });
+});
+
+/* 16.ª crítica, P2: o «voltar» do telemóvel no arranque saía da app. Uma entrada por passo. */
+describe('Onboarding — o voltar do telemóvel', () => {
+  it('cada passo empilha uma entrada; o voltar recua um passo; o «Voltar» do ecrã não deixa a pilha a crescer', () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const back = vi.spyOn(window.history, 'back');
+    renderOnboarding();
+    const inicio = passo();
+    clicar('Vamos a isso');
+    const segundo = passo();
+    clicar('Continuar');
+    expect(push).toHaveBeenCalledTimes(2);
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(passo()).toBe(segundo);
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(passo()).toBe(inicio);
+    // O «Voltar» do ecrã e o avançar reusam a entrada que ficou.
+    clicar('Vamos a isso');
+    expect(push).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    clicar('Vamos a isso');
+    expect(push).toHaveBeenCalledTimes(3);
+    expect(back).not.toHaveBeenCalled();
+    push.mockRestore(); back.mockRestore();
   });
 });
