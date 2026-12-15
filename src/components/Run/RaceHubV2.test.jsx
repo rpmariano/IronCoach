@@ -108,6 +108,14 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/decid[ei]/i);
   });
 
+  it('17.ª crítica (P2): o plano de ritmos tem cabeçalho com as unidades, e cada troço um nome que as diz', async () => {
+    render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    expect(screen.getByTestId('race-hub-v2-splits-head')).toHaveTextContent('KmRitmo /kmAcumulado');
+    const botao = within(screen.getAllByTestId('race-hub-v2-split')[0]).getByRole('button');
+    expect(botao).toHaveAccessibleName(/^Do km 0 ao 1: \d:\d\d por km, Arranque controlado\. Ao fim deste troço, \d+:\d\d\.$/);
+  });
+
   it('os troços: uma etiqueta curta (2 a 4 palavras); a instrução inteira a um toque', async () => {
     render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
