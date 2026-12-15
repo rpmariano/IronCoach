@@ -140,3 +140,20 @@ describe('P1 · Carol (dev): mountedRef volta a true', () => {
     expect(src).toMatch(/useEffect\(\(\) => \{ mountedRef\.current = true; return \(\) => \{ mountedRef\.current = false; \}; \}, \[\]\)/);
   });
 });
+
+describe('P2 · foco: nunca fora do ecrã nem no body', () => {
+  it('voltar ao topo com o foco num botão lá em baixo mostra o botão', async () => {
+    const { keepFocusInView } = await import('../../utils/scrollToTop');
+    const main = document.createElement('main');
+    const b = document.createElement('button');
+    main.appendChild(b); document.body.appendChild(main);
+    b.focus();
+    b.getBoundingClientRect = () => ({ top: 1021, bottom: 1065 });
+    b.scrollIntoView = vi.fn();
+    expect(keepFocusInView(main)).toBe(true);
+    expect(b.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' });
+    b.getBoundingClientRect = () => ({ top: 100, bottom: 140 });
+    expect(keepFocusInView(main)).toBe(false);
+    main.remove();
+  });
+});

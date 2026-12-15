@@ -10,7 +10,7 @@ import ReportIssueButton from '../shared/ReportIssueButton';
 import BugNotificationsHandler from '../shared/BugNotificationsHandler';
 import BrandMark from '../shared/BrandMark';
 import AppBackground from './AppBackground';
-import { scrollToTop as scrollMainToTop, isDashboardSwipe } from '../../utils/scrollToTop';
+import { scrollToTop as scrollMainToTop, isDashboardSwipe, keepFocusInView } from '../../utils/scrollToTop';
 import WaterSheet from '../Home/WaterSheet';
 import { useFeature } from '../../utils/features';
 import PaceCalculatorSheet from '../shared/PaceCalculatorSheet';
@@ -149,7 +149,7 @@ export default function Layout({ children }) {
       scrollToTop();
       requestAnimationFrame(() => {
         scrollToTop();
-        requestAnimationFrame(scrollToTop);
+        requestAnimationFrame(() => { scrollToTop(); keepFocusInView(mainRef.current); });
       });
     }
   }, [activeTab, openCreationMode, editingRunId, editingRaceId, scrollToTop]);
