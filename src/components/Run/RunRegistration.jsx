@@ -4018,11 +4018,22 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     return (
       <>
         {renderEditPhotos()}
-        {/* Design v2: sem caixas dentro do cartão do resultado; cada grupo só com o título. */}
-        <div className="space-y-3 mb-4">
-          {renderWatchMetrics(!v2, v2)}
-        </div>
-        {renderHrZones(!v2)}
+        {/* Design v2: sem caixas dentro do cartão do resultado; cada grupo só com o título. No
+            formulário inteiro da prova, a fisiologia e o relógio (umas 30 caixas) ficam fechados
+            por omissão, como no treino e nas «Outras medidas» da Avaliação (15.ª crítica, P2). */}
+        {v2 && v2Stage === 'full' ? renderStep5MoreV2(
+          <>
+            <div className="space-y-3 mb-4">{renderWatchMetrics(false, true)}</div>
+            {renderHrZones(false)}
+          </>,
+        ) : (
+          <>
+            <div className="space-y-3 mb-4">
+              {renderWatchMetrics(!v2, v2)}
+            </div>
+            {renderHrZones(!v2)}
+          </>
+        )}
         {renderRepeatStructure(!v2)}
         {renderSplits(!v2)}
         {renderCarolIntervention()}

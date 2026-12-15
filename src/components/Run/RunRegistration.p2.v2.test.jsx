@@ -211,6 +211,17 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     // O «Registar a prova» continua âmbar.
     expect(within(screen.getByTestId('v2-runreg-go')).getByRole('button', { name: /Guardar resultado/ })).toBeInTheDocument();
   });
+
+  // 15.ª crítica, P2: à mão, a prova abria umas 30 caixas da fisiologia e do relógio.
+  it('na prova à mão, a fisiologia e o relógio ficam fechados até se abrirem', () => {
+    useAppStore.setState({ raceEvents: [PROVA], runRacePrefill: { raceId: 'race-1' } });
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
+    expect(screen.getByLabelText(/Tempo oficial/)).toBeInTheDocument();
+    const passo = screen.getByTestId('v2-reg-step5');
+    expect(passo).not.toHaveAttribute('open');
+    expect(passo.querySelector('#rr-desnivel-subida-m')).not.toBeVisible();
+  });
 });
 
 describe('Registo de corrida · v2 desligado (P2a)', () => {
