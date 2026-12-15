@@ -201,6 +201,8 @@ export default function Perfil() {
   const [draft, setDraft] = useState({});
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Dois toques no mesmo instante: o estado ainda não mudou no segundo; a ref já (revisão do 16.º lote, B4).
+  const savingRef = useRef(false);
   // A gravação que falhou: a causa na barra, até se mexer em alguma coisa.
   const [saveError, setSaveError] = useState(null);
   useEffect(() => { setSaveError(null); }, [draft]);
@@ -457,9 +459,10 @@ export default function Perfil() {
   };
 
   const handleSave = async () => {
-    if (isSaving) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
+    if (isSaving || savingRef.current) return false; // o botão fica focável a gravar: o segundo toque não grava outra vez
     if (!isDirty) return true;
     if (blockBadField()) { setLeavePrompt(null); return false; } // «Guardar e sair»: o aviso tapava o campo
+    savingRef.current = true;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -500,6 +503,7 @@ export default function Perfil() {
       refocusIfLost('perfil-guardar');
       return false;
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };

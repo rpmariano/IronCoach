@@ -326,6 +326,21 @@ describe('Perfil — o foco a gravar', () => {
     mocks.hold = null;
     expect(document.activeElement).not.toBe(document.body);
   });
+  // Revisão do 16.º lote, B4: dois toques no mesmo instante, antes de o estado mudar.
+  it('dois toques no mesmo instante gravam uma vez só', async () => {
+    ligarV2();
+    let soltar;
+    mocks.updates.length = 0;
+    mocks.hold = new Promise((r) => { soltar = () => r({ error: null }); });
+    render(<Perfil />);
+    fireEvent.click(screen.getByRole('tab', { name: /Metas/ }));
+    fireEvent.change(screen.getByDisplayValue('2100'), { target: { value: '2222' } });
+    const guardar = screen.getByRole('button', { name: /Guardar alterações/ });
+    await act(async () => { fireEvent.click(guardar); fireEvent.click(guardar); });
+    expect(mocks.updates).toHaveLength(1);
+    await act(async () => { soltar(); await mocks.hold; });
+    mocks.hold = null;
+  });
 });
 
 describe('Perfil — Design v2 desligado', () => {
