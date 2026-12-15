@@ -152,6 +152,26 @@ describe('P2 · o rascunho não perde o texto inválido', () => {
   });
 });
 
+describe('revisão da 17.ª: um campo sem unidade limpa-se quando o valor é reposto de fora', () => {
+  it('«72,5 kg» escrito, e o valor posto a vazio por fora: o campo fica vazio', () => {
+    function Caixa() {
+      const [v, setV] = React.useState('');
+      return (
+        <>
+          <label>Peso<FieldInput number="decimal" value={v} onChange={(e) => setV(e.target.value)} /></label>
+          <button type="button" onClick={() => setV('')}>Começar de novo</button>
+        </>
+      );
+    }
+    monta(<Caixa />);
+    const campo = screen.getByLabelText('Peso');
+    fireEvent.change(campo, { target: { value: '72,5 kg' } });
+    expect(campo).toHaveValue('72,5 kg');
+    fireEvent.click(screen.getByRole('button', { name: 'Começar de novo' }));
+    expect(campo).toHaveValue('');
+  });
+});
+
 describe('17.ª crítica (P2): duas folhas abertas, cada uma com o nome dela', () => {
   it('o título de cada PremiumModal tem um id próprio', async () => {
     const { default: PremiumModal } = await import('./PremiumModal');
