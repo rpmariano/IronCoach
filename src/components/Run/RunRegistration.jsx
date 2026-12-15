@@ -1042,6 +1042,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
         const d = r.details || {};
         const saved = runFormValues(r);
+        /* A disciplina de uma prova gravada sem ela (17.ª crítica, P1): era sempre «10k», e uma meia aberta
+           e gravada sem mudanças ia reanalisada como 10 km. Vem da prova ligada, ou da distância. */
+        const linkedRace = (raceEvents || []).find((e) => e.id === (r.race_id || editPrefillRaceIdRef.current));
+        const savedRaceType = d.race_type || raceTypeFromRaceEvent(linkedRace) || (Number(r.distance_km) > 0 ? raceTypeFromRaceEvent({ distance_km: r.distance_km }) : '10k');
 
         setRunKind(persisted?.runKind ?? (r.kind || 'treino'));
         setRunTrainingType(persisted?.runTrainingType ?? (r.training_type || 'continuo'));
@@ -1094,7 +1098,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setParticipants(persisted?.participants ?? saved.participants);
         setGunTimeSeconds(persisted?.gunTimeSeconds ?? (d.gun_time_seconds || null));
         setOfficialSplits(persisted?.officialSplits ?? (Array.isArray(d.official_splits) ? d.official_splits : []));
-        setCompletedRaceType(persisted?.completedRaceType ?? (d.race_type || '10k'));
+        setCompletedRaceType(persisted?.completedRaceType ?? savedRaceType);
         // Uma corrida já ligada a uma prova reabre SEMPRE em modo prova — é
         // assim que se voltam a ver (e a corrigir) as memórias já guardadas.
         setRaceId(persisted?.raceId ?? (r.race_id || editPrefillRaceIdRef.current || null));
@@ -1120,7 +1124,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           duration: r.duration_seconds,
           rpe: r.effort_rpe,
           notes: r.notes || null,
-          details: r.details,
+          // Sem disciplina gravada, a que o formulário mostra não é uma mudança.
+          details: (r.kind === 'competicao' && !d.race_type) ? { ...d, race_type: savedRaceType } : r.details,
         }));
         /* Ligada só pela data, aberta pelo hub: guardar liga-a à prova (linkRunToRace). É uma alteração, e
            «Guardar alterações» não pode ficar desativado (revisão do 16.º lote, B3). */

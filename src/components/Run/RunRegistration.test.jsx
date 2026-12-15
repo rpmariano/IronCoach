@@ -1444,6 +1444,17 @@ describe('RunRegistration — editar corrida existente', () => {
     unmount();
   });
 
+  it.each([
+    ['ligada a uma meia da agenda', 'race-9', 18],
+    ['sem prova ligada, pela distância', null, 21.1],
+  ])('uma prova gravada sem disciplina, %s, não abre como 10 km nem pede reanálise (17.ª crítica, P1)', (_, raceId, km) => {
+    const MEIA = { ...EXISTING_RUN, kind: 'competicao', training_type: null, race_id: raceId, distance_km: km, duration_seconds: 6300, details: { cadence_spm: 165, official_time_seconds: 6300 } };
+    useAppStore.setState({ profile: PROFILE, runs: [MEIA], raceEvents: [{ id: 'race-9', name: 'Meia de Lisboa', date: '2026-08-01', race_type: 'estrada', distance_km: 21.0975, status: 'concluida' }] });
+    render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+    // Sem mudanças, nada a gravar: o botão fica desativado (com a reanálise ficava ativo).
+    expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeDisabled();
+  });
+
   /* As sapatilhas seguem pelo caminho leve de propósito: trocar o par muda
      o acumulado de km do armário, não a análise da corrida — não faz sentido
      custar uma chamada ao Gemini. */
