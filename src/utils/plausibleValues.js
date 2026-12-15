@@ -107,10 +107,10 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
     const limits = BODY_LIMITS[key];
     if (v === null || !limits) continue;
     if (saved && readNumber(saved[key]) === v) continue;
-    const u = unit === '%' ? '%' : unit ? ` ${unit}` : '';
+    const u = unitText(unit);
     if (v < limits[0] || v > limits[1]) {
       // A mesma frase do Perfil e da Prova (15.ª crítica, P3), com o nome à frente: diz-se também na barra.
-      return { key, message: `${label}: escreve um valor entre ${fmt(limits[0])} e ${fmt(limits[1])}${u}.` };
+      return { key, message: `${label}: ${rangeMessage(v, limits[0], limits[1], unit)}` };
     }
     if (weight && PART_OF_WEIGHT.includes(key) && v > weight) {
       return { key, message: `${label}: ${fmt(v)} kg é mais do que o peso (${fmt(weight)} kg). Confirma os dois valores.` };
@@ -145,11 +145,18 @@ export const DAYS_PER_WEEK_LIMITS = [0, 7];
 export const RACE_KM_LIMITS = [0.1, 1000];
 const RACE_ELEVATION_LIMITS = [0, 30000];
 
+/* A frase única de um valor fora do possível (15.ª crítica, P3, e a revisão dela): o valor escrito, e o
+   intervalo que serve. Perfil, Avaliação e Prova dizem-na igual; a Avaliação põe o nome à frente. */
+const unitText = (unit) => (unit === '%' ? '%' : unit ? ` ${unit}` : '');
+const rangeMessage = (v, min, max, unit, whole = false) => {
+  const range = `Escreve um ${whole ? 'número' : 'valor'} entre ${fmt(min)} e ${fmt(max)}${unitText(unit)}.`;
+  return v !== null && (v < min || v > max) ? `${fmt(v)}${unitText(unit)} está fora do possível. ${range}` : range;
+};
 const outside = (raw, [min, max], unit, { whole = false } = {}) => {
   if (String(raw ?? '').trim() === '') return null;
   const v = readNumber(raw);
   if (v !== null && v >= min && v <= max && (!whole || Number.isInteger(v))) return null;
-  return `Escreve um ${whole ? 'número' : 'valor'} entre ${fmt(min)} e ${fmt(max)}${unit ? ` ${unit}` : ''}.`;
+  return rangeMessage(v, min, max, unit, whole);
 };
 
 /** Os km e os dias por semana do arranque: { weekly_km?, days_per_week? }, com a frase de cada um. */

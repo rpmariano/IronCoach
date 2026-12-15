@@ -88,7 +88,7 @@
 .v2-cup-input {
   box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px;
   border: 1px solid var(--border-control); border-radius: var(--v2-radius);
-  background: var(--input-bg); color: var(--v2-ink); font: 500 15px var(--v2-font);
+  background: var(--input-bg); color: var(--v2-ink); font: 500 16px var(--v2-font);
 }
 .v2-cup-input::placeholder { color: var(--text-placeholder); }
 .v2-cup-input:disabled { opacity: .6; }

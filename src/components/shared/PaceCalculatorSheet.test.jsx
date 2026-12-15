@@ -75,7 +75,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     fireEvent.blur(ritmo());
     const frases = screen.getAllByTestId('pace-problema');
     expect(frases.map((f) => f.dataset.field)).toEqual(['distancia', 'ritmo']);
-    expect(distancia()).toHaveAccessibleDescription('Escreve um valor entre 0,1 e 1000 km.');
+    expect(distancia()).toHaveAccessibleDescription('-5 km está fora do possível. Escreve um valor entre 0,1 e 1000 km.');
     expect(ritmo()).toHaveAccessibleDescription('5:99 não é um tempo: os minutos e os segundos vão até 59.');
     expect(screen.queryByTestId('pace-resultado-vazio')).toBeNull();
   });

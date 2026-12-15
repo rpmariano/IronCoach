@@ -97,23 +97,35 @@ describe('a véspera com um treino forte hoje', () => {
   });
 });
 
-/* 15.ª crítica, P2: na manhã de uma prova, o aviso de ajuste mostrava o conserto da prova de amanhã. */
-describe('no dia da prova, o ajuste do plano só depois da partida', () => {
-  it('antes da partida, nenhum aviso de ajuste; depois, sim', async () => {
-    const amanha = { ...PROVA, id: 'r2', name: 'Trail do Sico', date: tomorrow, race_priority: 'b' };
-    const forteHoje = { id: 'fh', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
-    const cenario = (hora) => useAppStore.setState({
-      raceEvents: [{ ...PROVA, date: today, start_time: hora }, amanha], coachPlans: [PLANO],
-      coachPlanItems: [{ ...ITEM_PROVA, planned_date: today }, { ...ITEM_PROVA, id: 'ip2', planned_date: tomorrow }, forteHoje],
-    });
-    cenario('23:59');
+/* 15.ª crítica, P2: na manhã de uma prova, o aviso de ajuste mostrava o conserto da prova de amanhã. Revisão:
+   o conserto da própria prova («Tirar … do dia da prova») serve de manhã e fica. */
+describe('no dia da prova, antes da partida, só o ajuste desta prova', () => {
+  const amanha = { ...PROVA, id: 'r2', name: 'Trail do Sico', date: tomorrow, race_priority: 'b' };
+  const cenario = (hora, extra) => useAppStore.setState({
+    raceEvents: [{ ...PROVA, date: today, start_time: hora }, amanha], coachPlans: [PLANO],
+    coachPlanItems: [{ ...ITEM_PROVA, planned_date: today }, { ...ITEM_PROVA, id: 'ip2', planned_date: tomorrow }, ...extra],
+  });
+  const forteHoje = { id: 'fh', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'intervalos', target_distance_km: 8, status: 'pendente' };
+  it('o treino no dia desta prova: o conserto dela, sem o de amanhã', async () => {
+    cenario('23:59', [forteHoje]);
+    await renderHome();
+    const aviso = screen.getByTestId('home-v2-plan-conflict');
+    expect(aviso).toHaveTextContent('no dia da prova o plano ainda tem');
+    expect(aviso).not.toHaveTextContent('Trail do Sico');
+    const fixes = screen.getAllByTestId('home-v2-plan-fix');
+    expect(fixes).toHaveLength(1);
+    expect(fixes[0]).toHaveTextContent(/do dia da prova/);
+  });
+  it('só motivos de outra prova: nenhum aviso até à partida; depois, sim', async () => {
+    const naoHoje = { id: 'nh', plan_id: 'p1', planned_date: tomorrow, kind: 'corrida', training_type: 'continuo', target_distance_km: 10, status: 'pendente' };
+    cenario('23:59', [naoHoje]);
     await renderHome();
     expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull();
     expect(screen.queryByTestId('home-v2-plan-fix')).toBeNull();
     cleanup();
-    cenario('00:00');
+    cenario('00:00', [naoHoje]);
     await renderHome();
-    expect(screen.getByTestId('home-v2-plan-conflict')).toBeInTheDocument();
+    expect(screen.getByTestId('home-v2-plan-conflict')).toHaveTextContent('Trail do Sico');
   });
 });
 

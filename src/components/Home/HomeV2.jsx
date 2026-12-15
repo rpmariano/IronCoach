@@ -21,6 +21,7 @@ import { runRaceAction } from '../../utils/raceActions';
 import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction, withoutDayLine } from '../../utils/homeV2Focus';
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
 import { dayStatus, raceOfDay, openPlanItems, partialDayText, raceDayPhase } from '../../utils/raceDayPhase';
+import { divergenceTextV2 } from '../../utils/planDivergence';
 import { useCupListing } from '../../utils/useCup';
 import RegisterButton from '../shared/RegisterButton';
 import DayStateLegend from '../shared/DayStateLegend';
@@ -550,10 +551,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     ...cargaGrave,
     ...(diaDaProva ? [] : conflitos),
   ];
-  /* No dia da prova, nenhum aviso de ajuste do plano até à partida (15.ª crítica, P2): de manhã aparecia o
-     conserto da prova de amanhã. Antes da partida, o Início é a prova. */
+  /* No dia da prova, até à partida, só o ajuste desta prova (15.ª crítica, P2, e a revisão dela): de manhã
+     aparecia o conserto da prova de amanhã, mas «Tirar a rodagem do dia da prova» é desta e serve de
+     manhã. Os motivos de outras provas, e o conflito entre provas, só depois da partida. */
   const depoisDaPartida = diaDaProva && race && raceDayPhase(race, { agora: new Date(agoraMin * 60000) }) !== 'antes';
-  const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...(depoisDaPartida ? conflitos : [])] : [];
+  const conflitosDestaProva = diaDaProva && !depoisDaPartida ? conflitos.flatMap((a) => {
+    if (a.id !== 'plano') return [];
+    const desta = (a.reasons || []).filter((r) => r.fix?.raceId && r.fix.raceId === race?.id);
+    return desta.length ? [{ ...a, message: divergenceTextV2(desta), fixes: desta.map((r) => r.fix), fixesAll: true }] : [];
+  }) : conflitos;
+  const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...conflitosDestaProva] : [];
   const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert', carga: 'home-v2-load-alert' };
   const { consertando, consertar } = usePlanFix();
   /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
@@ -732,7 +739,8 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* O treino de hoje que o aviso do plano diz que não cabe (14.ª crítica, P1: «na véspera só cabe
      corrida leve» e o botão era «Começar a corrida de hoje» para intervalos): o botão principal é o
      conserto, e o aviso não o repete. */
-  const consertoDeHoje = pendenteHoje
+  // No dia da prova não há botão principal do dia: o conserto fica no aviso.
+  const consertoDeHoje = pendenteHoje && !diaDaProva
     ? conflitos.flatMap((a) => a.fixes || []).find((f) => f.itemId === pendenteHoje.id) || null
     : null;
   const action = diaDaProva

@@ -28,7 +28,7 @@
   width: 100%; min-height: 44px; padding: 0 32px 0 12px;
   background: var(--v2-panel); color: var(--v2-ink);
   border: 1px solid var(--v2-rule); border-radius: var(--v2-radius);
-  font: 600 14.5px var(--v2-font); cursor: pointer;
+  font: 600 16px var(--v2-font); cursor: pointer;
 }
 .v2-evo-corpo-select::after {
   content: ''; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -5px;

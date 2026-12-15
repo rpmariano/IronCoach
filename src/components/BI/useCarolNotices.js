@@ -278,6 +278,8 @@ export default function useCarolNotices() {
          consertáveis, a conversa não é precisa. */
       fixes: divergence.reasons.filter((r) => r.fix).map((r) => r.fix),
       fixesAll: allReasonsFixable(divergence.reasons),
+      // Os motivos, para o Início os filtrar no dia da prova (só os desta antes da partida).
+      reasons: divergence.reasons,
     });
   } else if (planResume) {
     alerts.push({

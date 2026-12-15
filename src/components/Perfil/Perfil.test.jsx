@@ -360,9 +360,9 @@ describe('Perfil — FC em repouso (resting_hr_bpm)', () => {
     const campo = screen.getByDisplayValue('52');
     fireEvent.change(campo, { target: { value } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
-    expect(await screen.findByTestId('save-error-line')).toHaveTextContent(/: escreve um número entre 25 e 120 bpm\.$/);
+    expect(await screen.findByTestId('save-error-line')).toHaveTextContent(/: -?\d+ bpm está fora do possível\. Escreve um número entre 25 e 120 bpm\.$/);
     expect(campo).toHaveAttribute('aria-invalid', 'true');
-    expect(campo).toHaveAccessibleDescription('Escreve um número entre 25 e 120 bpm.');
+    expect(campo).toHaveAccessibleDescription(`${value} bpm está fora do possível. Escreve um número entre 25 e 120 bpm.`);
     await waitFor(() => expect(campo).toHaveFocus());
     expect(mocks.updates.length).toBe(0);
     fireEvent.change(campo, { target: { value: '58' } });
@@ -410,7 +410,7 @@ describe('Perfil — Altura (height_cm) sem pontuação', () => {
     fireEvent.change(altura, { target: { value: '1750' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar altera/ }));
     await waitFor(() => expect(altura).toHaveFocus());
-    expect(altura).toHaveAccessibleDescription('Escreve um valor entre 90 e 250 cm.');
+    expect(altura).toHaveAccessibleDescription('1750 cm está fora do possível. Escreve um valor entre 90 e 250 cm.');
     expect(altura).toHaveAttribute('aria-invalid', 'true');
     expect(mocks.updates.length).toBe(0);
     fireEvent.change(altura, { target: { value: '1800' } });

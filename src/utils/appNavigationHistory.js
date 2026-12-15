@@ -44,11 +44,14 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
      P1: o «+» que abre um registo fechava a folha e recuava o histórico, que cruzava com o pushState
      do registo e saía da app). Fica de sobra (spareRef), no topo do histórico: a próxima navegação
      usa-a em vez de empilhar outra, e um «voltar» no primeiro ecrã só a gasta. Custa, no máximo, um
-     «voltar» a mais para sair. */
+     «voltar» a mais para sair.
+     O mesmo ao fechar um ecrã de registo pelo ✕ ou pelo «descartar» (revisão da 15.ª crítica): voltava-se
+     ao ecrã de baixo empilhando outra entrada; agora desempilha-se, e a entrada dele fica de sobra.
+     `spareRef` conta as entradas de sobra no topo do histórico. */
   const guardRef = useRef(false);
-  const spareRef = useRef(false);
+  const spareRef = useRef(0);
   const pushEntry = () => {
-    if (spareRef.current) { spareRef.current = false; return; }
+    if (spareRef.current > 0) { spareRef.current -= 1; return; }
     window.history.pushState({ ironcoachNav: true }, '');
   };
   useEffect(() => onCloseStackChange((abertas) => {
@@ -57,7 +60,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       pushEntry();
     } else if (abertas === 0 && guardRef.current) {
       guardRef.current = false;
-      if (stackRef.current.length <= 1) spareRef.current = true;
+      if (stackRef.current.length <= 1) spareRef.current += 1;
     }
   }), []);
   const overlayRef = useRef({ open: false, close: null });
@@ -90,6 +93,13 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
     // já refletia (ver handlePopState, que desempilha de imediato,
     // síncrono, antes de o estado do React sequer se propagar).
     if (sameScreen(top, current)) return;
+    // O ecrã de registo fechou-se por dentro (✕, descartar, guardar) e ficou o de baixo: desempilha.
+    const below = stack[stack.length - 2];
+    if (top.editing && !current.editing && below && sameScreen(below, current)) {
+      stack.pop();
+      spareRef.current += 1;
+      return;
+    }
 
     stack.push(current);
     pushEntry();
@@ -101,20 +111,20 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       // shared/Sheet.jsx) fecha-se primeiro, e o ecrã por baixo fica onde
       // estava — o mesmo que as boas-vindas logo abaixo.
       // O «voltar» gastou a entrada de sobra: era a do topo.
-      const eraSobra = spareRef.current;
-      spareRef.current = false;
+      const eraSobra = spareRef.current > 0;
+      if (eraSobra) spareRef.current -= 1;
       if (closeTopOverlay()) {
         // A entrada era só da folha (guardRef): consumida, fica como estava antes de ela abrir.
         if (guardRef.current) { guardRef.current = false; return; }
         window.history.pushState({ ironcoachNav: true }, '');
-        spareRef.current = eraSobra;
+        if (eraSobra) spareRef.current += 1;
         return;
       }
       const overlay = overlayRef.current;
       if (overlay.open && overlay.close) {
         overlay.close();
         window.history.pushState({ ironcoachNav: true }, '');
-        spareRef.current = eraSobra;
+        if (eraSobra) spareRef.current += 1;
         return;
       }
       if (eraSobra) return; // fica no primeiro ecrã; o próximo «voltar» sai

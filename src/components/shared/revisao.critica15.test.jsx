@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /* 15.ª crítica, P1: o zoom estava bloqueado (maximum-scale=1, user-scalable=0). Os campos já têm 16 px ou
@@ -12,6 +12,21 @@ describe('o zoom', () => {
     expect(meta).not.toMatch(/maximum-scale/);
     expect(meta).not.toMatch(/user-scalable/);
     expect(meta).toMatch(/width=device-width/);
+  });
+  it('nenhum campo de texto ou seletor abaixo de 16 px (o iOS ampliava ao focar)', () => {
+    const dir = resolve(process.cwd(), 'src/styles');
+    const pequenos = [];
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
+      const css = readFileSync(resolve(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const fs = body.match(/font(?:-size)?:[^;]*?\b([\d.]+)(px|rem)\b/);
+        if (!fs) continue;
+        const px = Number(fs[1]) * (fs[2] === 'rem' ? 16 : 1);
+        const campo = /\binput\b|textarea|\bselect\b|-input\b/i.test(sel) || body.includes('input-bg');
+        if (px < 16 && campo && !/::placeholder|\[type="?(checkbox|radio|range|file)/.test(sel)) pequenos.push(`${f}: ${sel.trim()}`);
+      }
+    }
+    expect(pequenos).toEqual([]);
   });
 });
 
@@ -63,6 +78,22 @@ describe('o foco volta ao botão que abriu o ecrã', () => {
     // O que fazia a app: o título por baixo.
     screen.getByRole('heading', { name: 'Calendário' }).focus();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar' })).toHaveFocus());
+  });
+  it('com vários «Editar» iguais, volta ao que abriu (o segundo), mesmo remontado', async () => {
+    function Lista() {
+      const [aberto, setAberto] = React.useState(false);
+      useReturnFocusToOpener(aberto);
+      return aberto ? (
+        <div><h1 tabIndex={-1}>Editar corrida</h1><button type="button" onClick={() => setAberto(false)}>Fechar</button></div>
+      ) : (
+        <ul><h1 tabIndex={-1}>Calendário</h1>{['a', 'b', 'c'].map((k) => <li key={k} data-row={k}><button type="button" onClick={() => setAberto(true)}>Editar</button></li>)}</ul>
+      );
+    }
+    render(<Lista />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    screen.getByRole('heading', { name: 'Calendário' }).focus();
+    await waitFor(() => expect(document.activeElement?.closest('li')?.dataset.row).toBe('b'));
   });
   it('um campo ou botão que já tem o foco fica com ele', async () => {
     render(<Ecra />);
