@@ -37,3 +37,39 @@ describe('o que se dizia duas vezes', () => {
     act(() => setDesignV2(false));
   });
 });
+
+/* 15.ª crítica, P3: fechar a edição da corrida, o «Marcar prova» ou sair pelo diálogo de descartar levava o
+   foco ao título, e não ao botão que abriu o ecrã (que sai com ele e volta como outro elemento). */
+import { fireEvent, waitFor } from '@testing-library/react';
+import { useReturnFocusToOpener } from '../../utils/usefulFocus';
+
+function Ecra() {
+  const [aberto, setAberto] = React.useState(false);
+  useReturnFocusToOpener(aberto);
+  return aberto ? (
+    <div><h1 tabIndex={-1}>Editar corrida</h1><button type="button" onClick={() => setAberto(false)}>Fechar</button></div>
+  ) : (
+    <div><h1 tabIndex={-1}>Calendário</h1><button type="button">Outro</button><button type="button" onClick={() => setAberto(true)}>Editar</button></div>
+  );
+}
+
+describe('o foco volta ao botão que abriu o ecrã', () => {
+  it('fechado o ecrã, o «Editar» (outro elemento, o mesmo botão) recebe o foco', async () => {
+    render(<Ecra />);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const fechar = screen.getByRole('button', { name: 'Fechar' });
+    fechar.focus();
+    fireEvent.click(fechar);
+    // O que fazia a app: o título por baixo.
+    screen.getByRole('heading', { name: 'Calendário' }).focus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Editar' })).toHaveFocus());
+  });
+  it('um campo ou botão que já tem o foco fica com ele', async () => {
+    render(<Ecra />);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    screen.getByRole('button', { name: 'Outro' }).focus();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.getByRole('button', { name: 'Outro' })).toHaveFocus();
+  });
+});

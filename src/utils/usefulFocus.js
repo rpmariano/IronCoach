@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 /* Para onde vai o foco quando o sítio onde estava desaparece (um aviso que fecha, um cartão que se
    elimina): o de antes, se ainda existir; senão o título do ecrã. Nunca o topo da página. */
@@ -59,4 +59,53 @@ export function refocusIfLost(id) {
     else rescueFocus(el);
   }, 30);
   tentar(10);
+}
+
+/* O botão que abriu um ecrã de topo (15.ª crítica, P3): ao fechar a edição da corrida, o «Marcar prova» ou
+   sair pelo diálogo de descartar, o foco ia para o título do ecrã por baixo. O botão que o abriu saiu
+   com o ecrã (o separador remonta), por isso guarda-se como se encontra outra vez: o id, o data-testid,
+   ou o rótulo e o texto. O último botão tocado fica num ouvinte em captura. */
+let lastActivated = null;
+const describeControl = (el) => {
+  const c = el?.closest?.('button, a[href], [role="button"]');
+  if (!c) return null;
+  return { id: c.id || null, testid: c.getAttribute('data-testid'), label: c.getAttribute('aria-label'), text: (c.textContent || '').trim(), tag: c.tagName };
+};
+const findControl = (d) => {
+  if (!d) return null;
+  const usable = (el) => el && el.isConnected && !el.disabled && !el.closest('[inert], [hidden]');
+  if (d.id) { const el = document.getElementById(d.id); if (usable(el)) return el; }
+  return [...document.querySelectorAll(d.tag === 'A' ? 'a[href]' : 'button, [role="button"]')].find((el) => usable(el)
+    && (d.testid ? el.getAttribute('data-testid') === d.testid : true)
+    && el.getAttribute('aria-label') === d.label && (el.textContent || '').trim() === d.text) || null;
+};
+if (typeof document !== 'undefined') {
+  const remember = (e) => { const d = describeControl(e.target); if (d) lastActivated = d; };
+  document.addEventListener('click', remember, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') remember(e); }, true);
+}
+
+/** Enquanto `open`, lembra o botão que o abriu; ao fechar, devolve-lhe o foco (se voltou a existir). */
+export function useReturnFocusToOpener(open) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (open) { ref.current = lastActivated; return undefined; }
+    const opener = ref.current;
+    ref.current = null;
+    if (!opener) return undefined;
+    // Depois de o separador remontar (pode vir de um import lazy): tenta-se até ~1 s. Só se o foco se
+    // perdeu (body) ou foi parar ao título; um campo ou outro botão escolhido fica como está.
+    let t = null;
+    const tentar = (vezes) => {
+      t = setTimeout(() => {
+        const el = findControl(opener);
+        const at = document.activeElement;
+        const lost = !at || at === document.body || at.matches?.('h1, h2, main');
+        if (el && lost) { el.focus({ preventScroll: true }); return; }
+        if (!el && vezes > 0) tentar(vezes - 1);
+      }, 40);
+    };
+    tentar(25);
+    return () => clearTimeout(t);
+  }, [open]);
 }

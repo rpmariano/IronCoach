@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { rescueFocusSoon } from './utils/usefulFocus';
+import { rescueFocusSoon, useReturnFocusToOpener } from './utils/usefulFocus';
 import { offerPlanGapAfterLoad } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
 import { bootInfoOnce, bootMessage, trackHiddenAt } from './utils/bootTelemetry';
@@ -964,6 +964,8 @@ export default function App() {
      baixo repunha o rascunho com os valores do servidor. */
   const formOpenRef = useRef(false);
   formOpenRef.current = isCreatingOrEditing || !!editingRunId;
+  // Fechado o ecrã de topo, o foco volta ao botão que o abriu (15.ª crítica, P3), e não ao título.
+  useReturnFocusToOpener(isCreatingOrEditing || !!editingRunId);
   const lastVisibleReloadRef = useRef(Date.now());
   useEffect(() => {
     // Voltar à app numa faixa nova também é "abrir a app" — com nada a
