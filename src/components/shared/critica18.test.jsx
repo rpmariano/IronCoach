@@ -157,3 +157,19 @@ describe('P2 · foco: nunca fora do ecrã nem no body', () => {
     main.remove();
   });
 });
+
+describe('P2 · foco: o campo em falta fica à vista mesmo com o scroll suave cortado', () => {
+  it('fora do ecrã depois do scroll suave, volta-se a mostrar sem animação', async () => {
+    vi.useFakeTimers();
+    const { focusMissingField } = await import('./registration/Field');
+    const i = document.createElement('input'); document.body.appendChild(i);
+    i.scrollIntoView = vi.fn();
+    i.getBoundingClientRect = () => ({ top: 900, bottom: 940 });
+    focusMissingField(i);
+    act(() => { vi.advanceTimersByTime(10); });
+    expect(document.activeElement).toBe(i);
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(i.scrollIntoView).toHaveBeenLastCalledWith({ block: 'center', behavior: 'instant' });
+    i.remove();
+  });
+});
