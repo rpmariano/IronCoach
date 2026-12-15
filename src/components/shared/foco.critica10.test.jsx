@@ -66,6 +66,19 @@ describe('o foco depois de guardar', () => {
   });
 });
 
+/* 14.ª crítica, P3: a editar uma prova, o separador do plano mostrava os valores dos Detalhes ainda por
+   guardar sem o dizer. */
+describe('o hub de uma prova com alterações por guardar', () => {
+  it('diz que o que mostra está por guardar', async () => {
+    const r = { id: 'r1', date: addDaysISO(todayISO(), 30), name: 'Corrida do Tejo', location: 'Lisboa', race_type: 'estrada', distance_km: 10, experience_level: 'medio', race_priority: 'a', target_time: '55:00', target_time_seconds: 3300, target_pace_seconds_per_km: 330, status: 'planeada' };
+    useAppStore.setState({ raceEvents: [r], editingRaceId: 'r1' });
+    render(<ToastProvider><RunAgenda onClose={() => {}} /></ToastProvider>);
+    expect(screen.queryByTestId('race-hub-unsaved')).toBeNull();
+    fireEvent.change(screen.getByDisplayValue('Corrida do Tejo'), { target: { value: 'Corrida do Douro' } });
+    expect(await screen.findByTestId('race-hub-unsaved')).toHaveTextContent('Isto já conta com as alterações dos Detalhes, que estão por guardar.');
+  });
+});
+
 describe('o foco depois de falhar', () => {
   it('Perfil: volta ao «Guardar alterações»', async () => {
     render(<ToastProvider><Perfil /></ToastProvider>);

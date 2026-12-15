@@ -1384,6 +1384,10 @@ function RunAgenda({ onClose, onRestart = null }) {
             {/* As páginas escondidas fora do Tab (6.ª crítica, P2: o Tab chegava a «Eliminar prova»). */}
             {isHubScreen && (
             <div ref={(el) => { pageRefs.current[0] = el; }} className="tab-swipe-page space-y-4" {...(detailsLocked ? {} : tabPanelProps(PROVA_TABS, 'hub', activePage !== 'details'))}>
+              {/* O hub já conta com o que se mudou nos Detalhes (14.ª crítica, P3): diz-se que está por guardar. */}
+              {editingEventId && isDirty && (
+                <p className="v2-sub" role="status" data-testid="race-hub-unsaved">Isto já conta com as alterações dos Detalhes, que estão por guardar.</p>
+              )}
               <RaceHubView
                 race={draft}
                 framed={isHubScreen && v2}
