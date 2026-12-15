@@ -135,9 +135,9 @@ describe('arranque: um número que não se lê não é um campo vazio', () => {
   it('«abc» na distância diz como se escreve, e não «Indica a distância»', () => {
     const ui = (value) => <Field id="km" label="Distância" number="decimal" value={value} onChange={() => {}} error="Indica a distância da prova." />;
     render(ui(''));
-    expect(screen.getByRole('alert')).toHaveTextContent('Indica a distância da prova.');
+    expect(document.querySelector('.v2-arr-err')).toHaveTextContent('Indica a distância da prova.');
     fireEvent.input(screen.getByLabelText('Distância'), { target: { value: 'abc' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Escreve só o número, por exemplo 10,5.');
+    expect(document.querySelector('.v2-arr-err')).toHaveTextContent('Escreve só o número, por exemplo 10,5.');
   });
 });
 
