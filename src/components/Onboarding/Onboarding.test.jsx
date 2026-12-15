@@ -963,6 +963,44 @@ describe('Onboarding — o voltar do telemóvel', () => {
   });
 });
 
+/* Revisão do 16.º lote, M1: as entradas dos passos ficavam no histórico depois de fechar o arranque (até 8
+   «voltar» sem efeito; na reentrada, o histórico deixava de bater com a pilha da app). */
+describe('Onboarding — o histórico depois de fechar', () => {
+  // history.go como o browser: recua e dá um popstate, mais tarde.
+  const espiaGo = () => vi.spyOn(window.history, 'go').mockImplementation(() => {
+    setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')), 0);
+  });
+  it('no fim, as entradas dos passos saem todas antes de sair; o popstate desse recuo não chega à app', async () => {
+    const go = espiaGo();
+    const onDone = vi.fn();
+    const daApp = vi.fn();
+    window.addEventListener('popstate', daApp);
+    renderOnboarding({ onDone });
+    clicar('Vamos a isso');
+    while (passo() !== 'fecho') clicar('Continuar');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledWith(-8);
+    expect(daApp).not.toHaveBeenCalled();
+    window.removeEventListener('popstate', daApp);
+    go.mockRestore();
+  });
+  it('na reentrada, o «Voltar» do primeiro passo tira as entradas que ficaram antes de fechar', async () => {
+    const go = espiaGo();
+    const onDone = vi.fn();
+    renderOnboarding({ reentry: true, onDone });
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(go).toHaveBeenCalledWith(-2);
+    go.mockRestore();
+  });
+});
+
 /* 16.ª crítica, P2: no arranque, os erros não tinham o resumo dos registos. */
 describe('Onboarding — o resumo dos erros na barra', () => {
   it('dois campos errados: «Por corrigir: altura e peso.» por cima do «Continuar»; corrigidos, sai', () => {

@@ -498,6 +498,21 @@ export default function Onboarding({ reentry = false, onDone }) {
                  plano que prometeu no arranque (intent onboarding_start).
      - 'skip'  → saída pelo "Já uso a app noutro dispositivo" do passo 1: marca
                  o arranque como feito sem levar ninguém a lado nenhum. */
+  const entradasRef = useRef(0);
+  /* Ao fechar o arranque, as entradas dos passos saem do histórico (revisão do 16.º lote, M1): ficavam até
+     8, e o «voltar» depois do fim não fazia nada outras tantas vezes; na reentrada, o histórico deixava de
+     bater com a pilha da app. Recua-se de uma vez e espera-se pelo popstate antes de mudar de separador
+     (o pushState seguinte já não cruza com o recuo, como no «+»). */
+  const desfazendoRef = useRef(null);
+  const desfazerEntradas = useCallback(() => new Promise((resolve) => {
+    const n = entradasRef.current;
+    if (n <= 0) { resolve(); return; }
+    entradasRef.current = 0;
+    const fim = () => { if (desfazendoRef.current === fim) { desfazendoRef.current = null; resolve(); } };
+    desfazendoRef.current = fim;
+    window.history.go(-n);
+    setTimeout(fim, 800); // sem popstate (não devia acontecer), não fica preso
+  }), []);
   const terminar = useCallback(async (destino) => {
     if (isSaving) return;
     setIsSaving(true);
@@ -517,6 +532,8 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (provaCompleta) {
       provaGravada = await gravarProva();
     }
+    // Antes de mudar de separador: as entradas dos passos saem do histórico (revisão do 16.º lote, M1).
+    await desfazerEntradas();
 
     if (destino === 'coach') {
       setActiveTab('coach');
@@ -547,7 +564,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       setOpenCreationMode('race');
     }
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone, desfazerEntradas]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,
@@ -611,7 +628,10 @@ export default function Onboarding({ reentry = false, onDone }) {
     .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
-    if (step === 0) { onDone?.(); return; }
+    if (step === 0) {
+      if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
+      return;
+    }
     setSentido(-1);
     setStep((s) => Math.max(0, s - 1));
   };
@@ -619,7 +639,6 @@ export default function Onboarding({ reentry = false, onDone }) {
      histórico por passo. As entradas só se empilham (nunca history.back(), que cruzava com o pushState
      seguinte, como no «+»): o «Voltar» do ecrã deixa a do passo de sobra, e o avançar seguinte reusa-a.
      Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
-  const entradasRef = useRef(0);
   useEffect(() => {
     if (step > entradasRef.current) {
       for (let i = entradasRef.current; i < step; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
@@ -628,6 +647,8 @@ export default function Onboarding({ reentry = false, onDone }) {
   }, [step]);
   useEffect(() => {
     const onPop = (e) => {
+      // O recuo do fecho (desfazerEntradas): é nosso, a app não o vê.
+      if (desfazendoRef.current) { e.stopImmediatePropagation(); desfazendoRef.current(); return; }
       if (entradasRef.current <= 0) return; // nada nosso: o voltar é o da app
       entradasRef.current -= 1;
       e.stopImmediatePropagation();
