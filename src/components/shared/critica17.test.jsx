@@ -156,3 +156,12 @@ describe('17.ª crítica (P2): duas folhas abertas, cada uma com o nome dela', (
     expect(new Set(ids).size).toBe(2);
   });
 });
+
+describe('17.ª crítica (P2): o chip de distância escolhido vê-se', () => {
+  it('v2-details.css dá estilo ao aria-pressed, com borda e peso além da cor', () => {
+    const regra = css('src/styles/v2-details.css').match(/\.v2-details-chip\[aria-pressed="true"\]\s*\{([^}]*)\}/);
+    expect(regra).toBeTruthy();
+    expect(regra[1]).toMatch(/border:\s*2px/);
+    expect(regra[1]).toMatch(/font-weight:\s*600/);
+  });
+});

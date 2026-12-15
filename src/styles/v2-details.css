@@ -11,6 +11,12 @@
 }
 .v2-details-chip:hover { color: var(--v2-ink, var(--text-1)); border-color: var(--v2-ink2, var(--text-3)); }
 .v2-details-chip:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
+/* O chip escolhido vê-se (17.ª crítica, P2): o aria-pressed não tinha estilo. Borda mais grossa, fundo e
+   peso, não só cor. */
+.v2-details-chip[aria-pressed="true"] {
+  border: 2px solid var(--v2-ink, var(--text-1)); padding: 0 11px;
+  background: var(--v2-rule, var(--surface-faint)); color: var(--v2-ink, var(--text-1)); font-weight: 600;
+}
 
 .v2-details-carol .v2-say { margin-top: 4px; }
 .v2-details-flag {
