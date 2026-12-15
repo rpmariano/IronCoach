@@ -225,7 +225,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !isEditing) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'gym', record: createdRecord });
         }
         useAppStore.getState().setPendingCalendarDate(date);

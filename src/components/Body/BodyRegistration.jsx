@@ -256,7 +256,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !isEditing) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'body', record: createdRecord });
         }
         useAppStore.getState().setPendingCalendarDate(date);

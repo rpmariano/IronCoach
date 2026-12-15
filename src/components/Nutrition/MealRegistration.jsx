@@ -244,7 +244,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       exit.close();
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !isEditing) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'meal', record: createdRecord, ...extras });
         }
         useAppStore.getState().setPendingCalendarDate(date);

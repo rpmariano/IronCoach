@@ -1311,6 +1311,18 @@ describe('RunRegistration — editar corrida existente', () => {
         expect(body).not.toHaveProperty('typed');
         expect(body).not.toHaveProperty('keep_paths');
       });
+
+      it('uma edição não abre a folha «Registo guardado» por cima da confirmação (17.ª crítica, P2)', async () => {
+        useAppStore.setState({ profile: PROFILE, runs: [COMPLETA], raceEvents: [], newlyCreatedRecord: null });
+        render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
+        await screen.findByAltText('Print 2');
+        escrever('rr-distancia', '12');
+        fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
+        await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+        await dispensarConfirmacao();
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(useAppStore.getState().newlyCreatedRecord).toBeNull();
+      });
     });
 
     it('com as signed URLs a falhar, nada se remove: guardar continua pelos campos e não toca nos prints', async () => {

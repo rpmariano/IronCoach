@@ -834,7 +834,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
-        if (createdRecord) {
+        if (createdRecord && !runIdToEdit) {
           useAppStore.getState().setNewlyCreatedRecord({ type: 'run', record: createdRecord });
         }
         useAppStore.getState().setPendingCalendarDate(runDate);
