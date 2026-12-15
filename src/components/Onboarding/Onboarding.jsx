@@ -17,6 +17,7 @@ import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
+import { ensurePushSubscription } from '../../lib/push';
 import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
 import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
@@ -346,6 +347,10 @@ export default function Onboarding({ reentry = false, onDone }) {
       linhas.push({ label: 'A tua prova', value: 'Por marcar. Podes fazê-lo em Provas.' });
     }
     const presenca = [];
+    // O browser recusou (18.ª crítica, P1): diz-se que ficaram desligadas, não se finge o contrário.
+    if (draft.carol_push_enabled === false && draft.push_refused) {
+      linhas.push({ label: 'Notificações da Carol', value: 'Ficaram desligadas: o browser não as deixou ligar. Podes tentar de novo no Perfil.' });
+    }
     if (draft.carol_push_enabled !== false) presenca.push('Notificações da Carol'); // o nome do Perfil (16.ª crítica, P3)
     if (draft.carol_welcome_enabled !== false) presenca.push('Boas-vindas');
     if (draft.water_reminder_enabled) presenca.push('Água');
@@ -575,6 +580,19 @@ export default function Onboarding({ reentry = false, onDone }) {
      --dur-tab-content). */
   const [sentido, setSentido] = useState(1);
   const avancar = () => { setSentido(1); setStep((s) => Math.min(LAST_STEP, s + 1)); };
+  /* As notificações vêm ligadas: sem um toque no interruptor, é o «Continuar» que subscreve
+     (18.ª crítica, P1). Recusado, grava-se desligado e o resumo di-lo. */
+  const sairDosAlertas = () => {
+    if (draft.carol_push_enabled !== false && !draft.push_subscribed) {
+      // O pedido ao browser sai já, com o toque; a resposta chega antes do resumo, e avança-se sem esperar.
+      ensurePushSubscription().then(({ ok }) => {
+        if (ok) { set('push_subscribed', true); return; }
+        set('carol_push_enabled', false);
+        set('push_refused', true);
+      });
+    }
+    avancar();
+  };
   // Um valor impossível não passa do seu passo (9.ª e 10.ª críticas); o erro sai ao corrigir.
   const [passoComErros, setPassoComErros] = useState(null);
   const problemas = (() => {
@@ -752,7 +770,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'alertas':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={sairDosAlertas}>Continuar</PrimaryButton></div>
           </Barra>
         );
       case 'prova':

@@ -15,6 +15,8 @@ vi.mock('../../lib/supabase', () => ({
   supabase: { from: vi.fn() },
   invokeEdgeFunctionWithTimeout: vi.fn(),
 }));
+// Ligar as notificações subscreve o push (18.ª crítica): aqui o browser deixa.
+vi.mock('../../lib/push', () => ({ ensurePushSubscription: vi.fn(async () => ({ ok: true })) }));
 
 let profileUpdates;
 let coachNoteInserts;
@@ -495,7 +497,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → alertas
 
     // Ligar lembretes de água
-    fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i }));
+    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: /Lembretes de hidratação/i })); });
     // Desligar alertas proativos
     fireEvent.click(screen.getByRole('switch', { name: 'Notificações da Carol' }));
 

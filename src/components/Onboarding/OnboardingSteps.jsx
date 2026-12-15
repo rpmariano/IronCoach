@@ -14,6 +14,7 @@ import { todayISO } from '../../lib/utils';
 import { raceGoalProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { numberFromText, numberTextProblem, unitKey } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
+import { ensurePushSubscription } from '../../lib/push';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -773,7 +774,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
 /* ── Presença e alertas da Carol ─────────────────────────────────────────── */
 
 /* Uma linha do painel dos alertas: o ícone, o que é, e o interruptor (52 × 44 px). */
-function AlertRow({ icon, tone = 'coach', title, text, on, onToggle }) {
+function AlertRow({ icon, tone = 'coach', title, text, on, onToggle, busy = false }) {
   return (
     <div>
       <span className={`v2-arr-ic${on ? ` is-${tone}` : ''}`} aria-hidden="true">{icon}</span>
@@ -786,6 +787,8 @@ function AlertRow({ icon, tone = 'coach', title, text, on, onToggle }) {
         role="switch"
         aria-label={title}
         aria-checked={on}
+        aria-busy={busy || undefined}
+        disabled={busy}
         onClick={onToggle}
         className={`v2-arr-switch${tone === 'nutrition' ? ' is-nutrition' : ''}`}
       >
@@ -801,6 +804,21 @@ export function StepAlertas({ draft, set }) {
   const aguaAtiva = !!draft.water_reminder_enabled;
   // A água tem interruptor (v1 lite): desligada, o terceiro interruptor não aparece.
   const waterOn = useFeature('water');
+  /* Ligar subscreve já, com o toque (18.ª crítica, P1): só gravar o «ligado» deixava a Carol sem
+     forma de avisar. Se o browser recusar, fica desligado e diz-se porquê. */
+  const [aLigar, setALigar] = useState(null);
+  const [recusa, setRecusa] = useState('');
+  const ligar = async (campo, ligado) => {
+    if (ligado) { set(campo, false); return; }
+    setALigar(campo);
+    setRecusa('');
+    const { ok, error } = await ensurePushSubscription();
+    setALigar(null);
+    if (ok) { set(campo, true); set('push_subscribed', true); return; }
+    set(campo, false);
+    if (campo === 'carol_push_enabled') set('push_refused', true);
+    setRecusa(error || 'O browser não deixou ligar as notificações.');
+  };
 
   return (
     <>
@@ -814,7 +832,8 @@ export function StepAlertas({ draft, set }) {
           title="Notificações da Carol" // o mesmo nome do Perfil e do resumo (16.ª crítica, P3)
           text="Aviso-te de sinais de sobretreino ou quebra de rendimento, faço o balanço semanal e preparo-te na véspera da prova."
           on={pushAtivo}
-          onToggle={() => set('carol_push_enabled', !pushAtivo)}
+          busy={aLigar === 'carol_push_enabled'}
+          onToggle={() => ligar('carol_push_enabled', pushAtivo)}
         />
         <AlertRow
           icon={<MessageSquare size={18} />}
@@ -830,10 +849,12 @@ export function StepAlertas({ draft, set }) {
             title="Lembretes de hidratação"
             text="Notificações suaves ao longo do dia para não te esqueceres de beber água e manteres o corpo pronto para os treinos."
             on={aguaAtiva}
-            onToggle={() => set('water_reminder_enabled', !aguaAtiva)}
+            busy={aLigar === 'water_reminder_enabled'}
+            onToggle={() => ligar('water_reminder_enabled', aguaAtiva)}
           />
         )}
       </div>
+      <p role="status" data-testid="arr-push-recusa" style={{ margin: recusa ? '12px 0 0' : 0, color: 'var(--danger)', fontSize: 13 }}>{recusa}</p>
 
       <CarolNote style={{ marginTop: 22 }}>
         Podes ligar, desligar ou mudar a frequência destes avisos a qualquer momento em Perfil · Carol.

@@ -16,12 +16,15 @@ import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 import CoachMemoryCard from '../Perfil/CoachMemoryCard';
 import { FieldInput } from './registration/Field';
+import Onboarding from '../Onboarding/Onboarding';
+import { StepAlertas } from '../Onboarding/OnboardingSteps';
 
 /* 18.ª crítica (cobertura total): os P1 e os temas transversais. */
 vi.mock('./ReportIssueButton', () => ({ default: () => null }));
 vi.mock('./BugNotificationsHandler', () => ({ default: () => null }));
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn(), push: vi.fn() }));
+vi.mock('../../lib/push', () => ({ ensurePushSubscription: (...a) => mocks.push(...a) }));
 vi.mock('../../lib/supabase', () => {
   const falha = { data: null, error: { message: 'Failed to fetch' } };
   const q = (escrita = false) => {
@@ -42,6 +45,7 @@ beforeEach(() => {
   window.localStorage.clear();
   mocks.invoke.mockReset().mockResolvedValue({ data: null, error: 'Falhou.' });
   mocks.write.mockReset();
+  mocks.push.mockReset().mockResolvedValue({ ok: true });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   useAppStore.setState({
     profile: { id: 'u1', display_name: 'Atleta', gender: 'M', height_cm: 180, weight_kg: 81 }, session: { user: { id: 'u1', email: 'a@b.pt' } },
@@ -68,5 +72,31 @@ describe('P1 · Memória: cores do tema, legíveis nos três', () => {
     const c = css('src/styles/v2-perfil.css');
     expect(c).toMatch(new RegExp(`\\.${quem.className.split(' ')[0]} \\{[^}]*color: var\\(--v2-ink2\\)`));
     expect(c).toMatch(new RegExp(`\\.${nota.className.split(' ')[0]} \\{[^}]*color: var\\(--v2-ink\\)`));
+  });
+});
+
+describe('P1 · arranque: as notificações ligadas subscrevem mesmo', () => {
+  it('ligar o interruptor subscreve; recusado, fica desligado e diz-se porquê', async () => {
+    mocks.push.mockResolvedValue({ ok: false, error: 'Notificações bloqueadas.' });
+    const set = vi.fn();
+    render(<StepAlertas draft={{ carol_push_enabled: false }} set={set} />);
+    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Notificações da Carol' })); });
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith('carol_push_enabled', false);
+    expect(set).not.toHaveBeenCalledWith('carol_push_enabled', true);
+    expect(screen.getByTestId('arr-push-recusa')).toHaveTextContent('Notificações bloqueadas.');
+  });
+  it('ligadas por omissão, o «Continuar» subscreve; recusado, o resumo diz que ficaram desligadas', async () => {
+    mocks.push.mockResolvedValue({ ok: false, error: 'x' });
+    useAppStore.setState({ profile: { id: 'u1' }, onboardingOpen: false });
+    monta(<Onboarding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Vamos a isso' }));
+    for (const b of ['Continuar', 'Saltar', 'Saltar', 'Continuar', 'Continuar']) fireEvent.click(screen.getByRole('button', { name: b }));
+    expect(screen.getByText('Como te posso acompanhar?')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })); });
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Ainda não tenho prova marcada' }));
+    expect(screen.getByText(/Ficaram desligadas: o browser não as deixou ligar/)).toBeInTheDocument();
+    expect(screen.queryByText('Presença')?.closest('li')?.textContent || '').not.toMatch(/Notificações/);
   });
 });
