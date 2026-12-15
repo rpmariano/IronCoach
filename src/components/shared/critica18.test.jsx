@@ -173,3 +173,15 @@ describe('P2 · foco: o campo em falta fica à vista mesmo com o scroll suave co
     i.remove();
   });
 });
+
+describe('P2 · foco: o arranque pela reentrada', () => {
+  it('abre com o foco no título e, ao fechar, devolve-o a quem abriu', async () => {
+    useAppStore.setState({ profile: { id: 'u1', display_name: 'Rui' }, onboardingOpen: false });
+    const abrir = document.createElement('button'); abrir.textContent = 'Rever o arranque'; document.body.appendChild(abrir); abrir.focus();
+    const { unmount } = monta(<Onboarding reentry onDone={() => {}} />);
+    expect(document.activeElement.tagName).toBe('H1');
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(abrir));
+    abrir.remove();
+  });
+});

@@ -645,6 +645,23 @@ export default function Onboarding({ reentry = false, onDone }) {
   /* O foco vai para o título do passo novo (menores da 9.ª crítica): ficava no botão que saiu, ou no
      topo da página, e o leitor de ecrã não dizia que o passo mudou. */
   const passoAnterior = useRef(step);
+  /* A reentrada pelo Perfil abria com o foco no body, e fechar pelo voltar deixava-o lá (18.ª crítica, P2):
+     ao abrir, o foco vai ao título; ao fechar, volta a quem abriu, se o foco se perdeu. */
+  useEffect(() => {
+    const quemAbriu = document.activeElement;
+    if (reentry) {
+      const h1 = scrollRef.current?.querySelector('h1');
+      if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+    }
+    return () => {
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body && a.isConnected) return;
+        if (quemAbriu && quemAbriu !== document.body && quemAbriu.isConnected) quemAbriu.focus({ preventScroll: true });
+      }, 0);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (passoAnterior.current === step) return;
     passoAnterior.current = step;
