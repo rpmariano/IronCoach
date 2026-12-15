@@ -1,3 +1,4 @@
+import { pantryValueProblem as valueProblem } from './pantry';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /* Bugs #48/#52, fase C: a despensa na app — sugestões, habituais, e o que
@@ -498,5 +499,12 @@ describe('foodDefaultGrams — o peso habitual (bug #75)', () => {
     expect(foodDefaultGrams(arroz, [regra({ topic: 'Batata · quantidade' })])).toEqual({ grams: 90, habitual: false });
     expect(foodDefaultGrams(arroz, [regra({ value: 'um prato' })])).toEqual({ grams: 90, habitual: false });
     expect(foodDefaultGrams({ name: 'X', name_key: 'x' }, [])).toEqual({ grams: null, habitual: false });
+  });
+});
+
+describe('pantryValueProblem: a soma dos macros (revisão da 17.ª)', () => {
+  it('um rótulo arredondado passa (até 102 g); acima disso diz-se', () => {
+    expect(valueProblem('protein_per_100g', { protein_per_100g: '40,4', carbs_per_100g: '30,4', fat_per_100g: '30,4' })).toBeNull();
+    expect(valueProblem('protein_per_100g', { protein_per_100g: '41', carbs_per_100g: '31', fat_per_100g: '31' })).toMatch(/somam 103 g/);
   });
 });

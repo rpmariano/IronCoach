@@ -987,6 +987,16 @@ describe('RunAgenda — aviso "Vai chocar com o plano" (intervalo fechado)', () 
     expect(screen.queryByText(/Vai chocar com o plano/i)).not.toBeInTheDocument();
   });
 
+  it('revisão da 17.ª: uma principal cancelada não conta, e a prova nova começa «Principal»', () => {
+    useAppStore.setState({
+      editingRaceId: null, coachPlans: [],
+      raceEvents: [{ id: 'c1', name: 'Cancelada', date: addDaysISO(todayISO(), 20), race_priority: 'a', status: 'cancelada' }],
+    });
+    renderAgenda();
+    abrirDetalhes();
+    expect(screen.getByLabelText('Prioridade desta prova')).toHaveValue('a');
+  });
+
   it('17.ª crítica (P2): sem outra principal nem plano, uma prova nova começa «Principal»', () => {
     useAppStore.setState({ editingRaceId: null, coachPlans: [], raceEvents: [] });
     renderAgenda();

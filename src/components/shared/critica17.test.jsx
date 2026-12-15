@@ -98,7 +98,18 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     act(() => { vi.advanceTimersByTime(100); });
     expect(document.activeElement.closest('[data-note-id]')).toHaveAttribute('data-note-id', 'n2');
     await act(async () => { vi.advanceTimersByTime(12000); });
-    expect(apagar).toHaveBeenCalledWith('n1');
+    // Com a conta de quem removeu (revisão da 17.ª).
+    expect(apagar).toHaveBeenCalledWith('n1', 'u1');
+  });
+  it('revisão da 17.ª: mudada a conta antes de o aviso acabar, nada se apaga', async () => {
+    vi.useFakeTimers();
+    const apagar = vi.fn(async () => true);
+    useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
+    monta(<CoachMemoryCard />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[0]);
+    act(() => { useAppStore.setState({ session: { user: { id: 'u2' } }, profile: { id: 'u2' } }); });
+    await act(async () => { vi.advanceTimersByTime(12000); });
+    expect(apagar).not.toHaveBeenCalled();
   });
   it('«Anular» repõe a nota sem a apagar', () => {
     vi.useFakeTimers();
@@ -138,6 +149,26 @@ describe('P2 · o rascunho não perde o texto inválido', () => {
     expect(campo).toHaveValue('16 kg');
     fireEvent.blur(campo);
     expect(screen.getByText('Este campo é em %: escreve só o número, sem «kg».')).toBeInTheDocument();
+  });
+});
+
+describe('revisão da 17.ª: um campo sem unidade limpa-se quando o valor é reposto de fora', () => {
+  it('«72,5 kg» escrito, e o valor posto a vazio por fora: o campo fica vazio', () => {
+    function Caixa() {
+      const [v, setV] = React.useState('');
+      return (
+        <>
+          <label>Peso<FieldInput number="decimal" value={v} onChange={(e) => setV(e.target.value)} /></label>
+          <button type="button" onClick={() => setV('')}>Começar de novo</button>
+        </>
+      );
+    }
+    monta(<Caixa />);
+    const campo = screen.getByLabelText('Peso');
+    fireEvent.change(campo, { target: { value: '72,5 kg' } });
+    expect(campo).toHaveValue('72,5 kg');
+    fireEvent.click(screen.getByRole('button', { name: 'Começar de novo' }));
+    expect(campo).toHaveValue('');
   });
 });
 

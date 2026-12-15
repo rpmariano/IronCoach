@@ -178,8 +178,12 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
   });
   const mine = number ? numberFromText(number, text, unit) : '';
   const outer = value === null || value === undefined ? '' : String(value);
-  // Um texto com unidade e o campo ainda sem a sua (a da etiqueta lê-se depois de montar): fica o texto.
-  const same = !number || (!unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
+  /* Um texto com unidade e o campo ainda sem a sua (a da etiqueta lê-se depois de montar): fica o texto.
+     Só o do rascunho, enquanto nada mudou (revisão da 17.ª): um reset de fora para vazio limpava-se e,
+     com «72,5 kg» escrito, ficava. */
+  const fromDraftRef = useRef(initialText != null && initialText !== '' && (value === null || value === undefined || value === ''));
+  if (outer !== '') fromDraftRef.current = false;
+  const same = !number || (fromDraftRef.current && !unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
   useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
   if (!number) return null;
@@ -190,6 +194,7 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
     'data-unit': unit || undefined,
     value: same ? text : textFromNumber(value, number),
     onChange: (e) => {
+      fromDraftRef.current = false;
       setText(e.target.value);
       const target = { id: e.target.id, value: numberFromText(number, e.target.value, unit) ?? '', text: e.target.value };
       onChange?.({ target, currentTarget: target });

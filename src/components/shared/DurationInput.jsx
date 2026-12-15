@@ -50,6 +50,14 @@ export function durationText(raw, { clock = false } = {}) {
   return s.replace(/^\s*[\d:]+/, (lead) => (/^\s*0:\d\d$/.test(lead) ? String(Number(lead.replace(/\D/g, ''))) : lead));
 }
 
+// Só se apagou (backspace, delete, um pedaço selecionado): o que fica é o de antes sem um troço seguido.
+function isDeletion(prev, next) {
+  if (next.length >= prev.length) return false;
+  let i = 0;
+  while (i < next.length && prev[i] === next[i]) i += 1;
+  return prev.slice(i + prev.length - next.length) === next.slice(i);
+}
+
 const shown = (value, clock) => (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? ''))) ? String(value ?? '') : formatDurationDigits(value));
 
 /** `reading`: a leitura por baixo do campo («1 h 30 min»), como no ginásio. O que não se lê é erro do
@@ -60,7 +68,17 @@ export default function DurationInput({ value, onChange, onBlur, className = '',
   const secs = text.trim() ? parseDurationInput(text) : null;
   // Quem já diz o erro do campo (aria-invalid, a calculadora) fica com a frase dele.
   const unread = text.trim() && !secs && !/^[0:\s]+$/.test(text) && !rest['aria-invalid'] ? DURATION_UNREAD(text) : null;
-  const handleChange = (e) => onChange(durationText(e.target.value, { clock }));
+  const handleChange = (e) => {
+    const next = e.target.value;
+    /* Ao apagar, a mesma regra (revisão da 17.ª): de «12:34» para três algarismos são minutos («123»), como
+       se se tivessem escrito; a máscara fazia «1:23», outra leitura sem aviso. */
+    const digits = next.replace(/\D/g, '');
+    if (!clock && !hasLetters(next) && isDeletion(text, next) && digits.length <= 3 && /[1-9]/.test(digits)) {
+      onChange(digits.replace(/^0+(?=\d)/, ''));
+      return;
+    }
+    onChange(durationText(next, { clock }));
+  };
   const handleBlur = (e) => {
     if (hasLetters(value) || (!clock && MINUTES_RE.test(String(value ?? '')))) {
       if (secs) onChange(formatDurationInput(secs));
