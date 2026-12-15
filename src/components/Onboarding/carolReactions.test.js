@@ -37,7 +37,7 @@ describe('reactToGoal', () => {
     semEmojiNemExclamacao(r);
     // Sem data, continua a prometer a pergunta.
     // «Antes de acabarmos»: a prova é o passo 7, e não «daqui a três passos» (16.ª crítica).
-    expect(reactToGoal({ goal: 'prova', race_date: '' }).text).toBe('Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é.');
+    expect(reactToGoal({ goal: 'prova', race_date: '' }).text).toBe('Com uma data marcada, cada semana tem uma função. Antes de acabarmos, pergunto-te qual é a prova.');
   });
 });
 
