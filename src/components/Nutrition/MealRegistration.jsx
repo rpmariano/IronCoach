@@ -3,7 +3,7 @@ import { showUndoToast } from '../shared/undoToast';
 import { useToast } from '../shared/ToastProvider';
 import { focusFirstField, rescueFocus } from '../../utils/usefulFocus';
 import { useFeature } from '../../utils/features';
-import { recordDateProblem } from '../../utils/plausibleValues';
+import { recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { dayLabel } from '../../utils/dayLabel';
 import { Camera, ImagePlus, X, Trash2, Plus } from 'lucide-react';
 import { format } from 'date-fns';
@@ -937,6 +937,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
   const mealSuggestions = isEditing ? [] : mealSuggestionsFor(date, coachPlans, coachPlanItems, meals, mealType);
   const dateProblem = recordDateProblem(date, { saved: mealIdToEdit ? (meals || []).find((m) => m.id === mealIdToEdit)?.date : null });
+  const timeProblem = recordTimeProblem(date, mealTime, { saved: mealIdToEdit ? (meals || []).find((m) => m.id === mealIdToEdit)?.meal_time : null });
   const mealDayLabel = date === format(new Date(), 'yyyy-MM-dd') ? 'hoje' : dayLabel(date);
   const handleUseMealSuggestion = (item) => {
     setMealType(item.tipo);
@@ -1128,6 +1129,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             <FieldInput
               id="mr-hora-da-refeicao"
               type="time"
+              problem={timeProblem}
               value={mealTime}
               onChange={e => { mealTimeTouchedRef.current = true; setMealTime(e.target.value); setIsFormDirty(true); }}
             />

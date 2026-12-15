@@ -82,6 +82,17 @@ describe('DurationInput', () => {
     expect(input.value).toBe('1:30:00');
   });
 
+  it('o «não percebi» conta ao guardar, mesmo com o data-problem de quem chama vazio', () => {
+    function Corrida() {
+      const [v, setV] = useState('');
+      return <DurationInput aria-label="Duração" value={v} onChange={setV} data-problem={undefined} />;
+    }
+    render(<Corrida />);
+    const input = screen.getByLabelText('Duração');
+    fireEvent.change(input, { target: { value: 'abc' } });
+    expect(input).toHaveAttribute('data-problem', 'Não percebi «abc». Escreve, por exemplo, 45:30, 1:05:10 ou 1h05.');
+  });
+
   it('«abc» e «1:05h» dão erro no campo', () => {
     render(<Campo />);
     const input = screen.getByLabelText('Tempo');

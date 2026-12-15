@@ -25,7 +25,7 @@ import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/re
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
-import { bodyMetricProblem, recordDateProblem } from '../../utils/plausibleValues';
+import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -641,6 +641,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // Uma medida de cada vez, com o peso ao lado: a massa muscular não pode passar dele.
   const savedAssessment = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
   const dateProblem = recordDateProblem(date, { saved: savedAssessment?.date });
+  const timeProblem = recordTimeProblem(date, assessmentTime, { saved: savedAssessment?.assessment_time || savedAssessment?.time });
   const metricProblem = (m) => bodyMetricProblem(metrics, [m], savedAssessment)?.message || null;
   const metricField = (m) => (
     <div key={`${m.key}-${restoreSeq}`} className="min-w-0">
@@ -749,6 +750,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
               id="br-hora-da-avaliacao"
               type="time"
               required
+              problem={timeProblem}
               className="v2-bodyreg-field v2-num"
               aria-invalid={errorMsg === TIME_MISSING_TEXT || undefined}
               aria-describedby={errorMsg === TIME_MISSING_TEXT ? REG_ERROR_ID : undefined}

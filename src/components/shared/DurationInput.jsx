@@ -80,6 +80,8 @@ export default function DurationInput({ value, onChange, onBlur, className = '',
       className={className}
       problem={unread || problem}
       {...rest}
+      // O «não percebi» conta para quem procura o campo errado ao guardar, mesmo com um data-problem vazio de quem chama.
+      data-problem={rest['data-problem'] || unread || undefined}
       aria-describedby={[rest['aria-describedby'], showReading ? readingId : null].filter(Boolean).join(' ') || undefined}
     />
   );

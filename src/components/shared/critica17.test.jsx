@@ -111,3 +111,21 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     expect(apagar).not.toHaveBeenCalled();
   });
 });
+
+describe('P2 · a hora de hoje que ainda não chegou', () => {
+  it.each([
+    ['refeição', () => { monta(<MealRegistration onClose={() => {}} />); fireEvent.click(screen.getByTestId('meal-reg-manual')); return screen.getByLabelText('Hora da refeição'); }],
+    ['avaliação', () => { monta(<BodyRegistration onClose={() => {}} />); fireEvent.click(screen.getByTestId('body-reg-manual')); return screen.getByLabelText('Hora da avaliação'); }],
+  ])('%s: 23:50 com o relógio nas 12:07 diz-se no campo', (_, abrir) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const d = new Date(); d.setHours(12, 7, 0, 0); vi.setSystemTime(d);
+    const hora = abrir();
+    fireEvent.change(hora, { target: { value: '23:50' } });
+    fireEvent.blur(hora);
+    expect(hora).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Esta hora ainda não chegou. Escolhe uma hora até agora.')).toBeInTheDocument();
+    fireEvent.change(hora, { target: { value: '11:30' } });
+    fireEvent.blur(hora);
+    expect(screen.queryByText('Esta hora ainda não chegou. Escolhe uma hora até agora.')).toBeNull();
+  });
+});
