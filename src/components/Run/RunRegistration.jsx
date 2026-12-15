@@ -1393,6 +1393,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
   const removePhoto = (index) => {
     setRunPhotos(prev => prev.filter((_, i) => i !== index));
+    /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
+       prints, o «Carregar/Juntar». Antes caía no topo da página. */
+    setTimeout(() => {
+      const root = document.querySelector('[data-testid="v2-reg-shot"], [data-testid="edit-run-photos"]')?.parentElement || document;
+      const botoes = [...root.querySelectorAll('button[aria-label^="Remover print "]')];
+      const alvo = botoes[Math.min(index, botoes.length - 1)] || root.querySelector('input[type="file"]');
+      alvo?.focus?.();
+    }, 0);
     setReadState(null);
     setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
     setIsFormDirty(true);
