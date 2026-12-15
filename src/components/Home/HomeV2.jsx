@@ -40,6 +40,7 @@ import { checkinDay } from '../../utils/carolWelcome';
 import { isSafetyIntervention } from '../../utils/carolTopics';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { haptic } from '../../utils/haptics';
+import { useHomeDayStore } from '../../store/homeDayStore';
 
 /* O Início no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js). Só com o v2 ligado: o
    Home.jsx escolhe-o e passa-lhe os mesmos modelos e os mesmos handlers — a lógica é a de sempre,
@@ -595,9 +596,13 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   /* A faixa que desliza: a semana que se vê (0 é esta) e o dia escolhido. Tudo do store: as semanas
      vizinhas não pedem nada ao servidor. Fora desta semana, os itens são os de todos os planos
      aceites (o que se planeou e fez antes), não só os do plano em curso. */
-  const [semanaOffset, setSemanaOffset] = useState(0);
-  const [diaEscolhido, setDiaEscolhido] = useState(today);
-  useEffect(() => { setSemanaOffset(0); setDiaEscolhido(today); }, [today]);
+  const pick = useHomeDayStore((s) => s.pick);
+  const setPick = useHomeDayStore((s) => s.setPick);
+  const escolha = pick?.today === today ? pick : { offset: 0, day: today };
+  const semanaOffset = escolha.offset;
+  const diaEscolhido = escolha.day;
+  const setSemanaOffset = (v) => setPick(today, (a) => ({ offset: typeof v === 'function' ? v(a.offset) : v }));
+  const setDiaEscolhido = (v) => setPick(today, (a) => ({ day: typeof v === 'function' ? v(a.day) : v }));
   const segundaVista = addDaysISO(mondayOf(today), semanaOffset * 7);
   // A semana que se vê e as duas vizinhas (a faixa desliza entre elas e mostra-as durante o gesto).
   const semanasFaixa = useMemo(() => {
@@ -639,7 +644,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   };
   // O detalhe acompanha a faixa: o mesmo dia da semana que passa a ver-se (12.ª crítica, P2).
   const mudarSemana = (dir) => { setSemanaOffset((o) => o + dir); setDiaEscolhido((d) => addDaysISO(d, dir * 7)); };
-  const voltarHoje = () => { setSemanaOffset(0); setDiaEscolhido(today); };
+  /* O botão sai com o clique: o foco vai ao dia de hoje na faixa, não ao body (18.ª crítica, P2). */
+  const voltarHoje = () => {
+    setSemanaOffset(0); setDiaEscolhido(today);
+    setTimeout(() => document.querySelector('[data-testid="home-v2-week-day"][aria-pressed="true"]')?.focus(), 0);
+  };
   const foraDeHoje = diaEscolhido !== today;
   const itensEscolhido = useMemo(() => {
     if (!foraDeHoje) return [];

@@ -24,3 +24,7 @@ import { configure } from '@testing-library/react';
 import { vi } from 'vitest';
 configure({ asyncUtilTimeout: 8000 });
 vi.setConfig({ testTimeout: 30000 });
+
+// O dia escolhido no Início vive num store do módulo (18.ª crítica): não passa de um teste para o outro.
+import { useHomeDayStore } from './store/homeDayStore';
+depoisDeCada(() => useHomeDayStore.getState().reset());
