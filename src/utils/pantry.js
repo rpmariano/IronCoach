@@ -100,7 +100,9 @@ export function pantryValueProblem(key, values) {
   if (v < min || v > max) return `Escreve um valor entre ${fmtN(min)} e ${fmtN(max)} ${unit}${key === 'portion_grams' ? '' : ' por 100 g'}.`;
   if (['protein_per_100g', 'carbs_per_100g', 'fat_per_100g'].includes(key)) {
     const soma = ['protein_per_100g', 'carbs_per_100g', 'fat_per_100g'].reduce((t, k) => t + (toNumber(values?.[k]) || 0), 0);
-    if (soma > 100.5) return `Proteína, hidratos e gordura somam ${fmtN(Math.round(soma * 10) / 10)} g em 100 g. Confirma os três.`;
+    /* Até 102 g passa (revisão da 17.ª): o rótulo arredonda cada valor, e 40,4 + 30,4 + 30,4 lê-se
+       101,2 sem estar errado. Acima disso não há rótulo que o explique. */
+    if (soma > 102) return `Proteína, hidratos e gordura somam ${fmtN(Math.round(soma * 10) / 10)} g em 100 g. Confirma os três.`;
   }
   return null;
 }
