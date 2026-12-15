@@ -640,3 +640,17 @@ describe('18.ª crítica (P2): a caminhada fala de caminhada', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });
+
+describe('18.ª crítica (P2): um tempo escrito e ilegível não «falta»', () => {
+  beforeEach(() => act(() => setDesignV2(true)));
+  it('«99:99» não diz «Falta o tempo.»; ao guardar, o campo diz o erro de formato', async () => {
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '99:99' } });
+    expect(screen.queryByTestId('reg-blocked-reason')?.textContent || '').not.toMatch(/Falta o tempo/);
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    expect(await screen.findByTestId('rr-duracao-erro')).toBeInTheDocument();
+    expect(screen.getByTestId('rr-duracao-erro').textContent).not.toMatch(/Falta/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});

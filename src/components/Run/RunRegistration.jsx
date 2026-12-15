@@ -720,7 +720,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // Escrita e fora do possível («-3») não falta: é um valor errado, que o campo diz (15.ª crítica, P3).
     const distRaw = String(liveForm.current?.runDistance ?? runDistance ?? '').trim();
     const noDist = !distOptional && !distRaw;
-    const noTime = !(parseDurationToSeconds(liveForm.current?.runDuration ?? runDuration) > 0) && !(official > 0);
+    // Escrito e ilegível («99:99») também não falta: é um erro de formato, que o campo diz (18.ª crítica, P2).
+    const timeRaw = String(liveForm.current?.runDuration ?? runDuration ?? '').trim();
+    const officialRaw = (isRaceMode || runKind === 'competicao') ? String(officialTime ?? '').trim() : '';
+    const noTime = !timeRaw && !officialRaw && !(parseDurationToSeconds(timeRaw) > 0) && !(official > 0);
     if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
     if (noDist) return 'Para guardar, falta a distância.';
     if (noTime) return 'Para guardar, falta o tempo.';
