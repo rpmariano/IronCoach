@@ -51,9 +51,9 @@ describe('DurationInput', () => {
     fireEvent.change(input, { target: { value: '5128' } });
     expect(input.value).toBe('51:28');
 
-    // Backspace no fim: o browser entrega "51:2", e fica "5:12".
+    // Backspace no fim: o browser entrega "51:2"; com três algarismos são minutos (revisão da 17.ª), «512».
     fireEvent.change(input, { target: { value: '51:2' } });
-    expect(input.value).toBe('5:12');
+    expect(input.value).toBe('512');
   });
 
   it('apagar tudo com backspace deixa o campo vazio, não preso em 0:00', () => {
@@ -149,5 +149,19 @@ describe('DurationInput: uma letra depois de um tempo já com minutos', () => {
     // O «1» da máscara («0:01») continua a voltar ao número escrito.
     expect(durationText('0:01h')).toBe('1h');
     expect(durationText('0:12 min')).toBe('12 min');
+  });
+});
+
+describe('DurationInput: apagar mantém a regra (revisão da 17.ª)', () => {
+  function Caixa() {
+    const [v, setV] = useState('12:34');
+    return <DurationInput aria-label="Tempo" value={v} onChange={setV} />;
+  }
+  it('de «12:34» para três algarismos são minutos («123», 2 h 3 min), não «1:23»', () => {
+    render(<Caixa />);
+    const campo = screen.getByLabelText('Tempo');
+    fireEvent.change(campo, { target: { value: '12:3' } });
+    expect(campo).toHaveValue('123');
+    expect(screen.getByTestId('duration-reading')).toHaveTextContent('2 h 3 min');
   });
 });
