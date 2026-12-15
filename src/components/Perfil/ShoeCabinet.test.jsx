@@ -115,7 +115,26 @@ describe('ShoeCabinet', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    expect(await screen.findByText('A marca e o modelo são obrigatórios.')).toBeInTheDocument();
+    // No campo, como no Perfil (17.ª crítica, P2), e o foco vai ao primeiro.
+    expect(screen.getByText('Escreve a marca.')).toBeInTheDocument();
+    expect(screen.getByText('Escreve o modelo.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Nike')).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Nike'));
+    expect(addShoe).not.toHaveBeenCalled();
+  });
+
+  it('os km fora do possível dizem-se no campo e não se gravam (17.ª crítica, P2)', () => {
+    seed({ shoes: [] });
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Nike' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Pegasus 40' } });
+    fireEvent.change(screen.getByLabelText('Vida útil (km)'), { target: { value: '99999' } });
+    fireEvent.change(screen.getByLabelText(/Km que já tinham/), { target: { value: '9000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByText('Escreve um valor entre 100 e 3000 km.')).toBeInTheDocument();
+    expect(screen.getByText('Escreve um valor entre 0 e 5000 km.')).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByLabelText(/Km que já tinham/));
     expect(addShoe).not.toHaveBeenCalled();
   });
 

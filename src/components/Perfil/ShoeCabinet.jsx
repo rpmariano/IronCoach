@@ -10,7 +10,8 @@ import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
 } from '../../utils/shoes';
 import { fmtNumber } from '../../utils/dashboardVerdicts';
-import { FieldInput, FieldSelect, badFieldIn } from '../shared/registration/Field';
+import { FieldInput, FieldSelect } from '../shared/registration/Field';
+import { numberFromText } from '../../utils/numberText';
 import '../../styles/v2-perfil-seccoes.css';
 import { sameAccount } from '../../utils/accountScope';
 
@@ -55,6 +56,23 @@ function startedOnLabel(iso) {
   return monthName ? `${monthName} de ${y}` : y;
 }
 
+/* Os limites de um par (17.ª crítica, P2): até 5000 km já feitos, vida útil entre 100 e 3000 km. */
+const SHOE_FIELDS = ['brand', 'model', 'initial_km', 'lifespan_km'];
+const SHOE_FIELD_IDS = { brand: 'shoe-marca', model: 'shoe-modelo', initial_km: 'shoe-km-iniciais', lifespan_km: 'shoe-vida-util' };
+const SHOE_KIND = { initial_km: 'decimal', lifespan_km: 'metros' };
+// Um número que não se lê gravava-se em branco: o campo diz a frase dele, e o guardar trava.
+const unreadable = (key, form) => !!SHOE_KIND[key] && numberFromText(SHOE_KIND[key], form[key], 'km') === null;
+function shoeProblem(key, form) {
+  if (key === 'brand') return String(form.brand || '').trim() ? null : 'Escreve a marca.';
+  if (key === 'model') return String(form.model || '').trim() ? null : 'Escreve o modelo.';
+  const read = numberFromText(SHOE_KIND[key], form[key], 'km');
+  if (read === null || read === '') return null;
+  const n = Number(read);
+  if (key === 'initial_km' && (n < 0 || n > 5000)) return 'Escreve um valor entre 0 e 5000 km.';
+  if (key === 'lifespan_km' && (n < 100 || n > 3000)) return 'Escreve um valor entre 100 e 3000 km.';
+  return null;
+}
+
 /* forwardRef: o "Adicionar sapatilhas" do separador Equipamento vive agora na
    ActionBar fixa do Perfil (ponto 2 do handoff) e precisa de abrir o mesmo
    formulário que o botão "Adicionar" do cabeçalho deste cartão.
@@ -72,6 +90,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const [askingCarol, setAskingCarol] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [tried, setTried] = useState(false); // tentou guardar com erros: todos os campos dizem a sua frase
 
   const weightKg = profile?.weight_kg;
 
@@ -89,6 +108,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const openNew = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setTried(false);
     setFormOpen(true);
   };
 
@@ -116,6 +136,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);
+    setTried(false);
   };
 
   const handleAskCarol = async () => {
@@ -158,24 +179,19 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const handleSave = async () => {
     const brand = form.brand.trim();
     const model = form.model.trim();
-    if (!brand || !model) {
-      showToast('A marca e o modelo são obrigatórios.', 'error');
+    /* Os erros no campo, como no Perfil (17.ª crítica, P2): eram avisos empilhados, sem aria-invalid nem
+       foco, e 99 999 km de vida útil passavam. */
+    const bad = SHOE_FIELDS.find((k) => shoeProblem(k, form) || unreadable(k, form));
+    if (bad) {
+      setTried(true);
+      document.getElementById(SHOE_FIELD_IDS[bad])?.focus();
       return;
     }
 
     const lifespanRaw = form.lifespan_km.trim();
-    const lifespan = lifespanRaw === '' ? null : parseInt(lifespanRaw, 10);
-    if (lifespanRaw !== '' && (!Number.isFinite(lifespan) || lifespan <= 0)) {
-      showToast('A vida útil tem de ser um número de km positivo.', 'error');
-      return;
-    }
-
+    const lifespan = lifespanRaw === '' ? null : Math.round(Number(numberFromText('metros', lifespanRaw, 'km')));
     const initialRaw = form.initial_km.trim();
-    const initial = initialRaw === '' ? 0 : parseFloat(initialRaw);
-    if (!Number.isFinite(initial) || initial < 0) {
-      showToast('Os km iniciais têm de ser um número igual ou maior que zero.', 'error');
-      return;
-    }
+    const initial = initialRaw === '' ? 0 : Number(numberFromText('decimal', initialRaw, 'km'));
 
     const payload = {
       brand, model,
@@ -303,6 +319,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             <Field label="Marca" htmlFor="shoe-marca">
               <FieldInput
                 id="shoe-marca"
+                problem={shoeProblem('brand', form)}
+                showProblem={tried}
                 value={form.brand}
                 onChange={e => setField('brand', e.target.value)}
                 placeholder="Nike"
@@ -311,6 +329,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             <Field label="Modelo" htmlFor="shoe-modelo">
               <FieldInput
                 id="shoe-modelo"
+                problem={shoeProblem('model', form)}
+                showProblem={tried}
                 value={form.model}
                 onChange={e => setField('model', e.target.value)}
                 placeholder="Pegasus 40"
@@ -348,6 +368,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             <FieldInput
               id="shoe-km-iniciais"
               number="decimal"
+              problem={shoeProblem('initial_km', form)}
+              showProblem={tried}
               value={form.initial_km}
               onChange={e => setField('initial_km', e.target.value)}
               placeholder="0"
@@ -365,7 +387,9 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             </div>
             <FieldInput
               id="shoe-vida-util"
-              type="number" min="1" step="1" inputMode="numeric"
+              number="metros"
+              problem={shoeProblem('lifespan_km', form)}
+              showProblem={tried}
               value={form.lifespan_km}
               onChange={e => setForm(f => ({ ...f, lifespan_km: e.target.value, lifespan_source: 'manual' }))}
               placeholder="Ex.: 700"
@@ -386,12 +410,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
             </button>
             <button
               type="button"
-              onClick={(e) => {
-                // Um número que não se lê gravava-se em branco.
-                const bad = badFieldIn(e.currentTarget.closest('.v2-pfs-form-acts')?.parentElement);
-                if (bad) { showToast(bad.message, 'error'); bad.el.focus(); return; }
-                handleSave();
-              }}
+              onClick={handleSave}
               disabled={saving || askingCarol}
               aria-busy={saving || undefined}
               className="v2-pfs-btn is-primary"
