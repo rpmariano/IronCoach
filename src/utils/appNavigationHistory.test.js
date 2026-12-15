@@ -212,6 +212,30 @@ describe('useAppNavigationHistory', () => {
     expect(window.history.pushState).toHaveBeenCalledTimes(1);
   });
 
+  /* Revisão do 16.º lote: numa sessão nova, as boas-vindas abrem no primeiro ecrã, sem entrada nossa no
+     histórico, e o «voltar» saía da app. Ao abrirem aí, empilha-se uma entrada só para elas. */
+  it('no primeiro ecrã, as boas-vindas empilham uma entrada; o «voltar» gasta-a a fechá-las', () => {
+    const closeOverlay = vi.fn();
+    const { rerender } = setup({ activeTab: 'home', isCreatingOrEditing: false, overlayOpen: false, closeOverlay });
+    expect(window.history.pushState).not.toHaveBeenCalled();
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, overlayOpen: true, closeOverlay });
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    window.history.pushState.mockClear();
+    act(() => { firePopState(); });
+    expect(closeOverlay).toHaveBeenCalledTimes(1);
+    // A entrada era só delas: não se repõe, e o próximo «voltar» sai.
+    expect(window.history.pushState).not.toHaveBeenCalled();
+  });
+
+  it('fechadas pelo botão, a entrada delas fica de sobra: a navegação seguinte usa-a', () => {
+    const closeOverlay = vi.fn();
+    const { rerender } = setup({ activeTab: 'home', isCreatingOrEditing: false, overlayOpen: true, closeOverlay });
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, overlayOpen: false, closeOverlay });
+    rerender({ activeTab: 'coach', isCreatingOrEditing: false, ready: true, overlayOpen: false, closeOverlay });
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+  });
+
   it('sem elas abertas, o "voltar" é o de sempre', () => {
     const closeOverlay = vi.fn();
     const { rerender, setActiveTab } = setup({ activeTab: 'home', isCreatingOrEditing: false, overlayOpen: false, closeOverlay });

@@ -65,6 +65,20 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   }), []);
   const overlayRef = useRef({ open: false, close: null });
   overlayRef.current = { open: overlayOpen, close: closeOverlay };
+  /* As boas-vindas da Carol numa sessão nova abrem no primeiro ecrã, sem entrada nossa no histórico: o
+     «voltar» saía da app (revisão do 16.º lote). Como as folhas (guardRef): ao abrirem aí, empilha-se uma
+     entrada só para elas; fechadas por outro caminho, fica de sobra. */
+  const overlayGuardRef = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (overlayOpen && !overlayGuardRef.current && stackRef.current.length <= 1) {
+      overlayGuardRef.current = true;
+      pushEntry();
+    } else if (!overlayOpen && overlayGuardRef.current) {
+      overlayGuardRef.current = false;
+      if (stackRef.current.length <= 1) spareRef.current += 1;
+    }
+  }, [overlayOpen, ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -122,6 +136,8 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       }
       const overlay = overlayRef.current;
       if (overlay.open && overlay.close) {
+        // A entrada era só das boas-vindas: consumida, fica como estava antes de abrirem.
+        if (overlayGuardRef.current) { overlayGuardRef.current = false; overlay.close(); return; }
         overlay.close();
         window.history.pushState({ ironcoachNav: true }, '');
         if (eraSobra) spareRef.current += 1;
