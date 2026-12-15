@@ -42,7 +42,7 @@ describe('runTimeProblem: uma corrida qualquer', () => {
 describe('bodyMetricProblem', () => {
   it('apanha o zero a mais no peso e a percentagem acima de 100', () => {
     expect(bodyMetricProblem({ weight_kg: '720' }, LABELS)).toMatchObject({ key: 'weight_kg' });
-    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: expect.stringContaining('182%') });
+    expect(bodyMetricProblem({ weight_kg: '72', body_fat_pct: '182' }, LABELS)).toMatchObject({ key: 'body_fat_pct', message: 'Gordura corporal: escreve um valor entre 2 e 75%.' });
   });
   it('a massa muscular não pode pesar mais do que o corpo', () => {
     expect(bodyMetricProblem({ weight_kg: '60', muscle_mass_kg: '75' }, LABELS).message).toMatch(/mais do que o peso \(60 kg\)/);

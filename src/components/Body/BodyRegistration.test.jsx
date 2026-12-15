@@ -734,7 +734,8 @@ describe('BodyRegistration — hora da avaliação', () => {
     fireEvent.change(peso, { target: { value: '720' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     // No campo e na barra (11.ª crítica).
-    expect(await screen.findAllByText(/^Peso: 720 kg está fora do possível/)).toHaveLength(2);
+    // A mesma frase do Perfil e da Prova (15.ª crítica, P3).
+    expect(await screen.findAllByText('Peso: escreve um valor entre 20 e 350 kg.')).toHaveLength(2);
     await waitFor(() => expect(peso).toHaveFocus());
     expect(mocks.invoke).not.toHaveBeenCalled();
   });

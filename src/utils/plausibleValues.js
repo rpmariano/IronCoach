@@ -109,7 +109,8 @@ export function bodyMetricProblem(metrics, labels, saved = null) {
     if (saved && readNumber(saved[key]) === v) continue;
     const u = unit === '%' ? '%' : unit ? ` ${unit}` : '';
     if (v < limits[0] || v > limits[1]) {
-      return { key, message: `${label}: ${fmt(v)}${u} está fora do possível (entre ${fmt(limits[0])} e ${fmt(limits[1])}${u}). Confirma o valor.` };
+      // A mesma frase do Perfil e da Prova (15.ª crítica, P3), com o nome à frente: diz-se também na barra.
+      return { key, message: `${label}: escreve um valor entre ${fmt(limits[0])} e ${fmt(limits[1])}${u}.` };
     }
     if (weight && PART_OF_WEIGHT.includes(key) && v > weight) {
       return { key, message: `${label}: ${fmt(v)} kg é mais do que o peso (${fmt(weight)} kg). Confirma os dois valores.` };
@@ -125,7 +126,7 @@ export function profileValueProblems({ height_cm: height, weight_kg: weight, bir
   const check = (key, raw, [min, max], unit) => {
     if (String(raw ?? '').trim() === '' || (saved && saved[key] != null && readNumber(saved[key]) === readNumber(raw))) return;
     const v = readNumber(raw);
-    if (v === null || v < min || v > max) out[key] = `Escreve um valor entre ${min} e ${max} ${unit}.`;
+    if (v === null || v < min || v > max) out[key] = outside(raw, [min, max], unit) || `Escreve um valor entre ${fmt(min)} e ${fmt(max)} ${unit}.`;
   };
   check('height_cm', height, HEIGHT_LIMITS, 'cm');
   check('weight_kg', weight, BODY_LIMITS.weight_kg, 'kg');
