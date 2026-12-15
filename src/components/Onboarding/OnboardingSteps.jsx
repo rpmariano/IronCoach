@@ -468,7 +468,8 @@ export function StepComoCorres({ draft, set, errors = {} }) {
       <div className="v2-arr-row shrink-0" style={{ marginTop: 18 }}>
         <Field
           label="Km por semana"
-          number="carga"
+          /* Decimal, como a distância (18.ª crítica, P2): «1.200» era 1200 aqui e 1,2 na prova. */
+          number="decimal"
           id="arr-weekly_km"
           error={errors.weekly_km}
           value={draft.weekly_km}

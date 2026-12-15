@@ -185,3 +185,13 @@ describe('P2 · foco: o arranque pela reentrada', () => {
     abrir.remove();
   });
 });
+
+describe('P2 · arranque: «1.200» nos km por semana lê-se como na distância', () => {
+  it('1,2 km, e não 1200', async () => {
+    const set = vi.fn();
+    const { StepComoCorres } = await import('../Onboarding/OnboardingSteps');
+    render(<StepComoCorres draft={{ weekly_km: '', days_per_week: '' }} set={set} errors={{}} />);
+    escreve(el('arr-weekly_km'), '1.200');
+    expect(Number(set.mock.calls.find(([k]) => k === 'weekly_km')[1])).toBe(1.2);
+  });
+});
