@@ -182,6 +182,21 @@ export function paceCalcProblem({ distance, km, pace, paceSecs, time, timeSecs, 
     ? { field: 'tempo', message: `Para ${fmt(km)} km, escreve um tempo entre ${formatDuration(Math.ceil(min * km))} e ${formatDuration(Math.floor(max * km))}.` } : null;
 }
 
+/** Os problemas de cada campo da calculadora, todos de uma vez (14.ª crítica, P3): { distancia?, ritmo?,
+ *  tempo? }. «-5» km e «5:99» de ritmo eram um erro de cada vez, e só o primeiro se via. */
+export function paceCalcProblems({ distance, km, pace, paceSecs, time, timeSecs, typed }) {
+  const out = {};
+  const badKm = raceDistanceProblem(distance);
+  if (badKm) out.distancia = badKm;
+  const badClock = clockProblem(typed === 'ritmo' ? pace : time);
+  if (badClock) out[typed] = badClock.message;
+  else if (!badKm) {
+    const range = paceCalcProblem({ distance, km, pace, paceSecs, time, timeSecs, typed });
+    if (range) out[range.field] = range.message;
+  }
+  return out;
+}
+
 /** As metas de proteína, hidratos e gordura que não batem com a das calorias (13.ª crítica, P3), ou null.
  *  Só avisa: 10% de folga, e só com as quatro preenchidas. */
 export function macroGoalsNote({ calorie_goal: kcal, protein_goal: p, carbs_goal: c, fat_goal: f } = {}) {
