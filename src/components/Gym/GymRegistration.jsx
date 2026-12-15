@@ -25,7 +25,8 @@ import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appe
 import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
-import { gymValueProblem, gymIsEmpty, heartRateOrderProblem, recordDateProblem } from '../../utils/plausibleValues';
+import { fieldsSummary } from '../../utils/fieldsSummary';
+import { gymValueProblem, gymValueProblems, gymIsEmpty, heartRateOrderProblem, recordDateProblem } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -678,16 +679,29 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
   // O nome em falta é erro do campo do nome, não de cada série (daí o nome de recurso).
-  const setProblem = (ex, setKey, field) => gymValueProblem({
-    exercises: [{ ...ex, name: (ex.name || '').trim() || 'exercício', sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
-  }, savedValues())?.message || null;
+  const setProblem = (ex, setKey, field) => {
+    const unnamed = !(ex.name || '').trim();
+    const message = gymValueProblem({
+      exercises: [{ ...ex, name: unnamed ? 'exercício' : ex.name, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
+    }, savedValues())?.message || null;
+    // Sem nome, a frase não diz «exercício, série 1» (16.ª crítica, P3): está no cartão dele.
+    return unnamed && message ? message.replace(/^exercício, série/, 'Série') : message;
+  };
+  // O nome em falta, com séries escritas, é erro do campo do nome: entra no resumo «Por corrigir» (16.ª crítica, P2).
+  const nameProblem = (ex) => {
+    const p = gymValueProblem({ exercises: [ex] });
+    return p?.field === `gs-name-${ex.key}` ? p.message : null;
+  };
   // A editar, um par antigo em que ninguém mexeu não trava.
   const savedHr = savedValues();
   const hrOrderProblem = savedHr && Number(savedHr.avgHr) === Number(avgHr) && Number(savedHr.maxHr) === Number(maxHr) ? null : heartRateOrderProblem(avgHr, maxHr);
   const blockImpossibleValue = () => {
-    const problem = gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
+    const all = gymValueProblems({ exercises, durationStr, avgHr, maxHr, calories }, savedValues());
+    const [problem] = all;
     if (!problem) return false;
     setErrorMsg(problem.message);
+    // Com mais de um, quais são, como nos outros registos (16.ª crítica, P2).
+    setBlockedSummary(fieldsSummary(all));
     setBlockedField(problem.field || null);
     blockedMsgRef.current = problem.message;
     if (problem.exerciseKey) setOpenRequest({ key: problem.exerciseKey });
@@ -697,12 +711,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // Corrigido o valor, o aviso dele sai logo, sem esperar por outro «Guardar».
   const blockedMsgRef = useRef(null);
   const [blockedField, setBlockedField] = useState(null);
+  const [blockedSummary, setBlockedSummary] = useState(null);
   useEffect(() => {
     const blocked = blockedMsgRef.current;
     if (!blocked) return;
     if (gymValueProblem({ exercises, durationStr, avgHr, maxHr, calories }, savedValues())?.message === blocked) return;
     blockedMsgRef.current = null;
     setBlockedField(null);
+    setBlockedSummary(null);
     setErrorMsg((msg) => (msg === blocked ? '' : msg));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercises, durationStr, avgHr, maxHr, calories]);
@@ -1045,7 +1061,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       confirmation={confirmation}
       primaryAction={primaryAction}
       failure={failure}
-      error={{ message: errorMsg, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
+      error={{ message: errorMsg, summary: errorMsg && blockedField ? blockedSummary : null, field: errorMsg ? blockedField : null, onClear: blockedField ? null : () => setErrorMsg(''), onRetry: failedSave && failedSave.message === errorMsg ? failedSave.retry : null, retrying: isSaving }}
       leaveMissing={!isEditing && nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       overlays={<>{planSetsDialog}{unfinishedDialog}</>}
     >
@@ -1155,6 +1171,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           openStorageKey={`${draftStorageKey}:aberto`}
           openRequest={openRequest}
           setProblem={setProblem}
+          nameProblem={nameProblem}
         />
       </RegistrationSection>
 

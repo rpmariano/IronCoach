@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
 import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
+import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
@@ -180,10 +181,27 @@ function GhostButton({ children, ...rest }) {
   );
 }
 
-/* A barra de ação do arranque: colada ao fundo (não há nav). */
-function Barra(props) {
-  return <ActionBar aboveNav={false} {...props} />;
+/* A barra de ação do arranque: colada ao fundo (não há nav). Com erros no passo, por cima dos botões o
+   resumo dos registos («Por corrigir: …», 16.ª crítica, P2): o foco vai ao primeiro, os outros diziam-se só
+   nos campos. */
+const ResumoDosErros = React.createContext(null);
+function Barra({ children, style, ...props }) {
+  const resumo = React.useContext(ResumoDosErros);
+  return (
+    <ActionBar aboveNav={false} {...props} style={resumo ? { ...style, flexWrap: 'wrap' } : style}>
+      {/* Como a barra dos registos: alerta só com mais de um (o foco vai ao primeiro, que lê a sua frase). */}
+      {resumo && <p role={resumo.varios ? 'alert' : undefined} data-testid="arr-resumo-erros" style={{ flexBasis: '100%', margin: 0, textAlign: 'center', color: 'var(--danger)', fontSize: 13, fontWeight: 500 }}>{resumo.texto}</p>}
+      {children}
+    </ActionBar>
+  );
 }
+// O nome de um campo no resumo, quando a etiqueta não se encontra.
+const NOMES_DOS_CAMPOS = {
+  display_name: 'nome', birth_date: 'data de nascimento', height_cm: 'altura', weight_kg: 'peso', resting_hr_bpm: 'FC em repouso',
+  goal: 'objetivo', experience_level: 'há quanto tempo corres', weekly_km: 'km por semana', days_per_week: 'dias por semana',
+  race_name: 'nome da prova', race_date: 'data da prova', race_distance_km: 'distância', race_location: 'local',
+  race_target_time: 'tempo', race_elevation_gain_m: 'subida total',
+};
 
 /* ════════════════════════════════════════════════════════════════════════ */
 
@@ -553,6 +571,19 @@ export default function Onboarding({ reentry = false, onDone }) {
   /* Um número que não se lê («1,200» km por semana, 14.ª crítica, P2) travava o «Continuar» sem uma
      palavra: a frase só aparecia ao sair do campo. Entra nos erros do passo, como os outros. */
   const erros = passoComErros === step ? { ...problemas, ...naoLidos } : undefined;
+  const resumoDosErros = (() => {
+    const chaves = Object.keys(erros || {});
+    if (!chaves.length) return null;
+    // Pela ordem do ecrã; o que não tem campo à vista fica no fim.
+    const noEcra = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].map((el) => el.id.slice(4));
+    const ordem = [...noEcra.filter((k) => chaves.includes(k)), ...chaves.filter((k) => !noEcra.includes(k))];
+    const nome = (k) => {
+      const el = scrollRef.current?.querySelector(`#arr-${k}`);
+      const etiqueta = el?.labels?.[0]?.textContent || el?.getAttribute?.('aria-label');
+      return NOMES_DOS_CAMPOS[k] || (etiqueta ? labelInSentence(etiqueta) : 'um campo');
+    };
+    return { texto: fieldsSummary(ordem.map((k) => ({ name: nome(k), missing: !String(draft[k] ?? '').trim() })), { evenOne: true }), varios: ordem.length > 1 };
+  })();
   const continuar = () => {
     const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
     if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
@@ -791,7 +822,7 @@ export default function Onboarding({ reentry = false, onDone }) {
         </div>
       </div>
 
-      {barra}
+      <ResumoDosErros.Provider value={resumoDosErros}>{barra}</ResumoDosErros.Provider>
     </div>
   );
 }

@@ -166,6 +166,27 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  // 16.ª crítica, P2: com o nome em falta e outro valor impossível, o resumo dos registos.
+  it('nome do exercício em falta e FC média impossível: «Por corrigir: nome do exercício e FC média.»', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^FC média/), { target: { value: '400' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    expect(await screen.findByTestId('save-error-text')).toHaveTextContent('Por corrigir: nome do exercício e FC média.');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  // 16.ª crítica, P3: sem nome, a frase da série não diz «exercício, série 1».
+  it('série de um exercício sem nome: «Série 1: …», sem «exercício,»', () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    const reps = screen.getByLabelText(/^Repetições da série 1,/);
+    fireEvent.change(reps, { target: { value: '12,5' } });
+    expect(reps.dataset.problem).toMatch(/^Série 1: 12,5 repetições não existe/);
+  });
+
   it('modo Live: o ✓ de uma série vazia confirma a sugestão da série anterior', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));

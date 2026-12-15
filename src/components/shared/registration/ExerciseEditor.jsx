@@ -310,7 +310,7 @@ function CardioRow({ ex, onExercise }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
@@ -588,6 +588,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                         onChange={e => replace(ex.key, renameExercise(ex, e.target.value))}
                         placeholder="Nome do exercício"
                         className="font-bold"
+                        problem={nameProblem(ex)}
                       />
                     )}
                   </Field>

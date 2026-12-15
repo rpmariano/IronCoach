@@ -957,3 +957,18 @@ describe('Onboarding — o voltar do telemóvel', () => {
     push.mockRestore(); back.mockRestore();
   });
 });
+
+/* 16.ª crítica, P2: no arranque, os erros não tinham o resumo dos registos. */
+describe('Onboarding — o resumo dos erros na barra', () => {
+  it('dois campos errados: «Por corrigir: altura e peso.» por cima do «Continuar»; corrigidos, sai', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Altura/), { target: { value: '1780' } });
+    fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '724' } });
+    clicar('Continuar');
+    expect(screen.getByTestId('arr-resumo-erros')).toHaveTextContent('Por corrigir: altura e peso.');
+    fireEvent.change(screen.getByLabelText(/Altura/), { target: { value: '178' } });
+    fireEvent.change(screen.getByLabelText(/Peso atual/), { target: { value: '72' } });
+    expect(screen.queryByTestId('arr-resumo-erros')).toBeNull();
+  });
+});
