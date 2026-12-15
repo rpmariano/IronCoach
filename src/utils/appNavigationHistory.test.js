@@ -89,6 +89,26 @@ describe('useAppNavigationHistory', () => {
     expect(setActiveTab).not.toHaveBeenCalled();
   });
 
+  /* 16.ª crítica, P3: depois do ✕, o «voltar» gastava a entrada de sobra e ficava onde estava. */
+  it('depois do ✕ de um registo, o «voltar» recua logo para o separador anterior', () => {
+    const { rerender, setActiveTab } = setup();
+    rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true });
+    rerender({ activeTab: 'calendario', isCreatingOrEditing: true, ready: true });
+    rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true }); // o ✕
+    window.history.pushState.mockClear();
+    act(() => { firePopState(); });
+    expect(setActiveTab).toHaveBeenCalledWith('home');
+    expect(window.history.pushState).not.toHaveBeenCalled();
+    // No Início, a entrada do Calendário ficou de sobra: a navegação seguinte reusa-a, sem empilhar outra.
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true });
+    rerender({ activeTab: 'coach', isCreatingOrEditing: false, ready: true });
+    expect(window.history.pushState).not.toHaveBeenCalled();
+    // E o «voltar» seguinte volta ao Início.
+    setActiveTab.mockClear();
+    act(() => { firePopState(); });
+    expect(setActiveTab).toHaveBeenCalledWith('home');
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

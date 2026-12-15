@@ -127,9 +127,17 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
         if (eraSobra) spareRef.current += 1;
         return;
       }
-      if (eraSobra) return; // fica no primeiro ecrã; o próximo «voltar» sai
       const stack = stackRef.current;
+      // No primeiro ecrã, a entrada de sobra só se gasta: o próximo «voltar» sai.
+      if (eraSobra && (!wasReadyRef.current || stack.length <= 1)) return;
       if (!wasReadyRef.current || stack.length <= 1) return; // nada nosso para desfazer — deixa sair
+      /* Depois do ✕ de um registo (16.ª crítica, P3), o «voltar» gastava a entrada de sobra e não fazia
+         nada. Agora faz o recuo normal, e a entrada do ecrã que sai fica de sobra no lugar daquela: o
+         histórico não recua (o history.back que cruzava com o «+»), e o custo passa a ser só no primeiro
+         ecrã, onde já estava. */
+      const sobra = () => { if (eraSobra) spareRef.current += 1; };
+      // O «voltar» que não sai do ecrã repõe a entrada que gastou; se a gasta era de sobra, a do ecrã está lá.
+      const repor = () => { if (!eraSobra) window.history.pushState({ ironcoachNav: true }, ''); };
 
       const leaving = stack[stack.length - 1];
       if (leaving.editing) {
@@ -139,21 +147,22 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
           // comportamento do X/Cancelar quando o formulário está sujo) —
           // repõe a entrada que o "voltar" acabou de consumir, para o
           // ecrã continuar aberto até o atleta decidir no próprio aviso.
-          window.history.pushState({ ironcoachNav: true }, '');
+          repor();
           return;
         }
         stack.pop();
         // 'stay': o ecrã de topo voltou ao anterior (o hub, no v2) e continua aberto: a entrada fica.
         if (closeTopScreen() === 'stay') {
           stack.push(leaving);
-          window.history.pushState({ ironcoachNav: true }, '');
-        }
+          repor();
+        } else sobra();
         return;
       }
 
       stack.pop();
       const target = stack[stack.length - 1];
       setActiveTab(target.tab);
+      sobra();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
