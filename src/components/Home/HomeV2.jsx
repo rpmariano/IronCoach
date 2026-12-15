@@ -20,7 +20,7 @@ import { findRaceRun } from '../../utils/run';
 import { runRaceAction } from '../../utils/raceActions';
 import { heroRaceOf, pendingRacesOf, homeMoment, carolMessagesForMoment, withRaceVoice, withoutOpenRaceAction, withoutDayLine } from '../../utils/homeV2Focus';
 import { useRaceDayVoice, raceDoneToday } from '../../utils/raceDayVoice';
-import { dayStatus, raceOfDay, openPlanItems, partialDayText } from '../../utils/raceDayPhase';
+import { dayStatus, raceOfDay, openPlanItems, partialDayText, raceDayPhase } from '../../utils/raceDayPhase';
 import { useCupListing } from '../../utils/useCup';
 import RegisterButton from '../shared/RegisterButton';
 import DayStateLegend from '../shared/DayStateLegend';
@@ -550,7 +550,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     ...cargaGrave,
     ...(diaDaProva ? [] : conflitos),
   ];
-  const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...conflitos] : [];
+  /* No dia da prova, nenhum aviso de ajuste do plano até à partida (15.ª crítica, P2): de manhã aparecia o
+     conserto da prova de amanhã. Antes da partida, o Início é a prova. */
+  const depoisDaPartida = diaDaProva && race && raceDayPhase(race, { agora: new Date(agoraMin * 60000) }) !== 'antes';
+  const avisosDaProvaEmBaixo = diaDaProva ? [...assuntosDoDia.filter((a) => !assuntos.includes(a)), ...(depoisDaPartida ? conflitos : [])] : [];
   const TOPO_TESTID = { dor: 'home-v2-pain-alert', assuntos: 'home-v2-topics-alert', carga: 'home-v2-load-alert' };
   const { consertando, consertar } = usePlanFix();
   /* Um aviso grave fica à vista (7.ª crítica, P1): o que não é informação e não subiu ao topo (a carga,
