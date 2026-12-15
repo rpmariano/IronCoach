@@ -63,7 +63,7 @@ describe('1. «Marcar prova»: o erro não fica atrás da barra', () => {
     expect(scroll.mock.instances).toContain(primeiro);
     const erro = document.getElementById(primeiro.getAttribute('aria-describedby').split(' ')[0]).textContent;
     expect(erro).toBeTruthy();
-    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Faltam data, local e mais 3.');
+    expect(screen.getByTestId('save-error-line')).toHaveTextContent('Faltam: data, local e mais 3.');
   });
 
   it('um valor impossível diz-se ao sair do campo; um campo vazio não acusa nada ao passar', () => {

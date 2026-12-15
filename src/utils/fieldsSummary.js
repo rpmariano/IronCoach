@@ -9,7 +9,8 @@ export function joinNames(names) {
 export function fieldsSummary(items, { evenOne = false } = {}) {
   if (!items || items.length < (evenOne ? 1 : 2)) return null;
   const list = joinNames(items.map((i) => i.name));
-  if (items.every((i) => i.missing)) return items.length === 1 ? `Falta ${list}.` : `Faltam ${list}.`;
+  // Com dois pontos, como «Por corrigir: …» (revisão do 16.º lote): «Falta nome da prova.» lia-se sem artigo.
+  if (items.every((i) => i.missing)) return items.length === 1 ? `Falta: ${list}.` : `Faltam: ${list}.`;
   return `Por corrigir: ${list}.`;
 }
 

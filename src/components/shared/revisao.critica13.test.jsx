@@ -202,7 +202,7 @@ describe('os nomes dos erros têm um só estilo', () => {
   it('«Marcar prova» sem artigos, como os outros formulários', () => {
     abre();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar prova' }));
-    expect(screen.getByTestId('save-error-text')).toHaveTextContent(/^Faltam data, local e mais \d\.$/);
+    expect(screen.getByTestId('save-error-text')).toHaveTextContent(/^Faltam: data, local e mais \d\.$/);
   });
 });
 
