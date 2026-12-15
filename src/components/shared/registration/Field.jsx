@@ -1,6 +1,6 @@
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
-import { numberFromText, numberTextProblem, textFromNumber, unitFromLabel } from '../../../utils/numberText';
+import { numberFromText, numberTextProblem, textFromNumber, unitFromLabel, writtenUnit } from '../../../utils/numberText';
 import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
 import '../../../styles/v2-registo-partilhado.css';
 
@@ -169,10 +169,17 @@ export function useBadFieldGuard() {
 export function useNumberText(number, value, onChange, initialText = null, unit = null) {
   // `initialText`: o texto escrito, vindo de um rascunho (16.ª crítica, P2): «7a» ou «72,5kg» não é um número
   // e voltava vazio.
-  const [text, setText] = useState(() => (initialText != null && initialText !== '' && numberFromText(number, initialText, unit) === null ? initialText : textFromNumber(value, number)));
+  /* E com uma unidade de outro campo («16 kg» na gordura %, 17.ª crítica, P2): a unidade da etiqueta só se
+     sabe depois de montar, e o texto lia-se 16 e saía. Um texto escrito sem valor guardado é o que se mostra. */
+  const [text, setText] = useState(() => {
+    if (initialText == null || initialText === '') return textFromNumber(value, number);
+    const semValor = value === null || value === undefined || value === '';
+    return numberFromText(number, initialText, unit) === null || semValor ? initialText : textFromNumber(value, number);
+  });
   const mine = number ? numberFromText(number, text, unit) : '';
   const outer = value === null || value === undefined ? '' : String(value);
-  const same = !number || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
+  // Um texto com unidade e o campo ainda sem a sua (a da etiqueta lê-se depois de montar): fica o texto.
+  const same = !number || (!unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
   useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
   if (!number) return null;

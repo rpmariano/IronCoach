@@ -15,6 +15,7 @@ import BodyRegistration from '../Body/BodyRegistration';
 import GymRegistration from '../Gym/GymRegistration';
 import MealRegistration from '../Nutrition/MealRegistration';
 import CoachMemoryCard from '../Perfil/CoachMemoryCard';
+import { FieldInput } from './registration/Field';
 
 /* 17.ª crítica (primeira com cobertura total): os P1 e os temas transversais.
    formulários, e uma só forma de dizer que a gravação falhou. */
@@ -127,5 +128,15 @@ describe('P2 · a hora de hoje que ainda não chegou', () => {
     fireEvent.change(hora, { target: { value: '11:30' } });
     fireEvent.blur(hora);
     expect(screen.queryByText('Esta hora ainda não chegou. Escolhe uma hora até agora.')).toBeNull();
+  });
+});
+
+describe('P2 · o rascunho não perde o texto inválido', () => {
+  it('«16 kg» na gordura % volta como se escreveu, e diz o erro', () => {
+    monta(<label>Gordura corporal (%)<FieldInput number="decimal" value="" initialText="16 kg" onChange={() => {}} /></label>);
+    const campo = screen.getByLabelText('Gordura corporal (%)');
+    expect(campo).toHaveValue('16 kg');
+    fireEvent.blur(campo);
+    expect(screen.getByText('Este campo é em %: escreve só o número, sem «kg».')).toBeInTheDocument();
   });
 });
