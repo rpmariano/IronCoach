@@ -38,7 +38,7 @@ describe('dayStatus', () => {
   it('um feito e outro por registar é parcial; com o registo do mesmo tipo, está feito', () => {
     const items = [{ id: 'g', kind: 'ginasio', status: 'pendente' }];
     const runs = [{ id: 'r', date: '2026-12-03', distance_km: 6, duration_seconds: 2000 }];
-    expect(st('2026-12-03', { items, runs })).toEqual({ kind: 'corrida', state: 'parcial', race: null, done: 1, total: 2, open: items });
+    expect(st('2026-12-03', { items, runs })).toEqual({ kind: 'corrida', state: 'parcial', race: null, done: 1, total: 2, open: items, planDone: 0, planTotal: 1 }); // 18.ª crítica: a corrida é fora do plano
     expect(partialDayText(st('2026-12-03', { items, runs }), '2026-12-03', TODAY)).toBe('1 de 2 feitos, ginásio por registar');
     expect(partialDayText(st('2026-12-03', { items, runs }), '2026-12-03', '2026-12-03')).toBe('1 de 2 feitos, ginásio por fazer');
     expect(st('2026-12-03', { items, gym: [{ id: 's', date: '2026-12-03' }] })).toEqual({ kind: 'ginasio', state: 'feito', race: null });
