@@ -226,3 +226,11 @@ describe('P2 · «Faltam…» só se anuncia ao guardar', () => {
     expect(screen.getByTestId('save-error-text')).not.toHaveAttribute('role');
   });
 });
+
+describe('P2 · voz da Carol: «Como chegaste aqui» não repete a fala', () => {
+  it('no v2, nem a fala nem a pílula da prontidão dentro da secção', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/Run/RaceHubView.jsx'), 'utf8');
+    expect(src).toMatch(/\{!v2 && <div className="rh-carol-header">/);
+    expect(src).toMatch(/\{!v2 && <p className="rh-carol-body">/);
+  });
+});

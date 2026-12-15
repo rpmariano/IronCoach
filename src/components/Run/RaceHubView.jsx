@@ -1010,7 +1010,9 @@ export default function RaceHubView({
 
   const carol = (
     <section className="rh-carol-box" data-testid="race-hub-carol">
-      <div className="rh-carol-header">
+      {/* No v2, a fala e a prontidão já estão à vista (a fala por cima, a prontidão no resumo da secção):
+          «Como chegaste aqui» repetia-as palavra por palavra (18.ª crítica, P2). Fica o que é só daqui. */}
+      {!v2 && <div className="rh-carol-header">
         <div className="rh-carol-badge">
           <CoachAvatar size={28} />
           <span>Evolução e prontidão</span>
@@ -1033,10 +1035,9 @@ export default function RaceHubView({
         >
           {calibrating ? 'Prontidão a calibrar' : `Prontidão ${readinessTitle} (${readiness.score}%)`}
         </span>
-      </div>
+      </div>}
 
-      {/* No v2, a mesma fala do resto do hub na véspera e no dia da prova (utils/raceDayVoice.js). */}
-      <p className="rh-carol-body">{(v2 && raceVoice?.text) || (v2 ? phaseTextV2(carolAnalysis.overviewText) : carolAnalysis.overviewText)}</p>
+      {!v2 && <p className="rh-carol-body">{carolAnalysis.overviewText}</p>}
 
       {volumeLine && (
         <div data-testid="volume-outlook" className="mt-3">
