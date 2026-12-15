@@ -17,7 +17,7 @@ import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
-import { badFieldIn, focusMissingField } from '../shared/registration/Field';
+import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
@@ -215,8 +215,11 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   usePersistedFormDraft(draftKey, draft, { isDirty });
 
+  // Os números que não se leram ao tocar em «Continuar» ({ campo: frase }); mexido o campo, sai a frase.
+  const [naoLidos, setNaoLidos] = useState({});
   const set = useCallback((campo, valor) => {
     setIsDirty(true);
+    setNaoLidos((n) => { if (!(campo in n)) return n; const { [campo]: _, ...resto } = n; return resto; });
     setDraft((d) => ({ ...d, [campo]: valor }));
   }, []);
 
@@ -547,11 +550,15 @@ export default function Onboarding({ reentry = false, onDone }) {
       default: return {};
     }
   })();
-  const erros = passoComErros === step ? problemas : undefined;
+  /* Um número que não se lê («1,200» km por semana, 14.ª crítica, P2) travava o «Continuar» sem uma
+     palavra: a frase só aparecia ao sair do campo. Entra nos erros do passo, como os outros. */
+  const erros = passoComErros === step ? { ...problemas, ...naoLidos } : undefined;
   const continuar = () => {
     const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
     if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
+    setNaoLidos(Object.fromEntries([...(scrollRef.current?.querySelectorAll('input[id^="arr-"]') || [])]
+      .filter((el) => unreadableText(el)).map((el) => [el.id.slice(4), unreadableText(el)])));
     // O primeiro pela ordem do ecrã (12.ª crítica), ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
     const primeiro = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].find((el) => el === ilegivel || problemas[el.id.slice(4)]);
     focusMissingField(primeiro || ilegivel);

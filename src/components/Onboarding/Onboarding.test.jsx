@@ -891,3 +891,26 @@ describe('Onboarding — a Carol responde', () => {
     expect(nota).not.toHaveTextContent(/pergunto-te/);
   });
 });
+
+/* 14.ª crítica, P2: «1,200» km por semana travava o «Continuar» sem uma palavra. */
+describe('Onboarding — um número que não se lê', () => {
+  it('«1,200» km por semana: o «Continuar» não avança e diz porquê, no campo', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar('Continuar');
+    expect(passo()).toBe('como-corres');
+    fireEvent.click(document.querySelector('.v2-arr-opt'));
+    fireEvent.change(screen.getByLabelText('Km por semana'), { target: { value: '1,200' } });
+    clicar('Continuar');
+    expect(passo()).toBe('como-corres');
+    const campo = screen.getByLabelText('Km por semana');
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById(campo.getAttribute('aria-describedby'))).toHaveTextContent('Escreve 1200 ou 1,2');
+    // Corrigido, a frase sai e o passo avança.
+    fireEvent.change(campo, { target: { value: '30' } });
+    expect(campo).not.toHaveAttribute('aria-invalid');
+    clicar('Continuar');
+    expect(passo()).not.toBe('como-corres');
+  });
+});
