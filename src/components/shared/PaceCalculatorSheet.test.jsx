@@ -43,7 +43,7 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
   it('mudar a distância mantém o que foi escrito e recalcula o outro', () => {
     abrir();
     // Ritmo escrito: mudar de 10 km para a meia mantém o ritmo e cresce o tempo.
-    fireEvent.click(screen.getByLabelText('Distância Meia'));
+    fireEvent.click(screen.getByLabelText('Distância Meia maratona'));
     expect(ritmo()).toHaveValue('5:30');
     expect(tempo()).toHaveValue('1:56:03');
 
@@ -131,5 +131,12 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
     vi.runAllTimers();
     expect(onClose).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe('as distâncias rápidas (14.ª crítica, P3)', () => {
+  it('a meia diz-se por extenso', () => {
+    abrir();
+    expect(screen.getByRole('button', { name: 'Distância Meia maratona' })).toHaveTextContent('Meia maratona');
   });
 });

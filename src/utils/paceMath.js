@@ -48,6 +48,7 @@ export function formatDistanceKm(distanceKm) {
 export const DISTANCIAS_RAPIDAS = [
   { km: 5, label: '5 km' },
   { km: 10, label: '10 km' },
-  { km: 21.1, label: 'Meia' },
+  // Por extenso (14.ª crítica, P3): «Meia» sozinha não dizia de quê.
+  { km: 21.1, label: 'Meia maratona' },
   { km: 42.2, label: 'Maratona' },
 ];
