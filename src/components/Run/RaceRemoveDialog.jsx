@@ -114,7 +114,8 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
     : '';
   const message = hasResult
     ? `${nome} sai do calendário e perdes o resultado, o diploma, as fotos e a ligação à corrida.${resultRuns.length ? ' A corrida fica no histórico, como treino.' : ''} Para refazer só o tempo, usa «Eliminar registo» em «Editar o registo».${planNote} Podes anular logo a seguir.`
-    : `${nome} sai do calendário${isPlanObjective ? '.' : ' e o plano deixa de a ter como alvo.'} Os treinos já registados ficam.${planNote} Podes anular logo a seguir.`;
+    // O plano só se diz quando a prova é o objetivo dele (planNote); a outra frase dizia-o ao contrário.
+    : `${nome} sai do calendário. Os treinos já registados ficam.${planNote} Podes anular logo a seguir.`;
 
   // Com «Anular», como os registos (10.ª crítica, P2): no servidor só se elimina no fim do aviso.
   const doDelete = () => {
