@@ -41,6 +41,7 @@ import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/reg
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 import { sameAccount } from '../../utils/accountScope';
+import { printsCount, printsFull, printsLeftOut } from '../../utils/printsText';
 
 /* Espelha MEAL_TYPES em supabase/functions/analyze-meal e mealTypeLabel()
    em src/utils/nutrition.js — as duas usam hífen (ex.: "pequeno-almoco"). A
@@ -398,10 +399,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (!files.length) return;
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
-      setErrorMsg(`Máximo de ${MAX_PHOTOS} fotos.`);
+      setErrorMsg(printsFull(MAX_PHOTOS, 'fotos'));
       return;
     }
     let failed = 0;
+    // O 7.º não se descarta em silêncio (18.ª crítica, P2).
+    if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'fotos'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
@@ -1059,7 +1062,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               ))}
             </div>
             <div className="mealreg-photos-meta">
-              <span><span className="v2-num">{photos.length}/{MAX_PHOTOS}</span> fotos</span>
+              <span className="v2-num">{printsCount(photos.length, MAX_PHOTOS, 'fotos')}</span>
               <button type="button" onClick={clearPhotos} className="v2-act">
                 <Trash2 size={16} aria-hidden="true" /> Remover todas as fotos
               </button>

@@ -60,7 +60,7 @@ describe('Ginásio v2 — começa pelo print (#120)', () => {
     render(<GymRegistration onClose={() => {}} />);
     await selectPhoto();
     mocks.invoke.mockResolvedValueOnce({ data: { readable: true, preview: { session_name: 'Pernas' } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByText('Que treino foi');
     expect(screen.getByDisplayValue('Pernas')).toBeInTheDocument();
   });
@@ -110,7 +110,7 @@ describe('Uma leitura que falha, em PT e com «Tentar outra vez» (#119)', () =>
     render(<GymRegistration onClose={() => {}} />);
     await selectPhoto();
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByText(/^A ligação falhou\./)).toBeInTheDocument();
     expect(screen.queryByText(/Edge Function/)).toBeNull();
 
@@ -124,7 +124,7 @@ describe('Uma leitura que falha, em PT e com «Tentar outra vez» (#119)', () =>
     render(<GymRegistration onClose={() => {}} />);
     await selectPhoto();
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'Edge Function returned a non-2xx status code', status: 502 });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByText('Não consegui ler os prints agora.')).toBeInTheDocument();
   });
 });

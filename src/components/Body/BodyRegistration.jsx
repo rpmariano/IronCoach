@@ -32,6 +32,7 @@ import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/reg
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
 import { sameAccount } from '../../utils/accountScope';
+import { printsFull, printsLeftOut } from '../../utils/printsText';
 
 const BODY_METRICS = [
   { key:'weight_kg',            label:'Peso',              unit:'kg',   dec:1 },
@@ -451,10 +452,12 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (!files.length) return;
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
-      setErrorMsg(`Máximo de ${MAX_PHOTOS} fotos.`);
+      setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
       return;
     }
     let failed = 0;
+    // O 7.º não se descarta em silêncio (18.ª crítica, P2).
+    if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'prints'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);

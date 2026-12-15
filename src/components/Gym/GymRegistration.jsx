@@ -45,6 +45,7 @@ import '../../styles/v2-partilhadas.css';
 import '../../styles/v2-registo.css';
 import '../../styles/v2-registo-ginasio.css';
 import { sameAccount } from '../../utils/accountScope';
+import { printsFull, printsLeftOut } from '../../utils/printsText';
 
 const GYM_KINDS = [
   { key: 'forca', label: 'Força', icon: Dumbbell },
@@ -426,9 +427,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (!files.length) return;
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
-      setErrorMsg(`Máximo de ${MAX_PHOTOS} fotos.`);
+      setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
       return;
     }
+    // O 7.º não se descarta em silêncio (18.ª crítica, P2).
+    if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'prints'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);

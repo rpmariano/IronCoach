@@ -139,7 +139,7 @@ describe('O registo à mão · Design v2', () => {
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');
@@ -158,7 +158,7 @@ describe('O registo à mão · Design v2', () => {
     const input = document.querySelector('input[type="file"]');
     await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
     await screen.findByAltText('Print 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByTestId('v2-reg-confirm');
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     const folha = await screen.findByTestId('missing-metrics-bottom-sheet');

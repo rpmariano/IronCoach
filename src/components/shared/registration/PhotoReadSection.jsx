@@ -2,6 +2,7 @@ import React from 'react';
 import { ImagePlus, Loader2, Sparkles, X } from 'lucide-react';
 import '../../../styles/v2-components.css';
 import '../../../styles/v2-partilhadas.css';
+import { printsCount } from '../../../utils/printsText';
 
 /* Os prints de um registo, opcionais — escolher, ver, tirar e "Ler os prints":
    a Carol lê-os e preenche o formulário SEM gravar; o atleta revê e só
@@ -19,7 +20,7 @@ import '../../../styles/v2-partilhadas.css';
     --race) fica cheio de âmbar com a tinta dele, como os outros botões da prova. */
 const RACE_ACCENT_RE = /--(?:race|mod-prova|grad-race)\b/;
 
-export function ReadPrintsButton({ onRead, reading = false, label = 'Ler os prints e preencher', busyLabel = 'A ler os prints…', accent = null }) {
+export function ReadPrintsButton({ onRead, reading = false, label = 'Ler e preencher', busyLabel = 'A ler os prints…', accent = null }) {
   const color = accent || 'var(--pr-accent)';
   const race = RACE_ACCENT_RE.test(color);
   return (
@@ -73,13 +74,13 @@ export default function PhotoReadSection({
             ))}
           </div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] text-[var(--text-3)]">{photos.length} foto(s) · máx {maxPhotos}</span>
+            <span className="text-[11px] text-[var(--text-3)] v2-num">{printsCount(photos.length, maxPhotos)}</span>
           </div>
           {photos.length < maxPhotos && (
             <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--pr-accent)]/40 rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--pr-accent)]/5 transition mb-2 min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--pr-accent)]">
               <input ref={inputRef} type="file" accept="image/*" multiple className="sr-only" onChange={onSelect} />
               <ImagePlus className="w-4 h-4" style={{ color: 'var(--pr-accent)' }} />
-              <span className="text-[12px] font-bold" style={{ color: 'var(--pr-accent)' }}>Adicionar outro print</span>
+              <span className="text-[12px] font-bold" style={{ color: 'var(--pr-accent)' }}>Juntar outro print</span>
             </label>
           )}
           {onRead ? (

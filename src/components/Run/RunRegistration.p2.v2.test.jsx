@@ -61,7 +61,7 @@ const selectPhoto = async () => {
 const lerPrint = async (preview) => {
   mocks.invoke.mockResolvedValueOnce({ data: { preview }, error: null });
   await selectPhoto();
-  fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
   return screen.findByTestId('v2-reg-confirm');
 };
 
@@ -170,7 +170,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     mocks.invoke.mockReturnValueOnce(new Promise((r) => { resolveRead = r; }));
     render(<RunRegistration onClose={vi.fn()} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     expect(await screen.findByRole('button', { name: 'A ler os prints…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
     await act(async () => { resolveRead({ data: { preview: { distance_km: 8.2, duration_seconds: 2500 } }, error: null }); });

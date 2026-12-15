@@ -98,14 +98,14 @@ const isoDiasAtras = (n) => {
 };
 const diaCurto = (iso) => fmtDayShort(iso, isoDiasAtras(0));
 
-/* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
+/* #106: com prints, o primeiro passo é «Ler e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
    para os testes da leitura. */
 const passarLeitura = async () => {
   mocks.skipRead = true;
   try {
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler os prints e preencher' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
   } finally {
     mocks.skipRead = false;
   }
@@ -563,7 +563,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.31, duration_seconds: 2712, date } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto({ ler: false });
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
   };
 
@@ -603,17 +603,17 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 2, duration_seconds: 599.6, splits: [{ distance_km: 1, time_seconds: 298.3 }] } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     expect(await screen.findByLabelText('Tempo da parcial 1')).toHaveValue('4:58');
     expect(screen.getByPlaceholderText('00:00')).toHaveValue('10:00');
   });
 
-  it('"Ler os prints e preencher" enche só os campos vazios, sem gravar', async () => {
+  it('"Ler e preencher" enche só os campos vazios, sem gravar', async () => {
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.31, duration_seconds: 2712, avg_heart_rate_bpm: 150, source_app: 'garmin', regularity_score: 80 } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '8' } });
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
     const [, { body }] = mocks.invoke.mock.calls[0];
     expect(body.mode).toBe('preview');
@@ -630,7 +630,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
       .mockResolvedValueOnce({ data: { run: { id: 'run-9', distance_km: 8.31, duration_seconds: 2712, details: {} } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 3 valores\./);
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
@@ -752,7 +752,7 @@ describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {
     // O banner fica, com a escolha e o "Mudar".
     expect(within(region).getByText(/A usar o plano/)).toBeInTheDocument();
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 1 valor\./);
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('8,4');
   });
@@ -764,7 +764,7 @@ describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {
     render(<RunRegistration onClose={onClose} />);
     fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 1 valor\./);
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
@@ -1239,7 +1239,7 @@ describe('RunRegistration — editar corrida existente', () => {
       render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
       await screen.findByAltText('Print 2');
 
-      const input = screen.getByText('Adicionar outro print').closest('label').querySelector('input[type="file"]');
+      const input = screen.getByText('Juntar outro print').closest('label').querySelector('input[type="file"]');
       await act(async () => {
         fireEvent.change(input, { target: { files: [new File(['x'], 'km.jpg', { type: 'image/jpeg' })] } });
       });
@@ -1268,7 +1268,7 @@ describe('RunRegistration — editar corrida existente', () => {
         render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
         await screen.findByAltText('Print 2');
         mudar?.();
-        const input = screen.getByText('Adicionar outro print').closest('label').querySelector('input[type="file"]');
+        const input = screen.getByText('Juntar outro print').closest('label').querySelector('input[type="file"]');
         await act(async () => {
           fireEvent.change(input, { target: { files: [new File(['x'], 'fc.jpg', { type: 'image/jpeg' })] } });
         });
@@ -1337,7 +1337,7 @@ describe('RunRegistration — editar corrida existente', () => {
         expect(await screen.findByText(/Não consegui carregar os prints/)).toBeInTheDocument();
         // Sem prints à vista não há "removidos": o botão não muda nem se pode juntar.
         expect(screen.getByRole('button', { name: /Guardar alterações/i })).toBeInTheDocument();
-        expect(screen.queryByText('Adicionar outro print')).not.toBeInTheDocument();
+        expect(screen.queryByText('Juntar outro print')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Remover print/ })).not.toBeInTheDocument();
 
         fireEvent.change(screen.getByLabelText(/Nome da corrida/i), { target: { value: 'Rodagem leve' } });
@@ -1362,7 +1362,7 @@ describe('RunRegistration — editar corrida existente', () => {
       await screen.findByAltText('Print 2');
       fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
-      expect(screen.getByText('Adicionar prints')).toBeInTheDocument();
+      expect(screen.getByText('Juntar prints')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/ }));
       await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
@@ -1383,10 +1383,10 @@ describe('RunRegistration — editar corrida existente', () => {
       await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-testid="edit-run-photos"] input[type="file"]')));
     });
 
-    it('sem prints, a edição continua a oferecer "Adicionar prints"', () => {
+    it('sem prints, a edição continua a oferecer "Juntar prints"', () => {
       useAppStore.setState({ profile: PROFILE, runs: [EXISTING_RUN], raceEvents: [] });
       render(<RunRegistration onClose={onClose} runIdToEdit="run-9" />);
-      expect(screen.getByText('Adicionar prints')).toBeInTheDocument();
+      expect(screen.getByText('Juntar prints')).toBeInTheDocument();
     });
   });
 
@@ -2711,16 +2711,16 @@ describe('RunRegistration — #106: com prints, primeiro ler e preencher', () =>
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [] });
   });
 
-  it('#110: «Ler os prints e preencher» junto das fotos; o «Guardar corrida» só se ativa depois da leitura', async () => {
+  it('#110: «Ler e preencher» junto das fotos; o «Guardar corrida» só se ativa depois da leitura', async () => {
     render(<RunRegistration onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeInTheDocument();
     await selectPhoto({ ler: false });
     // #110: a leitura está junto das fotos desde o início; o «Guardar corrida» fica desativado até lá.
-    expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Ler e preencher' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Guardar corrida/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { distance_km: 8.2 } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardar corrida/ })).toBeEnabled());
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });
@@ -2737,7 +2737,7 @@ describe('RunRegistration — #106: as perguntas da leitura seguem com a corrida
     render(<RunRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: {}, questions: [Q] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     const card = await screen.findByTestId('carol-question-r1');
     fireEvent.click(within(card).getByRole('button', { name: 'Sim' }));
     mocks.invoke.mockResolvedValueOnce({ data: { run: { id: 'run-1', name: 'Corrida de Hoje' } }, error: null });

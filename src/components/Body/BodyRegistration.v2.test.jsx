@@ -56,18 +56,18 @@ describe('Corpo v2 — começa pelo print', () => {
     expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeEnabled();
   });
 
-  it('juntar um print na área tracejada abre o formulário com o «Ler os prints e preencher»', async () => {
+  it('juntar um print na área tracejada abre o formulário com o «Ler e preencher»', async () => {
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
     expect(screen.getByText('Outras medidas')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
   });
 
   it('ler os prints com sucesso preenche o formulário', async () => {
     render(<BodyRegistration onClose={() => {}} />);
     await selectPhoto();
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByLabelText('Peso (kg)')).toHaveValue('72,4'));
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });

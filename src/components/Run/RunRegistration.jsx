@@ -68,6 +68,7 @@ import { useDesignV2, isDesignV2 } from '../../utils/designV2';
 import { RunShotV2, RunReadOutV2, readOutRows } from './RunRegistrationV2Parts';
 import '../../styles/v2-runreg.css';
 import { sameAccount } from '../../utils/accountScope';
+import { printsFull, printsLeftOut } from '../../utils/printsText';
 
 // -------------------------------------
 // ICONS & UTILS
@@ -1392,10 +1393,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       : 0;
     const remaining = MAX_PHOTOS - runPhotos.length - hiddenKept;
     if (remaining <= 0) {
-      setErrorMsg(`Máximo de ${MAX_PHOTOS} imagens.`);
+      setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
       return;
     }
 
+    // O 7.º não se descarta em silêncio (18.ª crítica, P2).
+    if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'prints'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
@@ -4128,7 +4131,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--mod-corrida-to)]/40 rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--mod-corrida-to)]/5 transition">
                   <input ref={editPhotoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoSelected} />
                   <ImagePlus className="w-4 h-4 text-[var(--mod-corrida-to)]" />
-                  <span className="text-[12px] font-bold text-[var(--mod-corrida-to)]">{runPhotos.length ? 'Adicionar outro print' : 'Adicionar prints'}</span>
+                  <span className="text-[12px] font-bold text-[var(--mod-corrida-to)]">{runPhotos.length ? 'Juntar outro print' : 'Juntar prints'}</span>
                 </label>
               )}
               <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-4)' }}>
@@ -4491,8 +4494,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           // juntar os prints).
           const input = runIdToEdit ? editPhotoInputRef.current : addPhotoInputRef.current;
           if (input) input.click();
-          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? `Máximo de ${MAX_PHOTOS} imagens.` : 'Os prints ainda estão a carregar.');
-          else if (runPhotos.length >= MAX_PHOTOS) setErrorMsg(`Máximo de ${MAX_PHOTOS} imagens.`);
+          else if (runIdToEdit) setErrorMsg(serverPhotosLoaded ? printsFull(MAX_PHOTOS) : 'Os prints ainda estão a carregar.');
+          else if (runPhotos.length >= MAX_PHOTOS) setErrorMsg(printsFull(MAX_PHOTOS));
         }}
         onGoManual={() => {
           setShowMissingMetricsSheet(false);

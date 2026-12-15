@@ -43,14 +43,14 @@ const PROFILE = { id: 'user-1' };
 const setHora = (value = '07:15') =>
   fireEvent.change(screen.getByLabelText('Hora da avaliação'), { target: { value } });
 
-/* #106: com prints, o primeiro passo é «Ler os prints e preencher». selectPhoto() passa-o (uma
+/* #106: com prints, o primeiro passo é «Ler e preencher». selectPhoto() passa-o (uma
    leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
    para os testes da leitura. */
 const passarLeitura = async () => {
   mocks.skipRead = true;
   try {
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler os prints e preencher' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
   } finally {
     mocks.skipRead = false;
   }
@@ -138,7 +138,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     abrirFormulario();
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
 
     await screen.findByText(/Li 1 valor\./);
     const [, { body }] = mocks.invoke.mock.calls[0];
@@ -157,7 +157,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
       .mockResolvedValueOnce({ data: { assessment: { id: 'assess-7' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
     setHora();
     fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
@@ -206,7 +206,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     mocks.invoke.mockImplementationOnce(() => new Promise((r) => { finish = r; }));
     render(<BodyRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '77' } });
     await act(async () => { finish({ data: { preview: PREVIEW }, error: null }); });
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('77');
@@ -219,7 +219,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
       .mockResolvedValue({ data: { assessment: { id: 'assess-9' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
     fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78' } });
     setHora();
@@ -235,7 +235,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
       .mockResolvedValue({ data: { assessment: { id: 'assess-10' } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await screen.findByText(/Li 2 valores\./);
     fireEvent.click(screen.getByLabelText('Remover print 1'));
     await selectPhoto();
@@ -249,7 +249,7 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: {}, classifications: {} } }, error: null });
     render(<BodyRegistration onClose={onClose} />);
     await selectPhoto();
-    fireEvent.click(screen.getByRole('button', { name: /Ler os prints e preencher/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     expect(await screen.findByText(/Não consegui ler valores nestes prints/)).toBeInTheDocument();
   });
 });
@@ -828,15 +828,15 @@ describe('BodyRegistration — #106: com prints, primeiro ler e preencher', () =
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
 
-  it('#110: «Ler os prints e preencher» junto das fotos; o «Guardar avaliação» só se ativa depois da leitura', async () => {
+  it('#110: «Ler e preencher» junto das fotos; o «Guardar avaliação» só se ativa depois da leitura', async () => {
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
     // #110: a leitura está junto das fotos desde o início; o «Guardar avaliação» fica desativado até lá.
-    expect(screen.getAllByRole('button', { name: 'Ler os prints e preencher' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Ler e preencher' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toHaveAccessibleDescription(/Primeiro lê os prints/);
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } } }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeEnabled());
     expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
   });
@@ -853,7 +853,7 @@ describe('BodyRegistration — #106: as perguntas da leitura seguem com a avalia
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } }, questions: [Q] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     const card = await screen.findByTestId('carol-question-b1');
     fireEvent.click(within(card).getByRole('button', { name: 'Não' }));
     setHora();
@@ -872,13 +872,13 @@ describe('BodyRegistration — #106: trocar um print volta a pedir a leitura', (
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
 
-  it('tirar o print lido e juntar outro volta ao «Ler os prints e preencher»', async () => {
+  it('tirar o print lido e juntar outro volta ao «Ler e preencher»', async () => {
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto();
     expect(screen.getByRole('button', { name: /Guardar avaliação/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await selectPhoto({ ler: false });
-    expect(screen.getByRole('button', { name: 'Ler os prints e preencher' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
   });
 });
 
@@ -893,17 +893,35 @@ describe('BodyRegistration — #106: perguntas antigas não seguem depois de tro
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 72.4 } }, questions: [Q] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     fireEvent.click(within(await screen.findByTestId('carol-question-b1')).getByRole('button', { name: 'Não' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await selectPhoto({ ler: false });
     mocks.invoke.mockResolvedValueOnce({ data: null, error: 'O Coach está ocupado.' });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await screen.findByText('O Coach está ocupado.');
     setHora();
     mocks.invoke.mockResolvedValueOnce({ data: { assessment: { id: 'a-1', date: '2026-11-01' } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
     expect(mocks.invoke.mock.calls[2][1].body).not.toHaveProperty('carol_questions');
+  });
+});
+
+/* 18.ª crítica, P2: o bloco dos prints diz o mesmo em todo o lado, e o 7.º não se descarta em silêncio. */
+describe('BodyRegistration — 7 prints escolhidos de uma vez', () => {
+  beforeEach(() => {
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
+  });
+  it('entram 6, diz-se que um ficou de fora, e o contador é «6/6 prints»', async () => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    const input = document.querySelector('input[type="file"]');
+    const files = Array.from({ length: 7 }, (_, i) => new File(['x'], `p${i}.jpg`, { type: 'image/jpeg' }));
+    await fireEvent.change(input, { target: { files } });
+    await screen.findByAltText('Print 6');
+    expect(screen.queryByAltText('Print 7')).toBeNull();
+    expect(await screen.findByText('Só cabem 6 prints: um ficou de fora.')).toBeInTheDocument();
+    expect(screen.getByText('6/6 prints')).toBeInTheDocument();
   });
 });

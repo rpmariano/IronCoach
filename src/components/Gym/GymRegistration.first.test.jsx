@@ -46,7 +46,7 @@ const gravarComPrint = async () => {
   mocks.invoke
     .mockResolvedValueOnce({ data: null, error: 'leitura saltada' })
     .mockResolvedValueOnce({ data: { session: { id: 'sess-novo', kind: 'forca' }, sets: [{ id: 's1', exercise_name: 'Leg press', reps: 10, weight: 120 }] }, error: null });
-  fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
   await waitFor(() => expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
   await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
@@ -95,7 +95,7 @@ describe('#121 — enquanto a consulta corre, o rascunho não volta', () => {
     mocks.invoke
       .mockResolvedValueOnce({ data: null, error: 'leitura saltada' })
       .mockResolvedValueOnce({ data: { session: { id: 'sess-novo', kind: 'forca' }, sets: [{ id: 's1', reps: 10, weight: 120 }] }, error: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ler os prints e preencher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardar treino/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
     await waitFor(() => expect(mocks.count).toHaveBeenCalled());
