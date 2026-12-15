@@ -221,7 +221,10 @@ export default function Onboarding({ reentry = false, onDone }) {
   const userId = profile?.id || 'anon';
   const draftKey = `ironcoach_onboarding_draft_${userId}`;
 
-  const [step, setStep] = useState(0);
+  /* Na reentrada pelo Perfil não há a apresentação de primeira vez nem «Já uso a app noutro
+     dispositivo» (que regravava o perfil): começa em «Quem és» (17.ª crítica, P2). */
+  const PRIMEIRO = reentry ? 1 : 0;
+  const [step, setStep] = useState(PRIMEIRO);
   const [isSaving, setIsSaving] = useState(false);
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
@@ -541,7 +544,8 @@ export default function Onboarding({ reentry = false, onDone }) {
          conversa, já com tudo o que ele acabou de contar (ver
          Coach/Coach.jsx, onboarding_start). */
       setCoachIntent('onboarding_start');
-    } else if (destino === 'home' && !reentry) {
+    } else if (destino === 'home') {
+      // Também na reentrada (17.ª crítica, P2): «Ver o Início primeiro» deixava no Perfil.
       setActiveTab('home');
     }
     /* Por gravar, o formulário abre nos dois destinos: a sair para a Carol, a
@@ -628,21 +632,21 @@ export default function Onboarding({ reentry = false, onDone }) {
     .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
-    if (step === 0) {
+    if (step === PRIMEIRO) {
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }
     setSentido(-1);
-    setStep((s) => Math.max(0, s - 1));
+    setStep((s) => Math.max(PRIMEIRO, s - 1));
   };
   /* O «voltar» do telemóvel recua um passo, e não sai da app (16.ª crítica, P2): uma entrada no
      histórico por passo. As entradas só se empilham (nunca history.back(), que cruzava com o pushState
      seguinte, como no «+»): o «Voltar» do ecrã deixa a do passo de sobra, e o avançar seguinte reusa-a.
      Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
   useEffect(() => {
-    if (step > entradasRef.current) {
-      for (let i = entradasRef.current; i < step; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
-      entradasRef.current = step;
+    if (step - PRIMEIRO > entradasRef.current) {
+      for (let i = entradasRef.current; i < step - PRIMEIRO; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
+      entradasRef.current = step - PRIMEIRO;
     }
   }, [step]);
   useEffect(() => {
@@ -653,8 +657,8 @@ export default function Onboarding({ reentry = false, onDone }) {
       entradasRef.current -= 1;
       e.stopImmediatePropagation();
       setStep((s) => {
-        if (s > 0) setSentido(-1);
-        return Math.max(0, s - 1);
+        if (s > PRIMEIRO) setSentido(-1);
+        return Math.max(PRIMEIRO, s - 1);
       });
     };
     window.addEventListener('popstate', onPop, true);
