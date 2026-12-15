@@ -57,7 +57,9 @@ export function CalendarMonthV2({
             ? dayStatus(dayStr, { today: todayStr, items: doPlano, raceEvents: canceladas, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }) : null;
           const passa = (k) => TYPE_COLOR[k] && (filter.type === CALENDAR_ALL || filter.type === k);
           // Num dia parcial, o que falta leva a marca dele ao lado do que se fez (9.ª crítica, P2).
-          const faltam = !estadoPlano ? [] : estadoPlano.state === 'porRegistar' && estadoPlano.kind === 'prova' ? ['prova']
+          // A prova só do plano, por registar ou ainda por vir (15.ª crítica, P2: a de hoje ou futura não
+          // tinha marca, porque o openPlanItems só conta treinos).
+          const faltam = !estadoPlano ? [] : estadoPlano.kind === 'prova' && (estadoPlano.state === 'porRegistar' || estadoPlano.state === 'planeado') ? ['prova']
             : [...new Set(openPlanItems(dayStr, { items: doPlano, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }).map((i) => i.kind))];
           const porRegistar = dayStr < todayStr ? faltam.filter(passa) : [];
           const noPlano = dayStr >= todayStr ? faltam.filter(passa) : [];
