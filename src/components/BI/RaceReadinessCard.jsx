@@ -263,17 +263,6 @@ export default function RaceReadinessCard({ runs, meals, bodyAssessments, gymSes
         </div>
       </HeadTag>
 
-      {/* Com quantos temas a conta conta (15.ª crítica, P2): «100%» com 2 de 4 lia-se como tudo pronto.
-          A conta não muda; diz-se só de onde vem. */}
-      {!calibrating && (() => {
-        const tiles = pillarTiles(readiness.pillars);
-        const comDados = tiles.filter((p) => p.hasData !== false).length;
-        return comDados < tiles.length ? (
-          <p className="v2-geral-ready-hint" data-testid="readiness-coverage">
-            {`Conta com ${comDados} de ${tiles.length} temas: ${tiles.length - comDados === 1 ? 'o outro ainda não tem dados' : 'os outros ainda não têm dados'}.`}
-          </p>
-        ) : null;
-      })()}
       {hint && (
         <p className="v2-geral-ready-hint" data-testid="readiness-hint">{hint}</p>
       )}
