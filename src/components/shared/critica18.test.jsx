@@ -248,3 +248,18 @@ describe('P2 · Séries por músculo: os nomes no eixo', () => {
     expect(src).toMatch(/y: \{ grid: \{ display: false \}, ticks: \{ display: true/);
   });
 });
+
+describe('P2 · um «Guardar» falhado por baixo não contamina as folhas', () => {
+  it('o campo da folha só mostra o erro depois de sair dele', async () => {
+    const { RevealContext } = await import('./registration/Field');
+    const { Sheet } = await import('./Sheet');
+    render(
+      <RevealContext.Provider value={3}>
+        <Sheet title="Exercício" onClose={() => {}}>
+          <FieldInput id="folha-kg" aria-label="Carga" value="" problem="Escreve a carga." onChange={() => {}} />
+        </Sheet>
+      </RevealContext.Provider>,
+    );
+    expect(el('folha-kg')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+});
