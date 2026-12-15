@@ -73,6 +73,22 @@ describe('useAppNavigationHistory', () => {
     expect(closeTopScreen).toHaveBeenCalledTimes(1);
   });
 
+  /* Revisão da 15.ª crítica: fechar um registo pelo ✕ ou pelo «descartar» empilhava outra entrada. */
+  it('o registo fechado por dentro desempilha: nenhuma entrada a mais, e a seguinte navegação reusa a dele', () => {
+    const { rerender, setActiveTab, closeTopScreen } = setup();
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true });
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true }); // o ✕
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    expect(window.history.back).not.toHaveBeenCalled();
+    // Abrir outro registo usa a entrada que sobrou.
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true });
+    expect(window.history.pushState).toHaveBeenCalledTimes(1);
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalledTimes(1);
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
