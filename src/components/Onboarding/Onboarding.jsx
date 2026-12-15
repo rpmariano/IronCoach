@@ -321,12 +321,12 @@ export default function Onboarding({ reentry = false, onDone }) {
       });
     }
     const restricoes = draft.dietary_restrictions || [];
+    // As notas juntam-se às opções (17.ª crítica, P1): com uma opção marcada, a alergia escrita nas notas sumia.
+    const aMesa = [restricoes.map(dietaryRestrictionLabel).join(', '), draft.dietary_notes?.trim()].filter(Boolean).join(' · ');
     linhas.push({
       label: 'À mesa',
-      value: restricoes.length
-        ? restricoes.map(dietaryRestrictionLabel).join(', ')
-        // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
-        : draft.dietary_notes?.trim() || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
+      // Quem passa à frente não disse que come de tudo (8.ª crítica): fica por indicar.
+      value: aMesa || (draft.eats_everything ? 'Como de tudo' : 'Por indicar'),
     });
     const totalMemorias = (draft.coach_notes_list || []).length;
     if (totalMemorias > 0) {
@@ -723,15 +723,21 @@ export default function Onboarding({ reentry = false, onDone }) {
             <GhostButton onClick={() => { for (const k of Object.keys(problemas)) set(k, ''); avancar(); }}>Saltar</GhostButton>
           </Barra>
         );
-      case 'como-comes':
+      case 'como-comes': {
+        /* Com opções ou notas escritas, «Como tudo» apagava-as sem aviso (17.ª crítica, P1), mesmo uma
+           alergia: só aparece com o passo ainda em branco. */
+        const disseAlgo = (draft.dietary_restrictions || []).length > 0 || !!draft.dietary_notes?.trim();
         return (
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={() => { set('eats_everything', false); avancar(); }}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); set('eats_everything', true); avancar(); }}>
-              Como tudo
-            </GhostButton>
+            {!disseAlgo && (
+              <GhostButton onClick={() => { set('dietary_restrictions', []); set('dietary_notes', ''); set('eats_everything', true); avancar(); }}>
+                Como tudo
+              </GhostButton>
+            )}
           </Barra>
         );
+      }
       case 'memorias':
         return (
           <Barra>

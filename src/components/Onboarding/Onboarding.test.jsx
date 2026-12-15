@@ -125,6 +125,22 @@ describe('Onboarding — a dieta no resumo (8.ª crítica)', () => {
   it('«Como tudo» foi dito: «Como de tudo»', () => {
     expect(ateAoFecho('Como tudo')).toHaveTextContent('Como de tudo');
   });
+  // 17.ª crítica, P1: «Como tudo» apagava sem aviso o que se tinha marcado ou escrito.
+  it('com uma opção ou uma nota, «Como tudo» sai, e o resumo junta as notas às opções', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    for (let i = 0; i < 3; i += 1) clicar('Continuar');
+    expect(passo()).toBe('como-comes');
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: 'alergia a amendoim' } });
+    expect(screen.queryByRole('button', { name: 'Como tudo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vegetariano' }));
+    expect(screen.queryByRole('button', { name: 'Como tudo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Mais alguma coisa\?/), { target: { value: 'alergia a amendoim' } });
+    for (let i = 0; i < 4; i += 1) clicar('Continuar');
+    expect(passo()).toBe('fecho');
+    expect(screen.getByText('À mesa').closest('li')).toHaveTextContent('Vegetariano · alergia a amendoim');
+  });
 });
 
 describe('Onboarding — os passos guiados', () => {
