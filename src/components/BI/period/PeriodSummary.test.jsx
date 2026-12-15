@@ -158,7 +158,7 @@ describe('PeriodSummary', () => {
     const { rerender } = render(
       <Controlled summaryLine="Calorias e proteína no objetivo em 2 de 6 dias" delta={{ current: 2, previous: 3, previousLabel: '21 – 26 set' }} />,
     );
-    expect(screen.getByTestId('summary-footer')).toHaveTextContent('Calorias e proteína no objetivo em 2 de 6 dias · ▼ 1 face a 21 – 26 set');
+    expect(screen.getByTestId('summary-footer')).toHaveTextContent('Calorias e proteína no objetivo em 2 de 6 dias · ▼ 1 face ao período de 21 a 26 set');
     rerender(<Controlled summaryLine="Calorias e proteína no objetivo em 2 de 6 dias" delta={{ current: 2, previous: null, previousLabel: '21 – 26 set' }} />);
     expect(screen.getByTestId('summary-footer').textContent).toBe('Calorias e proteína no objetivo em 2 de 6 dias');
   });

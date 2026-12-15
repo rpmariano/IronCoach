@@ -73,3 +73,16 @@ describe('o foco volta ao botão que abriu o ecrã', () => {
     expect(screen.getByRole('button', { name: 'Outro' })).toHaveFocus();
   });
 });
+
+/* 15.ª crítica, P3: «▲ 2 corridas face a 1 – 14 nov» lia-se «2 contra 1». */
+import DeltaVsPrevious from '../BI/period/DeltaVsPrevious';
+
+describe('o delta diz contra quê', () => {
+  it('um intervalo de datas é «o período de … a …»; um nome fica como está', () => {
+    const { unmount } = render(<DeltaVsPrevious current={3} previous={1} unit="corridas" previousLabel="1 – 14 nov" />);
+    expect(screen.getByTestId('delta-vs-previous').firstChild.textContent).toBe('▲ 2 corridas face ao período de 1 a 14 nov');
+    unmount();
+    render(<DeltaVsPrevious current={3} previous={1} unit="corridas" previousLabel="outubro" />);
+    expect(screen.getByTestId('delta-vs-previous').firstChild.textContent).toBe('▲ 2 corridas face a outubro');
+  });
+});

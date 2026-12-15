@@ -61,10 +61,10 @@ describe('DeltaVsPrevious (R5)', () => {
     expect(screen.getByText('Subiu face a agosto, que teve 11 de 29 (38%)')).toHaveClass('sr-only');
   });
 
-  it('forma "diferença", descida má a coral (mock-up semana: ▼ 1 face a 21 – 26 set)', () => {
+  it('forma "diferença", descida má a coral (mock-up semana: ▼ 1 face ao período de 21 a 26 set)', () => {
     render(<DeltaVsPrevious current={2} previous={3} previousLabel="21 – 26 set" />);
     const el = screen.getByTestId('delta-vs-previous');
-    expect(el).toHaveTextContent('▼ 1 face a 21 – 26 set');
+    expect(el).toHaveTextContent('▼ 1 face ao período de 21 a 26 set');
     expect(el.style.color).toBe('var(--warn)');
   });
 
@@ -78,7 +78,7 @@ describe('DeltaVsPrevious (R5)', () => {
 
   it('better="none" fica cinzento; igual diz "igual a"', () => {
     const { rerender } = render(<DeltaVsPrevious current={2310} previous={2220} unit="kcal" previousLabel="21 – 26 set" better="none" />);
-    expect(screen.getByTestId('delta-vs-previous')).toHaveTextContent('▲ 90 kcal face a 21 – 26 set');
+    expect(screen.getByTestId('delta-vs-previous')).toHaveTextContent('▲ 90 kcal face ao período de 21 a 26 set');
     expect(screen.getByTestId('delta-vs-previous').style.color).toBe('var(--text-4)');
     rerender(<DeltaVsPrevious current={5.2} previous={5} previousLabel="agosto" />);
     expect(screen.getByTestId('delta-vs-previous')).toHaveTextContent('= igual a agosto');

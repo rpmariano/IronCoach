@@ -59,7 +59,7 @@ export function hasDelta({ current, previous, previousLabel, direction, hasPrevi
 export default function DeltaVsPrevious({
   current,
   previous,
-  previousLabel,
+  previousLabel: rawLabel,
   previousText,
   better = 'up',
   decimals = 0,
@@ -69,7 +69,11 @@ export default function DeltaVsPrevious({
   className = '',
   style,
 }) {
-  if (!hasDelta({ current, previous, previousLabel, direction: forced, hasPrevious, decimals })) return null;
+  if (!hasDelta({ current, previous, previousLabel: rawLabel, direction: forced, hasPrevious, decimals })) return null;
+  /* Um intervalo de datas («1 – 14 nov») a seguir ao número lia-se «2 corridas face a 1» (15.ª crítica,
+     P3): diz-se contra quê, «face ao período de 1 a 14 nov». */
+  const previousLabel = /^\d/.test(String(rawLabel)) && /\s–\s/.test(String(rawLabel)) ? `ao período de ${String(rawLabel).replace(/\s–\s/g, ' a ')}` : rawLabel;
+  const faceA = /^ao /.test(previousLabel) ? 'face' : 'face a';
   const dir = forced || deltaDirection(current, previous, decimals);
 
   const diff = Math.abs(Number(current) - Number(previous));
@@ -78,14 +82,14 @@ export default function DeltaVsPrevious({
   let visible;
   let spoken;
   if (previousText) {
-    visible = `${previousLabel}: ${previousText}`;
-    spoken = `${SR_VERB[dir]} face a ${previousLabel}, que teve ${previousText}`;
+    visible = `${rawLabel}: ${previousText}`;
+    spoken = `${SR_VERB[dir]} ${faceA} ${previousLabel}, que teve ${previousText}`;
   } else if (dir === 'flat') {
-    visible = `igual a ${previousLabel}`;
-    spoken = `Igual a ${previousLabel}`;
+    visible = `igual ${faceA === 'face' ? '' : 'a '}${previousLabel}`;
+    spoken = `Igual ${faceA === 'face' ? '' : 'a '}${previousLabel}`;
   } else {
-    visible = `${diffTxt} face a ${previousLabel}`;
-    spoken = `${SR_VERB[dir]} ${diffTxt} face a ${previousLabel}`;
+    visible = `${diffTxt} ${faceA} ${previousLabel}`;
+    spoken = `${SR_VERB[dir]} ${diffTxt} ${faceA} ${previousLabel}`;
   }
 
   return (

@@ -110,7 +110,7 @@ describe('NutritionDashboard — Semana (mock-up "Semana · esta semana")', () =
     render(<NutritionDashboard />);
     const foot = within(summary()).getByTestId('summary-footer');
     expect(foot).toHaveTextContent('Calorias e proteína no objetivo em 2 de 6 dias');
-    expect(within(foot).getByTestId('delta-vs-previous')).toHaveTextContent('▼ 1 face a 21 – 26 set');
+    expect(within(foot).getByTestId('delta-vs-previous')).toHaveTextContent('▼ 1 face ao período de 21 a 26 set');
     expect(foot).toHaveTextContent('Objetivos aproximados: a app só guarda as mudanças de objetivos desde 3 out.');
     expect(screen.getByTestId('today-excluded-note')).toHaveTextContent('Hoje ainda não acabou, por isso não entra nas contas. Para veres o dia de hoje, toca em Dia.');
     // No topo, antes das contas (9.ª crítica).
@@ -123,7 +123,7 @@ describe('NutritionDashboard — Semana (mock-up "Semana · esta semana")', () =
     const chart = screen.getByTestId('nutrition-week-chart');
     expect(within(chart).getByRole('heading', { name: 'Calorias por dia' })).toBeInTheDocument();
     expect(chart).toHaveTextContent('kcal/dia · média de 6 dias');
-    expect(within(chart).getByTestId('delta-vs-previous')).toHaveTextContent('▲ 110 kcal face a 21 – 26 set');
+    expect(within(chart).getByTestId('delta-vs-previous')).toHaveTextContent('▲ 110 kcal face ao período de 21 a 26 set');
     const days = within(within(chart).getByRole('radiogroup', { name: 'Dias da semana' })).getAllByRole('radio');
     expect(days).toHaveLength(7);
     expect(nameOf(days[6])).toBe('hoje, domingo, 4 de outubro: até agora 1 240 quilocalorias, em curso');
