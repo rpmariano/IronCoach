@@ -69,7 +69,7 @@ describe('a véspera com um treino forte hoje', () => {
     useAppStore.setState({ raceEvents: [PROVA], coachPlans: [PLANO], coachPlanItems: [ITEM_PROVA, INTERVALOS], easePlanItem, undoEasePlanItem });
     await renderHome();
     expect(screen.getByTestId('home-v2-plan-conflict')).toHaveTextContent('só cabe corrida leve');
-    expect(screen.queryByRole('button', { name: 'Começar a corrida de hoje' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Registar a corrida de hoje' })).toBeNull();
     const botao = screen.getByTestId('home-v2-action');
     expect(botao).toHaveTextContent('Trocar por ativação pré-prova');
     // Uma só vez: o aviso não repete o conserto que o botão principal já tem.
@@ -77,7 +77,7 @@ describe('a véspera com um treino forte hoje', () => {
     fireEvent.click(botao);
     await waitFor(() => expect(screen.queryByTestId('home-v2-plan-conflict')).toBeNull());
     expect(easePlanItem).toHaveBeenCalledWith('iv');
-    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Começar a corrida de hoje');
+    expect(screen.getByTestId('home-v2-action')).toHaveTextContent('Registar a corrida de hoje');
     // O mesmo nome que o plano dá ao treino novo (revisão de 1087aa58).
     expect(screen.getByText('Treino trocado por ativação pré-prova.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
