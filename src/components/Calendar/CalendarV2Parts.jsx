@@ -112,7 +112,7 @@ export function CalendarMonthV2({
                 {marks.map((m) => {
                   const oco = m.hollow || (m.planned && m.key === 'prova');
                   if (!oco && !m.planned) return <DoneMark key={m.key} type={m.key} color={m.color} data-testid={m.walk ? `calendar-walk-${dayStr}` : undefined} style={{ opacity: m.walk ? 0.5 : 1 }} />;
-                  return <i key={`${m.key}-${m.planned ? 'plano' : 'oco'}`} className={`v2-cal-mark is-${m.key}${oco ? ' is-hollow' : ''}`} data-mark={m.key} data-state={m.planned ? 'planeado' : 'por-registar'} style={oco ? { borderColor: m.color } : { background: m.color }} />;
+                  return <i key={`${m.key}-${m.planned ? 'plano' : 'oco'}`} className={`v2-cal-mark is-${m.key}${oco ? ' is-hollow' : ''}`} data-mark={m.key} data-state={m.planned ? 'planeado' : 'por-registar'} style={oco ? { borderColor: m.color, color: m.color } : { background: m.color }} />;
                 })}
               </span>
             </button>

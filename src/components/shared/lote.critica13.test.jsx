@@ -227,6 +227,22 @@ describe('a prova por registar tem o seu sinal', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/v2-calendar.css'), 'utf8');
     expect(css).toMatch(/\.v2-cal-mark\.is-prova\.is-hollow\[data-state="por-registar"\]::after \{[^}]*background: currentColor/);
   });
+  // Revisão de 1087aa58: a prova que só está no plano (sem prova marcada) ficava sem ponto na faixa e
+  // com o ponto sem cor no Calendário.
+  it.runIf(naMesma)('a prova só do plano, passada e por registar, também', async () => {
+    const itemProva = { id: 'ip', plan_id: 'pl', planned_date: ontem, kind: 'corrida', training_type: 'prova', status: 'pendente' };
+    useAppStore.setState({ raceEvents: [], runs: [], coachPlanItems: [...useAppStore.getState().coachPlanItems, itemProva] });
+    const a = monta(<Home />);
+    await screen.findByTestId('home-v2-week', {}, { timeout: 15000 });
+    const losango = document.querySelector('[data-testid="home-v2-week"] svg[data-kind="prova"]');
+    expect(losango).toHaveAttribute('data-state', 'por-registar');
+    expect(losango.querySelector('circle')).not.toBeNull();
+    a.unmount();
+    monta(<Calendar />);
+    const marca = screen.getByTestId(`calendar-day-${ontem}`).querySelector('[data-mark="prova"]');
+    expect(marca).toHaveAttribute('data-state', 'por-registar');
+    expect(marca.style.color).not.toBe('');
+  });
 });
 
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: /^Guardar|^Tentar de novo/ }));
