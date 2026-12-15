@@ -17,6 +17,11 @@ vi.mock('../../lib/supabase', () => ({
 }));
 // Ligar as notificações subscreve o push (18.ª crítica): aqui o browser deixa.
 vi.mock('../../lib/push', () => ({ ensurePushSubscription: vi.fn(async () => ({ ok: true })) }));
+// A cidade escrita procura-se ao gravar (18.ª crítica): sem rede nos testes.
+vi.mock('../../utils/trainingPlace', async (orig) => ({
+  ...(await orig()),
+  searchTrainingPlaces: vi.fn(async () => [{ id: 1, label: 'Lisboa', lat: 38.72, lon: -9.14, altitudeM: 60 }]),
+}));
 
 let profileUpdates;
 let coachNoteInserts;
@@ -430,6 +435,8 @@ describe('Onboarding — o que fica gravado', () => {
       weight_kg: 72.4,
       gender: 'M',
       training_city: 'Lisboa',
+      training_lat: 38.72,
+      training_lon: -9.14,
       resting_hr_bpm: 54,
       experience_level: 'medio',
       dietary_restrictions: ['sem_lactose'],

@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase';
 import { parseDurationToSeconds } from '../../utils/run';
 import { useClientRequestId } from '../../utils/clientRequestId';
 import { ensurePushSubscription } from '../../lib/push';
+import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
 import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
@@ -391,10 +392,18 @@ export default function Onboarding({ reentry = false, onDone }) {
     perfil.dietary_notes = draft.dietary_notes.trim() || null;
 
     if (draft.training_city?.trim()) {
-      perfil.training_city = draft.training_city.trim();
-      if (draft.training_lat != null) perfil.training_lat = draft.training_lat;
-      if (draft.training_lon != null) perfil.training_lon = draft.training_lon;
-      if (draft.training_altitude_m != null) perfil.training_altitude_m = draft.training_altitude_m;
+      let sitio = draft.training_lat != null
+        ? { training_city: draft.training_city.trim(), training_lat: draft.training_lat, training_lon: draft.training_lon, training_altitude_m: draft.training_altitude_m ?? null }
+        : null;
+      /* Escrita sem escolher (18.ª crítica, P1): procura-se e fica o primeiro (Portugal primeiro),
+         para haver previsão do tempo. Sem rede ou sem resultado, fica só o nome. */
+      if (!sitio) {
+        try {
+          const [primeiro] = await searchTrainingPlaces(draft.training_city);
+          if (primeiro) sitio = trainingPlaceFields(primeiro);
+        } catch { /* fica só o nome */ }
+      }
+      Object.assign(perfil, sitio || { training_city: draft.training_city.trim(), training_lat: null, training_lon: null, training_altitude_m: null });
     }
     const hr = parseNum(draft.resting_hr_bpm);
     if (hr && !maus.resting_hr_bpm) {

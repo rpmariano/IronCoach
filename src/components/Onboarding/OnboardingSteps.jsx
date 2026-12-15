@@ -15,8 +15,10 @@ import { raceGoalProblem, weeklyHabitProblems } from '../../utils/plausibleValue
 import { numberFromText, numberTextProblem, unitKey } from '../../utils/numberText';
 import { FieldInput, unreadableText, useNumberText } from '../shared/registration/Field';
 import { ensurePushSubscription } from '../../lib/push';
+import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
+import '../../styles/v2-perfil.css';
 
 /* Os ecrãs do arranque (os passos + o fecho), recriados a partir da secção "Onboarding · o
    arranque" de specs/design-handoff-2026-09/design/"IronCoach - App.dc.html". No Design v2 (lote 2
@@ -295,7 +297,11 @@ export function StepQuemEs({ draft, set, errors = {} }) {
             type="text"
             placeholder="Ex.: Lisboa, Porto"
             value={draft.training_city || ''}
-            onChange={(e) => set('training_city', e.target.value)}
+            onChange={(e) => {
+              // Escrito à mão, o sítio escolhido deixa de valer: as coordenadas eram dele.
+              set('training_city', e.target.value);
+              if (draft.training_lat != null) { set('training_lat', null); set('training_lon', null); set('training_altitude_m', null); }
+            }}
           />
           <Field
             label="FC em repouso (opcional)"
@@ -311,10 +317,66 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         </div>
       </div>
 
+      <ProcurarCidade draft={draft} set={set} />
+
       <CarolNote>
         A cidade permite-me ver a previsão do tempo para os teus treinos. A FC em repouso ajuda-me a vigiar a fadiga.
       </CarolNote>
     </>
+  );
+}
+
+/* A cidade com coordenadas (18.ª crítica, P1): sem training_lat/lon não há previsão do tempo,
+   e a Carol prometia-a. A mesma procura do Perfil; escolhido um sítio, gravam-se as quatro colunas. */
+function ProcurarCidade({ draft, set }) {
+  const [escolhas, setEscolhas] = useState(null);
+  const [aProcurar, setAProcurar] = useState(false);
+  const [falha, setFalha] = useState('');
+  const seq = useRef(0);
+  const texto = String(draft.training_city || '').trim();
+  if (!texto && !escolhas) return null;
+  const escolhido = draft.training_lat != null;
+  const procurar = async () => {
+    const n = ++seq.current;
+    setAProcurar(true);
+    setFalha('');
+    try {
+      const r = await searchTrainingPlaces(texto);
+      if (n === seq.current) setEscolhas(r);
+    } catch {
+      if (n === seq.current) { setEscolhas(null); setFalha('Não consegui procurar agora. Tenta daqui a pouco.'); }
+    } finally {
+      if (n === seq.current) setAProcurar(false);
+    }
+  };
+  const escolher = (p) => {
+    for (const [k, v] of Object.entries(trainingPlaceFields(p))) set(k, v);
+    setEscolhas(null);
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      {escolhido ? (
+        <p data-testid="arr-cidade-escolhida" style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>Sítio escolhido: {texto}.</p>
+      ) : (
+        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} disabled={aProcurar || texto.length < 2} onClick={procurar}>
+          {aProcurar ? 'A procurar…' : 'Procurar a cidade'}
+        </button>
+      )}
+      <div aria-live="polite">
+        {falha && <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--danger)' }}>{falha}</p>}
+        {escolhas && escolhas.length === 0 && (
+          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--v2-ink2)' }}>Não encontrei esse sítio. Experimenta a cidade ou a vila mais perto.</p>
+        )}
+        {escolhas && escolhas.length > 0 && (
+          <div data-testid="arr-cidade-escolhas" style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>{escolhas.length === 1 ? 'Encontrei. É aqui?' : 'Encontrei vários. Qual é o teu?'}</p>
+            {escolhas.map((p) => (
+              <button key={p.id} type="button" className="v2-perfil-choice" onClick={() => escolher(p)}>{p.label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -24,6 +24,8 @@ vi.mock('./ReportIssueButton', () => ({ default: () => null }));
 vi.mock('./BugNotificationsHandler', () => ({ default: () => null }));
 vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn(), push: vi.fn() }));
+const lugares = vi.hoisted(() => ({ search: vi.fn() }));
+vi.mock('../../utils/trainingPlace', async (orig) => ({ ...(await orig()), searchTrainingPlaces: (...a) => lugares.search(...a) }));
 vi.mock('../../lib/push', () => ({ ensurePushSubscription: (...a) => mocks.push(...a) }));
 vi.mock('../../lib/supabase', () => {
   const falha = { data: null, error: { message: 'Failed to fetch' } };
@@ -98,5 +100,20 @@ describe('P1 · arranque: as notificações ligadas subscrevem mesmo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ainda não tenho prova marcada' }));
     expect(screen.getByText(/Ficaram desligadas: o browser não as deixou ligar/)).toBeInTheDocument();
     expect(screen.queryByText('Presença')?.closest('li')?.textContent || '').not.toMatch(/Notificações/);
+  });
+});
+
+describe('P1 · arranque: a cidade com coordenadas', () => {
+  const PORTO = { id: 2, label: 'Porto', lat: 41.15, lon: -8.61, altitudeM: 90 };
+  it('procurar e escolher o sítio grava training_lat/training_lon', async () => {
+    lugares.search.mockReset().mockResolvedValue([PORTO]);
+    const set = vi.fn();
+    const { StepQuemEs } = await import('../Onboarding/OnboardingSteps');
+    render(<StepQuemEs draft={{ display_name: '', training_city: 'Porto', training_lat: null }} set={set} errors={{}} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Procurar a cidade' })); });
+    fireEvent.click(screen.getByRole('button', { name: 'Porto' }));
+    expect(set).toHaveBeenCalledWith('training_lat', 41.15);
+    expect(set).toHaveBeenCalledWith('training_lon', -8.61);
+    expect(set).toHaveBeenCalledWith('training_city', 'Porto');
   });
 });
