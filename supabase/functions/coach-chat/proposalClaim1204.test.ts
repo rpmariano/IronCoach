@@ -168,6 +168,7 @@ Deno.test("12-04: a ronda forçada — modo ANY, só o propose_training_plan, s�
   assertEquals(FORCED_PROPOSE_TOOL_CONFIG, { function_calling_config: { mode: "ANY", allowed_function_names: ["propose_training_plan"] } });
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertStringIncludes(src, "...(withTools && forceProposeTool ? { tool_config: FORCED_PROPOSE_TOOL_CONFIG } : {}),");
+  assertStringIncludes(src, "...chatResponseFormat(withTools && forceProposeTool, useRecommendationsSchema),");
   assertStringIncludes(src, "forceProposeTool = missing.plan && !onlyRecentPlan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);");
   assert(/\/\/ A ferramenta só se força numa ronda\.\r?\n\s+forceProposeTool = false;/.test(src));
   assertStringIncludes(src, "if (forcedThisRound && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {");

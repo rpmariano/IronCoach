@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, changeClaimMayStand, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, changeClaimMayStand, chatResponseFormat, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -30,7 +30,7 @@ async function turn(
   reply: string,
   acceptedHoursAgo: number | null,
   { pending = false, before: lastUser = null, proactive = null, tool = null, toolAt = 0, then = reply }: {
-    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number; then?: string;
+    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number | "forced"; then?: string;
   } = {},
 ) {
   const proposed: Json[] = [];
@@ -50,8 +50,14 @@ async function turn(
     const url = new URL(req.url);
     const one = !!req.headers.get("accept")?.includes("vnd.pgrst.object");
     if (url.hostname.includes("googleapis")) {
-      sent.push(await req.json());
-      if (tool && sent.length === toolAt + 1) {
+      const body = await req.json();
+      sent.push(body);
+      const forcedReq = body.tool_config?.function_calling_config?.mode === "ANY";
+      // Como a API a sério (2026-12-17): o modo ANY com o JSON é um 400.
+      if (forcedReq && body.generationConfig?.response_mime_type === "application/json") {
+        return json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Forced function calling (ANY mode) with a response mime type: 'application/json' is unsupported" } }, 400);
+      }
+      if (tool && (toolAt === "forced" ? forcedReq : sent.length === toolAt + 1)) {
         return json({ candidates: [{ content: { parts: [{ functionCall: { name: "propose_training_plan", args: tool } }] }, finishReason: "STOP" }], usageMetadata: {} });
       }
       return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: sent.length === 1 ? reply : then, mood: "neutral" }) }] }, finishReason: "STOP" }], usageMetadata: {} });
@@ -198,6 +204,29 @@ Deno.test({ name: "«Podes adiar a rodagem?» leva a ferramenta de plano, e a pr
   }
   // Uma conversa sem pedido continua sem ela.
   assertEquals(hasTool((await turn("A rodagem correu bem", "Boa!", null)).sent[0]), false);
+} });
+
+// Incidente de 2026-12-17 (Hollow hold a 35 s): a ronda forçada levava o JSON,
+// a API recusava-a com um 400 e a correção nunca obrigava à chamada.
+Deno.test("chatResponseFormat: a ronda forçada vai sem o JSON; as outras com ele", () => {
+  assertEquals(chatResponseFormat(true, true), {});
+  assertEquals(chatResponseFormat(true, false), {});
+  assertEquals(chatResponseFormat(false, false).response_mime_type, "application/json");
+  assert("response_schema" in chatResponseFormat(false, true));
+  assertEquals(forcedRoundReply("Fica assim."), { reply: "Fica assim." });
+  assertEquals(forcedRoundReply(JSON.stringify({ reply: "Fica.", mood: "neutral" })), { reply: "Fica.", mood: "neutral" });
+});
+
+Deno.test({ name: "«Sim, podes ajustar o plano.»: a correção força mesmo a ferramenta, e a proposta sai", ...opts, fn: async () => {
+  const t = await turn("Sim, podes ajustar o plano.", "Enviei-te a proposta com o Hollow hold a 35 s.", null, {
+    tool: TOOL, toolAt: "forced", then: "Está aí a proposta: o Hollow hold passa a 35 s.",
+  });
+  assertEquals([t.forced[1], t.proposed, t.out.plan_proposed], [true, 1, true]);
+  // O pedido forçado não leva o JSON (nem o esquema), e não houve 400 pelo meio.
+  assertEquals([t.sent[1].generationConfig.response_mime_type, t.sent[1].generationConfig.response_schema], [undefined, undefined]);
+  assertEquals(t.rounds, 3);
+  // As outras rondas continuam com ele.
+  assertEquals([t.sent[0].generationConfig.response_mime_type, t.sent[2].generationConfig.response_mime_type], ["application/json", "application/json"]);
 } });
 
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */

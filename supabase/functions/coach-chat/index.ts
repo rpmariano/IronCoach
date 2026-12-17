@@ -479,6 +479,25 @@ export function honestProposalReply(text: string, kinds: { plan: boolean; goals:
 export const FORCED_PROPOSE_TOOL_CONFIG = {
   function_calling_config: { mode: "ANY", allowed_function_names: ["propose_training_plan"] },
 };
+/* O formato da resposta de uma ronda. A ronda forçada vai sem o JSON: a API
+   recusa o modo ANY com o response_mime_type 'application/json' (400 «Forced
+   function calling (ANY mode) with a response mime type: 'application/json' is
+   unsupported», 2026-12-17) — a correção caía na rede e nunca forçava nada.
+   Nessa ronda ela chama a ferramenta; se trouxer texto, lê-se como texto
+   (forcedRoundReply). */
+export function chatResponseFormat(forced: boolean, withRecommendations: boolean): Record<string, unknown> {
+  if (forced) return {};
+  return { response_mime_type: "application/json", response_schema: withRecommendations ? RESPONSE_SCHEMA : RESPONSE_SCHEMA_BASE };
+}
+/** A resposta de uma ronda forçada: o JSON do esquema, se vier, ou o texto
+ *  como `reply`. */
+export function forcedRoundReply(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && typeof parsed.reply === "string") return parsed;
+  } catch { /* texto */ }
+  return { reply: raw.trim() };
+}
 /* O atleta pediu para mudar um treino (revisão do ee18c74b: «Aumentei a
    proteína hoje, está bem?» e «Passo hoje pelo ginásio?» não são pedidos — e
    com um falso positivo o modo ANY forçava uma proposta que ninguém pediu).
@@ -9950,8 +9969,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
               // Só num turno de plano (isPlanTurn), com rede: um 400 nele
               // repete a ronda sem o campo (ver o tratamento do erro abaixo).
               ...thinkingConfig("low", useLowThinking),
-              response_mime_type: "application/json",
-              response_schema: useRecommendationsSchema ? RESPONSE_SCHEMA : RESPONSE_SCHEMA_BASE,
+              // A ronda forçada vai sem o JSON (chatResponseFormat).
+              ...chatResponseFormat(withTools && forceProposeTool, useRecommendationsSchema),
             },
           }),
         },
@@ -10041,6 +10060,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // (FORCED_PROPOSE_TOOL_CONFIG), só nessa ronda. Um 400 nela repete a ronda
     // sem o forçar, e a instância deixa de o tentar (forcedToolRejected).
     let forceProposeTool = false;
+    // A resposta final veio de uma ronda forçada: sem o JSON (chatResponseFormat).
+    let replyFromForcedRound = false;
     // Outra ferramenta de escrita correu neste pedido (a prova, as metas, o
     // aviso, a competição): «atualizei…» pode ser ela — a guarda do #115 não
     // desdiz uma alteração que existiu (revisão do lote 42dec7e2).
@@ -10234,6 +10255,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
 
       if (functionCalls.length === 0 || isFinalRound) {
         geminiJson = parsedRes;
+        replyFromForcedRound = forcedThisRound;
         break;
       }
 
@@ -10358,7 +10380,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // As recomendações soltas (5.5, push 2): gravam-se depois da mensagem.
     let rawRecommendations: unknown = null;
     try {
-      const parsed = JSON.parse(rawText);
+      const parsed = replyFromForcedRound ? forcedRoundReply(rawText) : JSON.parse(rawText);
       // O modelo sinaliza perguntas ambíguas fora do âmbito via "on_topic".
       // Guarda a resposta da Carol no histórico (ela deve lembrar que redirecionou)
       // e devolve-a como mensagem normal — não como erro 400.
