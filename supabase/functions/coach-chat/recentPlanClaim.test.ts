@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT, PROPOSAL_STILL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, forcedToolConfigRejected, handler, sentClaimMayStand, PROPOSAL_NOT_SENT_TEXT, PROPOSAL_STILL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -29,8 +29,8 @@ async function turn(
   message: string,
   reply: string,
   acceptedHoursAgo: number | null,
-  { pending = false, before: lastUser = null, proactive = null, tool = null, toolAt = 0, then = reply }: {
-    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number | "forced"; then?: string;
+  { pending = false, before: lastUser = null, proactive = null, tool = null, toolAt = 0, then = reply, toolName = "propose_training_plan" }: {
+    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number | "forced"; then?: string; toolName?: string;
   } = {},
 ) {
   const proposed: Json[] = [];
@@ -58,7 +58,7 @@ async function turn(
         return json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Forced function calling (ANY mode) with a response mime type: 'application/json' is unsupported" } }, 400);
       }
       if (tool && (toolAt === "forced" ? forcedReq : sent.length === toolAt + 1)) {
-        return json({ candidates: [{ content: { parts: [{ functionCall: { name: "propose_training_plan", args: tool } }] }, finishReason: "STOP" }], usageMetadata: {} });
+        return json({ candidates: [{ content: { parts: [{ functionCall: { name: toolName, args: tool } }] }, finishReason: "STOP" }], usageMetadata: {} });
       }
       return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: sent.length === 1 ? reply : then, mood: "neutral" }) }] }, finishReason: "STOP" }], usageMetadata: {} });
     }
@@ -268,6 +268,42 @@ Deno.test({ name: "«Não apareceu o plano»: a correção força a ferramenta, 
   const loose = await turn("Sim, podes ajustar o plano.", `${why} ${FORMAL}`, null);
   assertEquals([loose.proposed, loose.saved], [0, `${why}\n\n${PROPOSAL_STILL_NOT_SENT_TEXT}`]);
   assertStringIncludes(PROPOSAL_STILL_NOT_SENT_TEXT, "Ainda não te enviei a proposta");
+} });
+
+// Revisão do de243f7c.
+Deno.test({ name: "uma proposta de refeições verdadeira não é um envio falso: sem forçar, e a resposta fica", ...opts, fn: async () => {
+  const meals = { suggestions: [{ date: day(1), meal: "Aveia com fruta; frango com arroz." }, { date: day(2), meal: "Ovos; peixe com batata." }] };
+  for (const reply of ["Enviei-te a proposta de refeições para aceitares.", "Enviei-te a proposta para aceitares no Início."]) {
+    const t = await turn("Faz-me um plano alimentar para a semana", "x", null, { tool: meals, toolName: "save_meal_suggestions", then: reply });
+    // Ronda 0: a ferramenta; ronda 1: a resposta. Nenhuma correção, nenhum plano de treino.
+    assertEquals([t.rounds, t.forced, t.proposed, t.saved], [2, [false, false], 1, reply], reply);
+  }
+  // O plano alimentar não é o plano de treino.
+  for (const t of ["Enviei-te o plano alimentar para aceitares.", "Mandei-te o plano de refeições.", "Enviei-te o plano de nutrição."]) {
+    assertEquals(claimedProposals(t).sent, false, t);
+  }
+} });
+
+Deno.test("forcedToolConfigRejected: só o erro do tool_config desliga o forçar na instância", () => {
+  assert(forcedToolConfigRejected("Forced function calling (ANY mode) with a response mime type: 'application/json' is unsupported"));
+  assert(forcedToolConfigRejected("Invalid value at 'tool_config.function_calling_config.mode'"));
+  assertEquals(forcedToolConfigRejected("Invalid JSON payload received. Unknown name \"thinkingLevel\" at 'generation_config.thinking_config'"), false);
+  assertEquals(forcedToolConfigRejected(""), false);
+});
+
+Deno.test({ name: "«Mandei-te o plano há bocado» com um plano aceite há pouco fica; «a proposta», ou com o pedido, não", ...opts, fn: async () => {
+  const sentPlan = "Mandei-te o plano há bocado. Hoje é rodagem leve.";
+  const t = await turn("Como fica o meu dia?", sentPlan, 2);
+  assertEquals([t.rounds, t.saved], [1, sentPlan]);
+  // Fora das 48 h, é corrigida.
+  assertEquals((await turn("Como fica o meu dia?", sentPlan, null)).rounds, 2);
+  // «A proposta» ele teria ainda por aceitar: o plano aceite não a torna verdade.
+  assertEquals((await turn("Como fica o meu dia?", "Enviei-te a proposta há bocado.", 2)).rounds, 2);
+  // Se ele diz que não lhe apareceu, também não.
+  assertEquals((await turn("Não apareceu o plano", sentPlan, 2)).rounds, 2);
+  const pend = { plan: false, recentPlan: true };
+  assertEquals([sentClaimMayStand(pend, sentPlan, false), sentClaimMayStand(pend, sentPlan, true)], [true, false]);
+  assertEquals(sentClaimMayStand({ plan: true, recentPlan: false }, "Enviei-te a proposta.", true), true);
 } });
 
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */

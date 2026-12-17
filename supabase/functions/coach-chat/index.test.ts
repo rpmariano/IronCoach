@@ -6622,7 +6622,7 @@ Deno.test("handler: turno de plano com raciocínio low, sem recommendations, com
   assertStringIncludes(call, '...thinkingConfig("low", useLowThinking),');
   // Um 400 num turno de plano repete a ronda sem o thinkingConfig, antes de qualquer outra coisa.
   const err = src.indexOf("if (useLowThinking && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {");
-  assert(err > 0 && err < src.indexOf("if (shouldRetryWithoutRecommendations(geminiRes.status, errText, useRecommendationsSchema) && hasTimeFor(chatDeadline)) {"));
+  assert(err > 0 && err < src.indexOf("if (!forcedThisRound && shouldRetryWithoutRecommendations(geminiRes.status, errText, useRecommendationsSchema) && hasTimeFor(chatDeadline)) {"));
   assertStringIncludes(src.slice(err, err + 700), "useLowThinking = false;");
   assertStringIncludes(src.slice(err, err + 700), "if (!chatRouter.onFallback) lowThinkingRejected = true;");
   assertStringIncludes(src.slice(err, err + 700), 'console.warn("[gemini] fallback: thinkingConfig low recusado no coach-chat');
@@ -6844,7 +6844,8 @@ Deno.test("bug #115: a correção e o aviso de plano desalinhado mandam chamar a
   assertStringIncludes(c, "chama propose_training_plan agora");
   assertStringIncludes(c, "o plano fica como está e porquê");
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  assertStringIncludes(src, "const claim = claimedProposals(replyFieldText(extractReplyText(parsedRes)));");
+  assertStringIncludes(src, "const claimText = replyFieldText(extractReplyText(parsedRes));");
+  assertStringIncludes(src, "const claim = claimedProposals(claimText);");
   assertStringIncludes(src, "Nunca digas que ajustaste, ");
   assertStringIncludes(src, "diz-lhe que o plano fica como está e porquê");
   assertEquals(src.includes("explica em duas frases o que muda e porquê, "), false);
@@ -6887,13 +6888,14 @@ Deno.test("bug #112 (revisão do lote): uma proposta pendente na BD torna a fras
   assertEquals(await pendingProposalKinds(accepted(10), "u1", now), { plan: false, goals: false, recentPlan: true });
   assertEquals((await pendingProposalKinds(accepted(60), "u1", now)).recentPlan, false);
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  assertStringIncludes(src, "sentMissing = sentMissing && !pendingProposals.plan;");
-  assertStringIncludes(src, "unsent.plan = unsent.plan && !pendingProposals.plan;");
+  // Revisão do de243f7c: o envio do plano (não da proposta) também com um plano aceite há pouco, sem pedido (sentClaimMayStand).
+  assertStringIncludes(src, "sentMissing = sentMissing && !sentClaimMayStand(pendingProposals, claimText ?? \"\", askedNow());");
+  assertStringIncludes(src, "unsent.plan = unsent.plan && !sentClaimMayStand(pendingProposals, replyText, askedNow());");
   assertStringIncludes(src, "const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas");
   // Outra ferramenta de escrita neste pedido: a guarda não desdiz uma alteração que existiu.
   assertStringIncludes(src, "const otherWriteRan = () => raceWasUpdated || goalsWereUpdated || goalWasProposed || interventionWasResolved || cupWasUpdated;");
   // …mas só para as frases de alteração: o envio falso (#112) continua a ser corrigido.
-  assertStringIncludes(src, "let sentMissing = claim.sent && planToolOn;");
+  assertStringIncludes(src, "let sentMissing = claim.sent && planToolOn && !mealPlanProposed;");
   assertStringIncludes(src, "let changeMissing = claim.change && planToolOn && !otherWriteRan();");
   assertStringIncludes(src, "changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));");
   assertStringIncludes(src, "change: claim.change && !planWasProposed && !otherWriteRan(),");
