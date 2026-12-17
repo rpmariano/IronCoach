@@ -166,13 +166,29 @@ Deno.test("handler: o tamanho do prompt por secção vai para o log em cada pedi
 
 // Corte (1), 31-10-2026: a doutrina de plano e o propose_training_plan só em
 // turnos de plano. Na dúvida, incluem-se: um pedido indireto não pode ficar sem ela.
-import { buildSystemInstruction, needsPlanDoctrine, PLAN_DOCTRINE_STUB } from "./index.ts";
+import { athleteAskedPlanChange, buildSystemInstruction, needsPlanDoctrine, PLAN_DOCTRINE_STUB } from "./index.ts";
 
 Deno.test("needsPlanDoctrine: pedidos de plano diretos e indiretos incluem a doutrina", () => {
   for (const m of [
     "Faz-me um plano para a meia", "o que faço esta semana?", "e amanhã, corro ou descanso?", "Posso ajustar os treinos?",
     "Tenho a maratona daqui a 6 semanas", "Preciso de mudar o ginásio de quinta", "Que treino faço hoje?", "o que como antes do longo?",
   ]) assert(needsPlanDoctrine(m, "E", false, null), m);
+});
+
+Deno.test("needsPlanDoctrine: pedir para mudar um treino inclui-a sempre, mesmo sem palavra de plano", () => {
+  for (const m of [
+    "Podes adiar a rodagem?", "Podes cancelar a rodagem?", "Antecipa o fartlek", "Adia as séries", "Quero cancelar a aula",
+    "Passa a rodagem para sexta", "Podes trocar as séries de quinta com a rodagem de sábado?",
+  ]) {
+    assert(athleteAskedPlanChange(m, "E", false), m);
+    assert(needsPlanDoctrine(m, "E", false, null), m);
+    // Os casos só de leitura continuam sem ela.
+    for (const c of ["B", "C", "D", "F_GOALS"] as const) assertEquals(needsPlanDoctrine(m, c, false, null), false, `${c}: ${m}`);
+  }
+  // Falar de um treino sem pedir mudança, ou mudar outra coisa, não a inclui.
+  for (const m of ["A rodagem correu bem", "Adorei as séries", "Cancelei a aula", "Cancela a subscrição", "O que é o fartlek?", "Passa-me a receita"]) {
+    assertEquals(needsPlanDoctrine(m, "E", false, null), false, m);
+  }
 });
 
 Deno.test("needsPlanDoctrine: dor, doença, cansaço ou viagem (a doutrina de adaptação propõe um plano ajustado) incluem-na", () => {

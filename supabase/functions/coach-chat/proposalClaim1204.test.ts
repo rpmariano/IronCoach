@@ -11,6 +11,7 @@ import {
   FORCED_PROPOSE_TOOL_CONFIG,
   honestProposalReply,
   PROPOSAL_NOT_SENT_TEXT,
+  PROPOSAL_STILL_NOT_SENT_TEXT,
   stripProposalClaims,
 } from "./index.ts";
 
@@ -109,9 +110,10 @@ Deno.test("12-04: a rede final — o caso exato fica com a resposta honesta", ()
   // Com o pedido do atleta: o que sobra só fala da proposta, ou é quase nada.
   assertEquals(honestProposalReply("Passei o descanso para amanhã. Vê a proposta e aceita.", plan, true), PROPOSAL_NOT_SENT_TEXT);
   assertEquals(honestProposalReply("Passei o descanso para amanhã. Boa!", plan, true), PROPOSAL_NOT_SENT_TEXT);
-  // Com uma resposta a sério à volta, só saem as frases.
-  const long = "Hoje tens energia e a semana está leve, por isso faz sentido treinar força agora e descansar amanhã antes do longo. " + RUI_1236;
-  assertEquals(honestProposalReply(long, plan, true), "Hoje tens energia e a semana está leve, por isso faz sentido treinar força agora e descansar amanhã antes do longo.");
+  // Com uma resposta a sério à volta, saem as frases e diz que a proposta ainda não seguiu (2026-12-17).
+  const reason = "Hoje tens energia e a semana está leve, por isso faz sentido treinar força agora e descansar amanhã antes do longo.";
+  assertEquals(honestProposalReply(reason + " " + RUI_1236, plan, true), reason + "\n\n" + PROPOSAL_STILL_NOT_SENT_TEXT);
+  assertEquals(honestProposalReply(reason + " " + RUI_1236, plan, false), reason + "\n\n" + PROPOSAL_STILL_NOT_SENT_TEXT);
   // Sem afirmações, nada muda.
   assertEquals(honestProposalReply("Faz sentido antecipar o ginásio.", plan, true), "Faz sentido antecipar o ginásio.");
   // Só de objetivos: como antes, nunca a frase do plano.
@@ -122,8 +124,8 @@ Deno.test("revisão do ee18c74b: uma alteração detetada sem pedido nunca troca
   const dor = "Mudei o treino de quinta para sexta. Confirma amanhã se a dor passou.";
   // Sem o pedido: só sai a frase.
   assertEquals(honestProposalReply(dor, plan, false), "Confirma amanhã se a dor passou.");
-  // Com o pedido: «confirma» já não é uma frase presa à proposta — o conselho fica.
-  assertEquals(honestProposalReply(dor, plan, true), "Confirma amanhã se a dor passou.");
+  // Com o pedido: «confirma» já não é uma frase presa à proposta — o conselho fica, e diz que não seguiu.
+  assertEquals(honestProposalReply(dor, plan, true), "Confirma amanhã se a dor passou.\n\n" + PROPOSAL_STILL_NOT_SENT_TEXT);
   // Sem o pedido e sem envio: nem «Boa!» nem uma frase sobre a proposta trocam a resposta.
   assertEquals(honestProposalReply("Passei o descanso para amanhã. Boa!", plan, false), "Boa!");
   assertEquals(honestProposalReply("Passei o descanso para amanhã. Revê e aceita.", plan, false), "Revê e aceita.");
@@ -168,6 +170,7 @@ Deno.test("12-04: a ronda forçada — modo ANY, só o propose_training_plan, s�
   assertEquals(FORCED_PROPOSE_TOOL_CONFIG, { function_calling_config: { mode: "ANY", allowed_function_names: ["propose_training_plan"] } });
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assertStringIncludes(src, "...(withTools && forceProposeTool ? { tool_config: FORCED_PROPOSE_TOOL_CONFIG } : {}),");
+  assertStringIncludes(src, "...chatResponseFormat(withTools && forceProposeTool, useRecommendationsSchema),");
   assertStringIncludes(src, "forceProposeTool = missing.plan && !onlyRecentPlan && !forcedToolRejected && athleteAskedPlanChange(message, turnCase, !!proactiveTrigger);");
   assert(/\/\/ A ferramenta só se força numa ronda\.\r?\n\s+forceProposeTool = false;/.test(src));
   assertStringIncludes(src, "if (forcedThisRound && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {");

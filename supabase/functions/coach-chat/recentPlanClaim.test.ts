@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, changeClaimMayStand, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT, PROPOSAL_STILL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -30,7 +30,7 @@ async function turn(
   reply: string,
   acceptedHoursAgo: number | null,
   { pending = false, before: lastUser = null, proactive = null, tool = null, toolAt = 0, then = reply }: {
-    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number; then?: string;
+    pending?: boolean; before?: string | null; proactive?: string | null; tool?: Json; toolAt?: number | "forced"; then?: string;
   } = {},
 ) {
   const proposed: Json[] = [];
@@ -50,8 +50,14 @@ async function turn(
     const url = new URL(req.url);
     const one = !!req.headers.get("accept")?.includes("vnd.pgrst.object");
     if (url.hostname.includes("googleapis")) {
-      sent.push(await req.json());
-      if (tool && sent.length === toolAt + 1) {
+      const body = await req.json();
+      sent.push(body);
+      const forcedReq = body.tool_config?.function_calling_config?.mode === "ANY";
+      // Como a API a sério (2026-12-17): o modo ANY com o JSON é um 400.
+      if (forcedReq && body.generationConfig?.response_mime_type === "application/json") {
+        return json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Forced function calling (ANY mode) with a response mime type: 'application/json' is unsupported" } }, 400);
+      }
+      if (tool && (toolAt === "forced" ? forcedReq : sent.length === toolAt + 1)) {
         return json({ candidates: [{ content: { parts: [{ functionCall: { name: "propose_training_plan", args: tool } }] }, finishReason: "STOP" }], usageMetadata: {} });
       }
       return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: sent.length === 1 ? reply : then, mood: "neutral" }) }] }, finishReason: "STOP" }], usageMetadata: {} });
@@ -185,6 +191,83 @@ Deno.test({ name: "os pedidos às claras continuam a ter a correção nas 48 h, 
     const t = await turn(message, "Ajustei o plano.", 2, { tool: TOOL, toolAt: 1, then: "Enviei-te a proposta para aceitares." });
     assertEquals([t.rounds, t.forced, t.proposed, t.saved], [3, [false, false, false], 1, "Enviei-te a proposta para aceitares."], message);
   }
+} });
+
+Deno.test({ name: "«Podes adiar a rodagem?» leva a ferramenta de plano, e a proposta sai", ...opts, fn: async () => {
+  const hasTool = (b: Json) => JSON.stringify(b.tools ?? []).includes('"propose_training_plan"');
+  for (const message of ["Podes adiar a rodagem?", "Adia as séries"]) {
+    const t = await turn(message, "Enviei-te a proposta para aceitares.", null, { tool: TOOL });
+    assertEquals([hasTool(t.sent[0]), t.proposed, t.out.plan_proposed, t.saved], [true, 1, true, "Enviei-te a proposta para aceitares."], message);
+    // E se ela disser que mudou sem a chamar, a correção pode forçá-la.
+    const lie = await turn(message, "Adiei a rodagem.", null);
+    assertEquals([lie.rounds, lie.forced, lie.saved], [2, [false, true], PROPOSAL_NOT_SENT_TEXT], message);
+  }
+  // Uma conversa sem pedido continua sem ela.
+  assertEquals(hasTool((await turn("A rodagem correu bem", "Boa!", null)).sent[0]), false);
+} });
+
+// Incidente de 2026-12-17 (Hollow hold a 35 s): a ronda forçada levava o JSON,
+// a API recusava-a com um 400 e a correção nunca obrigava à chamada.
+Deno.test("chatResponseFormat: a ronda forçada vai sem o JSON; as outras com ele", () => {
+  assertEquals(chatResponseFormat(true, true), {});
+  assertEquals(chatResponseFormat(true, false), {});
+  assertEquals(chatResponseFormat(false, false).response_mime_type, "application/json");
+  assert("response_schema" in chatResponseFormat(false, true));
+  assertEquals(forcedRoundReply("Fica assim."), { reply: "Fica assim." });
+  assertEquals(forcedRoundReply(JSON.stringify({ reply: "Fica.", mood: "neutral" })), { reply: "Fica.", mood: "neutral" });
+});
+
+Deno.test({ name: "«Sim, podes ajustar o plano.»: a correção força mesmo a ferramenta, e a proposta sai", ...opts, fn: async () => {
+  const t = await turn("Sim, podes ajustar o plano.", "Enviei-te a proposta com o Hollow hold a 35 s.", null, {
+    tool: TOOL, toolAt: "forced", then: "Está aí a proposta: o Hollow hold passa a 35 s.",
+  });
+  assertEquals([t.forced[1], t.proposed, t.out.plan_proposed], [true, 1, true]);
+  // O pedido forçado não leva o JSON (nem o esquema), e não houve 400 pelo meio.
+  assertEquals([t.sent[1].generationConfig.response_mime_type, t.sent[1].generationConfig.response_schema], [undefined, undefined]);
+  assertEquals(t.rounds, 3);
+  // As outras rondas continuam com ele.
+  assertEquals([t.sent[0].generationConfig.response_mime_type, t.sent[2].generationConfig.response_mime_type], ["application/json", "application/json"]);
+} });
+
+// O 2.º passo do incidente: «Não apareceu o plano», e a frase falsa passava.
+const FORMAL = "Enviei agora formalmente a proposta com o Hollow hold a 35 s no treino do dia 22.";
+
+Deno.test("as frases de envio com um advérbio, ou com o plano em vez da proposta, são apanhadas", () => {
+  for (const t of [
+    FORMAL, "Enviei-te agora formalmente a proposta.", "Já te enviei formalmente a proposta.", "Enviei finalmente a proposta.",
+    "Enviei-te novamente a proposta.", "Acabei de enviar formalmente a proposta.", "Enviei-te outra vez a proposta.",
+    "Enviei-te o plano ajustado para aceitares.", "Mandei-te o novo plano.", "Acabei de enviar o plano.",
+  ]) assertEquals([claimedProposals(t).plan, claimedProposals(t).sent], [true, true], t);
+  for (const t of [
+    "Não te enviei a proposta.", "Ontem enviei-te o plano.", "Preparei o plano a pensar na prova.", "Enviei-te a receita do jantar.",
+    "Mandei-te o plano de nutrição? Não, ainda não.", "O plano que te enviei ontem continua de pé.",
+  ]) assertEquals(claimedProposals(t).sent, false, t);
+});
+
+Deno.test("athleteAskedPlanChange: «não apareceu o plano» e afins pedem a proposta outra vez", () => {
+  for (const m of [
+    "Não apareceu o plano", "Não vejo a proposta", "Manda o plano", "Manda-me a proposta", "O plano não apareceu",
+    "Onde está a proposta?", "Ainda não recebi a proposta", "Não me chegou a proposta", "Podes mandar o plano?", "Ok, envia a proposta",
+  ]) assert(athleteAskedPlanChange(m, "E", false), m);
+  for (const m of ["Não vejo a hora de correr", "O plano está ótimo", "Não recebi nada", "Gostei da proposta", "Envia-me a receita"]) {
+    assertEquals(athleteAskedPlanChange(m, "E", false), false, m);
+  }
+  // Num turno por iniciativa dela, nunca.
+  assertEquals(athleteAskedPlanChange("Não apareceu o plano", "E", true), false);
+});
+
+Deno.test({ name: "«Não apareceu o plano»: a correção força a ferramenta, e a frase falsa nunca passa", ...opts, fn: async () => {
+  // A ronda 0 diz que enviou sem enviar; a correção é forçada e a proposta sai.
+  const ok = await turn("Não apareceu o plano", FORMAL, null, { tool: TOOL, toolAt: "forced", then: "Está aí a proposta para aceitares." });
+  assertEquals([ok.forced[1], ok.proposed, ok.out.plan_proposed], [true, 1, true]);
+  // Se mesmo assim não houver chamada, a frase sai e fica a resposta honesta.
+  const lie = await turn("Não apareceu o plano", FORMAL, null);
+  assertEquals([lie.forced, lie.proposed, lie.saved], [[false, true], 0, PROPOSAL_NOT_SENT_TEXT]);
+  // O 1.º passo: com mais texto à volta, já não fica um parágrafo solto.
+  const why = "O Hollow hold a 35 s dá mais trabalho ao core sem mexer no resto da sessão.";
+  const loose = await turn("Sim, podes ajustar o plano.", `${why} ${FORMAL}`, null);
+  assertEquals([loose.proposed, loose.saved], [0, `${why}\n\n${PROPOSAL_STILL_NOT_SENT_TEXT}`]);
+  assertStringIncludes(PROPOSAL_STILL_NOT_SENT_TEXT, "Ainda não te enviei a proposta");
 } });
 
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */

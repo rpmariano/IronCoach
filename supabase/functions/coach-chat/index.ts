@@ -260,7 +260,11 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 // repetiu-a. O Rui procurou a proposta e não havia nada para aceitar.
 
 /** Uma frase em que ela diz que enviou/deixou uma proposta. */
-const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
+const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+propost[ae]s?(?![a-zà-ú])/i;
+/** «Enviei-te o plano ajustado», «mandei-te o novo plano»: o plano dito como
+ *  enviado é uma proposta enviada (incidente de 2026-12-17). Só os verbos de
+ *  envio: «preparei o plano» e «criei o plano» falam do que já existe. */
+const PLAN_SENT_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|submeti|acabei\s+de\s+(?:enviar|mandar|submeter))(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+(?:o|um|teu|esse|este)\s+(?:novo\s+)?plano(?![a-zà-ú])/i;
 /** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
  *  a proposta apresentada como entregue (incidente de 2026-12-04). */
 // Só a proposta do plano ou dos objetivos (revisões do 633f1408 e do
@@ -362,6 +366,7 @@ function proposalClaimKind(sentence: string): "proposal" | "plan_change" | null 
   for (const [re, kind] of [
     [PROPOSAL_CLAIM_RE, "proposal"],
     [PROPOSAL_HERE_RE, "proposal"],
+    [PLAN_SENT_CLAIM_RE, "proposal"],
     [PLAN_CHANGE_CLAIM_RE, "plan_change"],
     [PLAN_CHANGED_PASSIVE_RE, "plan_change"],
     [PLAN_SHIFT_CLAIM_RE, "plan_change"],
@@ -445,19 +450,25 @@ function stripClaimSentences(text: string, kinds: { plan: boolean; goals: boolea
  *  resposta sem essas frases fica vazia ou sem sentido (incidente de
  *  2026-12-04). */
 export const PROPOSAL_NOT_SENT_TEXT = "Não consegui preparar a proposta agora. Pede-me outra vez e eu envio-a para aceitares.";
+/** O mesmo, no fim de uma resposta que tem mais do que isso (incidente de
+ *  2026-12-17: sem a frase falsa ficava só um parágrafo solto, e o atleta
+ *  continuava à espera da proposta). */
+export const PROPOSAL_STILL_NOT_SENT_TEXT = "Ainda não te enviei a proposta: desta vez não a consegui preparar. Pede-me outra vez e eu envio-a para aceitares.";
 /** Uma frase que só faz sentido com a proposta que não existe: a que fala da
  *  proposta ou pede para a aceitar. Só isso (revisão do ee18c74b): «Confirma
  *  amanhã se a dor passou» é um conselho e fica. */
 const PROPOSAL_ORPHAN_RE = /(?<![a-zà-ú])(?:propost\w*|aceita(?:r|res|s)?|aceit[áa]-l[ao])(?![a-zà-ú])/i;
 
 /** A rede final: tira as frases que dizem que enviou ou mudou o que não
- *  enviou nem mudou. Passa a ser a resposta honesta (PROPOSAL_NOT_SENT_TEXT)
- *  só quando havia uma proposta prometida — o atleta pediu mesmo uma alteração
- *  (`askedChange`, athleteAskedPlanChange) ou ela disse que enviou uma — E o
- *  que sobra é nada, quase nada (até 12 letras: «Boa!») ou só frases presas a
- *  essa proposta. Uma alteração detetada sem pedido nunca troca a resposta: só
- *  saem as frases (revisão do ee18c74b). Sem nada a sobrar, fica o texto
- *  (pelo menos uma frase, como antes). Só de objetivos: como antes. */
+ *  enviou nem mudou. Quando havia uma proposta prometida — o atleta pediu
+ *  mesmo uma alteração (`askedChange`, athleteAskedPlanChange) ou ela disse
+ *  que enviou uma — diz-se que ainda não seguiu: a resposta honesta
+ *  (PROPOSAL_NOT_SENT_TEXT) se o que sobra é nada, quase nada (até 12 letras:
+ *  «Boa!») ou só frases presas a essa proposta; senão o que sobra, com
+ *  PROPOSAL_STILL_NOT_SENT_TEXT no fim (2026-12-17). Uma alteração detetada
+ *  sem pedido nunca troca a resposta: só saem as frases (revisão do
+ *  ee18c74b). Sem nada a sobrar, fica o texto (pelo menos uma frase, como
+ *  antes). Só de objetivos: como antes. */
 export function honestProposalReply(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false): string {
   const stripped = stripClaimSentences(text, kinds);
   const planKinds = kinds.plan || (kinds.change ?? kinds.plan);
@@ -467,6 +478,7 @@ export function honestProposalReply(text: string, kinds: { plan: boolean; goals:
     const sentences = stripped.split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT)).map((x) => x.trim()).filter(Boolean);
     const letters = stripped.replace(/[^a-zà-ú]/gi, "").length;
     if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return PROPOSAL_NOT_SENT_TEXT;
+    return `${stripped}\n\n${PROPOSAL_STILL_NOT_SENT_TEXT}`;
   }
   return stripped || text;
 }
@@ -479,6 +491,25 @@ export function honestProposalReply(text: string, kinds: { plan: boolean; goals:
 export const FORCED_PROPOSE_TOOL_CONFIG = {
   function_calling_config: { mode: "ANY", allowed_function_names: ["propose_training_plan"] },
 };
+/* O formato da resposta de uma ronda. A ronda forçada vai sem o JSON: a API
+   recusa o modo ANY com o response_mime_type 'application/json' (400 «Forced
+   function calling (ANY mode) with a response mime type: 'application/json' is
+   unsupported», 2026-12-17) — a correção caía na rede e nunca forçava nada.
+   Nessa ronda ela chama a ferramenta; se trouxer texto, lê-se como texto
+   (forcedRoundReply). */
+export function chatResponseFormat(forced: boolean, withRecommendations: boolean): Record<string, unknown> {
+  if (forced) return {};
+  return { response_mime_type: "application/json", response_schema: withRecommendations ? RESPONSE_SCHEMA : RESPONSE_SCHEMA_BASE };
+}
+/** A resposta de uma ronda forçada: o JSON do esquema, se vier, ou o texto
+ *  como `reply`. */
+export function forcedRoundReply(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && typeof parsed.reply === "string") return parsed;
+  } catch { /* texto */ }
+  return { reply: raw.trim() };
+}
 /* O atleta pediu para mudar um treino (revisão do ee18c74b: «Aumentei a
    proteína hoje, está bem?» e «Passo hoje pelo ginásio?» não são pedidos — e
    com um falso positivo o modo ANY forçava uma proposta que ninguém pediu).
@@ -505,6 +536,17 @@ const PLAN_CHANGE_ASK_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])` + PLAN_MOV
    pôr e meter só são mudança com o destino dito — «para <dia>». */
 const PLAN_CHANGE_ASK_PUT_VERB_RE = /(?<![a-zà-ú])(?:pass(?:a|ar)|p[ôõ](?:r|e)|met(?:e|er))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_OTHER_VERB_RE = /(?<![a-zà-ú])(?:antecip(?:a|ar)|adi(?:a|ar)|mud(?:a|ar)|troc(?:a|ar)|mov(?:e|er)|desloc(?:a|ar)|cancel(?:a|ar)|desmarc(?:a|ar)|tir(?:a|ar)|alter(?:a|ar)|ajust(?:a|ar)|reorganiz(?:a|ar))(?![a-zà-ú])/i;
+/* «Não apareceu o plano», «não vejo a proposta», «manda o plano», «onde está
+   a proposta?» (incidente de 2026-12-17): ele está à espera da proposta que
+   ela disse que enviou. É pedir a alteração outra vez. */
+const MISSING_PROPOSAL_ASK_RE = new RegExp(
+  String.raw`(?:(?<![a-zà-ú])n[ãa]o\s+(?:me\s+)?(?:apareceu|aparece|vejo|vi|recebi|chegou|encontro)(?:\s+(?:ainda|nada|a[ií]|aqui))*\s+(?:[oa]\s+)?(?:tua\s+|teu\s+|nov[oa]\s+)?(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])(?:plano|proposta)\s+(?:ainda\s+)?n[ãa]o\s+(?:me\s+)?(?:apareceu|aparece|chegou|veio|est[áa]\s+(?:a[ií]|aqui|l[áa]))` +
+    String.raw`|(?:^|[.!?;,]\s*|(?<![a-zà-ú])(?:ent[ãa]o|sim|ok|carol)\s+)(?:manda|envia)(?:-me)?\s+(?:l[áa]\s+)?(?:[oa]|ess[ea])\s+(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])(?:podes|consegues|podias)\s+(?:me\s+)?(?:mandar|enviar)(?:-me)?\s+(?:[oa]|ess[ea])\s+(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])onde\s+(?:est[áa]|fica|anda|ficou)\s+[oa]\s+(?:plano|proposta))(?![a-zà-ú])`,
+  "i",
+);
 const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
@@ -515,6 +557,7 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (turnCase !== "E") return false;
   if (isPlanRequest(message)) return true;
   const m = message || "";
+  if (MISSING_PROPOSAL_ASK_RE.test(m)) return true;
   if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
   // Só com passar/pôr/meter: o destino tem de vir dito.
   if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
@@ -1370,7 +1413,10 @@ export function isPlanTurn(message: string, turnCase: TurnCase, isContinuation: 
    lactose») não pode ficar sem a doutrina. Por isso basta uma palavra de
    plano, treino ou tempo na mensagem dele OU na última mensagem dela — e
    também os sinais que a doutrina de adaptação manda tratar com uma
-   proposta (dor, lesão, doença, cansaço, viagem). Os casos só de leitura
+   proposta (dor, lesão, doença, cansaço, viagem). E sempre que ele pede para
+   mudar um treino (athleteAskedPlanChange, 2026-12-14): «Podes adiar a
+   rodagem?» não tem nenhuma destas palavras, e sem a ferramenta ela dizia
+   que mudou sem poder mudar. Os casos só de leitura
    (B, C, D, F_GOALS) não a levam: não podem propor. */
 const PLAN_HINT_RE =
   /\b(plan\w*|programa\w*|semanas?|fim de semana|dias?|bloco|treinos?|treina\w*|corr(er|o|es|ida|idas)|longo|ginasio|forca|prova|provas|maratona|meia|taper\w*|descans\w*|recuper\w*|amanha|hoje|proxim\w*|ajust\w*|mud(ar|o|a|amos)|troc\w*|adapt\w*|propo\w*|prepar\w*|o que fa(co|zer)|dor|dores|doi\w*|lesao|lesion\w*|magoe\w*|magoad\w*|doente|febre|gripe|constipad\w*|cansad\w*|exaust\w*|viage\w*|viaj\w*)\b/;
@@ -1378,7 +1424,8 @@ const foldPlanText = (s: string | null | undefined) => (s || "").normalize("NFD"
 export function needsPlanDoctrine(message: string, turnCase: TurnCase, forced: boolean, lastModelText: string | null): boolean {
   if (forced || turnCase === "A" || turnCase === "F_PLAN") return true;
   if (turnCase !== "E") return false;
-  if (isPlanRequest(message)) return true;
+  // Os turnos por iniciativa dela não chegam aqui (readOnlyTurn).
+  if (athleteAskedPlanChange(message, turnCase, false)) return true;
   return PLAN_HINT_RE.test(foldPlanText(message)) || PLAN_HINT_RE.test(foldPlanText(lastModelText));
 }
 
@@ -9946,8 +9993,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
               // Só num turno de plano (isPlanTurn), com rede: um 400 nele
               // repete a ronda sem o campo (ver o tratamento do erro abaixo).
               ...thinkingConfig("low", useLowThinking),
-              response_mime_type: "application/json",
-              response_schema: useRecommendationsSchema ? RESPONSE_SCHEMA : RESPONSE_SCHEMA_BASE,
+              // A ronda forçada vai sem o JSON (chatResponseFormat).
+              ...chatResponseFormat(withTools && forceProposeTool, useRecommendationsSchema),
             },
           }),
         },
@@ -10037,6 +10084,8 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // (FORCED_PROPOSE_TOOL_CONFIG), só nessa ronda. Um 400 nela repete a ronda
     // sem o forçar, e a instância deixa de o tentar (forcedToolRejected).
     let forceProposeTool = false;
+    // A resposta final veio de uma ronda forçada: sem o JSON (chatResponseFormat).
+    let replyFromForcedRound = false;
     // Outra ferramenta de escrita correu neste pedido (a prova, as metas, o
     // aviso, a competição): «atualizei…» pode ser ela — a guarda do #115 não
     // desdiz uma alteração que existiu (revisão do lote 42dec7e2).
@@ -10230,6 +10279,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
 
       if (functionCalls.length === 0 || isFinalRound) {
         geminiJson = parsedRes;
+        replyFromForcedRound = forcedThisRound;
         break;
       }
 
@@ -10354,7 +10404,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // As recomendações soltas (5.5, push 2): gravam-se depois da mensagem.
     let rawRecommendations: unknown = null;
     try {
-      const parsed = JSON.parse(rawText);
+      const parsed = replyFromForcedRound ? forcedRoundReply(rawText) : JSON.parse(rawText);
       // O modelo sinaliza perguntas ambíguas fora do âmbito via "on_topic".
       // Guarda a resposta da Carol no histórico (ela deve lembrar que redirecionou)
       // e devolve-a como mensagem normal — não como erro 400.
