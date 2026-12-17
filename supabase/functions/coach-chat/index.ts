@@ -263,8 +263,10 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+propost[ae]s?(?![a-zà-ú])/i;
 /** «Enviei-te o plano ajustado», «mandei-te o novo plano»: o plano dito como
  *  enviado é uma proposta enviada (incidente de 2026-12-17). Só os verbos de
- *  envio: «preparei o plano» e «criei o plano» falam do que já existe. */
-const PLAN_SENT_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|submeti|acabei\s+de\s+(?:enviar|mandar|submeter))(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+(?:o|um|teu|esse|este)\s+(?:novo\s+)?plano(?![a-zà-ú])/i;
+ *  envio: «preparei o plano» e «criei o plano» falam do que já existe. O plano
+ *  alimentar, de refeições ou de nutrição não conta: é o save_meal_suggestions
+ *  (revisão do de243f7c). */
+const PLAN_SENT_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|submeti|acabei\s+de\s+(?:enviar|mandar|submeter))(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+(?:o|um|teu|esse|este)\s+(?:novo\s+)?plano(?![a-zà-ú])(?!\s+(?:alimentar|de\s+(?:refei|nutri|alimenta)))/i;
 /** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
  *  a proposta apresentada como entregue (incidente de 2026-12-04). */
 // Só a proposta do plano ou dos objetivos (revisões do 633f1408 e do
@@ -547,6 +549,10 @@ const MISSING_PROPOSAL_ASK_RE = new RegExp(
     String.raw`|(?<![a-zà-ú])onde\s+(?:est[áa]|fica|anda|ficou)\s+[oa]\s+(?:plano|proposta))(?![a-zà-ú])`,
   "i",
 );
+/** Ele diz que a proposta não lhe apareceu (ou pede-a): MISSING_PROPOSAL_ASK_RE. */
+export function missingProposalAsked(message: string | null | undefined): boolean {
+  return MISSING_PROPOSAL_ASK_RE.test(message || "");
+}
 const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
@@ -557,7 +563,7 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (turnCase !== "E") return false;
   if (isPlanRequest(message)) return true;
   const m = message || "";
-  if (MISSING_PROPOSAL_ASK_RE.test(m)) return true;
+  if (missingProposalAsked(m)) return true;
   if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
   // Só com passar/pôr/meter: o destino tem de vir dito.
   if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
@@ -646,6 +652,27 @@ export async function pendingProposalKinds(sb: any, userId: string, nowMs = Date
  *  hoje» fala do pedido, não do que ele aceitou ontem. */
 export function changeClaimMayStand(pending: { plan: boolean; recentPlan: boolean }, askedChange: boolean): boolean {
   return pending.plan || (pending.recentPlan && !askedChange);
+}
+
+/** «Mandei-te o plano» sem a ferramenta neste turno pode ser verdade? Sim, com
+ *  uma proposta de antes por decidir; ou com um plano aceite há menos de 48 h,
+ *  se a frase não falar de «proposta» (essa ele ainda teria por aceitar) e ele
+ *  não pediu agora uma mudança nem a proposta que não lhe apareceu (revisão do
+ *  de243f7c, como changeClaimMayStand para as alterações). */
+export function sentClaimMayStand(pending: { plan: boolean; recentPlan: boolean }, text: string, askedNow: boolean): boolean {
+  return pending.plan || (pending.recentPlan && !askedNow && !sentClaimNamesProposal(text));
+}
+/** Alguma frase de envio fala de «proposta»? */
+export function sentClaimNamesProposal(text: string | null | undefined): boolean {
+  return String(text ?? "").split("\n").flatMap(lineClaimKinds)
+    .some(({ sentence, kind }) => kind === "proposal" && !claimIsGoals(sentence) && /(?<![a-zà-ú])propost/i.test(sentence));
+}
+
+/* Um 400 numa ronda forçada só desliga o forçar na instância quando é do
+   tool_config (revisão do de243f7c): um 400 do thinkingConfig, por exemplo,
+   não diz nada sobre ele. */
+export function forcedToolConfigRejected(errText: string): boolean {
+  return /tool_config|function[_ ]?call|allowed_function_names|ANY mode/i.test(errText || "");
 }
 
 /** A correção que vai ao modelo quando disse que enviou sem enviar. */
@@ -5532,6 +5559,8 @@ export async function runUpdateGoals(sb: any, userId: string, args: any): Promis
 //   · sem plano, mais de um dia → plano proposto só de refeições.
 // Valida tudo ANTES de escrever: uma recusa nunca deixa metade gravada.
 // deno-lint-ignore no-explicit-any
+/** O que o runSaveMealSuggestions diz quando criou um plano proposto só de refeições. */
+export const MEAL_PLAN_PROPOSED_RESULT = "Criado um plano PROPOSTO só de refeições";
 export async function runSaveMealSuggestions(sb: any, userId: string, args: any): Promise<string> {
   const { suggestions } = args || {};
   if (!Array.isArray(suggestions) || suggestions.length === 0) {
@@ -5679,7 +5708,7 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
       (singles.length ? ` Só a refeição pedida (${singles.join(", ")}) — as outras refeições desses dias ficaram como estavam. Diz-lhe isso.` : ""));
   }
   if (proposedDays.length) {
-    parts.push(`Criado um plano PROPOSTO só de refeições para ${proposedDays.join(", ")}: o atleta aceita ou recusa no Início. ` +
+    parts.push(`${MEAL_PLAN_PROPOSED_RESULT} para ${proposedDays.join(", ")}: o atleta aceita ou recusa no Início. ` +
       "Não digas que ficou gravado no plano dele.");
   }
   if (outsideIgnored) {
@@ -10016,6 +10045,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // Sinaliza ao cliente que esta resposta criou um plano — o Início tem de
     // recarregar os itens para a proposta aparecer sem refrescar a página.
     let planWasProposed = false;
+    // O save_meal_suggestions criou um plano proposto só de refeições: «enviei-te
+    // a proposta» é verdade (revisão do de243f7c).
+    let mealPlanProposed = false;
     // A próxima parte de um plano partido, para o cliente pedir depois da aceitação.
     let planContinuationOut: PlanContinuation | null = null;
     let goalsWereUpdated = false;
@@ -10089,6 +10121,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // Outra ferramenta de escrita correu neste pedido (a prova, as metas, o
     // aviso, a competição): «atualizei…» pode ser ela — a guarda do #115 não
     // desdiz uma alteração que existiu (revisão do lote 42dec7e2).
+    // Pediu agora uma mudança, ou a proposta que não lhe apareceu: um plano aceite
+    // há pouco não torna verdade «mandei-te o plano» (sentClaimMayStand).
+    const askedNow = () => athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger) || (!proactiveTrigger && missingProposalAsked(message));
     const otherWriteRan = () => raceWasUpdated || goalsWereUpdated || goalWasProposed || interventionWasResolved || cupWasUpdated;
     // As propostas por decidir de antes (lidas só se houver uma frase a corrigir).
     let pendingProposals: { plan: boolean; goals: boolean; recentPlan: boolean } | null = null;
@@ -10138,7 +10173,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
         /* A rede da ferramenta forçada: se a API recusar o tool_config, a ronda
            de correção repete-se sem ele (fica a correção em texto, como antes),
            e a instância deixa de o tentar. */
-        if (forcedThisRound && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {
+        if (forcedThisRound && geminiRes.status === 400 && forcedToolConfigRejected(errText) && hasTimeFor(chatDeadline)) {
           console.warn("[gemini] fallback: tool_config ANY recusado no coach-chat — a repetir a correção sem ele", JSON.stringify({ round, turnCase, status: geminiRes.status }));
           forceProposeTool = false;
           if (!chatRouter.onFallback) forcedToolRejected = true;
@@ -10166,10 +10201,19 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
            Repete-se esta mesma ronda, uma vez, sem o campo — o atleta tem a
            resposta na mesma, sem recomendações gravadas — e a instância
            deixa de o enviar. Nunca mais o chat abaixo por causa do esquema. */
-        if (shouldRetryWithoutRecommendations(geminiRes.status, errText, useRecommendationsSchema) && hasTimeFor(chatDeadline)) {
+        // A ronda forçada vai sem o esquema (chatResponseFormat): o 400 dela não é dele.
+        if (!forcedThisRound && shouldRetryWithoutRecommendations(geminiRes.status, errText, useRecommendationsSchema) && hasTimeFor(chatDeadline)) {
           console.error("coach-chat: RESPONSE_SCHEMA com recommendations recusado pela API — a repetir sem ele", JSON.stringify({ round, turnCase, model: chatRouter.model }));
           useRecommendationsSchema = false;
           if (!chatRouter.onFallback) recommendationsSchemaRejected = true;
+          round--;
+          continue;
+        }
+        // Outro 400 numa ronda forçada: repete-se a correção sem forçar, sem
+        // desligar o forçar na instância (como antes desta revisão, menos isso).
+        if (forcedThisRound && geminiRes.status === 400 && hasTimeFor(chatDeadline)) {
+          console.warn("[gemini] ronda forçada recusada (400, não do tool_config) — a repetir a correção sem forçar", JSON.stringify({ round, turnCase }));
+          forceProposeTool = false;
           round--;
           continue;
         }
@@ -10246,19 +10290,20 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       if (functionCalls.length === 0 && !isFinalRound && !proposalClaimRetried && hasTimeFor(chatDeadline)) {
         // O campo reply já parseado: no JSON cru, «\\n» antes de um parágrafo
         // colava um «n» ao verbo e a frase escapava (bug #115).
-        const claim = claimedProposals(replyFieldText(extractReplyText(parsedRes)));
+        const claimText = replyFieldText(extractReplyText(parsedRes));
+        const claim = claimedProposals(claimText);
         const planToolOn = !planWasProposed && toolNamesSent.includes("propose_training_plan");
         // As isenções de uma alteração que existiu (outra escrita, ou um plano
         // aceite há pouco sem um pedido de alteração neste turno) só valem para
         // as frases de alteração: «enviei-te a proposta» continua a ser
         // corrigida (seguimento da revisão de 8a5f2044).
-        let sentMissing = claim.sent && planToolOn;
+        let sentMissing = claim.sent && planToolOn && !mealPlanProposed;
         let changeMissing = claim.change && planToolOn && !otherWriteRan();
         const missing = { plan: false, goals: claim.goals && !goalWasProposed && !goalsWereUpdated && toolNamesSent.includes("update_goals") };
         // Uma proposta de antes ainda por decidir: a frase pode ser verdade.
         if (sentMissing || changeMissing || missing.goals) {
           pendingProposals ??= await pendingProposalKinds(sb, userId);
-          sentMissing = sentMissing && !pendingProposals.plan;
+          sentMissing = sentMissing && !sentClaimMayStand(pendingProposals, claimText ?? "", askedNow());
           changeMissing = changeMissing && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
           missing.goals = missing.goals && !pendingProposals.goals;
         }
@@ -10354,6 +10399,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
           if (result.startsWith("Produto ")) pantryFoodsSaved++;
         } else if (name === "save_meal_suggestions") {
           result = toolNamesSent.includes(name) ? await runSaveMealSuggestions(sb, userId, args || {}) : unknownFunctionResult(name);
+          if (result.includes(MEAL_PLAN_PROPOSED_RESULT)) mealPlanProposed = true;
         } else if (name === "resolve_intervention") {
           if (!toolNamesSent.includes(name)) {
             result = unknownFunctionResult(name);
@@ -10462,13 +10508,13 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       const claim = claimedProposals(replyText);
       // `plan`: as frases de envio; `change`: as de alteração (com as isenções delas).
       const unsent = {
-        plan: claim.sent && !planWasProposed,
+        plan: claim.sent && !planWasProposed && !mealPlanProposed,
         change: claim.change && !planWasProposed && !otherWriteRan(),
         goals: claim.goals && !goalWasProposed && !goalsWereUpdated,
       };
       if (unsent.plan || unsent.change || unsent.goals) {
         pendingProposals ??= await pendingProposalKinds(sb, userId);
-        unsent.plan = unsent.plan && !pendingProposals.plan;
+        unsent.plan = unsent.plan && !sentClaimMayStand(pendingProposals, replyText, askedNow());
         unsent.change = unsent.change && !changeClaimMayStand(pendingProposals, athleteAskedExplicitChange(message, turnCase, !!proactiveTrigger));
         unsent.goals = unsent.goals && !pendingProposals.goals;
         // Um plano aceite há pouco e nenhum envio falso: a alteração pode ser
