@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, changeClaimMayStand, chatResponseFormat, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -227,6 +227,42 @@ Deno.test({ name: "«Sim, podes ajustar o plano.»: a correção força mesmo a 
   assertEquals(t.rounds, 3);
   // As outras rondas continuam com ele.
   assertEquals([t.sent[0].generationConfig.response_mime_type, t.sent[2].generationConfig.response_mime_type], ["application/json", "application/json"]);
+} });
+
+// O 2.º passo do incidente: «Não apareceu o plano», e a frase falsa passava.
+const FORMAL = "Enviei agora formalmente a proposta com o Hollow hold a 35 s no treino do dia 22.";
+
+Deno.test("as frases de envio com um advérbio, ou com o plano em vez da proposta, são apanhadas", () => {
+  for (const t of [
+    FORMAL, "Enviei-te agora formalmente a proposta.", "Já te enviei formalmente a proposta.", "Enviei finalmente a proposta.",
+    "Enviei-te novamente a proposta.", "Acabei de enviar formalmente a proposta.", "Enviei-te outra vez a proposta.",
+    "Enviei-te o plano ajustado para aceitares.", "Mandei-te o novo plano.", "Acabei de enviar o plano.",
+  ]) assertEquals([claimedProposals(t).plan, claimedProposals(t).sent], [true, true], t);
+  for (const t of [
+    "Não te enviei a proposta.", "Ontem enviei-te o plano.", "Preparei o plano a pensar na prova.", "Enviei-te a receita do jantar.",
+    "Mandei-te o plano de nutrição? Não, ainda não.", "O plano que te enviei ontem continua de pé.",
+  ]) assertEquals(claimedProposals(t).sent, false, t);
+});
+
+Deno.test("athleteAskedPlanChange: «não apareceu o plano» e afins pedem a proposta outra vez", () => {
+  for (const m of [
+    "Não apareceu o plano", "Não vejo a proposta", "Manda o plano", "Manda-me a proposta", "O plano não apareceu",
+    "Onde está a proposta?", "Ainda não recebi a proposta", "Não me chegou a proposta", "Podes mandar o plano?", "Ok, envia a proposta",
+  ]) assert(athleteAskedPlanChange(m, "E", false), m);
+  for (const m of ["Não vejo a hora de correr", "O plano está ótimo", "Não recebi nada", "Gostei da proposta", "Envia-me a receita"]) {
+    assertEquals(athleteAskedPlanChange(m, "E", false), false, m);
+  }
+  // Num turno por iniciativa dela, nunca.
+  assertEquals(athleteAskedPlanChange("Não apareceu o plano", "E", true), false);
+});
+
+Deno.test({ name: "«Não apareceu o plano»: a correção força a ferramenta, e a frase falsa nunca passa", ...opts, fn: async () => {
+  // A ronda 0 diz que enviou sem enviar; a correção é forçada e a proposta sai.
+  const ok = await turn("Não apareceu o plano", FORMAL, null, { tool: TOOL, toolAt: "forced", then: "Está aí a proposta para aceitares." });
+  assertEquals([ok.forced[1], ok.proposed, ok.out.plan_proposed], [true, 1, true]);
+  // Se mesmo assim não houver chamada, a frase sai e fica a resposta honesta.
+  const lie = await turn("Não apareceu o plano", FORMAL, null);
+  assertEquals([lie.forced, lie.proposed, lie.saved], [[false, true], 0, PROPOSAL_NOT_SENT_TEXT]);
 } });
 
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */

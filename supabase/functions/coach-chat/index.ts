@@ -260,7 +260,11 @@ const MAX_TOOL_ROUNDS = 4;  // idas-e-voltas de function calling antes de força
 // repetiu-a. O Rui procurou a proposta e não havia nada para aceitar.
 
 /** Uma frase em que ela diz que enviou/deixou uma proposta. */
-const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo))*\s+propost[ae]s?(?![a-zà-ú])/i;
+const PROPOSAL_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|deixei|submeti|coloquei|pus|acabei\s+de\s+(?:enviar|mandar|deixar|submeter|colocar|p[ôo]r)|preparei|criei)(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|ontem|anteontem|a|uma|esta|essa|tua|outra|nova|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+propost[ae]s?(?![a-zà-ú])/i;
+/** «Enviei-te o plano ajustado», «mandei-te o novo plano»: o plano dito como
+ *  enviado é uma proposta enviada (incidente de 2026-12-17). Só os verbos de
+ *  envio: «preparei o plano» e «criei o plano» falam do que já existe. */
+const PLAN_SENT_CLAIM_RE = /(?<![a-zà-ú])(?:j[áa]\s+)?(?:t[ea]\s+)?(?:enviei|mandei|submeti|acabei\s+de\s+(?:enviar|mandar|submeter))(?:-t[ea])?(?:\s+(?:agora|j[áa]|aqui|hoje|mesmo|de\s+novo|outra\s+vez|ent[ãa]o|[a-zà-ú]+mente))*\s+(?:o|um|teu|esse|este)\s+(?:novo\s+)?plano(?![a-zà-ú])/i;
 /** «Está aqui a proposta», «tens aqui a proposta», «aqui está a proposta» —
  *  a proposta apresentada como entregue (incidente de 2026-12-04). */
 // Só a proposta do plano ou dos objetivos (revisões do 633f1408 e do
@@ -362,6 +366,7 @@ function proposalClaimKind(sentence: string): "proposal" | "plan_change" | null 
   for (const [re, kind] of [
     [PROPOSAL_CLAIM_RE, "proposal"],
     [PROPOSAL_HERE_RE, "proposal"],
+    [PLAN_SENT_CLAIM_RE, "proposal"],
     [PLAN_CHANGE_CLAIM_RE, "plan_change"],
     [PLAN_CHANGED_PASSIVE_RE, "plan_change"],
     [PLAN_SHIFT_CLAIM_RE, "plan_change"],
@@ -524,6 +529,17 @@ const PLAN_CHANGE_ASK_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])` + PLAN_MOV
    pôr e meter só são mudança com o destino dito — «para <dia>». */
 const PLAN_CHANGE_ASK_PUT_VERB_RE = /(?<![a-zà-ú])(?:pass(?:a|ar)|p[ôõ](?:r|e)|met(?:e|er))(?![a-zà-ú])/i;
 const PLAN_CHANGE_ASK_OTHER_VERB_RE = /(?<![a-zà-ú])(?:antecip(?:a|ar)|adi(?:a|ar)|mud(?:a|ar)|troc(?:a|ar)|mov(?:e|er)|desloc(?:a|ar)|cancel(?:a|ar)|desmarc(?:a|ar)|tir(?:a|ar)|alter(?:a|ar)|ajust(?:a|ar)|reorganiz(?:a|ar))(?![a-zà-ú])/i;
+/* «Não apareceu o plano», «não vejo a proposta», «manda o plano», «onde está
+   a proposta?» (incidente de 2026-12-17): ele está à espera da proposta que
+   ela disse que enviou. É pedir a alteração outra vez. */
+const MISSING_PROPOSAL_ASK_RE = new RegExp(
+  String.raw`(?:(?<![a-zà-ú])n[ãa]o\s+(?:me\s+)?(?:apareceu|aparece|vejo|vi|recebi|chegou|encontro)(?:\s+(?:ainda|nada|a[ií]|aqui))*\s+(?:[oa]\s+)?(?:tua\s+|teu\s+|nov[oa]\s+)?(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])(?:plano|proposta)\s+(?:ainda\s+)?n[ãa]o\s+(?:me\s+)?(?:apareceu|aparece|chegou|veio|est[áa]\s+(?:a[ií]|aqui|l[áa]))` +
+    String.raw`|(?:^|[.!?;,]\s*|(?<![a-zà-ú])(?:ent[ãa]o|sim|ok|carol)\s+)(?:manda|envia)(?:-me)?\s+(?:l[áa]\s+)?(?:[oa]|ess[ea])\s+(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])(?:podes|consegues|podias)\s+(?:me\s+)?(?:mandar|enviar)(?:-me)?\s+(?:[oa]|ess[ea])\s+(?:plano|proposta)` +
+    String.raw`|(?<![a-zà-ú])onde\s+(?:est[áa]|fica|anda|ficou)\s+[oa]\s+(?:plano|proposta))(?![a-zà-ú])`,
+  "i",
+);
 const PLAN_CHANGE_ASK_TO_DAY_RE = new RegExp(String.raw`(?<![a-zà-ú])para\s+` + PLAN_MOVE_DAY + String.raw`(?![a-zà-ú])`, "i");
 /** O atleta pediu uma alteração ao plano neste turno? Um pedido de plano
  *  (isPlanRequest), ou um pedido de mudança de um treino (ver acima). Nunca
@@ -534,6 +550,7 @@ export function athleteAskedPlanChange(message: string, turnCase: TurnCase, proa
   if (turnCase !== "E") return false;
   if (isPlanRequest(message)) return true;
   const m = message || "";
+  if (MISSING_PROPOSAL_ASK_RE.test(m)) return true;
   if (!PLAN_CHANGE_ASK_FORM_RE.test(m) || !PLAN_CHANGE_ASK_TRAINING_RE.test(m)) return false;
   // Só com passar/pôr/meter: o destino tem de vir dito.
   if (PLAN_CHANGE_ASK_PUT_VERB_RE.test(m) && !PLAN_CHANGE_ASK_OTHER_VERB_RE.test(m)) return PLAN_CHANGE_ASK_TO_DAY_RE.test(m);
