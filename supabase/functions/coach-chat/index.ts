@@ -450,19 +450,25 @@ function stripClaimSentences(text: string, kinds: { plan: boolean; goals: boolea
  *  resposta sem essas frases fica vazia ou sem sentido (incidente de
  *  2026-12-04). */
 export const PROPOSAL_NOT_SENT_TEXT = "Não consegui preparar a proposta agora. Pede-me outra vez e eu envio-a para aceitares.";
+/** O mesmo, no fim de uma resposta que tem mais do que isso (incidente de
+ *  2026-12-17: sem a frase falsa ficava só um parágrafo solto, e o atleta
+ *  continuava à espera da proposta). */
+export const PROPOSAL_STILL_NOT_SENT_TEXT = "Ainda não te enviei a proposta: desta vez não a consegui preparar. Pede-me outra vez e eu envio-a para aceitares.";
 /** Uma frase que só faz sentido com a proposta que não existe: a que fala da
  *  proposta ou pede para a aceitar. Só isso (revisão do ee18c74b): «Confirma
  *  amanhã se a dor passou» é um conselho e fica. */
 const PROPOSAL_ORPHAN_RE = /(?<![a-zà-ú])(?:propost\w*|aceita(?:r|res|s)?|aceit[áa]-l[ao])(?![a-zà-ú])/i;
 
 /** A rede final: tira as frases que dizem que enviou ou mudou o que não
- *  enviou nem mudou. Passa a ser a resposta honesta (PROPOSAL_NOT_SENT_TEXT)
- *  só quando havia uma proposta prometida — o atleta pediu mesmo uma alteração
- *  (`askedChange`, athleteAskedPlanChange) ou ela disse que enviou uma — E o
- *  que sobra é nada, quase nada (até 12 letras: «Boa!») ou só frases presas a
- *  essa proposta. Uma alteração detetada sem pedido nunca troca a resposta: só
- *  saem as frases (revisão do ee18c74b). Sem nada a sobrar, fica o texto
- *  (pelo menos uma frase, como antes). Só de objetivos: como antes. */
+ *  enviou nem mudou. Quando havia uma proposta prometida — o atleta pediu
+ *  mesmo uma alteração (`askedChange`, athleteAskedPlanChange) ou ela disse
+ *  que enviou uma — diz-se que ainda não seguiu: a resposta honesta
+ *  (PROPOSAL_NOT_SENT_TEXT) se o que sobra é nada, quase nada (até 12 letras:
+ *  «Boa!») ou só frases presas a essa proposta; senão o que sobra, com
+ *  PROPOSAL_STILL_NOT_SENT_TEXT no fim (2026-12-17). Uma alteração detetada
+ *  sem pedido nunca troca a resposta: só saem as frases (revisão do
+ *  ee18c74b). Sem nada a sobrar, fica o texto (pelo menos uma frase, como
+ *  antes). Só de objetivos: como antes. */
 export function honestProposalReply(text: string, kinds: { plan: boolean; goals: boolean; change?: boolean }, askedChange = false): string {
   const stripped = stripClaimSentences(text, kinds);
   const planKinds = kinds.plan || (kinds.change ?? kinds.plan);
@@ -472,6 +478,7 @@ export function honestProposalReply(text: string, kinds: { plan: boolean; goals:
     const sentences = stripped.split("\n").flatMap((line) => line.split(CLAIM_SENTENCE_SPLIT)).map((x) => x.trim()).filter(Boolean);
     const letters = stripped.replace(/[^a-zà-ú]/gi, "").length;
     if (!sentences.length || letters <= 12 || sentences.every((x) => PROPOSAL_ORPHAN_RE.test(x))) return PROPOSAL_NOT_SENT_TEXT;
+    return `${stripped}\n\n${PROPOSAL_STILL_NOT_SENT_TEXT}`;
   }
   return stripped || text;
 }

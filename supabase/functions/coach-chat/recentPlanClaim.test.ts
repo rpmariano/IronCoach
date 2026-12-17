@@ -3,7 +3,7 @@
 // incidente de 4/12 ficava cega a seguir a cada um. Aqui corre o handler a
 // sério, com a rede (Supabase e Gemini) de mentira.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT } from "./index.ts";
+import { athleteAskedExplicitChange, athleteAskedPlanChange, changeClaimMayStand, chatResponseFormat, claimedProposals, forcedRoundReply, handler, PROPOSAL_NOT_SENT_TEXT, PROPOSAL_STILL_NOT_SENT_TEXT } from "./index.ts";
 
 const USER = "11111111-1111-1111-1111-111111111111";
 const ENV: Record<string, string> = {
@@ -263,6 +263,11 @@ Deno.test({ name: "«Não apareceu o plano»: a correção força a ferramenta, 
   // Se mesmo assim não houver chamada, a frase sai e fica a resposta honesta.
   const lie = await turn("Não apareceu o plano", FORMAL, null);
   assertEquals([lie.forced, lie.proposed, lie.saved], [[false, true], 0, PROPOSAL_NOT_SENT_TEXT]);
+  // O 1.º passo: com mais texto à volta, já não fica um parágrafo solto.
+  const why = "O Hollow hold a 35 s dá mais trabalho ao core sem mexer no resto da sessão.";
+  const loose = await turn("Sim, podes ajustar o plano.", `${why} ${FORMAL}`, null);
+  assertEquals([loose.proposed, loose.saved], [0, `${why}\n\n${PROPOSAL_STILL_NOT_SENT_TEXT}`]);
+  assertStringIncludes(PROPOSAL_STILL_NOT_SENT_TEXT, "Ainda não te enviei a proposta");
 } });
 
 /* As frases da revisão do f27bba6e: têm um verbo, um treino e um dia, e não pedem mudança nenhuma. */
