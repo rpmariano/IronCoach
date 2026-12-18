@@ -1251,18 +1251,19 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   });
 
   // #127: o plano dizia 50 min, o print 43 — gravaram-se os 50.
-  const lerPrintDe43 = async () => {
+  const leitura = (duration_seconds) => ({ data: { preview: { exercises: [], metrics: { duration_seconds }, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
+  const lerPrint = async (segundos = 2580) => {
     await selectPhoto({ ler: false });
-    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: { duration_seconds: 2580 }, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
+    mocks.invoke.mockResolvedValueOnce(leitura(segundos));
     fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
   };
-  const duracaoGravada = async () => {
+  const duracaoGravada = async (chamadas = 2) => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     gravarAssimSeHouver();
     gravarSoConfirmadasSeHouver();
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
-    return mocks.invoke.mock.calls[1][1].body.duration_seconds;
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(chamadas));
+    return mocks.invoke.mock.calls[chamadas - 1][1].body.duration_seconds;
   };
 
   it.each([
@@ -1273,7 +1274,28 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     render(<GymRegistration onClose={onClose} />);
     depois();
     expect(document.getElementById('gr-duracao-ex-43m')).toHaveValue('45');
-    await lerPrintDe43();
+    await lerPrint();
+    expect(await duracaoGravada()).toBe(2580);
+  });
+
+  it('#127: juntar outro print e voltar a ler atualiza a duração (a soma dos dois)', async () => {
+    useAppStore.setState({ planItemPrefill: ITEM });
+    render(<GymRegistration onClose={onClose} />);
+    await lerPrint(948);
+    await lerPrint(3257);
+    expect(await duracaoGravada(3)).toBe(3257);
+  });
+
+  it('#127: um rascunho retomado continua a deixar o print substituir a duração do plano', async () => {
+    useAppStore.setState({ planItemPrefill: ITEM });
+    const { unmount } = render(<GymRegistration onClose={onClose} />);
+    fireEvent.change(document.getElementById('gr-calorias-kcal'), { target: { value: '250' } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
+    unmount();
+    useAppStore.setState({ planItemPrefill: ITEM });
+    render(<GymRegistration onClose={onClose} />);
+    expect(document.getElementById('gr-calorias-kcal')).toHaveValue('250');
+    await lerPrint();
     expect(await duracaoGravada()).toBe(2580);
   });
 
@@ -1282,7 +1304,7 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     render(<GymRegistration onClose={onClose} />);
     escreverDuracao('40');
     escreverDuracao('45');
-    await lerPrintDe43();
+    await lerPrint();
     expect(await duracaoGravada()).toBe(2700);
   });
 

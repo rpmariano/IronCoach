@@ -158,8 +158,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
   // Métricas do relógio — opcionais, com ou sem prints.
   const [durationStr, setDurationStr] = useState(planItem?.target_duration_min ? String(planItem.target_duration_min) : '');
-  // Bug #127: a duração ainda é a prevista no plano (ninguém a escreveu) — a do print substitui-a.
-  const [durationFromPlan, setDurationFromPlan] = useState(!!planItem?.target_duration_min);
+  // Bug #127: a duração não foi escrita à mão (veio do plano ou de uma leitura) — a do print
+  // substitui-a, também numa 2.ª leitura com mais prints (a soma deles, bug #94).
+  const [durationAuto, setDurationAuto] = useState(!!planItem?.target_duration_min);
   const [calories, setCalories] = useState('');
   const [avgHr, setAvgHr] = useState('');
   const [maxHr, setMaxHr] = useState('');
@@ -288,7 +289,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setCustomCategory(persisted?.customCategory ?? '');
     setNotes(persisted?.notes ?? (session.notes || ''));
     setDurationStr(persisted?.durationStr ?? (session.duration_seconds ? formatDurationInput(session.duration_seconds) : ''));
-    setDurationFromPlan(false);
+    setDurationAuto(false);
     setCalories(persisted?.calories ?? (session.calories_kcal ?? ''));
     setAvgHr(persisted?.avgHr ?? (session.avg_hr ?? ''));
     setMaxHr(persisted?.maxHr ?? (session.max_hr ?? ''));
@@ -337,7 +338,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (persisted.customCategory !== undefined) setCustomCategory(persisted.customCategory);
     if (persisted.name !== undefined) setName(persisted.name);
     if (persisted.notes !== undefined) setNotes(persisted.notes);
-    if (persisted.durationStr !== undefined) { setDurationStr(persisted.durationStr); setDurationFromPlan(!!persisted.durationFromPlan); }
+    if (persisted.durationStr !== undefined) { setDurationStr(persisted.durationStr); setDurationAuto(!!persisted.durationAuto); }
     if (persisted.calories !== undefined) setCalories(persisted.calories);
     if (persisted.avgHr !== undefined) setAvgHr(persisted.avgHr);
     if (persisted.maxHr !== undefined) setMaxHr(persisted.maxHr);
@@ -370,7 +371,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // logo abaixo): em localStorage estouravam a quota.
   usePersistedFormDraft(draftStorageKey, {
     date, startTime, kind, categories, classTypes, customCategory, name, notes, planChoice,
-    durationStr, durationFromPlan, calories, avgHr, maxHr, exertion, exercises,
+    durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation && !saved });
@@ -397,7 +398,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // O estado de agora, para a leitura (assíncrona) fundir sobre o que está no
   // formulário quando a resposta chega, não sobre o de quando o pedido saiu.
   const formRef = useRef(null);
-  formRef.current = { kind, categories, classTypes, name, durationStr, durationFromPlan, calories, avgHr, maxHr, exertion, exercises };
+  formRef.current = { kind, categories, classTypes, name, durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises };
 
   const toggleIn = (list, value) => (list.includes(value) ? list.filter(c => c !== value) : [...list, value]);
   const handleToggleCategory = (cat) => setCategories(prev => toggleIn(prev, cat));
@@ -490,7 +491,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setPlanChoice({ id: item.id, mode: 'plano' });
     if (!categories.length && item.categories?.length) setCategories(item.categories);
     if (!notes.trim() && item.notes) setNotes(item.notes);
-    if (!durationStr.trim() && item.target_duration_min) { setDurationStr(String(item.target_duration_min)); setDurationFromPlan(true); }
+    if (!durationStr.trim() && item.target_duration_min) { setDurationStr(String(item.target_duration_min)); setDurationAuto(true); }
     if (incoming.length) setExercises(prev => appendExercises(prev, incoming));
     setIsFormDirty(true);
   };
@@ -524,14 +525,12 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
 
-      // Só um print mede a duração: as notas podem ser o próprio texto do plano.
-      const form = formRef.current;
-      const result = mergePreview({ ...form, durationFromPlan: fromPhotos && form.durationFromPlan }, data.preview, planBlocks);
+      const result = mergePreview(formRef.current, data.preview, planBlocks);
       const { patch } = result;
       if (patch.categories) setCategories(patch.categories);
       if (patch.classTypes) setClassTypes(patch.classTypes);
       if (patch.name !== undefined) setName(patch.name);
-      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationFromPlan(false); }
+      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationAuto(true); }
       if (patch.calories !== undefined) setCalories(patch.calories);
       if (patch.avgHr !== undefined) setAvgHr(patch.avgHr);
       if (patch.maxHr !== undefined) setMaxHr(patch.maxHr);
@@ -1200,7 +1199,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 // A mesma regra dos outros campos: conta na barra e diz-se uma só vez (13.ª crítica, P2).
                 problem={metricProblem({ durationStr })}
                 onProblem={(message, quiet) => setDurationSaid(message ? { message, quiet } : null)}
-                onChange={e => { setDurationStr(e.target.value); setDurationFromPlan(false); setIsFormDirty(true); }}
+                onChange={e => { setDurationStr(e.target.value); setDurationAuto(false); setIsFormDirty(true); }}
                 aria-describedby={durationSaid ? undefined : 'gr-duracao-lida'}
               />
               {durationSaid

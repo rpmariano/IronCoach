@@ -443,8 +443,8 @@ export function exercisesFromPreview(preview, planBlocks = []) {
  *  escreveu. "O que ele escreveu ganha ao que ela leu": grupos, nome e
  *  métricas só entram se estiverem vazios; os exercícios juntam-se, sem repetir
  *  um nome que já lá esteja. Devolve o que mudar e uma contagem para a frase.
- *  Bug #127: a duração que ainda é a prevista no plano (form.durationFromPlan)
- *  não foi escrita pelo atleta — a do print substitui-a. */
+ *  Bug #127: a duração que o atleta não escreveu (form.durationAuto: veio
+ *  do plano ou de outra leitura) é substituída pela do print. */
 export function mergePreview(form, preview, planBlocks = []) {
   const patch = {};
   let metrics = 0;
@@ -453,7 +453,8 @@ export function mergePreview(form, preview, planBlocks = []) {
   if (!form.name.trim() && preview.session_name) patch.name = preview.session_name;
 
   const m = preview.metrics || {};
-  if ((blank(form.durationStr) || form.durationFromPlan) && m.duration_seconds) { patch.durationStr = formatDurationInput(m.duration_seconds); metrics++; }
+  const readDuration = m.duration_seconds ? formatDurationInput(m.duration_seconds) : '';
+  if (readDuration && readDuration !== form.durationStr && (blank(form.durationStr) || form.durationAuto)) { patch.durationStr = readDuration; metrics++; }
   if (blank(form.calories) && m.calories_kcal != null) { patch.calories = String(m.calories_kcal); metrics++; }
   if (blank(form.avgHr) && m.avg_hr) { patch.avgHr = String(m.avg_hr); metrics++; }
   if (blank(form.maxHr) && m.max_hr) { patch.maxHr = String(m.max_hr); metrics++; }

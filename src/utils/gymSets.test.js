@@ -140,8 +140,8 @@ describe('ler prints e notas para o formulário (F2)', async () => {
   });
 
   it('mergePreview: #127 — a duração do print substitui a prevista no plano; sem duração lida, a do plano fica', () => {
-    expect(mergePreview(form({ durationStr: '45', durationFromPlan: true }), PREVIEW).patch.durationStr).toBe('50:00');
-    expect(mergePreview(form({ durationStr: '45', durationFromPlan: true }), { ...PREVIEW, metrics: {} }).patch.durationStr).toBeUndefined();
+    expect(mergePreview(form({ durationStr: '45', durationAuto: true }), PREVIEW).patch.durationStr).toBe('50:00');
+    expect(mergePreview(form({ durationStr: '45', durationAuto: true }), { ...PREVIEW, metrics: {} }).patch.durationStr).toBeUndefined();
   });
 
   it('mergePreview: uma linha em branco deixada aberta sai quando entram exercícios', () => {
