@@ -1250,6 +1250,42 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     expect(mocks.updates[0]).toMatchObject({ id: 'item-2', payload: { completion_source: 'plano' } });
   });
 
+  // #127: o plano dizia 50 min, o print 43 — gravaram-se os 50.
+  const lerPrintDe43 = async () => {
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: { duration_seconds: 2580 }, categories: [], class_types: [], session_name: '' }, readable: true }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
+  };
+  const duracaoGravada = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    gravarAssimSeHouver();
+    gravarSoConfirmadasSeHouver();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    return mocks.invoke.mock.calls[1][1].body.duration_seconds;
+  };
+
+  it.each([
+    ['vindo de «Registar sessão»', () => useAppStore.setState({ planItemPrefill: ITEM }), () => {}],
+    ['com «Usar o plano»', () => {}, () => fireEvent.click(screen.getByRole('button', { name: /^Usar o plano/ }))],
+  ])('#127: a duração do print substitui a do plano (%s)', async (_, antes, depois) => {
+    antes();
+    render(<GymRegistration onClose={onClose} />);
+    depois();
+    expect(document.getElementById('gr-duracao-ex-43m')).toHaveValue('45');
+    await lerPrintDe43();
+    expect(await duracaoGravada()).toBe(2580);
+  });
+
+  it('#127: a duração escrita à mão ganha à do print, mesmo igual à do plano', async () => {
+    useAppStore.setState({ planItemPrefill: ITEM });
+    render(<GymRegistration onClose={onClose} />);
+    escreverDuracao('40');
+    escreverDuracao('45');
+    await lerPrintDe43();
+    expect(await duracaoGravada()).toBe(2700);
+  });
+
   it('"Mudar" volta a mostrar a escolha', () => {
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Treino livre' }));

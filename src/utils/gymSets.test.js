@@ -139,6 +139,11 @@ describe('ler prints e notas para o formulário (F2)', async () => {
     expect(r).toMatchObject({ exercises: 1, skipped: 1 });
   });
 
+  it('mergePreview: #127 — a duração do print substitui a prevista no plano; sem duração lida, a do plano fica', () => {
+    expect(mergePreview(form({ durationStr: '45', durationFromPlan: true }), PREVIEW).patch.durationStr).toBe('50:00');
+    expect(mergePreview(form({ durationStr: '45', durationFromPlan: true }), { ...PREVIEW, metrics: {} }).patch.durationStr).toBeUndefined();
+  });
+
   it('mergePreview: uma linha em branco deixada aberta sai quando entram exercícios', () => {
     const r = mergePreview(form({ exercises: [newExercise({ type: 'forca' })] }), PREVIEW);
     expect(r.patch.exercises.map(e => e.name)).toEqual(['Extensões de pernas', 'Bicicleta']);
