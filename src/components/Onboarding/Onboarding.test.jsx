@@ -675,7 +675,8 @@ describe('Onboarding — o que fica gravado', () => {
     renderOnboarding();
     percorrerTudo();
     clicar('Combinar o meu plano');
-    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('coach'));
+    // O fim espera até 800 ms pelo histórico (desfazerEntradas): 1 s não chegava no CI (2026-12-19).
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('coach'), { timeout: 4000 });
     expect(useAppStore.getState().profile.onboarding_done).toBe(true);
     /* O arranque prometeu um plano: é ela que abre a conversa, não o atleta
        que tem de pedir (ver Coach/Coach.jsx, onboarding_start). */
