@@ -97,6 +97,16 @@ describe('RunAgenda — percurso (GPX)', () => {
     expect(hub).toHaveTextContent('Para usar estes valores, abre «Detalhes da prova».');
   });
 
+  it('uma meia gravada (21,0975): o hub e a sugestão do GPX leem a distância', async () => {
+    useAppStore.setState({ raceEvents: [{ ...RACE, distance_km: 21.0975, target_time: '1:50:00', target_time_seconds: 6600, target_pace_seconds_per_km: 313 }] });
+    const { container } = renderAgenda();
+    const hub = container.querySelectorAll('.tab-swipe-page')[0];
+    expect(hub).toHaveTextContent('21,1 km');
+    fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });
+    await waitFor(() => expect(hub).toHaveTextContent(/A prova tem 21,1 km/));
+    expect(hub.textContent).not.toMatch(/NaN|— km/);
+  });
+
   it('um GPX curto demais: a frase do motivo, e nada se grava', async () => {
     renderAgenda();
     fireEvent.change(hubInput(), { target: { files: [gpxFile(0.3)] } });

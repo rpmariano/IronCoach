@@ -455,6 +455,17 @@ function RunAgenda({ onClose, onRestart = null }) {
     }) };
   }, [draft.distance_km, draft.date, draft.experience_level, draft.race_priority, draft.created_at, editingEventId, profile?.experience_level, todayIso, weeklyVol]);
 
+  /* A prova que o hub e o percurso leem: o rascunho guarda os números como se escrevem («21,0975»),
+     e Number() disso é NaN — uma meia ficava sem distância no hub (revisão pré-deploy de ce83e1ed). */
+  const raceForHub = useMemo(() => {
+    const up = parseMeters(draft.elevation_gain_m);
+    return {
+      ...draft,
+      distance_km: parseFormNumber(draft.distance_km) || null,
+      elevation_gain_m: Number.isFinite(up) ? up : null,
+    };
+  }, [draft]);
+
   // Só é relevante a editar (a criar, a invalidação já limpa o campo em vez
   // de o deixar "por reconfirmar" — ver applyExperienceLevelInvalidation).
   // Tempo previsto da prova de trail, para a ajuda dos níveis mostrar horas
@@ -797,7 +808,7 @@ function RunAgenda({ onClose, onRestart = null }) {
   const courseSuggest = { distance: !isCupRound && !detailsLocked, elevation: draft.race_type === 'trail' && !detailsLocked };
   const coursePanelProps = {
     profile: draft.course_profile,
-    race: draft,
+    race: raceForHub,
     onFile: handleCourseFile,
     onRemove: handleCourseRemove,
     busy: courseBusy,
@@ -1414,7 +1425,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                 <p className="v2-sub" role="status" data-testid="race-hub-unsaved">Isto já conta com as alterações dos Detalhes, que estão por guardar.</p>
               )}
               <RaceHubView
-                race={draft}
+                race={raceForHub}
                 framed={isHubScreen && v2}
                 runs={runs}
                 profile={profile}
