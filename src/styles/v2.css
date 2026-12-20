@@ -43,7 +43,7 @@ html.design-v2 {
      painéis, os filetes e o texto do v2 sem mudarem uma linha. Contraste (AA) na Ardósia, contra
      o fundo #1b222c / o painel #2a3441 / o hover #323d4b: --text-1 14,8 / 11,6 / 10,2; --text-2
      13,0 / 10,2 / 8,9; --text-3 10,2 / 8,0 / 7,0; --text-4, --text-muted e --text-placeholder 7,6 /
-     6,0 / 5,2; o ciano 8,9 / 7,0; o âmbar 9,6 / 7,6; o ouro da corrida 6,5 / 5,2. */
+     6,0 / 5,2; o ciano 8,9 / 7,0; o âmbar 9,6 / 7,6; a lima da corrida 12,5 / 9,8. */
   --font-sans: var(--v2-font);
   --bg-app: var(--v2-bg);
   --bg-header: var(--v2-bg);
@@ -72,8 +72,9 @@ html.design-v2 {
   /* Os acentos da Ardósia, acertados para AA (≥ 4,5:1) sobre o fundo e o painel. */
   --warn: #ff8f63;
   --danger: #ff8585;
-  --nutrition: #d08cff;
-  --body: #ff7dba;
+  --gym: #78acff;
+  --nutrition: #dcb2ff;
+  --body: #ff7cc6;
   /* As tintas seguem os acentos do tema (na v1 eram rgba fixos das cores de sempre). */
   --tint-race-bg: color-mix(in srgb, var(--race) 16%, transparent);
   --tint-race-bd: color-mix(in srgb, var(--race) 40%, transparent);
@@ -337,33 +338,65 @@ html.design-v2 body:has(main .v2-screen-title.has-back),
 html.design-v2 main:has(.v2-screen-title.has-back) { overflow: visible; }
 
 /* ── A corrida tem cor própria (P2 da 2.ª crítica, decisão do Rui, 2026-11-26) ──────────────────
-   O --run (#2ee0ff) era quase o --coach (#22d3ee): o ciano deixava de ser só da Carol. No v2 a
-   corrida passa a um ouro velho dessaturado, longe do âmbar da prova (#fbbf24, saturação 96% contra
-   44%) e do coral --warn. Contraste (AA) na Ardósia: #c2a252 a 6,5:1 sobre o fundo e a 5,2:1 sobre
-   o painel; a tinta escura #1f1704 sobre a cor cheia a 7,3:1. O Cinza e o Claro têm o seu (fim do
-   ficheiro). O --run global não muda (a v1
-   usa-o); aqui redefine-se só dentro do html.design-v2, e os gráficos usam runHex() (designV2.js). */
+   O --run (#2ee0ff) era quase o --coach (#22d3ee): o ciano deixava de ser só da Carol. O --run global
+   não muda (a v1 usa-o); aqui redefine-se só dentro do html.design-v2, e os gráficos usam runHex()
+   (designV2.js).
+   A «dose forte» (decisão do Rui, 2026-12-20): o ouro velho passa a
+   uma lima néon, e o ginásio, a nutrição e o corpo a um azul, um lilás e um rosa vivos. Dois papéis:
+   · --run, --gym, --nutrition, --body: texto, ícone, traço e gráfico. AA sobre o fundo, o painel e o
+     hover em todos os temas (v2.themes.test.js); no Claro são versões escuras;
+   · --fill-*: a cor cheia dos blocos da área (o herói da Evolução, o separador ativo, o treino do dia,
+     o ícone dos cartões das áreas e as marcas da semana e do Calendário), néon nos três temas, sempre
+     com a tinta --fill-ink por cima (≥ 7:1). Não enchem botões. */
 html.design-v2 {
-  --v2-run: #c2a252;
-  --v2-run-ink: #1f1704;
+  --v2-run: #c6f432;
+  --v2-run-ink: #0f1410;
+  --fill-run: #c6f432;
+  --fill-gym: #78acff;
+  --fill-nutrition: #dcb2ff;
+  --fill-body: #ff7cc6;
+  --fill-ink: #0f1410;
   --run: var(--v2-run);
   --run-ink: var(--v2-run-ink);
   --tint-run-bg: color-mix(in srgb, var(--v2-run) 16%, transparent);
   --tint-run-bd: color-mix(in srgb, var(--v2-run) 40%, transparent);
   /* A ligação e o número que não são da Carol: a tinta neutra (o ciano fica para a Carol e o foco). */
   --v2-link: var(--v2-ink);
-  /* Os pontos da faixa da semana do Início (Opção C, escolha do Rui, 2026-12-07): as mesmas matizes
-     da corrida, do ginásio e da prova, mais saturadas, para a faixa e para os pontos do Calendário
-     (7.ª crítica, P2: uma cor por módulo nos dois). Fora daí não se usam: o --run e o --gym do resto
-     da app não mudam (o ritmo do hub concluído voltou ao --v2-run). Contra o painel #2a3441: corrida 7,2:1, ginásio 6,2:1, prova 7,6:1; o visto
-     dos dias feitos é a cor do painel dentro do círculo, com o mesmo contraste.
-     6.ª crítica, P2 (decisão do Rui, 2026-12-09): o ginásio era #56c8f0, quase o ciano da Carol
-     (#22d3ee, ΔE 12,7); passa a um azul vivo da família do #9ec3d2 (ΔE 31,7). A corrida fica: a
-     prova distingue-se pela forma (o losango, como no Calendário). */
-  --v2-week-run: #e6c04f;
-  --v2-week-gym: #93b8e8;
+  /* As marcas da faixa da semana do Início e do Calendário (7.ª crítica, P2: uma cor por módulo nos
+     dois): a cor cheia da área. No Claro levam um aro escuro (--v2-mark-ring), porque o néon sobre o
+     branco não chega a 3:1; as marcas ocas usam a cor de traço (--run, --gym). O visto dos dias
+     feitos é --fill-ink; o da prova, a cor do painel. A prova distingue-se pela forma (o losango). */
+  --v2-week-run: var(--fill-run);
+  --v2-week-gym: var(--fill-gym);
+  --v2-mark-ring: none;
   --v2-week-race: var(--race);
 }
+
+/* Os blocos cheios na cor da área (a dose forte, 2026-12-20): data-fill diz a área. */
+html.design-v2 [data-fill="corrida"] { --area: var(--run); --area-fill: var(--fill-run); }
+html.design-v2 [data-fill="ginasio"] { --area: var(--gym); --area-fill: var(--fill-gym); }
+html.design-v2 [data-fill="nutricao"] { --area: var(--nutrition); --area-fill: var(--fill-nutrition); }
+html.design-v2 [data-fill="corpo"] { --area: var(--body); --area-fill: var(--fill-body); }
+/* O herói da Evolução e o separador ativo. */
+html.design-v2 .v2-hero[data-fill] { background: var(--area-fill); }
+html.design-v2 .v2-hero[data-fill] :is(.v2-hero-n, .v2-evo-hero-u, .v2-hero-l, .v2-hero-r b, .v2-hero-r span) { color: var(--fill-ink); }
+html.design-v2 .v2-evo-tabs > button.is-on[data-fill] { background: var(--area-fill); color: var(--fill-ink); }
+html.design-v2 .v2-evo-tabs > button.is-on[data-fill]:focus-visible { outline-color: var(--fill-ink); }
+/* O treino do dia: a linha do título cheia; os exercícios, a nota e o «Registar» ficam no painel. */
+html.design-v2 .v2-today[data-fill] { overflow: hidden; }
+html.design-v2 .v2-today[data-fill] > .v2-today-head { margin: -12px -14px 10px; padding: 12px 14px; background: var(--area-fill); }
+html.design-v2 .v2-today[data-fill] > .v2-today-head:last-child { margin-bottom: -12px; }
+html.design-v2 .v2-today[data-fill] > .v2-today-head + :is(.v2-today-ex, .v2-today-note) { margin-top: 0; padding-top: 0; border-top: 0; }
+html.design-v2 .v2-today[data-fill] > .v2-today-head + .v2-today-ex > li:first-child { border-top: 0; }
+html.design-v2 .v2-today[data-fill] .v2-today-head :is(.v2-today-t, .v2-today-state) { color: var(--fill-ink); }
+/* Os cartões das áreas no Geral: o ícone num quadrado cheio, o número na cor da área (no Claro na tinta). */
+html.design-v2 .v2-geral-card[data-fill] .v2-geral-card-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--v2-radius); background: var(--area-fill); color: var(--fill-ink); }
+html.design-v2 .v2-geral-card[data-fill] .v2-geral-card-ic svg { color: var(--fill-ink) !important; }
+html.design-v2 .v2-geral-card[data-fill] .v2-geral-card-kpi.has-value > b { color: var(--area); }
+html.design-v2[data-ui-theme="claro"] .v2-geral-card[data-fill] .v2-geral-card-kpi.has-value > b { color: var(--v2-ink); }
+/* As marcas cheias da semana e do Calendário: o aro (só no Claro) e o visto na tinta. */
+html.design-v2 :is(.v2-week-k .v2-dot, .v2-week-done, .v2-cal-mark:not(.is-hollow)):not([data-kind="prova"], [data-mark="prova"]) { box-shadow: var(--v2-mark-ring); }
+html.design-v2 :is(.v2-week-done, .v2-cal-mark.is-done):not([data-kind="prova"], [data-mark="prova"]) { color: var(--fill-ink); }
 
 /* Os links e o objetivo deixam de ser ciano: a tinta neutra; os links sublinhados. */
 html.design-v2 .v2-hero-r b { color: var(--v2-ink); }
@@ -447,7 +480,7 @@ html.design-v2[data-floats-tucked] [data-testid="report-issue-button"][data-side
 
    «Cinza»: tudo um tom acima, os acentos também. AA sobre o fundo #26292d / o painel #383c42:
    tinta 13,7 / 10,4; ink2 10,0 / 7,6; --text-4 8,3 / 6,3; muted 7,7 / 5,9; placeholder 7,1 / 5,4;
-   ciano 9,2 / 7,0; âmbar 9,4 / 7,2; ouro 7,4 / 5,7; coral 7,0 / 5,4; vermelho 7,2 / 5,5; rosa 7,5 / 5,7. */
+   ciano 9,2 / 7,0; âmbar 9,4 / 7,2; lima 12,1 / 9,2; coral 7,0 / 5,4; vermelho 7,2 / 5,5; rosa 7,4 / 5,6. */
 html.design-v2[data-ui-theme="cinza"] {
   --v2-bg: #26292d;
   --v2-panel: #383c42;
@@ -463,27 +496,27 @@ html.design-v2[data-ui-theme="cinza"] {
   --bg-scrim: rgba(16, 17, 19, .62);
   --coach: #3ee0f7;
   --race: #fcc93d;
-  --v2-run: #d4b66a;
+  --v2-run: #d0fa4a;
+  --fill-run: #d0fa4a;
+  --fill-gym: #93bdff;
+  --fill-nutrition: #e4c2ff;
+  --fill-body: #ff96d0;
   --warn: #ff9a73;
   --danger: #ff9b9b;
   --ok: #4ade80;
-  --gym: #b3d3df;
-  /* Os pontos da faixa da semana, contra o painel #383c42: corrida 6,8:1, ginásio 6,0:1, prova 7,2:1.
-     O ginásio longe do ciano da Carol (#3ee0f7, ΔE 35,7). */
-  --v2-week-run: #ecc75a;
-  --v2-week-gym: #a3bff0;
+  --gym: #93bdff;
   /* A lavagem do aviso mais leve (14.ª crítica, P3): a 10%, o título coral («Nível por confirmar») ficava a
      4,5:1 sobre o painel; a 6%, 4,8:1. */
   --tint-warn-bg: color-mix(in srgb, var(--warn) 6%, transparent);
-  --nutrition: #d6a2ff;
-  --body: #ff9cc8;
+  --nutrition: #e4c2ff;
+  --body: #ff96d0;
 }
 
 /* «Claro»: fundo cinzento-claro, painéis brancos, tinta quase preta e os acentos escuros (com tinta
    branca por cima quando são cor cheia). AA sobre o fundo #e6e8eb / o painel #fff: tinta 15,0 /
    18,5; ink2 7,8 / 9,5; --text-2 11,8 / 14,4; --text-4 5,7 / 7,0; muted 5,2 / 6,4; placeholder
-   4,7 / 5,8; ciano 5,0 / 6,2; âmbar 4,9 / 6,0; ouro 4,6 / 5,7; coral 5,0 / 6,2; vermelho 5,3 / 6,5;
-   verde 5,3 / 6,4; ginásio 5,3 / 6,5; nutrição 5,7 / 7,0; corpo 4,9 / 6,0. Branco sobre cada acento
+   4,7 / 5,8; ciano 5,0 / 6,2; âmbar 4,9 / 6,0; lima escura 5,2 / 6,4; coral 5,0 / 6,2; vermelho 5,3 / 6,5;
+   verde 5,3 / 6,4; ginásio 5,4 / 6,6; nutrição 5,7 / 7,0; corpo 5,1 / 6,2. Branco sobre cada acento
    cheio ≥ 4,9:1. */
 html.design-v2[data-ui-theme="claro"] {
   color-scheme: light;
@@ -515,7 +548,12 @@ html.design-v2[data-ui-theme="claro"] {
   --race-deep: #8f5606;
   --race-ink: #ffffff;
   --brand-gold: #8f5606;
-  --v2-run: #7c6420;
+  --v2-run: #4a6800;
+  --fill-run: #c6f432;
+  --fill-gym: #7db0ff;
+  --fill-nutrition: #dcb2ff;
+  --fill-body: #ff7cc4;
+  --v2-mark-ring: 0 0 0 1.5px var(--fill-ink);
   --v2-run-ink: #ffffff;
   --warn: #ae3a0a;
   --warn-soft: #ae3a0a;
@@ -531,24 +569,21 @@ html.design-v2[data-ui-theme="claro"] {
   --tint-warn-bg: color-mix(in srgb, var(--warn) 5%, transparent);
   --tint-ok-bg: color-mix(in srgb, var(--ok) 5%, transparent);
   --tint-danger-bg: color-mix(in srgb, var(--danger) 5%, transparent);
-  --gym: #2f6577;
+  --gym: #1d55c9;
   --gym-ink: #ffffff;
-  /* Os pontos da faixa da semana, contra o painel #fff (e o visto branco dentro do círculo):
-     corrida 4,1:1, ginásio 5,6:1, prova 4,6:1. O ginásio longe do ciano da Carol (#0b6a83, ΔE 36). */
-  --v2-week-run: #a07800;
-  --v2-week-gym: #3567b5;
+  /* A prova da faixa da semana contra o painel #fff: 4,6:1. */
   --v2-week-race: #b45f00;
-  --nutrition: #7e22ce;
+  --nutrition: #7a24d1;
   --nutrition-ink: #ffffff;
-  --body: #be185d;
+  --body: #b9146a;
   --body-ink: #ffffff;
   /* As cores das macros (--neon-*, tokens/colors.css) só tinham o valor do escuro: no Claro o
      neon sobre branco ficava a 1,5-2:1. Versões escuras, a mesma matiz, todas AA sobre o painel
-     #fff / o fundo #e6e8eb: kcal 6,4 / 5,2; proteína 6,4 / 5,2; hidratos 6,3 / 5,2;
+     #fff / o fundo #e6e8eb: kcal 6,4 / 5,2; proteína 6,4 / 5,2; hidratos 6,3 / 5,1;
      gordura 6,1 / 5,0; água 6,2 / 5,0. */
   --neon-kcal: #b8155a;
   --neon-proteina: #6d3fd1;
-  --neon-hidratos: #3f6b00;
+  --neon-hidratos: #1d6e35;
   --neon-gordura: #0a6b80;
   --neon-agua: #1a5bcc;
   /* Sombras discretas no claro (o v2 escuro não as tem): só as folhas e os diálogos, para se
@@ -614,10 +649,10 @@ html.design-v2 .v2-cena-escura {
   --v2-carol-ink: #04252b;
   --v2-focus: #22d3ee;
   --v2-link: #f3f6f9;
-  --v2-run: #c2a252;
-  --v2-run-ink: #1f1704;
-  --run: #c2a252;
-  --run-ink: #1f1704;
+  --v2-run: #c6f432;
+  --v2-run-ink: #0f1410;
+  --run: #c6f432;
+  --run-ink: #0f1410;
   --border-control: #a9b4c1;
   --carol-ring: rgba(34, 211, 238, .55);
 }

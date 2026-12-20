@@ -45,10 +45,10 @@ PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend
 - Cores com significado, uma cor um sentido:
   - ciano `--coach` `#22d3ee`: a Carol (e o foco de teclado); não serve para mais nada;
   - âmbar `--race` `#fbbf24`: a prova, só a prova;
-  - ouro velho `#c2a252` (`--v2-run`, na Ardósia; `#d4b66a` no Cinza, `#7c6420` no Claro): o módulo corrida na v2 (na v1 a corrida é `--run` `#2ee0ff`);
-  - os tokens da faixa da semana (`--v2-week-run` `#e6c04f`, `--v2-week-gym` `#93b8e8`, `--v2-week-race` = `--race`, na Ardósia; o Cinza e o Claro têm os seus em `v2.css`): as mesmas matizes mais saturadas, só nos pontos da faixa do Início e do Calendário, uma cor por módulo nos dois; não servem para texto nem para outros ecrãs;
+  - as áreas em néon (decisão do Rui, 2026-12-20, a «dose forte»), na Ardósia: corrida lima `#c6f432`, ginásio azul `#78acff`, nutrição lilás `#dcb2ff`, corpo rosa `#ff7cc6`; o Cinza e o Claro têm os seus em `v2.css`. Dois papéis: `--run`, `--gym`, `--nutrition`, `--body` para texto, ícone, traço e gráfico (escuros no Claro); `--fill-*` para a cor cheia, sempre com a tinta `--fill-ink`;
+  - as marcas da semana (Início) e do Calendário usam a cor cheia da área (`--v2-week-run` e `--v2-week-gym` = `--fill-*`, `--v2-week-race` = a prova), uma cor por módulo nos dois; no Claro com um aro escuro;
   - verde `--ok`, laranja `--warn` (nunca âmbar), vermelho `--danger`;
-  - módulos: ginásio `#9ec3d2`, nutrição `#c77dff`, corpo `#ff5fa8`, usados no ícone, no ponto ou no traço, nunca a encher botões (v2).
+  - a cor cheia de uma área só enche o herói e o separador ativo da Evolução, a linha do título do treino do dia no Início, o ícone dos cartões das áreas e as marcas da semana e do Calendário; nunca botões, navegação ou o «+», que ficam neutros. Sem brilhos nem gradientes. O nome, o ícone ou a forma acompanham sempre a cor.
   Fonte de verdade: `src/styles/tokens/colors.css` e `src/styles/v2.css`.
 - A Carol é a voz do produto: a treinadora de IA, em primeira pessoa, com rosto próprio (avatar em croché, versão de cabelo castanho).
 - Tom de voz: energético e informal/direto — não clínico nem formal.

@@ -139,7 +139,7 @@ describe('VolumeLoadChart — texto (G3/G4, D5)', () => {
     const { data } = barProps.at(-1);
     expect(data.datasets[0].data).toEqual([0, 4000, 0, 6000, 2000]);
     expect(data.datasets[0].borderWidth).toEqual([0, 0, 0, 0, 1.5]);
-    expect(data.datasets[0].backgroundColor[4]).toBe('rgba(158, 195, 210, 0.12)');
+    expect(data.datasets[0].backgroundColor[4]).toBe('rgba(120, 172, 255, 0.12)');
   });
 
   it('período passado: sem degradê nas semanas fechadas; a cortada em contorno, com legenda e nota', () => {
@@ -147,7 +147,7 @@ describe('VolumeLoadChart — texto (G3/G4, D5)', () => {
     render(<VolumeLoadChart weeklyData={passado} />);
     const ds = barProps.at(-1).data.datasets[0];
     expect(ds.backgroundColor[0]).toBe(ds.backgroundColor[1]);
-    expect(ds.backgroundColor[2]).toBe('rgba(158, 195, 210, 0.12)');
+    expect(ds.backgroundColor[2]).toBe('rgba(120, 172, 255, 0.12)');
     expect(ds.borderWidth).toEqual([0, 0, 1.5]);
     expect(screen.getByText('kg · semana de 21 set')).toBeInTheDocument();
     expect(screen.queryByText(/Semana em curso/)).toBeNull();

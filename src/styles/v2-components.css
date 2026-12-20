@@ -272,8 +272,7 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-res-n.is-race { color: var(--race); font-size: 44px; }
 /* A prova concluída (Proposta A, 2026-12-08): o tempo, a posição e o escalão na tinta da prova, o
    ritmo na cor da corrida, e a diferença ao objetivo com o tom dela. O ritmo é o --v2-run da app
-   (7.ª crítica, P2): o --v2-week-run, mais saturado, é da faixa e do Calendário, e aqui ficava ao lado
-   do âmbar da prova. AA do --v2-run sobre o painel: 5,2 / 5,7 / 5,7 (Ardósia / Cinza / Claro). */
+   (7.ª crítica, P2). AA do --v2-run sobre o painel: 9,8 / 9,2 / 6,4 (Ardósia / Cinza / Claro). */
 .v2-res-n.is-done { color: var(--race); }
 .v2-row3 b.is-race { color: var(--race); }
 .v2-row3 b.is-run { color: var(--v2-run); }

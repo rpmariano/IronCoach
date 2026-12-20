@@ -37,7 +37,7 @@ const TONE_COLOR = {
 };
 const DELTA_TONE = { safe: 'ok', caution: 'warn', danger: 'danger', neutral: 'neutral' };
 
-// A cor da corrida: --run na v1, o ouro velho no v2 (utils/designV2.js).
+// A cor da corrida: --run na v1, a lima no v2 (utils/designV2.js).
 const runSoft = () => `rgba(${runRgb()}, 0.18)`;
 
 /* A zona → o tom do KPI (acwrStatusLabel): 'undertrained' é "Carga baixa",

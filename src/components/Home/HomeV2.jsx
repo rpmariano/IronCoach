@@ -128,6 +128,10 @@ const KIND_LABEL = { prova: 'prova', corrida: 'corrida', ginasio: 'ginásio', de
 // Na faixa cabem 7 colunas a 375 px: «descanso» não cabe, diz-se «folga» (o nome acessível diz «descanso»).
 const KIND_SHORT = { ...KIND_LABEL, descanso: 'folga' };
 // Os pontos da faixa têm tokens próprios (v2.css, --v2-week-*: Opção C, escolha do Rui, 2026-12-07).
+// As marcas ocas (por registar) e a do dia parcial: a cor de traço, que se lê também no Claro.
+const KIND_LINE = { prova: 'var(--v2-week-race)', corrida: 'var(--run)', ginasio: 'var(--gym)' };
+// A linha do título de um treino do plano, cheia na cor da área (a dose forte, 2026-12-20).
+const fillOf = (item) => (isRacePlanItem(item) || item.isRace ? undefined : item.kind === 'ginasio' ? 'ginasio' : 'corrida');
 const KIND_DOT = { prova: 'var(--v2-week-race)', corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)' };
 
 /* Um treino do plano por extenso: o título, o estado (quem chama decide qual), a duração da
@@ -141,7 +145,7 @@ function PlanItemDetail({ item, raceName, state = null, testPrefix }) {
   return (
     <>
       <span className="v2-today-head">
-        <i className="v2-dot" style={{ background: prova ? 'var(--race)' : item.kind === 'ginasio' ? 'var(--gym)' : 'var(--run)' }} aria-hidden="true" />
+        {prova && <i className="v2-dot" style={{ background: 'var(--race)' }} aria-hidden="true" />}
         <b className="v2-today-t">{planItemTitle(item, raceName)}</b>
         {state}
       </span>
@@ -213,9 +217,9 @@ function TodayBlock({ items, open = null, raceName, onStart, heroItemId = null, 
         /* O treino que o botão principal já regista: o cartão só o mostra (18.ª crítica, P2: o botão, o
            «Registar» do cartão e o cartão inteiro faziam o mesmo). */
         return feito || item.id === heroItemId ? (
-          <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-today">{detalhe}</div>
+          <div key={item.id} className="v2-panel v2-today" data-fill={fillOf(item)} data-testid="home-v2-today">{detalhe}</div>
         ) : (
-          <button key={item.id} type="button" className="v2-panel v2-today v2-today-btn" data-testid="home-v2-today" onClick={() => onStart(item)} aria-label={`${titulo}, por fazer. Começar a registar`}>
+          <button key={item.id} type="button" className="v2-panel v2-today v2-today-btn" data-fill={fillOf(item)} data-testid="home-v2-today" onClick={() => onStart(item)} aria-label={`${titulo}, por fazer. Começar a registar`}>
             {detalhe}
             <RegisterButton as="span" />
           </button>
@@ -266,8 +270,8 @@ const trackAt = (weeks, px = 0) => `translateX(calc(${weeks} * 100% / 3 + ${px}p
 /* O dia parcial (9.ª crítica, P2): metade cheia na cor do que se fez, o contorno na do que falta. */
 const HalfDot = ({ done, open }) => (
   <svg className="v2-week-hollow" data-kind={done} data-state="parcial" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-    <circle cx="8" cy="8" r="6" fill="none" stroke={KIND_DOT[open]} strokeWidth="2" />
-    <path d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_DOT[done]} />
+    <circle cx="8" cy="8" r="6" fill="none" stroke={KIND_LINE[open]} strokeWidth="2" />
+    <path d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_LINE[done]} />
   </svg>
 );
 
@@ -316,7 +320,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
                   : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} pending={porRegistar} />
-                  : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_DOT[kind] }} />
+                  : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_LINE[kind] }} />
                   : feito && KIND_DOT[kind]
                   ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
                   : feito ? <Check size={14} strokeWidth={3} />
@@ -465,7 +469,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
             const aberto = abertos.includes(item);
             const estado = item.status === 'concluido' || (!prova && !aberto) ? 'feito' : passado ? 'porRegistar' : 'porFazer';
             return (
-              <div key={item.id} className="v2-panel v2-today" data-testid="home-v2-day-item">
+              <div key={item.id} className="v2-panel v2-today" data-fill={fillOf(item)} data-testid="home-v2-day-item">
                 <PlanItemDetail
                   item={item}
                   raceName={raceName}

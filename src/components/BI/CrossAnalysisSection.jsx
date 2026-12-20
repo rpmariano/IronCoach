@@ -169,7 +169,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
   const vdotSeries = useMemo(() => ({
     label: 'VDOT',
     data: vdotVsWeightData.map(d => ({ x: d.date, y: d.right })),
-    color: runHex(), // --run (o ouro velho no v2)
+    color: runHex(), // --run (a lima no v2)
     unit: ''
   }), [vdotVsWeightData]);
   const gymVolumeSeries = useMemo(() => ({
@@ -185,7 +185,7 @@ export default function CrossAnalysisSection({ runs, gymSessions, meals, bodyAss
   const runRpeSeries = useMemo(() => ({
     label: 'Esforço na corrida (1 a 10)',
     data: gymRunSeries.map(d => ({ x: d.date, y: d.runRPE })),
-    color: runHex(), // --run (o ouro velho no v2)
+    color: runHex(), // --run (a lima no v2)
     unit: 'em 10'
   }), [gymRunSeries]);
 

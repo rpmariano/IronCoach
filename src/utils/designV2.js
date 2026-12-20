@@ -22,12 +22,12 @@ export const DESIGN_V2_KEY = 'ironcoach.designV2';
 export const DESIGN_V2_CLASS = 'design-v2';
 const EVENT = 'ironcoach:design-v2';
 
-/* A corrida no Design v2 (P2 da 2.ª crítica, 2026-11-26): um ouro velho próprio, longe do ciano da
+/* A corrida no Design v2 (P2 da 2.ª crítica, 2026-11-26): uma cor própria (lima néon desde 2026-12-20), longe do ciano da
    Carol e do âmbar da prova. Desde os temas (2026-12-06) o valor é o do --v2-run do tema ativo
    (v2.css); V2_RUN_HEX é o da Ardósia, o padrão, e serve de recurso sem o CSS (os testes). Na v1,
    o --run de sempre (#2ee0ff). */
-export const V2_RUN_HEX = '#c2a252';
-export const V2_RUN_RGB = '194, 162, 82';
+export const V2_RUN_HEX = '#c6f432';
+export const V2_RUN_RGB = '198, 244, 50';
 export function runHex() { return isDesignV2() ? cssVar('--v2-run', V2_RUN_HEX) : '#2ee0ff'; }
 export function runRgb() { return isDesignV2() ? (hexToRgb(runHex()) || V2_RUN_RGB) : '46, 224, 255'; }
 

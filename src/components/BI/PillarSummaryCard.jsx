@@ -85,6 +85,7 @@ function KpiValue({ kpi, parsed, animate, zero }) {
 }
 
 export default function PillarSummaryCard({
+  area,
   title,
   icon,
   kpi,
@@ -111,16 +112,17 @@ export default function PillarSummaryCard({
       ref={motion ? reveal.ref : undefined}
       onClick={onClick}
       className="v2-geral-panel v2-geral-card"
+      data-fill={area}
       data-testid="pillar-card-v2"
     >
       <span className="v2-geral-card-head">
         <span className="v2-geral-card-title">
-          <span className="flex items-center leading-none shrink-0">{icon}</span>
+          <span className="v2-geral-card-ic flex items-center leading-none shrink-0">{icon}</span>
           <span>{title}</span>
         </span>
         <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--v2-ink2)', flexShrink: 0 }} />
       </span>
-      <span className="v2-geral-card-kpi">
+      <span className={`v2-geral-card-kpi${parsed ? ' has-value' : ''}`}>
         <b className="v2-num">
           <KpiValue key={reveal.playKey} kpi={kpi} parsed={parsed} animate={motion && !!reveal.animate} zero={zero} />
         </b>

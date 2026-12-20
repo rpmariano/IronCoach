@@ -233,7 +233,7 @@ export function useCoachDailyMessages(agora = new Date()) {
     const list = [];
     // Os rótulos das secções são a Carol a falar, não crachás de módulo: todos
     // em ciano (--coach), só o aviso em --warn. Antes cada um levava a cor do
-    // seu módulo — o --gym (#9ec3d2) de "Preparar amanhã" tem quase a
+    // seu módulo — o --gym de "Preparar amanhã" tem quase a
     // luminância do texto corrido e desaparecia; o âmbar do conceito do dia
     // roubava a cor que é "da prova, só da prova" (bug relatado 2026-09-12).
     const recap = clean(summary?.recap);

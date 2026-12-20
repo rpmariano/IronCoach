@@ -81,7 +81,7 @@ const ACWR_ROW_STATUS = { safe: 'ok', caution: 'above', danger: 'above', undertr
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const corridas = (n) => `${n} ${plural(n, 'corrida', 'corridas')}`;
 
-// A cor da corrida (o ouro velho do v2, lido do tema por runRgb), lisa: no v2 não há gradientes.
+// A cor da corrida (a lima do v2, lido do tema por runRgb), lisa: no v2 não há gradientes.
 const BAR_FILL = () => `rgba(${runRgb()}, 0.9)`;
 
 /* Design v2 (v2-evo-corrida.css): o relógio, os recordes e as caminhadas são secções planas (o

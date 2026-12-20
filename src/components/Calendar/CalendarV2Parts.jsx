@@ -17,7 +17,9 @@ import { dayStatus, openPlanItems } from '../../utils/raceDayPhase';
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 /* A corrida, o ginásio e a prova com os tokens da faixa da semana do Início (7.ª crítica, P2: duas
    cores por módulo, uma na faixa e outra aqui). Uma cor por módulo nos dois (v2.css, --v2-week-*). */
-const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)', nutricao: 'var(--nutrition)', corpo: 'var(--body)', prova: 'var(--v2-week-race)' };
+const TYPE_COLOR = { corrida: 'var(--v2-week-run)', ginasio: 'var(--v2-week-gym)', nutricao: 'var(--fill-nutrition)', corpo: 'var(--fill-body)', prova: 'var(--v2-week-race)' };
+// As marcas ocas (por registar): a cor de traço, que se lê também no Claro.
+const TYPE_LINE = { corrida: 'var(--run)', ginasio: 'var(--gym)', prova: 'var(--v2-week-race)' };
 
 /* Os sinais são os da faixa do Início (13.ª crítica, P2; DayStateLegend): o visto é feito, o anel é por
    registar, o ponto cheio é no plano. */
@@ -66,11 +68,11 @@ export function CalendarMonthV2({
           const marks = [
             // O que aí vem no plano: o ponto cheio, sem visto (o feito) nem anel (o que falta).
             ...noPlano.map((k) => ({ key: k, planned: true, color: TYPE_COLOR[k] })),
-            ...porRegistar.map((k) => ({ key: k, hollow: true, color: TYPE_COLOR[k], label: `${NOME[k]} do plano, por registar` })),
+            ...porRegistar.map((k) => ({ key: k, hollow: true, color: TYPE_LINE[k], label: `${NOME[k]} do plano, por registar` })),
             runs.length > 0 && { key: 'corrida', color: TYPE_COLOR.corrida, walk: runs.every(isWalk), label: runs.every(isWalk) ? 'caminhada' : 'corrida' },
             (gymByDay.get(dayStr) || []).length > 0 && { key: 'ginasio', color: TYPE_COLOR.ginasio, label: 'ginásio' },
-            (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: 'var(--nutrition)', label: 'refeições' },
-            (bodyByDay.get(dayStr) || []).length > 0 && { key: 'corpo', color: 'var(--body)', label: 'avaliação' },
+            (mealsByDay.get(dayStr) || []).length > 0 && { key: 'nutricao', color: TYPE_COLOR.nutricao, label: 'refeições' },
+            (bodyByDay.get(dayStr) || []).length > 0 && { key: 'corpo', color: TYPE_COLOR.corpo, label: 'avaliação' },
           ].filter(Boolean);
           const selected = isSameDay(date, selectedDate);
           const isToday = isSameDay(date, today);

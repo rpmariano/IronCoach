@@ -21,7 +21,7 @@ import { useAppStore, sliceReady } from '../../store';
       acima do alvo, porque aí é mesmo um aviso. Nunca âmbar: o âmbar é da
       prova. */
 
-// A cor da corrida: --run na v1, o ouro velho no v2 (utils/designV2.js).
+// A cor da corrida: --run na v1, a lima no v2 (utils/designV2.js).
 const runSoft = () => `rgba(${runRgb()}, 0.4)`;
 // O coral do aviso, lido do tema (era #fb7c4d fixo).
 const warnHex = () => chartAccentHex('--warn');

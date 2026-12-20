@@ -16,7 +16,7 @@ import { chartColors, chartGrid, chartInk, chartTooltip, chartAccentHex } from '
    apesar do comentário dizer --mod-corrida. Passa ao ciano da corrida,
    mais opaco nas sessões recentes (tintas da cor do módulo). */
 
-// A cor da corrida em RGB: --run na v1, o ouro velho no v2 (utils/designV2.js).
+// A cor da corrida em RGB: --run na v1, a lima no v2 (utils/designV2.js).
 
 /* R3 (2026-10-04): os pontos chegam pela ordem do store, que carrega as
    corridas por data DESCENDENTE (store/index.js, order('date', desc)) — e

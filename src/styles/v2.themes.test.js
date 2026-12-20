@@ -27,7 +27,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
 // A Ardósia é o bloco base (o primeiro html.design-v2) mais o bloco da corrida; os outros dois
 // herdam dela o que não redefinem.
 const baseText = css.split('\nhtml.design-v2 {').slice(1).map((b) => b.slice(0, b.indexOf('\n}'))).join('\n');
-const ardosia = { ...tokens(baseText), '--coach': '#22d3ee', '--race': '#fbbf24', '--ok': '#34d399', '--gym': '#9ec3d2' };
+const ardosia = { ...tokens(baseText), '--coach': '#22d3ee', '--race': '#fbbf24', '--ok': '#34d399' };
 const cinza = { ...ardosia, ...tokens(block('html.design-v2[data-ui-theme="cinza"]')) };
 const claro = { ...ardosia, ...tokens(block('html.design-v2[data-ui-theme="claro"]')) };
 const THEMES = { ardosia, cinza, claro };
@@ -68,6 +68,15 @@ describe('Os temas da v2', () => {
       expect(claro[k], k).toBe('#ffffff');
     }
   });
+
+  /* A dose forte (2026-12-20): a cor cheia das áreas leva sempre a tinta escura por cima. */
+  for (const [name, t] of Object.entries(THEMES)) {
+    it(`${name}: a tinta sobre a cor cheia de cada área ≥ 7:1`, () => {
+      for (const k of ['--fill-run', '--fill-gym', '--fill-nutrition', '--fill-body']) {
+        expect(ratio(t['--fill-ink'], t[k]), `${name} ${k} ${t[k]}`).toBeGreaterThanOrEqual(7);
+      }
+    });
+  }
 
   it('o scrim do botão + segue o tema, sem rgba fixo', () => {
     expect(css).toMatch(/\.v2-fab-scrim \{ background: var\(--bg-scrim\); \}/);

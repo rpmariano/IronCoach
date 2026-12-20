@@ -12,7 +12,7 @@ export function cssVar(name, fallback = '') {
   }
 }
 
-/** '#c2a252' → '194, 162, 82'; '#fff' também. Outro formato: null. */
+/** '#c6f432' → '198, 244, 50'; '#fff' também. Outro formato: null. */
 export function hexToRgb(hex) {
   const m = String(hex || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return null;

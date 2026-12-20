@@ -515,7 +515,7 @@ export default function Calendar({ header = null }) {
           <ul className="v2-cal-plan" data-testid="calendar-plan" aria-label="No plano">
             {planoDoDia.map(({ item, estado, registar, naProva }) => (
               <li key={item.id} data-testid="calendar-plan-item">
-                <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--v2-week-gym)' : isRacePlanItem(item) ? 'var(--v2-week-race)' : item.kind === 'corrida' ? 'var(--v2-week-run)' : 'var(--text-3)' }} aria-hidden="true" />
+                <i className="v2-dot" style={{ background: item.kind === 'ginasio' ? 'var(--gym)' : isRacePlanItem(item) ? 'var(--v2-week-race)' : item.kind === 'corrida' ? 'var(--run)' : 'var(--text-3)' }} aria-hidden="true" />
                 <span className="v2-cal-plan-t"><b>{planItemTitle(item)}</b><small>{`No plano${estado ? `, ${estado.toLowerCase()}` : ''}`}</small>{naProva && <small className="v2-cal-plan-race" data-testid="calendar-plan-on-race-day">No dia da prova: o plano ainda o tem.</small>}</span>
                 {registar && <RegisterButton onClick={() => useAppStore.getState().registerPlanItem(item)} what={planItemTitle(item)} />}
               </li>

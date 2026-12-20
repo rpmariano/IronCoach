@@ -21,7 +21,7 @@ import { chartGrid, chartTooltip } from '../../utils/chartTheme';
      é forma de corrida. A série passa ao ciano da corrida (--run); o âmbar
      fica só no número da PREVISÃO, que é mesmo da prova. */
 
-// A cor da corrida: --run na v1, o ouro velho no v2 (utils/designV2.js).
+// A cor da corrida: --run na v1, a lima no v2 (utils/designV2.js).
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 

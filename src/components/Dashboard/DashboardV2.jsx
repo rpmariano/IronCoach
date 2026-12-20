@@ -35,11 +35,11 @@ import OverviewDashboard from './OverviewDashboard';
    (OverviewDashboard), sem número herói nem seletor de período, que ele já traz por pilar. */
 
 export const AREAS = [
-  { key: 'hub', label: 'Geral', options: null, color: 'var(--coach)', Body: null },
-  { key: 'corrida', label: 'Corrida', options: CORRIDA, color: 'var(--run)', Body: Run },
-  { key: 'ginasio', label: 'Ginásio', options: GINASIO, color: 'var(--gym)', Body: Gym },
-  { key: 'nutricao', label: 'Nutrição', options: NUTRICAO, color: 'var(--nutrition)', Body: Nutrition },
-  { key: 'corpo', label: 'Corpo', options: CORPO, color: 'var(--body)', Body: Body },
+  { key: 'hub', label: 'Geral', options: null, Body: null },
+  { key: 'corrida', label: 'Corrida', options: CORRIDA, Body: Run },
+  { key: 'ginasio', label: 'Ginásio', options: GINASIO, Body: Gym },
+  { key: 'nutricao', label: 'Nutrição', options: NUTRICAO, Body: Nutrition },
+  { key: 'corpo', label: 'Corpo', options: CORPO, Body: Body },
 ];
 const AREA_BY_KEY = Object.fromEntries(AREAS.map((a) => [a.key, a]));
 const ALIASES = { holistica: 'hub' };
@@ -316,7 +316,7 @@ function Area({ area }) {
   const view = useEvolutionView(area);
   const cal = useCalendarPeriod(area, { dataStartISO: view?.dataStartISO });
   const ready = useAppStore((s) => sliceReady(s, EVOLUTION_TAB_SLICES[area] || []));
-  const { Body: AreaBody, label, color } = AREA_BY_KEY[area];
+  const { Body: AreaBody, label } = AREA_BY_KEY[area];
   const title = cal.label?.title || '';
   // A vista do Corpo ainda pode vir do tipo anterior durante a troca: só vale a do tipo atual.
   const v = view && view.kind === cal.kind ? view : null;
@@ -352,14 +352,13 @@ function Area({ area }) {
           </section>
         )}
         {hero && !heroVazio && (
-          <section className="v2-hero" data-testid="evo-v2-hero" aria-label={`${label}, ${title}`}>
+          <section className="v2-hero" data-fill={area} data-testid="evo-v2-hero" aria-label={`${label}, ${title}`}>
             <div className="min-w-0">
               <div className="v2-evo-hero-n">
                 <span className="v2-hero-n v2-num" data-testid="evo-v2-hero-n">{hero.n}</span>
                 {hero.u && <span className="v2-evo-hero-u">{hero.u}</span>}
               </div>
               <div className="v2-hero-l">
-                <i className="v2-dot" style={{ background: color }} aria-hidden="true" />
                 {hero.l}
               </div>
             </div>
@@ -426,6 +425,8 @@ export default function DashboardV2({ activeModule }) {
               aria-controls={on ? `evo-v2-panel-${a.key}` : undefined}
               tabIndex={on ? 0 : -1}
               className={on ? 'is-on' : undefined}
+              // O separador ativo cheio na cor da área; o Geral não tem cor (v2.css, data-fill).
+              data-fill={on && a.key !== 'hub' ? a.key : undefined}
               onClick={() => go(a.key)}
             >
               {a.label}

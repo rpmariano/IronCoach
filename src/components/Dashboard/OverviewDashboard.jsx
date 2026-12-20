@@ -567,6 +567,7 @@ function OverviewDashboard({ scrollToTab }) {
 
       <div className="grid grid-cols-2 gap-3">
         <PillarSummaryCard
+          area="corrida"
           title="Corrida"
           icon={PILLAR_ICONS.corrida}
           kpi={pillars.run.kpi}
@@ -577,6 +578,7 @@ function OverviewDashboard({ scrollToTab }) {
           onClick={() => openTab('corrida')}
         />
         <PillarSummaryCard
+          area="ginasio"
           title="Ginásio"
           icon={PILLAR_ICONS.ginasio}
           kpi={pillars.gym.kpi}
@@ -587,6 +589,7 @@ function OverviewDashboard({ scrollToTab }) {
           onClick={() => openTab('ginasio')}
         />
         <PillarSummaryCard
+          area="nutricao"
           title="Nutrição"
           icon={PILLAR_ICONS.nutricao}
           kpi={pillars.nutri.kpi}
@@ -597,6 +600,7 @@ function OverviewDashboard({ scrollToTab }) {
           onClick={() => openTab('nutricao')}
         />
         <PillarSummaryCard
+          area="corpo"
           title="Corpo"
           icon={PILLAR_ICONS.corpo}
           kpi={pillars.corpo.kpi}

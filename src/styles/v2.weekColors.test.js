@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /* As cores da faixa da semana (6.ª crítica, P2, decisão do Rui de 2026-12-09): o ginásio longe do
-   ciano da Carol, em todos os temas, e com contraste AA contra o painel. */
+   ciano da Carol, em todos os temas. Desde a dose forte (2026-12-20) são a cor cheia da área; no Claro,
+   onde o néon sobre o branco não se lê, o contraste vem do aro escuro (--v2-mark-ring). */
 
 const css = readFileSync(resolve(__dirname, 'v2.css'), 'utf8');
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -20,21 +21,27 @@ function lab(h) {
 }
 const deltaE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
 
-// Os blocos de tema que definem --v2-week-gym, com o painel e o ciano da Carol desse tema.
+// A cor cheia do ginásio em cada tema, com o painel e o ciano da Carol desse tema.
 const TEMAS = [
-  { gym: '#93b8e8', painel: '#2a3441', carol: '#22d3ee' },
-  { gym: '#a3bff0', painel: '#383c42', carol: '#3ee0f7' },
-  { gym: '#3567b5', painel: '#ffffff', carol: '#0b6a83' },
+  { gym: '#78acff', painel: '#2a3441', carol: '#22d3ee' },
+  { gym: '#93bdff', painel: '#383c42', carol: '#3ee0f7' },
+  { gym: '#7db0ff', painel: '#ffffff', carol: '#0b6a83', aro: '#0f1410' },
 ];
 
 describe('as cores da faixa da semana', () => {
-  it('o v2.css tem estes ginásios, e não os antigos perto do ciano', () => {
-    const gyms = [...css.matchAll(/--v2-week-gym:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1].toLowerCase());
+  it('a faixa usa a cor cheia da área, e estes são os ginásios dos temas', () => {
+    expect(css).toMatch(/--v2-week-run: var\(--fill-run\);/);
+    expect(css).toMatch(/--v2-week-gym: var\(--fill-gym\);/);
+    const gyms = [...css.matchAll(/--fill-gym:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1].toLowerCase());
     expect(gyms).toEqual(TEMAS.map((t) => t.gym));
   });
 
-  it.each(TEMAS)('ginásio $gym: AA contra o painel $painel e longe da Carol $carol', ({ gym, painel, carol }) => {
-    expect(contraste(gym, painel)).toBeGreaterThanOrEqual(4.5);
+  it('só o Claro tem o aro escuro nas marcas', () => {
+    expect([...css.matchAll(/--v2-mark-ring: (.+);/g)].map((m) => m[1])).toEqual(['none', '0 0 0 1.5px var(--fill-ink)']);
+  });
+
+  it.each(TEMAS)('ginásio $gym: lê-se contra o painel $painel e fica longe da Carol $carol', ({ gym, painel, carol, aro }) => {
+    expect(contraste(aro || gym, painel)).toBeGreaterThanOrEqual(4.5);
     expect(deltaE(gym, carol)).toBeGreaterThan(25);
   });
 });

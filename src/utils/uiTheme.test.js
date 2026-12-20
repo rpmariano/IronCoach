@@ -96,7 +96,7 @@ describe('chartTheme', () => {
     expect(chartTooltip()).toEqual({
       backgroundColor: '#2a3441', titleColor: '#f3f6f9', bodyColor: '#f3f6f9', borderColor: '#475466', borderWidth: 1,
     });
-    expect(chartAccent('--gym', 0.5)).toBe('rgba(158, 195, 210, 0.5)');
+    expect(chartAccent('--gym', 0.5)).toBe('rgba(120, 172, 255, 0.5)');
     expect(chartAccentHex('--ok')).toBe('#34d399');
     const html = document.documentElement;
     html.style.setProperty('--v2-panel', '#ffffff');
@@ -110,7 +110,7 @@ describe('chartTheme', () => {
   });
 
   it('hexToRgb', () => {
-    expect(hexToRgb('#c2a252')).toBe('194, 162, 82');
+    expect(hexToRgb('#c6f432')).toBe('198, 244, 50');
     expect(hexToRgb('#fff')).toBe('255, 255, 255');
     expect(hexToRgb('rgb(1,2,3)')).toBeNull();
   });

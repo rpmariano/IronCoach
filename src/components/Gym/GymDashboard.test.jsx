@@ -507,15 +507,15 @@ describe('abrir no mês anterior só depois de os treinos chegarem (revisão 202
 });
 
 /* 3.ª crítica do Design v2 (P2): sem gradientes — a cor lisa do ginásio, lida do tema (o ramo v1
-   com o gradiente saiu). Sem o CSS carregado vale a Ardósia (--gym #9ec3d2). */
+   com o gradiente saiu). Sem o CSS carregado vale a Ardósia (--gym #78acff). */
 describe('As barras · cor lisa', () => {
   const fakeCtx = { chart: { ctx: { createLinearGradient: () => ({ addColorStop() {} }) }, chartArea: { left: 0, right: 100, top: 0, bottom: 100 } } };
   it('a cor do ginásio lisa, com ou sem a chave do v2', () => {
     monta({ sessions: SETEMBRO });
     const fill = h.barProps.at(-1).data.datasets[0].backgroundColor;
-    expect(fill(fakeCtx)).toBe('rgba(158, 195, 210, 0.9)');
+    expect(fill(fakeCtx)).toBe('rgba(120, 172, 255, 0.9)');
     act(() => setDesignV2(true));
-    expect(fill(fakeCtx)).toBe('rgba(158, 195, 210, 0.9)');
+    expect(fill(fakeCtx)).toBe('rgba(120, 172, 255, 0.9)');
     act(() => setDesignV2(false));
   });
 });
