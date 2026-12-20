@@ -386,6 +386,8 @@ html.design-v2 .v2-evo-tabs > button.is-on[data-fill]:focus-visible { outline-co
 html.design-v2 .v2-today[data-fill] { overflow: hidden; }
 html.design-v2 .v2-today[data-fill] > .v2-today-head { margin: -12px -14px 10px; padding: 12px 14px; background: var(--area-fill); }
 html.design-v2 .v2-today[data-fill] > .v2-today-head:last-child { margin-bottom: -12px; }
+/* O «Registar» já traz os seus 10 px. */
+html.design-v2 .v2-today[data-fill] > .v2-today-head:has(+ .v2-reg-btn) { margin-bottom: 0; }
 html.design-v2 .v2-today[data-fill] > .v2-today-head + :is(.v2-today-ex, .v2-today-note) { margin-top: 0; padding-top: 0; border-top: 0; }
 html.design-v2 .v2-today[data-fill] > .v2-today-head + .v2-today-ex > li:first-child { border-top: 0; }
 html.design-v2 .v2-today[data-fill] .v2-today-head :is(.v2-today-t, .v2-today-state) { color: var(--fill-ink); }
@@ -396,6 +398,8 @@ html.design-v2 .v2-geral-card[data-fill] .v2-geral-card-kpi.has-value > b { colo
 html.design-v2[data-ui-theme="claro"] .v2-geral-card[data-fill] .v2-geral-card-kpi.has-value > b { color: var(--v2-ink); }
 /* As marcas cheias da semana e do Calendário: o aro (só no Claro) e o visto na tinta. */
 html.design-v2 :is(.v2-week-k .v2-dot, .v2-week-done, .v2-cal-mark:not(.is-hollow)):not([data-kind="prova"], [data-mark="prova"]) { box-shadow: var(--v2-mark-ring); }
+/* No Calendário as marcas estão a 2-3 px umas das outras: o aro mais fino, para não se sobreporem. */
+html.design-v2[data-ui-theme="claro"] .v2-cal-mark:not(.is-hollow):not([data-kind="prova"], [data-mark="prova"]) { box-shadow: 0 0 0 1px var(--fill-ink); }
 html.design-v2 :is(.v2-week-done, .v2-cal-mark.is-done):not([data-kind="prova"], [data-mark="prova"]) { color: var(--fill-ink); }
 
 /* Os links e o objetivo deixam de ser ciano: a tinta neutra; os links sublinhados. */

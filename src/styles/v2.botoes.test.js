@@ -99,8 +99,9 @@ describe('os botões do v2: o conjunto fechado', () => {
     expect(r[0]).toContain('.v2-adm-btn.is-primary:not(:disabled):is(:hover, :active)');
     expect(r[1]).toMatch(/background: color-mix\(in srgb, var\(--v2-btn-bg\) 88%, var\(--v2-bg\)\)/);
     // Os sítios que pintam a .v2-btn na cor de um módulo mudam o token, não só o fundo.
-    expect(css('v2-registo-ginasio.css')).toMatch(/\.v2-btn\.v2-rgym-go \{ --v2-btn-bg: var\(--gym\); background: var\(--v2-btn-bg\)/);
-    expect(css('v2-evo-corpo.css')).toMatch(/--v2-btn-bg: var\(--body\); background: var\(--v2-btn-bg\)/);
+    // Os do ginásio e do corpo deixaram de ter a cor da área (dose forte, 2026-12-20): são o primário.
+    expect(css('v2-registo-ginasio.css')).not.toMatch(/--v2-btn-bg/);
+    expect(css('v2-evo-corpo.css')).not.toMatch(/--v2-btn-bg/);
   });
 
   it('a linha única .v2-row (lote 5): 56 px, 600 15, gap 12, estados e foco; o texto 15/13; os nomes antigos já não definem a caixa', () => {

@@ -48,7 +48,7 @@ PWA instalável (Android/iOS), Supabase (Postgres + Edge Functions) como backend
   - as áreas em néon (decisão do Rui, 2026-12-20, a «dose forte»), na Ardósia: corrida lima `#c6f432`, ginásio azul `#78acff`, nutrição lilás `#dcb2ff`, corpo rosa `#ff7cc6`; o Cinza e o Claro têm os seus em `v2.css`. Dois papéis: `--run`, `--gym`, `--nutrition`, `--body` para texto, ícone, traço e gráfico (escuros no Claro); `--fill-*` para a cor cheia, sempre com a tinta `--fill-ink`;
   - as marcas da semana (Início) e do Calendário usam a cor cheia da área (`--v2-week-run` e `--v2-week-gym` = `--fill-*`, `--v2-week-race` = a prova), uma cor por módulo nos dois; no Claro com um aro escuro;
   - verde `--ok`, laranja `--warn` (nunca âmbar), vermelho `--danger`;
-  - a cor cheia de uma área só enche o herói e o separador ativo da Evolução, a linha do título do treino do dia no Início, o ícone dos cartões das áreas e as marcas da semana e do Calendário; nunca botões, navegação ou o «+», que ficam neutros. Sem brilhos nem gradientes. O nome, o ícone ou a forma acompanham sempre a cor.
+  - a cor cheia de uma área só enche o herói e o separador ativo da Evolução, a linha do título do treino do dia no Início, o ícone dos cartões das áreas e as marcas da semana e do Calendário; nunca botões de ação, navegação ou o «+», que ficam neutros (uma escolha marcada num registo, como o esforço, pode levar a cor da área). Sem brilhos nem gradientes. O nome, o ícone ou a forma acompanham sempre a cor.
   Fonte de verdade: `src/styles/tokens/colors.css` e `src/styles/v2.css`.
 - A Carol é a voz do produto: a treinadora de IA, em primeira pessoa, com rosto próprio (avatar em croché, versão de cabelo castanho).
 - Tom de voz: energético e informal/direto — não clínico nem formal.

@@ -14,7 +14,7 @@ import '../../styles/v2-evo-nutricao.css';
  * As cores dos macros no v2 (2026-12-07): os anéis neon da v1 (--neon-*) não têm versão nos
  * temas e no Claro (painel #fff) o verde-lima e o ciano ficavam abaixo de 3:1. Passam aos acentos
  * dos temas, que já passam AA nos três (v2.css): calorias na cor da Nutrição, proteína na do
- * Corpo, hidratos no âmbar, gordura no azul-acinzentado do Ginásio, água na tinta secundária.
+ * Corpo, hidratos no âmbar, gordura no azul do Ginásio, água na tinta secundária.
  * Cada série leva sempre o nome escrito: a cor nunca identifica sozinha.
  */
 export const NUTRI_COLOR = {

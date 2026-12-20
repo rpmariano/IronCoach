@@ -24,7 +24,9 @@
 }
 .v2-rgym-kind > button:hover,
 .v2-rgym-effort > button:hover { background: var(--surface-glass-hover); color: var(--v2-ink); }
-.v2-rgym-kind > button[aria-pressed="true"] { background: var(--tint-gym-bg); border-color: var(--tint-gym-bd); color: var(--gym); }
+/* O texto na tinta: o --gym sobre a lavagem dele não chega a 4,5:1 na Ardósia nem no Cinza. A cor fica no ícone. */
+.v2-rgym-kind > button[aria-pressed="true"] { background: var(--tint-gym-bg); border-color: var(--tint-gym-bd); color: var(--v2-ink); }
+.v2-rgym-kind > button[aria-pressed="true"] svg { color: var(--gym); }
 .v2-rgym-kind > button:focus-visible,
 .v2-rgym-effort > button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
@@ -38,7 +40,6 @@
 .v2-rgym-sheet-d { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--v2-ink2); overflow-wrap: anywhere; }
 .v2-rgym-acts { display: flex; flex-direction: column; gap: 8px; }
 .v2-rgym-acts .v2-btn, .v2-rgym-acts .v2-btn.is-quiet { margin-top: 0; }
-.v2-btn.v2-rgym-go { --v2-btn-bg: var(--gym); background: var(--v2-btn-bg); color: var(--gym-ink); }
 .v2-act.v2-rgym-back { align-self: center; padding: 0 12px; }
 
 @media (prefers-reduced-motion: no-preference) {

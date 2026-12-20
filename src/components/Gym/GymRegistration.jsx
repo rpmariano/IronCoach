@@ -977,7 +977,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         </p>
         <div className="v2-rgym-acts">
           <button type="button" autoFocus onClick={() => { setConfirmUnfinished(false); doAnalyze(); }}
-            className="v2-btn v2-rgym-go">
+            className="v2-btn">
             Guardar assim
           </button>
           <button type="button" onClick={closeUnfinishedDialog} className="v2-btn is-quiet">
@@ -1003,7 +1003,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           Fizeste-as como estavam no plano? As que ficarem por confirmar não contam como feitas.
         </p>
         <div className="v2-rgym-acts">
-          <button type="button" autoFocus onClick={markAllAndSave} className="v2-btn v2-rgym-go">
+          <button type="button" autoFocus onClick={markAllAndSave} className="v2-btn">
             Marcar todas como feitas e guardar
           </button>
           <button type="button" onClick={() => { setConfirmPlanSets(false); doAnalyze(); }} className="v2-btn is-quiet">

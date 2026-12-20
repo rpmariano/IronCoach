@@ -29,7 +29,7 @@ const LABEL_FONT = 11;
 
 const ELEVATION_COLOR = {
   sobe: 'var(--warn)',   // coral — a subir
-  desce: 'var(--run)',   // ciano — a descer
+  desce: 'var(--run)',   // a cor da corrida: a descer
   plano: 'var(--mod-prova)',
 };
 

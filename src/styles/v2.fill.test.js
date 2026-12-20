@@ -23,6 +23,15 @@ describe('Os blocos cheios na cor da área', () => {
     expect(css).toMatch(/\.v2-today-head :is\(\.v2-today-t, \.v2-today-state\) \{ color: var\(--fill-ink\); \}/);
   });
 
+  it('texto sobre a lavagem do ginásio e botões: na tinta, sem a cor da área', () => {
+    // --gym sobre --tint-gym-bg ficava a 4,1:1 na Ardósia (revisão pré-deploy de cc8b25a9).
+    const reg = ler('v2-registo-ginasio.css');
+    expect(reg).toMatch(/\.v2-rgym-kind > button\[aria-pressed="true"\] \{[^}]*color: var\(--v2-ink\); \}/);
+    for (const f of ['v2-registo-ginasio.css', 'v2-evo-corpo.css']) {
+      expect(ler(f), f).not.toMatch(/--v2-btn-bg: var\(--(run|gym|nutrition|body)\)/);
+    }
+  });
+
   it('os componentes marcam a área: o herói e o separador da Evolução, o treino do dia, os cartões', () => {
     const evo = ler('../components/Dashboard/DashboardV2.jsx');
     expect(evo).toMatch(/className="v2-hero" data-fill=\{area\}/);
