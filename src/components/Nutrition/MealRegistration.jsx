@@ -948,7 +948,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = unreadableGrams() || reviewedItemsProblem(readState.items) || writtenItemsProblem(manualItems);
+      /* Lidos todos tirados e outro escrito depois (revisão 2 da 19.ª, médio 4): a lista lida vazia não
+         trava, porque o servidor estima os novos sozinhos (items_new). Só trava se não houver nenhum. */
+      const soNovos = readState.items.length === 0 && splitWrittenAfterRead(readState, manualItems).novos.length > 0;
+      const problem = unreadableGrams() || (soNovos ? null : reviewedItemsProblem(readState.items)) || writtenItemsProblem(manualItems);
       if (problem) { failGrams(problem); return; }
       if (readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length > MEAL_MAX_ITEMS) {
         setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
