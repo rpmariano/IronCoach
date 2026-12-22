@@ -165,6 +165,24 @@ describe('CheckinCard', () => {
   });
 
   // 19.ª crítica, P2: fechar depois de uma falha perdia as escolhas.
+  // Revisão da 19.ª: aberta antes da meia-noite, a folha continua a escrever no rascunho do dia em que abriu.
+  it('a folha aberta à meia-noite não passa a escrever na chave do dia novo', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 30));
+      renderCard();
+      fireEvent.click(screen.getByTestId('checkin-card'));
+      fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
+      vi.setSystemTime(new Date(2026, 11, 23, 0, 0, 30));
+      fireEvent.click(screen.getByRole('button', { name: /Como está a energia\? 3 de 5/ }));
+      const chaves = Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho'));
+      expect(chaves).toEqual([expect.stringContaining('2026-12-22')]);
+      expect(JSON.parse(window.localStorage.getItem(chaves[0]))).toMatchObject({ sleep: 4, energy: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('19.ª crítica (P2): fechar com escolhas por guardar e reabrir: estão lá; guardado, o rascunho sai', async () => {
     saveDailyCheckin.mockResolvedValueOnce({ ok: false });
     await guardarComDor();

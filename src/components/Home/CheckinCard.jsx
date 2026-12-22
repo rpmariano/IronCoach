@@ -170,7 +170,9 @@ const readCheckinDraft = (key) => {
 export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const { profile, saveDailyCheckin, setCycleConsent, deleteAllCheckins, dailyCheckins } = useAppStore();
   const { showToast } = useToast();
-  const draftKey = checkinDraftKey(profile?.id);
+  // O dia de quando a folha abriu (revisão da 19.ª): aberta à meia-noite, passava a escrever na chave do dia novo.
+  const [diaAberto] = useState(() => todayISO());
+  const draftKey = checkinDraftKey(profile?.id, diaAberto);
   const [base] = useState(() => ({
     sleep: initial?.sleep ?? null,
     energy: initial?.energy ?? null,
