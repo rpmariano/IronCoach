@@ -90,8 +90,8 @@ export const ordinalFem = (n) => `${n}.ª`;
    forma garantida de os dois ecrãs chamarem nomes diferentes ao mesmo
    treino. */
 export const TIPOS_TREINO = {
-  continuo: 'Contínuo',
-  longo: 'Longo',
+  continuo: 'Corrida contínua',
+  longo: 'Rodagem longa',
   recuperacao: 'Recuperação',
   tempo: 'Ritmo (Tempo)',
   fartlek: 'Fartlek',

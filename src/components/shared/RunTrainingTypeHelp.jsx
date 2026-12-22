@@ -9,8 +9,8 @@ const RUN_TRAINING_TYPES_DOCS = [
   {
     group: 'Corrida solta (base)',
     items: [
-      { name: 'Contínuo', desc: 'A corrida leve de base, a mais comum da semana.' },
-      { name: 'Longo', desc: 'Foco na adaptação e resistência para provas maiores.' },
+      { name: 'Corrida contínua', desc: 'A corrida leve de base, a mais comum da semana.' },
+      { name: 'Rodagem longa', desc: 'Foco na adaptação e resistência para provas maiores.' },
       { name: 'Recuperação', desc: 'Curto e lento, para ativar a circulação depois de treinos duros.' }
     ]
   },

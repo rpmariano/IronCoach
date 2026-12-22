@@ -39,6 +39,16 @@ describe('O hub depois da prova (RaceDoneV2): um estado de cada vez', () => {
     expect(screen.queryByText('Concluída')).toBeNull();
   });
 
+  // 19.ª crítica: com a prova por registar, só «Registar a prova» é principal; «Marcar a próxima prova» é neutro.
+  it('por registar: «Marcar a próxima prova» neutro; registada, volta a âmbar', () => {
+    const { unmount } = render(<RaceDoneV2 race={RACE} finalSeconds={0} breakdown={null} details={{}} onRegister={vi.fn()} onNext={vi.fn()} />);
+    expect(screen.getByTestId('race-done-next')).toHaveClass('is-quiet');
+    expect(screen.getByTestId('race-done-next')).not.toHaveClass('is-race');
+    unmount();
+    render(<RaceDoneV2 race={RACE} finalSeconds={2950} breakdown={null} details={{}} onRegister={vi.fn()} onNext={vi.fn()} />);
+    expect(screen.getByTestId('race-done-next')).toHaveClass('is-race');
+  });
+
   it('registada: «Concluída» e o tempo; sem «Por registar» nem «Marcar como concluída»', () => {
     render(<RaceDoneV2 race={RACE} finalSeconds={2950} breakdown={null} details={{}} onRegister={vi.fn()} markCompleted={<button type="button">Marcar como concluída</button>} />);
     expect(screen.getByTestId('race-done-v2-state')).toHaveTextContent('Concluída');

@@ -193,6 +193,10 @@ export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
   if (!badKm && !badDays && readNumber(km) > 0 && readNumber(days) === 0) {
     out.days_per_week = `Com ${fmt(readNumber(km))} km por semana, corres pelo menos um dia. Escreve quantos.`;
   }
+  // E o contrário: 0 km com dias marcados também passava (19.ª crítica, consistência).
+  if (!badKm && !badDays && readNumber(km) === 0 && readNumber(days) > 0) {
+    out.weekly_km = `Com ${fmt(readNumber(days))} ${readNumber(days) === 1 ? 'dia' : 'dias'} por semana, corres alguns quilómetros. Escreve quantos.`;
+  }
   return out;
 }
 
@@ -517,6 +521,12 @@ export function splitsSumProblem({ splits = [], runKm }) {
   const soma = splits.reduce((t, s) => t + (readNumber(s?.distance_km) > 0 ? readNumber(s.distance_km) : 0), 0);
   if (!overRun(soma, r, SPLIT_SLACK_KM)) return null;
   return `As parciais somam ${fmt(Math.round(soma * 1000) / 1000)} km, mais do que a corrida (${fmt(r)} km). Confirma as distâncias.`;
+}
+/** Os tempos das parciais somados a passar a duração, ou null (19.ª crítica: como as distâncias). */
+export function splitsTimeSumProblem({ splits = [], runSeconds }) {
+  const soma = splits.reduce((t, s) => t + (splitSeconds(s?.minutes) || 0), 0);
+  if (!soma || !overRun(soma, runSeconds, SPLIT_SLACK_S)) return null;
+  return `As parciais somam ${formatDuration(soma)}, mais do que a corrida (${formatDuration(runSeconds)}). Confirma os tempos.`;
 }
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */

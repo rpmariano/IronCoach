@@ -3,6 +3,7 @@ import { X, Check, BookOpen, Plus, ChevronDown, Minus, MoreHorizontal } from 'lu
 import '../../../styles/v2-exed.css';
 import '../../../styles/v2-armario.css';
 import AddButton from '../AddButton';
+import { focusAfterRemove } from '../../../utils/usefulFocus';
 import { useToast } from '../ToastProvider';
 import { showUndoToast } from '../undoToast';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
@@ -134,7 +135,7 @@ function StrengthSets({ ex, last, onExercise, setProblem }) {
   const toggleRef = (key) => (el) => { if (el) toggleRefs.current.set(key, el); };
   const toggle = (key) => { onExercise(toggleSetDone(ex, key, last)); setFocusSet(key); };
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 v2-exed-sets">
       {ex.sets.map((s, idx) => {
         const sug = setSuggestion(ex, idx, last);
         const ph = (v, fallback) => (v !== '' && v != null ? String(v) : fallback);
@@ -176,7 +177,12 @@ function StrengthSets({ ex, last, onExercise, setProblem }) {
                 />
                 <button
                   type="button"
-                  onClick={() => onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) })}
+                  onClick={(e) => {
+                    const grupo = e.currentTarget.closest('.v2-exed-sets');
+                    onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+                    // 19.ª crítica: o «Remover» da série vizinha, ou «Série» sem nenhuma.
+                    focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('[data-testid="exed-add-set"]') });
+                  }}
                   aria-label={`Remover série ${idx + 1} de ${name}`}
                   className={quietBtn}
                 >
@@ -234,7 +240,18 @@ function StrengthSets({ ex, last, onExercise, setProblem }) {
           </V2Block>
         );
       })}
-      <AddButton onClick={() => onExercise({ ...ex, sets: [...ex.sets, newSet()] })} type="button" variant="gym">
+      <AddButton
+        data-testid="exed-add-set"
+        onClick={(e) => {
+          const grupo = e.currentTarget.closest('.v2-exed-sets');
+          const set = newSet();
+          onExercise({ ...ex, sets: [...ex.sets, set] });
+          // O foco vai ao primeiro campo da série nova (19.ª crítica), e não fica no botão.
+          setTimeout(() => grupo?.querySelector(`[id^="gs-reps-${set.key}"]`)?.focus(), 0);
+        }}
+        type="button"
+        variant="gym"
+      >
         Série
       </AddButton>
     </div>
@@ -393,6 +410,13 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     const i = exercises.findIndex(e => e.key === key);
     const ex = exercises[i];
     onChange(exercises.filter(e => e.key !== key));
+    /* O foco vai ao exercício vizinho (o que subiu, ou o anterior) e só sem nenhum a «Adicionar exercício»
+       (19.ª crítica, igual às séries, parciais, prints e zonas). */
+    setTimeout(() => {
+      const blocos = [...document.querySelectorAll('[data-testid="exercicio-bloco"]')];
+      const alvo = blocos[Math.min(i, blocos.length - 1)]?.querySelector('button[aria-expanded]') || document.querySelector('[data-testid="exed-add"]');
+      alvo?.focus();
+    }, 0);
     if (!ex) return;
     showUndoToast(showToast, `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`, () => {
       const cur = latestRef.current;

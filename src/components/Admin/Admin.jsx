@@ -679,7 +679,7 @@ export default function Admin() {
                       rows={2}
                       value={bugNotificationMessage}
                       onChange={(e) => setBugNotificationMessage(e.target.value)}
-                      placeholder="Ex.: Já corrigimos o problema. Podes testar de novo?"
+                      placeholder="ex.: Já corrigimos o problema. Podes testar de novo?"
                       className="v2-adm-input is-short"
                       disabled={bugNotificationSending || !selectedBugReport.user_id}
                     />
@@ -860,7 +860,7 @@ export default function Admin() {
                           rows={2}
                           value={modalNotes}
                           onChange={(e) => setModalNotes(e.target.value)}
-                          placeholder="Ex.: Ecrã de resumo da app Suunto."
+                          placeholder="ex.: Ecrã de resumo da app Suunto."
                           className="v2-adm-input is-short"
                         />
                       </div>

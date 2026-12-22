@@ -116,7 +116,7 @@ describe('CourseProfilePanel', () => {
   it('distância ou D+ diferentes: sugere, e só aplica quando o atleta confirma', () => {
     const onApply = vi.fn();
     render(<CourseProfilePanel profile={PROFILE} race={{ distance_km: 21.0975, elevation_gain_m: 60 }} onFile={vi.fn()} onRemove={vi.fn()} onApplySuggestion={onApply} />);
-    expect(screen.getByTestId('course-suggestion')).toHaveTextContent('O GPX diz 182 m de D+. A prova tem 60 m.');
+    expect(screen.getByTestId('course-suggestion')).toHaveTextContent('O GPX diz 182 m de subida. A prova tem 60 m.');
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Usar os valores do GPX' }));
     expect(onApply).toHaveBeenCalledWith({ elevation_gain_m: 182 });
@@ -135,5 +135,19 @@ describe('CourseElevationChart · cor do tema, eixo legível e até à distânci
     expect(options.scales.y.ticks.font.size).toBe(12);
     expect(options.scales.x).toMatchObject({ min: 0, max: 21.3 });
     document.documentElement.style.removeProperty('--race');
+  });
+});
+
+// 19.ª crítica: sem «D−», e o título não repete o da secção do hub nem salta de h2 para h4.
+describe('CourseProfilePanel — termos e títulos', () => {
+  const PERFIL = { distance_km: 21.1, gain_m: 120, loss_m: 118, min_alt_m: 5, max_alt_m: 80, points: [] };
+  it('diz «Descida total»; o título é um h3, e some com showTitle={false}', () => {
+    const { unmount } = render(<CourseProfilePanel profile={PERFIL} onFile={() => {}} onRemove={() => {}} showMap={false} showChart={false} />);
+    expect(screen.getByText('Descida total')).toBeInTheDocument();
+    expect(screen.queryByText('D−')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Percurso (GPX)' })).toBeInTheDocument();
+    unmount();
+    render(<CourseProfilePanel profile={PERFIL} onFile={() => {}} onRemove={() => {}} showMap={false} showChart={false} showTitle={false} />);
+    expect(screen.queryByRole('heading', { name: 'Percurso (GPX)' })).toBeNull();
   });
 });

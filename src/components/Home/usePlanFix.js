@@ -52,10 +52,21 @@ export default function usePlanFix() {
         if (ok) showUndoToast(showToast, 'Treino tirado do plano.', () => useAppStore.getState().restorePlanItem(fix.itemId), { afterUndo: focoDepoisDoAnular });
       }
     } catch { ok = false; }
-    rescueFocusSoon();
+    if (ok) rescueFocusSoon();
     if (!montado.current) return;
     setConsertando(null);
-    if (!ok) showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
+    if (!ok) {
+      showToast('Não consegui mudar o plano. Tenta outra vez.', 'error');
+      /* Falhado, o foco fica no botão do conserto, para tentar outra vez (19.ª crítica): desativado durante
+         a gravação, perdia-o. Espera pelo render que o reativa. */
+      setTimeout(() => {
+        /* Só se o foco se perdeu (4.ª revisão): com rede lenta, quem já está a escrever noutro campo não o
+           perde quando a falha chega. */
+        if (!isFocusLost() && !document.activeElement?.matches?.(SEL_CONSERTO)) return;
+        const doItem = [...document.querySelectorAll(SEL_CONSERTO)].find((el) => el.dataset.testid?.endsWith(`-${fix.itemId}`));
+        (doItem || document.querySelector(SEL_CONSERTO))?.focus();
+      }, 0);
+    }
   };
   return { consertando, consertar };
 }

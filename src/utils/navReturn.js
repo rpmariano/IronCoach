@@ -26,6 +26,17 @@ let aRegressar = 0;
 export const isReturning = () => aRegressar > Date.now();
 /** O «voltar» já decidiu regressar, antes de o ecrã mudar. */
 export const markReturning = () => { aRegressar = Date.now() + 1500; };
+/** Cancela o regresso que está à procura do botão (3.ª revisão): mudar de ecrã nesse segundo deixava o
+ *  ecrã novo com o scroll do antigo. */
+export function cancelReturn() { pedidos += 1; aRegressar = 0; }
+/* O fim de um regresso só depois dos dois frames com que o Layout leva o ecrã novo ao topo (4.ª revisão):
+   com frames lentos, «já acabou» chegava antes e o ecrã subia. Sem frames (página escondida), o prazo de
+   markReturning acaba por si. */
+const soltarDepoisDosFrames = (pedido) => {
+  const soltar = () => { if (pedido === pedidos) aRegressar = 0; };
+  if (typeof requestAnimationFrame !== 'function') { soltar(); return; }
+  requestAnimationFrame(() => requestAnimationFrame(soltar));
+};
 /* Repõe o scroll e põe o foco no botão de origem. O ecrã pode vir de um chunk que ainda carrega, e o
    Layout leva o ecrã novo ao topo durante dois frames: espera-se por isso, e tenta-se até o botão
    aparecer (no máximo ~1 s). Por temporizador, não por frames: numa página em segundo plano os frames
@@ -49,7 +60,36 @@ export function applyReturn(ret) {
       el.focus({ preventScroll: true });
       keepFocusInView(main);
     }
-    aRegressar = 0;
+    soltarDepoisDosFrames(pedido);
   };
   setTimeout(passo, 40);
+}
+
+/* Trocar de separador pela barra (19.ª crítica): volta-se ao sítio onde se estava nele, se for o mesmo
+   dia; noutro dia, o topo (o ecrã mudou). Só o scroll: o foco fica no separador tocado. */
+const lugaresPorSeparador = new Map();
+const diaDeHoje = () => new Date().toDateString();
+export function rememberTabPlace(tab) {
+  if (!tab || typeof document === 'undefined') return;
+  lugaresPorSeparador.set(tab, { scroll: readScrollNow(), dia: diaDeHoje() });
+}
+export function restoreTabPlace(tab) {
+  // Um pedido por vez (4.ª revisão): tocar noutro separador a meio deixava-o com o scroll do anterior.
+  const pedido = ++pedidos;
+  aRegressar = 0;
+  const lugar = lugaresPorSeparador.get(tab);
+  if (!lugar || lugar.dia !== diaDeHoje() || !(lugar.scroll?.win || lugar.scroll?.main)) return false;
+  markReturning();
+  let vezes = 0;
+  const passo = () => {
+    if (pedido !== pedidos) return;
+    vezes += 1;
+    try { window.scrollTo({ top: lugar.scroll.win, left: 0, behavior: 'instant' }); } catch { /* jsdom */ }
+    const main = document.querySelector('main');
+    if (main) main.scrollTop = lugar.scroll.main || 0;
+    // O ecrã pode ainda estar a crescer (um chunk, os dados): tenta-se umas vezes.
+    if (vezes < 4) setTimeout(passo, 60); else soltarDepoisDosFrames(pedido);
+  };
+  setTimeout(passo, 40);
+  return true;
 }

@@ -957,7 +957,7 @@ export default function RaceHubView({
   const metaRest = [
     race?.location || 'Local a definir',
     trailDplus
-      ? `${kmLabel} · +${formatIntPt(race.elevation_gain_m)} m D+${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
+      ? `${kmLabel} · ${formatIntPt(race.elevation_gain_m)} m de subida${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
       : kmLabel,
     // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.
     RACE_TERRAIN_TYPES.some((t) => t.key === race?.race_type) ? raceTerrainLabel(race.race_type) : null,
@@ -1201,10 +1201,10 @@ export default function RaceHubView({
 
   const course_ = course && (
     // Percurso (GPX): quem monta (RunAgenda) lê o ficheiro e grava; sem `course`, não aparece.
-    <HubCollapsible id="course" title="Percurso (GPX)" summary={course.profile ? `${formatKmPt(course.profile.distance_km)} · +${formatIntPt(course.profile.gain_m)} m D+` : 'Carregar o percurso'} testId="race-hub-course-section">
+    <HubCollapsible id="course" title="Percurso (GPX)" summary={course.profile ? `${formatKmPt(course.profile.distance_km)} · ${formatIntPt(course.profile.gain_m)} m de subida` : 'Carregar o percurso'} testId="race-hub-course-section">
       {(open) => (
         <div data-testid="race-hub-course">
-          <CourseProfilePanel {...course} showChart={open} />
+          <CourseProfilePanel {...course} showChart={open} showTitle={false} />
         </div>
       )}
     </HubCollapsible>

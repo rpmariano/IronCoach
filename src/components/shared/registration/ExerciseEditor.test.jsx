@@ -299,3 +299,35 @@ describe('ExerciseEditor — isométricos em segundos (#118)', () => {
     expect(screen.getByLabelText('Segundos da série 1, Supino')).toBeTruthy();
   });
 });
+
+// 19.ª crítica: juntar uma série leva o foco ao campo dela; remover leva-o ao «Remover» da vizinha, ou a «Série».
+describe('o foco nas séries', () => {
+  it('juntar vai às reps da série nova; remover vai à vizinha e, sem séries, a «Série»', async () => {
+    render(<Harness initial={[newExercise({ name: 'Leg Press', type: 'forca' })]} />);
+    abrir('Leg Press');
+    fireEvent.click(screen.getByTestId('exed-add-set'));
+    const n = state()[0].sets.length;
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement?.id).toBe(`gs-reps-${state()[0].sets[n - 1].key}`);
+    fireEvent.click(screen.getByRole('button', { name: `Remover série ${n} de Leg Press` }));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(`Remover série ${n - 1} de Leg Press`);
+    for (let i = n - 1; i >= 1; i -= 1) fireEvent.click(screen.getByRole('button', { name: `Remover série ${i} de Leg Press` }));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(screen.getByTestId('exed-add-set')).toHaveFocus();
+  });
+});
+
+describe('o foco ao eliminar um exercício', () => {
+  it('vai ao vizinho; sem nenhum, a «Adicionar exercício»', async () => {
+    render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' }), newExercise({ name: 'Remo', type: 'forca' })]} />);
+    abrir('Prensa');
+    menu('Prensa', 'Eliminar Prensa');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement?.textContent).toMatch(/Remo/);
+    abrir('Remo');
+    menu('Remo', 'Eliminar Remo');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(screen.getByTestId('exed-add')).toHaveFocus();
+  });
+});

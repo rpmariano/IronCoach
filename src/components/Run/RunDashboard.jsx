@@ -619,10 +619,10 @@ export default function RunDashboard({ heroShown = false, emptyShown = false } =
 
           {/* 9. Relógio: cada métrica diz em quantas corridas existe. */}
           {showWatch && (
-            <section className="v2-evo-run-sec" data-testid="relogio" aria-label="Desnível, calorias e cadência">
+            <section className="v2-evo-run-sec" data-testid="relogio" aria-label="Subida, calorias e cadência">
               <div className="v2-evo-run-head">
                 <h2 className="v2-evo-run-t">
-                  <Mountain size={16} className="v2-evo-run-ic" aria-hidden="true" /> Desnível, calorias e cadência
+                  <Mountain size={16} className="v2-evo-run-ic" aria-hidden="true" /> Subida, calorias e cadência
                 </h2>
                 {/* Minúscula como a pista dos outros cartões ("setembro 2026"). */}
                 <p data-testid="relogio-periodo" className="v2-evo-run-hint">
@@ -632,7 +632,7 @@ export default function RunDashboard({ heroShown = false, emptyShown = false } =
               {/* 2026-10-04: valor em falta é «—», como no resto da app (era «-»). */}
               <div className="v2-evo-run-three">
                 {[
-                  { k: 'elev', v: wm.elevation != null ? fmtNumber(wm.elevation, 0) : '—', l: 'Desnível (m)', n: wm.nElevation },
+                  { k: 'elev', v: wm.elevation != null ? fmtNumber(wm.elevation, 0) : '—', l: 'Subida total (m)', n: wm.nElevation },
                   { k: 'cal', v: wm.calories != null ? fmtNumber(wm.calories, 0) : '—', l: 'Calorias', n: wm.nCalories },
                   { k: 'cad', v: wm.avgCadence != null ? fmtNumber(wm.avgCadence, 0) : '—', l: 'Cadência (spm)', n: wm.nCadence },
                 ].map((m) => (

@@ -43,6 +43,8 @@ function toPlace(r) {
     id: r.id != null ? String(r.id) : `${lat},${lon}`,
     name: String(r.name),
     region: r.admin1 ? String(r.admin1) : null,
+    // O concelho (em Portugal, o admin2 da Open-Meteo): o que distingue duas freguesias do mesmo nome.
+    municipality: r.admin2 ? String(r.admin2) : null,
     country: r.country ? String(r.country) : null,
     lat,
     lon,
@@ -53,12 +55,23 @@ function toPlace(r) {
 /** "Lisboa, Portugal"; com a região só quando dois sítios da lista se
     chamariam o mesmo ("Madrid, Iowa, EUA" e "Madrid, Nova Iorque, EUA"). */
 export function labelPlaces(places) {
-  const base = (p) => [p.name, p.country].filter(Boolean).join(', ');
-  const counts = new Map();
-  for (const p of places) counts.set(base(p), (counts.get(base(p)) || 0) + 1);
+  /* Do mais curto ao mais longo, até cada nome ser único (19.ª crítica: com a mesma região, dois
+     «Santa Maria, Lisboa, Portugal» iguais; o concelho distingue-os). */
+  const extra = (v, p) => (v && v !== p.name ? v : null);
+  const niveis = [
+    (p) => [p.name, p.country],
+    (p) => [p.name, extra(p.municipality, p) || extra(p.region, p), p.country],
+    (p) => [p.name, extra(p.municipality, p), extra(p.region, p), p.country],
+  ].map((f) => (p) => f(p).filter(Boolean).join(', '));
+  const contagem = (f) => {
+    const m = new Map();
+    for (const p of places) m.set(f(p), (m.get(f(p)) || 0) + 1);
+    return m;
+  };
+  const contagens = niveis.map(contagem);
   return places.map((p) => {
-    const ambiguous = counts.get(base(p)) > 1 && p.region && p.region !== p.name;
-    const label = ambiguous ? [p.name, p.region, p.country].filter(Boolean).join(', ') : base(p);
+    const i = niveis.findIndex((f, k) => contagens[k].get(f(p)) === 1);
+    const label = niveis[i === -1 ? niveis.length - 1 : i](p);
     return { ...p, label: label.slice(0, CITY_MAX_CHARS) };
   });
 }

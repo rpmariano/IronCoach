@@ -230,6 +230,34 @@ describe('Evolução v2 · o período vazio dito uma vez', () => {
     expect(screen.getByTestId('run-last-date')).toHaveTextContent(/^A última foi a /);
   });
 
+  // 19.ª crítica: o Ginásio e a Nutrição repetiam a semana vazia como a Corrida.
+  it('ginásio, semana sem treinos (com treinos antes): um aviso e um botão, sem «cedo» nem a linha a zero', async () => {
+    setTab('ginasio');
+    useAppStore.setState({ gymSessions: [20, 27, 34].map((n, i) => ({ id: `g${i}`, date: daysAgo(n), duration_minutes: 50, exercises: [] })) });
+    render(<Host />);
+    await screen.findByTestId('evo-v2-kind');
+    fireEvent.change(screen.getByTestId('evo-v2-kind'), { target: { value: 'semana' } });
+    const area = await screen.findByTestId('evo-v2-area-ginasio');
+    expect(within(area).getAllByRole('button', { name: /^Registar/ })).toHaveLength(1);
+    expect(area.textContent).not.toMatch(/Ainda é cedo/);
+    expect(area.textContent).not.toMatch(/Sem treinos nesta semana/);
+    expect(area.textContent).not.toMatch(/Treinos de força0/);
+    expect(screen.getByTestId('gym-last-date')).toHaveTextContent(/^O último foi a /);
+  });
+
+  it('nutrição, semana sem refeições (com refeições antes): sem «cedo» nem as linhas «ainda sem registos»', async () => {
+    setTab('nutricao');
+    useAppStore.setState({ meals: [20, 27].map((n, i) => ({ id: `m${i}`, date: daysAgo(n), meal_type: 'almoco', total_calories: 700, total_protein: 40, meal_items: [] })) });
+    render(<Host />);
+    await screen.findByTestId('evo-v2-kind');
+    fireEvent.change(screen.getByTestId('evo-v2-kind'), { target: { value: 'semana' } });
+    const area = await screen.findByTestId('evo-v2-area-nutricao');
+    expect(within(area).getAllByRole('button', { name: /^Registar/ })).toHaveLength(1);
+    expect(area.textContent).not.toMatch(/Ainda é cedo/);
+    expect(area.textContent).not.toMatch(/ainda sem registos.*ainda sem registos/);
+    expect(area.textContent).not.toMatch(/Comer para treinar aparece/);
+  });
+
   it('corpo, trimestre sem avaliações (com uma antes): sem as linhas «sem leitura»', async () => {
     setTab('corpo');
     useAppStore.setState({ bodyAssessments: [{ id: 'b1', date: daysAgo(200), weight: 70, body_fat_pct: 15, muscle_mass_kg: 30 }] });

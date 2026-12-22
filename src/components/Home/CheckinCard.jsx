@@ -389,13 +389,18 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
       {saveError && <p role="alert" className="mt-4 text-[13px] font-semibold" style={{ color: 'var(--danger)' }} data-testid="checkin-save-error">{saveError}</p>}
       {/* aria-disabled e não disabled (18.ª crítica, P2): um botão desativado perde o foco, que caía no
           body durante o envio e depois de uma falha. O save já não faz nada sem as três escalas. */}
+      {/* A instrução fora do botão esbatido (19.ª crítica, contraste): dentro dele tinha 2,25 a 3,60:1. */}
+      {!ready && !busy && (
+        <p id="checkin-falta" className="mt-5 text-[13px] font-semibold" style={{ color: 'var(--v2-ink2)' }} data-testid="checkin-falta">{missingLabel}.</p>
+      )}
       <button
         type="button"
         aria-disabled={!ready || busy}
+        aria-describedby={!ready && !busy ? 'checkin-falta' : undefined}
         onClick={save}
-        className="v2-btn is-coach mt-5"
+        className={`v2-btn is-coach ${!ready && !busy ? 'mt-2' : 'mt-5'}`}
       >
-        {busy ? 'A guardar…' : ready ? 'Guardar' : missingLabel}
+        {busy ? 'A guardar…' : 'Guardar'}
       </button>
 
       {(dailyCheckins || []).length > 0 && (

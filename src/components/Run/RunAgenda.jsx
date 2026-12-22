@@ -757,7 +757,18 @@ function RunAgenda({ onClose, onRestart = null }) {
     try {
       const { error } = await sameAccount(supabase.from('race_events').update({ status: 'concluida' }).eq('id', id));
       if (error) throw error;
-      showToast('Prova marcada como concluída.', 'success', { haptic: 'success' });
+      /* Com «Anular», como no Calendário (19.ª crítica): volta ao estado de antes, se ninguém a mudou. */
+      const antes = previous.find(e => e.id === id)?.status || 'agendada';
+      showUndoToast(showToast, 'Prova marcada como concluída.', async () => {
+        const agora = (useAppStore.getState().raceEvents || []).find(e => e.id === id);
+        if (agora && agora.status !== 'concluida') return 'A prova já tinha mudado: ficou como está.';
+        const { error: e2 } = await sameAccount(supabase.from('race_events').update({ status: antes }).eq('id', id));
+        if (e2) return false;
+        const lista = useAppStore.getState().raceEvents || [];
+        writeRaceEventsLocally(lista.map(e => (e.id === id ? { ...e, status: antes } : e)));
+        setDraft(prev => (prev?.id === id ? { ...prev, status: antes } : prev));
+        return true;
+      }, { haptic: 'success' });
     } catch (err) {
       console.error(err);
       writeRaceEventsLocally(previous);
@@ -1539,7 +1550,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                 <FieldInput id="ra-local"
                   type="text"
                   maxLength={120}
-                  placeholder="Ex.: Lisboa"
+                  placeholder="ex.: Lisboa"
                   value={draft.location}
                   readOnly={isCupRound}
                   {...errorProps('location', isCupRound ? 'ra-jornada-organizador' : undefined)}
@@ -1563,7 +1574,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                     {...errorProps('name')}
                     type="text"
                     maxLength={120}
-                    placeholder="Ex.: Meia Maratona de Lisboa"
+                    placeholder="ex.: Meia Maratona de Lisboa"
                     value={draft.name}
                     onChange={e => { updateDraft('name', e.target.value) }}
                   />
@@ -1595,7 +1606,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                     type="text"
                     inputMode="decimal"
                     list="ra-distancia-atalhos"
-                    placeholder="Ex.: 10"
+                    placeholder="ex.: 10"
                     value={draft.distance_km}
                     readOnly={isCupRound}
                     {...errorProps('distance', isCupRound ? 'ra-jornada-organizador' : undefined)}
@@ -1643,7 +1654,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                       {...errorProps('elevation')}
                       type="text"
                       inputMode="numeric"
-                      placeholder="Ex.: 1200"
+                      placeholder="ex.: 1200"
                       value={draft.elevation_gain_m}
                       onChange={e => { updateElevation(e.target.value) }}
                     />
@@ -1713,7 +1724,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                   <label htmlFor="ra-objetivo-tempo-total" className="text-[11px] text-[var(--text-3)] mb-1 block">Objetivo tempo total</label>
                   <DurationInput id="ra-objetivo-tempo-total"
                     {...errorProps('goal')}
-                    placeholder="Ex.: 1:45:00"
+                    placeholder="ex.: 1:45:00"
                     value={draft.target_time}
                     onChange={(val) => { setGoalSuggested(null); handleTargetTimeChange(val); }}
                     onBlur={(e) => { normalizeTargetTimeOnBlur(); leaveField('goal')(e); }}
@@ -1726,7 +1737,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                     {...errorProps('pace')}
                     type="text"
                     maxLength={20}
-                    placeholder="Ex.: 5:20 /km"
+                    placeholder="ex.: 5:20 /km"
                     value={draft.target_pace}
                     onChange={e => { handleTargetPaceChange(e.target.value) }}
                   />

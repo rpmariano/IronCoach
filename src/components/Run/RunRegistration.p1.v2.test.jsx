@@ -127,6 +127,29 @@ describe('Registar a prova · Design v2 (P1)', () => {
       expect(screen.getByRole('button', { name: nome })).not.toHaveClass('uppercase');
     }
   });
+
+  // 19.ª crítica: juntar uma zona leva o foco a ela; remover leva-o à vizinha e, sem nenhuma, a «Adicionar zona».
+  it('o foco nas zonas e nas parciais, ao juntar e ao remover', async () => {
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], shoes: [], runRacePrefill: null });
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const espera = () => act(() => new Promise((r) => setTimeout(r, 5)));
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar zona/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar zona/ }));
+    await espera();
+    expect(screen.getByLabelText('Zona de FC na linha 2')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover zona 1' }));
+    await espera();
+    expect(screen.getByRole('button', { name: 'Remover zona 1' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover zona 1' }));
+    await espera();
+    expect(screen.getByRole('button', { name: /Adicionar zona/ })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar parcial/ }));
+    await espera();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover parcial 1' }));
+    await espera();
+    expect(screen.getByRole('button', { name: /Adicionar parcial/ })).toHaveFocus();
+  });
 });
 
 describe('Registar a prova · v2 desligado', () => {

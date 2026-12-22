@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Route as RouteIcon, Droplet, Zap, Download, Share2 } from 'lucide-react';
+import { useToast } from '../shared/ToastProvider';
 import Button from '../shared/Button';
 import GlassCard from '../shared/GlassCard';
 import SectionLabel from '../shared/SectionLabel';
@@ -64,6 +65,7 @@ export default function RacePacingPlanCard({
      sem suporte para ficheiros, descarrega. Cancelar a partilha não é erro. */
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState('');
+  const { showToast } = useToast();
   const canShare = canShareFiles();
   const saveImage = async ({ viaShare = false } = {}) => {
     setImageError('');
@@ -71,7 +73,10 @@ export default function RacePacingPlanCard({
     try {
       const file = await renderRacePlanFile(plan, race);
       if (viaShare) await shareOrDownload(file, race?.name ? `Plano · ${race.name}` : 'O meu plano de prova');
-      else downloadFile(file);
+      else {
+        downloadFile(file);
+        showToast('Imagem guardada.', 'success', { haptic: 'success' }); // 19.ª crítica: confirma no fim.
+      }
     } catch (err) {
       if (err?.name !== 'AbortError') {
         console.warn('Guardar o plano falhou', err);

@@ -23,8 +23,9 @@ export function sentenceCase(text) {
 export function phaseTextV2(text) {
   if (!text) return text;
   return String(text)
-    .replace(/\bno Polimento \(Taper\)/g, 'na afinação')
-    .replace(/\bna Prova & Recuperação/g, 'na prova e recuperação')
-    .replace(/Polimento \(Taper\)/g, 'Afinação')
-    .replace(/Prova & Recuperação/g, 'Prova e recuperação');
+    // Sem olhar a maiúsculas (3.ª revisão): o motor passou a dar «no Polimento (taper)» e já não se trocava.
+    .replace(/\bno Polimento \(Taper\)/gi, 'na afinação')
+    .replace(/\bna Prova & Recuperação/gi, 'na prova e recuperação')
+    .replace(/Polimento \(Taper\)/gi, 'Afinação')
+    .replace(/Prova & Recuperação/gi, 'Prova e recuperação');
 }

@@ -24,8 +24,8 @@ function runKindLabel(run) {
   if (run.kind === 'competicao') return 'Prova';
   if (run.kind === 'treino' && run.training_type) {
     const map = {
-      continuo: 'Contínuo',
-      longo: 'Longo',
+      continuo: 'Corrida contínua',
+      longo: 'Rodagem longa',
       recuperacao: 'Recuperação',
       tempo: 'Ritmo (Tempo)',
       fartlek: 'Fartlek',
@@ -145,7 +145,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
   const chips = [
     sweatLoss ? { key: 'sweat', label: `${sweatLoss} ml transpiração` } : null,
     totalSteps ? { key: 'steps', label: `${totalSteps.toLocaleString('pt-PT')} passos` } : null,
-    elevation ? { key: 'elev', label: `${elevation}m Desnível` } : null,
+    elevation ? { key: 'elev', label: `${elevation} m de subida` } : null,
     cadence ? { key: 'cad', label: `${cadence} spm méd` } : null,
     maxCadence ? { key: 'maxcad', label: `${maxCadence} spm máx` } : null,
     calories ? { key: 'cal', label: `${calories} kcal` } : null,

@@ -212,10 +212,10 @@ describe('doneSentence', () => {
     expect(doneSentence({ rows: [
       { key: 'objetivo', timeLabel: '48:00', delta: -30 },
       { key: 'previsao', timeLabel: '50:40', delta: -42 },
-    ] })).toBe('42 s mais rápido do que o treino apontava.');
+    ] })).toBe('42 s mais rápido do que a previsão.');
   });
   it('mais lento, e sem previsão nada', () => {
-    expect(doneSentence({ rows: [{ key: 'previsao', timeLabel: '50:40', delta: 75 }] })).toBe('1:15 mais lento do que o treino apontava.');
+    expect(doneSentence({ rows: [{ key: 'previsao', timeLabel: '50:40', delta: 75 }] })).toBe('1:15 mais lento do que a previsão.');
     expect(doneSentence({ rows: [{ key: 'objetivo', timeLabel: '48:00', delta: 118 }] })).toBe('');
   });
 });

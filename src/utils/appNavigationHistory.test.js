@@ -394,4 +394,70 @@ describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () =>
     expect(restoreScreen).not.toHaveBeenCalled();
     expect(setActiveTab).not.toHaveBeenCalled();
   });
+
+  /* 3.ª revisão, grave 1: O plano → Perfil com alterações → «voltar». O separador recusa (o aviso está à
+     vista) e nada se reabre por cima; o mesmo a partir do hub e do Calendário com um registo em edição. */
+  for (const [nome, ecra, tab] of [['O plano', { mode: 'plano' }, 'home'], ['o hub da prova', { mode: 'race', raceId: 'r1' }, 'calendario'], ['um registo no Calendário', { mode: 'run', recordId: 'x' }, 'calendario']]) {
+    it(`de ${nome} para o Perfil com alterações: o «voltar» não reabre nada e o Perfil fica`, () => {
+      const { rerender, setActiveTab, restoreScreen } = montar({ activeTab: tab });
+      rerender({ activeTab: tab, isCreatingOrEditing: true, ready: true, screen: ecra });
+      rerender({ activeTab: 'perfil', isCreatingOrEditing: false, ready: true, screen: null });
+      setActiveTab.mockReturnValue(false);
+      const push = vi.spyOn(window.history, 'pushState');
+      act(() => { firePopState(); });
+      expect(setActiveTab).toHaveBeenLastCalledWith(tab);
+      expect(restoreScreen).not.toHaveBeenCalled();
+      expect(push).toHaveBeenCalled();
+      // Depois de decidir no aviso e ficar, um segundo «voltar» volta a tentar o mesmo ecrã de baixo.
+      act(() => { firePopState(); });
+      expect(setActiveTab).toHaveBeenLastCalledWith(tab);
+      push.mockRestore();
+    });
+  }
+});
+
+// 19.ª crítica: histórico a mais. As entradas de outra carga (recarregar com um registo aberto) e as do
+// arranque abandonado saltam-se: o «voltar» segue até uma entrada viva, sem «voltar» sem efeito.
+describe('entradas mortas', () => {
+  let estado;
+  beforeEach(() => {
+    useAppStore.setState({ navGuard: null });
+    vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    estado = vi.spyOn(window.history, 'state', 'get');
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('uma entrada de outra carga salta-se; uma desta carga não', async () => {
+    const { navState, isDeadEntry, markEntriesDead } = await import('./appNavigationHistory');
+    const { setActiveTab } = setup();
+    act(() => {}); // pronta
+    estado.mockReturnValue({ ironcoachNav: true, carga: 'outra' });
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(1);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(isDeadEntry(navState())).toBe(false);
+    expect(isDeadEntry({ ironcoachNav: true })).toBe(true);
+    const arranque = navState({ ironcoachNav: false, ironcoachArranque: 1, sessao: 's1' });
+    expect(isDeadEntry(arranque)).toBe(false);
+    markEntriesDead('s1');
+    expect(isDeadEntry(arranque)).toBe(true);
+    expect(isDeadEntry(null)).toBe(false);
+  });
+
+  // 4.ª revisão (menor): recarregar no primeiro ecrã deixava um «voltar» sem efeito.
+  it('recarregada no primeiro ecrã numa entrada da carga anterior, recua já até à primeira viva', () => {
+    estado.mockReturnValue({ ironcoachNav: true, carga: 'outra' });
+    const { setActiveTab } = setup();
+    act(() => {}); // pronta
+    expect(window.history.back).toHaveBeenCalledTimes(1);
+    // Ainda uma morta: segue.
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    // A primeira viva (de antes da app): para, sem mexer em nada.
+    estado.mockReturnValue(null);
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
 });

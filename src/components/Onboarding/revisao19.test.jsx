@@ -133,17 +133,20 @@ beforeEach(() => {
 
 const irPara = (chave) => { for (let i = 0; i < 10 && passo() !== chave; i += 1) clicar('Continuar'); expect(passo()).toBe(chave); };
 const prova = { id: 'race-1', name: 'Atlantic Cliff', date: addDaysISO(todayISO(), 60), distance_km: 10, race_type: 'estrada', location: 'Sintra', target_time: '55:00', status: 'agendada' };
+let fim;
 const abre = (coachNotes, raceEvents = []) => {
   seedStore({ id: 'user-1', onboarding_done: true });
   useAppStore.setState({ coachNotes, raceEvents });
-  return renderOnboarding({ reentry: true, onDone: vi.fn() });
+  fim = vi.fn();
+  return renderOnboarding({ reentry: true, onDone: fim });
 };
 const espera = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 describe('revisão da 19.ª: o arranque', () => {
   it('A: nota da Carol com km por semana fica intacta sem o atleta mexer', async () => {
     abre([{ id: 'c1', category: 'disponibilidade', note: 'Corre 40 km por semana, não pode às quartas.' }]);
     irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    // Sem nada mudado no perfil, a reentrada não faz UPDATE (3.ª revisão): espera-se pelo fim.
+    await waitFor(() => expect(fim).toHaveBeenCalled());
     expect(coachNoteUpdates).toEqual([]);
   });
   it('B: 23505 ao gravar por cima não prende o fim', async () => {
@@ -235,17 +238,41 @@ describe('revisão da 19.ª: o arranque', () => {
   it('17: uma memória tirada e a app recarregada antes do fim ainda se apaga', async () => {
     const nota = { id: 'm1', category: 'contexto_vida', note: 'Trabalho por turnos' };
     // O rascunho já sem ela, como fica depois de a tirar e recarregar; mostrada, diz o rascunho (revisão 2, grave 1).
-    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ coach_notes_list: [], notes_shown_ids: ['m1'] }));
+    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ _seed: {}, coach_notes_list: [], notes_shown_ids: ['m1'] }));
     abre([nota]);
     irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
     await waitFor(() => expect(coachNoteDeletes).toEqual(['m1']));
   });
-  it('18: mudar o objetivo entre duas tentativas grava por cima da nota da primeira', async () => {
-    // A primeira tentativa gravou o objetivo e falhou depois; o rascunho não sabe o id dela.
-    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ goal: 'saude', goal_note_id: null }));
+  it('18: mudar o objetivo entre duas tentativas não junta uma segunda nota', async () => {
+    /* A primeira tentativa gravou o objetivo e falhou depois; o rascunho não sabe o id dela. Com a junção
+       campo a campo (3.ª revisão, grave 2), recarregada a app, a nota que lá está conta como o valor de
+       agora, mudado fora do rascunho: ganha, vê-se no passo do objetivo e nada se escreve. */
+    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ _seed: { goal: '' }, goal: 'saude', goal_note_id: null }));
     abre([{ id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' }]);
+    irPara('objetivo');
+    expect(screen.getByRole('button', { name: /Correr mais rápido/ })).toHaveAttribute('aria-pressed', 'true');
     irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await waitFor(() => expect(fim).toHaveBeenCalled());
+    expect(coachNoteInserts.filter((n) => n.category === 'objetivo_pessoal')).toEqual([]);
+    expect(coachNoteUpdates).toEqual([]);
+  });
+  it('18: na mesma sessão, a segunda tentativa grava por cima da nota da primeira', async () => {
+    // A primeira tentativa: a nota do objetivo chega ao servidor mas a resposta é um erro.
+    wireSupabase({ noteError: { code: 'XX000', message: 'falhou' } });
+    abre([]);
+    irPara('objetivo');
+    fireEvent.click(screen.getByRole('button', { name: /Correr mais rápido/ }));
+    irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
+    await waitFor(() => expect(coachNoteInserts.filter((n) => n.category === 'objetivo_pessoal')).toHaveLength(1));
+    await espera(50);
+    expect(fim).not.toHaveBeenCalled();
+    const gravada = { id: 'g1', ...coachNoteInserts.find((n) => n.category === 'objetivo_pessoal') };
+    act(() => useAppStore.setState({ coachNotes: [gravada] }));
+    wireSupabase();
+    for (let i = 0; i < 10 && passo() !== 'objetivo'; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Manter-me saudável/ }));
+    irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
+    await waitFor(() => expect(fim).toHaveBeenCalled());
     expect(coachNoteInserts.filter((n) => n.category === 'objetivo_pessoal')).toEqual([]);
     expect(coachNoteUpdates[0]).toMatchObject({ id: 'g1', note: expect.stringMatching(/^Manter-me saudável:/) });
   });

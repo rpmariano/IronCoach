@@ -38,6 +38,9 @@ export default function CourseProfilePanel({
   suggest = { distance: true, elevation: true },
   suggestionHint = null,
   className = '',
+  // O título repetia o da secção do hub e saltava de h2 para h4 (19.ª crítica): no hub não aparece; fora
+  // dele, é um h3.
+  showTitle = true,
 }) {
   const inputRef = useRef(null);
   const pick = () => inputRef.current?.click();
@@ -87,14 +90,16 @@ export default function CourseProfilePanel({
   return (
     <section className={`space-y-3 ${className}`.trim()} data-testid="course-profile" aria-label="Percurso da prova">
       {input}
-      <div className="flex items-center gap-2">
-        <Route size={15} className="text-[var(--race)] shrink-0" aria-hidden="true" />
-        <h4 className="m-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--text-2)]">Percurso (GPX)</h4>
-      </div>
+      {showTitle && (
+        <div className="flex items-center gap-2">
+          <Route size={15} className="text-[var(--race)] shrink-0" aria-hidden="true" />
+          <h3 className="m-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--text-2)]">Percurso (GPX)</h3>
+        </div>
+      )}
       <dl className="grid grid-cols-3 gap-x-3 gap-y-2 m-0" data-testid="course-profile-stats">
         <Stat label="Distância" value={`${fmtNumber(profile.distance_km, 1)} km`} />
-        <Stat label="D+" value={`${fmtNumber(profile.gain_m, 0)} m`} />
-        <Stat label="D−" value={`${fmtNumber(profile.loss_m, 0)} m`} />
+        <Stat label="Subida total" value={`${fmtNumber(profile.gain_m, 0)} m`} />
+        <Stat label="Descida total" value={`${fmtNumber(profile.loss_m, 0)} m`} />
         <Stat label="Alt. mín." value={`${fmtNumber(profile.min_alt_m, 0)} m`} />
         <Stat label="Alt. máx." value={`${fmtNumber(profile.max_alt_m, 0)} m`} />
       </dl>
@@ -104,11 +109,11 @@ export default function CourseProfilePanel({
           <p className="m-0 text-[12.5px] text-[var(--text-2)]">
             O GPX diz {[
               suggestion.distance_km != null ? `${fmtNumber(suggestion.distance_km, 1)} km` : null,
-              suggestion.elevation_gain_m != null ? `${fmtNumber(suggestion.elevation_gain_m, 0)} m de D+` : null,
+              suggestion.elevation_gain_m != null ? `${fmtNumber(suggestion.elevation_gain_m, 0)} m de subida` : null,
             ].filter(Boolean).join(' e ')}
             {'. '}A prova tem {[
               suggestion.distance_km != null ? (race?.distance_km ? `${fmtNumber(Number(race.distance_km), 1)} km` : 'a distância por preencher') : null,
-              suggestion.elevation_gain_m != null ? (race?.elevation_gain_m ? `${fmtNumber(Number(race.elevation_gain_m), 0)} m` : 'o D+ por preencher') : null,
+              suggestion.elevation_gain_m != null ? (race?.elevation_gain_m ? `${fmtNumber(Number(race.elevation_gain_m), 0)} m` : 'a subida total por preencher') : null,
             ].filter(Boolean).join(' e ')}.
           </p>
           {onApplySuggestion && (

@@ -407,7 +407,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
               showProblem={tried}
               value={form.lifespan_km}
               onChange={e => setForm(f => ({ ...f, lifespan_km: e.target.value, lifespan_source: 'manual' }))}
-              placeholder="Ex.: 700"
+              placeholder="ex.: 700"
             />
             <p className="v2-pfs-field-h">
               Valor de referência para um corredor de {REFERENCE_WEIGHT_KG} kg. A app

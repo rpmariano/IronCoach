@@ -67,6 +67,8 @@
 }
 .v2-fol .v2-fol-input::placeholder { color: var(--text-placeholder); font-weight: 600; }
 .v2-fol .v2-fol-input.is-derived { border-color: var(--tint-run-bd); background: var(--tint-run-bg); }
+/* O «0:00» sobre o fundo do calculado (19.ª crítica): o cinza do marcador não chegava ao contraste. */
+.v2-fol .v2-fol-input.is-derived::placeholder { color: var(--v2-ink2); }
 .v2-fol-unit { font-size: 14px; font-weight: 600; color: var(--v2-ink2); }
 .v2-fol-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .v2-fol-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

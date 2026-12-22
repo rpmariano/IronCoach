@@ -196,10 +196,11 @@ export default function LoadProfileCard({ raceId = null }) {
   }
 
   return (
+    /* Sem caixa própria (19.ª crítica): já está dentro do cartão da Carol, e as opções são botões; eram três
+       caixas umas dentro das outras. Um filete separa-a do que vem antes. */
     <section
       data-testid="load-profile-conflict"
-      className="rounded-[18px]"
-      style={{ padding: '14px 16px', background: 'rgba(255,255,255,.04)', border: '1px solid var(--border-glass)', marginTop: 12 }}
+      style={{ borderTop: '1px solid var(--border-glass)', paddingTop: 12, marginTop: 12 }}
     >
       <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-3)]">
         <Scale size={13} aria-hidden="true" />

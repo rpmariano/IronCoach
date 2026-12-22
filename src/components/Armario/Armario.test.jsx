@@ -151,7 +151,7 @@ describe('Armário — submenus por secção (decisão 14)', () => {
     fireEvent.change(screen.getByLabelText(/Afinação da máquina/), { target: { value: 'furo 5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(screen.getByLabelText(/Afinação da máquina/)).toHaveValue('furo 5');
     expect(mocks.calls).toHaveLength(0);
   });

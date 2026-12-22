@@ -350,6 +350,9 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     await renderHome();
     expect(dias()[2]).toHaveAttribute('aria-label', 'quarta: 1 de 2 feitos, ginásio por registar');
     expect(dias()[2].querySelector('[data-state="parcial"]')).toBeTruthy();
+    // 19.ª crítica: a metade cheia com a cor das outras marcas cheias (o néon, com aro no Claro).
+    const metade = dias()[2].querySelector('[data-state="parcial"] .v2-week-half');
+    expect(metade).toHaveAttribute('fill', 'var(--v2-week-run)');
     expect(dias()[2]).toHaveTextContent('1 de 2');
     fireEvent.click(dias()[2]);
     fireEvent.click(screen.getByTestId('home-v2-day-register'));
@@ -464,5 +467,17 @@ describe('18.ª crítica (P2): o dia escolhido fica, e «Voltar a hoje» não de
     voltar.focus();
     fireEvent.click(voltar);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', expect.stringMatching(/hoje/)));
+  });
+});
+
+// 19.ª crítica: um segundo treino no dia vê-se na faixa e o nome acessível di-lo.
+describe('faixa: dois treinos no mesmo dia', () => {
+  it('quarta com corrida e ginásio: «+1» e «corrida e ginásio» no nome', async () => {
+    useAppStore.setState({ coachPlanItems: [...PLANO.coachPlanItems, { id: 'i6', plan_id: 'p1', planned_date: '2026-12-09', kind: 'ginasio', categories: ['Core'], status: 'pendente' }] });
+    await renderHome();
+    const quarta = dias()[2];
+    expect(quarta).toHaveAttribute('aria-label', 'quarta: corrida e ginásio');
+    expect(within(quarta).getByTestId('home-v2-week-more')).toHaveTextContent('+1');
+    expect(within(dias()[3]).queryByTestId('home-v2-week-more')).toBeNull();
   });
 });

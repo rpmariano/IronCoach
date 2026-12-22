@@ -63,7 +63,8 @@ export function UnsavedChangesModal({
             disabled={isSaving}
             className="v2-fol-btn is-quiet"
           >
-            {missing ? 'Continuar' : 'Cancelar'}
+            {/* O botão de ficar é «Continuar» em todos (19.ª crítica, consistência): era «Cancelar» quando nada faltava. */}
+            Continuar
           </button>
         </div>
       </div>

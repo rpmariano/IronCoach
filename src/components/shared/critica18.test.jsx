@@ -145,6 +145,8 @@ describe('P2 · arranque: Memórias', () => {
     monta(<Onboarding />);
     for (const b of ['Vamos a isso', 'Continuar', 'Saltar', 'Saltar', 'Continuar']) fireEvent.click(screen.getByRole('button', { name: b }));
     expect(screen.getByRole('button', { name: 'Saltar' })).toBeInTheDocument();
+    // Desde a parte 3 da 19.ª, só 4 exemplos à vista: os outros estão atrás de «Ver mais».
+    fireEvent.click(screen.getByTestId('memorias-ver-mais'));
     fireEvent.click(screen.getByRole('button', { name: /Fascite plantar/ }));
     expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
   });

@@ -267,11 +267,13 @@ const reducedMotion = () => typeof window === 'undefined' || typeof window.match
 // A faixa tem 300% de largura: 100%/3 é uma semana. -1 é a do meio.
 const trackAt = (weeks, px = 0) => `translateX(calc(${weeks} * 100% / 3 + ${px}px))`;
 
-/* O dia parcial (9.ª crítica, P2): metade cheia na cor do que se fez, o contorno na do que falta. */
+/* O dia parcial (9.ª crítica, P2): metade cheia na cor do que se fez, o contorno na do que falta.
+   A metade cheia é a cor das outras marcas cheias (KIND_DOT), com o aro escuro no Claro
+   (.v2-week-half, 19.ª crítica): no Claro era azul e verde escuros, ao lado do néon com aro. */
 const HalfDot = ({ done, open }) => (
   <svg className="v2-week-hollow" data-kind={done} data-state="parcial" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <circle cx="8" cy="8" r="6" fill="none" stroke={KIND_LINE[open]} strokeWidth="2" />
-    <path d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_LINE[done]} />
+    <path className="v2-week-half" d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_DOT[done] || KIND_LINE[done]} />
   </svg>
 );
 
@@ -304,6 +306,12 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
         const porRegistar = provaPorRegistar || state === 'porRegistar';
         const hoje = d.dateISO === today;
         const escolhido = live && d.dateISO === selected;
+        /* Um segundo treino no dia (19.ª crítica): a faixa mostrava só o primeiro. Vê-se «+1» e o nome
+           acessível di-lo. O dia parcial já conta os dois («1 de 2»). */
+        const treinosDoDia = parcial || kind === 'prova' ? [] : trainingItems(liveItems(d.items || [])).filter((t) => t.status !== 'cancelado' && !isRacePlanItem(t) && !t.isRace);
+        const outros = treinosDoDia.length > 1 ? treinosDoDia.length - 1 : 0;
+        const outrosNomes = outros ? [...new Set(treinosDoDia.map((t) => KIND_LABEL[t.kind] || t.kind))] : [];
+        const tipoTexto = outros ? (outrosNomes.length > 1 ? outrosNomes.join(' e ') : `${treinosDoDia.length} treinos de ${outrosNomes[0]}`) : KIND_LABEL[kind];
         return (
           <li key={i}>
             <button
@@ -311,7 +319,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
               data-testid={live ? 'home-v2-week-day' : undefined}
               aria-pressed={live ? escolhido : undefined}
-              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${parcial ? partialDayText(estado, d.dateISO, today) : KIND_LABEL[kind]}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
+              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${parcial ? partialDayText(estado, d.dateISO, today) : tipoTexto}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
               tabIndex={live ? undefined : -1}
               onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
@@ -326,7 +334,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
                   : feito ? <Check size={14} strokeWidth={3} />
                     : KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
               </span>
-              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}</span>
+              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}{outros > 0 && <span className="v2-week-more" data-testid="home-v2-week-more">{` +${outros}`}</span>}</span>
             </button>
           </li>
         );
@@ -739,7 +747,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     const hora = clockText(race.start_time);
     const right = forecast?.target
       ? { v: forecast.target.timeLabel, l: 'objetivo' }
-      : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'o treino aponta' } : null;
+      : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'previsão' } : null;
     hero = dias === 0
       ? { n: kmText(race.distance_km) || 'Hoje', l: `${race.name}${hora ? `, às ${hora}` : ', hoje'}`, right, race: true }
       : { n: dias === 1 ? 'Amanhã' : `${dias} dias`, l: `para a ${race.name}${kmText(race.distance_km) ? `, ${kmText(race.distance_km)}` : ''}`, right, race: true };

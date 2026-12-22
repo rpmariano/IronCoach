@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { focusFirstField, focusUseful } from '../../utils/usefulFocus';
+import { focusAfterRemove, focusFirstField, focusUseful } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
@@ -38,7 +38,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitsTimeSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -87,8 +87,8 @@ const SneakerIcon = ({ className, style, ...rest }) => (
    anterior (intervalado/progressivo/series) não existia nesse enum: a
    função descartava-o em silêncio e gravava training_type: null. */
 const RUN_TRAINING_TYPES = [
-  { key: 'continuo', label: 'Contínuo', group: 'Corrida solta' },
-  { key: 'longo', label: 'Longo', group: 'Corrida solta' },
+  { key: 'continuo', label: 'Corrida contínua', group: 'Corrida solta' },
+  { key: 'longo', label: 'Rodagem longa', group: 'Corrida solta' },
   { key: 'recuperacao', label: 'Recuperação', group: 'Corrida solta' },
   { key: 'tempo', label: 'Ritmo (Tempo)', group: 'Estruturado' },
   { key: 'fartlek', label: 'Fartlek', group: 'Estruturado' },
@@ -331,6 +331,7 @@ const runFormValues = (r) => {
 };
 
 const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
+const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s) => [String(s.distance_km ?? ''), String(s.minutes ?? '')]));
 
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
@@ -520,6 +521,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
   // As zonas como a leitura as trouxe: enquanto ficarem assim, a soma acima da duração só avisa.
   const zonasLidasRef = useRef(null);
+  // As parciais como a leitura as trouxe (4.ª revisão): o mesmo das zonas, a soma dos tempos só avisa.
+  const parciaisLidasRef = useRef(null);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -954,6 +957,19 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      dela, senão o cabeçalho do bloco "A prova" e o registo divergiam. */
   // A prova escolhida aqui (no «Qual prova?»), e não vinda do hub: pode trocar-se (18.ª crítica, P2).
   const [racePickedHere, setRacePickedHere] = useState(false);
+  /* O nome e a hora que a prova escolhida trouxe (19.ª crítica): ao trocar de prova saem com ela, se ninguém
+     os mudou. Ficavam os da prova anterior. A distância e a subida também (4.ª revisão): trocar da meia para
+     a milha deixava 21,1 km. */
+  const NADA_TRAZIDO = { name: null, time: null, distance: null, elevation: null };
+  const trazidoDaProvaRef = useRef(NADA_TRAZIDO);
+  const largarOQueAProvaTrouxe = () => {
+    const { name, time, distance, elevation } = trazidoDaProvaRef.current;
+    if (name) setRunName((n) => (n === name ? defaultNameFor(runDate, { race: true }) : n));
+    if (time) setRunStartTime((t) => (t === time ? '' : t));
+    if (distance) setRunDistance((d) => (d === distance ? '' : d));
+    if (elevation) setElevationGain((g) => (g === elevation ? '' : g));
+    trazidoDaProvaRef.current = NADA_TRAZIDO;
+  };
   const applyRaceSelection = (id) => {
     const ev = id ? (raceEvents || []).find(e => e.id === id) || null : null;
     setRaceId(ev?.id || null);
@@ -961,14 +977,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setIsFormDirty(true);
     if (!ev) return;
     setRunKind('competicao');
-    setRunName(ev.name || defaultRunName());
+    const nome = ev.name || defaultRunName();
+    setRunName(nome);
     setRunDate(ev.date);
-    // A hora da prova só se impõe se ainda não houver uma escrita aqui.
-    if (!runStartTime && ev.start_time) setRunStartTime(startTimeInputValue(ev.start_time));
+    // A hora da prova só se impõe se ainda não houver uma escrita aqui (a que a prova anterior trouxe não conta).
+    const horaAnterior = trazidoDaProvaRef.current.time;
+    const horaLivre = !runStartTime || runStartTime === horaAnterior;
+    const hora = ev.start_time ? startTimeInputValue(ev.start_time) : null;
+    if (horaLivre) setRunStartTime(hora || '');
     setCompletedRaceType(raceTypeFromRaceEvent(ev));
     // Os da agenda ficam abertos à leitura dos prints, como os alvos do plano.
-    if (!runDistance && ev.distance_km) { setRunDistance(String(ev.distance_km)); planValuesRef.current = { ...planValuesRef.current, runDistance: String(ev.distance_km) }; }
-    if (!elevationGain && ev.elevation_gain_m) { setElevationGain(String(ev.elevation_gain_m)); planValuesRef.current = { ...planValuesRef.current, elevationGain: String(ev.elevation_gain_m) }; }
+    const distancia = !runDistance && ev.distance_km ? String(ev.distance_km) : null;
+    const subida = !elevationGain && ev.elevation_gain_m ? String(ev.elevation_gain_m) : null;
+    if (distancia) { setRunDistance(distancia); planValuesRef.current = { ...planValuesRef.current, runDistance: distancia }; }
+    if (subida) { setElevationGain(subida); planValuesRef.current = { ...planValuesRef.current, elevationGain: subida }; }
+    trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null, distance: distancia, elevation: subida };
   };
 
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
@@ -1112,6 +1135,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setRecoverySeconds(persisted?.recoverySeconds ?? saved.recoverySeconds);
         setSplits(persisted?.splits ?? saved.splits);
         setHrZones(persisted?.hrZones ?? saved.hrZones);
+        if (persisted?.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
+        if (persisted?.splitsRead) parciaisLidasRef.current = persisted.splitsRead;
 
         setOfficialTime(persisted?.officialTime ?? saved.officialTime);
         setPosition(persisted?.position ?? saved.position);
@@ -1269,6 +1294,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.recoverySeconds !== undefined) setRecoverySeconds(persisted.recoverySeconds);
     if (persisted.splits) setSplits(persisted.splits);
     if (persisted.hrZones) setHrZones(persisted.hrZones);
+    if (persisted.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
+    if (persisted.splitsRead) parciaisLidasRef.current = persisted.splitsRead;
     if (persisted.officialTime !== undefined) setOfficialTime(persisted.officialTime);
     if (persisted.position !== undefined) setPosition(persisted.position);
     if (persisted.bibNumber !== undefined) setBibNumber(persisted.bibNumber);
@@ -1336,6 +1363,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     sweatLossMl, totalSteps, maxPace, elevationLoss, aerobicThreshold, anaerobicThreshold,
     hrRecovery, groundContactTime, flightTime, verticalOscillation, asymmetryPct, legStiffness,
     warmupMinutes, recoverySeconds, splits, hrZones,
+    // A assinatura das zonas lidas (revisão 2 da 19.ª, médio 9): sem ela, depois de recarregar as mesmas
+    // zonas passavam por escritas à mão e travavam acima dos 10 %.
+    hrZonesRead: zonasLidasRef.current,
+    splitsRead: parciaisLidasRef.current,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
   };
@@ -2301,7 +2332,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (extractedDetails.recovery_seconds) setRecoverySeconds(extractedDetails.recovery_seconds);
 
       if (extractedDetails.splits) {
-        setSplits(extractedDetails.splits.map(splitToForm));
+        const lidas = extractedDetails.splits.map(splitToForm);
+        parciaisLidasRef.current = parciaisAssinatura(lidas);
+        setSplits(lidas);
       }
       if (extractedDetails.hr_zones) {
         const lidas = extractedDetails.hr_zones.map(z => ({
@@ -2699,7 +2732,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         else kept += 1;
       }
       if (Array.isArray(read.splits) && read.splits.length && !(now.splits || []).length) {
-        setSplits(read.splits.map(splitToForm));
+        const lidas = read.splits.map(splitToForm);
+        parciaisLidasRef.current = parciaisAssinatura(lidas);
+        setSplits(lidas);
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
@@ -3090,7 +3125,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             type="button"
             aria-pressed={runEffortRpe === i + 1}
             onClick={() => { setRunEffortRpe(runEffortRpe === i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
-            className="v2-btn is-quiet is-sm v2-num"
+            className="v2-btn is-quiet is-pick is-area-run is-sm v2-num"
           >
             {i + 1}
           </button>
@@ -3186,6 +3221,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const zonasTrava = zonasAcima && !zonasLidas && zonasSoma > zonasTotal + Math.max(5, zonasTotal * 0.1);
   const zonasAviso = zonasAcima && !zonasTrava
     ? `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min). Se o relógio conta o tempo total e a duração é em movimento, está certo.`
+    : null;
+  /* As parciais lidas e intocadas (4.ª revisão, médio 3): com os tempos acima da duração, uma paragem com
+     a duração em movimento é legítima, como nas zonas. Só se avisa; escritas à mão, travam. */
+  const parciaisLidas = !!parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(splits);
+  const parciaisSomaProblema = splitsTimeSumProblem({ splits, runSeconds: parseDurationToSeconds(runDuration) });
+  const parciaisAviso = parciaisLidas && parciaisSomaProblema
+    ? `${parciaisSomaProblema.replace(/ Confirma os tempos\.$/, '')} Se o relógio conta o tempo total e a duração é em movimento, está certo.`
     : null;
   const hrZoneRowProblem = (idx) => {
     if (hrZonesUntouched) return null;
@@ -3301,7 +3343,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.'}
         </p>
       )}
-      <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => { setManualOpenV2(true); focusFirstField(); }}>
+      <button type="button" className="v2-reg-manual" data-testid="v2-reg-manual" onClick={() => { setManualOpenV2(true); focusFirstField(); }}>
         Preencher à mão
       </button>
     </>
@@ -3533,7 +3575,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             <dl className="v2-runreg-facts">
               <div><dt>Distância</dt><dd className="v2-num">{raceDistanceLabel(raceEvent.distance_km)}</dd></div>
               <div><dt>Terreno</dt><dd>{raceTerrainLabel(raceEvent.race_type)}</dd></div>
-              {raceEvent.elevation_gain_m ? <div><dt>Desnível</dt><dd className="v2-num">{`${raceEvent.elevation_gain_m} m de desnível positivo`}</dd></div> : null}
+              {raceEvent.elevation_gain_m ? <div><dt>Subida total</dt><dd className="v2-num">{`${raceEvent.elevation_gain_m} m`}</dd></div> : null}
               {objetivo && <div data-testid="v2-runreg-objetivo"><dt>Objetivo</dt><dd className="v2-num">{objetivo}</dd></div>}
             </dl>
             <p className="v2-runreg-hint">Estes dados vêm da agenda, e é lá que se mudam.</p>
@@ -3546,6 +3588,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 onClick={() => {
                   setRaceId(null);
                   setRacePickedHere(false);
+                  largarOQueAProvaTrouxe();
                   setTimeout(() => document.getElementById('rr-qual-prova')?.focus(), 0);
                 }}
               >
@@ -3564,7 +3607,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           <div className="flex flex-wrap gap-1.5 mt-3">
             <span style={pill}>{raceDistanceLabel(raceEvent.distance_km)}</span>
             <span style={pill}>{raceTerrainLabel(raceEvent.race_type)}</span>
-            {raceEvent.elevation_gain_m ? <span style={pill}>{`${raceEvent.elevation_gain_m} m D+`}</span> : null}
+            {raceEvent.elevation_gain_m ? <span style={pill}>{`${raceEvent.elevation_gain_m} m de subida`}</span> : null}
           </div>
           {objetivo && (
             <div
@@ -3824,8 +3867,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                     onChange={e => { typeTouchedRef.current = true; setRunTrainingType(e.target.value); setIsFormDirty(true); }}
                   >
                     <optgroup label="Corrida solta">
-                      <option value="continuo">Contínuo</option>
-                      <option value="longo">Longo</option>
+                      <option value="continuo">Corrida contínua</option>
+                      <option value="longo">Rodagem longa</option>
                       <option value="recuperacao">Recuperação</option>
                     </optgroup>
                     <optgroup label="Estruturado">
@@ -3840,7 +3883,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       <option value="tecnico">Técnico (trilho)</option>
                     </optgroup>
                   </FieldSelect>
-                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.'}</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Corrida contínua». Só muda se for um treino estruturado.' : 'A maioria das corridas é «Corrida contínua». Só muda se for um treino estruturado.'}</p>
                   {renderFieldErrorV2(['rr-tipo-de-treino'])}
                 </RunTrainingTypeHelp>
               </div>
@@ -4234,72 +4277,72 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         {metricGroup(boxed ? 'Fisiologia & Relógio' : (flatTitled ? 'Fisiologia e relógio' : null), (
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível subida (m)', 'Desnível positivo (metros)')}</label>
+                  <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Subida total (m)', 'Subida total (metros)')}</label>
                   <FieldInput id="rr-desnivel-subida-m" problem={valueProblem('elevation_m', elevationGain, savedForm?.elevationGain)} 
-                    number="metros" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
+                    number="metros" placeholder={lbl('ex.: 120', 'ex.: 120')} 
                     value={elevationGain} onChange={e=>{setElevationGain(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
-                  <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível descida (m)', 'Desnível negativo (metros)')}</label>
+                  <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Descida total (m)', 'Descida total (metros)')}</label>
                   <FieldInput id="rr-desnivel-descida-m" problem={valueProblem('elevation_m', elevationLoss, savedForm?.elevationLoss)} 
-                    number="metros" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
+                    number="metros" placeholder={lbl('ex.: 80', 'ex.: 80')} 
                     value={elevationLoss} onChange={e=>{setElevationLoss(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-cadencia-media-spm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Cadência média (spm)', 'Cadência média (passos por minuto)')}</label>
                   <FieldInput id="rr-cadencia-media-spm" problem={valueProblem('cadence_spm', cadence, savedForm?.cadence)}
-                    type="number" placeholder={lbl('Ex: 158', 'Ex.: 158')}
+                    type="number" placeholder={lbl('ex.: 158', 'ex.: 158')}
                     value={cadence} onChange={e=>{setCadence(e.target.value); setIsFormDirty(true);}}
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-cadencia-max-spm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Cadência máx (spm)', 'Cadência máxima (passos por minuto)')}</label>
                   <FieldInput id="rr-cadencia-max-spm" problem={valueProblem('cadence_spm', maxCadence, savedForm?.maxCadence)}
-                    type="number" placeholder={lbl('Ex: 175', 'Ex.: 175')}
+                    type="number" placeholder={lbl('ex.: 175', 'ex.: 175')}
                     value={maxCadence} onChange={e=>{setMaxCadence(e.target.value); setIsFormDirty(true);}}
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-calorias-kcal" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Calorias (kcal)', 'Calorias (quilocalorias)')}</label>
                   <FieldInput id="rr-calorias-kcal" problem={valueProblem('calories_kcal', calories, savedForm?.calories)}
-                    number="metros" placeholder={lbl('Ex: 450', 'Ex.: 450')}
+                    number="metros" placeholder={lbl('ex.: 450', 'ex.: 450')}
                     value={calories} onChange={e=>{setCalories(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-vo2-max" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('VO2 máx', 'VO2 máximo')}</label>
                   <FieldInput id="rr-vo2-max" problem={valueProblem('vo2_max', vo2Max, savedForm?.vo2Max)} 
-                    number="decimal" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
+                    number="decimal" placeholder={lbl('ex.: 48.5', 'ex.: 48,5')} 
                     value={vo2Max} onChange={e=>{setVo2Max(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-media-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC média (bpm)', 'Frequência cardíaca média (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-media-bpm" problem={valueProblem('heart_rate_bpm', avgHeartRate, savedForm?.avgHeartRate)} 
-                    type="number" placeholder={lbl('Ex: 142', 'Ex.: 142')} 
+                    type="number" placeholder={lbl('ex.: 142', 'ex.: 142')} 
                     value={avgHeartRate} onChange={e=>{setAvgHeartRate(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-maxima-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC máxima (bpm)', 'Frequência cardíaca máxima (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-maxima-bpm" problem={valueProblem('heart_rate_bpm', maxHeartRate, savedForm?.maxHeartRate) || hrOrderProblem} 
-                    type="number" placeholder={lbl('Ex: 172', 'Ex.: 172')} 
+                    type="number" placeholder={lbl('ex.: 172', 'ex.: 172')} 
                     value={maxHeartRate} onChange={e=>{setMaxHeartRate(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-limiar-aerobio-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC Limiar Aeróbio (bpm)', 'Limiar aeróbio (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-limiar-aerobio-bpm" problem={valueProblem('heart_rate_bpm', aerobicThreshold, savedForm?.aerobicThreshold)} 
-                    type="number" placeholder={lbl('Ex: 145', 'Ex.: 145')} 
+                    type="number" placeholder={lbl('ex.: 145', 'ex.: 145')} 
                     value={aerobicThreshold} onChange={e=>{setAerobicThreshold(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-limiar-anaerobio-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC Limiar Anaeróbio (bpm)', 'Limiar anaeróbio (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-limiar-anaerobio-bpm" problem={valueProblem('heart_rate_bpm', anaerobicThreshold, savedForm?.anaerobicThreshold)} 
-                    type="number" placeholder={lbl('Ex: 165', 'Ex.: 165')} 
+                    type="number" placeholder={lbl('ex.: 165', 'ex.: 165')} 
                     value={anaerobicThreshold} onChange={e=>{setAnaerobicThreshold(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4310,42 +4353,42 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <div>
                   <label htmlFor="rr-contacto-solo-ms" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Contacto Solo (ms)', 'Contacto com o solo (milissegundos)')}</label>
                   <FieldInput id="rr-contacto-solo-ms" problem={valueProblem('ground_contact_ms', groundContactTime, savedForm?.groundContactTime)} 
-                    type="number" placeholder={lbl('Ex: 215', 'Ex.: 215')} 
+                    type="number" placeholder={lbl('ex.: 215', 'ex.: 215')} 
                     value={groundContactTime} onChange={e=>{setGroundContactTime(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-tempo-de-voo-ms" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Tempo de Voo (ms)', 'Tempo de voo (milissegundos)')}</label>
                   <FieldInput id="rr-tempo-de-voo-ms" problem={valueProblem('flight_time_ms', flightTime, savedForm?.flightTime)} 
-                    type="number" placeholder={lbl('Ex: 190', 'Ex.: 190')} 
+                    type="number" placeholder={lbl('ex.: 190', 'ex.: 190')} 
                     value={flightTime} onChange={e=>{setFlightTime(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-oscilacao-vertical-cm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Oscilação Vertical (cm)', 'Oscilação vertical (centímetros)')}</label>
                   <FieldInput id="rr-oscilacao-vertical-cm" problem={valueProblem('vertical_oscillation_cm', verticalOscillation, savedForm?.verticalOscillation)} 
-                    number="decimal" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
+                    number="decimal" placeholder={lbl('ex.: 8.5', 'ex.: 8,5')} 
                     value={verticalOscillation} onChange={e=>{setVerticalOscillation(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-assimetria" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Assimetria (%)', 'Assimetria (percentagem)')}</label>
                   <FieldInput id="rr-assimetria" problem={valueProblem('asymmetry_pct', asymmetryPct, savedForm?.asymmetryPct)} 
-                    number="decimal" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
+                    number="decimal" placeholder={lbl('ex.: 48.2', 'ex.: 48,2')} 
                     value={asymmetryPct} onChange={e=>{setAsymmetryPct(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-rigidez-perna-kn-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Rigidez Perna (kN/m)', 'Rigidez da perna (quilonewtons por metro)')}</label>
                   <FieldInput id="rr-rigidez-perna-kn-m" problem={valueProblem('leg_stiffness', legStiffness, savedForm?.legStiffness)} 
-                    number="decimal" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
+                    number="decimal" placeholder={lbl('ex.: 11.5', 'ex.: 11,5')} 
                     value={legStiffness} onChange={e=>{setLegStiffness(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-pace-max-min-km" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Pace máx (min/km)', 'Ritmo máximo (minutos por quilómetro)')}</label>
                   <FieldInput id="rr-pace-max-min-km" problem={paceProblem(maxPace, parsePaceToSeconds(savedForm?.maxPace))} 
-                    type="text" placeholder={lbl('Ex: 4:15', 'Ex.: 4:15')} 
+                    type="text" placeholder={lbl('ex.: 4:15', 'ex.: 4:15')} 
                     value={maxPace} onChange={e=>{setMaxPace(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4356,14 +4399,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <div>
                   <label htmlFor="rr-perda-transpiracao-ml" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Perda transpiração (ml)', 'Perda por transpiração (mililitros)')}</label>
                   <FieldInput id="rr-perda-transpiracao-ml" problem={valueProblem('sweat_loss_ml', sweatLossMl, savedForm?.sweatLossMl)} 
-                    number="metros" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
+                    number="metros" placeholder={lbl('ex.: 850', 'ex.: 850')} 
                     value={sweatLossMl} onChange={e=>{setSweatLossMl(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-passos-totais" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Passos totais</label>
                   <FieldInput id="rr-passos-totais" problem={valueProblem('total_steps', totalSteps, savedForm?.totalSteps)} 
-                    number="metros" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
+                    number="metros" placeholder={lbl('ex.: 12500', 'ex.: 12500')} 
                     value={totalSteps} onChange={e=>{setTotalSteps(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4379,7 +4422,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               <div className="flex items-center justify-between mb-2">
                 <p id="rr-zonas-titulo" className="text-[12px] font-bold text-[var(--text-3)]">{lbl('Zonas de FC (tempo em cada zona)', 'Zonas de frequência cardíaca (tempo em cada zona)')}</p>
                 <AddButton
-                  onClick={() => { setHrZones([...hrZones, { zone: '', minutes: '' }]); setIsFormDirty(true); }}
+                  onClick={() => {
+                    const i = hrZones.length;
+                    setHrZones([...hrZones, { zone: '', minutes: '' }]); setIsFormDirty(true);
+                    // O foco vai à zona nova, como nas parciais (19.ª crítica).
+                    setTimeout(() => document.getElementById(`rr-zona-z-${i}`)?.focus(), 0);
+                  }}
                   variant="run"
                   type="button"
                   // Design v2: em texto normal, não em maiúsculas.
@@ -4394,6 +4442,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 hrZones.map((z, idx) => (
                   <FieldRow key={idx} ids={[`rr-zona-min-${idx}`]} className="flex items-center gap-1.5">{(report) => (<>
                     <FieldSelect 
+                      id={`rr-zona-z-${idx}`}
                       aria-label={`Zona de FC na linha ${idx + 1}`}
                       value={z.zone} 
                       onChange={e => { const copy = [...hrZones]; copy[idx].zone = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
@@ -4410,7 +4459,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       onChange={e => { const copy = [...hrZones]; copy[idx].minutes = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
                     />
                     <button 
-                      onClick={() => { setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true); }} 
+                      onClick={(e) => {
+                        const grupo = e.currentTarget.closest('[role="group"]');
+                        setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true);
+                        focusAfterRemove({ scope: grupo, prefix: 'Remover zona ', index: idx, fallback: () => grupo?.querySelector('button') });
+                      }} 
                       type="button" 
                       aria-label={`Remover zona ${idx + 1}`}
                       className="v2-act is-icon"
@@ -4457,6 +4510,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const tempoIgual = (s) => !!parcialGravada(s) && parcialGravada(s).minutes === s.minutes;
   // A soma das parciais diz-se na última com distância (18.ª crítica, P2); as gravadas iguais não travam.
   const ultimaParcialComKm = splits.every(kmIgual) ? -1 : splits.reduce((u, s, i) => (String(s.distance_km ?? '').trim() ? i : u), -1);
+  // E a soma dos tempos, na última com tempo (19.ª crítica, como a das distâncias).
+  const ultimaParcialComTempo = splits.every(tempoIgual) ? -1 : splits.reduce((u, s, i) => (String(s.minutes ?? '').trim() ? i : u), -1);
   function renderSplits(boxed) {
     return (
           <div role="group" aria-labelledby="rr-parciais-titulo" className={boxed ? 'bg-[var(--surface-glass)] rounded-xl p-3 border border-[var(--border-glass)] text-white mb-4' : undefined}>
@@ -4484,12 +4539,17 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
                 <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }) || (i === ultimaParcialComKm ? splitsSumProblem({ splits, runKm: runDistance }) : null))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
-                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
-                <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }) || (i === ultimaParcialComTempo && !parciaisLidas ? parciaisSomaProblema : null))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
+                <button onClick={(e) => {
+                  const grupo = e.currentTarget.closest('[role="group"]');
+                  setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true);
+                  focusAfterRemove({ scope: grupo, prefix: 'Remover parcial ', index: i, fallback: () => grupo?.querySelector('button') });
+                }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>
               </>)}</FieldRow>
             ))}
+            {parciaisAviso && <p data-testid="rr-parciais-aviso" className="text-[12px] text-[var(--text-2)] mt-1.5">{parciaisAviso}</p>}
           </div>
     );
   }

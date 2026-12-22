@@ -101,7 +101,7 @@ describe('AnalysisFailure — a causa, dita por ela', () => {
     const aviso = screen.getByTestId('analysis-failure');
     expect(aviso).toHaveAttribute('data-cause', 'offline');
     expect(aviso).toHaveTextContent('Estás sem rede');
-    expect(aviso).toHaveTextContent('Sem rede, a foto não chega a sair do telemóvel. As fotos continuam aqui.');
+    expect(aviso).toHaveTextContent('Sem rede, as imagens não chegam a sair do telemóvel. As fotos continuam aqui.');
   });
 
   it('uma falha qualquer: o título de sempre, e o título dado por quem monta ganha', () => {

@@ -84,7 +84,7 @@ describe('Os passos do arranque no Design v2', () => {
     expect(screen.getByText('Escrever nova memória')).toBeInTheDocument();
     const lista = screen.getByTestId('onboarding-memorias-lista');
     expect(lista.querySelector('ul.v2-arr-rows')).not.toBeNull();
-    const remover = screen.getByRole('button', { name: 'Remover nota: Joelho direito' });
+    const remover = screen.getByRole('button', { name: 'Remover memória: Joelho direito' });
     expect(remover).toHaveClass('v2-arr-del');
     fireEvent.click(remover);
     expect(set).toHaveBeenCalledWith('coach_notes_list', []);
@@ -98,7 +98,7 @@ describe('Os passos do arranque no Design v2', () => {
     const push = screen.getByRole('switch', { name: 'Notificações da Carol' });
     expect(push).toHaveClass('v2-arr-switch');
     expect(push).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('switch', { name: 'Saudação ao abrir a app' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Boas-vindas' })).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(push);
     expect(set).toHaveBeenCalledWith('carol_push_enabled', false);
     semCoresFixas(container);

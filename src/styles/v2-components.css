@@ -35,6 +35,8 @@
 .v2-hero-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-say { margin-top: 12px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
+/* A fala por cima do herói (o hub depois da partida) ficava colada a ele (19.ª crítica). */
+.v2-say + .v2-hero { margin-top: 14px; }
 .v2-say > i { background: var(--v2-carol); border-radius: 2px; }
 .v2-say p { margin: 0; font-size: 15.5px; line-height: 1.45; color: var(--v2-ink); }
 .v2-say .v2-who { color: var(--v2-carol); font-weight: 600; }
@@ -138,6 +140,24 @@
 .v2-btn.is-quiet[aria-pressed="true"] { background: var(--v2-rule); border-color: var(--v2-ink2); color: var(--v2-ink); font-weight: 700; }
 /* Escolhida, o hover não a apaga (o hover comum do is-quiet é mais específico). */
 .v2-btn.is-quiet[aria-pressed="true"]:not(:disabled):is(:hover, :active) { background: var(--v2-rule); }
+/* «Preencher à mão» com o mesmo sítio e peso nos quatro registos (19.ª crítica, consistência): o da
+   Avaliação, ao centro por baixo dos prints, a negrito e sublinhado. */
+.v2-reg-manual {
+  display: block; align-self: center; margin: 4px auto 0; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; cursor: pointer;
+  font: 700 14px var(--v2-font); color: var(--v2-ink);
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.v2-reg-manual:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
+
+/* A escolha marcada num registo, a mesma linguagem nos quatro (19.ª crítica, consistência; PRODUCT.md: pode
+   levar a cor da área): o fundo tingido e o filete da área, como os chips e o tipo de sessão do ginásio. */
+.is-area-run { --pick-bg: var(--tint-run-bg); --pick-bd: var(--tint-run-bd); }
+.is-area-gym { --pick-bg: var(--tint-gym-bg); --pick-bd: var(--tint-gym-bd); }
+.is-area-nutrition { --pick-bg: var(--tint-nutrition-bg); --pick-bd: var(--tint-nutrition-bd); }
+.is-area-body { --pick-bg: var(--tint-body-bg); --pick-bd: var(--tint-body-bd); }
+.v2-btn.is-quiet.is-pick[aria-pressed="true"] { background: var(--pick-bg); border-color: var(--pick-bd); color: var(--v2-ink); font-weight: 700; }
+.v2-btn.is-quiet.is-pick[aria-pressed="true"]:not(:disabled):is(:hover, :active) { background: var(--pick-bg); border-color: var(--pick-bd); color: var(--v2-ink); font-weight: 700; }
 .v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled { opacity: .5; cursor: default; }
 /* Enquanto espera, o botão guarda o foco (aria-disabled): desativado de verdade, o foco caía no body. */
 .v2-btn[aria-disabled="true"] { opacity: .5; cursor: default; }

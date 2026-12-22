@@ -117,7 +117,7 @@ export default function RaceAgendaCardV2({
           {ev.target_time && ev.target_pace_seconds_per_km && (
             <div data-testid="race-agenda-v2-target-pace"><dt>Ritmo-alvo</dt><dd>{`${formatPace(ev.target_pace_seconds_per_km)} /km`}</dd></div>
           )}
-          {ev.elevation_gain_m != null && <div><dt>Desnível</dt><dd>{`+${ev.elevation_gain_m} m D+`}</dd></div>}
+          {ev.elevation_gain_m != null && <div><dt>Subida total</dt><dd>{`${ev.elevation_gain_m} m`}</dd></div>}
           {!done && plan.trainingStatus !== 'not_started' && plan.currentPhase?.evaluation?.gradeLabel && (
             <div><dt>A fase</dt><dd>{plan.currentPhase.evaluation.score != null ? `${sentenceCase(plan.currentPhase.evaluation.gradeLabel)}, ${plan.currentPhase.evaluation.score}%` : sentenceCase(plan.currentPhase.evaluation.gradeLabel)}</dd></div>
           )}

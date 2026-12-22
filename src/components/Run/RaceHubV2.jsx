@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, Info, TrendingUp } from 'lucide-react';
+import { useToast } from '../shared/ToastProvider';
 import '../../styles/v2-components.css';
 import { semTravessao } from '../../utils/noDash';
 import { formatDuration, formatPace } from '../../utils/run';
@@ -118,6 +119,7 @@ function Splits({ plan }) {
 function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) {
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
+  const { showToast } = useToast();
   const startTime = clockText(race?.start_time);
   // Como a v1: com o GPX carregado o percurso já é conhecido, e «Buscar o percurso» não aparece.
   const canFetchRoute = !!onFetchWebInfo && !race?.web_info && !pacingRouteInput(race).hasCourse && !!race?.website?.toString().trim();
@@ -128,7 +130,11 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
     try {
       const file = await renderRacePlanFile(plan, race);
       if (viaShare) await shareOrDownload(file, race?.name ? `Plano · ${race.name}` : 'O meu plano de prova');
-      else downloadFile(file);
+      else {
+        downloadFile(file);
+        // Confirma no fim, com o aviso de sempre (19.ª crítica): o botão voltava ao normal sem dizer nada.
+        showToast('Imagem guardada.', 'success', { haptic: 'success' });
+      }
     } catch (err) {
       if (err?.name !== 'AbortError') {
         setErro(viaShare
@@ -200,7 +206,7 @@ export default function RaceHubV2({
   if (moment === 'longe' || !plan) {
     // Longe, com os dois, eles vão para a grelha de baixo: à direita do herói não se repetem.
     const right = target && predicted && moment === 'longe' ? null
-      : target ? { v: target.timeLabel, l: 'objetivo' } : predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null;
+      : target ? { v: target.timeLabel, l: 'objetivo' } : predicted ? { v: predicted.timeLabel, l: 'previsão' } : null;
     hero = { n: moment === 'dia' ? 'Hoje' : countdown, l: phaseLine, right, race: true };
   } else if (target) {
     /* Com objetivo (decisão do Rui, 2.ª crítica, 2026-11-26): o número grande é o objetivo. A chegada
@@ -223,8 +229,8 @@ export default function RaceHubV2({
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
-      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}` : null,
-      right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
+      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', a previsão' : ''}` : null,
+      right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'previsão' } : null,
       race: false,
       testId: 'race-hub-target-hero',
     };
@@ -235,7 +241,7 @@ export default function RaceHubV2({
     // previsão (a chegada é ela), e o que fica a ver é o objetivo.
     const right = plan.basis === 'previsao'
       ? (target ? { v: target.timeLabel, l: 'objetivo' } : null)
-      : (predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null);
+      : (predicted ? { v: predicted.timeLabel, l: 'previsão' } : null);
     hero = {
       n: finish,
       l: `${moment === 'dia' ? 'chegada planeada' : `chegada planeada, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
@@ -314,7 +320,7 @@ export default function RaceHubV2({
         {longeComDois && (
           <div className="v2-grid" data-testid="race-hub-v2-forecast">
             <div className="v2-cell"><b className="v2-num">{target.timeLabel}</b><span>objetivo{target.paceLabel ? `, ${target.paceLabel}` : ''}</span></div>
-            <div className="v2-cell"><b className="v2-num">{predicted.timeLabel}</b><span>o treino aponta{predicted.paceLabel ? `, ${predicted.paceLabel}` : ''}</span></div>
+            <div className="v2-cell"><b className="v2-num">{predicted.timeLabel}</b><span>previsão{predicted.paceLabel ? `, ${predicted.paceLabel}` : ''}</span></div>
           </div>
         )}
         {moment === 'longe' && forecast?.line && <p className="v2-sub" style={{ marginTop: 10 }} data-testid="race-forecast-line">{semTravessao(forecast.line)}</p>}
@@ -374,8 +380,8 @@ export function doneSentence(breakdown) {
   const prev = breakdown?.rows?.find((r) => r.key === 'previsao');
   if (!prev) return '';
   return prev.delta === 0
-    ? 'Exatamente o que o treino apontava.'
-    : `${curto(prev.delta)} ${prev.delta < 0 ? 'mais rápido' : 'mais lento'} do que o treino apontava.`;
+    ? 'Exatamente a previsão.'
+    : `${curto(prev.delta)} ${prev.delta < 0 ? 'mais rápido' : 'mais lento'} do que a previsão.`;
 }
 
 export function RaceDoneV2({
@@ -467,8 +473,10 @@ export function RaceDoneV2({
         )}
 
         <h2 className="v2-label">E agora?</h2>
-        {/* A próxima prova é a ação principal depois de uma prova: âmbar (pedido do Rui, 2026-12-08). */}
-        <button type="button" className="v2-btn is-race" data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
+        {/* A próxima prova é a ação principal depois de uma prova: âmbar (pedido do Rui, 2026-12-08). Com a
+            prova por registar, a principal é «Registar a prova», e esta fica neutra (19.ª crítica): eram
+            dois botões âmbar iguais. */}
+        <button type="button" className={`v2-btn ${finalSeconds > 0 || race?.status === 'concluida' ? 'is-race' : 'is-quiet'}`} data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
         <button type="button" className="v2-btn is-quiet" data-testid="race-done-talk" onClick={onTalk}>Falar com a Carol</button>
         {onEditRun && (
           <button type="button" className="v2-link" data-testid="race-hub-edit-run" onClick={onEditRun}>Editar o registo</button>

@@ -3,6 +3,7 @@ import { ImagePlus, Loader2, Sparkles, X } from 'lucide-react';
 import '../../../styles/v2-components.css';
 import '../../../styles/v2-partilhadas.css';
 import { printsCount } from '../../../utils/printsText';
+import { focusAfterRemove } from '../../../utils/usefulFocus';
 
 /* Os prints de um registo, opcionais — escolher, ver, tirar e "Ler os prints":
    a Carol lê-os e preenche o formulário SEM gravar; o atleta revê e só
@@ -53,7 +54,7 @@ export default function PhotoReadSection({
   autoReadNote = null,
 }) {
   return (
-    <div className="mb-4" style={{ '--pr-accent': accent }}>
+    <div className="mb-4" data-photo-read="" style={{ '--pr-accent': accent }}>
       {photos.length > 0 ? (
         <>
           <div className="grid grid-cols-3 gap-2 mb-2">
@@ -62,7 +63,12 @@ export default function PhotoReadSection({
                 <img src={p.dataUrl} className="w-full h-full object-cover rounded-xl border border-[var(--border-glass)]" alt={`Print ${i + 1}`} />
                 <button
                   type="button"
-                  onClick={() => onRemove(i)}
+                  onClick={(e) => {
+                    const secao = e.currentTarget.closest('[data-photo-read]');
+                    onRemove(i);
+                    // 19.ª crítica: o «Remover» do print vizinho; sem prints, o campo de juntar.
+                    focusAfterRemove({ scope: secao, prefix: 'Remover print ', index: i, fallback: () => secao?.querySelector('input[type="file"]') });
+                  }}
                   aria-label={`Remover print ${i + 1}`}
                   className="v2-sh-photo-x tap-44 absolute -top-1.5 -right-1.5 transition"
                 >

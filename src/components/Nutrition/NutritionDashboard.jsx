@@ -197,7 +197,10 @@ function EnteredProviders({ entered, children }) {
   );
 }
 
-export default function NutritionDashboard() {
+/* `emptyShown` (19.ª crítica, como a Corrida em A5-13): a Evolução v2 já disse por cima que o período está
+   vazio, com o botão de registar; aqui não se repete (as linhas «ainda sem registos», o «cedo», as notas
+   vazias de «Comer para treinar» e dos micronutrientes). Fica o gráfico, que leva ao dia de hoje. */
+export default function NutritionDashboard({ emptyShown = false } = {}) {
   const waterOn = useFeature('water');
   /* Seletor com useShallow em vez de `useAppStore()` inteiro (2026-10-04): sem
      seletor, qualquer alteração ao store — um deslize entre separadores
@@ -387,6 +390,7 @@ export default function NutritionDashboard() {
     : 'Sem refeições registadas neste período.';
   const eatingNote = v.eating.enough ? null : eatingMinNoteProps(v, today);
   const where = kind === 'semana' ? v.label.range : v.label.title;
+  const semRepetir = emptyShown && v.summary.nDays === 0 && !(v.marked?.n > 0);
 
   return (
     <EnteredProviders entered={entered}>
@@ -397,8 +401,8 @@ export default function NutritionDashboard() {
           navigator={nav}
           // "Só 3 dias fechados em outubro" — ou, com o 1.º registo a meio do
           // período, "Só 2 dias fechados desde 30 set" (os de antes não contam).
-          verdict={cedo ? earlyVerdict(cal, { count: v.closedDays.length, where: desde ? `desde ${desde}` : undefined }) : v.verdict}
-          rows={rows}
+          verdict={semRepetir ? null : cedo ? earlyVerdict(cal, { count: v.closedDays.length, where: desde ? `desde ${desde}` : undefined }) : v.verdict}
+          rows={semRepetir ? [] : rows}
           // Opção B: "Média por dia · 5 de 6 dias com registo completo (1–6 out)"; ao
           // atleta ocasional, "Dias no objetivo · 3 de 6 dias com registo completo".
           averageLabel={summaryHeaderText(v, today)}
@@ -431,17 +435,17 @@ export default function NutritionDashboard() {
             {(kind === 'trimestre' || kind === 'ano') && (
               <NutritionQuarterCharts view={v} metric={metric} onViewWeek={openWeek} onViewPrevious={cal.prev} todayISO={today} />
             )}
-            {v.eating.enough
+            {semRepetir ? null : v.eating.enough
               ? <EatingForTraining view={v} onViewDay={openDay} />
               : <MinDataNote text={eatingNote.text} actionLabel={eatingNote.actionLabel} onAction={eatingNote.goPrev ? cal.prev : undefined} />}
-            <MicronutrientsCard
+            {!semRepetir && <MicronutrientsCard
               title="Micronutrientes · média por dia"
               subtitle={`${where} · ${nDays(v.micros.nDays)}`}
               values={v.micros.avg}
               coverage={v.micros.coverage}
               coverageKnown={v.micros.coverageKnown}
               emptyText="Sem refeições registadas nos dias completos deste período."
-            />
+            />}
           </>
         )}
       </div>

@@ -82,7 +82,7 @@ describe('P1 · refeição: o kg não passa a gramas', () => {
   });
 });
 
-describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
+describe('P1 · memória da Carol: «Remover memória» com «Anular»', () => {
   const NOTAS = [
     { id: 'n1', category: 'limitacao_fisica', note: 'Joelho sensível', source: 'atleta' },
     { id: 'n2', category: 'disponibilidade', note: 'Não treino às segundas', source: 'atleta' },
@@ -92,7 +92,7 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[0]);
     expect(screen.queryByText('Joelho sensível')).toBeNull();
     expect(apagar).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(100); });
@@ -106,7 +106,7 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[0]);
     act(() => { useAppStore.setState({ session: { user: { id: 'u2' } }, profile: { id: 'u2' } }); });
     await act(async () => { vi.advanceTimersByTime(12000); });
     expect(apagar).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe('P1 · memória da Carol: «Remover nota» com «Anular»', () => {
     const apagar = vi.fn(async () => true);
     useAppStore.setState({ coachNotes: NOTAS, deleteCoachNote: apagar, reloadCoachNotes: vi.fn() });
     monta(<CoachMemoryCard />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remover nota' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover memória' })[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
     expect(screen.getByText('Não treino às segundas')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(12000); });

@@ -32,7 +32,7 @@ const NOME = { corrida: 'corrida', ginasio: 'ginásio', prova: 'prova' };
 export function CalendarMonthV2({
   currentDate, onPrev, onNext, daysInMonth, firstWeekday, selectedDate, onSelect,
   racesByDay, runsByDay, gymByDay, mealsByDay, bodyByDay,
-  filter, onChooseType, onChooseRaceStatus, allRuns = null, allGym = null, planByDay = null, canceladas = [],
+  filter, onChooseType, onChooseRaceStatus, allRuns = null, allGym = null, planByDay = null, canceladas = [], onToday = null,
 }) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
@@ -40,9 +40,14 @@ export function CalendarMonthV2({
     <section className="v2-cal" data-testid="calendar-v2">
       <div className="v2-cal-head">
         <button type="button" aria-label="Mês anterior" onClick={onPrev} className="v2-cal-nav"><ChevronLeft size={18} /></button>
-        <h2 className="v2-cal-month" data-testid="calendar-v2-month">{format(currentDate, 'MMMM yyyy', { locale: pt })}</h2>
+        {/* O mês ouve-se ao mudar (19.ª crítica): as setas mudavam-no em silêncio. */}
+        <h2 className="v2-cal-month" data-testid="calendar-v2-month" aria-live="polite">{format(currentDate, 'MMMM yyyy', { locale: pt })}</h2>
         <button type="button" aria-label="Mês seguinte" onClick={onNext} className="v2-cal-nav"><ChevronRight size={18} /></button>
       </div>
+      {/* Noutro mês, o caminho de volta (19.ª crítica). */}
+      {onToday && format(currentDate, 'yyyy-MM') !== todayStr.slice(0, 7) && (
+        <button type="button" className="v2-link v2-cal-today" data-testid="calendar-back-today" onClick={onToday}>Voltar a hoje</button>
+      )}
 
       <div className="v2-cal-grid" role="group" aria-label={format(currentDate, 'MMMM yyyy', { locale: pt })}>
         {DIAS.map((d) => <span key={d} className="v2-cal-wd" aria-hidden="true">{d}</span>)}
@@ -135,7 +140,7 @@ export function CalendarMonthV2({
         ))}
       </div>
       {planByDay && filter.type !== 'nutricao' && filter.type !== 'corpo' && (
-        <DayStateLegend testId="calendar-legend" />
+        <DayStateLegend testId="calendar-legend" semMeio />
       )}
       {filter.type === 'prova' && (
         <div role="group" aria-label="Estado das provas" className="v2-cal-filter v2-cal-filter-2">

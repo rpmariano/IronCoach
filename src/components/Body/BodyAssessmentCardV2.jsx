@@ -103,7 +103,8 @@ export default function BodyAssessmentCardV2({
             onClick={onAskDelete}
             aria-label="Eliminar avaliação"
           >
-            Eliminar avaliação
+            {/* «Eliminar» em todos os registos (19.ª crítica, consistência); o título do diálogo diz o quê. */}
+            Eliminar
           </button>
         )}
       </div>

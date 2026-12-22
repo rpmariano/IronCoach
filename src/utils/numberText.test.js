@@ -23,7 +23,7 @@ describe('a unidade do campo', () => {
     expect(numberFromText('decimal', '800m', 'km')).toBeNull();
     expect(numberTextProblem('decimal', '800m', 'km')).toBe('800 m são 0,8 km: escreve 0,8.');
     expect(numberTextProblem('decimal', '12 kg', 'km')).toBe('Este campo é em km: escreve só o número, sem «kg».');
-    expect(unitFromLabel('Desnível positivo (metros)')).toBe('m');
+    expect(unitFromLabel('Subida total (metros)')).toBe('m');
     expect(unitFromLabel('Peso da série 1 (kg), Supino')).toBe('kg');
     expect(unitFromLabel('Distância total (km, opcional)')).toBe('km');
   });

@@ -296,7 +296,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
   it('objetivo «99:99:99»: os minutos e os segundos vão até 59', () => {
     renderAgenda();
     fillRequiredFields();
-    fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '99:99:99' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '99:99:99' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     expect(screen.getByTestId('ra-erro-goal')).toHaveTextContent('99:99:99 não é um tempo: os minutos e os segundos vão até 59.');
   });
@@ -305,7 +305,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     renderAgenda();
     fillRequiredFields();
     fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '' } });
-    fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '50:00' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '50:00' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     expect(screen.getByTestId('ra-erro-distance')).toBeInTheDocument();
     expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
@@ -323,12 +323,12 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
   function fillRequiredFields() {
     abrirDetalhes();
-    fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
     if (!document.getElementById('ra-data').value) fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
-    fireEvent.change(screen.getByPlaceholderText('Ex.: Lisboa'), { target: { value: 'Porto' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: Lisboa'), { target: { value: 'Porto' } });
     const nivelSelect = screen.getAllByRole('combobox').find((s) => s.value === '');
     fireEvent.change(nivelSelect, { target: { value: 'medio' } });
-    fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '1:00:00' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:00:00' } });
   }
 
   /* Pedido do utilizador: acabada de criar, a página que interessa é a da
@@ -403,7 +403,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
     abrirDetalhes();
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
     expect(screen.getByRole('button', { name: /Guardar prova/i })).toBeEnabled();
 
     // De volta ao hub com a alteração por gravar: a barra fica.
@@ -416,7 +416,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     useAppStore.setState({ editingRaceId: 'race-1', activeTab: 'holistica' });
     renderAgenda();
     abrirDetalhes();
-    fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Corrida do Tejo (editada)' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     await dispensarConfirmacao();
@@ -444,7 +444,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
     // Clica na aba Detalhes da prova
     abrirDetalhes();
-    expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa')).toBeInTheDocument();
 
     // Volta para Treino e evolução
     fireEvent.click(screen.getByRole('tab', { name: /^Treino e evolução$/i }));
@@ -514,12 +514,12 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
       fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
       // 10 km com 200 m D+ → 20 m/km → banda "rolante".
-      fireEvent.change(screen.getByPlaceholderText('Ex.: 1200'), { target: { value: '200' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '200' } });
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
       expect(comboboxes()[1].value).toBe('medio');
 
       // 10 km com 600 m D+ → 60 m/km → banda "montanha": categoria mudou.
-      fireEvent.change(screen.getByPlaceholderText('Ex.: 1200'), { target: { value: '600' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '600' } });
 
       expect(comboboxes()[1].value).toBe('');
     });
@@ -610,7 +610,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       try {
         const { unmount } = renderAgenda();
         abrirDetalhes();
-        fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova a meio de preencher' } });
+        fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova a meio de preencher' } });
 
         // Debounce da persistência (formDraftPersistence.js).
         vi.advanceTimersByTime(700);
@@ -623,7 +623,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
         renderAgenda();
         abrirDetalhes();
 
-        expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('Prova a meio de preencher');
+        expect(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa').value).toBe('Prova a meio de preencher');
       } finally {
         vi.useRealTimers();
       }
@@ -636,7 +636,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
 
       const { unmount } = renderAgenda();
       abrirDetalhes();
-      expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('Rascunho Antigo');
+      expect(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa').value).toBe('Rascunho Antigo');
 
       fillRequiredFields();
       fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
@@ -653,7 +653,7 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       useAppStore.setState({ activeTab: 'holistica' });
       renderAgenda();
       abrirDetalhes();
-      expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa').value).toBe('');
+      expect(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa').value).toBe('');
     });
   });
 });
@@ -854,6 +854,18 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     // E fechar não avisa de alterações por gravar que já não se podem gravar.
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
+  });
+
+  // 19.ª crítica: «Marcar como concluída» tem «Anular», como no Calendário.
+  it('marcar concluída pelo Hub traz «Anular», que a volta a pôr agendada', async () => {
+    useAppStore.setState({ raceEvents: [{ ...EXISTING_RACE, date: diasAntes(3), status: 'agendada' }] });
+    renderAgenda();
+    irPara(/^Treino e evolução$/i);
+    fireEvent.click(screen.getByTestId('race-hub-mark-completed'));
+    fireEvent.click(screen.getByRole('button', { name: /Sim, concluída/i }));
+    await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('concluida'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('agendada'));
   });
 
   it('uma prova já concluída abre só com o hub e "Eliminar prova", e descarta um rascunho antigo dos detalhes', () => {

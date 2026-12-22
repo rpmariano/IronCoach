@@ -36,12 +36,12 @@ function AppLike() {
 
 function preencher() {
   abrirDetalhes();
-  fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
+  fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
   fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
-  fireEvent.change(screen.getByPlaceholderText('Ex.: Lisboa'), { target: { value: 'Porto' } });
+  fireEvent.change(screen.getByPlaceholderText('ex.: Lisboa'), { target: { value: 'Porto' } });
   const nivel = screen.getAllByRole('combobox').find((s) => s.value === '');
   fireEvent.change(nivel, { target: { value: 'medio' } });
-  fireEvent.change(screen.getByPlaceholderText('Ex.: 1:45:00'), { target: { value: '1:00:00' } });
+  fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:00:00' } });
 }
 
 /* Uma prova nova só tem os Detalhes (9.ª crítica, P2); a editar, há o separador. */
@@ -80,7 +80,7 @@ describe('RunAgenda — «Nova prova» a partir do hub de outra prova', () => {
     expect(useAppStore.getState().editingRaceId).toBeNull();
     expect(screen.queryByTestId('race-hub-screen')).toBeNull();
     abrirDetalhes();
-    expect(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa')).toHaveValue('');
+    expect(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa')).toHaveValue('');
     preencher();
     fireEvent.click(screen.getByRole('button', { name: /Guardar prova/i }));
     fireEvent.click(await screen.findByTestId('record-confirmation-close'));
@@ -93,7 +93,7 @@ describe('RunAgenda — «Nova prova» a partir do hub de outra prova', () => {
   it('com alterações por guardar na A, o aviso continua a travar o «Nova prova»', async () => {
     render(<AppLike />);
     abrirDetalhes();
-    fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Meia de Cascais 2' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Meia de Cascais 2' } });
     // O mesmo caminho do «+» no Layout: setActiveTab passa pelo navGuard antes de abrir a nova.
     const seguiu = useAppStore.getState().setActiveTab('calendario');
     expect(seguiu).toBe(false);

@@ -11,7 +11,7 @@ import BugNotificationsHandler from '../shared/BugNotificationsHandler';
 import BrandMark from '../shared/BrandMark';
 import AppBackground from './AppBackground';
 import { scrollToTop as scrollMainToTop, isDashboardSwipe, keepFocusInView } from '../../utils/scrollToTop';
-import { isReturning } from '../../utils/navReturn';
+import { isReturning, rememberTabPlace, restoreTabPlace } from '../../utils/navReturn';
 import WaterSheet from '../Home/WaterSheet';
 import { useFeature } from '../../utils/features';
 import PaceCalculatorSheet from '../shared/PaceCalculatorSheet';
@@ -239,10 +239,20 @@ export default function Layout({ children }) {
       useAppStore.getState().resetToTabRootV2();
       return true;
     }
+    /* Tocar no separador já ativo, sem nada por cima, sobe ao topo (19.ª crítica). */
+    if (tab === activeTab && !openCreationMode) {
+      scrollToTop();
+      return true;
+    }
     /* Vibra só quando o separador muda de facto: uma guarda (alterações por guardar) pode recusar a
        mudança, e aí não houve escolha nenhuma (aviso do hook, 2026-12-08). */
+    if (!openCreationMode) rememberTabPlace(activeTab);
     const moved = setActiveTab(tab);
-    if (moved && tab !== activeTab) haptic('select');
+    if (moved && tab !== activeTab) {
+      haptic('select');
+      // Volta ao sítio onde se estava neste separador, se for o mesmo dia (19.ª crítica).
+      restoreTabPlace(tab);
+    }
     /* Um ecrã por cima que não se feche sozinho tapava o destino (11.ª crítica, P1): com a mudança
        feita, fecha-se. Um com alterações por guardar já a travou antes, no navGuard. */
     if (moved && v2 && useAppStore.getState().openCreationMode) useAppStore.getState().resetToTabRootV2();
@@ -663,10 +673,36 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
       (opener?.isConnected ? opener : back)?.focus?.();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Arrasta para fechar e tem pega, como as outras folhas (19.ª crítica): era a única que não. */
+  const [dragY, setDragY] = useState(0);
+  useEffect(() => {
+    const el = sheetRef?.current;
+    if (!el) return undefined;
+    let startY = 0; let y = 0; let active = false;
+    const start = (e) => { startY = e.touches[0].clientY; y = 0; active = true; };
+    const move = (e) => {
+      if (!active) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy > 0) { if (e.cancelable) e.preventDefault(); y = dy; setDragY(dy); }
+    };
+    const end = () => { const fim = y; active = false; y = 0; if (fim > 60) onClose(); else setDragY(0); };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, [onClose, sheetRef]);
   return (
     <>
       <div className="fixed inset-0 z-40 fade-in v2-fab-scrim" onClick={(e) => { e.stopPropagation(); onClose(); }} />
-      <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="v2-fab-title" className="v2-fab-sheet" data-testid="fab-sheet-v2">
+      <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby="v2-fab-title" className="v2-fab-sheet" data-testid="fab-sheet-v2"
+        style={dragY > 0 ? { transform: `translate(-50%, ${dragY}px)`, transition: 'none' } : undefined}>
+        <div className="flex justify-center pt-1 pb-1"><span aria-hidden="true" className="v2-sh-handle" data-testid="fab-sheet-handle" /></div>
         <div className="v2-fab-head">
           <h2 id="v2-fab-title">{title}</h2>
           <button type="button" className="v2-fab-close" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); onClose(); }}>

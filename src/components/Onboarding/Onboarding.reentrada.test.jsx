@@ -135,17 +135,21 @@ beforeEach(() => {
 
 const irPara = (chave) => { for (let i = 0; i < 10 && passo() !== chave; i += 1) clicar('Continuar'); expect(passo()).toBe(chave); };
 const prova = { id: 'race-1', name: 'Atlantic Cliff', date: addDaysISO(todayISO(), 60), distance_km: 10, race_type: 'estrada', location: 'Sintra', target_time: '55:00', status: 'agendada' };
-const abre = (coachNotes, raceEvents = []) => {
-  seedStore({ id: 'user-1', onboarding_done: true });
+let fim;
+const abre = (coachNotes, raceEvents = [], perfil = {}) => {
+  seedStore({ id: 'user-1', onboarding_done: true, ...perfil });
   useAppStore.setState({ coachNotes, raceEvents });
-  return renderOnboarding({ reentry: true, onDone: vi.fn() });
+  fim = vi.fn();
+  return renderOnboarding({ reentry: true, onDone: fim });
 };
 const esperar = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const KEY = 'ironcoach_onboarding_draft_user-1';
-const rascunho = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+// Um rascunho desta versão leva os valores semeados (_seed); os campos que não estão lá valem os de agora.
+const rascunho = (d) => localStorage.setItem(KEY, JSON.stringify({ _seed: {}, ...d }));
 const terminar = async () => {
   irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
-  await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+  // Na reentrada sem nada mudado no perfil não há UPDATE (3.ª revisão): espera-se pelo fim do arranque.
+  await waitFor(() => expect(fim).toHaveBeenCalled());
 };
 const c1 = { id: 'c1', category: 'contexto_vida', note: 'Tem dois filhos pequenos' };
 const c2 = { id: 'c2', category: 'saude', note: 'Fez uma cirurgia ao joelho em novembro' };
@@ -165,7 +169,7 @@ describe('reentrada: a tabela das memórias', () => {
     fireEvent.change(screen.getByLabelText('Nova memória'), { target: { value: 'Asma ligeira' } });
     clicar('Continuar');
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Asma ligeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Asma ligeira' }));
     await terminar();
     expect(extras()).toEqual([]);
     expect(coachNoteDeletes).toEqual([]);
@@ -179,7 +183,7 @@ describe('reentrada: a tabela das memórias', () => {
   it('da Carol, mostrada e tirada no ecrã: DELETE', async () => {
     abre([c1]);
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: `Remover nota: ${c1.note}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Remover memória: ${c1.note}` }));
     await terminar();
     expect(coachNoteDeletes).toEqual(['c1']);
   });
@@ -193,7 +197,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1], notes_shown_ids: ['c1'], weekly_km: '30' });
     abre([c1, c2]);
     irPara('memorias');
-    expect(screen.getByRole('button', { name: `Remover nota: ${c2.note}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Remover memória: ${c2.note}` })).toBeInTheDocument();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
     expect(coachNoteInserts.filter((n) => n.note === c2.note)).toEqual([]);
@@ -202,7 +206,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1], notes_shown_ids: ['c1'] });
     abre([c1, c2]);
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: `Remover nota: ${c2.note}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Remover memória: ${c2.note}` }));
     await terminar();
     expect(coachNoteDeletes).toEqual(['c2']);
   });
@@ -210,7 +214,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1, c2], notes_shown_ids: ['c1', 'c2'] });
     abre([c1]);
     irPara('memorias');
-    expect(screen.queryByRole('button', { name: `Remover nota: ${c2.note}` })).toBeNull();
+    expect(screen.queryByRole('button', { name: `Remover memória: ${c2.note}` })).toBeNull();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
     expect(coachNoteInserts).toEqual([]);
@@ -232,15 +236,25 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [] });
     abre([c1]);
     irPara('memorias');
-    expect(screen.getByRole('button', { name: `Remover nota: ${c1.note}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Remover memória: ${c1.note}` })).toBeInTheDocument();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
   });
   it('do arranque, intocada: nada; mudada: update por cima do id', async () => {
     const g = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
-    abre([g]);
+    const r = abre([g]);
     await terminar();
     expect(coachNoteUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+    // A metade que faltava (3.ª revisão, menor): mudada, vai por cima do id, sem juntar outra.
+    r.unmount();
+    localStorage.clear();
+    wireSupabase();
+    abre([g]);
+    irPara('objetivo');
+    fireEvent.click(screen.getByRole('button', { name: /Manter-me saudável/ }));
+    await terminar();
+    expect(coachNoteUpdates).toEqual([expect.objectContaining({ id: 'g1', note: expect.stringMatching(/^Manter-me saudável:/) })]);
     expect(coachNoteInserts).toEqual([]);
   });
 });
@@ -277,5 +291,228 @@ describe('sair pelo «Voltar» do primeiro passo', () => {
     abre([]);
     irPara('como-corres');
     expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('33');
+  });
+});
+
+/* 3.ª revisão da 19.ª, grave 2: o rascunho da reentrada guarda o que foi semeado, e só os campos que o
+   atleta mudou vão por cima dos de agora e no pedido. */
+describe('a reentrada junta campo a campo', () => {
+  const PERFIL = { display_name: 'Rui', weight_kg: 80, height_cm: 180, carol_push_enabled: true, carol_welcome_enabled: true };
+  const GOAL = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+  const DISP = { id: 'd1', category: 'disponibilidade', note: 'No arranque declarou 30 km por semana, 4 dias por semana.' };
+  const sairPeloVoltar = () => {
+    while (passo() !== 'quem-es') fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+  };
+
+  it('cenário A: o que mudou no Perfil depois do rascunho fica; só os km dele vão no pedido', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    irPara('como-corres');
+    fireEvent.change(screen.getByLabelText(/Km por semana/i), { target: { value: '33' } });
+    // Sai logo, sem esperar pelo debounce (3.ª revisão, menor): o «Voltar» grava na hora.
+    sairPeloVoltar();
+    r.unmount();
+    abre([GOAL, DISP], [], { ...PERFIL, weight_kg: 72, dietary_notes: 'Alergia a amendoim', dietary_restrictions: ['sem_gluten'], carol_push_enabled: false });
+    irPara('como-corres');
+    expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('33');
+    await terminar();
+    expect(profileUpdates).toEqual([]);
+    expect(coachNoteUpdates).toEqual([expect.objectContaining({ id: 'd1', note: 'No arranque declarou 33 km por semana, 4 dias por semana.' })]);
+    expect(coachNoteInserts).toEqual([]);
+  });
+
+  it('cenário B: as notas do objetivo e da disponibilidade mudadas na Memória não se reescrevem', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    fireEvent.change(screen.getByLabelText(/Como te chamo/i), { target: { value: 'Rui M.' } });
+    sairPeloVoltar();
+    r.unmount();
+    const g = { ...GOAL, note: 'Quero baixar dos 40 min aos 10 km, e o joelho direito não aguenta séries' };
+    const d = { ...DISP, note: 'Corre 30 km por semana, não pode às quartas.' };
+    abre([g, d], [], PERFIL);
+    await terminar();
+    expect(coachNoteUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+    expect(profileUpdates).toEqual([expect.objectContaining({ display_name: 'Rui M.' })]);
+    expect(Object.keys(profileUpdates[0]).sort()).toEqual(['display_name', 'onboarding_done']);
+  });
+
+  it('cenário C: um objetivo apagado na Memória não volta a ser criado', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    fireEvent.change(screen.getByLabelText(/Como te chamo/i), { target: { value: 'Rui M.' } });
+    await esperar(800);
+    sairPeloVoltar();
+    r.unmount();
+    abre([DISP], [], PERFIL);
+    await terminar();
+    expect(coachNoteInserts).toEqual([]);
+    expect(coachNoteUpdates).toEqual([]);
+  });
+
+  it('um rascunho de antes desta versão (sem os valores semeados) descarta-se: partem-se dos de agora', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ display_name: 'Rui', weight_kg: '90', dietary_notes: '', weekly_km: '50', coach_notes_list: [] }));
+    abre([], [], { ...PERFIL, dietary_notes: 'Alergia a amendoim' });
+    expect(screen.getByLabelText(/Peso atual/i)).toHaveValue('80');
+    await terminar();
+    expect(profileUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+  });
+
+  /* Propriedade: reabrir com qualquer rascunho e terminar sem tocar em nada só escreve os campos que o
+     rascunho mudou. Rascunhos gerados com um gerador fixo (o mesmo em cada corrida). */
+  it('propriedade: terminar sem tocar em nada só escreve o que o rascunho mudou', async () => {
+    const { seedDraftFrom } = await import('./Onboarding');
+    // Todos os campos do perfil preenchidos (5.ª revisão): um campo que vai sempre no pedido aparece aqui.
+    const CHEIO = { ...PERFIL, birth_date: '1990-05-01', gender: 'M', training_city: 'Sintra', training_lat: 38.8, training_lon: -9.38, training_altitude_m: 120, resting_hr_bpm: 54, experience_level: 'medio', dietary_restrictions: ['vegetariano'], dietary_notes: 'Alergia a amendoim', water_reminder_enabled: false };
+    const MUDANCAS = {
+      display_name: [{ display_name: 'Outro Nome' }, ['display_name']],
+      weight_kg: [{ weight_kg: '70' }, ['weight_kg']],
+      height_cm: [{ height_cm: '175' }, ['height_cm']],
+      dietary_notes: [{ dietary_notes: 'Sem lactose' }, ['dietary_notes']],
+      dietary_restrictions: [{ dietary_restrictions: ['sem_gluten'] }, ['dietary_restrictions']],
+      resting_hr_bpm: [{ resting_hr_bpm: '50' }, ['resting_hr_bpm']],
+      birth_date: [{ birth_date: '1991-06-02' }, ['birth_date']],
+      carol_welcome_enabled: [{ carol_welcome_enabled: false }, ['carol_welcome_enabled']],
+      water_reminder_enabled: [{ water_reminder_enabled: true }, ['water_reminder_enabled']],
+      weekly_km: [{ weekly_km: '35' }, []],
+    };
+    const chaves = Object.keys(MUDANCAS);
+    let s = 7;
+    const aleatorio = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+    for (let volta = 0; volta < 6; volta += 1) {
+      localStorage.clear();
+      wireSupabase();
+      const escolhidas = chaves.filter(() => aleatorio() < 0.4);
+      const semeado = seedDraftFrom({ profile: { id: 'user-1', onboarding_done: true, ...CHEIO }, coachNotes: [GOAL, DISP], raceEvents: [] });
+      const r = { ...semeado };
+      for (const k of escolhidas) Object.assign(r, MUDANCAS[k][0]);
+      rascunho(r);
+      const vista = abre([GOAL, DISP], [], CHEIO);
+      await terminar();
+      const esperadas = escolhidas.flatMap((k) => MUDANCAS[k][1]);
+      const escritas = profileUpdates.flatMap((u) => Object.keys(u)).filter((k) => k !== 'onboarding_done');
+      expect({ volta, escritas: [...new Set(escritas)].sort() }).toEqual({ volta, escritas: esperadas.sort() });
+      expect(coachNoteInserts).toEqual([]);
+      expect(coachNoteDeletes).toEqual([]);
+      expect(coachNoteUpdates.map((u) => u.id)).toEqual(escolhidas.includes('weekly_km') ? ['d1'] : []);
+      expect(raceInserts).toEqual([]);
+      expect(raceUpdates).toEqual([]);
+      vista.unmount();
+    }
+  });
+});
+
+/* 4.ª revisão, grave: no Chromium o ouvinte de popstate da App, registado primeiro, corria antes do do
+   arranque, e o stopImmediatePropagation não o travava. Simula-se essa ordem (todos os ouvintes pela ordem
+   de registo, sem fase de captura) com a pilha da app montada antes do arranque. */
+describe('o «voltar» com a pilha da app montada primeiro', () => {
+  it('na reentrada, recua um passo; não fecha o arranque', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useAppNavigationHistory } = await import('../../utils/appNavigationHistory');
+    const original = window.addEventListener;
+    const spy = vi.spyOn(window, 'addEventListener').mockImplementation(function (t, f) { return original.call(window, t, f, false); });
+    const closeTopScreen = vi.fn(() => 'closed');
+    const setActiveTab = vi.fn();
+    const pilha = renderHook((p) => useAppNavigationHistory({ setActiveTab, closeTopScreen, ...p }), {
+      initialProps: { activeTab: 'perfil', isCreatingOrEditing: false, ready: true, screen: null },
+    });
+    pilha.rerender({ activeTab: 'perfil', isCreatingOrEditing: true, ready: true, screen: null });
+    abre([]);
+    clicar('Continuar');
+    clicar('Continuar');
+    const antes = passo();
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state })); });
+    expect(closeTopScreen).not.toHaveBeenCalled();
+    expect(passo()).not.toBe(antes);
+    expect(screen.getByTestId('onboarding')).toBeInTheDocument();
+    spy.mockRestore();
+    pilha.unmount();
+  });
+});
+
+/* 5.ª revisão da 19.ª. */
+describe('a reentrada: o que foi gravado, o que se apagou e o «voltar» do telemóvel', () => {
+  const CHEIO = { display_name: 'Rita', birth_date: '1990-05-01', height_cm: 170, weight_kg: 72.5, gender: 'F', training_city: 'Sintra', training_lat: 38.8, training_lon: -9.38, training_altitude_m: null, resting_hr_bpm: 54, experience_level: 'medio', dietary_restrictions: ['sem_gluten'], dietary_notes: 'Alergia a amendoim', carol_push_enabled: false, carol_welcome_enabled: false, water_reminder_enabled: true };
+  const muda = (sel, v) => fireEvent.change(typeof sel === 'string' ? document.querySelector(sel) : screen.getByLabelText(sel), { target: { value: v } });
+  const fecha = async () => { irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro'); await esperar(900); };
+  const voltarAte = (chave) => { for (let i = 0; i < 10 && passo() !== chave; i += 1) fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ })); };
+
+  it('a FC em repouso só vai no pedido se mudou', async () => {
+    abre([], [], CHEIO);
+    irPara('como-comes');
+    const notas = [...document.querySelectorAll('textarea, input')].find((i) => i.value === 'Alergia a amendoim');
+    fireEvent.change(notas, { target: { value: 'Alergia a amendoim e a camarão' } });
+    await fecha();
+    expect(profileUpdates).toHaveLength(1);
+    expect(profileUpdates[0].dietary_notes).toBe('Alergia a amendoim e a camarão');
+    expect(profileUpdates[0]).not.toHaveProperty('resting_hr_bpm');
+  });
+
+  it('apagados de propósito (peso, altura, cidade, FC) vão vazios no pedido, como no Perfil', async () => {
+    abre([], [], CHEIO);
+    for (const id of ['#arr-weight_kg', '#arr-height_cm', '#arr-training_city', '#arr-resting_hr_bpm']) muda(id, '');
+    await fecha();
+    expect(fim).toHaveBeenCalled();
+    expect(profileUpdates).toHaveLength(1);
+    expect(profileUpdates[0]).toMatchObject({ weight_kg: null, height_cm: null, training_city: null, training_lat: null, training_lon: null, resting_hr_bpm: null });
+    expect(profileUpdates[0]).not.toHaveProperty('display_name');
+  });
+
+  it('o objetivo tirado com «Saltar» apaga a nota do objetivo que o arranque gravou', async () => {
+    const g = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+    abre([g], [], CHEIO);
+    irPara('objetivo');
+    clicar('Saltar');
+    await fecha();
+    expect(coachNoteDeletes).toEqual(['g1']);
+    expect(coachNoteUpdates).toEqual([]);
+  });
+
+  it('A→B gravado, o perfil falha, volta a A e repete: fica A', async () => {
+    wireSupabase({ profilesError: { code: '500', message: 'x' } });
+    const g = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+    abre([g], [], CHEIO);
+    muda('#arr-weight_kg', '70');
+    irPara('objetivo');
+    const opcoes = [...document.querySelectorAll('.v2-arr-opt')];
+    const antes = opcoes.find((b) => b.getAttribute('aria-pressed') === 'true');
+    const texto = antes.textContent;
+    fireEvent.click(opcoes.find((b) => b !== antes));
+    await fecha();
+    expect(fim).not.toHaveBeenCalled();
+    expect(coachNoteUpdates).toHaveLength(1);
+    wireSupabase();
+    voltarAte('objetivo');
+    fireEvent.click([...document.querySelectorAll('.v2-arr-opt')].find((b) => b.textContent === texto));
+    await fecha();
+    expect(fim).toHaveBeenCalled();
+    // A última escrita do objetivo é A (o mock recarrega as notas vazias: pode sair como insert).
+    expect([...coachNoteUpdates, ...coachNoteInserts].filter((n) => (n.category || 'objetivo_pessoal') === 'objetivo_pessoal').at(-1)?.note).toBe(g.note);
+  });
+
+  it('33 gravado, o perfil falha, muda para 40 e recarrega: fica 40', async () => {
+    wireSupabase({ profilesError: { code: '500', message: 'x' } });
+    const r = abre([], [], CHEIO);
+    muda('#arr-weight_kg', '70');
+    irPara('como-corres');
+    muda(/Km por semana/i, '33');
+    await fecha();
+    expect(coachNoteInserts).toEqual([expect.objectContaining({ category: 'disponibilidade', note: 'No arranque declarou 33 km por semana.' })]);
+    voltarAte('como-corres');
+    muda(/Km por semana/i, '40');
+    await esperar(900);
+    r.unmount();
+    wireSupabase();
+    abre([{ id: 'k1', category: 'disponibilidade', note: 'No arranque declarou 33 km por semana.' }], [], CHEIO);
+    irPara('como-corres');
+    expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('40');
+    await fecha();
+    expect(coachNoteUpdates).toEqual([expect.objectContaining({ id: 'k1', note: 'No arranque declarou 40 km por semana.' })]);
+  });
+
+  it('o «voltar» do telemóvel no primeiro passo grava o rascunho na hora', () => {
+    abre([], [], CHEIO);
+    muda('#arr-display_name', 'Rita M.');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(JSON.parse(localStorage.getItem(KEY) || '{}').display_name).toBe('Rita M.');
   });
 });

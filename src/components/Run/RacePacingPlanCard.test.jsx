@@ -22,6 +22,7 @@ vi.mock('../../utils/racePlanImage', async (importOriginal) => ({
 }));
 
 const { default: RacePacingPlanCard } = await import('./RacePacingPlanCard');
+const { ToastProvider } = await import('../shared/ToastProvider');
 
 const race = { id: 'r1', name: 'Meia de Lisboa', date: '2026-09-20', start_time: '09:30:00', distance_km: 21.0975 };
 const plan = buildRacePacingPlan({ distanceKm: 21.0975, raceType: 'estrada', targetSeconds: 105 * 60, predictedSeconds: 106 * 60 });
@@ -50,6 +51,13 @@ describe('RacePacingPlanCard — guardar o plano como imagem (ação P.13)', () 
     expect(img.renderRacePlanFile).toHaveBeenCalledWith(plan, race);
     // Sem partilha no browser, não há botão de partilhar.
     expect(screen.queryByTestId('race-pacing-share-image')).not.toBeInTheDocument();
+  });
+
+  // 19.ª crítica: confirma no fim, com o aviso de sempre.
+  it('guardada, diz «Imagem guardada.»', async () => {
+    render(<ToastProvider><RacePacingPlanCard plan={plan} race={race} /></ToastProvider>);
+    fireEvent.click(screen.getByTestId('race-pacing-save-image'));
+    expect(await screen.findByText('Imagem guardada.')).toBeInTheDocument();
   });
 
   it('com partilha no telemóvel, partilhar abre a folha do sistema', async () => {

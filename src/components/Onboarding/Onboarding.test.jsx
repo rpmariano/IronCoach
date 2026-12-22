@@ -520,6 +520,11 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → como comes
     clicar('Continuar'); // → memorias
 
+    // 4 exemplos à vista (19.ª crítica); a fascite está atrás de «Ver mais», e o foco vai para o primeiro que aparece.
+    expect(screen.queryByRole('button', { name: /Fascite plantar/ })).toBeNull();
+    clicar('Ver mais');
+    expect(screen.queryByRole('button', { name: 'Ver mais' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Dor no joelho nas descidas/ })).toHaveFocus());
     // Toca no chip de exemplo de fascite plantar
     clicar(/Fascite plantar/);
     expect(screen.getByTestId('onboarding-memorias-lista')).toBeInTheDocument();
@@ -913,7 +918,7 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     expect(campo).toHaveValue('joelho sensível');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
     expect(campo).toHaveAccessibleDescription(/Já tens esta memória na lista\./);
-    expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Remover memória/ })).toHaveLength(1);
   });
 
   // 19.ª crítica, P2: escrita e não juntada com o +, perdia-se com «Continuar».
@@ -924,7 +929,7 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     clicar('Continuar');
     expect(passo()).not.toBe('memorias');
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
-    expect(screen.getByRole('button', { name: 'Remover nota: Só treino depois das 19h' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remover memória: Só treino depois das 19h' })).toBeInTheDocument();
     expect(screen.getByLabelText('Nova memória')).toHaveValue('');
   });
 
@@ -935,9 +940,9 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
       fireEvent.change(campo, { target: { value: t } });
       clicar('Adicionar à memória');
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Primeira' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover nota: Segunda' })).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Segunda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Primeira' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover memória: Segunda' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Segunda' }));
     await waitFor(() => expect(campo).toHaveFocus());
   });
 });
@@ -1136,8 +1141,14 @@ describe('Onboarding — o histórico depois de fechar', () => {
   it('no fim, as entradas dos passos saem todas antes de sair; o popstate desse recuo não chega à app', async () => {
     const go = espiaGo();
     const onDone = vi.fn();
-    const daApp = vi.fn();
-    window.addEventListener('popstate', daApp);
+    /* A pilha da app de verdade, montada antes (4.ª revisão: é ela que pergunta ao arranque primeiro). Do
+       recuo do fecho não vê nada: não muda de separador, não fecha ecrãs nem recua mais. */
+    const { renderHook } = await import('@testing-library/react');
+    const { useAppNavigationHistory } = await import('../../utils/appNavigationHistory');
+    const setActiveTab = vi.fn();
+    const closeTopScreen = vi.fn();
+    const pilha = renderHook(() => useAppNavigationHistory({ activeTab: 'home', isCreatingOrEditing: false, ready: true, setActiveTab, closeTopScreen }));
+    const back = vi.spyOn(window.history, 'back');
     renderOnboarding({ onDone });
     clicar('Vamos a isso');
     while (passo() !== 'fecho') clicar('Continuar');
@@ -1145,8 +1156,11 @@ describe('Onboarding — o histórico depois de fechar', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(go).toHaveBeenCalledTimes(1);
     expect(go).toHaveBeenCalledWith(-8);
-    expect(daApp).not.toHaveBeenCalled();
-    window.removeEventListener('popstate', daApp);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(closeTopScreen).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+    pilha.unmount();
     go.mockRestore();
   });
   it('na reentrada, o «Voltar» do primeiro passo tira as entradas que ficaram antes de fechar', async () => {
@@ -1253,10 +1267,12 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     { id: 'n-fascite', category: 'saude', note: 'Fascite plantar' },
     { id: 'n-carol', category: 'objetivo_pessoal', note: 'Quer baixar dos 50 minutos.' },
   ];
+  let fimDaReentrada;
   const reentrar = () => {
     seedStore({ id: 'user-1', onboarding_done: true });
     useAppStore.setState({ coachNotes: notas, raceEvents: [prova] });
-    renderOnboarding({ reentry: true, onDone: vi.fn() });
+    fimDaReentrada = vi.fn();
+    renderOnboarding({ reentry: true, onDone: fimDaReentrada });
   };
 
   it('a gravação falha: fica no fecho com o aviso, o rascunho fica e não se marca como feito', async () => {
@@ -1343,10 +1359,12 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
   it('reentrada: a memória tirada da lista apaga-se; as que não se mostraram ficam', async () => {
     reentrar();
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Fascite plantar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Fascite plantar' }));
     irPara('fecho');
     clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    // Sem nada mudado no perfil, a reentrada não faz UPDATE (3.ª revisão): espera-se pelo fim.
+    await waitFor(() => expect(fimDaReentrada).toHaveBeenCalled());
+    expect(profileUpdates).toEqual([]);
     expect(coachNoteDeletes).toEqual(['n-fascite']);
   });
 
@@ -1358,12 +1376,41 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     fireEvent.change(screen.getByLabelText(/km por semana/i), { target: { value: '45' } });
     irPara('fecho');
     clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await waitFor(() => expect(fimDaReentrada).toHaveBeenCalled());
     expect(coachNoteUpdates.map((u) => u.id).sort()).toEqual(['n-disp', 'n-obj']);
     expect(coachNoteUpdates.find((u) => u.id === 'n-obj').note).toMatch(/^Manter-me saudável/);
     expect(coachNoteUpdates.find((u) => u.id === 'n-disp').note).toMatch(/45 km por semana/);
     expect(coachNoteInserts).toHaveLength(0);
     // A nota da Carol sobre o objetivo não se toca.
     expect(coachNoteUpdates.some((u) => u.id === 'n-carol')).toBe(false);
+  });
+});
+
+// 19.ª crítica: «Já uso a app noutro dispositivo» sai antes dos alertas; não liga o push sem subscrição.
+describe('«Já uso a app noutro dispositivo» e o push', () => {
+  beforeEach(() => { seedStore({ id: 'user-1' }); });
+  it('sem subscrição neste dispositivo, o push fica desligado', async () => {
+    renderOnboarding();
+    fireEvent.click(screen.getByRole('button', { name: 'Já uso a app noutro dispositivo' }));
+    await waitFor(() => expect(profileUpdates.some((p) => 'carol_push_enabled' in p)).toBe(true));
+    expect(profileUpdates.find((p) => 'carol_push_enabled' in p).carol_push_enabled).toBe(false);
+  });
+});
+
+// 19.ª crítica: sair do arranque a meio sem o desfazer deixa as entradas dele mortas; o «voltar» salta-as.
+describe('o histórico do arranque abandonado', () => {
+  beforeEach(() => { seedStore({ id: 'user-1' }); });
+  it('desmontado a meio, as entradas que empilhou ficam mortas', async () => {
+    const { isDeadEntry } = await import('../../utils/appNavigationHistory');
+    const push = vi.spyOn(window.history, 'pushState');
+    const { unmount } = renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    const estados = push.mock.calls.map(([s]) => s).filter((s) => s?.ironcoachArranque);
+    expect(estados.length).toBeGreaterThan(0);
+    expect(estados.every((s) => !isDeadEntry(s))).toBe(true);
+    unmount();
+    expect(estados.every((s) => isDeadEntry(s))).toBe(true);
+    push.mockRestore();
   });
 });

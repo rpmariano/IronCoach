@@ -337,6 +337,44 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  // 19.ª crítica: tirar um alimento escrito tem «Anular», que o repõe no mesmo lugar; o foco vai ao vizinho.
+  it('tirar um alimento escrito: «Anular» repõe-no, e o foco vai ao «Remover» do vizinho', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    addItem('Arroz', 100);
+    addItem('Feijão', 80);
+    fireEvent.click(screen.getByRole('button', { name: /Remover Feijão/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Remover Arroz/i })).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(screen.getByText('Feijão')).toBeInTheDocument();
+    expect(screen.getByText('Arroz')).toBeInTheDocument();
+  });
+
+  // 4.ª revisão: fechado o registo, o «Anular» sai com ele (dizia «Anulado.» sem repor nada).
+  it('o «Anular» de um alimento tirado sai com o registo', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const r = render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    addItem('Arroz', 100);
+    addItem('Feijão', 80);
+    fireEvent.click(screen.getByRole('button', { name: /Remover Feijão/i }));
+    expect(await screen.findByRole('button', { name: 'Anular' })).toBeInTheDocument();
+    r.rerender(<ToastProvider><div /></ToastProvider>);
+    const anular = screen.queryByRole('button', { name: 'Anular' });
+    if (anular) fireEvent.click(anular);
+    expect(anular).toBeNull();
+    expect(screen.queryByText('Anulado.')).toBeNull();
+  });
+
+  // 4.ª revisão: tirado o último, o foco vai ao título «Adicionar alimento», não ao campo (abria o teclado).
+  it('tirado o último alimento, o foco vai ao título de juntar, não ao campo do nome', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getByRole('button', { name: /Remover Arroz/i }));
+    await waitFor(() => expect(screen.getByTestId('meal-add-title')).toHaveFocus());
+    expect(screen.getByLabelText('Nome do alimento a adicionar')).not.toHaveFocus();
+  });
+
   it('ao "Guardar refeição", envia todos os alimentos numa só chamada em modo manual', async () => {
     const finalMeal = { id: 'meal-2', coach_notes: 'Boa fonte de proteína.', meal_items: [{ id: 'item-1' }, { id: 'item-2' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: finalMeal }, error: null });
@@ -719,7 +757,7 @@ describe('MealRegistration — guarda de navegação com formulário sujo', () =
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('nutricao');

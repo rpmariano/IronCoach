@@ -1092,7 +1092,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       {/* #120: os prints à cabeça, como na Nova corrida. */}
       {!isEditing && printsSection}
       {shotStage && (
-        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
+        <button type="button" className="v2-reg-manual" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
           Preencher à mão
         </button>
       )}
@@ -1229,7 +1229,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={calories}
                 problem={metricProblem({ calories })}
                 onChange={e => { setCalories(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 350"
+                placeholder="ex.: 350"
               />
             </div>
             <div className="min-w-0">
@@ -1242,7 +1242,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={avgHr}
                 problem={metricProblem({ avgHr })}
                 onChange={e => { setAvgHr(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 135"
+                placeholder="ex.: 135"
               />
             </div>
             <div className="min-w-0">
@@ -1255,7 +1255,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={maxHr}
                 problem={metricProblem({ maxHr }) || hrOrderProblem}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 168"
+                placeholder="ex.: 168"
               />
             </div>
           </div>
