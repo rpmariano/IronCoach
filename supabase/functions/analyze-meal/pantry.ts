@@ -541,6 +541,10 @@ export type CarolQuestion = {
   kind: "preparacao" | "quantidade" | "variante";
   topic: string;
   item_name: string;
+  /** O alimento da pergunta (meal_items.id), quando o nome não chega: um
+   *  registo revisto com alimentos novos (items_new) pode ter dois com o mesmo
+   *  nome. Ausente: vale o nome. null: não é de nenhum. Ver questionItem. */
+  item_id?: string | null;
   question: string;
   options: string[];
   assumed: string;
