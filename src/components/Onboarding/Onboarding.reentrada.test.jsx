@@ -542,3 +542,115 @@ describe('a reentrada: o que foi gravado, o que se apagou e o «voltar» do tele
     expect(JSON.parse(localStorage.getItem(KEY) || '{}').display_name).toBe('Rita M.');
   });
 });
+
+/* 5.ª revisão (bloqueante da 6.ª): um número ou uma data que não se lê não é «vazio». O rascunho guarda o
+   texto à parte; nada desse campo se envia nem se apaga, seja qual for a saída, e ao voltar o campo mostra-o. */
+describe('o texto que não se lê no arranque', () => {
+  const G = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+  const D = { id: 'd1', category: 'disponibilidade', note: 'No arranque declarou 40 km por semana, 4 dias por semana.' };
+  const P = { display_name: 'Rita', birth_date: '1990-05-01', height_cm: 170, weight_kg: 72.5, gender: 'F', training_city: 'Sintra', training_lat: 38.8, training_lon: -9.38, training_altitude_m: null, resting_hr_bpm: 54, experience_level: 'medio', dietary_restrictions: ['sem_gluten'], dietary_notes: 'Alergia a amendoim', carol_push_enabled: false, carol_welcome_enabled: false, water_reminder_enabled: true };
+  const CAMPOS = [
+    { nome: 'km', id: 'weekly_km', passo: 'como-corres', texto: '30-40', nota: true },
+    { nome: 'dias', id: 'days_per_week', passo: 'como-corres', texto: '4-5', nota: true },
+    { nome: 'peso', id: 'weight_kg', passo: 'quem-es', texto: '7o' },
+    { nome: 'altura', id: 'height_cm', passo: 'quem-es', texto: '17o' },
+    { nome: 'FC', id: 'resting_hr_bpm', passo: 'quem-es', texto: '5x' },
+    { nome: 'nascimento', id: 'birth_date', passo: 'quem-es', data: true },
+  ];
+  const SAIDAS = ['Saltar', 'Voltar', 'voltar do telemóvel', 'recarregar', 'terminar'];
+  let vista;
+  const reabre = async () => { await esperar(900); vista.unmount(); vista = abre([G, D], [], P); };
+  const escreve = (c) => {
+    const el = document.querySelector(`#arr-${c.id}`);
+    if (c.data) {
+      Object.defineProperty(el, 'validity', { value: { badInput: true }, configurable: true });
+      fireEvent.change(el, { target: { value: '' } });
+    } else {
+      fireEvent.change(el, { target: { value: c.texto } });
+    }
+  };
+  // Tenta chegar ao fim pelo «Continuar»; um campo por ler trava-o, e aí fica.
+  const tentaTerminar = async () => {
+    for (let i = 0; i < 12; i += 1) {
+      if (passo() === 'prova') { clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro'); break; }
+      const antes = passo();
+      clicar('Continuar');
+      if (passo() === antes) break;
+    }
+    await esperar(900);
+  };
+  const nadaDoCampo = (c) => {
+    for (const u of profileUpdates) expect(u).not.toHaveProperty(c.id);
+    expect(coachNoteDeletes).toEqual([]);
+    if (c.nota) { expect(coachNoteUpdates).toEqual([]); expect(coachNoteInserts).toEqual([]); }
+  };
+
+  for (const c of CAMPOS) {
+    for (const saida of SAIDAS) {
+      if (saida === 'Saltar' && c.passo !== 'como-corres') continue; // «Quem és» não tem «Saltar»
+      it(`${c.nome} × ${saida}: nada desse campo se envia nem se apaga`, async () => {
+        vista = abre([G, D], [], P);
+        if (c.passo !== 'quem-es') irPara(c.passo);
+        escreve(c);
+        if (saida === 'Saltar') fireEvent.click(screen.getByRole('button', { name: 'Saltar' }));
+        else if (saida === 'Voltar') { fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ })); if (c.passo === 'quem-es') await reabre(); }
+        else if (saida === 'voltar do telemóvel') { act(() => { window.dispatchEvent(new PopStateEvent('popstate')); }); if (c.passo === 'quem-es') await reabre(); }
+        else if (saida === 'recarregar') await reabre();
+        await tentaTerminar();
+        nadaDoCampo(c);
+        // Fora do «Saltar», o campo mostra outra vez o que se escreveu (a data incompleta fica a de antes).
+        const el = document.querySelector(`#arr-${c.id}`);
+        if (saida !== 'Saltar' && el) expect(el.value).toBe(c.data ? P.birth_date : c.texto);
+        vista.unmount();
+      });
+    }
+  }
+
+  // As reproduções do revisor (rev5b).
+  it('«30-40», «Continuar» e «Saltar», com km e dias na conta: nada se apaga nem se reescreve', async () => {
+    vista = abre([G, D], [], P);
+    irPara('como-corres');
+    fireEvent.change(document.querySelector('#arr-weekly_km'), { target: { value: '30-40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar' }));
+    await tentaTerminar();
+    expect(fim).toHaveBeenCalled();
+    expect(coachNoteDeletes).toEqual([]);
+    expect(coachNoteUpdates).toEqual([]);
+    expect(profileUpdates).toEqual([]);
+    vista.unmount();
+  });
+  it('peso «7o», «Voltar» e reabrir: o campo mostra «7o», com a frase', async () => {
+    vista = abre([G, D], [], P);
+    fireEvent.change(document.querySelector('#arr-weight_kg'), { target: { value: '7o' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ }));
+    expect(JSON.parse(localStorage.getItem(KEY))._ilegivel).toEqual({ weight_kg: '7o' });
+    vista.unmount();
+    vista = abre([G, D], [], P);
+    const peso = document.querySelector('#arr-weight_kg');
+    expect(peso).toHaveValue('7o');
+    expect(peso).toHaveAttribute('aria-invalid', 'true');
+    vista.unmount();
+  });
+  it('corrigido o número, sai a marca e o valor lido grava-se', async () => {
+    vista = abre([G, D], [], P);
+    fireEvent.change(document.querySelector('#arr-weight_kg'), { target: { value: '7o' } });
+    fireEvent.change(document.querySelector('#arr-weight_kg'), { target: { value: '70' } });
+    await tentaTerminar();
+    expect(profileUpdates).toEqual([expect.objectContaining({ weight_kg: 70 })]);
+    vista.unmount();
+  });
+  it('no primeiro arranque, um ilegível nunca é gravado', async () => {
+    seedStore({ id: 'user-1' });
+    fim = vi.fn();
+    vista = renderOnboarding({ onDone: fim });
+    clicar('Vamos a isso');
+    fireEvent.change(document.querySelector('#arr-weight_kg'), { target: { value: '7o' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ }));
+    // A saída que grava sem passar pelos passos.
+    fireEvent.click(screen.getByRole('button', { name: 'Já uso a app noutro dispositivo' }));
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    expect(profileUpdates.at(-1)).not.toHaveProperty('weight_kg');
+    vista.unmount();
+  });
+});

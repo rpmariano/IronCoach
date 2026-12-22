@@ -445,6 +445,29 @@ describe('entradas mortas', () => {
     expect(isDeadEntry(null)).toBe(false);
   });
 
+  // 5.ª revisão (menor): o arranque desmontado a meio deixava um «voltar» sem efeito no ecrã de agora.
+  it('saltadas as entradas de um arranque desmontado, o «voltar» é do ecrã de agora', async () => {
+    const { navState, markEntriesDead } = await import('./appNavigationHistory');
+    const { setActiveTab, rerender } = setup();
+    act(() => {}); // pronta
+    rerender({ activeTab: 'perfil', isCreatingOrEditing: false, ready: true });
+    markEntriesDead('s-desmontado');
+    // As duas entradas do arranque, mortas: saltam-se.
+    estado.mockReturnValue(navState({ ironcoachNav: false, ironcoachArranque: 2, sessao: 's-desmontado' }));
+    act(() => { firePopState(); });
+    estado.mockReturnValue(navState({ ironcoachNav: false, ironcoachArranque: 1, sessao: 's-desmontado' }));
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    // A entrada viva do Perfil: não para nela, recua mais uma.
+    estado.mockReturnValue(navState());
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(3);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    // A do Início: esse é o «voltar» do atleta.
+    act(() => { firePopState(); });
+    expect(setActiveTab).toHaveBeenCalledWith('home');
+  });
+
   // 4.ª revisão (menor): recarregar no primeiro ecrã deixava um «voltar» sem efeito.
   it('recarregada no primeiro ecrã numa entrada da carga anterior, recua já até à primeira viva', () => {
     estado.mockReturnValue({ ironcoachNav: true, carga: 'outra' });

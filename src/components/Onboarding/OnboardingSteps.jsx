@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import {
   Eye, PenLine, Clock, Trophy, TrendingUp, Heart, RotateCcw,
@@ -67,16 +67,39 @@ function FieldLabel({ children }) {
   return <span className="v2-arr-label">{children}</span>;
 }
 
+/* O texto que não se leu, por campo (5.ª revisão): o rascunho guarda-o à parte (_ilegivel), para «vazio»
+   e «ilegível» não serem o mesmo. Um ilegível nunca se grava nem conta como apagado, e ao voltar ao passo
+   ou reabrir o arranque o campo mostra-o, com a sua frase. `marcar(campo, texto | null)`. */
+export const IlegiveisContext = createContext(null);
+
 /* Campo real: <input>/<select>/<textarea>, nunca uma <div> a fazer de campo (auditoria UX/UI,
    achado 11). 48 px de caixa; o poço e o foco são os do v2. `narrow` dá-lhe a largura fixa de
    112 px dentro de uma .v2-arr-row (a altura, a FC). */
 export function Field({ label, as = 'input', suffix, narrow = false, className = '', style, error: formError = null, onBlur, onInput, number, ...rest }) {
   // A unidade do campo é a do sufixo: «12 kg» na distância não passa por 12 km (revisão do 16.º lote, B1).
   const unit = typeof suffix === 'string' ? unitKey(suffix) : null;
-  const numberProps = useNumberText(number, rest.value, rest.onChange, null, unit);
+  const ilegiveis = useContext(IlegiveisContext);
+  const campo = typeof rest.id === 'string' && rest.id.startsWith('arr-') ? rest.id.slice(4) : null;
+  const textoGuardado = number && campo ? ilegiveis?.textos?.[campo] || null : null;
+  const marcar = campo && ilegiveis?.marcar ? (texto) => ilegiveis.marcar(campo, texto) : null;
+  // Um número: o valor lido vai ao rascunho, e o texto que não se leu fica à parte.
+  const aoMudarNumero = marcar && number && rest.onChange
+    ? (e) => { rest.onChange(e); marcar(e.target.value === '' && String(e.target.text ?? '').trim() ? e.target.text : null); }
+    : rest.onChange;
+  const numberProps = useNumberText(number, rest.value, aoMudarNumero, textoGuardado, unit);
+  /* Uma data incompleta («12/__/1990») chega vazia, como apagada: fica o valor de antes no rascunho e
+     marca-se, para nada se gravar nem apagar com ela. */
+  const aoMudarData = marcar && rest.type === 'date' && rest.onChange
+    ? (e) => {
+      if (e.target.value === '' && e.target.validity?.badInput) { marcar('data incompleta'); return; }
+      marcar(null);
+      rest.onChange(e);
+    }
+    : null;
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
-  const [bad, setBad] = useState(null);
+  // O que voltou do rascunho ainda por ler diz-se logo.
+  const [bad, setBad] = useState(() => (textoGuardado ? numberTextProblem(number, textoGuardado, unit) : null));
   // «abc» na distância não está por preencher (13.ª crítica, P3): em vez de «Indica a distância», diz-se como se escreve.
   const ilegivel = number && formError && numberFromText(number, numberProps.value, unit) === null;
   const error = bad || (ilegivel ? numberTextProblem(number, numberProps.value, unit) : formError);
@@ -90,6 +113,7 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
       <span className="v2-arr-field-wrap" style={{ display: 'block' }}>
         <El
           {...rest}
+          {...(aoMudarData ? { onChange: aoMudarData } : {})}
           {...numberProps}
           onBlur={(e) => { setBad(unreadableText(e.currentTarget)); onBlur?.(e); }}
           onInput={(e) => { setBad(null); onInput?.(e); }}

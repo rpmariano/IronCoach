@@ -94,6 +94,10 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   const spareRef = useRef(0);
   // O recuo silencioso depois de recarregar no primeiro ecrã: salta as entradas mortas e para na primeira viva.
   const aRecuarSemVerRef = useRef(false);
+  /* A saltar as entradas mortas de um arranque desmontado a meio (5.ª revisão, menor): por baixo delas está a
+     entrada do ecrã de agora, e parar nela gastava o «voltar» sem efeito. Recua-se mais uma, e esse é o
+     «voltar» do atleta. */
+  const passarMaisUmaRef = useRef(false);
   const pushEntry = () => {
     if (spareRef.current > 0) { spareRef.current -= 1; return; }
     window.history.pushState(navState(), '');
@@ -204,7 +208,18 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
         return;
       }
       // Uma entrada morta (de outra carga, ou do arranque abandonado): salta-se, sem mexer em nada.
-      if (isDeadEntry(window.history.state)) { window.history.back(); return; }
+      const st = window.history.state;
+      if (isDeadEntry(st)) {
+        if (st?.ironcoachArranque) passarMaisUmaRef.current = true;
+        window.history.back();
+        return;
+      }
+      if (passarMaisUmaRef.current) {
+        passarMaisUmaRef.current = false;
+        /* A entrada viva do ecrã de agora: o «voltar» é dela. Também a primeira da página (sem estado): no
+           primeiro ecrã, esse «voltar» sai da app, como sairia sem o arranque pelo meio. */
+        if (!st || (st.ironcoachNav && st.carga === CARGA)) { window.history.back(); return; }
+      }
       // Uma persiana, diálogo ou ecrã inteiro aberto (a pilha do Escape,
       // shared/Sheet.jsx) fecha-se primeiro, e o ecrã por baixo fica onde
       // estava — o mesmo que as boas-vindas logo abaixo.
