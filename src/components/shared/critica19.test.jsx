@@ -68,3 +68,32 @@ describe('A3-2 · a hora de hoje que ainda não chegou, na corrida e no treino',
     expect(screen.getByText('Esta hora ainda não chegou. Escolhe uma hora até agora.')).toBeInTheDocument();
   });
 });
+
+describe('A3-3 · as zonas de FC dizem-se na linha', () => {
+  const abre = () => {
+    monta(<RunRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    escreve(el('rr-duracao'), '50:00');
+    fireEvent.click(screen.getByTestId('v2-reg-step5').querySelector('summary'));
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar zona/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar zona/ }));
+  };
+  it('minutos sem zona: pede a zona (antes desapareciam ao guardar)', () => {
+    abre();
+    escreve(el('rr-zona-min-0'), '12');
+    fireEvent.blur(el('rr-zona-min-0'));
+    expect(screen.getByText('Escolhe a zona destes minutos.')).toBeInTheDocument();
+  });
+  it('a mesma zona duas vezes e a soma acima da corrida', () => {
+    abre();
+    escreve(screen.getByLabelText('Zona de FC na linha 1'), '2');
+    escreve(screen.getByLabelText('Zona de FC na linha 2'), '2');
+    escreve(el('rr-zona-min-0'), '40');
+    escreve(el('rr-zona-min-1'), '300');
+    fireEvent.blur(el('rr-zona-min-1'));
+    expect(screen.getByText('A Z2 já está noutra linha.')).toBeInTheDocument();
+    escreve(screen.getByLabelText('Zona de FC na linha 2'), '3');
+    fireEvent.blur(el('rr-zona-min-1'));
+    expect(screen.getByText('As zonas somam 340 min, mais do que a corrida (50 min).')).toBeInTheDocument();
+  });
+});

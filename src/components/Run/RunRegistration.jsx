@@ -815,6 +815,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setConfirmation(null);
     // A corrida gravada passa a ser a deste ecrã: o que se juntar atualiza-a, nunca cria outra.
     adoptCreatedRun(run, { manual: true });
+    // Gravada: o que está no ecrã é a corrida. Sair sem mexer não pergunta por alterações (19.ª crítica, P2).
+    setIsFormDirty(false);
     sheetFromRef.current = 'photo';
     setMissingKeysList(missing);
     setShowMissingMetricsSheet(true);
@@ -3143,8 +3145,28 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const savedForm = savedRun ? runFormValues(savedRun) : null;
   const hrOrderProblem = savedForm && Number(savedForm.avgHeartRate) === Number(avgHeartRate) && Number(savedForm.maxHeartRate) === Number(maxHeartRate) ? null : heartRateOrderProblem(avgHeartRate, maxHeartRate);
   const runDateProblem = recordDateProblem(runDate, { saved: savedRun?.date });
+  /* As zonas de FC (19.ª crítica, P2): minutos sem zona desapareciam ao guardar, a mesma zona podia vir
+     duas vezes e a soma passar a duração. Diz-se nos minutos da linha. As zonas gravadas, tal e qual, não
+     travam. */
+  const hrZonesUntouched = !!savedForm && JSON.stringify((savedForm.hrZones || []).map((z) => [String(z.zone), String(z.minutes)]))
+    === JSON.stringify(hrZones.map((z) => [String(z.zone), String(z.minutes)]));
+  const hrZoneRowProblem = (idx) => {
+    if (hrZonesUntouched) return null;
+    const z = hrZones[idx];
+    const min = parseFloat(String(z?.minutes ?? '').replace(',', '.'));
+    if (!(min > 0)) return null;
+    if (!z.zone) return 'Escolhe a zona destes minutos.';
+    if (hrZones.slice(0, idx).some((o) => String(o.zone) === String(z.zone))) return `A Z${z.zone} já está noutra linha.`;
+    const runSecs = parseDurationToSeconds(runDuration);
+    if (runSecs > 0 && idx === hrZones.length - 1) {
+      const soma = hrZones.reduce((t, o) => t + (parseFloat(String(o.minutes ?? '').replace(',', '.')) || 0), 0);
+      const total = Math.round(runSecs / 60);
+      if (soma > total + 1) return `As zonas somam ${Math.round(soma)} min, mais do que a ${nomeReg} (${total} min).`;
+    }
+    return null;
+  };
   // Uma hora de hoje que ainda não chegou (19.ª crítica, P2), como na refeição e no corpo.
-  const runTimeProblem = recordTimeProblem(runDate, runStartTime, { saved: savedRun?.start_time });
+  const runHourProblem = recordTimeProblem(runDate, runStartTime, { saved: savedRun?.start_time });
   /* A data trava também no envio (17.ª crítica, P1): no modo prova a data vem da prova e o campo não
      chegava a dizer nada; o resultado de uma prova de amanhã gravava-se. */
   function dateBlock() {
@@ -3842,7 +3864,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <label htmlFor="rr-hora-da-corrida" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Hora</label>
                 <FieldInput id="rr-hora-da-corrida"
                   type="time"
-                  problem={runTimeProblem}
+                  problem={runHourProblem}
                   value={runStartTime}
                   onChange={e => { setRunStartTime(e.target.value); setIsFormDirty(true); }}
                 />
@@ -4350,7 +4372,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       id={`rr-zona-min-${idx}`} onProblem={report(`rr-zona-min-${idx}`)}
                       type="number" placeholder="Minutos" 
                       aria-label={`Minutos na linha ${idx + 1}`}
-                      problem={valueProblem('zone_minutes', z.minutes, savedForm?.hrZones?.[idx]?.minutes)}
+                      problem={valueProblem('zone_minutes', z.minutes, savedForm?.hrZones?.[idx]?.minutes) || hrZoneRowProblem(idx)}
                       value={z.minutes} 
                       onChange={e => { const copy = [...hrZones]; copy[idx].minutes = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
                     />

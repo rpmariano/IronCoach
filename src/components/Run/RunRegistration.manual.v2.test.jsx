@@ -348,6 +348,24 @@ describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
     expect(within(outra).queryByRole('button', { name: 'Juntar mais dados' })).toBeNull();
   });
 
+  // 19.ª crítica, P2: o aviso dizia que as alterações se perdiam, com a corrida já guardada.
+  it('«Juntar mais dados» e sair sem mexer: fecha sem «Tens alterações por guardar»', async () => {
+    const onClose = vi.fn();
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    const confirmacao = await screen.findByTestId('record-confirmation');
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    await screen.findByTestId('run-already-saved');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    expect(screen.queryByText(/alterações por guardar/)).toBeNull();
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('um print junto depois: reanalisa essa corrida, e o que ele escreveu à mão ganha', async () => {
     const confirmacao = await guardar();
     fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
