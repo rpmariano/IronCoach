@@ -777,6 +777,8 @@ function RunAgenda({ onClose, onRestart = null }) {
      rascunho até «Guardar prova». O ficheiro nunca sobe (utils/courseProfileUpload.js). */
   const [courseBusy, setCourseBusy] = useState(false);
   const [courseError, setCourseError] = useState(null);
+  const courseRef = useRef(null);
+  courseRef.current = draft.course_profile || null;
   const persistCourse = async (nextProfile) => {
     if (!editingEventId) {
       updateDraft('course_profile', nextProfile);
@@ -784,7 +786,9 @@ function RunAgenda({ onClose, onRestart = null }) {
     }
     const res = await sameAccount(saveCourseProfile({ raceId: editingEventId, userId: profile?.id, profile: nextProfile }));
     if (!res.ok) { setCourseError(res.message); return false; }
-    writeRaceEventsLocally(raceEvents.map(e => (e.id === editingEventId ? { ...e, ...res.patch } : e)));
+    // A lista de agora, não a do render (revisão 2 da 19.ª, médio 3): o «Anular» 8 s depois repunha a de
+    // quando se tocou em «Remover», e uma prova concluída entretanto perdia o estado no ecrã.
+    writeRaceEventsLocally((useAppStore.getState().raceEvents || []).map(e => (e.id === editingEventId ? { ...e, ...res.patch } : e)));
     setDraft(prev => ({ ...prev, course_profile: nextProfile }));
     return true;
   };
@@ -810,7 +814,9 @@ function RunAgenda({ onClose, onRestart = null }) {
     setCourseError(null);
     try {
       if (await persistCourse(null)) {
-        showUndoToast(showToast, 'Percurso removido.', () => { persistCourse(antes); });
+        /* O «Anular» devolve o resultado (revisão 2 da 19.ª, médio 3): sem ele, anulava e dizia «Não
+           consegui anular». Um GPX novo carregado entretanto não se substitui pelo antigo. */
+        showUndoToast(showToast, 'Percurso removido.', () => (courseRef.current ? true : persistCourse(antes)));
         setTimeout(() => caixa.querySelector('[data-testid="course-gpx-load"]')?.focus(), 0);
       }
     } finally {
