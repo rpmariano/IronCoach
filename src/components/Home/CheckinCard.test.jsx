@@ -176,7 +176,7 @@ describe('CheckinCard', () => {
     expect(screen.getByLabelText('Dores?')).toHaveValue('5');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(saveDailyCheckin).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith('ironcoach:checkin-rascunho'))).toEqual([]));
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho'))).toEqual([]));
   });
 
   it('19.ª crítica (P3): o botão diz só o que falta', () => {

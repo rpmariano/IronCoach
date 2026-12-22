@@ -11,6 +11,7 @@ import { checkinDay, lisbonParts, raceToday, acordouParaAProva } from '../../uti
 import CoachAvatar from '../Coach/CoachAvatar';
 import { useDesignV2 } from '../../utils/designV2';
 import { haptic } from '../../utils/haptics';
+import { scopedDraftKey } from '../../utils/draftScope';
 
 /* O check-in diário (specs/carol-omnisciencia-omnipresenca.md, Fase 2). Vive
    em "Como estou", por cima da órbita: é a parte do "como estou" que só o
@@ -158,7 +159,10 @@ function ScaleRow({ field, label, value, onChange }) {
 
 /* O rascunho do check-in de hoje (19.ª crítica, P2): fechar a folha com escolhas por guardar, por exemplo
    depois de uma falha, perdia-as. Fica por pessoa e por dia; sai ao guardar. */
-export const checkinDraftKey = (userId, day = todayISO()) => `ironcoach:checkin-rascunho:${userId || 'anon'}:${day}`;
+/* Com a conta no sítio que o draftScope reconhece («ironcoach:u:<id>:…», revisão da 19.ª, grave 1): sem
+   isso, a limpeza do arranque tomava-o por um rascunho antigo e apagava com ele as fotos de todos os
+   rascunhos. Sem sessão (demo), a chave de sempre. */
+export const checkinDraftKey = (userId, day = todayISO()) => scopedDraftKey(`ironcoach:checkin-rascunho:${day}`, userId);
 const readCheckinDraft = (key) => {
   try { const v = JSON.parse(window.localStorage.getItem(key) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
 };
@@ -254,6 +258,10 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const deleteAll = async () => {
     const done = await deleteAllCheckins();
     if (!done) { showToast('Não consegui apagar os check-ins. Tenta outra vez.', 'error'); return; }
+    // O rascunho do dia também tem dados de saúde (revisão da 19.ª): sai com eles.
+    try {
+      Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho')).forEach((k) => window.localStorage.removeItem(k));
+    } catch { /* storage bloqueado */ }
     showToast('Apaguei todos os teus check-ins.');
     onClose();
   };
