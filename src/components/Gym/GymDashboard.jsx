@@ -53,7 +53,10 @@ function DeltaLine({ label, children }) {
   );
 }
 
-export default function GymDashboard() {
+/* `emptyShown` (19.ª crítica, como a Corrida em A5-13): a Evolução v2 já disse por cima que o período está
+   vazio, com o botão de registar; aqui não se repete (a linha a zero, o «cedo», o cartão vazio com outro
+   botão). */
+export default function GymDashboard({ emptyShown = false } = {}) {
   /* Seletor com useShallow em vez de `useAppStore()` inteiro (2026-10-04): sem
      seletor, qualquer alteração ao store — um deslize entre separadores
      mexe em `lastDashboardTab` — redesenhava este separador mesmo escondido,
@@ -203,7 +206,9 @@ export default function GymDashboard() {
      factual (Semana com o alvo já cumprido) fica sozinho: o bloco "cedo" por
      baixo contradizia-o (revisão de 2026-10-04) e deixou de existir. */
   const earlyIsVerdict = early === 'cedo' && view.verdict.tone === 'neutral';
-  const verdict = earlyIsVerdict ? earlyVerdict(cal, { count: closedN }) : view.verdict;
+  const semRepetir = emptyShown && cur.total === 0;
+  const verdict = semRepetir ? null : earlyIsVerdict ? earlyVerdict(cal, { count: closedN }) : view.verdict;
+  if (semRepetir) rows.length = 0;
 
   /* ── ▲/▼ face ao anterior equivalente e fechado (R5) ── */
   const d = view.delta;
@@ -357,7 +362,9 @@ export default function GymDashboard() {
         {deltas}
       </PeriodSummary>
 
-      {emptyPeriod ? (
+      {emptyPeriod && semRepetir ? (
+        view.lastSessionDate ? <p className="text-[13px] text-[var(--text-2)]" data-testid="gym-last-date">O último foi a {fmtDatePt(view.lastSessionDate)}.</p> : null
+      ) : emptyPeriod ? (
         <EmptyModuleState
           tone="gym"
           icon={<Dumbbell size={22} />}
