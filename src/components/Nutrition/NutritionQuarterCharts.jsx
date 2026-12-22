@@ -86,6 +86,12 @@ function WeekStepper({ ids, selected, onSelect, testId, scope }) {
   );
 }
 
+// O dia em que começa uma semana, curto («6 out»): as datas do eixo de baixo.
+function weekDay(iso) {
+  const [, m, d] = isoParts(iso);
+  return Number.isFinite(d) ? `${d} ${MONTHS_SHORT[m - 1]}` : '';
+}
+
 function weekTitle(w, todayISO) {
   return rangeText(w.start, w.end, todayISO);
 }
@@ -380,6 +386,8 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
       >
         {(motion) => (
           <>
+            {/* A escala na vertical (19.ª crítica, P1): «0 dias … 7 dias» nos cantos de baixo lia-se como datas. */}
+            <div aria-hidden="true" className="v2-evo-nutri-wd" data-testid="quarter-days-scale" style={{ marginBottom: 4 }}>7 dias por semana</div>
             <div style={{ position: 'relative' }}>
               {[1, 3, 5, 7].map((n) => (
                 <span key={n} aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 7 + n * DAY_PX, height: 1, background: inkMix(8) }} />
@@ -439,8 +447,8 @@ export default function NutritionQuarterCharts({ view, metric, onViewWeek, onVie
               </div>
             </div>
             <div aria-hidden="true" className="v2-evo-nutri-wd" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
-              <span>0 dias</span>
-              <span>7 dias</span>
+              <span>{weekDay(weeks[0]?.start)}</span>
+              <span>{weekDay(weeks[weeks.length - 1]?.start)}</span>
             </div>
             <WeekStepper ids={selectable} selected={sel} onSelect={setPicked} testId="quarter-days-stepper" scope="dias no objetivo" />
           </>

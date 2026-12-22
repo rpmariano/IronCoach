@@ -39,7 +39,9 @@ import '../../styles/v2-partilhadas.css';
  *   valueColor string — cor do número (default --text-1)
  *   delta     { text, tone } — variação opcional ao lado do número
  *   legend    Array<{ label, color, shape?: 'dot'|'line'|'dash' }>
- *   axis      { min, max } — extremos do eixo em HTML, nos cantos
+ *   axis      { min, max } — extremos do eixo do tempo (x) em HTML, nos cantos de baixo
+ *   valueAxis { min, max } — extremos dos valores (y), na vertical à esquerda: o máximo em cima e o
+ *             mínimo em baixo (19.ª crítica, P1: nos cantos de baixo liam-se como datas, ao contrário)
  *   height    number — altura da área do gráfico (default 176)
  *   footer    nó — nota livre por baixo
  *   explain   { title, period?, series, note? } — o botão «Pedir à Carol que explique» (ExplainChartButton)
@@ -85,6 +87,9 @@ import '../../styles/v2-partilhadas.css';
  *   contagem dura DUR_COUNT_REVEAL (800 ms), alinhada com o gráfico.
  * Fora do carrossel (sem contexto) tudo fica como era.
  */
+
+/** A largura da coluna dos valores (y), à esquerda do gráfico. */
+const VALUE_AXIS_W = 52;
 
 const DELTA_COLOR = {
   ok: 'var(--ok)',
@@ -256,6 +261,7 @@ export default function ChartFrame({
   delta,
   legend = [],
   axis,
+  valueAxis,
   height = 176,
   footer,
   // Como se conta: fechado atrás do título, como no resumo do período (12.ª crítica, P3).
@@ -277,6 +283,7 @@ export default function ChartFrame({
      o bloco de 2026-10-04 acima.) */
   const page = useTabPage();
   const tabMode = page != null;
+  const hasValueAxis = !!valueAxis && (valueAxis.min != null || valueAxis.max != null) && height > 0;
   const own = useRevealAnimation({ enabled: !reveal, ready });
   const r = reveal || own;
 
@@ -536,14 +543,21 @@ export default function ChartFrame({
           position: 'relative',
           height,
           marginTop: 12,
+          ...(hasValueAxis ? { marginLeft: VALUE_AXIS_W } : null),
           ...(tabMode ? { opacity: hidden ? 0 : 1, transition: fade } : null),
         }}
       >
+        {hasValueAxis && (
+          <div data-testid="chart-frame-value-axis" className="v2-sh-frame-yaxis v2-num" style={{ left: -VALUE_AXIS_W, width: VALUE_AXIS_W - 6 }}>
+            <span>{valueAxis.max}</span>
+            <span>{valueAxis.min}</span>
+          </div>
+        )}
         {mounted ? children : null}
       </div>
 
       {axis && (axis.min != null || axis.max != null) && (
-        <div data-testid="chart-frame-axis" className="v2-sh-frame-axis v2-num">
+        <div data-testid="chart-frame-axis" className="v2-sh-frame-axis v2-num" style={hasValueAxis ? { marginLeft: VALUE_AXIS_W } : undefined}>
           <span>{axis.min}</span>
           <span>{axis.max}</span>
         </div>
