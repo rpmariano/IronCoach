@@ -137,3 +137,17 @@ describe('CourseElevationChart · cor do tema, eixo legível e até à distânci
     document.documentElement.style.removeProperty('--race');
   });
 });
+
+// 19.ª crítica: sem «D−», e o título não repete o da secção do hub nem salta de h2 para h4.
+describe('CourseProfilePanel — termos e títulos', () => {
+  const PERFIL = { distance_km: 21.1, gain_m: 120, loss_m: 118, min_alt_m: 5, max_alt_m: 80, points: [] };
+  it('diz «Descida total»; o título é um h3, e some com showTitle={false}', () => {
+    const { unmount } = render(<CourseProfilePanel profile={PERFIL} onFile={() => {}} onRemove={() => {}} showMap={false} showChart={false} />);
+    expect(screen.getByText('Descida total')).toBeInTheDocument();
+    expect(screen.queryByText('D−')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Percurso (GPX)' })).toBeInTheDocument();
+    unmount();
+    render(<CourseProfilePanel profile={PERFIL} onFile={() => {}} onRemove={() => {}} showMap={false} showChart={false} showTitle={false} />);
+    expect(screen.queryByRole('heading', { name: 'Percurso (GPX)' })).toBeNull();
+  });
+});

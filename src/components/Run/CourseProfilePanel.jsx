@@ -38,6 +38,9 @@ export default function CourseProfilePanel({
   suggest = { distance: true, elevation: true },
   suggestionHint = null,
   className = '',
+  // O título repetia o da secção do hub e saltava de h2 para h4 (19.ª crítica): no hub não aparece; fora
+  // dele, é um h3.
+  showTitle = true,
 }) {
   const inputRef = useRef(null);
   const pick = () => inputRef.current?.click();
@@ -87,14 +90,16 @@ export default function CourseProfilePanel({
   return (
     <section className={`space-y-3 ${className}`.trim()} data-testid="course-profile" aria-label="Percurso da prova">
       {input}
-      <div className="flex items-center gap-2">
-        <Route size={15} className="text-[var(--race)] shrink-0" aria-hidden="true" />
-        <h4 className="m-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--text-2)]">Percurso (GPX)</h4>
-      </div>
+      {showTitle && (
+        <div className="flex items-center gap-2">
+          <Route size={15} className="text-[var(--race)] shrink-0" aria-hidden="true" />
+          <h3 className="m-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--text-2)]">Percurso (GPX)</h3>
+        </div>
+      )}
       <dl className="grid grid-cols-3 gap-x-3 gap-y-2 m-0" data-testid="course-profile-stats">
         <Stat label="Distância" value={`${fmtNumber(profile.distance_km, 1)} km`} />
         <Stat label="Subida total" value={`${fmtNumber(profile.gain_m, 0)} m`} />
-        <Stat label="D−" value={`${fmtNumber(profile.loss_m, 0)} m`} />
+        <Stat label="Descida total" value={`${fmtNumber(profile.loss_m, 0)} m`} />
         <Stat label="Alt. mín." value={`${fmtNumber(profile.min_alt_m, 0)} m`} />
         <Stat label="Alt. máx." value={`${fmtNumber(profile.max_alt_m, 0)} m`} />
       </dl>
