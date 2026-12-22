@@ -396,3 +396,31 @@ describe('a reentrada junta campo a campo', () => {
     }
   });
 });
+
+/* 4.ª revisão, grave: no Chromium o ouvinte de popstate da App, registado primeiro, corria antes do do
+   arranque, e o stopImmediatePropagation não o travava. Simula-se essa ordem (todos os ouvintes pela ordem
+   de registo, sem fase de captura) com a pilha da app montada antes do arranque. */
+describe('o «voltar» com a pilha da app montada primeiro', () => {
+  it('na reentrada, recua um passo; não fecha o arranque', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useAppNavigationHistory } = await import('../../utils/appNavigationHistory');
+    const original = window.addEventListener;
+    const spy = vi.spyOn(window, 'addEventListener').mockImplementation(function (t, f) { return original.call(window, t, f, false); });
+    const closeTopScreen = vi.fn(() => 'closed');
+    const setActiveTab = vi.fn();
+    const pilha = renderHook((p) => useAppNavigationHistory({ setActiveTab, closeTopScreen, ...p }), {
+      initialProps: { activeTab: 'perfil', isCreatingOrEditing: false, ready: true, screen: null },
+    });
+    pilha.rerender({ activeTab: 'perfil', isCreatingOrEditing: true, ready: true, screen: null });
+    abre([]);
+    clicar('Continuar');
+    clicar('Continuar');
+    const antes = passo();
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state })); });
+    expect(closeTopScreen).not.toHaveBeenCalled();
+    expect(passo()).not.toBe(antes);
+    expect(screen.getByTestId('onboarding')).toBeInTheDocument();
+    spy.mockRestore();
+    pilha.unmount();
+  });
+});

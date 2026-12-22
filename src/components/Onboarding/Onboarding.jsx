@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { sameAccount } from '../../utils/accountScope';
-import { markEntriesDead, navState } from '../../utils/appNavigationHistory';
+import { markEntriesDead, navState, setPopInterceptor, clearPopInterceptor, appListensToPop } from '../../utils/appNavigationHistory';
 import ActionBar from '../shared/ActionBar';
 import { todayISO } from '../../lib/utils';
 import {
@@ -1017,20 +1017,25 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     }
   }, [step]);
   useEffect(() => {
-    const onPop = (e) => {
+    /* Pelo intercetor da pilha da app (4.ª revisão, grave), que pergunta antes de tudo: true, era nosso. */
+    const onPop = () => {
       // O recuo do fecho (desfazerEntradas): é nosso, a app não o vê.
-      if (desfazendoRef.current) { e.stopImmediatePropagation(); desfazendoRef.current(); return; }
-      if (entradasRef.current <= 0) return; // nada nosso: o voltar é o da app
+      if (desfazendoRef.current) { desfazendoRef.current(); return true; }
+      if (entradasRef.current <= 0) return false; // nada nosso: o voltar é o da app
       entradasRef.current -= 1;
-      e.stopImmediatePropagation();
       setStep((s) => {
         if (s > PRIMEIRO) setSentido(-1);
         return Math.max(PRIMEIRO, s - 1);
       });
+      return true;
     };
-    window.addEventListener('popstate', onPop, true);
+    setPopInterceptor(onPop);
+    // Sem a pilha da app montada (o arranque sozinho), ouve ele.
+    const sozinho = () => { if (!appListensToPop()) onPop(); };
+    window.addEventListener('popstate', sozinho);
     return () => {
-      window.removeEventListener('popstate', onPop, true);
+      clearPopInterceptor(onPop);
+      window.removeEventListener('popstate', sozinho);
       // Saiu-se sem desfazer as entradas (pela barra, a meio da reentrada): ficam mortas, e o «voltar» salta-as.
       if (entradasRef.current > 0 && !desfazendoRef.current) markEntriesDead(sessaoRef.current);
     };

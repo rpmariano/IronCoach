@@ -1141,8 +1141,14 @@ describe('Onboarding — o histórico depois de fechar', () => {
   it('no fim, as entradas dos passos saem todas antes de sair; o popstate desse recuo não chega à app', async () => {
     const go = espiaGo();
     const onDone = vi.fn();
-    const daApp = vi.fn();
-    window.addEventListener('popstate', daApp);
+    /* A pilha da app de verdade, montada antes (4.ª revisão: é ela que pergunta ao arranque primeiro). Do
+       recuo do fecho não vê nada: não muda de separador, não fecha ecrãs nem recua mais. */
+    const { renderHook } = await import('@testing-library/react');
+    const { useAppNavigationHistory } = await import('../../utils/appNavigationHistory');
+    const setActiveTab = vi.fn();
+    const closeTopScreen = vi.fn();
+    const pilha = renderHook(() => useAppNavigationHistory({ activeTab: 'home', isCreatingOrEditing: false, ready: true, setActiveTab, closeTopScreen }));
+    const back = vi.spyOn(window.history, 'back');
     renderOnboarding({ onDone });
     clicar('Vamos a isso');
     while (passo() !== 'fecho') clicar('Continuar');
@@ -1150,8 +1156,11 @@ describe('Onboarding — o histórico depois de fechar', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(go).toHaveBeenCalledTimes(1);
     expect(go).toHaveBeenCalledWith(-8);
-    expect(daApp).not.toHaveBeenCalled();
-    window.removeEventListener('popstate', daApp);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(closeTopScreen).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+    pilha.unmount();
     go.mockRestore();
   });
   it('na reentrada, o «Voltar» do primeiro passo tira as entradas que ficaram antes de fechar', async () => {

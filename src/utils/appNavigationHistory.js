@@ -18,6 +18,18 @@ export function isDeadEntry(state) {
   return state.carga !== CARGA || (!!state.sessao && sessoesMortas.has(state.sessao));
 }
 
+/* Quem trata o «voltar» antes da pilha da app (4.ª revisão, grave): o arranque, com as entradas dos seus
+   passos. Era um segundo ouvinte de popstate com stopImmediatePropagation, mas no Chromium o da App, registado
+   primeiro, corria antes dele: ao recarregar a meio do arranque, o recuo do fecho caía numa entrada da carga
+   anterior e a app desfazia o destino. Um só ouvinte, que pergunta primeiro: devolve true se o «voltar» era
+   dele. Só um de cada vez; `clearPopInterceptor(fn)` só limpa se ainda for esse. */
+let interceptor = null;
+export const setPopInterceptor = (fn) => { interceptor = fn; };
+export const clearPopInterceptor = (fn) => { if (interceptor === fn) interceptor = null; };
+// Há uma pilha da app a ouvir (e a perguntar ao intercetor)? Sem ela, quem regista o intercetor ouve sozinho.
+let ouvintesDaApp = 0;
+export const appListensToPop = () => ouvintesDaApp > 0;
+
 function sameScreen(a, b) {
   return a.tab === b.tab && a.editing === b.editing;
 }
@@ -77,6 +89,8 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
      `spareRef` conta as entradas de sobra no topo do histórico. */
   const guardRef = useRef(false);
   const spareRef = useRef(0);
+  // O recuo silencioso depois de recarregar no primeiro ecrã: salta as entradas mortas e para na primeira viva.
+  const aRecuarSemVerRef = useRef(false);
   const pushEntry = () => {
     if (spareRef.current > 0) { spareRef.current -= 1; return; }
     window.history.pushState(navState(), '');
@@ -121,6 +135,15 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       wasReadyRef.current = true;
       stackRef.current = [current];
       if (pendente) applyReturn(pendente);
+      /* Recarregou-se no primeiro ecrã numa entrada da carga anterior (4.ª revisão, menor): o primeiro
+         «voltar» só saltava as entradas mortas e não fazia nada à vista. Recua-se já, em silêncio, até à
+         primeira entrada viva: o «voltar» seguinte sai, como numa carga nova. Não com o arranque aberto
+         (tem as suas entradas) nem com um ecrã de topo. */
+      const st = window.history.state;
+      if (!current.editing && !interceptor && st?.ironcoachNav && !st.ironcoachArranque && st.carga !== CARGA) {
+        aRecuarSemVerRef.current = true;
+        window.history.back();
+      }
       // A app arrancou já dentro de um ecrã de topo (reposto depois de o
       // Android a matar, utils/navigationRestore.js): o "voltar" fecha-o, em
       // vez de sair da app — por baixo fica o separador.
@@ -162,6 +185,12 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
 
   useEffect(() => {
     const handlePopState = () => {
+      if (interceptor?.()) return; // o arranque tratou-o (um passo atrás, ou o recuo do fecho)
+      if (aRecuarSemVerRef.current) {
+        if (isDeadEntry(window.history.state)) { window.history.back(); return; }
+        aRecuarSemVerRef.current = false;
+        return;
+      }
       // Uma entrada morta (de outra carga, ou do arranque abandonado): salta-se, sem mexer em nada.
       if (isDeadEntry(window.history.state)) { window.history.back(); return; }
       // Uma persiana, diálogo ou ecrã inteiro aberto (a pilha do Escape,
@@ -234,6 +263,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       sobra();
     };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    ouvintesDaApp += 1;
+    return () => { window.removeEventListener('popstate', handlePopState); ouvintesDaApp -= 1; };
   }, [setActiveTab, closeTopScreen]);
 }

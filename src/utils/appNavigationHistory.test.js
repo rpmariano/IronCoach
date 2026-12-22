@@ -444,4 +444,20 @@ describe('entradas mortas', () => {
     expect(isDeadEntry(arranque)).toBe(true);
     expect(isDeadEntry(null)).toBe(false);
   });
+
+  // 4.ª revisão (menor): recarregar no primeiro ecrã deixava um «voltar» sem efeito.
+  it('recarregada no primeiro ecrã numa entrada da carga anterior, recua já até à primeira viva', () => {
+    estado.mockReturnValue({ ironcoachNav: true, carga: 'outra' });
+    const { setActiveTab } = setup();
+    act(() => {}); // pronta
+    expect(window.history.back).toHaveBeenCalledTimes(1);
+    // Ainda uma morta: segue.
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    // A primeira viva (de antes da app): para, sem mexer em nada.
+    estado.mockReturnValue(null);
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
 });
