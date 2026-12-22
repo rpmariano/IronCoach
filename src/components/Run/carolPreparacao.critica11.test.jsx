@@ -40,6 +40,13 @@ describe('a preparação nos detalhes da prova', () => {
     expect(screen.getByTestId('race-details-carol-line')).toHaveTextContent(/^Carol\. Corres 20 km\/semana\.$/);
   });
 
+  // 19.ª crítica, P2: a 6 dias avisava; a 2 ou 3 dias, quando é mais preciso, não dizia nada.
+  it.each([[2], [3]])('a %i dias também avisa, com «Falta menos de uma semana»', (dias) => {
+    abre(dias, true);
+    expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent('Tempo insuficiente para a preparação');
+    expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent('Falta menos de uma semana');
+  });
+
   it('só com um aviso, fica o aviso, sem uma linha vazia da Carol', () => {
     abre(5, true);
     expect(screen.getByTestId('ra-prep-curta')).toHaveTextContent('Tempo insuficiente para a preparação');

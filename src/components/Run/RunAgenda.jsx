@@ -452,7 +452,10 @@ function RunAgenda({ onClose, onRestart = null }) {
       // de categoria por poucos km de D+ convertido (ver racePlanEngine.js).
       distanceKm,
       experienceLevel,
-      weeksToRace: prepWeeksForViability >= 0 ? prepWeeksForViability : 0,
+      /* A prova de amanhã a 6 dias (19.ª crítica, P2): a fórmula não avalia 0 semanas (passada ou de hoje),
+         e a 2 ou 3 dias o aviso de tempo faltava quando é mais preciso. Por vir, conta como «menos de uma
+         semana». A de hoje continua sem avaliação, como a fórmula decide. */
+      weeksToRace: prepWeeksForViability > 0 ? prepWeeksForViability : (draft.date > todayIso ? 0.5 : 0),
       weeklyVolumeKm: weeklyVol,
       racePriority: draft.race_priority,
     }) };
