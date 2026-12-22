@@ -1864,9 +1864,13 @@ const qText = (v: unknown, max: number) => (typeof v === "string" ? v.trim().sli
 
 /** As perguntas do preview que voltam com as respostas (`carol_questions`):
  *  limpas, e separadas em perguntas (sem resposta — é como se gravam antes de
- *  as aplicar) e respostas {id, answer}. */
-export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQuestion[]; answers: { id: string; answer: string }[] } {
+ *  as aplicar) e respostas {id, answer}. `general`: os ids das que não dizem
+ *  de que alimento são (sem item_name). */
+export function parseReviewedMealQuestions(
+  raw: unknown,
+): { questions: CarolQuestion[]; answers: { id: string; answer: string }[]; general: Set<string> } {
   const questions: CarolQuestion[] = [];
+  const general = new Set<string>();
   const answers: { id: string; answer: string }[] = [];
   // deno-lint-ignore no-explicit-any
   for (const q of (Array.isArray(raw) ? raw.slice(0, 12) : []) as any[]) {
@@ -1875,8 +1879,10 @@ export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQues
     const question = qText(q?.question, 200);
     const options = (Array.isArray(q?.options) ? q.options : []).map((o: unknown) => qText(o, 60)).filter(Boolean).slice(0, 8);
     if (!id || !topic || !question || options.length < 2 || questions.some((x) => x.id === id)) continue;
+    const itemName = qText(q?.item_name, 120);
+    if (!itemName) general.add(id);
     questions.push({
-      id, kind: QUESTION_KINDS.has(q?.kind) ? q.kind : "preparacao", topic, item_name: qText(q?.item_name, 120) || topic,
+      id, kind: QUESTION_KINDS.has(q?.kind) ? q.kind : "preparacao", topic, item_name: itemName || topic,
       question, options, assumed: qText(q?.assumed, 60),
       impact_kcal: clampAbs(q?.impact_kcal, MAX_IMPACT_KCAL),
       impact_protein_g: clampAbs(q?.impact_protein_g, MAX_IMPACT_PROTEIN_G),
@@ -1885,7 +1891,7 @@ export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQues
     const answer = qText(q?.answer, 60);
     if (answer) answers.push({ id, answer });
   }
-  return { questions, answers };
+  return { questions, answers, general };
 }
 
 /** Os factos de como ele cozinha que o preview leu (voltam para a despensa aprender). */
@@ -1947,6 +1953,11 @@ export type ReviewedMealResult =
   // deno-lint-ignore no-explicit-any
   | { existing: any };
 
+/** Com alimentos novos (items_new), o limite por refeição é do total. */
+export const tooManyReviewedItems = (items: unknown, newItems: unknown[]): boolean =>
+  newItems.length > 0 && (Array.isArray(items) ? items.length : 0) + newItems.length > MAX_WRITTEN_ITEMS;
+const TOO_MANY_ITEMS_MESSAGE = `Máximo de ${MAX_WRITTEN_ITEMS} alimentos por refeição.`;
+
 /**
  * Grava o registo revisto: as fotos sobem para o storage como no registo
  * direto, os alimentos são os que o atleta reviu (não se voltam a ler as
@@ -1961,6 +1972,8 @@ export type ReviewedMealResult =
  * registo manual, ANTES de subir as fotos e de gravar: se falhar, nada fica
  * feito e o pedido repete-se. Gravam-se a seguir aos lidos, e cada pergunta
  * leva o alimento dela (item_id): um novo pode ter o nome de um lido.
+ * A pergunta de um alimento lido que ele tirou sai, com a resposta: já não há
+ * de que falar. As que não são de um alimento (sem item_name) ficam.
  */
 export async function saveReviewedMeal(
   // deno-lint-ignore no-explicit-any
@@ -1976,10 +1989,10 @@ export async function saveReviewedMeal(
   const onlyNew = newItems.length > 0 && Array.isArray(input.items) && input.items.length === 0;
   const items = onlyNew ? [] : parseReviewedMealItems(input.items);
   if (!items) return { ok: false, status: 400, error: "Os alimentos revistos não são válidos — volta a ler as fotos." };
-  if (items.length + newItems.length > MAX_WRITTEN_ITEMS) {
-    return { ok: false, status: 400, error: `Máximo de ${MAX_WRITTEN_ITEMS} alimentos por refeição.` };
-  }
-  const { questions: readQuestions, answers } = parseReviewedMealQuestions(input.carol_questions);
+  if (tooManyReviewedItems(items, newItems)) return { ok: false, status: 400, error: TOO_MANY_ITEMS_MESSAGE };
+  const sent = parseReviewedMealQuestions(input.carol_questions);
+  const readQuestions = sent.questions.filter((q) => sent.general.has(q.id) || questionItem(items, q));
+  const answers = sent.answers.filter((a) => readQuestions.some((q) => q.id === a.id));
 
   let added: Awaited<ReturnType<typeof estimateWrittenItems>> | null = null;
   if (newItems.length) {
@@ -2285,6 +2298,7 @@ Deno.serve(withUsageRecording("analyze-meal", async (req) => {
       const written = parseWrittenItems(body.items_written);
       // Os escritos depois da leitura: estimam-se antes de gravar (saveReviewedMeal).
       const newItems = parseWrittenItems(body.items_new);
+      if (tooManyReviewedItems(body.items, newItems)) return jsonResponse({ error: TOO_MANY_ITEMS_MESSAGE }, 400);
       const pantry = await withWrittenFoods(sb, userId, await pantryPromise, [...written, ...newItems].map((w) => w.name));
       const r = await saveReviewedMeal(sb, userId, {
         date: body.date, meal_type: body.meal_type, notes: rawNotes, mealTimeField,

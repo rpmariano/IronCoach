@@ -358,6 +358,32 @@ Deno.test("questionItem: pelo id; sem id, pelo nome; null é de nenhum; um id qu
   assertEquals(questionItem(items, { item_name: "Tosta", item_id: "antigo" })?.id, "a");
 });
 
+Deno.test("reviewed: a pergunta de um alimento que ele tirou sai, com e sem novos; a que não é de um alimento fica", async () => {
+  const geral = { ...previewQuestion(null), id: "q9", kind: "preparacao", topic: "gordura", item_name: undefined, question: "Cozinhaste com que gordura?", options: ["azeite", "óleo"], assumed: "azeite" };
+  const iogurteQ = { ...previewQuestion(null), id: "q3", topic: "Iogurte grego · quantidade", item_name: "Iogurte grego" };
+  for (const newItems of [[], [{ name: "Banana", grams: 90 }]]) {
+    // Respondida ou não, a da tosta (tirada) sai; o iogurte ficou.
+    for (const answer of [null, "2 fatias (~40 g)"]) {
+      const db = new FakeFoodsDb();
+      const seen: Seen = {};
+      const r = await saveReviewedMeal(db, USER, input({
+        items: [previewMealItem(IOGURTE)], carol_questions: [previewQuestion(answer), iogurteQ, geral as never], newItems,
+      }), EMPTY_PANTRY, newDeps(db, seen));
+      assert("ok" in r && r.ok, JSON.stringify(r));
+      const saved = (db.tables.meals[0].carol_questions as CarolQuestion[]).map((q) => q.id);
+      assertEquals(saved, ["q3", "q9"]);
+      // O comentário sai uma vez e também não a vê.
+      assertEquals(seen.comments!.map((c) => c.ctx.questions.map((q) => q.id)), [["q3", "q9"]]);
+      assertEquals(r.unapplied_question_ids, []);
+    }
+  }
+  // Só com perguntas do que tirou: nenhuma.
+  const db = new FakeFoodsDb();
+  const r = await saveReviewedMeal(db, USER, input({ items: [previewMealItem(IOGURTE)], carol_questions: [previewQuestion(null)] }), EMPTY_PANTRY, fakeDeps());
+  assert("ok" in r && r.ok);
+  assertEquals(db.tables.meals[0].carol_questions, null);
+});
+
 Deno.test("items_new: a pergunta de um lido que ele tirou não passa para o novo com o mesmo nome", async () => {
   const db = new FakeFoodsDb();
   const r = await saveReviewedMeal(db, USER, input({
@@ -365,7 +391,7 @@ Deno.test("items_new: a pergunta de um lido que ele tirou não passa para o novo
   }), EMPTY_PANTRY, newDeps(db, {}));
   assert("ok" in r && r.ok);
   assertEquals(r.items.find((i) => i.name === "Tosta mista")!.quantity_grams, 80);
-  assertEquals((db.tables.meals[0].carol_questions as CarolQuestion[]).find((q) => q.id === "q1")!.item_id, null);
+  assert(!((db.tables.meals[0].carol_questions ?? []) as CarolQuestion[]).some((q) => q.id === "q1"));
 });
 
 Deno.test("items_new: a manteiga do pão novo pergunta-se, salvo se ela já está entre os lidos", async () => {
@@ -417,6 +443,9 @@ Deno.test("items_new: o handler lê-os com parseWrittenItems e a despensa conhec
   assertStringIncludes(src, "const newItems = parseWrittenItems(body.items_new);");
   assertStringIncludes(src, "[...written, ...newItems].map((w) => w.name)");
   assertStringIncludes(src, "written, clientRequestId, newItems,");
+  // O limite antes de procurar os nomes na despensa.
+  const iLimit = src.indexOf("if (tooManyReviewedItems(body.items, newItems)) return jsonResponse(");
+  assert(iLimit > 0 && iLimit < src.indexOf("[...written, ...newItems].map((w) => w.name)"));
   assertStringIncludes(src, "estimated = await estimateWrittenItems(items, rawNotes, pantry, mealDeps);");
   assertStringIncludes(src, "added = await estimateWrittenItems(newItems, notes, pantry, deps, items);");
 });
