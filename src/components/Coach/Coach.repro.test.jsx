@@ -95,6 +95,20 @@ describe('repro pssmartins 25/10', () => {
     expect(screen.queryByTestId('plan-part-note')).not.toBeInTheDocument();
   });
 
+  // 19.ª crítica, P1: recusar ou aceitar com o servidor a falhar fechava a folha sem uma palavra.
+  it.each([['Recusar plano', false], ['Aceitar plano', true]])('«%s» que falha avisa e a folha fica aberta', async (nome) => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], respondToPlan: vi.fn().mockResolvedValue(false) });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: nome })); });
+    expect(await screen.findByText('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+    expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
+  });
+
   it('a sondagem desiste (lock livre) e a resposta chega depois: a leitura tardia mostra-a e abre «Parte 1 de 5»', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
     let rowReady = false;

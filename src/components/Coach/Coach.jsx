@@ -985,6 +985,12 @@ export default function Coach() {
       return;
     }
     const ok = await sameAccount(respondToPlan(planId, accept));
+    /* Falhou (19.ª crítica, P1): a folha fechava sem uma palavra e o atleta julgava que tinha decidido.
+       O mesmo aviso dos objetivos, e a proposta fica aberta. */
+    if (!ok) {
+      showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+      return;
+    }
     if (ok && !accept) setPendingContinuation(null);
     if (ok && accept) {
       const st = useAppStore.getState();
