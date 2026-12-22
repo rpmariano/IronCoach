@@ -885,6 +885,14 @@ export const useAppStore = create((set, get) => ({
     if (category !== undefined) patch.category = category;
     if (note !== undefined) patch.note = (note || '').trim();
     const { error } = await supabase.from('coach_notes').update(patch).eq('id', id);
+    /* 23505: outra nota já tem este texto nesta categoria (índice único). O facto está guardado: esta, que
+       o repetiria, sai (revisão da 19.ª, grave 5: com dois objetivos, trocar para o da outra prendia o fim
+       do arranque). Se nem sair, fica como estava, e o facto continua guardado na outra. */
+    if (error?.code === '23505') {
+      await Promise.resolve(supabase.from('coach_notes').delete().eq('id', id)).catch(() => null);
+      await get().reloadCoachNotes();
+      return true;
+    }
     if (error) { console.error('Error updating coach note:', error); return false; }
     await get().reloadCoachNotes();
     return true;
@@ -1710,7 +1718,10 @@ export const useAppStore = create((set, get) => ({
      silenciosa do App continua otimista e não insiste. */
   markOnboardingDone: async (updates = {}, { confirmar = false } = {}) => {
     const userId = get().session?.user?.id || get().profile?.id;
+    // Trocada a conta durante a gravação, não se marca nem se põe no perfil de outra (revisão da 19.ª, médio 15).
+    const still = accountGuard(get);
     const marcar = () => {
+      if (!still()) return;
       markOnboardingDoneLocally(userId);
       set((state) => ({ profile: { ...state.profile, ...updates, onboarding_done: true } }));
     };

@@ -710,6 +710,9 @@ export default function App() {
      desmontava-o logo, a meio de gravar as notas e a prova, e mostrava um Início sem a prova acabada de
      dizer. Enquanto guarda, fica preso com o modo em que estava (primeiro acesso ou reentrada). */
   const [arranqueAGuardar, setArranqueAGuardar] = useState(null);
+  // Outra conta (ou nenhuma) larga o arranque preso a guardar (revisão da 19.ª, médio 16): a seguinte via-o.
+  const sessionUserId = session?.user?.id || null;
+  useEffect(() => { setArranqueAGuardar(null); }, [sessionUserId]);
   const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen)) || !!arranqueAGuardar);
 
   useEffect(() => {
