@@ -179,7 +179,7 @@ export function raceTimesBreakdown(outcome, race) {
      ("fiz menos 3:09 do que tinha pedido"). */
   const rows = [
     target && { key: 'objetivo', label: 'Objetivo', ...target, delta: real.seconds - target.seconds },
-    predicted && { key: 'previsao', label: 'O treino previa', ...predicted, delta: real.seconds - predicted.seconds },
+    predicted && { key: 'previsao', label: 'Previsão', ...predicted, delta: real.seconds - predicted.seconds },
     best && { key: 'melhor', label: `Melhor ${raceCategoryLabel(outcome.category)} anterior`, ...best, delta: real.seconds - best.seconds },
   ].filter(Boolean);
 

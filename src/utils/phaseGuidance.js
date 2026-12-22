@@ -105,10 +105,10 @@ export function phaseGuidance(o) {
       else if (vol >= alvo) t = `Para ${prova}, quero que aguentes ${alvo} km por semana sem cansaço; já andas nos ${num(vol)}, por isso aqui é mantê-los fáceis.`;
       else t = `Para ${prova}, quero que chegues aos ${alvo} km por semana; andas nos ${num(vol)}. Sobe com calma${sobe ? `: ${sobe}` : ''}.`;
       if (!dMais) return t + pergunta;
-      if (!declared) return `${t} Com ${dMais} m de D+ na prova, as subidas também vão entrar.${pergunta}`;
+      if (!declared) return `${t} Com ${dMais} m de subida na prova, as subidas também vão entrar.${pergunta}`;
       return level === 'iniciante'
-        ? `${t} Com ${dMais} m de D+ na prova, as subidas curtas entram quando tiveres quatro a seis semanas seguidas de base.`
-        : `${t} Com ${dMais} m de D+ na prova, as subidas entram já.`;
+        ? `${t} Com ${dMais} m de subida na prova, as subidas curtas entram quando tiveres quatro a seis semanas seguidas de base.`
+        : `${t} Com ${dMais} m de subida na prova, as subidas entram já.`;
     }
     case 'build': {
       let t = !declared
@@ -119,7 +119,7 @@ export function phaseGuidance(o) {
       if (o.targetPaceSeconds && level === 'avancado') {
         t += ` O teu ritmo-alvo é ${formatPace(o.targetPaceSeconds)} /km: é esse que treinas nos blocos a ritmo de prova.`;
       }
-      if (dMais) t += ` Com ${dMais} m de D+ na prova, as subidas contam como treino de qualidade.`;
+      if (dMais) t += ` Com ${dMais} m de subida na prova, as subidas contam como treino de qualidade.`;
       return t + pergunta;
     }
     case 'peak': {

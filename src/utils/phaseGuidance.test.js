@@ -34,7 +34,7 @@ describe('phaseGuidance — base', () => {
 
   it('o trail com D+ tem subidas desde já', () => {
     expect(phaseGuidance({ distanceKm: 25, raceType: 'trail', elevationGainM: 1200, phaseId: 'base', experienceLevel: 'medio' }))
-      .toContain('Com 1200 m de D+ na prova, as subidas entram já.');
+      .toContain('Com 1200 m de subida na prova, as subidas entram já.');
     // Corrida 2.2 #2: ao iniciante, as subidas curtas só depois de semanas de base.
     expect(phaseGuidance({ distanceKm: 25, raceType: 'trail', elevationGainM: 1200, phaseId: 'base', experienceLevel: 'iniciante' }))
       .toContain('as subidas curtas entram quando tiveres quatro a seis semanas seguidas de base.');
@@ -45,7 +45,7 @@ describe('phaseGuidance — base', () => {
     expect(phaseGuidance({ distanceKm: 10, phaseId: 'base', experienceLevel: null, weeklyVolumeKm: 8 }))
       .toBe(`Para os 10 km, quero que chegues aos 15 km por semana; andas nos 8. Sobe com calma. ${pergunta}`);
     expect(phaseGuidance({ distanceKm: 25, raceType: 'trail', elevationGainM: 1200, phaseId: 'base', experienceLevel: null }))
-      .toBe(`Para o trail, quero que chegues aos 35 km por semana, quase todos em ritmo fácil. Com 1200 m de D+ na prova, as subidas também vão entrar. ${pergunta}`);
+      .toBe(`Para o trail, quero que chegues aos 35 km por semana, quase todos em ritmo fácil. Com 1200 m de subida na prova, as subidas também vão entrar. ${pergunta}`);
     // Nem o teto do longo (10 a 12 km, 1h30) nem os dias de polimento (10) do iniciante.
     for (const phaseId of ['base', 'build', 'peak', 'taper']) {
       for (const weeklyVolumeKm of [null, 8, 70]) {
