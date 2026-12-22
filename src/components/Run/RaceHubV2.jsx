@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, Info, TrendingUp } from 'lucide-react';
+import { useToast } from '../shared/ToastProvider';
 import '../../styles/v2-components.css';
 import { semTravessao } from '../../utils/noDash';
 import { formatDuration, formatPace } from '../../utils/run';
@@ -118,6 +119,7 @@ function Splits({ plan }) {
 function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWebInfo }) {
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
+  const { showToast } = useToast();
   const startTime = clockText(race?.start_time);
   // Como a v1: com o GPX carregado o percurso já é conhecido, e «Buscar o percurso» não aparece.
   const canFetchRoute = !!onFetchWebInfo && !race?.web_info && !pacingRouteInput(race).hasCourse && !!race?.website?.toString().trim();
@@ -128,7 +130,11 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
     try {
       const file = await renderRacePlanFile(plan, race);
       if (viaShare) await shareOrDownload(file, race?.name ? `Plano · ${race.name}` : 'O meu plano de prova');
-      else downloadFile(file);
+      else {
+        downloadFile(file);
+        // Confirma no fim, com o aviso de sempre (19.ª crítica): o botão voltava ao normal sem dizer nada.
+        showToast('Imagem guardada.', 'success', { haptic: 'success' });
+      }
     } catch (err) {
       if (err?.name !== 'AbortError') {
         setErro(viaShare
