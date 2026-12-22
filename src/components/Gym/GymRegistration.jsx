@@ -1229,7 +1229,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={calories}
                 problem={metricProblem({ calories })}
                 onChange={e => { setCalories(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 350"
+                placeholder="ex.: 350"
               />
             </div>
             <div className="min-w-0">
@@ -1242,7 +1242,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={avgHr}
                 problem={metricProblem({ avgHr })}
                 onChange={e => { setAvgHr(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 135"
+                placeholder="ex.: 135"
               />
             </div>
             <div className="min-w-0">
@@ -1255,7 +1255,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 value={maxHr}
                 problem={metricProblem({ maxHr }) || hrOrderProblem}
                 onChange={e => { setMaxHr(e.target.value); setIsFormDirty(true); }}
-                placeholder="Ex: 168"
+                placeholder="ex.: 168"
               />
             </div>
           </div>

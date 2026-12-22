@@ -54,7 +54,7 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getByTestId('race-hub-countdown')).toHaveClass('is-race');
     // Com os dois, ficam na grelha de baixo, não repetidos à direita do herói.
     expect(screen.getByTestId('race-hub-v2-hero')).not.toHaveTextContent('1:45:00');
-    expect(screen.getByTestId('race-hub-v2-forecast')).toHaveTextContent('o treino aponta');
+    expect(screen.getByTestId('race-hub-v2-forecast')).toHaveTextContent('previsão');
     expect(screen.queryByTestId('race-hub-v2-splits')).toBeNull();
     expect(screen.getByTestId('race-hub-v2-carol')).toHaveTextContent(/^Carol\. /);
     // O resto recolhido, nas secções de sempre.
@@ -90,7 +90,7 @@ describe('RaceHubView — Design v2', () => {
     // As secções têm título: o hub só tinha o h1.
     expect(screen.getByRole('heading', { level: 2, name: /As fases do plano/ })).toBeInTheDocument();
     // A chegada do plano é a do treino (o objetivo é ambicioso): dita uma vez, nesta linha (7.ª crítica, P2).
-    expect(plano).toHaveTextContent(/^Plano de ritmos: \d:\d\d:\d\d, o que o treino aponta$/);
+    expect(plano).toHaveTextContent(/^Plano de ritmos: \d:\d\d:\d\d, a previsão$/);
     const chegada = plano.textContent.match(/\d:\d\d:\d\d/)[0];
     const troços = screen.getAllByTestId('race-hub-v2-split');
     expect(troços.length).toBeGreaterThan(3);

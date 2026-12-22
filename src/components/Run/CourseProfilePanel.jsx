@@ -93,7 +93,7 @@ export default function CourseProfilePanel({
       </div>
       <dl className="grid grid-cols-3 gap-x-3 gap-y-2 m-0" data-testid="course-profile-stats">
         <Stat label="Distância" value={`${fmtNumber(profile.distance_km, 1)} km`} />
-        <Stat label="D+" value={`${fmtNumber(profile.gain_m, 0)} m`} />
+        <Stat label="Subida total" value={`${fmtNumber(profile.gain_m, 0)} m`} />
         <Stat label="D−" value={`${fmtNumber(profile.loss_m, 0)} m`} />
         <Stat label="Alt. mín." value={`${fmtNumber(profile.min_alt_m, 0)} m`} />
         <Stat label="Alt. máx." value={`${fmtNumber(profile.max_alt_m, 0)} m`} />
@@ -104,11 +104,11 @@ export default function CourseProfilePanel({
           <p className="m-0 text-[12.5px] text-[var(--text-2)]">
             O GPX diz {[
               suggestion.distance_km != null ? `${fmtNumber(suggestion.distance_km, 1)} km` : null,
-              suggestion.elevation_gain_m != null ? `${fmtNumber(suggestion.elevation_gain_m, 0)} m de D+` : null,
+              suggestion.elevation_gain_m != null ? `${fmtNumber(suggestion.elevation_gain_m, 0)} m de subida` : null,
             ].filter(Boolean).join(' e ')}
             {'. '}A prova tem {[
               suggestion.distance_km != null ? (race?.distance_km ? `${fmtNumber(Number(race.distance_km), 1)} km` : 'a distância por preencher') : null,
-              suggestion.elevation_gain_m != null ? (race?.elevation_gain_m ? `${fmtNumber(Number(race.elevation_gain_m), 0)} m` : 'o D+ por preencher') : null,
+              suggestion.elevation_gain_m != null ? (race?.elevation_gain_m ? `${fmtNumber(Number(race.elevation_gain_m), 0)} m` : 'a subida total por preencher') : null,
             ].filter(Boolean).join(' e ')}.
           </p>
           {onApplySuggestion && (

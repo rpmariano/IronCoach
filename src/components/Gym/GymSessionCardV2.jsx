@@ -111,7 +111,8 @@ export default function GymSessionCardV2({
             onClick={() => setShowDeleteConfirm(true)}
             aria-label="Eliminar treino"
           >
-            Eliminar treino
+            {/* «Eliminar» em todos os registos (19.ª crítica, consistência); o título do diálogo diz o quê. */}
+            Eliminar
           </button>
         )}
       </div>

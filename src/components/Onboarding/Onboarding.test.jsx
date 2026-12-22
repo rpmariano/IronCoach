@@ -913,7 +913,7 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     expect(campo).toHaveValue('joelho sensível');
     expect(campo).toHaveAttribute('aria-invalid', 'true');
     expect(campo).toHaveAccessibleDescription(/Já tens esta memória na lista\./);
-    expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Remover memória/ })).toHaveLength(1);
   });
 
   // 19.ª crítica, P2: escrita e não juntada com o +, perdia-se com «Continuar».
@@ -924,7 +924,7 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     clicar('Continuar');
     expect(passo()).not.toBe('memorias');
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
-    expect(screen.getByRole('button', { name: 'Remover nota: Só treino depois das 19h' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remover memória: Só treino depois das 19h' })).toBeInTheDocument();
     expect(screen.getByLabelText('Nova memória')).toHaveValue('');
   });
 
@@ -935,9 +935,9 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
       fireEvent.change(campo, { target: { value: t } });
       clicar('Adicionar à memória');
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Primeira' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover nota: Segunda' })).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Segunda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Primeira' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remover memória: Segunda' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Segunda' }));
     await waitFor(() => expect(campo).toHaveFocus());
   });
 });
@@ -1343,7 +1343,7 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
   it('reentrada: a memória tirada da lista apaga-se; as que não se mostraram ficam', async () => {
     reentrar();
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Fascite plantar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Fascite plantar' }));
     irPara('fecho');
     clicar('Ver o Início primeiro');
     await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));

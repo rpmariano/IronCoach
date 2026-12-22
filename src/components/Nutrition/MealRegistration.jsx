@@ -1362,7 +1362,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 aria-label="Nome do alimento a adicionar"
                 aria-invalid={/nome/.test(foodError) || undefined}
                 aria-describedby={/nome/.test(foodError) ? 'mr-alimento-erro' : undefined}
-                placeholder="Ex.: peito de frango grelhado"
+                placeholder="ex.: peito de frango grelhado"
                 value={itemName}
                 onChange={e => { setItemName(e.target.value); setFoodError(''); setIsFormDirty(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (itemName.trim()) handleAddItem(); } }}

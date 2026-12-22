@@ -3538,7 +3538,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             <dl className="v2-runreg-facts">
               <div><dt>Distância</dt><dd className="v2-num">{raceDistanceLabel(raceEvent.distance_km)}</dd></div>
               <div><dt>Terreno</dt><dd>{raceTerrainLabel(raceEvent.race_type)}</dd></div>
-              {raceEvent.elevation_gain_m ? <div><dt>Desnível</dt><dd className="v2-num">{`${raceEvent.elevation_gain_m} m de desnível positivo`}</dd></div> : null}
+              {raceEvent.elevation_gain_m ? <div><dt>Subida total</dt><dd className="v2-num">{`${raceEvent.elevation_gain_m} m`}</dd></div> : null}
               {objetivo && <div data-testid="v2-runreg-objetivo"><dt>Objetivo</dt><dd className="v2-num">{objetivo}</dd></div>}
             </dl>
             <p className="v2-runreg-hint">Estes dados vêm da agenda, e é lá que se mudam.</p>
@@ -3569,7 +3569,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           <div className="flex flex-wrap gap-1.5 mt-3">
             <span style={pill}>{raceDistanceLabel(raceEvent.distance_km)}</span>
             <span style={pill}>{raceTerrainLabel(raceEvent.race_type)}</span>
-            {raceEvent.elevation_gain_m ? <span style={pill}>{`${raceEvent.elevation_gain_m} m D+`}</span> : null}
+            {raceEvent.elevation_gain_m ? <span style={pill}>{`${raceEvent.elevation_gain_m} m de subida`}</span> : null}
           </div>
           {objetivo && (
             <div
@@ -4239,72 +4239,72 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         {metricGroup(boxed ? 'Fisiologia & Relógio' : (flatTitled ? 'Fisiologia e relógio' : null), (
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível subida (m)', 'Desnível positivo (metros)')}</label>
+                  <label htmlFor="rr-desnivel-subida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Subida total (m)', 'Subida total (metros)')}</label>
                   <FieldInput id="rr-desnivel-subida-m" problem={valueProblem('elevation_m', elevationGain, savedForm?.elevationGain)} 
-                    number="metros" placeholder={lbl('Ex: 120', 'Ex.: 120')} 
+                    number="metros" placeholder={lbl('ex.: 120', 'ex.: 120')} 
                     value={elevationGain} onChange={e=>{setElevationGain(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
-                  <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Desnível descida (m)', 'Desnível negativo (metros)')}</label>
+                  <label htmlFor="rr-desnivel-descida-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Descida total (m)', 'Descida total (metros)')}</label>
                   <FieldInput id="rr-desnivel-descida-m" problem={valueProblem('elevation_m', elevationLoss, savedForm?.elevationLoss)} 
-                    number="metros" placeholder={lbl('Ex: 80', 'Ex.: 80')} 
+                    number="metros" placeholder={lbl('ex.: 80', 'ex.: 80')} 
                     value={elevationLoss} onChange={e=>{setElevationLoss(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-cadencia-media-spm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Cadência média (spm)', 'Cadência média (passos por minuto)')}</label>
                   <FieldInput id="rr-cadencia-media-spm" problem={valueProblem('cadence_spm', cadence, savedForm?.cadence)}
-                    type="number" placeholder={lbl('Ex: 158', 'Ex.: 158')}
+                    type="number" placeholder={lbl('ex.: 158', 'ex.: 158')}
                     value={cadence} onChange={e=>{setCadence(e.target.value); setIsFormDirty(true);}}
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-cadencia-max-spm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Cadência máx (spm)', 'Cadência máxima (passos por minuto)')}</label>
                   <FieldInput id="rr-cadencia-max-spm" problem={valueProblem('cadence_spm', maxCadence, savedForm?.maxCadence)}
-                    type="number" placeholder={lbl('Ex: 175', 'Ex.: 175')}
+                    type="number" placeholder={lbl('ex.: 175', 'ex.: 175')}
                     value={maxCadence} onChange={e=>{setMaxCadence(e.target.value); setIsFormDirty(true);}}
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-calorias-kcal" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Calorias (kcal)', 'Calorias (quilocalorias)')}</label>
                   <FieldInput id="rr-calorias-kcal" problem={valueProblem('calories_kcal', calories, savedForm?.calories)}
-                    number="metros" placeholder={lbl('Ex: 450', 'Ex.: 450')}
+                    number="metros" placeholder={lbl('ex.: 450', 'ex.: 450')}
                     value={calories} onChange={e=>{setCalories(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-vo2-max" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('VO2 máx', 'VO2 máximo')}</label>
                   <FieldInput id="rr-vo2-max" problem={valueProblem('vo2_max', vo2Max, savedForm?.vo2Max)} 
-                    number="decimal" placeholder={lbl('Ex: 48.5', 'Ex.: 48,5')} 
+                    number="decimal" placeholder={lbl('ex.: 48.5', 'ex.: 48,5')} 
                     value={vo2Max} onChange={e=>{setVo2Max(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-media-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC média (bpm)', 'Frequência cardíaca média (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-media-bpm" problem={valueProblem('heart_rate_bpm', avgHeartRate, savedForm?.avgHeartRate)} 
-                    type="number" placeholder={lbl('Ex: 142', 'Ex.: 142')} 
+                    type="number" placeholder={lbl('ex.: 142', 'ex.: 142')} 
                     value={avgHeartRate} onChange={e=>{setAvgHeartRate(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-maxima-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC máxima (bpm)', 'Frequência cardíaca máxima (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-maxima-bpm" problem={valueProblem('heart_rate_bpm', maxHeartRate, savedForm?.maxHeartRate) || hrOrderProblem} 
-                    type="number" placeholder={lbl('Ex: 172', 'Ex.: 172')} 
+                    type="number" placeholder={lbl('ex.: 172', 'ex.: 172')} 
                     value={maxHeartRate} onChange={e=>{setMaxHeartRate(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-limiar-aerobio-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC Limiar Aeróbio (bpm)', 'Limiar aeróbio (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-limiar-aerobio-bpm" problem={valueProblem('heart_rate_bpm', aerobicThreshold, savedForm?.aerobicThreshold)} 
-                    type="number" placeholder={lbl('Ex: 145', 'Ex.: 145')} 
+                    type="number" placeholder={lbl('ex.: 145', 'ex.: 145')} 
                     value={aerobicThreshold} onChange={e=>{setAerobicThreshold(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-fc-limiar-anaerobio-bpm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('FC Limiar Anaeróbio (bpm)', 'Limiar anaeróbio (batimentos por minuto)')}</label>
                   <FieldInput id="rr-fc-limiar-anaerobio-bpm" problem={valueProblem('heart_rate_bpm', anaerobicThreshold, savedForm?.anaerobicThreshold)} 
-                    type="number" placeholder={lbl('Ex: 165', 'Ex.: 165')} 
+                    type="number" placeholder={lbl('ex.: 165', 'ex.: 165')} 
                     value={anaerobicThreshold} onChange={e=>{setAnaerobicThreshold(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4315,42 +4315,42 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <div>
                   <label htmlFor="rr-contacto-solo-ms" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Contacto Solo (ms)', 'Contacto com o solo (milissegundos)')}</label>
                   <FieldInput id="rr-contacto-solo-ms" problem={valueProblem('ground_contact_ms', groundContactTime, savedForm?.groundContactTime)} 
-                    type="number" placeholder={lbl('Ex: 215', 'Ex.: 215')} 
+                    type="number" placeholder={lbl('ex.: 215', 'ex.: 215')} 
                     value={groundContactTime} onChange={e=>{setGroundContactTime(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-tempo-de-voo-ms" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Tempo de Voo (ms)', 'Tempo de voo (milissegundos)')}</label>
                   <FieldInput id="rr-tempo-de-voo-ms" problem={valueProblem('flight_time_ms', flightTime, savedForm?.flightTime)} 
-                    type="number" placeholder={lbl('Ex: 190', 'Ex.: 190')} 
+                    type="number" placeholder={lbl('ex.: 190', 'ex.: 190')} 
                     value={flightTime} onChange={e=>{setFlightTime(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-oscilacao-vertical-cm" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Oscilação Vertical (cm)', 'Oscilação vertical (centímetros)')}</label>
                   <FieldInput id="rr-oscilacao-vertical-cm" problem={valueProblem('vertical_oscillation_cm', verticalOscillation, savedForm?.verticalOscillation)} 
-                    number="decimal" placeholder={lbl('Ex: 8.5', 'Ex.: 8,5')} 
+                    number="decimal" placeholder={lbl('ex.: 8.5', 'ex.: 8,5')} 
                     value={verticalOscillation} onChange={e=>{setVerticalOscillation(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-assimetria" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Assimetria (%)', 'Assimetria (percentagem)')}</label>
                   <FieldInput id="rr-assimetria" problem={valueProblem('asymmetry_pct', asymmetryPct, savedForm?.asymmetryPct)} 
-                    number="decimal" placeholder={lbl('Ex: 48.2', 'Ex.: 48,2')} 
+                    number="decimal" placeholder={lbl('ex.: 48.2', 'ex.: 48,2')} 
                     value={asymmetryPct} onChange={e=>{setAsymmetryPct(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-rigidez-perna-kn-m" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Rigidez Perna (kN/m)', 'Rigidez da perna (quilonewtons por metro)')}</label>
                   <FieldInput id="rr-rigidez-perna-kn-m" problem={valueProblem('leg_stiffness', legStiffness, savedForm?.legStiffness)} 
-                    number="decimal" placeholder={lbl('Ex: 11.5', 'Ex.: 11,5')} 
+                    number="decimal" placeholder={lbl('ex.: 11.5', 'ex.: 11,5')} 
                     value={legStiffness} onChange={e=>{setLegStiffness(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-pace-max-min-km" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Pace máx (min/km)', 'Ritmo máximo (minutos por quilómetro)')}</label>
                   <FieldInput id="rr-pace-max-min-km" problem={paceProblem(maxPace, parsePaceToSeconds(savedForm?.maxPace))} 
-                    type="text" placeholder={lbl('Ex: 4:15', 'Ex.: 4:15')} 
+                    type="text" placeholder={lbl('ex.: 4:15', 'ex.: 4:15')} 
                     value={maxPace} onChange={e=>{setMaxPace(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
@@ -4361,14 +4361,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <div>
                   <label htmlFor="rr-perda-transpiracao-ml" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">{lbl('Perda transpiração (ml)', 'Perda por transpiração (mililitros)')}</label>
                   <FieldInput id="rr-perda-transpiracao-ml" problem={valueProblem('sweat_loss_ml', sweatLossMl, savedForm?.sweatLossMl)} 
-                    number="metros" placeholder={lbl('Ex: 850', 'Ex.: 850')} 
+                    number="metros" placeholder={lbl('ex.: 850', 'ex.: 850')} 
                     value={sweatLossMl} onChange={e=>{setSweatLossMl(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>
                 <div>
                   <label htmlFor="rr-passos-totais" className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">Passos totais</label>
                   <FieldInput id="rr-passos-totais" problem={valueProblem('total_steps', totalSteps, savedForm?.totalSteps)} 
-                    number="metros" placeholder={lbl('Ex: 12500', 'Ex.: 12500')} 
+                    number="metros" placeholder={lbl('ex.: 12500', 'ex.: 12500')} 
                     value={totalSteps} onChange={e=>{setTotalSteps(e.target.value); setIsFormDirty(true);}} 
                   />
                 </div>

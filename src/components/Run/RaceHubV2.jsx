@@ -200,7 +200,7 @@ export default function RaceHubV2({
   if (moment === 'longe' || !plan) {
     // Longe, com os dois, eles vão para a grelha de baixo: à direita do herói não se repetem.
     const right = target && predicted && moment === 'longe' ? null
-      : target ? { v: target.timeLabel, l: 'objetivo' } : predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null;
+      : target ? { v: target.timeLabel, l: 'objetivo' } : predicted ? { v: predicted.timeLabel, l: 'previsão' } : null;
     hero = { n: moment === 'dia' ? 'Hoje' : countdown, l: phaseLine, right, race: true };
   } else if (target) {
     /* Com objetivo (decisão do Rui, 2.ª crítica, 2026-11-26): o número grande é o objetivo. A chegada
@@ -223,8 +223,8 @@ export default function RaceHubV2({
     hero = {
       n: target.timeLabel,
       l: `${moment === 'dia' ? 'Objetivo' : `Objetivo, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
-      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', o que o treino aponta' : ''}` : null,
-      right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'o treino aponta' } : null,
+      plano: differs ? `Plano de ritmos: ${formatDuration(plannedS)}${planoEhOTreino ? ', a previsão' : ''}` : null,
+      right: predicted && !planoEhOTreino ? { v: predicted.timeLabel, l: 'previsão' } : null,
       race: false,
       testId: 'race-hub-target-hero',
     };
@@ -235,7 +235,7 @@ export default function RaceHubV2({
     // previsão (a chegada é ela), e o que fica a ver é o objetivo.
     const right = plan.basis === 'previsao'
       ? (target ? { v: target.timeLabel, l: 'objetivo' } : null)
-      : (predicted ? { v: predicted.timeLabel, l: 'o treino aponta' } : null);
+      : (predicted ? { v: predicted.timeLabel, l: 'previsão' } : null);
     hero = {
       n: finish,
       l: `${moment === 'dia' ? 'chegada planeada' : `chegada planeada, ${daysToRace === 1 ? 'amanhã' : `daqui a ${daysToRace} dias`}`}${plan.effortMode ? ', por esforço' : ''}`,
@@ -314,7 +314,7 @@ export default function RaceHubV2({
         {longeComDois && (
           <div className="v2-grid" data-testid="race-hub-v2-forecast">
             <div className="v2-cell"><b className="v2-num">{target.timeLabel}</b><span>objetivo{target.paceLabel ? `, ${target.paceLabel}` : ''}</span></div>
-            <div className="v2-cell"><b className="v2-num">{predicted.timeLabel}</b><span>o treino aponta{predicted.paceLabel ? `, ${predicted.paceLabel}` : ''}</span></div>
+            <div className="v2-cell"><b className="v2-num">{predicted.timeLabel}</b><span>previsão{predicted.paceLabel ? `, ${predicted.paceLabel}` : ''}</span></div>
           </div>
         )}
         {moment === 'longe' && forecast?.line && <p className="v2-sub" style={{ marginTop: 10 }} data-testid="race-forecast-line">{semTravessao(forecast.line)}</p>}
@@ -374,8 +374,8 @@ export function doneSentence(breakdown) {
   const prev = breakdown?.rows?.find((r) => r.key === 'previsao');
   if (!prev) return '';
   return prev.delta === 0
-    ? 'Exatamente o que o treino apontava.'
-    : `${curto(prev.delta)} ${prev.delta < 0 ? 'mais rápido' : 'mais lento'} do que o treino apontava.`;
+    ? 'Exatamente a previsão.'
+    : `${curto(prev.delta)} ${prev.delta < 0 ? 'mais rápido' : 'mais lento'} do que a previsão.`;
 }
 
 export function RaceDoneV2({

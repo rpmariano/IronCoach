@@ -850,7 +850,7 @@ export default function Perfil() {
                   min="25"
                   max="120"
                   inputMode="numeric"
-                  placeholder="Ex.: 52"
+                  placeholder="ex.: 52"
                   value={draft.resting_hr_bpm ?? ''}
                   problem={bodyProblems.resting_hr_bpm}
                   onChange={e => updateDraft('resting_hr_bpm', e.target.value === '' ? null : parseInt(e.target.value, 10))}
@@ -905,7 +905,7 @@ export default function Perfil() {
                         type="text"
                         value={placeQuery}
                         onChange={e => setPlaceQuery(e.target.value)}
-                        placeholder="Ex.: Lisboa"
+                        placeholder="ex.: Lisboa"
                         maxLength={80}
                         enterKeyHint="search"
                         autoComplete="address-level2"

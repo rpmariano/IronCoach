@@ -452,7 +452,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     if (totalMemorias > 0) {
       linhas.push({
         label: 'Memória da Carol',
-        value: `${totalMemorias} ${totalMemorias === 1 ? 'nota guardada' : 'notas guardadas'}`,
+        value: `${totalMemorias} ${totalMemorias === 1 ? 'memória guardada' : 'memórias guardadas'}`,
       });
     }
     if (temProva) {

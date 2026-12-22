@@ -519,7 +519,7 @@ describe('CompetitionsTab — o link dos resultados da jornada (formato do adapt
     await openEdition('ed34');
     fireEvent.click(await screen.findByText('J1 · Padroeira'));
     const campo = screen.getByLabelText('Link dos resultados individuais');
-    expect(campo.getAttribute('placeholder')).toBe('Ex.: https://trofeuatletismocascais.pt/Resultados/727');
+    expect(campo.getAttribute('placeholder')).toBe('ex.: https://trofeuatletismocascais.pt/Resultados/727');
     fireEvent.change(campo, { target: { value: 'https://trofeuatletismocascais.pt/Trofeu/17' } });
     fireEvent.blur(campo);
     const erro = await screen.findByRole('alert');

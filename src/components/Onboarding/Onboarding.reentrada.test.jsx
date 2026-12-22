@@ -165,7 +165,7 @@ describe('reentrada: a tabela das memórias', () => {
     fireEvent.change(screen.getByLabelText('Nova memória'), { target: { value: 'Asma ligeira' } });
     clicar('Continuar');
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Asma ligeira' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Asma ligeira' }));
     await terminar();
     expect(extras()).toEqual([]);
     expect(coachNoteDeletes).toEqual([]);
@@ -179,7 +179,7 @@ describe('reentrada: a tabela das memórias', () => {
   it('da Carol, mostrada e tirada no ecrã: DELETE', async () => {
     abre([c1]);
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: `Remover nota: ${c1.note}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Remover memória: ${c1.note}` }));
     await terminar();
     expect(coachNoteDeletes).toEqual(['c1']);
   });
@@ -193,7 +193,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1], notes_shown_ids: ['c1'], weekly_km: '30' });
     abre([c1, c2]);
     irPara('memorias');
-    expect(screen.getByRole('button', { name: `Remover nota: ${c2.note}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Remover memória: ${c2.note}` })).toBeInTheDocument();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
     expect(coachNoteInserts.filter((n) => n.note === c2.note)).toEqual([]);
@@ -202,7 +202,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1], notes_shown_ids: ['c1'] });
     abre([c1, c2]);
     irPara('memorias');
-    fireEvent.click(screen.getByRole('button', { name: `Remover nota: ${c2.note}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Remover memória: ${c2.note}` }));
     await terminar();
     expect(coachNoteDeletes).toEqual(['c2']);
   });
@@ -210,7 +210,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [c1, c2], notes_shown_ids: ['c1', 'c2'] });
     abre([c1]);
     irPara('memorias');
-    expect(screen.queryByRole('button', { name: `Remover nota: ${c2.note}` })).toBeNull();
+    expect(screen.queryByRole('button', { name: `Remover memória: ${c2.note}` })).toBeNull();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
     expect(coachNoteInserts).toEqual([]);
@@ -232,7 +232,7 @@ describe('reentrada: a tabela das memórias', () => {
     rascunho({ coach_notes_list: [] });
     abre([c1]);
     irPara('memorias');
-    expect(screen.getByRole('button', { name: `Remover nota: ${c1.note}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Remover memória: ${c1.note}` })).toBeInTheDocument();
     await terminar();
     expect(coachNoteDeletes).toEqual([]);
   });

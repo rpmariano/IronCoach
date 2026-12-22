@@ -369,7 +369,7 @@ export default function RoundForm({
           <label className="v2-adm-field">
             <span className="v2-adm-label">Nome</span>
             <input aria-label="Nome da jornada" className="v2-adm-input" value={form.name}
-              onChange={(e) => setField('name', e.target.value)} disabled={readOnly} placeholder="Ex.: Padroeira" />
+              onChange={(e) => setField('name', e.target.value)} disabled={readOnly} placeholder="ex.: Padroeira" />
           </label>
         </div>
 
@@ -378,7 +378,7 @@ export default function RoundForm({
           {addingSeries ? (
             <div className="v2-adm-inline">
               <input aria-label="Nome da nova série" className="v2-adm-input" value={newSeriesName}
-                onChange={(e) => setNewSeriesName(e.target.value)} placeholder="Ex.: Corrida CCD" />
+                onChange={(e) => setNewSeriesName(e.target.value)} placeholder="ex.: Corrida CCD" />
               <button type="button" onClick={handleAddSeries} className="v2-adm-btn is-primary">Criar série</button>
               <button type="button" onClick={() => setAddingSeries(false)} className="v2-adm-btn">Cancelar</button>
             </div>
@@ -462,7 +462,7 @@ export default function RoundForm({
               onChange={(e) => { setField('results_url', e.target.value); if (resultsUrlError) setResultsUrlError(null); }}
               onBlur={checkResultsUrl}
               disabled={readOnly}
-              placeholder={exemploJornada ? `Ex.: ${exemploJornada}` : 'https://…'}
+              placeholder={exemploJornada ? `ex.: ${exemploJornada}` : 'https://…'}
               aria-invalid={resultsUrlError ? true : undefined}
               aria-describedby={resultsUrlError ? 'round-results-url-erro' : undefined}
             />

@@ -181,7 +181,7 @@ export default function RaceCard({ ev, onEdit, onToggleStatus, onDelete, onRegis
                 {ev.location || 'Local a definir'}
               </span>
               <span className="text-[11px] font-medium text-[var(--text-3)] truncate">
-                {distanceLabel} {ev.elevation_gain_m != null ? `· ${ev.elevation_gain_m}m D+` : ''} {ev.race_type === 'trail' ? '· Trail' : ''}
+                {distanceLabel} {ev.elevation_gain_m != null ? `· ${ev.elevation_gain_m} m de subida` : ''} {ev.race_type === 'trail' ? '· Trail' : ''}
               </span>
             </div>
 

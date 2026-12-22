@@ -957,7 +957,7 @@ export default function RaceHubView({
   const metaRest = [
     race?.location || 'Local a definir',
     trailDplus
-      ? `${kmLabel} · +${formatIntPt(race.elevation_gain_m)} m D+${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
+      ? `${kmLabel} · ${formatIntPt(race.elevation_gain_m)} m de subida${equivalentKm > 0 ? ` (≈ ${formatKmPt(equivalentKm)} equivalentes)` : ''}`
       : kmLabel,
     // O piso só quando é um (estrada, trail): provas antigas guardam aqui a distância («21k»), e repeti-la não diz nada.
     RACE_TERRAIN_TYPES.some((t) => t.key === race?.race_type) ? raceTerrainLabel(race.race_type) : null,

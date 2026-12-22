@@ -546,7 +546,7 @@ describe('RunRegistration — formulário único (registo unificado)', () => {
     expect(screen.getByText('Prints da app de corrida (opcional)')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('0.00')).toBeInTheDocument(); // Distância
     expect(screen.getByPlaceholderText('00:00')).toBeInTheDocument(); // Duração
-    expect(screen.getByPlaceholderText('Ex: 48.5')).toBeInTheDocument(); // VO2 máx
+    expect(screen.getByPlaceholderText('ex.: 48.5')).toBeInTheDocument(); // VO2 máx
     expect(screen.queryByText('Como queres registar?')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Foto$/ })).not.toBeInTheDocument();
   });
@@ -869,8 +869,8 @@ describe('RunRegistration — registo manual também passa pelo Coach (analyze-r
     mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-2' } }, error: null });
     render(<RunRegistration onClose={onClose} />);
     goManual();
-    fireEvent.change(screen.getByPlaceholderText('Ex: 158'), { target: { value: '165' } });
-    fireEvent.change(screen.getByPlaceholderText('Ex: 175'), { target: { value: '182' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 158'), { target: { value: '165' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 175'), { target: { value: '182' } });
     fireEvent.click(screen.getByRole('button', { name: /Adicionar Zona/i }));
     const zoneSelects = screen.getAllByDisplayValue('Zona');
     fireEvent.change(zoneSelects[zoneSelects.length - 1], { target: { value: '2' } });

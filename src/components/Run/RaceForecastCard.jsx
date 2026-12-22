@@ -45,7 +45,7 @@ function ForecastLine({ forecast, showLine, onSetTarget, trail = false }) {
       <p className="text-[13px] leading-[1.5] text-[var(--text-2)] m-0">
         {target && <>Objetivo <strong className="text-[var(--race)]">{target.timeLabel}</strong>{target.paceLabel && <span className="text-[var(--text-3)]"> ({target.paceLabel})</span>}</>}
         {target && predicted && ' · '}
-        {predicted && <>o treino aponta <strong className="text-[var(--run)]">{predicted.timeLabel}</strong>{predicted.paceLabel && <span className="text-[var(--text-3)]"> ({predicted.paceLabel})</span>}</>}
+        {predicted && <>previsão <strong className="text-[var(--run)]">{predicted.timeLabel}</strong>{predicted.paceLabel && <span className="text-[var(--text-3)]"> ({predicted.paceLabel})</span>}</>}
         {delta && (
           <> <span data-testid="race-forecast-delta" aria-hidden="true" className="font-extrabold" title={forecast.deltaSeconds === 0 ? 'Exatamente o mesmo tempo' : `${describeDelta(-forecast.deltaSeconds)} do que o objetivo`} style={{ color: STANCE_TOM[forecast.stance] || 'var(--text-2)' }}>({delta})</span><span className="sr-only" data-testid="race-forecast-delta-sr">({deltaLong})</span></>
         )}
@@ -67,7 +67,7 @@ function ForecastLine({ forecast, showLine, onSetTarget, trail = false }) {
       {predicted && (
         <div id="race-forecast-help" hidden={!showHelp} data-testid="race-forecast-help" className="mt-1.5 bg-[var(--tint-coach-bg)] border border-[var(--tint-coach-bd)] text-[var(--coach-soft)] text-[11px] leading-relaxed p-3 rounded-xl">
           <p className="m-0 font-medium">
-            O tempo que o treino aponta sai da fórmula de Riegel, a partir da tua corrida mais rápida recente, ajustada a esta distância e ao teu nível
+            A previsão sai da fórmula de Riegel, a partir da tua corrida mais rápida recente, ajustada a esta distância e ao teu nível
             {trail && equiv > 0 ? ` (aqui, ${String(equiv).replace('.', ',')} km: a distância real mais o desnível convertido em piso plano)` : ''}.
             O ritmo é sempre sobre a distância real da prova. Quanto mais perto a corrida de referência estiver desta distância, mais fiável é a estimativa.
           </p>

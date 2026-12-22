@@ -182,12 +182,12 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' }));
     expect(screen.getByLabelText('Cadência média (passos por minuto)')).toBeInTheDocument();
     expect(screen.getByLabelText('Frequência cardíaca média (batimentos por minuto)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Desnível positivo (metros)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Desnível negativo (metros)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Subida total (metros)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Descida total (metros)')).toBeInTheDocument();
     // Na secção «Como te sentiste» (opcional), sem repetir o «opcional» (16.ª crítica, P3).
     expect(screen.getByText('Esforço (1 a 10)')).toBeInTheDocument();
     expect(screen.queryByText(/^Observações \(opcional\)/)).toBeNull();
-    expect(screen.getByLabelText('Oscilação vertical (centímetros)')).toHaveAttribute('placeholder', 'Ex.: 8,5');
+    expect(screen.getByLabelText('Oscilação vertical (centímetros)')).toHaveAttribute('placeholder', 'ex.: 8,5');
     expect(screen.getByRole('group', { name: /Zonas de frequência cardíaca/ })).toBeInTheDocument();
     const ecra = screen.getByTestId('run-registration-v2');
     expect(ecra).not.toHaveTextContent(/\bspm\b|\bRPE\b|\bFC\b|D\+|&/);

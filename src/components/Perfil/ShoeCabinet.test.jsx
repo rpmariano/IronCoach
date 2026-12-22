@@ -96,7 +96,7 @@ describe('ShoeCabinet', () => {
     fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
     fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '80' } });
-    fireEvent.change(screen.getByPlaceholderText('Ex.: 700'), { target: { value: '650' } });
+    fireEvent.change(screen.getByPlaceholderText('ex.: 700'), { target: { value: '650' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(addShoe).toHaveBeenCalledTimes(1));
@@ -155,7 +155,7 @@ describe('ShoeCabinet', () => {
       openForm();
       fireEvent.click(screen.getByRole('button', { name: /Perguntar à Carol/ }));
 
-      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('300'));
+      await waitFor(() => expect(screen.getByPlaceholderText('ex.: 700')).toHaveValue('300'));
       expect(screen.getByText(/Placa de carbono/)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -174,9 +174,9 @@ describe('ShoeCabinet', () => {
       });
       openForm();
       fireEvent.click(screen.getByRole('button', { name: /Perguntar à Carol/ }));
-      await waitFor(() => expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('300'));
+      await waitFor(() => expect(screen.getByPlaceholderText('ex.: 700')).toHaveValue('300'));
 
-      fireEvent.change(screen.getByPlaceholderText('Ex.: 700'), { target: { value: '420' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 700'), { target: { value: '420' } });
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
       await waitFor(() => expect(addShoe).toHaveBeenCalledWith(expect.objectContaining({
@@ -196,7 +196,7 @@ describe('ShoeCabinet', () => {
 
       expect(await screen.findByText(/Não conheço o modelo/)).toBeInTheDocument();
       // O campo continua editável e vazio — nada foi imposto ao atleta.
-      expect(screen.getByPlaceholderText('Ex.: 700')).toHaveValue('');
+      expect(screen.getByPlaceholderText('ex.: 700')).toHaveValue('');
     });
 
     it('exige marca e modelo antes de chamar a Carol', async () => {

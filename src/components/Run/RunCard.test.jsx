@@ -52,7 +52,7 @@ describe('RunCard — métricas do relógio (details jsonb)', () => {
     render(<RunCard run={RUN} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver tudo da corrida' }));
 
-    expect(screen.getByText('120m Desnível')).toBeInTheDocument();
+    expect(screen.getByText('120 m de subida')).toBeInTheDocument();
     expect(screen.getByText('165 spm méd')).toBeInTheDocument();
     expect(screen.getByText('182 spm máx')).toBeInTheDocument();
     expect(screen.getByText('650 kcal')).toBeInTheDocument();

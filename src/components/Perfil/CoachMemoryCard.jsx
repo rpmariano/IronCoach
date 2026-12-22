@@ -24,37 +24,37 @@ import { useDesignV2 } from '../../utils/designV2';
 export const NOTE_CATEGORIES = [
   {
     key: 'preferencia_alimentar', label: 'Alimentação',
-    hint: 'Ex.: prefiro refeições vegetarianas',
+    hint: 'ex.: prefiro refeições vegetarianas',
     description: 'Preferências e recusas alimentares que não mudam de refeição para refeição.',
     examples: ['Prefiro refeições vegetarianas (como ovos e lacticínios)', 'Não como marisco', 'Evito lacticínios ao pequeno-almoço, sinto-me pesado a treinar'],
   },
   {
     key: 'limitacao_fisica',      label: 'Limitação',
-    hint: 'Ex.: epicondilite no cotovelo direito',
+    hint: 'ex.: epicondilite no cotovelo direito',
     description: 'Lesões, dores ou condições físicas que o plano de treino tem de respeitar.',
     examples: ['Epicondilite no cotovelo direito, evitar exercícios de tração e preensão forte', 'Joelho sensível em descidas prolongadas', 'Asma induzida por esforço, uso inalador antes de treinos intensos'],
   },
   {
     key: 'disponibilidade',       label: 'Disponibilidade',
-    hint: 'Ex.: não treino às segundas',
+    hint: 'ex.: não treino às segundas',
     description: 'Dias, horários ou épocas em que não podes ou preferes não treinar.',
     examples: ['Não treino às segundas-feiras', 'Só consigo correr de manhã cedo, antes das 7h', 'Viagem de trabalho todo o mês de outubro, treinos limitados a ginásio de hotel'],
   },
   {
     key: 'objetivo_pessoal',      label: 'Objetivo',
-    hint: 'Ex.: quero acabar a meia maratona a correr',
+    hint: 'ex.: quero acabar a meia maratona a correr',
     description: 'Motivações pessoais que vão além do tempo-alvo de uma prova.',
     examples: ['Quero acabar a meia maratona a correr, sem parar a andar', 'Esta é a minha primeira maratona: o objetivo é terminar, não o tempo', 'Quero perder peso mantendo a massa muscular'],
   },
   {
     key: 'preferencia_treino',    label: 'Treino',
-    hint: 'Ex.: prefiro correr ao ar livre',
+    hint: 'ex.: prefiro correr ao ar livre',
     description: 'Como preferes treinar. Não são restrições, são gostos que tornam o plano mais fácil de cumprir.',
     examples: ['Prefiro correr ao ar livre a passadeira', 'Gosto de treinos em grupo aos sábados', 'Detesto séries de intervalados curtos, prefiro fartlek'],
   },
   {
     key: 'contexto_vida',         label: 'Contexto',
-    hint: 'Ex.: trabalho por turnos',
+    hint: 'ex.: trabalho por turnos',
     description: 'Circunstâncias de vida que afetam a tua disponibilidade, sono ou recuperação.',
     examples: ['Trabalho por turnos, o sono é irregular', 'Bebé pequeno em casa, noites mal dormidas são frequentes', 'Escritório em pé o dia todo, chego cansado às pernas'],
   },
@@ -280,7 +280,7 @@ export default function CoachMemoryCard() {
                   )}
                   <button
                     type="button"
-                    aria-label="Remover nota"
+                    aria-label="Remover memória"
                     onClick={() => handleDelete(n.id)}
                     className="v2-act is-icon"
                   >

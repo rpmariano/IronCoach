@@ -296,7 +296,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
             label="Onde treinas? (cidade, opcional)"
             id="arr-training_city"
             type="text"
-            placeholder="Ex.: Lisboa, Porto"
+            placeholder="ex.: Lisboa, Porto"
             value={draft.training_city || ''}
             onChange={(e) => {
               // Escrito à mão, o sítio escolhido deixa de valer: as coordenadas eram dele.
@@ -307,7 +307,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
           <Field
             label="FC em repouso (opcional)"
             number="metros"
-            placeholder="Ex.: 52"
+            placeholder="ex.: 52"
             suffix="bpm"
             narrow
             id="arr-resting_hr_bpm"
@@ -542,7 +542,7 @@ export function StepComoComes({ draft, set }) {
       <Field
         label="Mais alguma coisa? Alergias, o que detestas"
         as="textarea"
-        placeholder="Ex.: frutos secos, não como peixe ao jantar"
+        placeholder="ex.: frutos secos, não como peixe ao jantar"
         className="shrink-0"
         style={{ marginTop: 18 }}
         value={draft.dietary_notes}
@@ -559,10 +559,10 @@ export function StepComoComes({ draft, set }) {
 /* ── 6 · Memórias da Carol ───────────────────────────────────────────────── */
 
 export const CATEGORIAS_MEMORIAS = [
-  { key: 'disponibilidade', label: 'Horários e dias', hint: 'Ex.: Só treino de manhã cedo' },
-  { key: 'limitacao_fisica', label: 'Lesões e doenças', hint: 'Ex.: Sensibilidade no joelho direito' },
-  { key: 'contexto_vida', label: 'Rotina e vida', hint: 'Ex.: Trabalho por turnos rotativos' },
-  { key: 'preferencia_treino', label: 'Preferência de treino', hint: 'Ex.: Prefiro correr ao ar livre' },
+  { key: 'disponibilidade', label: 'Horários e dias', hint: 'ex.: Só treino de manhã cedo' },
+  { key: 'limitacao_fisica', label: 'Lesões e doenças', hint: 'ex.: Sensibilidade no joelho direito' },
+  { key: 'contexto_vida', label: 'Rotina e vida', hint: 'ex.: Trabalho por turnos rotativos' },
+  { key: 'preferencia_treino', label: 'Preferência de treino', hint: 'ex.: Prefiro correr ao ar livre' },
 ];
 
 /* O que se grava é o que o chip diz, palavra por palavra (18.ª crítica, P2): o texto escondido
@@ -733,7 +733,7 @@ export function StepMemorias({ draft, set }) {
                   </div>
                   <button
                     type="button"
-                    aria-label={`Remover nota: ${n.note}`}
+                    aria-label={`Remover memória: ${n.note}`}
                     onClick={() => removerNota(i, { foco: true })}
                     className="v2-arr-del"
                   >
@@ -803,7 +803,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {}, cupLoc
         <Field
           label="Local"
           type="text"
-          placeholder="Ex.: Lisboa"
+          placeholder="ex.: Lisboa"
           id="arr-race_location"
           {...trancado}
           error={errors.race_location}
@@ -819,7 +819,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {}, cupLoc
           label="Objetivo de tempo"
           type="text"
           inputMode="text"
-          placeholder="Ex.: 1:45:00"
+          placeholder="ex.: 1:45:00"
           id="arr-race_target_time"
           error={errors.race_target_time}
           value={draft.race_target_time}
@@ -857,7 +857,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {}, cupLoc
         {/* O D+ só é obrigatório no trail, e só aí é que aparece. */}
         {draft.race_type === 'trail' && (
           <Field
-            label="Desnível acumulado (D+)"
+            label="Subida total (m)"
             number="metros"
             suffix="m"
             id="arr-race_elevation_gain_m"
@@ -941,7 +941,7 @@ export function StepAlertas({ draft, set, contaComPush = false }) {
         />
         <AlertRow
           icon={<MessageSquare size={18} />}
-          title="Saudação ao abrir a app"
+          title="Boas-vindas"
           text="Recebo-te antes do Início com uma saudação empática adaptada à hora do dia, ao teu descanso e ao treino planeado."
           on={welcomeAtivo}
           onToggle={() => set('carol_welcome_enabled', !welcomeAtivo)}

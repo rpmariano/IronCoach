@@ -739,7 +739,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
     const hora = clockText(race.start_time);
     const right = forecast?.target
       ? { v: forecast.target.timeLabel, l: 'objetivo' }
-      : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'o treino aponta' } : null;
+      : forecast?.predicted ? { v: forecast.predicted.timeLabel, l: 'previsão' } : null;
     hero = dias === 0
       ? { n: kmText(race.distance_km) || 'Hoje', l: `${race.name}${hora ? `, às ${hora}` : ', hoje'}`, right, race: true }
       : { n: dias === 1 ? 'Amanhã' : `${dias} dias`, l: `para a ${race.name}${kmText(race.distance_km) ? `, ${kmText(race.distance_km)}` : ''}`, right, race: true };

@@ -151,7 +151,7 @@ describe('RaceHubView — um hub por momento', () => {
   it('trail: o D+ em pt-PT e os km equivalentes no cabeçalho; a ajuda da previsão no ⓘ', () => {
     render(<RaceHubView race={race(70, { race_type: 'trail', distance_km: 42, elevation_gain_m: 2350 })} runs={TREINO} profile={PROFILE} />);
     const meta = screen.getByTestId('race-hub-meta').textContent;
-    expect(meta).toMatch(/42 km · \+2\s350 m D\+ \(≈ [\d\s]+(,\d)? km equivalentes\)/);
+    expect(meta).toMatch(/42 km · 2\s350 m de subida \(≈ [\d\s]+(,\d)? km equivalentes\)/);
     const ajuda = screen.getByTestId('race-forecast-help');
     expect(ajuda).not.toBeVisible();
     const i = screen.getByRole('button', { name: 'Como é calculada a previsão' });

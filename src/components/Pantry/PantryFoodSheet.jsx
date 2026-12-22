@@ -256,7 +256,7 @@ export default function PantryFoodSheet({ food = null, parent = null, onClose, o
                 maxLength={300}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ex.: pão de mistura do Lidl, uma fatia de 40 g"
+                placeholder="ex.: pão de mistura do Lidl, uma fatia de 40 g"
                 className="v2-dsp-in"
               />
             </label>

@@ -88,7 +88,7 @@ export default function PaceCalculatorSheet({ onClose }) {
               {...erro('distancia')}
               onChange={(e) => { setDistancia(e.target.value); escreve('distancia'); }}
               onBlur={() => sai('distancia')}
-              placeholder="Ex.: 21,1"
+              placeholder="ex.: 21,1"
               className="v2-fol-input bg-transparent"
             />
             <span className="v2-fol-unit">km</span>

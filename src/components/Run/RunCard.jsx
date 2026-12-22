@@ -145,7 +145,7 @@ export default function RunCard({ run, onEdit, defaultExpanded = false, hideActi
   const chips = [
     sweatLoss ? { key: 'sweat', label: `${sweatLoss} ml transpiração` } : null,
     totalSteps ? { key: 'steps', label: `${totalSteps.toLocaleString('pt-PT')} passos` } : null,
-    elevation ? { key: 'elev', label: `${elevation}m Desnível` } : null,
+    elevation ? { key: 'elev', label: `${elevation} m de subida` } : null,
     cadence ? { key: 'cad', label: `${cadence} spm méd` } : null,
     maxCadence ? { key: 'maxcad', label: `${maxCadence} spm máx` } : null,
     calories ? { key: 'cal', label: `${calories} kcal` } : null,

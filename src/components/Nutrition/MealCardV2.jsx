@@ -128,8 +128,10 @@ export default function MealCardV2({
             type="button"
             className="v2-act is-danger"
             onClick={() => setShowDeleteConfirm(true)}
+            aria-label="Eliminar refeição"
           >
-            Eliminar refeição
+            {/* «Eliminar» em todos os registos (19.ª crítica, consistência); o título do diálogo diz o quê. */}
+            Eliminar
           </button>
         )}
       </div>

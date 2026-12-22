@@ -455,7 +455,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             onChange={(e) => { setStandingsUrl(e.target.value); setUrlSaved(false); if (urlError) setUrlError(null); }}
             onBlur={checkUrl}
             disabled={readOnly}
-            placeholder={exemploGeral ? `Ex.: ${exemploGeral}` : 'https://…'}
+            placeholder={exemploGeral ? `ex.: ${exemploGeral}` : 'https://…'}
             aria-invalid={urlError ? true : undefined}
             aria-describedby={urlError ? 'cup-standings-url-erro' : undefined}
           />
@@ -662,7 +662,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             className={inputCls}
             value={ensaioJornadas}
             onChange={(e) => { setEnsaioJornadas(e.target.value); setEnsaioError(null); }}
-            placeholder={exemploJornada ? `Ex.: ${exemploJornada}` : 'https://…'}
+            placeholder={exemploJornada ? `ex.: ${exemploJornada}` : 'https://…'}
             aria-invalid={ensaioError ? true : undefined}
             aria-describedby={ensaioError ? 'cup-ensaio-erro' : undefined}
           />
@@ -673,7 +673,7 @@ export default function ClassificationPanel({ edition, readOnly = false, onEditi
             className={inputCls}
             value={ensaioGeral}
             onChange={(e) => { setEnsaioGeral(e.target.value); setEnsaioError(null); }}
-            placeholder={exemploGeral ? `Ex.: ${exemploGeral}` : 'https://…'}
+            placeholder={exemploGeral ? `ex.: ${exemploGeral}` : 'https://…'}
           />
           {ensaioError && <p id="cup-ensaio-erro" role="alert" className="v2-adm-err">{ensaioError}</p>}
           <div>
