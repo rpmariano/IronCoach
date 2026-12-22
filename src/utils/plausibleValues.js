@@ -1,7 +1,7 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
 import { formatDuration, formatPaceKm, parseDurationToSeconds } from './run';
 import { todayISO } from '../lib/utils';
-import { distanceUnitOf, formatDurationInput, parseDurationInput } from './gymSets';
+import { distanceUnitOf, formatDurationInput, parseDurationInput, repUnitOf } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
@@ -338,19 +338,22 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
     const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
     const maxKg = LEG_MACHINE.test(name) ? MAX_LEG_MACHINE_KG : MAX_LOAD_KG;
+    /* A unidade como o campo a mostra (19.ª crítica, P3): a prancha sem repUnit gravado diz «Segundos»
+       no campo, e o erro falava em «999999 repetições». */
+    const emSegundos = repUnitOf(ex) === 's';
     for (const [i, s] of (ex.sets || []).entries()) {
       const kg = readNumber(s.weight);
       const reps = readNumber(s.reps);
       if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
         out.push({ exerciseKey: ex.key, field: `gs-kg-${s.key}`, name: `carga (${name}, série ${i + 1})`, message: `${name}, série ${i + 1}: ${rangeMessage(kg, 0, maxKg, 'kg')}` });
       }
-      const repsName = `${ex.repUnit === 's' ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
-      if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
+      const repsName = `${emSegundos ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
+      if (reps !== null && !emSegundos && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
         out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 1, MAX_REPS, '', true)}` });
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
       // Uma série tem pelo menos 1 repetição, ou 1 segundo (18.ª crítica, P2: 0 reps gravava-se).
-      } else if (reps !== null && (reps < 1 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 1, Infinity, 's') : rangeMessage(reps, 1, MAX_REPS, 'repetições', true)}` });
+      } else if (reps !== null && (reps < 1 || (!emSegundos && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${emSegundos ? rangeMessage(reps, 1, Infinity, 's') : rangeMessage(reps, 1, MAX_REPS, 'repetições', true)}` });
       }
     }
   }

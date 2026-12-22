@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty, goalValueProblem } from './plausibleValues';
+import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty, goalValueProblem, gymValueProblems } from './plausibleValues';
 
 const LABELS = [
   { key: 'weight_kg', label: 'Peso', unit: 'kg' },
@@ -245,5 +245,17 @@ describe('goalValueProblem · o peso-alvo pela altura', () => {
     // Sem altura não se sabe; o já gravado em que ninguém mexeu não trava.
     expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30 })).toBeNull();
     expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30, height_cm: 178 }, { goal_weight_kg: 30 })).toBeNull();
+  });
+});
+
+// 19.ª crítica, P3: a prancha sem repUnit gravado é em segundos, como o campo diz.
+describe('gymValueProblems · a prancha em segundos', () => {
+  it('999999 segundos numa prancha sem repUnit não se recusa como repetições', () => {
+    const ex = { key: 'e1', name: 'Prancha', type: 'forca', sets: [{ key: 's1', reps: '90' }] };
+    expect(gymValueProblems({ exercises: [ex] }).filter((p) => p.exerciseKey === 'e1')).toEqual([]);
+    const meio = { ...ex, sets: [{ key: 's1', reps: '45,5' }] };
+    expect(gymValueProblems({ exercises: [meio] }).filter((p) => p.exerciseKey === 'e1')).toEqual([]);
+    const zero = { ...ex, sets: [{ key: 's1', reps: '0' }] };
+    expect(gymValueProblems({ exercises: [zero] }).find((p) => p.exerciseKey === 'e1').name).toMatch(/^segundos/);
   });
 });
