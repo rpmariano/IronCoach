@@ -1023,10 +1023,12 @@ export default function Coach() {
 
   const handleRespondGoal = async (proposalId, accept) => {
     const ok = await sameAccount(respondToGoalProposal(proposalId, accept));
-    if (ok) showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
-    // Antes, uma falha não dizia nada — a persiana fechava como se tivesse
-    // corrido bem. A proposta continua por decidir no botão flutuante.
-    else showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+    // Falhou: diz-se, e a folha fica aberta com a proposta (A5-1 ajustado: fechava, e o aviso dizia «continua aqui»).
+    if (!ok) {
+      showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+      return;
+    }
+    showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
     setActiveGoalProposal(null);
     // Aceitar na persiana só grava no perfil — não é uma troca de mensagens,
     // por isso a Carol nunca fica a saber que pode agora avançar com o que

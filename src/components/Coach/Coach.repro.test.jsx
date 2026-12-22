@@ -109,6 +109,24 @@ describe('repro pssmartins 25/10', () => {
     expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
   });
 
+  // A5-1 ajustado: com os objetivos a falhar, a folha também fica aberta (fechava, com o aviso «continua aqui»).
+  it.each([['Recusar objetivos'], ['Aceitar objetivos']])('«%s» que falha avisa e a folha fica aberta', async (nome) => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({
+      coachPlans: [], coachPlanItems: [], coachMessages: [],
+      coachGoalProposals: [{ id: 'g1', status: 'pendente', goals: { goals_target_date: null, calorie_target: 2400 }, rationale: 'Mais energia nos longos.' }],
+      respondToGoalProposal: vi.fn().mockResolvedValue(false),
+    });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Objetivos por rever [(]1[)]/ })); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: nome })); });
+    expect(await screen.findByText('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+    expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
+  });
+
   it('a sondagem desiste (lock livre) e a resposta chega depois: a leitura tardia mostra-a e abre «Parte 1 de 5»', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
     let rowReady = false;
