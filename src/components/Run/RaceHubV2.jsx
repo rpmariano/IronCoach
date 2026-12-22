@@ -467,8 +467,10 @@ export function RaceDoneV2({
         )}
 
         <h2 className="v2-label">E agora?</h2>
-        {/* A próxima prova é a ação principal depois de uma prova: âmbar (pedido do Rui, 2026-12-08). */}
-        <button type="button" className="v2-btn is-race" data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
+        {/* A próxima prova é a ação principal depois de uma prova: âmbar (pedido do Rui, 2026-12-08). Com a
+            prova por registar, a principal é «Registar a prova», e esta fica neutra (19.ª crítica): eram
+            dois botões âmbar iguais. */}
+        <button type="button" className={`v2-btn ${finalSeconds > 0 || race?.status === 'concluida' ? 'is-race' : 'is-quiet'}`} data-testid="race-done-next" onClick={onNext}>Marcar a próxima prova</button>
         <button type="button" className="v2-btn is-quiet" data-testid="race-done-talk" onClick={onTalk}>Falar com a Carol</button>
         {onEditRun && (
           <button type="button" className="v2-link" data-testid="race-hub-edit-run" onClick={onEditRun}>Editar o registo</button>
