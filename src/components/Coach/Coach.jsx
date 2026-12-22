@@ -2030,7 +2030,9 @@ export default function Coach() {
             propostas podem coexistir e abrem sempre a MESMA persiana, para
             o atleta decidir ambas sem trocar de ecrã. */}
         {(pendingPlans.length > 0 || pendingGoalProposals.length > 0) && (
-          <div className="hide-when-keyboard fixed right-4 z-50 flex flex-col gap-2 items-end" style={{ bottom: 'calc(140px + env(safe-area-inset-bottom, 0px))' }}>
+          /* No fluxo, por cima do campo (19.ª crítica, P2): fixo a 140 px do fundo tapava 20 px do campo
+             e do «Enviar», nos três temas. */
+          <div className="hide-when-keyboard mb-2 px-1 flex flex-col gap-2 items-end" data-testid="coach-proposals-slot">
             <button
               type="button"
               // disabled={coachLoading} é o único guard aqui — impede mesmo o

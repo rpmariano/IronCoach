@@ -2673,6 +2673,17 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       expect(bodies().some((b) => b.message === 'Recusei o plano.')).toBe(false);
     });
 
+    // 19.ª crítica, P2: fixo a 140 px do fundo, o botão tapava 20 px do campo e do «Enviar».
+    it('o botão da proposta fica no fluxo, por cima do campo, e não fixo por cima dele', async () => {
+      useAppStore.setState({ coachPlans: [PEND[0]], coachPlanItems: ITENS, coachMessages: [] });
+      renderCoach();
+      const b = await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ });
+      const caixa = b.closest('[data-testid="coach-proposals-slot"]');
+      expect(caixa).not.toBeNull();
+      expect(caixa.className).not.toMatch(/\bfixed\b/);
+      expect(caixa.getAttribute('style') || '').not.toMatch(/bottom/);
+    });
+
     it('uma só pendente sem promessa: proposta normal, sem aviso de parte', async () => {
       useAppStore.setState({ coachPlans: [PEND[0]], coachPlanItems: ITENS, coachMessages: [] });
       renderCoach();
