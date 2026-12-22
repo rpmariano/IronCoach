@@ -203,9 +203,16 @@ export default function PlanoScreen({ onClose }) {
     return out;
   }, [days]);
 
-  const week = planWeekLabel(planWindow, today);
   const thisWeekStart = weekStartISO(today);
   const currentWeek = weeks.find((w) => w.start === thisWeekStart);
+  /* A «semana» conta as da lista, de segunda a domingo (19.ª crítica, A1-7): contava blocos de 7 dias desde
+     o início do plano e dizia «2/4» com «Esta semana» a 3.ª de quatro. */
+  const week = (() => {
+    const base = planWeekLabel(planWindow, today);
+    if (!base || !weeks.length) return base;
+    const idx = currentWeek ? weeks.indexOf(currentWeek) + 1 : (thisWeekStart < weeks[0].start ? 1 : weeks.length);
+    return { ...base, current: idx, total: weeks.length };
+  })();
 
   /* Semanas fechadas por omissão, menos a que está a correr (pedido do
      utilizador: um plano de 10 semanas abria com 70 linhas de dias, e a

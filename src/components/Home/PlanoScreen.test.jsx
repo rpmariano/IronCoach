@@ -99,6 +99,15 @@ describe('PlanoScreen', () => {
     expect(document.querySelector('.v2-plano-sub')).not.toHaveTextContent('Trail do Sicó');
   });
 
+  // 19.ª crítica, A1-7: a «semana» conta as da lista (de segunda a domingo), não blocos de 7 dias.
+  it('a semana do resumo é a da lista: um plano que começou num domingo', () => {
+    const inicio = addDaysISO(monday, -8);
+    const antigo = { id: 'i0', plan_id: 'p1', planned_date: inicio, kind: 'corrida', training_type: 'regenerativo', target_distance_km: 5, status: 'concluido' };
+    setup({ coachPlans: [{ ...plan, period_start: inicio }], coachPlanItems: [antigo, feito, hoje] });
+    expect(document.querySelectorAll('.v2-plano-week')).toHaveLength(3);
+    expect(screen.getByTestId('plano-semana')).toHaveTextContent('3/3');
+  });
+
   it('o resumo conta as sessões e os quilómetros já dados desta semana', () => {
     setup();
     expect(screen.getByTestId('plano-sessoes')).toHaveTextContent('1/2');
