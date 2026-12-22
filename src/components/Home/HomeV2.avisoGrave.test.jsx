@@ -241,6 +241,8 @@ describe('o treino no dia da prova sai com um toque', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' }));
     expect(await screen.findByText('Não consegui mudar o plano. Tenta outra vez.')).toBeInTheDocument();
     expect(screen.getByTestId('home-v2-plan-conflict')).toBeInTheDocument();
+    // 19.ª crítica: falhado, o foco fica no botão do conserto.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tirar a rodagem do dia da prova' })).toHaveFocus());
   });
 });
 
