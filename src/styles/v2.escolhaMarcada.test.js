@@ -23,3 +23,11 @@ describe('«Preencher à mão»', () => {
     }
   });
 });
+
+// 19.ª crítica: os espaçamentos a zero no hub da prova.
+describe('os espaçamentos a zero no hub da prova', () => {
+  it('a fala por cima do herói e o botão por cima de uma linha recolhida levam espaço', () => {
+    expect(ler('v2-components.css')).toMatch(/\.v2-say \+ \.v2-hero \{ margin-top: 14px; \}/);
+    expect(ler('../components/Run/RaceHubView.css')).toMatch(/\.v2-btn \+ \.rh-collapsible \{ margin-top: 12px; \}/);
+  });
+});

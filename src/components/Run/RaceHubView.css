@@ -302,6 +302,9 @@
   border-top: 1px solid var(--border-glass);
   padding: 4px 2px;
 }
+/* Um botão logo por cima da linha («Juntar o diploma da prova» e «O ciclo») ficava colado a ela
+   (19.ª crítica). */
+.v2-btn + .rh-collapsible { margin-top: 12px; }
 .rh-collapsible-nested {
   border-top: none;
   padding: 0;

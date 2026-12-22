@@ -35,6 +35,8 @@
 .v2-hero-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-say { margin-top: 12px; display: grid; grid-template-columns: 4px 1fr; gap: 12px; }
+/* A fala por cima do herói (o hub depois da partida) ficava colada a ele (19.ª crítica). */
+.v2-say + .v2-hero { margin-top: 14px; }
 .v2-say > i { background: var(--v2-carol); border-radius: 2px; }
 .v2-say p { margin: 0; font-size: 15.5px; line-height: 1.45; color: var(--v2-ink); }
 .v2-say .v2-who { color: var(--v2-carol); font-weight: 600; }
