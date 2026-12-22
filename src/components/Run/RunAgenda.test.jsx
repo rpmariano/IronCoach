@@ -311,6 +311,16 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.queryByTestId('ra-erro-goal')).toBeNull();
   });
 
+  // 19.ª crítica, P1: a editar, o tempo gravado manda; outra distância refaz o ritmo (ficava 4:42 a 47:00 em 15 km).
+  it('a editar uma prova gravada com tempo, mudar a distância refaz o ritmo', () => {
+    useAppStore.setState({ raceEvents: [EXISTING_RACE], editingRaceId: 'race-1' });
+    renderAgenda();
+    abrirDetalhes();
+    expect(document.getElementById('ra-objetivo-pace').value).toBe('5:30');
+    fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '15' } });
+    expect(document.getElementById('ra-objetivo-pace').value).toBe('3:40');
+  });
+
   function fillRequiredFields() {
     abrirDetalhes();
     fireEvent.change(screen.getByPlaceholderText('Ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });

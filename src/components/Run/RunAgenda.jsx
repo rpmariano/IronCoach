@@ -630,6 +630,9 @@ function RunAgenda({ onClose, onRestart = null }) {
         );
         setResumed(persisted && !locked ? { savedAt } : null);
         setIsDirty(!!persisted && !locked);
+        /* Uma prova gravada com tempo: é o tempo que manda (19.ª crítica, P1). A null, mudar a distância (à
+           mão ou com «Usar os valores do GPX») deixava o ritmo antigo, e guardava-se 47:00 a 4:42 em 15 km. */
+        lastEditedTargetRef.current = parseDurationToSeconds((persisted && !locked ? { ...canonical, ...persisted } : canonical).target_time) ? 'time' : null;
         setActivePage('hub');
       }
     } else {
