@@ -81,7 +81,7 @@ describe('Registo de corrida a partir do print · Design v2 (P2a)', () => {
     const ecra = screen.getByTestId('run-registration-v2');
     expect(ecra.firstElementChild).toHaveAttribute('data-testid', 'v2-reg-lead');
     expect(screen.getByText('Carregar o print do relógio')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Preencher à mão' })).toHaveClass('v2-link');
+    expect(screen.getByRole('button', { name: 'Preencher à mão' })).toHaveClass('v2-reg-manual');
     for (const t of ['Que corrida foi', 'Os números', 'Como te sentiste', 'Parciais e estrutura', 'Fisiologia e relógio']) {
       expect(screen.queryByText(t)).not.toBeInTheDocument();
     }

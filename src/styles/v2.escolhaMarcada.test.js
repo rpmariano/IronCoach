@@ -13,3 +13,13 @@ describe('a escolha marcada nos registos', () => {
     expect(ler('v2-registo-ginasio.css')).toMatch(/\.v2-rgym-effort > button\[aria-pressed="true"\] \{ background: var\(--tint-gym-bg\)/);
   });
 });
+
+describe('«Preencher à mão»', () => {
+  it('a mesma classe nos quatro registos', () => {
+    for (const [f, id] of [['Nutrition/MealRegistration.jsx', 'meal-reg-manual'], ['Run/RunRegistration.jsx', 'v2-reg-manual'], ['Gym/GymRegistration.jsx', 'gym-reg-manual'], ['Body/BodyRegistration.jsx', 'body-reg-manual']]) {
+      const src = ler(`../components/${f}`);
+      const linha = src.split('\n').find((l) => l.includes(`data-testid="${id}"`));
+      expect(linha, f).toMatch(/className="v2-reg-manual"/);
+    }
+  });
+});

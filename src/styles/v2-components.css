@@ -138,6 +138,16 @@
 .v2-btn.is-quiet[aria-pressed="true"] { background: var(--v2-rule); border-color: var(--v2-ink2); color: var(--v2-ink); font-weight: 700; }
 /* Escolhida, o hover não a apaga (o hover comum do is-quiet é mais específico). */
 .v2-btn.is-quiet[aria-pressed="true"]:not(:disabled):is(:hover, :active) { background: var(--v2-rule); }
+/* «Preencher à mão» com o mesmo sítio e peso nos quatro registos (19.ª crítica, consistência): o da
+   Avaliação, ao centro por baixo dos prints, a negrito e sublinhado. */
+.v2-reg-manual {
+  display: block; align-self: center; margin: 4px auto 0; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; cursor: pointer;
+  font: 700 14px var(--v2-font); color: var(--v2-ink);
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.v2-reg-manual:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; border-radius: var(--v2-radius); }
+
 /* A escolha marcada num registo, a mesma linguagem nos quatro (19.ª crítica, consistência; PRODUCT.md: pode
    levar a cor da área): o fundo tingido e o filete da área, como os chips e o tipo de sessão do ginásio. */
 .is-area-run { --pick-bg: var(--tint-run-bg); --pick-bd: var(--tint-run-bd); }

@@ -1092,7 +1092,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       {/* #120: os prints à cabeça, como na Nova corrida. */}
       {!isEditing && printsSection}
       {shotStage && (
-        <button type="button" className="v2-link" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
+        <button type="button" className="v2-reg-manual" data-testid="gym-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
           Preencher à mão
         </button>
       )}

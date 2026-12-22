@@ -3306,7 +3306,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             : 'Com o print do relógio, eu leio os números. Sem print, preenche à mão e guarda.'}
         </p>
       )}
-      <button type="button" className="v2-link" data-testid="v2-reg-manual" onClick={() => { setManualOpenV2(true); focusFirstField(); }}>
+      <button type="button" className="v2-reg-manual" data-testid="v2-reg-manual" onClick={() => { setManualOpenV2(true); focusFirstField(); }}>
         Preencher à mão
       </button>
     </>

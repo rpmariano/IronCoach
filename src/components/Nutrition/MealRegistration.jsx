@@ -1242,7 +1242,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     >
         {photosSection}
         {shotStage && (
-          <button type="button" data-testid="meal-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }} className="v2-link">
+          <button type="button" data-testid="meal-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }} className="v2-reg-manual">
             Preencher à mão
           </button>
         )}

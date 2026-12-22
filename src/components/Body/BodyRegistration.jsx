@@ -751,7 +751,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                   {renphoExtra && <span>{renphoExtra}</span>}
                 </span>
               </label>
-              <button type="button" data-testid="body-reg-manual" className="v2-bodyreg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
+              <button type="button" data-testid="body-reg-manual" className="v2-reg-manual" onClick={() => { setManualOpen(true); focusFirstField(); }}>
                 Preencher à mão
               </button>
             </>
