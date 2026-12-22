@@ -6,7 +6,8 @@ import CourseMap from './CourseMap';
 import { courseMapPath, elevationSeries } from '../../utils/courseMap';
 import { courseSuggestions } from '../../utils/courseSuggest';
 
-vi.mock('react-chartjs-2', () => ({ Line: () => <div data-testid="c-line" /> }));
+const linha = vi.hoisted(() => ({ ultima: null }));
+vi.mock('react-chartjs-2', () => ({ Line: (p) => { linha.ultima = p; return <div data-testid="c-line" />; } }));
 
 // Um percurso em L em Lisboa: 1 km para norte, depois para leste.
 const TRACK = [[38.70, -9.15, 0, 10], [38.705, -9.15, 0.55, 30], [38.709, -9.15, 1.0, 45], [38.709, -9.14, 1.87, 40], [38.709, -9.13, 2.74, 20]];
@@ -119,5 +120,20 @@ describe('CourseProfilePanel', () => {
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Usar os valores do GPX' }));
     expect(onApply).toHaveBeenCalledWith({ elevation_gain_m: 182 });
+  });
+});
+
+// 19.ª crítica, P2: a cor era o #fbbf24 fixo (1,7:1 no Claro), os números do eixo a 10 px, e o eixo
+// não acabava na distância da prova.
+describe('CourseElevationChart · cor do tema, eixo legível e até à distância', () => {
+  it('a cor vem do --race do tema, os números a 12 px e o x vai de 0 à distância', async () => {
+    document.documentElement.style.setProperty('--race', '#8f5606');
+    const { default: CourseElevationChart } = await import('./CourseElevationChart');
+    render(<CourseElevationChart profile={PROFILE} />);
+    const { data, options } = linha.ultima;
+    expect(data.datasets[0].borderColor).toBe('#8f5606');
+    expect(options.scales.y.ticks.font.size).toBe(12);
+    expect(options.scales.x).toMatchObject({ min: 0, max: 21.3 });
+    document.documentElement.style.removeProperty('--race');
   });
 });

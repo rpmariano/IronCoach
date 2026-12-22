@@ -4159,10 +4159,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <p className="text-[11px] mb-2" style={{ color: 'var(--text-4)' }}>A carregar os prints…</p>
               )}
               {serverPhotosLoaded && runPhotos.length < MAX_PHOTOS && (
-                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--mod-corrida-to)]/40 rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--mod-corrida-to)]/5 transition">
-                  <input ref={editPhotoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoSelected} />
-                  <ImagePlus className="w-4 h-4 text-[var(--mod-corrida-to)]" />
-                  <span className="text-[12px] font-bold text-[var(--mod-corrida-to)]">{runPhotos.length ? 'Juntar outro print' : 'Juntar prints'}</span>
+                // Neutro (19.ª crítica, P2): na corrida nova o mesmo botão já o era.
+                <label data-testid="run-edit-add-prints" className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--v2-ctl-bd)] rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--surface-glass-hover)] transition min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--v2-focus)]">
+                  <input ref={editPhotoInputRef} type="file" accept="image/*" multiple className="sr-only" onChange={handlePhotoSelected} />
+                  <ImagePlus className="w-4 h-4" style={{ color: 'var(--v2-ink)' }} aria-hidden="true" />
+                  <span className="text-[12px] font-bold" style={{ color: 'var(--v2-ink)' }}>{runPhotos.length ? 'Juntar outro print' : 'Juntar prints'}</span>
                 </label>
               )}
               <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-4)' }}>

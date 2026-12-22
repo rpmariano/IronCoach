@@ -43,15 +43,17 @@
 .v2-arm-confirm p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--v2-ink); }
 .v2-arm-confirm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-/* «Da biblioteca» no editor de exercícios: a tinta do ginásio, raio 8; aberta, o contorno cheio. */
+/* «Da biblioteca» no editor de exercícios: neutro, como o «Adicionar exercício» ao lado (19.ª crítica,
+   P2: em fundo azul parecia um «Força» escolhido; os botões não levam a cor da área). Aberta, o contorno
+   cheio na tinta do texto. */
 .v2-arm-lib {
   all: unset; box-sizing: border-box; cursor: pointer; min-height: 48px; padding: 8px 12px;
   display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
-  background: var(--tint-gym-bg); border: 1px solid var(--tint-gym-bd); border-radius: var(--v2-radius);
+  background: transparent; border: 1px solid var(--v2-ctl-bd); border-radius: var(--v2-radius);
   font: 700 14px/1.2 var(--v2-font); color: var(--v2-ink);
 }
 .v2-arm-lib:hover { background: var(--surface-glass-hover); }
-.v2-arm-lib[aria-expanded="true"] { border: 2px solid var(--gym); }
+.v2-arm-lib[aria-expanded="true"] { border: 2px solid var(--v2-ink); }
 .v2-arm-lib:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 /* «Adicionar exercício», ao lado: contorno neutro (10.ª crítica: a cor do ginásio não enche botões). */

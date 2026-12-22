@@ -229,3 +229,25 @@ describe('A1-2 · voltar ao ecrã de antes mostra o botão que o abriu', () => {
     }
   });
 });
+
+describe('A3-7 · os botões de ação são neutros', () => {
+  it('«Da biblioteca» sem a tinta do ginásio; «Juntar outro print» sem a cor da área', async () => {
+    const regra = css('src/styles/v2-armario.css').match(/\.v2-arm-lib \{[^}]*\}/)[0];
+    expect(regra).not.toMatch(/tint-gym/);
+    expect(css('src/styles/v2-armario.css')).not.toMatch(/\.v2-arm-lib\[aria-expanded="true"\] \{[^}]*--gym/);
+    const { default: PhotoReadSection } = await import('./registration/PhotoReadSection');
+    monta(<PhotoReadSection photos={[{ dataUrl: 'data:x' }]} maxPhotos={6} onSelect={() => {}} onRemove={() => {}} accent="gym" />);
+    const juntar = screen.getByTestId('photo-read-add');
+    expect(juntar.className).not.toMatch(/pr-accent/);
+    expect(juntar.querySelector('span').style.color).toBe('var(--v2-ink)');
+  });
+});
+
+describe('A5-9 · as macros nas cores das macros', () => {
+  it('proteína, hidratos e gordura deixam as cores do Corpo, da prova e do Ginásio', async () => {
+    const { NUTRI_COLOR } = await import('../Nutrition/NutritionChartCard');
+    expect(NUTRI_COLOR).toMatchObject({ protein: 'var(--neon-proteina)', carbs: 'var(--neon-hidratos)', fat: 'var(--neon-gordura)' });
+    expect(Object.values(NUTRI_COLOR)).not.toContain('var(--body)');
+    expect(Object.values(NUTRI_COLOR)).not.toContain('var(--gym)');
+  });
+});

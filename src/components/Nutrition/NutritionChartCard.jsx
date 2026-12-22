@@ -6,7 +6,7 @@ import { BigNumber } from '../BI/ChartFrame';
 import {
   DUR_BARS, DUR_COUNT, DUR_COUNT_REVEAL, STAGGER_BARS, STAGGER_BARS_MAX_SPAN,
 } from '../../utils/introAnimations';
-import { DAY_STATUS_STYLE } from '../../utils/nutrition';
+import { DAY_STATUS_STYLE, NUTRIENT_META } from '../../utils/nutrition';
 import ExplainChartButton from '../BI/ExplainChartButton';
 import '../../styles/v2-evo-nutricao.css';
 
@@ -17,13 +17,10 @@ import '../../styles/v2-evo-nutricao.css';
  * Corpo, hidratos no âmbar, gordura no azul do Ginásio, água na tinta secundária.
  * Cada série leva sempre o nome escrito: a cor nunca identifica sozinha.
  */
-export const NUTRI_COLOR = {
-  calories: 'var(--nutrition)',
-  protein: 'var(--body)',
-  carbs: 'var(--race)',
-  fat: 'var(--gym)',
-  water: 'var(--text-3)',
-};
+/* 19.ª crítica, P2 («uma cor, um sentido»): a proteína no rosa do Corpo, os hidratos no âmbar da prova e a
+   gordura no azul do Ginásio diziam outra área. Passam às cores das macros do resto da app (nutrition.js,
+   --neon-*), que já têm a versão AA do Claro (v2.css). */
+export const NUTRI_COLOR = Object.fromEntries(Object.entries(NUTRIENT_META).map(([k, m]) => [k, m.color]));
 export const macroColor = (key) => NUTRI_COLOR[key] || 'var(--nutrition)';
 
 /** Uma cor a uma percentagem, sobre transparente (para tintas e zonas, sem rgba fixo). */
