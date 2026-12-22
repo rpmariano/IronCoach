@@ -691,7 +691,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const setProblem = (ex, setKey, field) => {
     const unnamed = !(ex.name || '').trim();
     const message = gymValueProblem({
-      exercises: [{ ...ex, name: unnamed ? 'exercício' : ex.name, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', [field]: s[field] } : { key: s.key })) }],
+      exercises: [{ ...ex, name: unnamed ? 'exercício' : ex.name, sets: ex.sets.map((s) => (s.key === setKey ? { ...s, reps: '', weight: '', durationMin: '', distance: '', laps: '', [field]: s[field] } : { key: s.key })) }],
     }, savedValues())?.message || null;
     // Sem nome, a frase não diz «exercício, série 1» (16.ª crítica, P3): está no cartão dele.
     return unnamed && message ? message.replace(/^exercício, série/, 'Série') : message;

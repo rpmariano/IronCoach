@@ -260,12 +260,13 @@ function V2Block({ className = '', children, ...rest }) {
 
 const CARDIO_LABEL = { duration: 'Tempo (min)', laps: 'Voltas' };
 
-function CardioRow({ ex, onExercise }) {
+function CardioRow({ ex, onExercise, setProblem = null }) {
   const fields = cardioFieldsOf(ex);
   const unit = distanceUnitOf(ex);
   const s = ex.sets[0] || newSet();
   const patch = (p) => onExercise({ ...ex, sets: [{ ...s, ...p }, ...ex.sets.slice(1)] });
   const keyOf = { duration: 'durationMin', distance: 'distance', laps: 'laps' };
+  const idOf = { duration: 'cardio-min', distance: 'cardio-dist', laps: 'cardio-voltas' };
   const missing = ['distance', 'laps'].filter(f => !fields.includes(f));
   const exWithRow = ex.sets.length ? ex : { ...ex, sets: [s] };
   return (
@@ -278,6 +279,8 @@ function CardioRow({ ex, onExercise }) {
             <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
               {text}
               <FieldInput
+                id={`gs-${idOf[f]}-${s.key}`}
+                problem={setProblem ? setProblem(exWithRow, s.key, keyOf[f]) : null}
                 number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
                 aria-label={`${text}, ${label(ex)}`}
                 value={s[keyOf[f]]}
@@ -620,7 +623,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     <p className="text-[12px] text-[var(--text-3)] break-words">da última vez: {lastText}</p>
                   )}
                   {type === 'cardio'
-                    ? <CardioRow ex={ex} onExercise={(next) => replace(ex.key, next)} />
+                    ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />
                     : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
                   {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
                   {showDetails ? (

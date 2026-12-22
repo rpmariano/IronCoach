@@ -1,7 +1,7 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
 import { formatDuration, formatPaceKm, parseDurationToSeconds } from './run';
 import { todayISO } from '../lib/utils';
-import { formatDurationInput, parseDurationInput } from './gymSets';
+import { distanceUnitOf, formatDurationInput, parseDurationInput } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
@@ -296,6 +296,13 @@ const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || 
  *  `saved`: o treino já gravado, a editar ({ exercises, durationSeconds, avgHr, maxHr, calories }); um
  *  valor antigo que ninguém mexeu não trava, como na corrida e no corpo. */
 const SET_VALUE_KEYS = ['weight', 'reps', 'durationMin', 'distance', 'laps'];
+/* O cardio no ginásio (19.ª crítica, P2): 99999 min e 99999 km passavam. Um dia inteiro, 300 km (ou 50 000 m,
+   numa piscina ou no remo) e 2000 voltas chegam para qualquer sessão. */
+const CARDIO_LIMITS = (unit) => [
+  ['durationMin', 'cardio-min', 'tempo', 1440, 'min', false],
+  ['distance', 'cardio-dist', 'distância', unit === 'm' ? 50000 : 300, unit === 'm' ? 'm' : 'km', false],
+  ['laps', 'cardio-voltas', 'voltas', 2000, 'voltas', true],
+];
 const hasSetValues = (ex) => (ex?.sets || []).some((s) => SET_VALUE_KEYS.some((k) => String(s?.[k] ?? '').trim()));
 
 /** Todos os valores impossíveis do treino, pela ordem do ecrã (16.ª crítica, P2: o resumo «Por corrigir: …»
@@ -309,7 +316,20 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
       out.push({ exerciseKey: ex.key, field: `gs-name-${ex.key}`, name: 'nome do exercício', missing: true, message: 'Falta o nome do exercício: sem ele, as séries não se guardam.' });
       continue;
     }
-    if (!name || ex.type === 'cardio') continue;
+    if (!name) continue;
+    if (ex.type === 'cardio') {
+      const savedCardio = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
+      for (const s of (ex.sets || []).slice(0, 1)) {
+        for (const [key, id, label, max, unit, whole] of CARDIO_LIMITS(distanceUnitOf(ex))) {
+          const v = readNumber(s[key]);
+          if (v === null || savedCardio.some((x) => readNumber(x[key]) === v)) continue;
+          if (v <= 0 || v > max || (whole && !Number.isInteger(v))) {
+            out.push({ exerciseKey: ex.key, field: `gs-${id}-${s.key}`, name: `${label} (${name})`, message: `${name}: ${rangeMessage(v, whole ? 1 : 0.1, max, unit, whole)}` });
+          }
+        }
+      }
+      continue;
+    }
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
     const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
     const maxKg = LEG_MACHINE.test(name) ? MAX_LEG_MACHINE_KG : MAX_LOAD_KG;
