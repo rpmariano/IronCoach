@@ -58,3 +58,5 @@
 .v2-cal-empty { background: var(--v2-panel); border-radius: var(--v2-radius); padding: 16px; font-size: 14px; color: var(--v2-ink2); }
 .v2-cal-pager button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 0 10px; border-radius: 6px; color: var(--v2-ink2); font: 500 14px var(--v2-font); }
 .v2-cal-pager button:disabled { opacity: .4; cursor: default; }
+/* «Voltar a hoje», noutro mês (19.ª crítica): por baixo do mês, à direita. */
+.v2-cal-today { display: block; margin: -4px 0 8px auto; min-height: 44px; }

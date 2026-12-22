@@ -287,3 +287,43 @@ describe('Calendário v2 — a prova por registar', () => {
     expect(dia.querySelector('[data-mark="prova"]')).not.toHaveClass('is-hollow');
   });
 });
+
+// 19.ª crítica: o mês muda e a lista acompanha; «Voltar a hoje»; o mês ouve-se; a legenda só tem sinais da grelha.
+describe('Calendário v2 — mudar de mês', () => {
+  it('a lista vai ao dia 1 do mês novo; «Voltar a hoje» traz hoje; o mês é anunciado', () => {
+    act(() => setDesignV2(true));
+    renderCalendario();
+    expect(screen.queryByTestId('calendar-back-today')).toBeNull();
+    expect(screen.getByTestId('calendar-v2-month')).toHaveAttribute('aria-live', 'polite');
+    fireEvent.click(screen.getByRole('button', { name: 'Mês seguinte' }));
+    const prox = new Date(HOJE.getFullYear(), HOJE.getMonth() + 1, 1);
+    expect(screen.getByTestId(`calendar-day-${iso(prox)}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('calendar-list-title')).toHaveTextContent(/^1 de /);
+    fireEvent.click(screen.getByTestId('calendar-back-today'));
+    expect(screen.getByTestId(`calendar-day-${iso(HOJE)}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('calendar-back-today')).toBeNull();
+  });
+
+  it('a legenda do Calendário não tem o meio círculo, que a grelha não usa', () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ coachPlans: [{ id: 'p', status: 'aceite' }], coachPlanItems: [] });
+    renderCalendario();
+    const legenda = screen.queryByTestId('calendar-legend');
+    expect(legenda).toBeInTheDocument();
+    expect(legenda).toHaveTextContent('por registar');
+    expect(legenda).not.toHaveTextContent('feito em parte');
+  });
+});
+
+describe('Calendário v2 — o filtro Prova conta pelo momento da prova', () => {
+  afterEach(() => vi.useRealTimers());
+  it('a prova de hoje depois da meta prevista está por registar, não por realizar', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T18:00:00Z'));
+    useAppStore.setState({ runs: [], raceEvents: [{ id: 'r-hoje', name: 'Milha', date: '2026-12-22', start_time: '09:00', distance_km: 1.6, status: 'agendada', race_type: 'estrada' }] });
+    act(() => setDesignV2(true));
+    renderCalendario();
+    fireEvent.click(screen.getByTestId('calendar-filter-prova'));
+    expect(screen.getByTestId('calendar-list-title')).toHaveTextContent('1 prova por registar');
+  });
+});

@@ -8,7 +8,9 @@ import '../../styles/v2-day-legend.css';
    prova por correr (corrida, o losango leva o visto). A que passou e falta registar leva um ponto no
    meio, e o dia feito em parte («1 de 2») é o meio círculo (14.ª crítica, P2). O leitor de ecrã já o
    ouve em cada dia. */
-export default function DayStateLegend({ testId }) {
+// `semMeio`: o Calendário não usa o meio círculo (mostra uma marca por tipo), e a legenda só tem os sinais da
+// grelha que acompanha (19.ª crítica, consistência).
+export default function DayStateLegend({ testId, semMeio = false }) {
   return (
     <p className="v2-day-legend" aria-hidden="true" data-testid={testId}>
       <span><i className="is-done"><Check size={8} strokeWidth={4} /></i>feito</span>
@@ -16,7 +18,7 @@ export default function DayStateLegend({ testId }) {
       <span><i className="is-plan" />no plano</span>
       <span><i className="is-race" />prova por correr</span>
       <span><i className="is-race is-race-open" />prova por registar</span>
-      <span><i className="is-half" />feito em parte</span>
+      {!semMeio && <span><i className="is-half" />feito em parte</span>}
     </p>
   );
 }

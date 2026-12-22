@@ -28,7 +28,7 @@ import { CalendarMonthV2 } from './CalendarV2Parts';
 import { buildPlanDays } from '../Home/WeeklyPlanCard';
 import { planItemTitle, isRacePlanItem, liveItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
-import { openPlanItems } from '../../utils/raceDayPhase';
+import { openPlanItems, raceMoment } from '../../utils/raceDayPhase';
 import { todayISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import {
@@ -211,6 +211,14 @@ export default function Calendar({ header = null }) {
   // partilhado, como a confirmação de dispensar um assunto da Carol.
   const [raceToDelete, setRaceToDelete] = useState(null);
 
+  /* Ao mudar de mês, a lista do dia acompanha (19.ª crítica): ficava no dia do mês anterior, fora da grelha.
+     No mês de hoje vai a hoje; nos outros, ao dia 1. */
+  const mudarMes = (mes) => {
+    setCurrentDate(mes);
+    const hoje = new Date();
+    setSelectedDate(format(mes, 'yyyy-MM') === format(hoje, 'yyyy-MM') ? hoje : startOfMonth(mes));
+  };
+
   const daysInMonth = useMemo(() => {
     return eachDayOfInterval({
       start: startOfMonth(currentDate),
@@ -250,8 +258,10 @@ export default function Calendar({ header = null }) {
     const provas = n === 1 ? 'prova' : 'provas';
     if (filter.raceStatus === 'concluida') return `${n} ${provas} ${n === 1 ? 'concluída' : 'concluídas'}`;
     /* As que já passaram sem resultado não estão «por realizar» (18.ª crítica, P2): estão por registar. */
+    /* Pelo momento da prova (raceMoment), como nas Provas e no hub (19.ª crítica): a de hoje depois da meta
+       prevista também está por registar. */
     const hoje = todayISO();
-    const passadas = raceList.filter((r) => String(r?.date || '').slice(0, 10) < hoje).length;
+    const passadas = raceList.filter((r) => !['futura', 'antes', 'aCorrer'].includes(raceMoment(r, { runs, today: hoje }))).length;
     if (!passadas) return `${n} ${provas} por realizar`;
     const porVir = n - passadas;
     if (!porVir) return `${n} ${provas} por registar`;
@@ -370,8 +380,9 @@ export default function Calendar({ header = null }) {
       {v2 && (
         <CalendarMonthV2
           currentDate={currentDate}
-          onPrev={() => setCurrentDate(subMonths(currentDate, 1))}
-          onNext={() => setCurrentDate(addMonths(currentDate, 1))}
+          onPrev={() => mudarMes(subMonths(currentDate, 1))}
+          onNext={() => mudarMes(addMonths(currentDate, 1))}
+          onToday={() => { const hoje = new Date(); setCurrentDate(hoje); setSelectedDate(hoje); }}
           daysInMonth={daysInMonth}
           firstWeekday={firstWeekday}
           selectedDate={selectedDate}
