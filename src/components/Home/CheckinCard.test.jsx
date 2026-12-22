@@ -32,7 +32,8 @@ describe('CheckinCard', () => {
   it('sem check-in hoje convida; o botão de guardar só acorda com as três escalas', async () => {
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
-    const guardar = screen.getByRole('button', { name: /Falta escolher/ });
+    const guardar = screen.getByRole('button', { name: 'Guardar' });
+    expect(guardar).toHaveAccessibleDescription(/^Falta escolher/);
     // aria-disabled, para o foco não cair no body (18.ª crítica, P2).
     expect(guardar).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(guardar);
@@ -197,11 +198,12 @@ describe('CheckinCard', () => {
     await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho'))).toEqual([]));
   });
 
-  it('19.ª crítica (P3): o botão diz só o que falta', () => {
+  it('19.ª crítica (P3): diz só o que falta; e fora do botão esbatido, com contraste', () => {
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
     fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
-    expect(screen.getByRole('button', { name: 'Falta escolher a energia e o stress' })).toBeInTheDocument();
+    expect(screen.getByTestId('checkin-falta')).toHaveTextContent('Falta escolher a energia e o stress.');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toHaveAccessibleDescription('Falta escolher a energia e o stress.');
   });
 
   it('19.ª crítica (P2): a falha do ciclo diz-se dentro da folha, sem tapar os botões', async () => {
