@@ -683,7 +683,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
      supabase/functions/_shared/sourceApps.ts); sem ele, a linha sai. */
   const renphoMain = ecraPrincipal('renpho');
   const renphoExtra = renphoMain ? (
-    <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez</>
+    <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez.</>
   ) : null;
 
   // A editar não há a secção dos prints: os passos recuam um, como no Ginásio.
