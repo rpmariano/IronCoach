@@ -918,8 +918,8 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
     if (step === PRIMEIRO) {
-      // Sair da reentrada larga o rascunho (revisão da 19.ª, grave 3): reaberto depois, gravava valores antigos.
-      if (reentry) { setIsDirty(false); clearPersistedFormDraft(draftKey); }
+      /* Sair pelo «Voltar» guarda o que se escreveu (revisão 2 da 19.ª): apagava-o calado. A prova de um
+         rascunho antigo já não se grava por cima da de agora (race_seed, em mergeOnboardingDraft). */
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }

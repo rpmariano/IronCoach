@@ -262,3 +262,20 @@ describe('rascunho sem race_id', () => {
     expect(mergeOnboardingDraft(semeado, antigo).race_name).toBe('Atlantic Cliff');
   });
 });
+
+// Revisão 2 da 19.ª: sair da reentrada pelo «Voltar» do primeiro passo não apaga o que se escreveu.
+describe('sair pelo «Voltar» do primeiro passo', () => {
+  it('o que se escreveu fica, e volta ao reabrir', async () => {
+    const r = abre([]);
+    irPara('como-corres');
+    fireEvent.change(screen.getByLabelText(/Km por semana/i), { target: { value: '33' } });
+    await esperar(1000);
+    while (passo() !== 'quem-es') fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    await esperar(300);
+    r.unmount();
+    abre([]);
+    irPara('como-corres');
+    expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('33');
+  });
+});
