@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../store';
 import { closeTopOverlay, onCloseStackChange } from '../components/shared/Sheet';
-import { snapshotForLeave, applyReturn, markReturning } from './navReturn';
+import { snapshotForLeave, applyReturn, markReturning, cancelReturn } from './navReturn';
 
 /* As entradas nossas no histórico levam a marca desta carga da página (19.ª crítica: histórico a mais).
    Depois de recarregar com um registo aberto, as entradas da carga anterior ficavam por baixo e cada
@@ -153,7 +153,8 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       return;
     }
 
-    // Sai-se deste ecrã para outro: guarda-se onde se estava.
+    // Sai-se deste ecrã para outro: guarda-se onde se estava, e um regresso ainda à procura do botão para.
+    cancelReturn();
     top.ret = snapshotForLeave();
     stack.push(current);
     pushEntry();

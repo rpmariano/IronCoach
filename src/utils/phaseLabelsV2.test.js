@@ -16,6 +16,15 @@ describe('Os nomes das fases no v2', () => {
     expect(phaseTextV2('Fase: Polimento (Taper)')).toBe('Fase: Afinação');
     expect(phaseTextV2(null)).toBeNull();
   });
+
+  // 3.ª revisão, médio 3: o motor dá o nome da fase com maiúscula só no início.
+  it('a frase real do motor («no Polimento (taper)»)', async () => {
+    const { sentenceCase } = await import('./phaseLabelsV2');
+    const doMotor = `Estás no ${sentenceCase('Polimento (Taper)')}, semana 9 de 10.`;
+    expect(doMotor).toBe('Estás no Polimento (taper), semana 9 de 10.');
+    expect(phaseTextV2(doMotor)).toBe('Estás na afinação, semana 9 de 10.');
+    expect(phaseTextV2(`Estás na ${sentenceCase('Prova & Recuperação')}.`)).toBe('Estás na prova e recuperação.');
+  });
 });
 
 describe('O conflito do plano no v2: o nome da prova uma vez só', () => {

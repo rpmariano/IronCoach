@@ -26,6 +26,9 @@ let aRegressar = 0;
 export const isReturning = () => aRegressar > Date.now();
 /** O «voltar» já decidiu regressar, antes de o ecrã mudar. */
 export const markReturning = () => { aRegressar = Date.now() + 1500; };
+/** Cancela o regresso que está à procura do botão (3.ª revisão): mudar de ecrã nesse segundo deixava o
+ *  ecrã novo com o scroll do antigo. */
+export function cancelReturn() { pedidos += 1; aRegressar = 0; }
 /* Repõe o scroll e põe o foco no botão de origem. O ecrã pode vir de um chunk que ainda carrega, e o
    Layout leva o ecrã novo ao topo durante dois frames: espera-se por isso, e tenta-se até o botão
    aparecer (no máximo ~1 s). Por temporizador, não por frames: numa página em segundo plano os frames
