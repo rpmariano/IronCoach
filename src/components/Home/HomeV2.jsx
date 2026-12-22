@@ -304,6 +304,12 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
         const porRegistar = provaPorRegistar || state === 'porRegistar';
         const hoje = d.dateISO === today;
         const escolhido = live && d.dateISO === selected;
+        /* Um segundo treino no dia (19.ª crítica): a faixa mostrava só o primeiro. Vê-se «+1» e o nome
+           acessível di-lo. O dia parcial já conta os dois («1 de 2»). */
+        const treinosDoDia = parcial || kind === 'prova' ? [] : trainingItems(liveItems(d.items || [])).filter((t) => t.status !== 'cancelado' && !isRacePlanItem(t) && !t.isRace);
+        const outros = treinosDoDia.length > 1 ? treinosDoDia.length - 1 : 0;
+        const outrosNomes = outros ? [...new Set(treinosDoDia.map((t) => KIND_LABEL[t.kind] || t.kind))] : [];
+        const tipoTexto = outros ? (outrosNomes.length > 1 ? outrosNomes.join(' e ') : `${treinosDoDia.length} treinos de ${outrosNomes[0]}`) : KIND_LABEL[kind];
         return (
           <li key={i}>
             <button
@@ -311,7 +317,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               className={`v2-week-d${hoje ? ' is-today' : ''}${escolhido ? ' is-selected' : ''}${kind === 'prova' ? ' is-race' : ''}`}
               data-testid={live ? 'home-v2-week-day' : undefined}
               aria-pressed={live ? escolhido : undefined}
-              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${parcial ? partialDayText(estado, d.dateISO, today) : KIND_LABEL[kind]}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
+              aria-label={`${DIAS_LONGOS[i]}${hoje ? ', hoje' : ''}: ${parcial ? partialDayText(estado, d.dateISO, today) : tipoTexto}${feito ? (kind === 'prova' ? ', registada' : ', feito') : porRegistar ? ', por registar' : ''}`}
               tabIndex={live ? undefined : -1}
               onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
@@ -326,7 +332,7 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
                   : feito ? <Check size={14} strokeWidth={3} />
                     : KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
               </span>
-              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}</span>
+              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}{outros > 0 && <span className="v2-week-more" data-testid="home-v2-week-more">{` +${outros}`}</span>}</span>
             </button>
           </li>
         );

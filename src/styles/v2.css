@@ -662,3 +662,5 @@ html.design-v2 .v2-cena-escura {
   --border-control: #a9b4c1;
   --carol-ring: rgba(34, 211, 238, .55);
 }
+/* O «+1» de um segundo treino no dia (19.ª crítica): pequeno, para caber na coluna. */
+.v2-week-more { font-size: 0.85em; font-weight: 700; }
