@@ -270,8 +270,10 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     const done = await deleteAllCheckins();
     if (!done) { showToast('Não consegui apagar os check-ins. Tenta outra vez.', 'error'); return; }
     // O rascunho do dia também tem dados de saúde (revisão da 19.ª): sai com eles.
+    // Só os desta conta (revisão 2 da 19.ª): no mesmo telemóvel, os de outra conta não são dele.
+    const prefixo = checkinDraftKey(profile?.id, '');
     try {
-      Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho')).forEach((k) => window.localStorage.removeItem(k));
+      Object.keys(window.localStorage).filter((k) => k.startsWith(prefixo)).forEach((k) => window.localStorage.removeItem(k));
     } catch { /* storage bloqueado */ }
     showToast('Apaguei todos os teus check-ins.');
     onClose();

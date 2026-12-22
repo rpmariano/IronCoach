@@ -270,6 +270,19 @@ describe('CheckinCard — apagar os check-ins (privacidade)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
     await waitFor(() => expect(deleteAllCheckins).toHaveBeenCalledTimes(1));
   });
+
+  // Revisão 2 da 19.ª: só os rascunhos desta conta saem; os de outra conta no mesmo telemóvel ficam.
+  it('apaga os rascunhos desta conta e deixa os de outra', async () => {
+    window.localStorage.setItem('ironcoach:u:u1:checkin-rascunho:2026-09-01', '{"sleep":3}');
+    window.localStorage.setItem('ironcoach:u:u2:checkin-rascunho:2026-09-01', '{"sleep":4}');
+    useAppStore.setState({ dailyCheckins: [{ date: '2026-09-01', sleep: 3 }] });
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
+    await waitFor(() => expect(window.localStorage.getItem('ironcoach:u:u1:checkin-rascunho:2026-09-01')).toBeNull());
+    expect(window.localStorage.getItem('ironcoach:u:u2:checkin-rascunho:2026-09-01')).toBe('{"sleep":4}');
+  });
 });
 
 // "Fazer o check-in" nas boas-vindas da manhã (2026-09-23): o pedido abre a
