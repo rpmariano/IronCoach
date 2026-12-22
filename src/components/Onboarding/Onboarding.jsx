@@ -149,7 +149,8 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
 
   const hoje = todayISO();
   const proxima = (Array.isArray(raceEvents) ? raceEvents : [])
-    .filter((r) => r.date >= hoje)
+    // Uma prova de hoje já concluída não é a próxima (revisão da 19.ª): aparecia editável no arranque.
+    .filter((r) => r.date >= hoje && r.status !== 'concluida')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
 
   return {

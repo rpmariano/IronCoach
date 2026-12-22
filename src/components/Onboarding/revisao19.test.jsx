@@ -249,4 +249,9 @@ describe('revisão da 19.ª: o arranque', () => {
     expect(coachNoteInserts.filter((n) => n.category === 'objetivo_pessoal')).toEqual([]);
     expect(coachNoteUpdates[0]).toMatchObject({ id: 'g1', note: expect.stringMatching(/^Manter-me saudável:/) });
   });
+  it('uma prova de hoje já concluída não aparece editável', () => {
+    abre([], [{ ...prova, date: todayISO(), status: 'concluida' }]);
+    irPara('prova');
+    expect(screen.getByLabelText(/Nome da prova/)).toHaveValue('');
+  });
 });
