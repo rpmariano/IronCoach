@@ -8,7 +8,7 @@ import { useAppStore } from '../../store';
 import { todayISO, addDaysISO } from '../../lib/utils';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
-import { planWeekLabel, noPlanCopy } from './DayPlanCard';
+import { planWeekLabel, noPlanCopy, weekStartISO } from './DayPlanCard';
 import { formatDayMonth, formatDayRange, formatWeekday, dayTitle, dayStatus, mealsForDay, planItemTitle, isRacePlanItem, isUnplannedDay, liveItems, raceNameForDate, trainingItems } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
@@ -31,11 +31,6 @@ import { isWalkPlanItem } from '@formulas/runKinds.ts';
    Mudar o plano continua a ser conversa com a Carol — o botão do fim leva
    lá, tal como o "Adaptar plano" que este ecrã substituiu. */
 
-/* Segunda-feira da semana ISO a que esta data pertence. */
-function weekStartISO(dateISO) {
-  const d = new Date(`${dateISO}T00:00:00Z`);
-  return addDaysISO(dateISO, -((d.getUTCDay() + 6) % 7));
-}
 
 /* "seg", "ter", "sáb" — as três primeiras letras do dia por extenso. O
    date-fns abrevia em pt com ponto ("seg.") e aqui a caixa da data é
@@ -205,14 +200,8 @@ export default function PlanoScreen({ onClose }) {
 
   const thisWeekStart = weekStartISO(today);
   const currentWeek = weeks.find((w) => w.start === thisWeekStart);
-  /* A «semana» conta as da lista, de segunda a domingo (19.ª crítica, A1-7): contava blocos de 7 dias desde
-     o início do plano e dizia «2/4» com «Esta semana» a 3.ª de quatro. */
-  const week = (() => {
-    const base = planWeekLabel(planWindow, today);
-    if (!base || !weeks.length) return base;
-    const idx = currentWeek ? weeks.indexOf(currentWeek) + 1 : (thisWeekStart < weeks[0].start ? 1 : weeks.length);
-    return { ...base, current: idx, total: weeks.length };
-  })();
+  // A «semana» conta as da lista, de segunda a domingo (19.ª crítica, A1-7): ver planWeekLabel.
+  const week = planWeekLabel(planWindow, today);
 
   /* Semanas fechadas por omissão, menos a que está a correr (pedido do
      utilizador: um plano de 10 semanas abria com 70 linhas de dias, e a

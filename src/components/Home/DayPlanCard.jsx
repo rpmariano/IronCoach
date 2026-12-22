@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { todayISO } from '../../lib/utils';
+import { todayISO, addDaysISO } from '../../lib/utils';
 import { diffDaysISO } from './WeeklyPlanCard';
 import { isRacePlanItem, trainingItems, liveItems } from '../../utils/homeModels';
 import { useAppStore } from '../../store';
@@ -21,12 +21,23 @@ import useMomentOnce from '../../utils/useMomentOnce';
    arranque (não pela semana do calendário). Fora da janela fica presa às
    pontas — um plano que ainda não começou está na semana 1, um que já
    acabou na última. Exportada para o ecrã "O plano" mostrar o mesmo. */
+/* Segunda-feira da semana a que esta data pertence. */
+export function weekStartISO(dateISO) {
+  const d = new Date(`${dateISO}T00:00:00Z`);
+  return addDaysISO(dateISO, -((d.getUTCDay() + 6) % 7));
+}
+
+/* As semanas contam-se de segunda a domingo, como a lista de O plano (19.ª crítica, A1-7): eram blocos
+   de 7 dias desde o arranque, e um plano que começou num domingo dizia «semana 2 de 4» com a lista na
+   3.ª de quatro. A mesma conta no resumo de O plano e na «Semana N cumprida» do Início (weekDone).
+   `weekStart` é a segunda-feira da semana em que hoje cai (presa às pontas da janela). */
 export function planWeekLabel(planWindow, today = todayISO()) {
   if (!planWindow) return null;
-  const total = Math.max(1, Math.ceil(planWindow.days / 7));
-  const elapsed = diffDaysISO(planWindow.start, today);
-  const current = Math.min(total, Math.max(1, Math.floor(elapsed / 7) + 1));
-  return { current, total, text: `semana ${current} de ${total}` };
+  const primeira = weekStartISO(planWindow.start);
+  const ultima = weekStartISO(addDaysISO(planWindow.start, Math.max(1, planWindow.days) - 1));
+  const total = Math.floor(diffDaysISO(primeira, ultima) / 7) + 1;
+  const current = Math.min(total, Math.max(1, Math.floor(diffDaysISO(primeira, weekStartISO(today)) / 7) + 1));
+  return { current, total, weekStart: addDaysISO(primeira, (current - 1) * 7), text: `semana ${current} de ${total}` };
 }
 
 /* O cartão sem plano aceite, dito pelo que é verdade agora (pedido

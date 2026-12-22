@@ -50,7 +50,7 @@ describe('weekDone', () => {
     expect(weekDone({ plans: [plan], planItems: items, today: '2026-09-19' })).toBeNull();
   });
 
-  it('conta pela semana do plano, não do calendário; e pelo dia em que foi feito', () => {
+  it('conta pela semana de segunda a domingo, a de O plano; e pelo dia em que foi feito', () => {
     // Semana 2 do plano: 21 a 27. O treino de dia 20 feito a 21 conta na semana 2.
     const items = [item('a', '2026-09-20', { actual_date: '2026-09-21' }), item('b', '2026-09-23'), item('c', '2026-09-14')];
     const d = weekDone({ plans: [plan], planItems: items, today: '2026-09-24' });
@@ -69,75 +69,73 @@ describe('weekDone', () => {
    semana de quarta a terça era celebrada no domingo, com a tranche escrita
    só até lá, e a prova contava como «três treinos». */
 describe('weekDone — só com a semana toda escrita (o último dia decidido, ou já passado)', () => {
-  // Plano para a prova de 15 nov, a começar na quarta, 16 set: a semana 1 vai de quarta a terça, 22.
+  /* Plano para a prova de 15 nov, a começar na quarta, 16 set. Desde a 19.ª crítica (A1-7) a semana é de
+     segunda a domingo, como em O plano: a semana 1 vai de quarta, 16, a domingo, 20. */
   const bloco = { id: 'b1', status: 'aceite', race_id: 'r1', period_start: '2026-09-16', period_end: '2026-11-15' };
   const doBloco = (id, d, o = {}) => item(id, d, { plan_id: 'b1', ...o });
-  // A primeira tranche: quarta, sexta e domingo — e o dia da prova, que o servidor põe logo.
+  // A primeira tranche: quarta e sexta — e o dia da prova, que o servidor põe logo. Sábado e domingo por planear.
   const provaLonge = doBloco('prova', '2026-11-15', { training_type: 'prova', status: 'pendente' });
-  const tranche1 = [doBloco('a', '2026-09-16'), doBloco('b', '2026-09-18', { kind: 'ginasio' }), doBloco('c', '2026-09-20'), provaLonge];
-  // A seguinte, escrita na segunda: segunda feita, terça por fazer, e a semana 2.
-  const tranche2 = (terca = 'pendente') => [
-    doBloco('d', '2026-09-21'),
-    doBloco('e', '2026-09-22', { kind: 'ginasio', status: terca }),
-    doBloco('f', '2026-09-24', { status: 'pendente' }),
+  const tranche1 = [doBloco('a', '2026-09-16'), doBloco('b', '2026-09-18', { kind: 'ginasio' }), provaLonge];
+  // A seguinte, escrita no sábado: sábado feito, domingo por fazer, e a semana 2.
+  const tranche2 = (domingo = 'pendente') => [
+    doBloco('c', '2026-09-19'),
+    doBloco('e', '2026-09-20', { kind: 'ginasio', status: domingo }),
+    doBloco('f', '2026-09-22', { status: 'pendente' }),
   ];
 
-  it('o caso do relato: tranche escrita só até domingo, tudo feito — domingo e segunda não a dão por cumprida', () => {
-    for (const today of ['2026-09-20', '2026-09-21']) {
+  it('o caso do relato: tranche escrita só até sexta, tudo feito — sexta e sábado não a dão por cumprida', () => {
+    for (const today of ['2026-09-18', '2026-09-19']) {
       expect(weekDone({ plans: [bloco], planItems: tranche1, today }), today).toBeNull();
     }
   });
 
-  /* Revisão de 2026-09-26: o último dia sozinho não fecha a semana. Na
-     terça, com a tranche escrita só até domingo, o cartão de hoje diz «Por
-     planear» — e a fita dizia «Semana 1 cumprida» por cima dele. Se a
-     tranche seguinte trouxesse um treino para terça, a fita desaparecia com
-     o momento já gasto. No código anterior, a terça 00:01 dava a semana por
-     cumprida. */
-  it('dos dois lados da meia-noite (hora de Lisboa), de domingo a quarta: a terça «Por planear» não fecha a semana', () => {
+  // O último dia sozinho não fecha a semana: com o domingo «Por planear», a fita não aparece.
+  it('dos dois lados da meia-noite (hora de Lisboa), de sábado a segunda: o domingo «Por planear» não fecha a semana', () => {
     const em = (instante, items = tranche1) => weekDone({ plans: [bloco], planItems: items, today: lisbonParts(new Date(instante)).date });
     for (const instante of [
+      '2026-09-18T22:59:00Z', // sexta, 23:59
+      '2026-09-18T23:01:00Z', // sábado, 00:01
+      '2026-09-19T22:59:00Z', // sábado, 23:59
+      '2026-09-19T23:01:00Z', // domingo, 00:01 — o último dia da semana 1, por planear
       '2026-09-20T22:59:00Z', // domingo, 23:59
-      '2026-09-20T23:01:00Z', // segunda, 00:01
-      '2026-09-21T22:59:00Z', // segunda, 23:59
-      '2026-09-21T23:01:00Z', // terça, 00:01 — o último dia da semana 1, por planear
-      '2026-09-22T22:59:00Z', // terça, 23:59
-      '2026-09-22T23:01:00Z', // quarta, 00:01 — já é a semana 2, sem nada feito
+      '2026-09-20T23:01:00Z', // segunda, 00:01 — já é a semana 2, sem nada feito
     ]) expect(em(instante), instante).toBeNull();
-    // A terça decidida (um descanso escrito pela Carol na tranche da segunda): fecha.
-    const tercaDescanso = [...tranche1, doBloco('d', '2026-09-21'), doBloco('e', '2026-09-22', { kind: 'descanso', status: 'pendente' })];
-    expect(em('2026-09-20T23:01:00Z', tercaDescanso)).toMatchObject({ week: 1, count: 4, prova: null });
-    const terca = em('2026-09-21T23:01:00Z', tercaDescanso);
-    expect(terca).toMatchObject({ week: 1, count: 4, weekStart: '2026-09-16' });
-    expect(weekDoneLine(terca)).toBe('Semana 1 cumprida. Quatro treinos, quatro feitos.');
-    expect(em('2026-09-22T23:01:00Z', tercaDescanso)).toBeNull(); // quarta: a semana 2 ainda não tem nada feito
+    // O domingo decidido (um descanso escrito pela Carol na tranche de sábado): fecha.
+    const domingoDescanso = [...tranche1, doBloco('c', '2026-09-19'), doBloco('e', '2026-09-20', { kind: 'descanso', status: 'pendente' })];
+    expect(em('2026-09-18T23:01:00Z', domingoDescanso)).toMatchObject({ week: 1, count: 3, prova: null });
+    const domingo = em('2026-09-19T23:01:00Z', domingoDescanso);
+    expect(domingo).toMatchObject({ week: 1, count: 3, weekStart: '2026-09-16' });
+    expect(weekDoneLine(domingo)).toBe('Semana 1 cumprida. Três treinos, três feitos.');
+    expect(em('2026-09-20T23:01:00Z', domingoDescanso)).toBeNull(); // segunda: a semana 2 ainda não tem nada feito
   });
 
-  it('a terça «Por planear» que recebe um treino nesse dia: a fita não aparece antes de ele estar feito', () => {
-    // Antes da tranche: nada (no código anterior, já «cumprida»).
-    expect(weekDone({ plans: [bloco], planItems: tranche1, today: '2026-09-22' })).toBeNull();
-    const comTerca = [...tranche1, doBloco('e', '2026-09-22', { status: 'pendente' })];
-    expect(weekDone({ plans: [bloco], planItems: comTerca, today: '2026-09-22' })).toBeNull();
-    const feita = [...tranche1, doBloco('e', '2026-09-22')];
-    expect(weekDone({ plans: [bloco], planItems: feita, today: '2026-09-22' })).toMatchObject({ week: 1, count: 4 });
+  it('o domingo «Por planear» que recebe um treino nesse dia: a fita não aparece antes de ele estar feito', () => {
+    const comSabado = [...tranche1, doBloco('c', '2026-09-19')];
+    expect(weekDone({ plans: [bloco], planItems: comSabado, today: '2026-09-20' })).toBeNull();
+    const comDomingo = [...comSabado, doBloco('e', '2026-09-20', { status: 'pendente' })];
+    expect(weekDone({ plans: [bloco], planItems: comDomingo, today: '2026-09-20' })).toBeNull();
+    const feito = [...comSabado, doBloco('e', '2026-09-20')];
+    expect(weekDone({ plans: [bloco], planItems: feito, today: '2026-09-20' })).toMatchObject({ week: 1, count: 4 });
   });
 
   it('chega a tranche seguinte com os dois dias que faltavam: cumpre-se quando os dois estão feitos', () => {
-    expect(weekDone({ plans: [bloco], planItems: [...tranche1, ...tranche2()], today: '2026-09-21' })).toBeNull();
-    const d = weekDone({ plans: [bloco], planItems: [...tranche1, ...tranche2('concluido')], today: '2026-09-22' });
-    expect(d).toMatchObject({ week: 1, count: 5, weekStart: '2026-09-16' });
-    expect(weekDoneLine(d)).toBe('Semana 1 cumprida. Cinco treinos, cinco feitos.');
+    expect(weekDone({ plans: [bloco], planItems: [...tranche1, ...tranche2()], today: '2026-09-19' })).toBeNull();
+    const d = weekDone({ plans: [bloco], planItems: [...tranche1, ...tranche2('concluido')], today: '2026-09-20' });
+    expect(d).toMatchObject({ week: 1, count: 4, weekStart: '2026-09-16' });
+    expect(weekDoneLine(d)).toBe('Semana 1 cumprida. Quatro treinos, quatro feitos.');
+    // A fita mostra a semana de segunda a domingo; a segunda e a terça, antes do arranque, são descanso.
+    expect(d.days.map((x) => x.dateISO)[0]).toBe('2026-09-14');
   });
 
   it('com a semana toda escrita, os dias vazios são descanso: cumpre-se antes do fim', () => {
-    // A tranche 2 sem a terça (descanso): segunda feita, e já está escrita até quinta.
-    const semTerca = tranche2().filter((i) => i.id !== 'e');
-    expect(weekDone({ plans: [bloco], planItems: [...tranche1, ...semTerca], today: '2026-09-21' })).toMatchObject({ week: 1, count: 4 });
+    // A tranche 2 sem o domingo (descanso): sábado feito, e já está escrita até terça.
+    const semDomingo = tranche2().filter((i) => i.id !== 'e');
+    expect(weekDone({ plans: [bloco], planItems: [...tranche1, ...semDomingo], today: '2026-09-19' })).toMatchObject({ week: 1, count: 3 });
   });
 
   it('um plano sem prova escreve-se inteiro: acaba no domingo, e no domingo, com tudo feito, está cumprido', () => {
     const micro = { id: 'm1', status: 'aceite', period_start: '2026-09-16', period_end: '2026-09-20' };
-    const items = tranche1.filter((i) => i.id !== 'prova').map((i) => ({ ...i, plan_id: 'm1' }));
+    const items = [...tranche1.filter((i) => i.id !== 'prova'), doBloco('c', '2026-09-20')].map((i) => ({ ...i, plan_id: 'm1' }));
     expect(weekDone({ plans: [micro], planItems: items, today: '2026-09-20' })).toMatchObject({ week: 1, count: 3 });
   });
 });
@@ -171,18 +169,18 @@ describe('weekDone — a semana da prova', () => {
   });
 
   it('uma prova B no último dia de uma semana a meio do bloco: no dia dela, a prova decide o dia', () => {
-    // O bloco da prova de 15 nov; a semana 1 vai de quarta, 16, a terça, 22, e a tranche só está escrita até domingo.
+    // O bloco da prova de 15 nov; a semana 1 vai de quarta, 16, a domingo, 20, e a tranche só está escrita até sexta.
     const longo = { id: 'b1', status: 'aceite', race_id: 'r1', period_start: '2026-09-16', period_end: '2026-11-15' };
     const doLongo = (id, d, o = {}) => item(id, d, { plan_id: 'b1', ...o });
     const semana = (provaStatus) => [
-      doLongo('a', '2026-09-16'), doLongo('b', '2026-09-18', { kind: 'ginasio' }), doLongo('c', '2026-09-20'),
-      doLongo('b-race', '2026-09-22', { training_type: 'prova', status: provaStatus }),
+      doLongo('a', '2026-09-16'), doLongo('b', '2026-09-18', { kind: 'ginasio' }),
+      doLongo('b-race', '2026-09-20', { training_type: 'prova', status: provaStatus }),
       doLongo('prova', '2026-11-15', { training_type: 'prova', status: 'pendente' }),
     ];
-    expect(weekDone({ plans: [longo], planItems: semana('concluido'), today: '2026-09-21' })).toBeNull();
-    expect(weekDone({ plans: [longo], planItems: semana('pendente'), today: '2026-09-22' })).toBeNull();
-    const d = weekDone({ plans: [longo], planItems: semana('concluido'), today: '2026-09-22' });
-    expect(d).toMatchObject({ week: 1, count: 3, prova: 'fim' });
+    expect(weekDone({ plans: [longo], planItems: semana('concluido'), today: '2026-09-19' })).toBeNull();
+    expect(weekDone({ plans: [longo], planItems: semana('pendente'), today: '2026-09-20' })).toBeNull();
+    const d = weekDone({ plans: [longo], planItems: semana('concluido'), today: '2026-09-20' });
+    expect(d).toMatchObject({ week: 1, count: 2, prova: 'fim' });
     expect(weekDoneLine(d)).toBe('Semana 1 cumprida, com a prova no fim.');
   });
 
