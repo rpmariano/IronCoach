@@ -620,6 +620,11 @@ export default function Calendar({ header = null }) {
             onEditMeal={setEditingMealId} onEditBody={setEditingBodyId}
           />
         )}
+        {/* Também num dia que já tem registos ou plano (19.ª crítica, P2: juntar o jantar de ontem
+            obrigava a mudar a data à mão). O dia vazio tem o seu, acima. */}
+        {v2 && !isRaceList && (hasRecords || planoDoDia.length > 0) && selectedDayStr <= hojeISO && (
+          <RegisterButton data-testid="calendar-register-day" onClick={() => useAppStore.setState({ registerSheetDay: selectedDayStr })}>Registar neste dia</RegisterButton>
+        )}
       </div>
       
       {/* O mesmo diálogo do hub (RaceRemoveDialog): numa prova com resultado, «Apagar o resultado»
