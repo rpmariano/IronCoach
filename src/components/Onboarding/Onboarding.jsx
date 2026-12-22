@@ -231,6 +231,9 @@ const porNoCampo = (d, g, valor) => {
 function seedSnapshot(d) {
   return Object.fromEntries(Object.keys(CAMPOS_REENTRADA).map((g) => [g, valorDoCampo(d, g)]));
 }
+const campoVazio = (v) => (Array.isArray(v)
+  ? (v.length === 0 || v.every((x) => x == null || x === '') || v[0] == null || String(v[0]).trim() === '')
+  : v == null || String(v).trim() === '');
 /** O atleta mudou este campo nesta reentrada (o rascunho difere do que estava na conta ao semear)? */
 export function campoMudado(draft, g) {
   if (!draft?._seed || !(g in draft._seed)) return false;
@@ -583,17 +586,26 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
        nem com o mesmo valor (gravava por cima do que mudou no Perfil entretanto). O primeiro arranque
        grava tudo, como antes. */
     const mudou = (g) => !reentry || campoMudado(draft, g);
+    /* Apagado de propósito na reentrada (5.ª revisão, médio 4): o campo tinha valor e ficou vazio. Vai vazio
+       no pedido, como no Perfil ao apagar o mesmo campo; fechava como se estivesse bem e ficava o antigo. */
+    const apagado = (g) => reentry && campoMudado(draft, g) && campoVazio(valorDoCampo(draft, g));
     const perfil = {};
     if (mudou('display_name') && draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
+    else if (apagado('display_name')) perfil.display_name = '';
     // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
     const maus = profileValueProblems(draft, profile);
     if (mudou('birth_date') && draft.birth_date && !maus.birth_date) perfil.birth_date = draft.birth_date;
+    else if (apagado('birth_date')) perfil.birth_date = null;
     const altura = parseNum(draft.height_cm);
     if (mudou('height_cm') && altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
+    else if (apagado('height_cm')) perfil.height_cm = null;
     const peso = parseNum(draft.weight_kg);
     if (mudou('weight_kg') && peso && !maus.weight_kg) perfil.weight_kg = peso;
+    else if (apagado('weight_kg')) perfil.weight_kg = null;
     if (mudou('gender') && draft.gender) perfil.gender = draft.gender;
+    else if (apagado('gender')) perfil.gender = null;
     if (mudou('experience_level') && draft.experience_level) perfil.experience_level = draft.experience_level;
+    else if (apagado('experience_level')) perfil.experience_level = null;
     if (mudou('dietary_restrictions')) perfil.dietary_restrictions = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
     if (mudou('dietary_notes')) perfil.dietary_notes = draft.dietary_notes.trim() || null;
 
@@ -618,11 +630,13 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
         } catch { /* fica só o nome */ } finally { clearTimeout(timer); }
       }
       Object.assign(perfil, sitio || { training_city: draft.training_city.trim(), training_lat: null, training_lon: null, training_altitude_m: null });
+    } else if (apagado('local')) {
+      Object.assign(perfil, { training_city: null, training_lat: null, training_lon: null, training_altitude_m: null });
     }
+    // Só se mudou (5.ª revisão, médio 1): ia sempre, e gravava por cima da FC mudada noutro aparelho.
     const hr = parseNum(draft.resting_hr_bpm);
-    if (hr && !maus.resting_hr_bpm) {
-      perfil.resting_hr_bpm = Math.round(hr);
-    }
+    if (mudou('resting_hr_bpm') && hr && !maus.resting_hr_bpm) perfil.resting_hr_bpm = Math.round(hr);
+    else if (apagado('resting_hr_bpm')) perfil.resting_hr_bpm = null;
 
     /* «Já uso a app noutro dispositivo» sai antes do passo dos alertas: o push só fica ligado se a conta já o
        tinha, ou se este dispositivo subscreveu (19.ª crítica). Ligava-se sem subscrição nenhuma, e a Carol
@@ -649,17 +663,35 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       if (!antiga) return addCoachNote({ category, note });
       return antiga.note === note ? true : updateCoachNote(antiga.id, { note });
     };
+    // Tirado de propósito na reentrada (5.ª revisão, médio 4): a nota do arranque sai, como o campo no Perfil.
+    const tirarDoArranque = (id, category, doArranque) => {
+      const antiga = (id ? notas.find((n) => n.id === id && doArranque(n.note)) : null)
+        || notas.find((n) => n.category === category && doArranque(n.note));
+      return antiga ? deleteCoachNote(antiga.id, profile?.id || null) : true;
+    };
     const pedidos = [];
+    // Os campos de cada pedido: confirmado, passam a ser o valor de referência (5.ª revisão, médio 2).
+    const gruposDoPedido = [];
+    const doObjetivo = (t) => OBJETIVOS.some((o) => eNotaDoObjetivo(t, o));
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
     if (objetivo && mudou('goal')) {
-      pedidos.push(porCima(draft.goal_note_id, 'objetivo_pessoal', objetivoNotaTexto(objetivo), (t) => OBJETIVOS.some((o) => eNotaDoObjetivo(t, o))));
+      pedidos.push(porCima(draft.goal_note_id, 'objetivo_pessoal', objetivoNotaTexto(objetivo), doObjetivo));
+      gruposDoPedido.push(['goal']);
+    } else if (apagado('goal')) {
+      pedidos.push(tirarDoArranque(draft.goal_note_id, 'objetivo_pessoal', doObjetivo));
+      gruposDoPedido.push(['goal']);
     }
     const mausHabitos = weeklyHabitProblems(draft);
     const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
     const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
+    const doDisp = (t) => DISP_NOTA_RE.test(t || '');
     if ((km || dias) && (mudou('weekly_km') || mudou('days_per_week'))) {
       const partes = [km ? `${kmPt(km)} km por semana` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'} por semana` : null].filter(Boolean);
-      pedidos.push(porCima(draft.disp_note_id, 'disponibilidade', `No arranque declarou ${partes.join(', ')}.`, (t) => DISP_NOTA_RE.test(t || '')));
+      pedidos.push(porCima(draft.disp_note_id, 'disponibilidade', `No arranque declarou ${partes.join(', ')}.`, doDisp));
+      gruposDoPedido.push(['weekly_km', 'days_per_week']);
+    } else if (!km && !dias && !mausHabitos.weekly_km && !mausHabitos.days_per_week && (apagado('weekly_km') || apagado('days_per_week'))) {
+      pedidos.push(tirarDoArranque(draft.disp_note_id, 'disponibilidade', doDisp));
+      gruposDoPedido.push(['weekly_km', 'days_per_week']);
     }
 
     const lista = (Array.isArray(draft.coach_notes_list) ? draft.coach_notes_list : []).filter((n) => n?.note?.trim());
@@ -681,12 +713,26 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       }
     }
 
+    /* Cada gravação confirmada passa a ser o valor de referência do campo, e o rascunho grava-se logo (5.ª
+       revisão, médio 2): com o perfil a falhar depois da nota do objetivo, voltar ao objetivo de antes
+       contava como «intocado» e a nota ficava a do meio. */
+    const confirmados = [];
+    const fixarConfirmados = () => {
+      if (!reentry || !draft._seed || !confirmados.length) return;
+      const novos = Object.fromEntries(confirmados.map((g) => [g, valorDoCampo(draft, g)]));
+      flushPersistedFormDraft(draftKey, { ...draft, _seed: { ...draft._seed, ...novos } });
+      setDraft((d) => (d._seed ? { ...d, _seed: { ...d._seed, ...novos } } : d));
+    };
     const resultados = await sameAccount(Promise.all(pedidos.map((p) => Promise.resolve(p).catch(() => false))));
-    if (!resultados.every(Boolean)) return false;
+    resultados.forEach((ok, i) => { if (ok && gruposDoPedido[i]) confirmados.push(...gruposDoPedido[i]); });
+    if (!resultados.every(Boolean)) { fixarConfirmados(); return false; }
     // Na reentrada o arranque já está feito: sem nada mudado no perfil, não há UPDATE nenhum.
-    if (reentry && Object.keys(perfil).length === 0) return true;
-    return !!(await sameAccount(markOnboardingDone(perfil, { confirmar: true })));
-  }, [draft, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
+    if (reentry && Object.keys(perfil).length === 0) { fixarConfirmados(); return true; }
+    const ok = !!(await sameAccount(markOnboardingDone(perfil, { confirmar: true })));
+    if (ok) confirmados.push(...Object.keys(CAMPOS_REENTRADA).filter((g) => (g === 'local' ? 'training_city' : g) in perfil));
+    fixarConfirmados();
+    return ok;
+  }, [draft, draftKey, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
 
   /* Grava a prova do passo 6 diretamente em race_events. Espelha o payload
      de Run/RunAgenda.jsx (handleSaveForm) nos campos que a BD tem como NOT
@@ -1016,12 +1062,21 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       entradasRef.current = step - PRIMEIRO;
     }
   }, [step]);
+  // O rascunho de agora, para o «voltar» do telemóvel no primeiro passo (o efeito abaixo monta uma vez).
+  const rascunhoAgoraRef = useRef(null);
+  rascunhoAgoraRef.current = { draft, isDirty, draftKey };
   useEffect(() => {
     /* Pelo intercetor da pilha da app (4.ª revisão, grave), que pergunta antes de tudo: true, era nosso. */
     const onPop = () => {
       // O recuo do fecho (desfazerEntradas): é nosso, a app não o vê.
       if (desfazendoRef.current) { desfazendoRef.current(); return true; }
-      if (entradasRef.current <= 0) return false; // nada nosso: o voltar é o da app
+      if (entradasRef.current <= 0) {
+        /* Nada nosso: o voltar é o da app, e sai do arranque. Grava-se o rascunho já, como no botão «Voltar»
+           (5.ª revisão): à espera do debounce, perdia-se a última alteração. */
+        const agora = rascunhoAgoraRef.current;
+        if (agora?.isDirty && !gravadoRef.current) flushPersistedFormDraft(agora.draftKey, agora.draft);
+        return false;
+      }
       entradasRef.current -= 1;
       setStep((s) => {
         if (s > PRIMEIRO) setSentido(-1);
