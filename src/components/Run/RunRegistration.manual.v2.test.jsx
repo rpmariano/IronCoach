@@ -670,6 +670,29 @@ describe('18.ª crítica (P2): a prova escolhida no «Qual prova?» troca-se sem
     expect(screen.getByTestId('race-mode-header')).toHaveTextContent('Milha da Baixa');
     expect(screen.getByLabelText('Hora de partida')).toHaveValue('');
   });
+
+  // 4.ª revisão: a distância e a subida que a anterior trouxe também saem; as escritas pelo atleta ficam.
+  it('trocar de prova leva a distância e a subida que a anterior trouxe', async () => {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    useAppStore.setState({ raceEvents: [
+      { id: 'race-1', name: 'Meia de Lisboa', date: hoje, distance_km: 21.1, elevation_gain_m: 300, race_type: 'estrada', status: 'agendada' },
+      { id: 'race-2', name: 'Milha da Baixa', date: hoje, distance_km: 1.6, race_type: 'estrada', status: 'agendada' },
+    ] });
+    aMao();
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(document.getElementById('rr-distancia').value).toMatch(/^21[.,]1$/);
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-2' } });
+    expect(document.getElementById('rr-distancia').value).toMatch(/^1[.,]6$/);
+    const subida = document.getElementById('rr-desnivel-subida-m');
+    if (subida) expect(subida).toHaveValue('');
+    // Escrita pelo atleta, fica.
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '1.7' } });
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(document.getElementById('rr-distancia').value).toMatch(/^1[.,]7$/);
+  });
 });
 
 describe('18.ª crítica (P2): a caminhada fala de caminhada', () => {

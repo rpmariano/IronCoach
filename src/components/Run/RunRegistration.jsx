@@ -958,13 +958,17 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // A prova escolhida aqui (no «Qual prova?»), e não vinda do hub: pode trocar-se (18.ª crítica, P2).
   const [racePickedHere, setRacePickedHere] = useState(false);
   /* O nome e a hora que a prova escolhida trouxe (19.ª crítica): ao trocar de prova saem com ela, se ninguém
-     os mudou. Ficavam os da prova anterior. */
-  const trazidoDaProvaRef = useRef({ name: null, time: null });
+     os mudou. Ficavam os da prova anterior. A distância e a subida também (4.ª revisão): trocar da meia para
+     a milha deixava 21,1 km. */
+  const NADA_TRAZIDO = { name: null, time: null, distance: null, elevation: null };
+  const trazidoDaProvaRef = useRef(NADA_TRAZIDO);
   const largarOQueAProvaTrouxe = () => {
-    const { name, time } = trazidoDaProvaRef.current;
+    const { name, time, distance, elevation } = trazidoDaProvaRef.current;
     if (name) setRunName((n) => (n === name ? defaultNameFor(runDate, { race: true }) : n));
     if (time) setRunStartTime((t) => (t === time ? '' : t));
-    trazidoDaProvaRef.current = { name: null, time: null };
+    if (distance) setRunDistance((d) => (d === distance ? '' : d));
+    if (elevation) setElevationGain((g) => (g === elevation ? '' : g));
+    trazidoDaProvaRef.current = NADA_TRAZIDO;
   };
   const applyRaceSelection = (id) => {
     const ev = id ? (raceEvents || []).find(e => e.id === id) || null : null;
@@ -981,11 +985,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const horaLivre = !runStartTime || runStartTime === horaAnterior;
     const hora = ev.start_time ? startTimeInputValue(ev.start_time) : null;
     if (horaLivre) setRunStartTime(hora || '');
-    trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null };
     setCompletedRaceType(raceTypeFromRaceEvent(ev));
     // Os da agenda ficam abertos à leitura dos prints, como os alvos do plano.
-    if (!runDistance && ev.distance_km) { setRunDistance(String(ev.distance_km)); planValuesRef.current = { ...planValuesRef.current, runDistance: String(ev.distance_km) }; }
-    if (!elevationGain && ev.elevation_gain_m) { setElevationGain(String(ev.elevation_gain_m)); planValuesRef.current = { ...planValuesRef.current, elevationGain: String(ev.elevation_gain_m) }; }
+    const distancia = !runDistance && ev.distance_km ? String(ev.distance_km) : null;
+    const subida = !elevationGain && ev.elevation_gain_m ? String(ev.elevation_gain_m) : null;
+    if (distancia) { setRunDistance(distancia); planValuesRef.current = { ...planValuesRef.current, runDistance: distancia }; }
+    if (subida) { setElevationGain(subida); planValuesRef.current = { ...planValuesRef.current, elevationGain: subida }; }
+    trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null, distance: distancia, elevation: subida };
   };
 
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
