@@ -156,17 +156,34 @@ function ScaleRow({ field, label, value, onChange }) {
   );
 }
 
+/* O rascunho do check-in de hoje (19.ª crítica, P2): fechar a folha com escolhas por guardar, por exemplo
+   depois de uma falha, perdia-as. Fica por pessoa e por dia; sai ao guardar. */
+export const checkinDraftKey = (userId, day = todayISO()) => `ironcoach:checkin-rascunho:${userId || 'anon'}:${day}`;
+const readCheckinDraft = (key) => {
+  try { const v = JSON.parse(window.localStorage.getItem(key) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
+};
+
 export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const { profile, saveDailyCheckin, setCycleConsent, deleteAllCheckins, dailyCheckins } = useAppStore();
   const { showToast } = useToast();
-  const [values, setValues] = useState({
+  const draftKey = checkinDraftKey(profile?.id);
+  const [base] = useState(() => ({
     sleep: initial?.sleep ?? null,
     energy: initial?.energy ?? null,
     stress: initial?.stress ?? null,
     pain: initial?.pain ?? 0,
     pain_location: initial?.pain_location ?? '',
     period_today: initial?.period_today ?? null,
-  });
+  }));
+  const [values, setValues] = useState(() => ({ ...base, ...(readCheckinDraft(draftKey) || {}) }));
+  useEffect(() => {
+    try {
+      if (JSON.stringify(values) === JSON.stringify(base)) window.localStorage.removeItem(draftKey);
+      else window.localStorage.setItem(draftKey, JSON.stringify(values));
+    } catch { /* sem armazenamento: fica só na folha */ }
+  }, [values, base, draftKey]);
+  // A falha do ciclo diz-se dentro da folha (19.ª crítica, P2): o toast tapava «Aceito registar» e «Mais tarde».
+  const [consentError, setConsentError] = useState('');
   const [busy, setBusy] = useState(false);
   // A falha diz-se dentro da folha, junto ao «Guardar» (17.ª crítica, P2): o toast tapava o «Onde?».
   const [saveError, setSaveError] = useState('');
@@ -182,6 +199,11 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
   const showCycle = canTrackCycle(profile);
   const hasConsent = !!profile?.cycle_tracking_consent_at;
   const ready = values.sleep && values.energy && values.stress;
+  // Só o que falta (19.ª crítica, P3): com o sono escolhido, dizia na mesma «o sono, a energia e o stress».
+  const missingLabel = (() => {
+    const falta = [['sleep', 'o sono'], ['energy', 'a energia'], ['stress', 'o stress']].filter(([k]) => !values[k]).map(([, t]) => t);
+    return `Falta escolher ${falta.length > 1 ? `${falta.slice(0, -1).join(', ')} e ${falta[falta.length - 1]}` : falta[0]}`;
+  })();
 
   // O alarme do check-in abre a intervenção; o Coach trata-a como
   // 'proactive_intervention' (com o motivo que o store gravou).
@@ -198,6 +220,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     const { ok, opened } = await saveDailyCheckin(values);
     setBusy(false);
     if (!ok) { setSaveError('Não consegui guardar o check-in. Tenta outra vez.'); return; }
+    try { window.localStorage.removeItem(draftKey); } catch { /* sem armazenamento */ }
     haptic('success');
     // A confirmação é a resposta dela no cartão; o aviso só fica para quando
     // o check-in abre mesmo uma conversa — com outra já pendente, não abre.
@@ -218,8 +241,9 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
   };
 
   const toggleConsent = async (on) => {
+    setConsentError('');
     const done = await setCycleConsent(on);
-    if (!done) { showToast('Não consegui guardar a tua escolha. Tenta outra vez.', 'error'); return; }
+    if (!done) { setConsentError('Não consegui guardar a tua escolha. Tenta outra vez.'); return; }
     setConsentOpen(false);
     setConfirmRevoke(false);
     if (!on) setValues((s) => ({ ...s, period_today: null }));
@@ -281,6 +305,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
 
       {showCycle && (
         <div className="mt-4 pt-3.5" style={{ borderTop: '1px solid rgba(255,255,255,.09)' }}>
+          {consentError && <p role="alert" className="mb-2 text-[13px] font-semibold" style={{ color: 'var(--danger)' }} data-testid="checkin-cycle-error">{consentError}</p>}
           {hasConsent ? (
             <fieldset>
               <legend className="text-[12.5px] font-bold" style={{ color: 'var(--text-2)' }}>Estás menstruada hoje?</legend>
@@ -349,7 +374,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
         onClick={save}
         className="v2-btn is-coach mt-5"
       >
-        {busy ? 'A guardar…' : ready ? 'Guardar' : 'Falta escolher o sono, a energia e o stress'}
+        {busy ? 'A guardar…' : ready ? 'Guardar' : missingLabel}
       </button>
 
       {(dailyCheckins || []).length > 0 && (
@@ -357,7 +382,7 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
           {confirmDeleteAll ? (
             <div data-testid="checkin-delete-all">
               <p className="text-[12px] leading-[1.5]" style={{ color: 'var(--text-3)' }}>
-                Apago os {dailyCheckins.length} check-ins que tens guardados, com o ciclo incluído. Não dá para desfazer.
+                {dailyCheckins.length === 1 ? 'Apago o check-in que tens guardado' : `Apago os ${dailyCheckins.length} check-ins que tens guardados`}, com o ciclo incluído. Não dá para desfazer.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mt-2">
                 <button type="button" onClick={deleteAll} className="v2-btn is-danger-quiet is-sm">
