@@ -882,9 +882,27 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     document.getElementById(`mr-item-${manualItems[manualItems.length - 1].key}`)?.focus({ preventScroll: true });
   }, [manualItems, isFormDirty]);
 
+  /* Tirar um alimento escrito tem «Anular», como o lido (19.ª crítica): volta no mesmo lugar. O foco vai ao
+     «Remover» do vizinho ou, sem nenhum, ao campo do nome. */
   const handleRemoveManualItem = (key) => {
+    const idx = manualItems.findIndex(i => i.key === key);
+    const item = manualItems[idx];
     setManualItems(prev => prev.filter(i => i.key !== key));
     setIsFormDirty(true);
+    if (!item) return;
+    // A lista vê-se do mais recente para o mais antigo: o vizinho conta-se nessa ordem.
+    const vistos = [...document.querySelectorAll('[data-testid="meal-items"] [id^="mr-item-"]')].map((el) => el.id);
+    const naLista = Math.max(0, vistos.indexOf(`mr-item-${key}`));
+    focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-items"]'), prefix: 'Remover ', index: naLista, fallback: () => itemNameRef.current });
+    showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
+      setManualItems(prev => {
+        if (prev.some(i => i.key === key)) return prev;
+        const next = [...prev];
+        next.splice(Math.min(idx, next.length), 0, item);
+        return next;
+      });
+      return true;
+    });
   };
 
   const finalizeManualTask = async () => {

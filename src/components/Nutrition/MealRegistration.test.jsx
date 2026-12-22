@@ -337,6 +337,19 @@ describe('MealRegistration — registo manual: adicionar é local, análise só 
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  // 19.ª crítica: tirar um alimento escrito tem «Anular», que o repõe no mesmo lugar; o foco vai ao vizinho.
+  it('tirar um alimento escrito: «Anular» repõe-no, e o foco vai ao «Remover» do vizinho', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    addItem('Arroz', 100);
+    addItem('Feijão', 80);
+    fireEvent.click(screen.getByRole('button', { name: /Remover Feijão/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Remover Arroz/i })).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(screen.getByText('Feijão')).toBeInTheDocument();
+    expect(screen.getByText('Arroz')).toBeInTheDocument();
+  });
+
   it('ao "Guardar refeição", envia todos os alimentos numa só chamada em modo manual', async () => {
     const finalMeal = { id: 'meal-2', coach_notes: 'Boa fonte de proteína.', meal_items: [{ id: 'item-1' }, { id: 'item-2' }] };
     mocks.invoke.mockResolvedValue({ data: { meal: finalMeal }, error: null });

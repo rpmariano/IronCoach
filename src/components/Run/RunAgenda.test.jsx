@@ -856,6 +856,18 @@ describe('RunAgenda — escrita local no store não apaga o rascunho', () => {
     expect(screen.queryByText('Tens alterações por guardar')).not.toBeInTheDocument();
   });
 
+  // 19.ª crítica: «Marcar como concluída» tem «Anular», como no Calendário.
+  it('marcar concluída pelo Hub traz «Anular», que a volta a pôr agendada', async () => {
+    useAppStore.setState({ raceEvents: [{ ...EXISTING_RACE, date: diasAntes(3), status: 'agendada' }] });
+    renderAgenda();
+    irPara(/^Treino e evolução$/i);
+    fireEvent.click(screen.getByTestId('race-hub-mark-completed'));
+    fireEvent.click(screen.getByRole('button', { name: /Sim, concluída/i }));
+    await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('concluida'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('agendada'));
+  });
+
   it('uma prova já concluída abre só com o hub e "Eliminar prova", e descarta um rascunho antigo dos detalhes', () => {
     // Um rascunho por gravar de antes da conclusão já não tem onde ir: não
     // pode ficar invisível a marcar a prova como "suja" (revisão pré-deploy).
