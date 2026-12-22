@@ -60,6 +60,8 @@ const MEAL_TYPES = [
 // O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
 const EMPTY_TEXT = 'Escreve um alimento, ou descreve a refeição nas observações.';
 const MEAL_READ_FIRST_TEXT = 'Primeiro leio as fotos. Depois revês e guardas.';
+// A editar, um alimento sem nome saía da refeição ao guardar, calado (19.ª crítica, P2).
+const ITEM_NAME_MISSING = 'Falta o nome deste alimento: escreve-o, ou tira-o da lista.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-meal
 const MAX_NOTES = 500; // espelha MAX_NOTES_LENGTH em supabase/functions/analyze-meal
 
@@ -984,6 +986,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const handleSaveEdit = () => {
     if (isAnalyzing) return;
     if (blockPendingItem()) return;
+    const semNome = manualItems.find((it) => !String(it.name ?? '').trim());
+    if (semNome) {
+      setErrorMsg(ITEM_NAME_MISSING);
+      setErrorField(`mr-nome-${semNome.key}`);
+      focusMissingField(`mr-nome-${semNome.key}`);
+      return;
+    }
     if (needsReanalysis && !manualItems.length && !notesOnly) {
       setErrorMsg('A refeição tem de ter pelo menos um alimento, ou descreve-a nas observações.');
       return;
@@ -1476,7 +1485,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                     <>
                       <FieldInput
                         type="text"
-                        aria-label={`Nome do alimento: ${item.name}`}
+                        id={`mr-nome-${item.key}`}
+                        aria-label={item.name.trim() ? `Nome do alimento: ${item.name}` : 'Nome do alimento'}
+                        problem={item.name.trim() ? null : ITEM_NAME_MISSING}
                         value={item.name}
                         onChange={e => { updateManualItem(item.key, { name: e.target.value }); setIsFormDirty(true); }}
                         className="flex-1 font-bold"

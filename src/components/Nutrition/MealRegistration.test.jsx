@@ -409,6 +409,16 @@ describe('MealRegistration — editar refeição existente', () => {
     useAppStore.setState({ profile: PROFILE, meals: [EXISTING_MEAL], loadInitialData });
   });
 
+  // 19.ª crítica, P2: apagar o nome e guardar ia com name:"", e o servidor deitava o alimento fora.
+  it('apagar o nome de um alimento e guardar: trava, com a frase no campo', async () => {
+    render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
+    fireEvent.change(screen.getByDisplayValue('Arroz'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar alterações/i }));
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Falta o nome deste alimento: escreve-o, ou tira-o da lista.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Nome do alimento' })).toHaveFocus());
+  });
+
   it('pré-preenche os campos, sem fotos novas mas a deixar acrescentar alimentos', () => {
     render(<MealRegistration onClose={onClose} mealIdToEdit="meal-3" />);
 
