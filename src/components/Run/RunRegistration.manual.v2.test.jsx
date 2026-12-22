@@ -727,4 +727,23 @@ describe('18.ª crítica (P2): as parciais verificam-se', () => {
     expect(document.getElementById('rr-parcial-tempo-0')).toHaveAccessibleDescription(/Esta parcial:/);
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
+
+  // 19.ª crítica: a soma dos tempos acima da duração avisa, como a das distâncias.
+  it('2×30:00 numa corrida de 50:00: a última parcial com tempo diz a soma, e não grava', async () => {
+    const { splitsTimeSumProblem } = await import('../../utils/plausibleValues');
+    expect(splitsTimeSumProblem({ splits: [{ minutes: '25:00' }, { minutes: '25:00' }], runSeconds: 3000 })).toBeNull();
+    aMao();
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } });
+    const juntar = screen.getByRole('button', { name: /Adicionar parcial/ });
+    fireEvent.click(juntar);
+    fireEvent.click(juntar);
+    for (const i of [0, 1]) {
+      fireEvent.change(document.getElementById(`rr-parcial-km-${i}`), { target: { value: '5' } });
+      fireEvent.change(document.getElementById(`rr-parcial-tempo-${i}`), { target: { value: '30:00' } });
+    }
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    await waitFor(() => expect(document.getElementById('rr-parcial-tempo-1')).toHaveAccessibleDescription('As parciais somam 1:00:00, mais do que a corrida (50:00). Confirma os tempos.'));
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
 });

@@ -522,6 +522,12 @@ export function splitsSumProblem({ splits = [], runKm }) {
   if (!overRun(soma, r, SPLIT_SLACK_KM)) return null;
   return `As parciais somam ${fmt(Math.round(soma * 1000) / 1000)} km, mais do que a corrida (${fmt(r)} km). Confirma as distâncias.`;
 }
+/** Os tempos das parciais somados a passar a duração, ou null (19.ª crítica: como as distâncias). */
+export function splitsTimeSumProblem({ splits = [], runSeconds }) {
+  const soma = splits.reduce((t, s) => t + (splitSeconds(s?.minutes) || 0), 0);
+  if (!soma || !overRun(soma, runSeconds, SPLIT_SLACK_S)) return null;
+  return `As parciais somam ${formatDuration(soma)}, mais do que a corrida (${formatDuration(runSeconds)}). Confirma os tempos.`;
+}
 
 /** A FC máxima não fica abaixo da média. Só com as duas escritas. */
 export function heartRateOrderProblem(avg, max) {
