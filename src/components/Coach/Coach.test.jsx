@@ -715,8 +715,9 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
   });
 
-  // 19.ª crítica, P1: o POST falhou por rede e a primeira leitura também: avisa já, sem esperar mais voltas.
-  it('pedido e primeira leitura sem rede: o «Reenviar» aparece na primeira volta', async () => {
+  /* A espera é de propósito também com o POST falhado por rede (incidente de 2026-10-11): três voltas sem
+     rede antes de desistir, e a espera diz que a ligação falhou (frase aprovada, 2026-12-22). */
+  it('pedido falhado por rede: a espera diz que a ligação falhou, e o «Reenviar» só ao fim de três voltas sem rede', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
     supabase.from.mockImplementation((table) => {
       if (table === 'coach_messages') return coachMessagesChain({ data: null, error: { message: 'Failed to fetch' } });
@@ -725,9 +726,46 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     vi.useFakeTimers();
     renderCoach();
     await sendOla();
+    expect(useAppStore.getState().coachMessages.find((m) => m.transient)?.content).toBe('A ligação falhou e não sei se a tua mensagem me chegou. Estou a verificar. Se não chegou, digo-te para a reenviares.');
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100 * 2); });
+    expect(screen.queryByTestId('coach-retry')).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
     await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
     expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
+    expect(screen.queryByTestId('coach-waiting-message')).toBeNull();
+  });
+
+  it('pedido falhado por rede, primeira volta sem rede, a segunda traz a resposta: nem falha nem «Reenviar»', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    let volta = 0;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') {
+        volta += 1;
+        return coachMessagesChain(volta === 1
+          ? { data: null, error: { message: 'Failed to fetch' } }
+          : { data: [{ id: 'm-tarde', role: 'model', content: 'Cheguei. Aqui vai.', created_at: new Date().toISOString() }], error: null });
+      }
+      return profilesChain(volta <= 1 ? { data: null, error: { message: 'Failed to fetch' } } : { data: { coach_chat_busy_since: null }, error: null });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100 * 2); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(useAppStore.getState().coachMessages.map((m) => m.content)).toEqual(['Olá', 'Cheguei. Aqui vai.']);
+    expect(screen.queryByTestId('coach-retry')).toBeNull();
+  });
+
+  it('numa demora simples (timeout), a espera é a de sempre', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: [], error: null });
+      return profilesChain({ data: { coach_chat_busy_since: new Date().toISOString() }, error: null });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    expect(screen.getByTestId('coach-waiting-message')).not.toHaveTextContent(/A ligação falhou/);
   });
 
   it('uma leitura que não responde conta como falhada ao fim do prazo', async () => {
@@ -740,7 +778,7 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     vi.useFakeTimers();
     renderCoach();
     await sendOla();
-    await act(async () => { await vi.advanceTimersByTimeAsync(4100 + 6100); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3 * (4100 + 6100)); });
     await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
     expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
   });

@@ -134,6 +134,10 @@ const WAITING_MESSAGES = [
   (n) => `${n ? `${n}, estou` : 'Estou'} a pensar nisto, preciso de mais tempo. Respondo-te aqui.`,
 ];
 
+/* Com o pedido falhado por rede, a espera diz o que se passa (frase aprovada pelo Rui, 2026-12-22): ela
+   não sabe se a mensagem lhe chegou. Numa demora simples fica a de sempre. */
+export const COACH_NETWORK_WAITING_TEXT = 'A ligação falhou e não sei se a tua mensagem me chegou. Estou a verificar. Se não chegou, digo-te para a reenviares.';
+
 function pickWaitingMessage(firstName) {
   const variant = WAITING_MESSAGES[Math.floor(Math.random() * WAITING_MESSAGES.length)];
   return variant(firstName);
@@ -1212,8 +1216,9 @@ export default function Coach() {
   // Nunca lança: uma leitura que rebente conta como leitura falhada — quem
   // chama (handleAsyncFallback) tem de chegar sempre ao fim e destravar o
   // campo.
-  // `offlineMax`: com o POST falhado por rede, basta uma volta sem rede para desistir (19.ª crítica, P1).
-  const waitForAsyncReply = async (afterIso, { offlineMax = OFFLINE_POLLS_MAX } = {}) => {
+  /* A espera é de propósito, também com o POST falhado por rede (incidente de 2026-10-11): o pedido
+     pode ter chegado. Sem rede, cada leitura desiste ao fim de POLL_READ_TIMEOUT_MS, e as duas vão juntas. */
+  const waitForAsyncReply = async (afterIso) => {
     const deadline = Date.now() + POLL_MAX_MS;
     let freeReads = 0;
     let offlineReads = 0;
@@ -1234,7 +1239,7 @@ export default function Coach() {
       await sameAccount(new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS)));
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         offlineReads += 1;
-        if (offlineReads >= offlineMax) return null;
+        if (offlineReads >= OFFLINE_POLLS_MAX) return null;
         continue;
       }
       // As duas leituras ao mesmo tempo: sem rede, cada uma espera o seu prazo, e em série eram dois.
@@ -1256,7 +1261,7 @@ export default function Coach() {
       if (rows && rows.length > 0) return rows[0];
       if (lockError && rowsError) {
         offlineReads += 1;
-        if (offlineReads >= offlineMax) return null;
+        if (offlineReads >= OFFLINE_POLLS_MAX) return null;
         continue;
       }
       offlineReads = 0;
@@ -1383,7 +1388,7 @@ export default function Coach() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
 
-  const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false, offlineMax = OFFLINE_POLLS_MAX } = {}) => {
+  const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false } = {}) => {
     const waitingId = `waiting-${Date.now()}`;
     if (!silent) {
       addCoachMessage({
@@ -1398,8 +1403,8 @@ export default function Coach() {
     let modelRow;
     try {
       modelRow = silent
-        ? await waitForAsyncReply(requestStartedAt, { offlineMax }).catch(() => null)
-        : await waitForAsyncReply(requestStartedAt, { offlineMax });
+        ? await waitForAsyncReply(requestStartedAt).catch(() => null)
+        : await waitForAsyncReply(requestStartedAt);
     } finally {
       if (!silent) removeCoachMessage(waitingId);
     }
@@ -1607,8 +1612,7 @@ export default function Coach() {
           await handleAsyncFallback(requestStartedAt, {
             failureText: isTimeout ? COACH_ASYNC_FALLBACK_TEXT : COACH_IMMEDIATE_FAILURE_TEXT,
             retry,
-            // O POST falhou por rede: se a primeira leitura também falha, diz-se já (19.ª crítica, P1).
-            ...(isNetwork && !isTimeout ? { offlineMax: 1 } : {}),
+            ...(isNetwork && !isTimeout ? { waitingText: COACH_NETWORK_WAITING_TEXT } : {}),
           });
         } else {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a,
