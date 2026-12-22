@@ -954,6 +954,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      dela, senão o cabeçalho do bloco "A prova" e o registo divergiam. */
   // A prova escolhida aqui (no «Qual prova?»), e não vinda do hub: pode trocar-se (18.ª crítica, P2).
   const [racePickedHere, setRacePickedHere] = useState(false);
+  /* O nome e a hora que a prova escolhida trouxe (19.ª crítica): ao trocar de prova saem com ela, se ninguém
+     os mudou. Ficavam os da prova anterior. */
+  const trazidoDaProvaRef = useRef({ name: null, time: null });
+  const largarOQueAProvaTrouxe = () => {
+    const { name, time } = trazidoDaProvaRef.current;
+    if (name) setRunName((n) => (n === name ? defaultNameFor(runDate, { race: true }) : n));
+    if (time) setRunStartTime((t) => (t === time ? '' : t));
+    trazidoDaProvaRef.current = { name: null, time: null };
+  };
   const applyRaceSelection = (id) => {
     const ev = id ? (raceEvents || []).find(e => e.id === id) || null : null;
     setRaceId(ev?.id || null);
@@ -961,10 +970,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setIsFormDirty(true);
     if (!ev) return;
     setRunKind('competicao');
-    setRunName(ev.name || defaultRunName());
+    const nome = ev.name || defaultRunName();
+    setRunName(nome);
     setRunDate(ev.date);
-    // A hora da prova só se impõe se ainda não houver uma escrita aqui.
-    if (!runStartTime && ev.start_time) setRunStartTime(startTimeInputValue(ev.start_time));
+    // A hora da prova só se impõe se ainda não houver uma escrita aqui (a que a prova anterior trouxe não conta).
+    const horaAnterior = trazidoDaProvaRef.current.time;
+    const horaLivre = !runStartTime || runStartTime === horaAnterior;
+    const hora = ev.start_time ? startTimeInputValue(ev.start_time) : null;
+    if (horaLivre) setRunStartTime(hora || '');
+    trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null };
     setCompletedRaceType(raceTypeFromRaceEvent(ev));
     // Os da agenda ficam abertos à leitura dos prints, como os alvos do plano.
     if (!runDistance && ev.distance_km) { setRunDistance(String(ev.distance_km)); planValuesRef.current = { ...planValuesRef.current, runDistance: String(ev.distance_km) }; }
@@ -3551,6 +3565,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 onClick={() => {
                   setRaceId(null);
                   setRacePickedHere(false);
+                  largarOQueAProvaTrouxe();
                   setTimeout(() => document.getElementById('rr-qual-prova')?.focus(), 0);
                 }}
               >
