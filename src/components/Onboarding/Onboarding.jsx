@@ -14,6 +14,7 @@ import {
 import {
   StepCarol, StepQuemEs, StepObjetivo, StepComoCorres, StepComoComes, StepMemorias, StepProva, StepAlertas, StepFecho,
   OBJETIVOS, TEMPO_A_CORRER, memoriaProblema,
+  IlegiveisContext,
 } from './OnboardingSteps';
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
@@ -231,6 +232,14 @@ const porNoCampo = (d, g, valor) => {
 function seedSnapshot(d) {
   return Object.fromEntries(Object.keys(CAMPOS_REENTRADA).map((g) => [g, valorDoCampo(d, g)]));
 }
+/** O rascunho sem os campos ilegíveis: valem o semeado (reentrada) ou vazio (primeiro arranque). */
+export function semIlegiveis(d, reentrada) {
+  const ilegiveis = Object.keys(d?._ilegivel || {});
+  if (!ilegiveis.length) return d;
+  const limpo = { ...d };
+  for (const k of ilegiveis) limpo[k] = reentrada && d._seed && k in d._seed ? d._seed[k] : '';
+  return limpo;
+}
 const campoVazio = (v) => (Array.isArray(v)
   ? (v.length === 0 || v.every((x) => x == null || x === '') || v[0] == null || String(v[0]).trim() === '')
   : v == null || String(v).trim() === '');
@@ -410,6 +419,21 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     setNaoLidos((n) => { if (!(campo in n)) return n; const { [campo]: _, ...resto } = n; return resto; });
     setDraft((d) => ({ ...d, [campo]: valor }));
   }, []);
+  // O texto que não se leu num campo (5.ª revisão): fica à parte enquanto o campo o tiver.
+  const marcarIlegivel = useCallback((campo, texto) => {
+    setDraft((d) => {
+      const atual = d._ilegivel || {};
+      if ((atual[campo] || null) === (texto || null)) return d;
+      const novo = { ...atual };
+      if (texto) novo[campo] = texto; else delete novo[campo];
+      return { ...d, _ilegivel: novo };
+    });
+    setIsDirty(true);
+  }, []);
+  const ilegiveisCtx = useMemo(() => ({ textos: draft._ilegivel || null, marcar: marcarIlegivel }), [draft._ilegivel, marcarIlegivel]);
+  /* O rascunho como se grava: um campo ilegível vale o valor de agora (na reentrada) ou fica vazio (no
+     primeiro arranque). Assim nunca vai no pedido nem conta como apagado, saia-se por onde se sair. */
+  const draftParaGravar = useMemo(() => semIlegiveis(draft, reentry), [draft, reentry]);
 
   // Cada passo começa no topo — sem isto, vir de um passo longo deixa o
   // seguinte a meio.
@@ -580,7 +604,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     set('push_refused', true);
   };
 
+  const draftReal = draft;
   const gravar = useCallback(async ({ saida } = {}) => {
+    const draft = draftParaGravar;
     gravadoRef.current = true;
     /* Na reentrada só vai no pedido o que ele mudou (3.ª revisão, grave 2): um campo intocado não se envia,
        nem com o mesmo valor (gravava por cima do que mudou no Perfil entretanto). O primeiro arranque
@@ -718,7 +744,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const fixarConfirmados = () => {
       if (!reentry || !draft._seed || !confirmados.length) return;
       const novos = Object.fromEntries(confirmados.map((g) => [g, valorDoCampo(draft, g)]));
-      flushPersistedFormDraft(draftKey, { ...draft, _seed: { ...draft._seed, ...novos } });
+      flushPersistedFormDraft(draftKey, { ...draftReal, _seed: { ...draftReal._seed, ...novos } });
       setDraft((d) => (d._seed ? { ...d, _seed: { ...d._seed, ...novos } } : d));
     };
     const resultados = await sameAccount(Promise.all(pedidos.map((p) => Promise.resolve(p).catch(() => false))));
@@ -730,7 +756,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     if (ok) confirmados.push(...Object.keys(CAMPOS_REENTRADA).filter((g) => (g === 'local' ? 'training_city' : g) in perfil));
     fixarConfirmados();
     return ok;
-  }, [draft, draftKey, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
+  }, [draftParaGravar, draftReal, draftKey, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
 
   /* Grava a prova do passo 6 diretamente em race_events. Espelha o payload
      de Run/RunAgenda.jsx (handleSaveForm) nos campos que a BD tem como NOT
@@ -1002,7 +1028,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
      no Perfil. */
   const saltar = (campos) => {
     if (reentry && draft._seed) {
-      for (const k of campos) if (k in draft._seed) set(k, draft._seed[k]);
+      // Também os ilegíveis deste passo: voltam ao valor de agora.
+      const doPasso = Object.keys(draft._ilegivel || {}).filter((k) => scrollRef.current?.querySelector(`#arr-${k}`));
+      for (const k of new Set([...campos, ...doPasso])) if (k in draft._seed) { set(k, draft._seed[k]); marcarIlegivel(k, null); }
     } else {
       for (const k of campos) set(k, '');
     }
@@ -1297,7 +1325,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
           className="tab-enter flex-1 flex flex-col"
           style={{ '--tab-enter-from': `${sentido * 14}px` }}
         >
-          {corpo}
+          <IlegiveisContext.Provider value={ilegiveisCtx}>{corpo}</IlegiveisContext.Provider>
         </div>
       </div>
 
