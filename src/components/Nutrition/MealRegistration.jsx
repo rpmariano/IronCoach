@@ -1094,6 +1094,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             onManual={!isEditing && photos.length > 0
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
+            manualLabel="Escrever"
           >
             As fotos continuam aqui. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.
           </AnalysisFailure>

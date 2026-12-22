@@ -401,6 +401,21 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
   });
 
+  // 19.ª crítica, A3-6: «Seguir sem os prints» (era «Escrever») tira-os com «Anular».
+  it('«Seguir sem os prints» depois de uma falha tira-os com «Anular», que os repõe', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    await selectPhoto();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
+  });
+
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar
      de novo» repete a gravação com o MESMO client_request_id (a idempotência não a duplica). */
   it('#116: falha de rede — frase clara e «Tentar de novo» com o mesmo client_request_id', async () => {

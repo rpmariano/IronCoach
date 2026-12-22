@@ -1,3 +1,4 @@
+import { SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT } from '../../utils/clientRequestId';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LogoLoader from './LogoLoader';
@@ -234,7 +235,7 @@ export function AnalysisSkeleton({
  *   quota        false | true | 'hour' | 'day' | 'final' — a quota (429) ou uma recusa final: a frase é a
  *                do servidor, sem causa técnica. «Por hoje chega» só no limite diário.
  */
-export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Escrever', quota = false }) {
+export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false }) {
   const cause = quota === 'final' ? 'final' : quota ? 'quota' : classifyAnalysisFailure(detail);
   const causa = quota
     ? { title: quota === 'day' ? 'Por hoje chega' : quota === 'final' ? 'Não consegui usar esta imagem' : 'Uma pausa', lead: null }
@@ -246,7 +247,9 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
   }, []);
   /* Foi a gravação que falhou, não a leitura: só essa frase (12.ª crítica, P2). Com o que quem monta diz
      («As fotos ficaram guardadas.») ficava a dizer que guardou e que não guardou. */
-  if (!quota && /^Não consegui guardar/.test(String(detail || ''))) {
+  /* A ligação que falhou ao guardar já diz tudo (19.ª crítica, A3-6): por cima, «A ligação falhou… podes
+     seguir sem os prints» e, por baixo, «Pode já ter ficado guardado», duas coisas na mesma caixa. */
+  if (!quota && (/^Não consegui guardar/.test(String(detail || '')) || detail === SAVE_NETWORK_TEXT || detail === SAVE_RETRY_SAFE_TEXT)) {
     return (
       <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause="save" className="v2-fail">
         <p>{detail}</p>

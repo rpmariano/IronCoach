@@ -10,6 +10,8 @@ import { ANALYZE_TIMEOUT_MS } from '../../lib/edgeTimeouts';
 import { compressImage } from '../../lib/image';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
+import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import useAnalysis from '../../utils/useAnalysis';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -75,6 +77,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
   const requestId = useClientRequestId();
+  const { showToast } = useToast();
 
   
   const isEditing = !!sessionIdToEdit;
@@ -943,8 +946,17 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
             detail={analysis.error}
             quota={analysis.quota}
             onManual={!isEditing && photos.length
-              ? () => { setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true); }
+              ? () => {
+                // Os prints saem com «Anular» (19.ª crítica, A3-6): saíam sem volta.
+                const antes = { photos, reviewedPhotos };
+                setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
+                showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
+                  setPhotos(antes.photos); setReviewedPhotos(antes.reviewedPhotos);
+                  return true;
+                });
+              }
               : undefined}
+            manualLabel="Seguir sem os prints"
           >
             As fotos continuam aqui. Podes tentar outra vez ou registar só o que escreveste: eu faço as contas na mesma.
           </AnalysisFailure>
