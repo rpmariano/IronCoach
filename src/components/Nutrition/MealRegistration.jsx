@@ -333,6 +333,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (persisted.itemName !== undefined) setItemName(persisted.itemName);
     if (persisted.itemGrams !== undefined) setItemGrams(persisted.itemGrams);
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
+    // A leitura e as correções também voltam (19.ª crítica, P2): só as fotos voltavam, e era preciso reler.
+    if (persisted.readState) setReadState(persisted.readState);
+    if (persisted.readQs) setReadQs(persisted.readQs);
+    if (persisted.readAnswers) setReadAnswers(persisted.readAnswers);
+    if (persisted.readNote !== undefined) setReadNote(persisted.readNote);
+    if (persisted.readAttempt) setReadAttempt(persisted.readAttempt);
     setIsFormDirty(true);
   }, [mealIdToEdit, draftStorageKey]);
 
@@ -342,6 +348,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // logo abaixo): em localStorage estouravam a quota.
   usePersistedFormDraft(draftStorageKey, {
     date, mealTime, mealType, notes, manualItems, itemName, itemGrams, planChoice,
+    readState, readQs, readAnswers, readNote, readAttempt,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation });
@@ -487,6 +494,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const seq = ++readSeqRef.current;
     const count = photos.length;
     const written = writtenSig;
+    // Reler por cima de uma leitura válida (19.ª crítica, P2): as correções e as respostas voltam com «Anular».
+    const antes = readValid ? { readState, readQs, readAnswers, readNote } : null;
     try {
       const writtenItems = writtenItemsPayload(manualItems);
       const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
@@ -513,6 +522,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadAnswers({});
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
         setIsFormDirty(true);
+        if (antes) {
+          showUndoToast(showToast, 'Li as fotos outra vez.', () => {
+            setReadState(antes.readState);
+            setReadQs(antes.readQs);
+            setReadAnswers(antes.readAnswers);
+            setReadNote(antes.readNote);
+            return true;
+          });
+        }
       }
     } catch (err) {
       if (seq !== readSeqRef.current) return;
@@ -531,9 +549,34 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setReadState(prev => (prev ? { ...prev, items: prev.items.map(i => (i.key === key ? { ...i, ...patch } : i)) } : prev));
     setIsFormDirty(true);
   };
+  /* Tirar um alimento lido (19.ª crítica, P2): com «Anular»; as perguntas sobre ele saem; o foco vai
+     para o «Tirar» seguinte (ou o anterior), em vez de saltar para o título. */
+  const readListRef = useRef(null);
   const removeReadItem = (key) => {
+    if (!readState) return;
+    const idx = readState.items.findIndex(i => i.key === key);
+    const item = readState.items[idx];
+    if (!item) return;
+    const antes = { readState, readQs, readAnswers };
+    const nome = String(item.name || '').trim().toLowerCase();
+    const sobreEle = (q) => String(q?.item_name || '').trim().toLowerCase() === nome;
+    const ficam = readQs.filter(q => !sobreEle(q));
     setReadState(prev => (prev ? { ...prev, items: prev.items.filter(i => i.key !== key) } : prev));
+    if (ficam.length !== readQs.length) {
+      setReadQs(ficam);
+      setReadAnswers(prev => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => ficam.some(q => q.id === id))));
+    }
     setIsFormDirty(true);
+    setTimeout(() => {
+      const botoes = [...(readListRef.current?.querySelectorAll('button[aria-label^="Tirar "]') || [])];
+      (botoes[Math.min(idx, botoes.length - 1)] || itemNameRef.current)?.focus();
+    }, 0);
+    showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
+      setReadState(antes.readState);
+      setReadQs(antes.readQs);
+      setReadAnswers(antes.readAnswers);
+      return true;
+    });
   };
 
   // ----------------------------------
@@ -1085,7 +1128,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             {photos.length < MAX_PHOTOS && photoInputs}
             {/* #106: a leitura, junto das fotos — preenche os alimentos e faz as perguntas. */}
             <div data-testid="meal-read">
-              <ReadPrintsButton onRead={handleRead} reading={reading} label="Ler e preencher" busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
+              <ReadPrintsButton onRead={handleRead} reading={reading} label={readValid ? 'Ler outra vez' : 'Ler e preencher'} busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
               <p role="status" aria-live="polite" data-testid="meal-read-note" className={`mealreg-note${readNote?.tone === 'warn' ? ' is-warn' : ''}`}>
                 {/* A nota da leitura que já não vale (a lista mudou) sai: dizia «Li 2 alimentos…» por cima de «Primeiro lê as fotos». */}
                 {readNote && !(readNote.tone === 'ok' && !readValid) ? readNote.text : ''}
@@ -1355,7 +1398,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           </div>
 
           {readValid && (
-            <div className="mealreg-list mb-3" data-testid="meal-read-items">
+            <div ref={readListRef} className="mealreg-list mb-3" data-testid="meal-read-items">
               <p className="mealreg-label">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
               {readState.items.map(item => (
                 <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
@@ -1394,7 +1437,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 )}</WithFieldError>
               ))}
               {manualItems.length > 0 && (
-                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito, ou as observações, volta a pedir a leitura.</p>
+                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito volta a pedir a leitura.</p>
               )}
             </div>
           )}

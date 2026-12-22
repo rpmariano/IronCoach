@@ -66,9 +66,9 @@ const addPhoto = async () => {
 /** «Ler e preencher» (#106) e espera pelo resultado. */
 const readPhotos = async () => {
   const before = mocks.preview.mock.calls.length;
-  fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
   await waitFor(() => expect(mocks.preview.mock.calls.length).toBe(before + 1));
-  await waitFor(() => expect(screen.getByRole('button', { name: /Ler e preencher/ })).not.toBeDisabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ })).not.toBeDisabled());
 };
 /** Junta uma foto e lê-a (por omissão a leitura falha: o gravar segue o caminho de antes). */
 const selectPhoto = async () => {
@@ -1529,6 +1529,61 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
   };
   const analyzeBtn = () => screen.getByRole('button', { name: /Guardar refeição/ });
+
+  // 19.ª crítica, P2
+  it('depois de ler, o botão diz «Ler outra vez»; reler tem «Anular», que repõe as gramas corrigidas', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    await readPhotos();
+    expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('120');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+  });
+
+  it('tirar um alimento lido: as perguntas sobre ele saem, o foco vai para o «Tirar» seguinte e há «Anular»', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    expect(screen.getByTestId('meal-read-questions')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Tosta mista' }));
+    expect(screen.queryByLabelText('Gramas de Tosta mista')).toBeNull();
+    expect(screen.queryByTestId('meal-read-questions')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tirar Sumo de laranja' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toBeInTheDocument());
+    expect(screen.getByTestId('meal-read-questions')).toBeInTheDocument();
+  });
+
+  it('o rascunho guarda a leitura e as correções: ao recarregar, voltam', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    // As fotos do rascunho vivem em IndexedDB (não há no jsdom): aqui, num Map.
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const mem = new Map();
+    const spies = [
+      vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => mem.get(k)),
+      vi.spyOn(draftMediaStore, 'save').mockImplementation(async (k, v) => { mem.set(k, v); }),
+      vi.spyOn(draftMediaStore, 'remove').mockImplementation(async (k) => { mem.delete(k); }),
+    ];
+    const { unmount } = render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    await waitFor(() => {
+      const raw = JSON.parse(localStorage.getItem('ironcoach:refeicao-rascunho:nova') || '{}');
+      expect(raw.readState?.items?.[0]?.quantity_grams).toBe(250);
+    }, { timeout: 2000 });
+    unmount();
+    render(<MealRegistration onClose={onClose} />);
+    expect(await screen.findByLabelText('Gramas de Tosta mista')).toHaveValue('250');
+    spies.forEach((sp) => sp.mockRestore());
+  });
 
   // 19.ª crítica, P1
   it('as observações escritas depois de ler vão no pedido revisto, com a leitura', async () => {
