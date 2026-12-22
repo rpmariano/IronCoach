@@ -706,7 +706,11 @@ export default function App() {
   useEffect(() => {
     if (!tutorialOn && tutorialOpen) setTutorialOpen(false);
   }, [tutorialOn, tutorialOpen, setTutorialOpen]);
-  const showOnboarding = !!session && !showTutorial && (needsOnboarding || onboardingOpen);
+  /* O arranque fica montado até ao seu onDone (19.ª crítica, P1): marcado como feito, o primeiro acesso
+     desmontava-o logo, a meio de gravar as notas e a prova, e mostrava um Início sem a prova acabada de
+     dizer. Enquanto guarda, fica preso com o modo em que estava (primeiro acesso ou reentrada). */
+  const [arranqueAGuardar, setArranqueAGuardar] = useState(null);
+  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen)) || !!arranqueAGuardar);
 
   useEffect(() => {
     if (silentlyDone) markOnboardingDone();
@@ -1433,9 +1437,10 @@ export default function App() {
       <ToastProvider>
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
-            reentry={!needsOnboarding}
+            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !needsOnboarding}
+            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !needsOnboarding } : null)}
             // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
-            onDone={() => { setOnboardingOpen(false); rescueFocusSoon(); }}
+            onDone={() => { setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>

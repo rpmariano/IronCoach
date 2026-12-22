@@ -1702,11 +1702,19 @@ export const useAppStore = create((set, get) => ({
      repete-se o UPDATE sem a coluna nova, e a marca fica na mesma em
      localStorage por utilizador: o arranque não volta a aparecer neste
      dispositivo, que é o que o atleta nota. O store é atualizado sempre,
-     mesmo com a base de dados a recusar, para a interface seguir em frente. */
-  markOnboardingDone: async (updates = {}) => {
+     mesmo com a base de dados a recusar, para a interface seguir em frente.
+
+     `confirmar` (o fim do arranque, 19.ª crítica, P1): só se marca (store e localStorage) depois de o
+     servidor aceitar as respostas, com ou sem a coluna. Recusadas, devolve false e não marca nada: o
+     arranque fica aberto com o rascunho, em vez de abrir o Início e as perder em silêncio. A marcação
+     silenciosa do App continua otimista e não insiste. */
+  markOnboardingDone: async (updates = {}, { confirmar = false } = {}) => {
     const userId = get().session?.user?.id || get().profile?.id;
-    markOnboardingDoneLocally(userId);
-    set((state) => ({ profile: { ...state.profile, ...updates, onboarding_done: true } }));
+    const marcar = () => {
+      markOnboardingDoneLocally(userId);
+      set((state) => ({ profile: { ...state.profile, ...updates, onboarding_done: true } }));
+    };
+    if (!confirmar) marcar();
     if (!userId) return false;
 
     const { error } = await supabase.from('profiles').update({ ...updates, onboarding_done: true }).eq('id', userId);
@@ -1715,6 +1723,7 @@ export const useAppStore = create((set, get) => ({
       // do fim do ficheiro dispara ainda não vê a linha que o trigger escreve
       // agora. Relê-se depois da gravação (a guarda de sequência descarta a
       // anterior). (2026-10-04)
+      if (confirmar) marcar();
       if (GOAL_KEYS.some((k) => k in updates)) get().reloadGoalHistory?.();
       return true;
     }
@@ -1726,6 +1735,8 @@ export const useAppStore = create((set, get) => ({
       console.error('Erro a gravar as respostas do arranque:', fallbackError);
       return false;
     }
+    // A coluna falta mas as respostas ficaram: a marca local é a rede deste dispositivo.
+    if (confirmar) marcar();
     if (GOAL_KEYS.some((k) => k in updates)) get().reloadGoalHistory?.();
     return true;
   },
