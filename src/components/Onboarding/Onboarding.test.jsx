@@ -666,6 +666,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Vamos a isso');
     clicar('Continuar');
     clicar('Continuar');
+    clicar(/Um a três anos/);
     clicar('Continuar');
     clicar('Continuar');
     clicar('Continuar'); // → alertas
@@ -680,6 +681,9 @@ describe('Onboarding — o que fica gravado', () => {
 
     await waitFor(() => expect(useAppStore.getState().openCreationMode).toBe('race'));
     expect(useAppStore.getState().racePrefill).toMatchObject({ name: 'Meia de Lisboa', location: 'Lisboa', target_time: '1:45:00' });
+    // 19.ª crítica, P2: diz porquê, e leva o nível já dito no arranque.
+    expect(useAppStore.getState().racePrefill.notice).toBe('Não consegui guardar a prova. Confirma os dados e guarda outra vez.');
+    expect(useAppStore.getState().racePrefill.experience_level).toBe('medio');
   });
 
   it('sem prova declarada não abre formulário nenhum', async () => {

@@ -9,6 +9,7 @@ import { ToastProvider, useToast } from './ToastProvider';
 import RunRegistration from '../Run/RunRegistration';
 import BodyRegistration from '../Body/BodyRegistration';
 import GymRegistration from '../Gym/GymRegistration';
+import RunAgenda from '../Run/RunAgenda';
 import MealRegistration from '../Nutrition/MealRegistration';
 import { FieldInput } from './registration/Field';
 
@@ -111,5 +112,18 @@ describe('A4-4 · uma medida que não se lê, com as «Outras medidas» fechadas
     await waitFor(() => expect(el('br-body_fat_pct')).not.toBeNull());
     expect(screen.getAllByText(/Gordura corporal:/).length).toBeGreaterThan(0);
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('A6-9 · a prova do arranque recusada pelo servidor', () => {
+  it('o formulário diz porquê e traz o nível já dito', async () => {
+    useAppStore.setState({ racePrefill: {
+      new_id: 'p-1', name: 'Meia de Lisboa', date: '2027-03-08', distance_km: '21.1', race_type: 'estrada', location: 'Lisboa',
+      target_time: '1:45:00', experience_level: 'medio', notice: 'Não consegui guardar a prova. Confirma os dados e guarda outra vez.',
+    } });
+    monta(<RunAgenda onClose={() => {}} />);
+    expect(await screen.findByTestId('race-prefill-notice')).toHaveTextContent('Não consegui guardar a prova. Confirma os dados e guarda outra vez.');
+    expect(el('ra-nivel-para-esta-prova')).toHaveValue('medio');
+    expect(el('ra-nome-da-prova')).toHaveValue('Meia de Lisboa');
   });
 });

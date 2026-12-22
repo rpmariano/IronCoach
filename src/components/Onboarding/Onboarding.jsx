@@ -720,6 +720,10 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
         race_type: draft.race_type,
         location: draft.race_location.trim(),
         target_time: goalTimeText(draft.race_target_time),
+        // O nível já dito no arranque (19.ª crítica, P2): o formulário pedia-o outra vez em «Escolhe...».
+        ...(draft.experience_level ? { experience_level: draft.experience_level } : {}),
+        // Completa e recusada pelo servidor: diz-se, em vez de abrir o formulário calado.
+        ...(provaCompleta ? { notice: 'Não consegui guardar a prova. Confirma os dados e guarda outra vez.' } : {}),
         ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
           ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
           : {}),

@@ -244,6 +244,9 @@ function RunAgenda({ onClose, onRestart = null }) {
   useEffect(() => {
     if (racePrefillRef.current) useAppStore.getState().setRacePrefill(null);
   }, []);
+  /* O aviso que vem com o pré-preenchimento (19.ª crítica, P2): a prova do arranque recusada pelo servidor
+     abria este formulário sem uma palavra. Fica fora do rascunho: não é um campo da prova. */
+  const [prefillNotice, setPrefillNotice] = useState(() => racePrefillRef.current?.notice || null);
 
   const editingEventId = editingRaceId;
   const isFormOpen = true;
@@ -638,7 +641,7 @@ function RunAgenda({ onClose, onRestart = null }) {
     } else {
       // Uma prova nova não depende das gravadas: a lista a chegar depois esvaziava o que já estava no formulário.
       if (alreadyRestored) return;
-      const prefill = racePrefillRef.current;
+      const prefill = racePrefillRef.current ? (({ notice: _notice, ...campos }) => campos)(racePrefillRef.current) : null;
       const base = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
       /* A prioridade por omissão (17.ª crítica, P2): «Principal» só quando ainda não há outra prova
          principal por vir nem um plano aceite a preparar outra; senão «Secundária», e o aviso «Vai
@@ -1409,6 +1412,9 @@ function RunAgenda({ onClose, onRestart = null }) {
           )}
 
           <DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />
+          {prefillNotice && !editingEventId && (
+            <p role="status" className="text-[13px] font-semibold mb-3" style={{ color: 'var(--warn)' }} data-testid="race-prefill-notice">{prefillNotice}</p>
+          )}
 
           {subnav}
 
