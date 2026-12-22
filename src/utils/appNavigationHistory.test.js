@@ -394,6 +394,26 @@ describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () =>
     expect(restoreScreen).not.toHaveBeenCalled();
     expect(setActiveTab).not.toHaveBeenCalled();
   });
+
+  /* 3.ª revisão, grave 1: O plano → Perfil com alterações → «voltar». O separador recusa (o aviso está à
+     vista) e nada se reabre por cima; o mesmo a partir do hub e do Calendário com um registo em edição. */
+  for (const [nome, ecra, tab] of [['O plano', { mode: 'plano' }, 'home'], ['o hub da prova', { mode: 'race', raceId: 'r1' }, 'calendario'], ['um registo no Calendário', { mode: 'run', recordId: 'x' }, 'calendario']]) {
+    it(`de ${nome} para o Perfil com alterações: o «voltar» não reabre nada e o Perfil fica`, () => {
+      const { rerender, setActiveTab, restoreScreen } = montar({ activeTab: tab });
+      rerender({ activeTab: tab, isCreatingOrEditing: true, ready: true, screen: ecra });
+      rerender({ activeTab: 'perfil', isCreatingOrEditing: false, ready: true, screen: null });
+      setActiveTab.mockReturnValue(false);
+      const push = vi.spyOn(window.history, 'pushState');
+      act(() => { firePopState(); });
+      expect(setActiveTab).toHaveBeenLastCalledWith(tab);
+      expect(restoreScreen).not.toHaveBeenCalled();
+      expect(push).toHaveBeenCalled();
+      // Depois de decidir no aviso e ficar, um segundo «voltar» volta a tentar o mesmo ecrã de baixo.
+      act(() => { firePopState(); });
+      expect(setActiveTab).toHaveBeenLastCalledWith(tab);
+      push.mockRestore();
+    });
+  }
 });
 
 // 19.ª crítica: histórico a mais. As entradas de outra carga (recarregar com um registo aberto) e as do

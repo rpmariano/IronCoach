@@ -221,7 +221,9 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
 
       stack.pop();
       const target = stack[stack.length - 1];
-      setActiveTab(target.tab);
+      /* O separador recusou (3.ª revisão, grave): há alterações por guardar e o aviso já está à vista. O
+         ecrã fica onde está, sem reabrir nada por cima: a pilha e a entrada voltam ao que eram. */
+      if (setActiveTab(target.tab) === false) { stack.push(leaving); repor(); return; }
       // O ecrã de topo de onde se saiu (O plano, o hub da prova) abre-se outra vez, e o foco volta ao
       // botão que se tocou nele. Um registo não se reabre: o efeito desempilha-o, e o foco vai ao botão
       // que o abriu (o `ret` da entrada de baixo).
