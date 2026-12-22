@@ -492,6 +492,26 @@ describe('Onboarding — o que fica gravado', () => {
     expect(coachNoteInserts[1].note).toMatch(/20 km por semana, 3 dias por semana/);
   });
 
+  // 19.ª crítica, P2: «35.5 km · 1 dias» no resumo e na nota gravada.
+  it('os km com vírgula e «1 dia» no singular, na nota gravada', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar(/Voltar depois de uma pausa/);
+    clicar('Continuar');
+    fireEvent.change(screen.getByLabelText(/Km por semana/), { target: { value: '35,5' } });
+    fireEvent.change(screen.getByLabelText(/Dias por semana/), { target: { value: '1' } });
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Ainda não tenho prova marcada');
+    expect(screen.getByText('35,5 km · 1 dia')).toBeInTheDocument();
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(coachNoteInserts.length).toBe(2));
+    expect(coachNoteInserts[1].note).toMatch(/35,5 km por semana, 1 dia por semana/);
+  });
+
   it('o atleta pode adicionar memórias por chips de exemplos e são guardadas em coach_notes', async () => {
     renderOnboarding();
     clicar('Vamos a isso');

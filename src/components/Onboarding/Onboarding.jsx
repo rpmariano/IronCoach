@@ -26,6 +26,9 @@ import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
+// Os km com vírgula decimal («35,5»), como no resto da app (19.ª crítica, P2).
+const kmPt = (km) => String(km).replace('.', ',');
+
 /* ════════════════════════════════════════════════════════════════════════
    Onboarding — o arranque (ponto 8 do handoff 2026-09, direção 6c)
 
@@ -351,7 +354,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     }
     const km = parseNum(draft.weekly_km);
     if (km && semanas != null) {
-      return `Com ${km} km por semana e ${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até lá, já sei por onde começar o plano. Vou dizer-te se algo mudar.`;
+      return `Com ${kmPt(km)} km por semana e ${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até lá, já sei por onde começar o plano. Vou dizer-te se algo mudar.`;
     }
     return 'A data e a distância são o que me deixa contar as semanas para trás. Vou dizer-te se algo mudar.';
   }, [draft.weekly_km, semanas]);
@@ -369,7 +372,8 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     if (km || dias) {
       linhas.push({
         label: 'Semana típica',
-        value: [km ? `${km} km` : null, dias ? `${dias} dias` : null].filter(Boolean).join(' · '),
+        // «35,5 km · 1 dia», e não «35.5 km · 1 dias» (19.ª crítica, P2).
+        value: [km ? `${kmPt(km)} km` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'}` : null].filter(Boolean).join(' · '),
       });
     }
     const restricoes = draft.dietary_restrictions || [];
@@ -509,7 +513,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
     const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
     if (km || dias) {
-      const partes = [km ? `${km} km por semana` : null, dias ? `${dias} dias por semana` : null].filter(Boolean);
+      const partes = [km ? `${kmPt(km)} km por semana` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'} por semana` : null].filter(Boolean);
       pedidos.push(porCima(draft.disp_note_id, 'disponibilidade', `No arranque declarou ${partes.join(', ')}.`));
     }
 
