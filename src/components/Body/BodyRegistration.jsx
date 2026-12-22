@@ -128,8 +128,9 @@ export function labelsStillValid(readState, typed) {
 export function bodyReadNote({ filled, kept }) {
   if (filled > 0) {
     const what = filled === 1 ? 'Li 1 valor' : `Li ${filled} valores`;
-    const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
-    return { text: `${what}. Revê-os e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
+    // Plurais certos (19.ª crítica, P3): «Os 1 que já tinhas escrito ficaram», «Li 1 valor. Revê-os».
+    const keep = kept > 0 ? (kept === 1 ? ' O que já tinhas escrito ficou.' : ` Os ${kept} que já tinhas escrito ficaram.`) : '';
+    return { text: `${what}. ${filled === 1 ? 'Revê-o' : 'Revê-os'} e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
   }
   if (kept > 0) return { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
