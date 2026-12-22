@@ -447,6 +447,10 @@ export function goalValueProblem(key, draft = {}, saved = null) {
     if (alvo === null || !(cm >= 100 && cm <= 250) || sameAsSaved(draft.goal_weight_kg, saved?.goal_weight_kg)) return null;
     const m2 = (cm / 100) ** 2;
     const [min, max] = [Math.ceil(15 * m2), Math.floor(40 * m2)];
+    /* Acima do limite, mas abaixo do peso de agora, é uma meta intermédia (revisão 2 da 19.ª): 135 kg a quem
+       pesa 165 com 1,78 m é um passo para baixo, não um peso a que se quer chegar e ficar. */
+    const atual = readNumber(draft.weight_kg ?? saved?.weight_kg);
+    if (alvo > max && atual !== null && alvo < atual) return null;
     return alvo < min || alvo > max
       ? `Peso-alvo: ${fmt(alvo)} kg não é um peso saudável para ${fmt(cm)} cm. Escreve um valor entre ${fmt(min)} e ${fmt(max)} kg.`
       : null;

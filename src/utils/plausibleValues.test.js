@@ -259,3 +259,13 @@ describe('gymValueProblems · a prancha em segundos', () => {
     expect(gymValueProblems({ exercises: [zero] }).find((p) => p.exerciseKey === 'e1').name).toMatch(/^segundos/);
   });
 });
+
+// Revisão 2 da 19.ª: um peso-alvo acima do limite do IMC, mas abaixo do peso de agora, é uma meta intermédia.
+describe('goalValueProblem · peso-alvo intermédio', () => {
+  it('135 kg a quem pesa 165 com 1,78 m passa; acima do peso de agora continua a travar', () => {
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 135, height_cm: 178, weight_kg: 165 }, { goal_weight_kg: null })).toBeNull();
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 135 }, { goal_weight_kg: null, height_cm: 178, weight_kg: 165 })).toBeNull();
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 170, height_cm: 178, weight_kg: 165 }, { goal_weight_kg: null })).toMatch(/não é um peso saudável/);
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 135, height_cm: 178 }, { goal_weight_kg: null })).toMatch(/não é um peso saudável/);
+  });
+});
