@@ -42,6 +42,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { EXPERIENCE_LEVELS, experienceLevelDescription } from '../../utils/experience';
 import ExperienceLevelHelp from '../shared/ExperienceLevelHelp';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import { assessRaceViability, knownRecentWeeklyVolume } from '../../utils/raceViability';
 import { outlookForRace, volumeReadingNote, volumeReadingText } from '../../utils/raceVolumeText';
 import { raceLabel } from '../../utils/planDivergence';
@@ -799,14 +800,27 @@ function RunAgenda({ onClose, onRestart = null }) {
       setCourseBusy(false);
     }
   };
-  const handleCourseRemove = async () => {
+  /* Tirar o percurso (19.ª crítica, P2): sem confirmação nem «Anular», e o foco caía no body. Agora com
+     «Anular», que o põe outra vez, e o foco no botão de juntar um percurso, que fica no lugar dele. */
+  const handleCourseRemove = async (e) => {
+    const antes = draft.course_profile;
+    // O painel tocado (há um no hub e outro nos Detalhes): o foco fica nele.
+    const caixa = e?.currentTarget?.closest?.('[data-testid="course-profile"]')?.parentElement || document;
     setCourseBusy(true);
     setCourseError(null);
     try {
-      if (await persistCourse(null)) showToast('Percurso removido.', 'success');
+      if (await persistCourse(null)) {
+        showUndoToast(showToast, 'Percurso removido.', () => { persistCourse(antes); });
+        setTimeout(() => caixa.querySelector('[data-testid="course-gpx-load"]')?.focus(), 0);
+      }
     } finally {
       setCourseBusy(false);
     }
+  };
+  // «Usar os valores do GPX»: o botão sai e o foco ia para o body; vai para a distância.
+  const applyCourseAndFocus = (s) => {
+    handleCourseApply(s);
+    setTimeout(() => document.getElementById('ra-distancia')?.focus(), 0);
   };
   // A sugestão do GPX (distância, D+) só entra quando o atleta a aceita — e pelo caminho dos
   // campos, para o ritmo/tempo e o nível acompanharem como se a escrevesse à mão.
@@ -1801,7 +1815,7 @@ function RunAgenda({ onClose, onRestart = null }) {
               {/* Percurso (GPX, opcional) */}
               <div>
                 <span className="text-[11px] text-[var(--text-3)] mb-1 block">Percurso (opcional)</span>
-                <CourseProfilePanel {...coursePanelProps} onApplySuggestion={handleCourseApply} showMap={false} />
+                <CourseProfilePanel {...coursePanelProps} onApplySuggestion={applyCourseAndFocus} showMap={false} />
               </div>
 
               {/* Notas (opcional) */}
