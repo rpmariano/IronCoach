@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { useAppStore } from '../../store';
@@ -368,5 +368,25 @@ describe('18.ª crítica (P2): + → «Registar corrida» com a corrida nova já
     expect(guard).not.toHaveBeenCalled();
     expect(useAppStore.getState().openCreationMode).toBe('run');
     expect(screen.queryByTestId('fab-sheet-v2')).toBeNull();
+  });
+});
+
+// 19.ª crítica: a folha do + arrasta para fechar e tem pega, como as outras.
+describe('a folha do + arrasta', () => {
+  it('tem pega; arrastar mais de 60 px fecha, menos volta ao sítio', async () => {
+    act(() => setDesignV2(true));
+    const Abridor = () => <button type="button" onClick={() => useAppStore.setState({ registerSheetDay: '2026-12-03' })}>Registar neste dia</button>;
+    render(<Layout><Abridor /></Layout>);
+    fireEvent.click(screen.getByRole('button', { name: 'Registar neste dia' }));
+    let folha = screen.getByTestId('fab-sheet-v2');
+    expect(within(folha).getByTestId('fab-sheet-handle')).toBeInTheDocument();
+    fireEvent.touchStart(folha, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(folha, { touches: [{ clientY: 130 }] });
+    fireEvent.touchEnd(folha);
+    folha = screen.getByTestId('fab-sheet-v2');
+    fireEvent.touchStart(folha, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(folha, { touches: [{ clientY: 200 }] });
+    fireEvent.touchEnd(folha);
+    await waitFor(() => expect(screen.queryByTestId('fab-sheet-v2')).toBeNull());
   });
 });
