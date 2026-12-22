@@ -331,6 +331,7 @@ const runFormValues = (r) => {
 };
 
 const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
+const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s) => [String(s.distance_km ?? ''), String(s.minutes ?? '')]));
 
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
@@ -520,6 +521,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
   // As zonas como a leitura as trouxe: enquanto ficarem assim, a soma acima da duração só avisa.
   const zonasLidasRef = useRef(null);
+  // As parciais como a leitura as trouxe (4.ª revisão): o mesmo das zonas, a soma dos tempos só avisa.
+  const parciaisLidasRef = useRef(null);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -1127,6 +1130,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setSplits(persisted?.splits ?? saved.splits);
         setHrZones(persisted?.hrZones ?? saved.hrZones);
         if (persisted?.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
+        if (persisted?.splitsRead) parciaisLidasRef.current = persisted.splitsRead;
 
         setOfficialTime(persisted?.officialTime ?? saved.officialTime);
         setPosition(persisted?.position ?? saved.position);
@@ -1285,6 +1289,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.splits) setSplits(persisted.splits);
     if (persisted.hrZones) setHrZones(persisted.hrZones);
     if (persisted.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
+    if (persisted.splitsRead) parciaisLidasRef.current = persisted.splitsRead;
     if (persisted.officialTime !== undefined) setOfficialTime(persisted.officialTime);
     if (persisted.position !== undefined) setPosition(persisted.position);
     if (persisted.bibNumber !== undefined) setBibNumber(persisted.bibNumber);
@@ -1355,6 +1360,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // A assinatura das zonas lidas (revisão 2 da 19.ª, médio 9): sem ela, depois de recarregar as mesmas
     // zonas passavam por escritas à mão e travavam acima dos 10 %.
     hrZonesRead: zonasLidasRef.current,
+    splitsRead: parciaisLidasRef.current,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
   };
@@ -2320,7 +2326,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (extractedDetails.recovery_seconds) setRecoverySeconds(extractedDetails.recovery_seconds);
 
       if (extractedDetails.splits) {
-        setSplits(extractedDetails.splits.map(splitToForm));
+        const lidas = extractedDetails.splits.map(splitToForm);
+        parciaisLidasRef.current = parciaisAssinatura(lidas);
+        setSplits(lidas);
       }
       if (extractedDetails.hr_zones) {
         const lidas = extractedDetails.hr_zones.map(z => ({
@@ -2718,7 +2726,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         else kept += 1;
       }
       if (Array.isArray(read.splits) && read.splits.length && !(now.splits || []).length) {
-        setSplits(read.splits.map(splitToForm));
+        const lidas = read.splits.map(splitToForm);
+        parciaisLidasRef.current = parciaisAssinatura(lidas);
+        setSplits(lidas);
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
@@ -3205,6 +3215,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const zonasTrava = zonasAcima && !zonasLidas && zonasSoma > zonasTotal + Math.max(5, zonasTotal * 0.1);
   const zonasAviso = zonasAcima && !zonasTrava
     ? `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min). Se o relógio conta o tempo total e a duração é em movimento, está certo.`
+    : null;
+  /* As parciais lidas e intocadas (4.ª revisão, médio 3): com os tempos acima da duração, uma paragem com
+     a duração em movimento é legítima, como nas zonas. Só se avisa; escritas à mão, travam. */
+  const parciaisLidas = !!parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(splits);
+  const parciaisSomaProblema = splitsTimeSumProblem({ splits, runSeconds: parseDurationToSeconds(runDuration) });
+  const parciaisAviso = parciaisLidas && parciaisSomaProblema
+    ? `${parciaisSomaProblema.replace(/ Confirma os tempos\.$/, '')} Se o relógio conta o tempo total e a duração é em movimento, está certo.`
     : null;
   const hrZoneRowProblem = (idx) => {
     if (hrZonesUntouched) return null;
@@ -4516,7 +4533,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
                 <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }) || (i === ultimaParcialComKm ? splitsSumProblem({ splits, runKm: runDistance }) : null))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
-                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }) || (i === ultimaParcialComTempo ? splitsTimeSumProblem({ splits, runSeconds: parseDurationToSeconds(runDuration) }) : null))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
+                <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }) || (i === ultimaParcialComTempo && !parciaisLidas ? parciaisSomaProblema : null))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={(e) => {
                   const grupo = e.currentTarget.closest('[role="group"]');
                   setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true);
@@ -4526,6 +4543,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>
               </>)}</FieldRow>
             ))}
+            {parciaisAviso && <p data-testid="rr-parciais-aviso" className="text-[12px] text-[var(--text-2)] mt-1.5">{parciaisAviso}</p>}
           </div>
     );
   }
