@@ -131,4 +131,21 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull(), { timeout: 2000 });
     expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
   });
+  it('20: observações escritas depois de ler dizem que, para contar nos valores, se juntam como alimento', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    await monta(); await addPhoto(); await readPhotos();
+    const hint = () => document.getElementById('mr-notes-only-hint');
+    expect(hint()).toHaveTextContent('');
+    fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'e um copo de leite' } });
+    expect(hint()).toHaveTextContent('Para contar nos valores, junta-o como alimento.');
+  });
+  it('«Anular» de um alimento lido tirado repõe só esse, e as gramas corrigidas nos outros ficam', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    await monta(); await addPhoto(); await readPhotos();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' }));
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '180' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(await screen.findByLabelText('Gramas de Sumo de laranja')).toBeInTheDocument();
+    expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('180');
+  });
 });

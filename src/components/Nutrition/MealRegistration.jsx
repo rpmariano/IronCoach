@@ -504,6 +504,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const written = writtenSig;
     // Reler por cima de uma leitura válida (19.ª crítica, P2): as correções e as respostas voltam com «Anular».
     const antes = readValid ? { readState, readQs, readAnswers, readNote } : null;
+    const notesAtRead = notes.trim();
     try {
       const writtenItems = writtenItemsPayload(manualItems);
       const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
@@ -528,7 +529,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
-        setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [] });
+        setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [], notes: notesAtRead });
         setReadQs(qs);
         setReadAnswers({});
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
@@ -587,10 +588,20 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       const botoes = [...(readListRef.current?.querySelectorAll('button[aria-label^="Tirar "]') || [])];
       (botoes[Math.min(idx, botoes.length - 1)] || itemNameRef.current)?.focus();
     }, 0);
+    /* «Anular» repõe só esse alimento, no lugar dele, e as perguntas e respostas sobre ele (revisão da 19.ª):
+       repunha a leitura inteira e perdia as gramas corrigidas entretanto. */
+    const perguntasDele = readQs.filter(sobreEle);
+    const respostasDele = Object.fromEntries(Object.entries(readAnswers || {}).filter(([id]) => perguntasDele.some(q => q.id === id)));
     showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
-      setReadState(antes.readState);
-      setReadQs(antes.readQs);
-      setReadAnswers(antes.readAnswers);
+      setReadState(prev => {
+        if (!prev) return antes.readState;
+        if (prev.items.some(i => i.key === key)) return prev;
+        const items = [...prev.items];
+        items.splice(Math.min(idx, items.length), 0, item);
+        return { ...prev, items };
+      });
+      setReadQs(prev => [...prev, ...perguntasDele.filter(q => !prev.some(p => p.id === q.id))]);
+      setReadAnswers(prev => ({ ...respostasDele, ...(prev || {}) }));
       return true;
     });
   };
@@ -1588,7 +1599,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               ? (notesOnly
                 ? 'Vou ler o que escreveste e tirar daí os alimentos e as quantidades.'
                 : 'Sem tempo para os alimentos? Escreve aqui o que comeste e eu trato do resto.')
-              : ''}
+              /* Escritas depois de ler, vão no pedido mas não entram nos valores (revisão da 19.ª, médio 20). */
+              : (readValid && notes.trim() && notes.trim() !== (readState.notes ?? '')
+                ? 'Para contar nos valores, junta-o como alimento.'
+                : '')}
           </p>
         </div>
         </RegistrationSection>
