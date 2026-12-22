@@ -892,6 +892,18 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
   });
 
+  // 19.ª crítica, P2: escrita e não juntada com o +, perdia-se com «Continuar».
+  it('«Continuar» junta a memória escrita e não adicionada; sem «Saltar» enquanto há texto', () => {
+    irParaMemorias();
+    fireEvent.change(screen.getByLabelText('Nova memória'), { target: { value: 'Só treino depois das 19h' } });
+    expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
+    clicar('Continuar');
+    expect(passo()).not.toBe('memorias');
+    fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
+    expect(screen.getByRole('button', { name: 'Remover nota: Só treino depois das 19h' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nova memória')).toHaveValue('');
+  });
+
   it('tirar uma nota leva o foco à seguinte, e a última ao campo', async () => {
     irParaMemorias();
     const campo = screen.getByLabelText('Nova memória');

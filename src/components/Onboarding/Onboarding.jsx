@@ -737,6 +737,18 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const avancar = () => { setSentido(1); setStep((s) => Math.min(LAST_STEP, s + 1)); };
   /* As notificações vêm ligadas: sem um toque no interruptor, é o «Continuar» que subscreve
      (18.ª crítica, P1). Recusado, grava-se desligado e o resumo di-lo. */
+  // A memória escrita e não juntada com o + (19.ª crítica, P2): «Continuar» junta-a; perdia-se.
+  const continuarMemorias = () => {
+    const texto = String(draft.nota_pendente || '').trim();
+    if (texto) {
+      const lista = draft.coach_notes_list || [];
+      if (!lista.some((n) => String(n.note).toLowerCase() === texto.toLowerCase())) {
+        set('coach_notes_list', [...lista, { category: draft.nota_pendente_cat || 'disponibilidade', note: texto }]);
+      }
+      set('nota_pendente', '');
+    }
+    avancar();
+  };
   const sairDosAlertas = () => {
     if (draft.carol_push_enabled !== false && !draft.push_subscribed) {
       // O pedido ao browser sai já, com o toque; a resposta chega antes do resumo, e avança-se sem esperar.
@@ -932,9 +944,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       case 'memorias':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuarMemorias}>Continuar</PrimaryButton></div>
             {/* Com memórias na lista, «Saltar» guardava-as na mesma (18.ª crítica, P2): sai. */}
-            {!(draft.coach_notes_list || []).length && <GhostButton onClick={avancar}>Saltar</GhostButton>}
+            {!(draft.coach_notes_list || []).length && !String(draft.nota_pendente || '').trim() && <GhostButton onClick={avancar}>Saltar</GhostButton>}
           </Barra>
         );
       case 'alertas':

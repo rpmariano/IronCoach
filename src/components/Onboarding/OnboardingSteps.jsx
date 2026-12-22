@@ -571,8 +571,12 @@ export const EXEMPLOS_MEMORIAS = [
 ].map((ex) => ({ ...ex, note: ex.label }));
 
 export function StepMemorias({ draft, set }) {
-  const [categoria, setCategoria] = useState('disponibilidade');
-  const [textoNota, setTextoNota] = useState('');
+  /* O texto escrito e ainda não juntado vive no rascunho (19.ª crítica, P2): «Continuar» junta-o, e ao
+     voltar ao passo está lá. Perdia-se. */
+  const categoria = draft.nota_pendente_cat || 'disponibilidade';
+  const setCategoria = (v) => set('nota_pendente_cat', v);
+  const textoNota = draft.nota_pendente || '';
+  const setTextoNota = (v) => set('nota_pendente', v);
   // Uma memória que já está na lista diz-se no campo e o texto fica (17.ª crítica, P2): apagava-se sem aviso.
   const [repetida, setRepetida] = useState(false);
   const inputRef = useRef(null);
