@@ -71,6 +71,9 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   restoreRef.current = restoreScreen;
   // O regresso a aplicar quando o ecrã de destino estiver montado (no efeito, depois do Layout).
   const pendingRef = useRef(null);
+  /* A entrada de um «voltar» que o separador recusou (alterações por guardar; 5.ª revisão): confirmado
+     depois («Sair sem guardar»), é um recuo, e não uma entrada nova por cima (ficava uma a mais). */
+  const recusadoRef = useRef(null);
   const screenKey = screen ? `${screen.mode || ''}|${screen.raceId || ''}` : '';
   const wasReadyRef = useRef(false);
   /* A camada que vive por cima de tudo sem ser um ecrã (as boas-vindas da
@@ -168,6 +171,15 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
     }
     // O ecrã de registo fechou-se por dentro (✕, descartar, guardar) e ficou o de baixo: desempilha.
     const below = stack[stack.length - 2];
+    // O «voltar» recusado que depois se confirmou («Sair sem guardar»): é um recuo, não uma entrada nova.
+    const recusado = recusadoRef.current;
+    recusadoRef.current = null;
+    if (recusado && recusado === top && below && sameScreen(below, current)) {
+      stack.pop();
+      spareRef.current += 1;
+      applyReturn(below.ret);
+      return;
+    }
     if (top.editing && !current.editing && below && sameScreen(below, current)) {
       stack.pop();
       spareRef.current += 1;
@@ -253,7 +265,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       const target = stack[stack.length - 1];
       /* O separador recusou (3.ª revisão, grave): há alterações por guardar e o aviso já está à vista. O
          ecrã fica onde está, sem reabrir nada por cima: a pilha e a entrada voltam ao que eram. */
-      if (setActiveTab(target.tab) === false) { stack.push(leaving); repor(); return; }
+      if (setActiveTab(target.tab) === false) { stack.push(leaving); recusadoRef.current = leaving; repor(); return; }
       // O ecrã de topo de onde se saiu (O plano, o hub da prova) abre-se outra vez, e o foco volta ao
       // botão que se tocou nele. Um registo não se reabre: o efeito desempilha-o, e o foco vai ao botão
       // que o abriu (o `ret` da entrada de baixo).
