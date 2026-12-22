@@ -1,6 +1,6 @@
 import React from 'react';
 import { render as rtlRender, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import GymRegistration from './GymRegistration';
 import { todayISO } from '../../lib/utils';
@@ -399,6 +399,21 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
 
     expect(await screen.findByTestId('analysis-failure')).toHaveAttribute('data-cause', 'quota');
     expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
+  });
+
+  // 19.ª crítica, A3-6: «Seguir sem os prints» (era «Escrever») tira-os com «Anular».
+  it('«Seguir sem os prints» depois de uma falha tira-os com «Anular», que os repõe', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    await selectPhoto();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
   });
 
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar
@@ -871,6 +886,10 @@ describe('GymRegistration — hora de início', () => {
   });
 
   it('treino novo: a hora escrita grava-se em workout_sessions.start_time a seguir à análise', async () => {
+    // Às 21:00: as 19:00 de hoje já passaram (uma hora que ainda não chegou trava, 19.ª crítica).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const agora = new Date(); agora.setHours(21, 0, 0, 0); vi.setSystemTime(agora);
+    onTestFinished(() => vi.useRealTimers());
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-9' }, sets: [] }, error: null });
     render(<GymRegistration onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('Hora do treino'), { target: { value: '19:00' } });

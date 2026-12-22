@@ -294,6 +294,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         <div className="v2-arr-row">
           <Field
             label="Onde treinas? (cidade, opcional)"
+            id="arr-training_city"
             type="text"
             placeholder="Ex.: Lisboa, Porto"
             value={draft.training_city || ''}
@@ -333,16 +334,23 @@ function ProcurarCidade({ draft, set }) {
   const [aProcurar, setAProcurar] = useState(false);
   const [falha, setFalha] = useState('');
   const seq = useRef(0);
+  const boxRef = useRef(null);
   const texto = String(draft.training_city || '').trim();
   if (!texto && !escolhas) return null;
   const escolhido = draft.training_lat != null;
+  /* O foco não cai no body (19.ª crítica, P2): o botão fica com aria-disabled enquanto procura; com
+     resultados, vai para a primeira escolha; escolhido um, volta ao campo da cidade. */
   const procurar = async () => {
+    if (aProcurar || texto.length < 2) return;
     const n = ++seq.current;
     setAProcurar(true);
     setFalha('');
     try {
       const r = await searchTrainingPlaces(texto);
-      if (n === seq.current) setEscolhas(r);
+      if (n === seq.current) {
+        setEscolhas(r);
+        if (r?.length) setTimeout(() => boxRef.current?.querySelector('[data-testid="arr-cidade-escolhas"] button')?.focus(), 0);
+      }
     } catch {
       if (n === seq.current) { setEscolhas(null); setFalha('Não consegui procurar agora. Tenta daqui a pouco.'); }
     } finally {
@@ -352,13 +360,14 @@ function ProcurarCidade({ draft, set }) {
   const escolher = (p) => {
     for (const [k, v] of Object.entries(trainingPlaceFields(p))) set(k, v);
     setEscolhas(null);
+    setTimeout(() => document.getElementById('arr-training_city')?.focus(), 0);
   };
   return (
-    <div style={{ marginTop: 10 }}>
+    <div ref={boxRef} style={{ marginTop: 10 }}>
       {escolhido ? (
         <p data-testid="arr-cidade-escolhida" style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>Sítio escolhido: {texto}.</p>
       ) : (
-        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} disabled={aProcurar || texto.length < 2} onClick={procurar}>
+        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} aria-disabled={aProcurar || texto.length < 2} onClick={procurar}>
           {aProcurar ? 'A procurar…' : 'Procurar a cidade'}
         </button>
       )}
@@ -570,9 +579,24 @@ export const EXEMPLOS_MEMORIAS = [
   { category: 'contexto_vida', icon: Baby, label: 'Noites mal dormidas' },
 ].map((ex) => ({ ...ex, note: ex.label }));
 
+/* A BD só aceita notas de 3 a 500 caracteres (CHECK em coach_notes). Uma mais curta ou mais comprida
+   prendia o fim do arranque com o aviso de gravação falhada (revisão da 19.ª, grave 6). */
+export const MEMORIA_MIN = 3;
+export const MEMORIA_MAX = 500;
+export function memoriaProblema(texto) {
+  const n = String(texto || '').trim().length;
+  if (n > 0 && n < MEMORIA_MIN) return `Escreve pelo menos ${MEMORIA_MIN} letras.`;
+  if (n > MEMORIA_MAX) return `No máximo ${MEMORIA_MAX} caracteres.`;
+  return null;
+}
+
 export function StepMemorias({ draft, set }) {
-  const [categoria, setCategoria] = useState('disponibilidade');
-  const [textoNota, setTextoNota] = useState('');
+  /* O texto escrito e ainda não juntado vive no rascunho (19.ª crítica, P2): «Continuar» junta-o, e ao
+     voltar ao passo está lá. Perdia-se. */
+  const categoria = draft.nota_pendente_cat || 'disponibilidade';
+  const setCategoria = (v) => set('nota_pendente_cat', v);
+  const textoNota = draft.nota_pendente || '';
+  const setTextoNota = (v) => set('nota_pendente', v);
   // Uma memória que já está na lista diz-se no campo e o texto fica (17.ª crítica, P2): apagava-se sem aviso.
   const [repetida, setRepetida] = useState(false);
   const inputRef = useRef(null);
@@ -581,7 +605,7 @@ export function StepMemorias({ draft, set }) {
 
   const adicionarNota = (cat, texto) => {
     const limpo = (texto || '').trim();
-    if (!limpo) return false;
+    if (!limpo || memoriaProblema(limpo)) return false;
     const jaExiste = notas.some((n) => n.note.toLowerCase() === limpo.toLowerCase());
     if (jaExiste) return false;
     const novaLista = [...notas, { category: cat, note: limpo }];
@@ -613,6 +637,7 @@ export function StepMemorias({ draft, set }) {
   const handleSubmeterTexto = (e) => {
     e.preventDefault();
     if (!textoNota.trim()) return;
+    if (memoriaProblema(textoNota)) { set('nota_pendente_mostrar', true); inputRef.current?.focus(); return; }
     if (!adicionarNota(categoria, textoNota)) { setRepetida(true); inputRef.current?.focus(); return; }
     setTextoNota('');
     setRepetida(false);
@@ -680,9 +705,10 @@ export function StepMemorias({ draft, set }) {
             placeholder={catAtual.hint}
             ref={inputRef}
             value={textoNota}
-            onChange={(e) => { setTextoNota(e.target.value); setRepetida(false); }}
-            problem={repetida ? 'Já tens esta memória na lista.' : undefined}
-            showProblem={repetida}
+            maxLength={MEMORIA_MAX}
+            onChange={(e) => { setTextoNota(e.target.value); setRepetida(false); if (draft.nota_pendente_mostrar) set('nota_pendente_mostrar', false); }}
+            problem={repetida ? 'Já tens esta memória na lista.' : (memoriaProblema(textoNota) || undefined)}
+            showProblem={repetida || !!draft.nota_pendente_mostrar}
           />
           <button type="submit" className="v2-btn is-quiet" disabled={!textoNota.trim()} aria-describedby={textoNota.trim() ? undefined : 'arr-memoria-motivo'}>
             <Plus size={16} aria-hidden="true" /> Adicionar à memória
@@ -729,7 +755,10 @@ export function StepMemorias({ draft, set }) {
 
 /* ── 7 · A tua prova ─────────────────────────────────────────────────────── */
 
-export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
+export function StepProva({ draft, set, carolNote, reaction, errors = {}, cupLocked = false }) {
+  /* Numa jornada do Troféu, a data, a distância e o local são os do calendário dele (revisão da 19.ª,
+     médio 14): a BD recusa mudá-los, e o fim do arranque ficava preso. Ficam só de leitura, e diz-se porquê. */
+  const trancado = cupLocked ? { readOnly: true, 'aria-describedby': 'arr-race-cup-lock' } : {};
   // Com o erro à vista, o tempo que faltava completar («1:45» numa meia é 1:45:00), como no formulário da prova.
   const sugestaoObjetivo = errors.race_target_time ? raceGoalProblem(draft)?.suggestion?.text || null : null;
   return (
@@ -753,6 +782,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
             type="date"
             min={todayISO()}
             id="arr-race_date"
+            {...trancado}
             error={errors.race_date}
             value={draft.race_date}
             onChange={(e) => set('race_date', e.target.value)}
@@ -762,6 +792,7 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
             number="decimal"
             suffix="km"
             id="arr-race_distance_km"
+            {...trancado}
             error={errors.race_distance_km}
             value={draft.race_distance_km}
             onChange={(e) => set('race_distance_km', e.target.value)}
@@ -774,10 +805,16 @@ export function StepProva({ draft, set, carolNote, reaction, errors = {} }) {
           type="text"
           placeholder="Ex.: Lisboa"
           id="arr-race_location"
+          {...trancado}
           error={errors.race_location}
           value={draft.race_location}
           onChange={(e) => set('race_location', e.target.value)}
         />
+        {cupLocked && (
+          <p id="arr-race-cup-lock" data-testid="arr-race-cup-lock" style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>
+            É uma jornada do Troféu: a data, a distância e o local são os do calendário dele e não se mudam aqui.
+          </p>
+        )}
         <Field
           label="Objetivo de tempo"
           type="text"
@@ -1020,7 +1057,7 @@ export function StepFecho({ titulo, resumo, semanas, raceName }) {
       </div>
 
       <CarolNote style={{ marginTop: 22 }}>
-        Podes rever ou mudar tudo isto em Perfil · Carol, quando quiseres.
+        Podes mudar isto quando quiseres: os teus dados e as notas no Perfil, a prova em Provas.
       </CarolNote>
     </>
   );

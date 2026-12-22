@@ -59,6 +59,8 @@ const COACH_CHAT_DRAFT_KEY = 'ironcoach:carol-chat-rascunho';
 // aguardamos de forma assíncrona em vez de desistir logo — ver
 // handleAsyncFallback abaixo.
 const POLL_INTERVAL_MS = 4000;
+// Quantas mensagens antigas se mostram de cada vez (no mínimo, as últimas destas).
+export const MSGS_PAGE = 20;
 
 // Quanto tempo a cara do cabeçalho guarda a emoção da última mensagem dela.
 const HEADER_MOOD_TTL_MS = 6 * 60 * 60 * 1000;
@@ -80,6 +82,9 @@ function carolMoodOf(msg) {
 }
 const POLL_MAX_MS = 180000; // cobre o pior caso de latência do coach-chat
 const OFFLINE_POLLS_MAX = 3; // voltas seguidas sem rede até desistir (ver waitForAsyncReply)
+/* Uma leitura da sondagem que não responde neste prazo conta como falhada (19.ª crítica, P1): sem rede, o
+   cliente repetia cada leitura com esperas crescentes e a app levava 107 s a admitir a falha. */
+const POLL_READ_TIMEOUT_MS = 6000;
 
 // Mesma extração que firstNameOf em coach-chat/index.ts — duplicada porque
 // vive noutro runtime (cliente vs. Edge Function), não porque a lógica seja
@@ -128,6 +133,10 @@ const WAITING_MESSAGES = [
   (n) => `${n ? `${n}, esta` : 'Esta'} resposta está a levar-me mais tempo do que contava. Não precisas de mandar nada outra vez: respondo-te aqui quando acabar.`,
   (n) => `${n ? `${n}, estou` : 'Estou'} a pensar nisto, preciso de mais tempo. Respondo-te aqui.`,
 ];
+
+/* Com o pedido falhado por rede, a espera diz o que se passa (frase aprovada pelo Rui, 2026-12-22): ela
+   não sabe se a mensagem lhe chegou. Numa demora simples fica a de sempre. */
+export const COACH_NETWORK_WAITING_TEXT = 'A ligação falhou e não sei se a tua mensagem me chegou. Estou a verificar. Se não chegou, digo-te para a reenviares.';
 
 function pickWaitingMessage(firstName) {
   const variant = WAITING_MESSAGES[Math.floor(Math.random() * WAITING_MESSAGES.length)];
@@ -327,8 +336,11 @@ export default function Coach() {
     return run;
   };
 
-  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE } = {}) => {
+  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE, retryLabel = null } = {}) => {
     cancelLateReplyChecks();
+    /* Uma conversa aberta por ela que falha pode pedir-se outra vez (19.ª crítica, A6-11): depois de uma falha
+       no «Combinar o meu plano» ficava uma bolha sem botão nenhum. */
+    const retry = silent ? null : { retryInitiated: { payload, failure, retryLabel } };
     if (!silent) {
       setCoachLoading(true);
       setCoachSuggestions([]);
@@ -347,16 +359,16 @@ export default function Coach() {
           markDeletionPending();
           setCoachLoading(false);
         } else if (isTimeout) {
-          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout });
+          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout, retry });
         } else if (isNetwork) {
           // A ligação pode ter caído com o pedido já no servidor (ver
           // handleImmediateFailure): espera-se pela resposta como num timeout.
-          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.network || COACH_IMMEDIATE_FAILURE_TEXT });
+          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.network || COACH_IMMEDIATE_FAILURE_TEXT, retry });
         } else if (!silent) {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a
           // (409 busy, 429, 5xx…). Sem frase — um erro do gateway que só traz
           // o texto em inglês da supabase-js — cai no aviso genérico.
-          handleImmediateFailure(serverText || failure?.network);
+          handleImmediateFailure(serverText || failure?.network, undefined, retry);
         }
         return null;
       }
@@ -412,10 +424,10 @@ export default function Coach() {
       // Mesma rede de segurança de sendUserMessage: a espera não pode deixar
       // o coachLoading preso.
       try {
-        await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout });
+        await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout, retry });
       } catch (fallbackErr) {
         console.warn('[Coach] a espera pela resposta falhou', fallbackErr);
-        if (!silent) handleImmediateFailure(failure?.network);
+        if (!silent) handleImmediateFailure(failure?.network, undefined, retry);
       }
       return null;
     }
@@ -555,7 +567,7 @@ export default function Coach() {
     onboarding_start: true,
     userData: profile || {},
     activeInsights: activeInsightsPayload(),
-  });
+  }, { retryLabel: 'Pedir o plano outra vez' });
 
   /* Vindo do Início, aviso "A Carol precisa de falar contigo" por conflito
      de provas principais (specs/plano-vinculado-a-prova.md §4.4). Vai pelo
@@ -985,6 +997,12 @@ export default function Coach() {
       return;
     }
     const ok = await sameAccount(respondToPlan(planId, accept));
+    /* Falhou (19.ª crítica, P1): a folha fechava sem uma palavra e o atleta julgava que tinha decidido.
+       O mesmo aviso dos objetivos, e a proposta fica aberta. */
+    if (!ok) {
+      showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+      return;
+    }
     if (ok && !accept) setPendingContinuation(null);
     if (ok && accept) {
       const st = useAppStore.getState();
@@ -1008,10 +1026,12 @@ export default function Coach() {
 
   const handleRespondGoal = async (proposalId, accept) => {
     const ok = await sameAccount(respondToGoalProposal(proposalId, accept));
-    if (ok) showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
-    // Antes, uma falha não dizia nada — a persiana fechava como se tivesse
-    // corrido bem. A proposta continua por decidir no botão flutuante.
-    else showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+    // Falhou: diz-se, e a folha fica aberta com a proposta (A5-1 ajustado: fechava, e o aviso dizia «continua aqui»).
+    if (!ok) {
+      showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+      return;
+    }
+    showToast(accept ? 'Objetivos aceites e atualizados' : 'Proposta de objetivos recusada');
     setActiveGoalProposal(null);
     // Aceitar na persiana só grava no perfil — não é uma troca de mensagens,
     // por isso a Carol nunca fica a saber que pode agora avançar com o que
@@ -1044,7 +1064,10 @@ export default function Coach() {
   const [photos, setPhotos] = useState([]);
   const [photoNote, setPhotoNote] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
-  const [hoursToShow, setHoursToShow] = useState(24);
+  /* Quantas mensagens antes das últimas 24 h se mostram (19.ª crítica, P1): o chat abria em branco a quem
+     não falava com a Carol há mais de um dia, e cada «Carregar» juntava 24 h, muitas vezes vazias. Agora
+     mostra-se sempre pelo menos as últimas MSGS_PAGE, e cada toque junta mais MSGS_PAGE. */
+  const [countToShow, setCountToShow] = useState(MSGS_PAGE);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -1066,18 +1089,21 @@ export default function Coach() {
   // handleSend limpa-o assim que a mensagem é enviada (ver abaixo).
   usePersistedFormDraft(chatDraftKey, { inputStr }, { isDirty: true });
 
-  const cutoffTime = Date.now() - (hoursToShow * 60 * 60 * 1000);
-  const visibleMessages = (coachMessages || []).filter(msg => {
+  const cutoffTime = Date.now() - (24 * 60 * 60 * 1000);
+  const allMessages = coachMessages || [];
+  // A primeira das últimas 24 h (uma sem hora conta como recente, como antes).
+  const firstRecent = allMessages.findIndex((msg) => {
     let msgTime;
     if (msg.created_at) {
       msgTime = new Date(msg.created_at).getTime();
     } else if (msg.id && !isNaN(msg.id)) {
       msgTime = parseInt(msg.id, 10);
     }
-    if (!msgTime || isNaN(msgTime)) return true;
-    return msgTime >= cutoffTime;
+    return !msgTime || isNaN(msgTime) || msgTime >= cutoffTime;
   });
-  const hasMoreMessages = (coachMessages || []).length > visibleMessages.length;
+  const firstShown = Math.max(0, Math.min(firstRecent === -1 ? allMessages.length : firstRecent, allMessages.length - countToShow));
+  const visibleMessages = allMessages.slice(firstShown);
+  const hasMoreMessages = firstShown > 0;
 
 
   const isFirstRender = useRef(true);
@@ -1195,15 +1221,23 @@ export default function Coach() {
   // Nunca lança: uma leitura que rebente conta como leitura falhada — quem
   // chama (handleAsyncFallback) tem de chegar sempre ao fim e destravar o
   // campo.
+  /* A espera é de propósito, também com o POST falhado por rede (incidente de 2026-10-11): o pedido
+     pode ter chegado. Sem rede, cada leitura desiste ao fim de POLL_READ_TIMEOUT_MS, e as duas vão juntas. */
   const waitForAsyncReply = async (afterIso) => {
     const deadline = Date.now() + POLL_MAX_MS;
     let freeReads = 0;
     let offlineReads = 0;
     const safeRead = async (read) => {
+      let timer;
       try {
-        return await read();
+        return await Promise.race([
+          read(),
+          new Promise((resolve) => { timer = setTimeout(() => resolve({ data: null, error: new Error('timeout') }), POLL_READ_TIMEOUT_MS); }),
+        ]);
       } catch (err) {
         return { data: null, error: err };
+      } finally {
+        clearTimeout(timer);
       }
     };
     while (Date.now() < deadline) {
@@ -1213,21 +1247,22 @@ export default function Coach() {
         if (offlineReads >= OFFLINE_POLLS_MAX) return null;
         continue;
       }
-      const { data: lock, error: lockError } = await sameAccount(safeRead(() => supabase
+      // As duas leituras ao mesmo tempo: sem rede, cada uma espera o seu prazo, e em série eram dois.
+      const [{ data: lock, error: lockError }, { data: rows, error: rowsError }] = await sameAccount(Promise.all([safeRead(() => supabase
         .from('profiles')
         .select('coach_chat_busy_since')
         .eq('id', profile?.id)
-        .single()));
+        .single()),
       // '*' e não a lista das colunas: a `mood` pode ainda não existir na
       // base (migration por aplicar), e pedi-la pelo nome partia a sondagem.
-      const { data: rows, error: rowsError } = await sameAccount(safeRead(() => supabase
+      safeRead(() => supabase
         .from('coach_messages')
         .select('*')
         .eq('user_id', profile?.id)
         .eq('role', 'model')
         .gt('created_at', afterIso)
         .order('created_at', { ascending: true })
-        .limit(1)));
+        .limit(1))]));
       if (rows && rows.length > 0) return rows[0];
       if (lockError && rowsError) {
         offlineReads += 1;
@@ -1582,6 +1617,7 @@ export default function Coach() {
           await handleAsyncFallback(requestStartedAt, {
             failureText: isTimeout ? COACH_ASYNC_FALLBACK_TEXT : COACH_IMMEDIATE_FAILURE_TEXT,
             retry,
+            ...(isNetwork && !isTimeout ? { waitingText: COACH_NETWORK_WAITING_TEXT } : {}),
           });
         } else {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a,
@@ -1684,6 +1720,13 @@ export default function Coach() {
   // mensagem qualquer, já não é "a última" que falhou.
   const lastVisibleMsg = visibleMessages[visibleMessages.length - 1];
   const retryMsg = lastVisibleMsg?.retryText || lastVisibleMsg?.retryExtras?.images?.length ? lastVisibleMsg : null;
+  const retryInitiatedMsg = !retryMsg && lastVisibleMsg?.retryInitiated ? lastVisibleMsg : null;
+  const pedirOutraVez = () => {
+    if (!retryInitiatedMsg) return;
+    const { payload, failure, retryLabel } = retryInitiatedMsg.retryInitiated;
+    removeCoachMessage(retryInitiatedMsg.id);
+    sendCoachInitiatedPayload(payload, { failure, retryLabel });
+  };
   /* Reenviar (18.ª crítica, P2): a mensagem saía duas vezes, com a bolha de falha no meio, e o foco caía no
      body. Saem a falha e a mensagem que falhou (vai de novo já a seguir), e o foco fica no campo. */
   const reenviar = () => {
@@ -1809,10 +1852,10 @@ export default function Coach() {
         {hasMoreMessages && (
           <div className="flex justify-center mb-4 mt-2">
             {v2 ? (
-              <V2Chip onClick={() => setHoursToShow(prev => prev + 24)}>Carregar mensagens anteriores</V2Chip>
+              <V2Chip onClick={() => setCountToShow(prev => prev + MSGS_PAGE)}>Carregar mensagens anteriores</V2Chip>
             ) : (
             <button
-              onClick={() => setHoursToShow(prev => prev + 24)}
+              onClick={() => setCountToShow(prev => prev + MSGS_PAGE)}
               className="tap-h-44 text-xs rounded-xl px-4 py-2.5 transition font-medium"
               style={{
                 color: 'var(--mod-coach-to)',
@@ -1927,6 +1970,15 @@ export default function Coach() {
           </div>
         )}
 
+        {/* Pedir outra vez a conversa que ela abriu e falhou (19.ª crítica, A6-11). */}
+        {!coachLoading && !typingActive && retryInitiatedMsg && (
+          <div className={v2 ? 'v2-chat-chips' : 'flex pl-11'}>
+            <V2Chip data-testid="coach-retry-initiated" onClick={pedirOutraVez}>
+              <RotateCcw size={14} aria-hidden="true" />
+              {retryInitiatedMsg.retryInitiated.retryLabel || 'Tentar outra vez'}
+            </V2Chip>
+          </div>
+        )}
         {/* Reenviar a mensagem que falhou, sem a escrever outra vez. */}
         {!coachLoading && !typingActive && retryMsg && v2 && (
           <div className="v2-chat-chips">
@@ -2003,7 +2055,9 @@ export default function Coach() {
             propostas podem coexistir e abrem sempre a MESMA persiana, para
             o atleta decidir ambas sem trocar de ecrã. */}
         {(pendingPlans.length > 0 || pendingGoalProposals.length > 0) && (
-          <div className="hide-when-keyboard fixed right-4 z-50 flex flex-col gap-2 items-end" style={{ bottom: 'calc(140px + env(safe-area-inset-bottom, 0px))' }}>
+          /* No fluxo, por cima do campo (19.ª crítica, P2): fixo a 140 px do fundo tapava 20 px do campo
+             e do «Enviar», nos três temas. */
+          <div className="hide-when-keyboard mb-2 px-1 flex flex-col gap-2 items-end" data-testid="coach-proposals-slot">
             <button
               type="button"
               // disabled={coachLoading} é o único guard aqui — impede mesmo o

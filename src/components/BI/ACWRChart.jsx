@@ -261,7 +261,9 @@ export default function ACWRChart({ weeklyData = [], acwr, className = '' }) {
       unit={acwr ? 'ACWR hoje · 7 dias contra 28' : 'ACWR'}
       valueColor={tone === 'neutral' ? 'var(--v2-ink)' : TONE_COLOR[tone]}
       delta={delta}
-      axis={maxLoad > 0 ? { min: '0 km', max: `${Math.round(maxLoad)} km` } : undefined}
+      // A carga na vertical (19.ª crítica, P1); as semanas já estão no eixo do gráfico (v2), ou em baixo.
+      valueAxis={maxLoad > 0 ? { min: '0 km', max: `${Math.round(maxLoad)} km` } : undefined}
+      axis={!v2DateTicks() && weeklyData.length > 1 && weeklyData[0].weekLabel ? { min: weeklyData[0].weekLabel, max: weeklyData[weeklyData.length - 1].weekLabel } : undefined}
       legend={legend}
       height={208}
       explain={weeklyData.length ? {

@@ -55,7 +55,17 @@ const QUALITY_BY_LEVEL = {
  * @param {number|null} [o.baseWeeksDone]  semanas de base já feitas (null sem se saber)
  * @param {boolean} [o.hasAcceptedPlan]  há um plano da Carol aceite para esta prova
  * @param {boolean} [o.weekLighterThanLast]  o plano desta semana é mais leve do que o da anterior
+ * @param {number|null} [o.recentLongRunKm]  a corrida mais comprida das últimas 4 semanas (null sem se saber)
  */
+/* Um longo dá para ensaiar o abastecimento quando dura o bastante para os hidratos que a prova leva: o
+   plano da prova (racePacing.ts) dá-os a partir dos ~40 min e nunca nos últimos 10, por isso pelo menos
+   50 min. A duração é a dos km ao ritmo-alvo, ou a 7 min/km sem ele (a mesma conta do raceDayPhase). */
+const ABASTECIMENTO_MIN = 40 + 10;
+function longoComAbastecimento(km, ritmoAlvo) {
+  const ritmo = Number(ritmoAlvo) > 0 ? Number(ritmoAlvo) : 7 * 60;
+  return (km * ritmo) / 60 >= ABASTECIMENTO_MIN;
+}
+
 export function phaseGuidance(o) {
   // O onboarding grava null a quem salta a pergunta: os números ficam os
   // do iniciante, por prudência, mas não se lhe diz que é esse o nível
@@ -67,6 +77,7 @@ export function phaseGuidance(o) {
   const cat = categorizeDistance(o.distanceKm) ?? '10k';
   const vol = typeof o.weeklyVolumeKm === 'number' && o.weeklyVolumeKm > 0 ? o.weeklyVolumeKm : null;
   const dMais = o.raceType === 'trail' && Number(o.elevationGainM) > 0 ? Math.round(Number(o.elevationGainM)) : null;
+  const longoRecente = Number(o.recentLongRunKm) > 0 ? Math.round(Number(o.recentLongRunKm)) : null;
 
   // O Bloco 1 desaconselha o ultra ao iniciante: os números da doutrina
   // nunca servem para o habilitar, e o hub já mostra o alerta.
@@ -131,6 +142,12 @@ export function phaseGuidance(o) {
           t = `No pico, o teu longo mais comprido não passa dos ${g.km[0]} a ${g.km[1]} km, nem de ${tempo} de corrida: o que vier primeiro.`;
         } else if (g.byVolumeKm >= g.km[1]) {
           t = `No pico, o teu longo mais comprido fica pelos ${g.km[1]} km ou ${tempo} de corrida, o que vier primeiro: é o teto para o teu nível.`;
+        } else if (longoRecente && g.byVolumeKm < longoRecente) {
+          /* Os km da percentagem abaixo do longo que já faz (frase aprovada pelo Rui, 2026-12-22): «fica
+             pelos 12 km» a quem já corre 16 mandava-o encurtar. O teto do nível não muda. */
+          t = `No pico, o teu longo anda pelos ${longoRecente} km que já fazes. Para ires além disso, sobe primeiro os quilómetros da semana.`;
+          if (longoComAbastecimento(longoRecente, o.targetPaceSeconds)) t += ' É nesses longos que testas o que vais comer e beber na prova.';
+          return t + pergunta;
         } else {
           t = `No pico, o teu longo mais comprido fica pelos ${g.byVolumeKm} km, ${g.pct[1]}% do que corres por semana, sem passar de ${tempo} de corrida.`;
         }

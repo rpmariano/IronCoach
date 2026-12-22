@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { focusFirstField } from '../../utils/usefulFocus';
+import { focusFirstField, focusUseful } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
@@ -38,7 +38,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -330,6 +330,8 @@ const runFormValues = (r) => {
   };
 };
 
+const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
+
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
@@ -516,6 +518,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [recoverySeconds, setRecoverySeconds] = useState('');
   const [splits, setSplits] = useState([]); // { distance_km, minutes, climb? }: splitToForm
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
+  // As zonas como a leitura as trouxe: enquanto ficarem assim, a soma acima da duração só avisa.
+  const zonasLidasRef = useRef(null);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -715,16 +719,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      Só a criar (editar uma corrida que já existe nunca se trava aqui). Na prova (ou numa competição)
      o tempo oficial conta como tempo; nos treinos de repetições a distância é opcional. */
   const missingCoreV2 = () => {
-    if (runIdToEdit) return null;
+    /* A editar (19.ª crítica, P2): pede-se o que a corrida já tinha. Apagar a distância e o tempo e guardar
+       levava null aos dois, sem erro, e o cartão ficava sem números. */
+    const saved = runIdToEdit ? (runs || []).find((r) => r.id === runIdToEdit) : null;
+    if (runIdToEdit && !saved) return null;
+    const hadDist = !saved || Number(saved.distance_km) > 0;
+    const hadTime = !saved || Number(saved.duration_seconds) > 0 || Number(saved.official_time_seconds) > 0;
     const official = (isRaceMode || runKind === 'competicao') ? parseDurationToSeconds(officialTime) : 0;
     const distOptional = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
     // Escrita e fora do possível («-3») não falta: é um valor errado, que o campo diz (15.ª crítica, P3).
     const distRaw = String(liveForm.current?.runDistance ?? runDistance ?? '').trim();
-    const noDist = !distOptional && !distRaw;
+    const noDist = hadDist && !distOptional && !distRaw;
     // Escrito e ilegível («99:99») também não falta: é um erro de formato, que o campo diz (18.ª crítica, P2).
     const timeRaw = String(liveForm.current?.runDuration ?? runDuration ?? '').trim();
     const officialRaw = (isRaceMode || runKind === 'competicao') ? String(officialTime ?? '').trim() : '';
-    const noTime = !timeRaw && !officialRaw && !(parseDurationToSeconds(timeRaw) > 0) && !(official > 0);
+    const noTime = hadTime && !timeRaw && !officialRaw && !(parseDurationToSeconds(timeRaw) > 0) && !(official > 0);
     if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
     if (noDist) return 'Para guardar, falta a distância.';
     if (noTime) return 'Para guardar, falta o tempo.';
@@ -810,6 +819,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setConfirmation(null);
     // A corrida gravada passa a ser a deste ecrã: o que se juntar atualiza-a, nunca cria outra.
     adoptCreatedRun(run, { manual: true });
+    // Gravada: o que está no ecrã é a corrida. Sair sem mexer não pergunta por alterações (19.ª crítica, P2).
+    setIsFormDirty(false);
     sheetFromRef.current = 'photo';
     setMissingKeysList(missing);
     setShowMissingMetricsSheet(true);
@@ -2293,10 +2304,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setSplits(extractedDetails.splits.map(splitToForm));
       }
       if (extractedDetails.hr_zones) {
-        setHrZones(extractedDetails.hr_zones.map(z => ({
+        const lidas = extractedDetails.hr_zones.map(z => ({
           zone: z.zone || '',
           minutes: z.minutes || ''
-        })));
+        }));
+        zonasLidasRef.current = zonasAssinatura(lidas);
+        setHrZones(lidas);
       }
 
       setRunSourceApp(extractedDetails.source_app || null);
@@ -2690,7 +2703,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
-        setHrZones(read.hr_zones.map((z) => ({ zone: z.zone || '', minutes: z.minutes || '' })));
+        const lidas = read.hr_zones.map((z) => ({ zone: z.zone || '', minutes: z.minutes || '' }));
+        zonasLidasRef.current = zonasAssinatura(lidas);
+        setHrZones(lidas);
         filled += 1;
       }
       /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
@@ -2891,6 +2906,24 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      leitura, os números grandes para confirmar e o resto fechado em «Mais dados do relógio»;
      'full' = o formulário inteiro (à mão, a editar, ou com o v2 desligado). */
   const v2Stage = !v2 || !showToggle || manualOpenV2 ? 'full' : (readOut ? 'confirm' : 'shot');
+  /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
+     da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
+     menos que já esteja num campo. */
+  const screenKey = `${v2Stage}|${isRaceMode ? raceEvent?.id ?? 'prova' : ''}`;
+  const prevScreenKey = useRef(screenKey);
+  useEffect(() => {
+    if (prevScreenKey.current === screenKey) return undefined;
+    prevScreenKey.current = screenKey;
+    const t = setTimeout(() => {
+      // Só com o foco perdido (no body, ou já no título pela rede de usefulFocus); quem o pôs num
+      // sítio («Preencher à mão» no primeiro campo, ou nas zonas) fica com ele.
+      const at = document.activeElement;
+      if (at && at !== document.body && at.isConnected && !at.matches?.('h1')) return;
+      try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { /* jsdom */ }
+      focusUseful();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [screenKey]);
   /* Design v2 (2.ª crítica): no passo do print, sem imagem nenhuma não há o que analisar; o caminho
      sem print é «Preencher à mão». Antes, «Analisar» gravava uma corrida vazia. */
   const shotWithoutPhotoV2 = v2Stage === 'shot' && !runPhotos.length;
@@ -3138,6 +3171,34 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const savedForm = savedRun ? runFormValues(savedRun) : null;
   const hrOrderProblem = savedForm && Number(savedForm.avgHeartRate) === Number(avgHeartRate) && Number(savedForm.maxHeartRate) === Number(maxHeartRate) ? null : heartRateOrderProblem(avgHeartRate, maxHeartRate);
   const runDateProblem = recordDateProblem(runDate, { saved: savedRun?.date });
+  /* As zonas de FC (19.ª crítica, P2): minutos sem zona desapareciam ao guardar, a mesma zona podia vir
+     duas vezes e a soma passar a duração. Diz-se nos minutos da linha. As zonas gravadas, tal e qual, não
+     travam. */
+  const hrZonesUntouched = !!savedForm && JSON.stringify((savedForm.hrZones || []).map((z) => [String(z.zone), String(z.minutes)]))
+    === JSON.stringify(hrZones.map((z) => [String(z.zone), String(z.minutes)]));
+  /* A soma acima da duração (revisão da 19.ª, médio 19): as zonas em tempo total com a duração em
+     movimento são um caso legítimo. Vindas da leitura, só se avisa; escritas à mão, trava só acima da
+     duração mais uma folga (10 %, pelo menos 5 min), e entre uma e outra avisa-se. */
+  const zonasSoma = hrZones.reduce((t, o) => t + (parseFloat(String(o.minutes ?? '').replace(',', '.')) || 0), 0);
+  const zonasTotal = Math.round((parseDurationToSeconds(runDuration) || 0) / 60);
+  const zonasLidas = !!zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(hrZones);
+  const zonasAcima = !hrZonesUntouched && zonasTotal > 0 && zonasSoma > zonasTotal + 1;
+  const zonasTrava = zonasAcima && !zonasLidas && zonasSoma > zonasTotal + Math.max(5, zonasTotal * 0.1);
+  const zonasAviso = zonasAcima && !zonasTrava
+    ? `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min). Se o relógio conta o tempo total e a duração é em movimento, está certo.`
+    : null;
+  const hrZoneRowProblem = (idx) => {
+    if (hrZonesUntouched) return null;
+    const z = hrZones[idx];
+    const min = parseFloat(String(z?.minutes ?? '').replace(',', '.'));
+    if (!(min > 0)) return null;
+    if (!z.zone) return 'Escolhe a zona destes minutos.';
+    if (hrZones.slice(0, idx).some((o) => String(o.zone) === String(z.zone))) return `A Z${z.zone} já está noutra linha.`;
+    if (zonasTrava && idx === hrZones.length - 1) return `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min).`;
+    return null;
+  };
+  // Uma hora de hoje que ainda não chegou (19.ª crítica, P2), como na refeição e no corpo.
+  const runHourProblem = recordTimeProblem(runDate, runStartTime, { saved: savedRun?.start_time });
   /* A data trava também no envio (17.ª crítica, P1): no modo prova a data vem da prova e o campo não
      chegava a dizer nada; o resultado de uma prova de amanhã gravava-se. */
   function dateBlock() {
@@ -3835,6 +3896,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <label htmlFor="rr-hora-da-corrida" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Hora</label>
                 <FieldInput id="rr-hora-da-corrida"
                   type="time"
+                  problem={runHourProblem}
                   value={runStartTime}
                   onChange={e => { setRunStartTime(e.target.value); setIsFormDirty(true); }}
                 />
@@ -4129,10 +4191,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <p className="text-[11px] mb-2" style={{ color: 'var(--text-4)' }}>A carregar os prints…</p>
               )}
               {serverPhotosLoaded && runPhotos.length < MAX_PHOTOS && (
-                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--mod-corrida-to)]/40 rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--mod-corrida-to)]/5 transition">
-                  <input ref={editPhotoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoSelected} />
-                  <ImagePlus className="w-4 h-4 text-[var(--mod-corrida-to)]" />
-                  <span className="text-[12px] font-bold text-[var(--mod-corrida-to)]">{runPhotos.length ? 'Juntar outro print' : 'Juntar prints'}</span>
+                // Neutro (19.ª crítica, P2): na corrida nova o mesmo botão já o era.
+                <label data-testid="run-edit-add-prints" className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--v2-ctl-bd)] rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--surface-glass-hover)] transition min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--v2-focus)]">
+                  <input ref={editPhotoInputRef} type="file" accept="image/*" multiple className="sr-only" onChange={handlePhotoSelected} />
+                  <ImagePlus className="w-4 h-4" style={{ color: 'var(--v2-ink)' }} aria-hidden="true" />
+                  <span className="text-[12px] font-bold" style={{ color: 'var(--v2-ink)' }}>{runPhotos.length ? 'Juntar outro print' : 'Juntar prints'}</span>
                 </label>
               )}
               <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-4)' }}>
@@ -4342,7 +4405,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       id={`rr-zona-min-${idx}`} onProblem={report(`rr-zona-min-${idx}`)}
                       type="number" placeholder="Minutos" 
                       aria-label={`Minutos na linha ${idx + 1}`}
-                      problem={valueProblem('zone_minutes', z.minutes, savedForm?.hrZones?.[idx]?.minutes)}
+                      problem={valueProblem('zone_minutes', z.minutes, savedForm?.hrZones?.[idx]?.minutes) || hrZoneRowProblem(idx)}
                       value={z.minutes} 
                       onChange={e => { const copy = [...hrZones]; copy[idx].minutes = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
                     />
@@ -4357,6 +4420,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   </>)}</FieldRow>
                 ))
               )}
+              {zonasAviso && <p data-testid="rr-zonas-aviso" className="text-[12px] text-[var(--text-2)] mt-1.5">{zonasAviso}</p>}
             </div>
     );
   }

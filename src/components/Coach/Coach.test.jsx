@@ -715,6 +715,74 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
   });
 
+  /* A espera é de propósito também com o POST falhado por rede (incidente de 2026-10-11): três voltas sem
+     rede antes de desistir, e a espera diz que a ligação falhou (frase aprovada, 2026-12-22). */
+  it('pedido falhado por rede: a espera diz que a ligação falhou, e o «Reenviar» só ao fim de três voltas sem rede', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: null, error: { message: 'Failed to fetch' } });
+      return profilesChain({ data: null, error: { message: 'Failed to fetch' } });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    expect(useAppStore.getState().coachMessages.find((m) => m.transient)?.content).toBe('A ligação falhou e não sei se a tua mensagem me chegou. Estou a verificar. Se não chegou, digo-te para a reenviares.');
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100 * 2); });
+    expect(screen.queryByTestId('coach-retry')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
+    expect(screen.queryByTestId('coach-waiting-message')).toBeNull();
+  });
+
+  it('pedido falhado por rede, primeira volta sem rede, a segunda traz a resposta: nem falha nem «Reenviar»', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    let volta = 0;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') {
+        volta += 1;
+        return coachMessagesChain(volta === 1
+          ? { data: null, error: { message: 'Failed to fetch' } }
+          : { data: [{ id: 'm-tarde', role: 'model', content: 'Cheguei. Aqui vai.', created_at: new Date().toISOString() }], error: null });
+      }
+      return profilesChain(volta <= 1 ? { data: null, error: { message: 'Failed to fetch' } } : { data: { coach_chat_busy_since: null }, error: null });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100 * 2); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(useAppStore.getState().coachMessages.map((m) => m.content)).toEqual(['Olá', 'Cheguei. Aqui vai.']);
+    expect(screen.queryByTestId('coach-retry')).toBeNull();
+  });
+
+  it('numa demora simples (timeout), a espera é a de sempre', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: [], error: null });
+      return profilesChain({ data: { coach_chat_busy_since: new Date().toISOString() }, error: null });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    expect(screen.getByTestId('coach-waiting-message')).not.toHaveTextContent(/A ligação falhou/);
+  });
+
+  it('uma leitura que não responde conta como falhada ao fim do prazo', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    supabase.from.mockImplementation((table) => {
+      const never = new Promise(() => {});
+      if (table === 'coach_messages') return coachMessagesChain(never);
+      return profilesChain(never);
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3 * (4100 + 6100)); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
+  });
+
   it('a sondagem que rebenta (exceção, não erro devolvido) conta como leitura falhada: avisa e destrava', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
     supabase.from.mockImplementation(() => { throw new Error('rebentou'); });
@@ -1679,6 +1747,21 @@ describe('Coach — conversas que o atleta não escreveu', () => {
     expect(contents).not.toContain(COACH_ASYNC_FALLBACK_TEXT);
   });
 
+  // 19.ª crítica, A6-11: depois de uma falha no fim do arranque, «Pedir o plano outra vez» repete o pedido.
+  it('fim do arranque que falha (500): «Pedir o plano outra vez» repete o pedido', async () => {
+    useAppStore.setState({ coachIntent: 'onboarding_start' });
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'Internal error', status: 500, isTimeout: false, isNetwork: false, serverText: null });
+    semRespostaNaSondagem();
+    renderCoach();
+    const botao = await screen.findByTestId('coach-retry-initiated');
+    expect(botao).toHaveTextContent('Pedir o plano outra vez');
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { model_message: { id: 'r1', content: 'Aqui tens o plano.' }, suggestions: [] }, error: null });
+    await act(async () => { fireEvent.click(botao); });
+    await waitFor(() => expect(invokeEdgeFunctionWithTimeout).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(invokeEdgeFunctionWithTimeout.mock.calls[1][1].body)).toMatchObject({ onboarding_start: true, is_plan_checkin: true });
+    await waitFor(() => expect(screen.queryByTestId('coach-retry-initiated')).toBeNull());
+  });
+
   // A revisão semanal ao abrir o chat, em silêncio: enquanto espera — antes
   // e depois do timeout — o ecrã fica como estava. Antes ficava "a
   // escrever…" até 3 minutos, sem ecrã vazio nem sugestões, e com o campo
@@ -2641,6 +2724,17 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       expect(screen.queryByText('Plano recusado')).not.toBeInTheDocument();
       await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
       expect(bodies().some((b) => b.message === 'Recusei o plano.')).toBe(false);
+    });
+
+    // 19.ª crítica, P2: fixo a 140 px do fundo, o botão tapava 20 px do campo e do «Enviar».
+    it('o botão da proposta fica no fluxo, por cima do campo, e não fixo por cima dele', async () => {
+      useAppStore.setState({ coachPlans: [PEND[0]], coachPlanItems: ITENS, coachMessages: [] });
+      renderCoach();
+      const b = await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ });
+      const caixa = b.closest('[data-testid="coach-proposals-slot"]');
+      expect(caixa).not.toBeNull();
+      expect(caixa.className).not.toMatch(/\bfixed\b/);
+      expect(caixa.getAttribute('style') || '').not.toMatch(/bottom/);
     });
 
     it('uma só pendente sem promessa: proposta normal, sem aviso de parte', async () => {

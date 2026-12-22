@@ -24,7 +24,7 @@ import { computePhaseWindows, resolvePhaseState } from '@formulas/racePhases.ts'
 import { computeRaceEve } from '@formulas/raceEve.ts';
 import { phaseGuidance } from './phaseGuidance';
 import { addDaysISO } from '../lib/utils';
-import { isWalkPlanItem } from '@formulas/runKinds.ts';
+import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
 
 function getTodayISO() {
   const d = new Date();
@@ -128,6 +128,16 @@ export function computeEffectivePrepStartDate(raceDateISO, totalWeeks, raceCreat
 // ─── Cálculo Completo do Plano & Fases ──────────────────────────────────────────
 // `coachPlans`/`coachPlanItems` (os do store) só servem o parecer antes do
 // ciclo: com um plano de treino aceite em vigor, é esse que manda.
+/** A corrida mais comprida das últimas 4 semanas, em km (sem caminhadas), ou null. */
+function longoRecenteKm(runs, today) {
+  const desde = addDaysISO(today, -28);
+  const km = (runs || [])
+    .filter((r) => r && !isWalk(r) && String(r.date || '').slice(0, 10) > desde && String(r.date || '').slice(0, 10) <= today)
+    .map((r) => Number(r.distance_km) || 0);
+  const max = km.length ? Math.max(...km) : 0;
+  return max > 0 ? max : null;
+}
+
 export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], todayISO = null, coachPlans = [], coachPlanItems = [] }) {
   const today = todayISO || getTodayISO();
   const raceDate = race?.date || today;
@@ -516,6 +526,7 @@ export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], today
       weeklyVolumeKm: weeklyVol,
       targetPaceSeconds: race?.target_pace_seconds_per_km ?? null,
       daysToRace,
+      recentLongRunKm: longoRecenteKm(runs, today),
     });
     carolOverviewText = `Estás ${naFase}, semana ${currentWeek} de ${totalWeeks}.${guia ? ` ${guia}` : ''}`;
   } else {

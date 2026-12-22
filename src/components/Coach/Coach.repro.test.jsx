@@ -95,6 +95,38 @@ describe('repro pssmartins 25/10', () => {
     expect(screen.queryByTestId('plan-part-note')).not.toBeInTheDocument();
   });
 
+  // 19.ª crítica, P1: recusar ou aceitar com o servidor a falhar fechava a folha sem uma palavra.
+  it.each([['Recusar plano', false], ['Aceitar plano', true]])('«%s» que falha avisa e a folha fica aberta', async (nome) => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], respondToPlan: vi.fn().mockResolvedValue(false) });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: nome })); });
+    expect(await screen.findByText('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+    expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
+  });
+
+  // A5-1 ajustado: com os objetivos a falhar, a folha também fica aberta (fechava, com o aviso «continua aqui»).
+  it.each([['Recusar objetivos'], ['Aceitar objetivos']])('«%s» que falha avisa e a folha fica aberta', async (nome) => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({
+      coachPlans: [], coachPlanItems: [], coachMessages: [],
+      coachGoalProposals: [{ id: 'g1', status: 'pendente', goals: { goals_target_date: null, calorie_target: 2400 }, rationale: 'Mais energia nos longos.' }],
+      respondToGoalProposal: vi.fn().mockResolvedValue(false),
+    });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Objetivos por rever [(]1[)]/ })); });
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: nome })); });
+    expect(await screen.findByText('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+    expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
+  });
+
   it('a sondagem desiste (lock livre) e a resposta chega depois: a leitura tardia mostra-a e abre «Parte 1 de 5»', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
     let rowReady = false;
@@ -203,5 +235,26 @@ describe('repro pssmartins 25/10', () => {
     expect(await screen.findByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
     await vi.waitFor(() => expect(aviso).toHaveBeenCalledWith(expect.stringContaining('procura da continuação'), expect.anything()));
     aviso.mockRestore();
+  });
+});
+
+describe('19.ª crítica (P1): o chat de quem não fala há dias', () => {
+  beforeEach(() => {
+    supabase.from.mockReset();
+    supabase.from.mockImplementation(() => ({ select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }), eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    window.localStorage.clear();
+  });
+  const antiga = (i, dias) => ({ id: `m${i}`, role: i % 2 ? 'model' : 'user', content: `Mensagem ${i}`, created_at: new Date(Date.now() - dias * 86400000 - (100 - i) * 60000).toISOString() });
+
+  it('a última mensagem há 6 dias: mostra as últimas, e «Carregar» junta mais de uma vez', async () => {
+    const msgs = Array.from({ length: 30 }, (_, i) => antiga(i, 6));
+    useAppStore.setState({ coachMessages: msgs, coachPlans: [], coachPlanItems: [], coachGoalProposals: [] });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    expect(await screen.findByText('Mensagem 29')).toBeInTheDocument();
+    expect(screen.getByText('Mensagem 10')).toBeInTheDocument();
+    expect(screen.queryByText('Mensagem 9')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Carregar mensagens anteriores' })); });
+    expect(screen.getByText('Mensagem 0')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Carregar mensagens anteriores' })).toBeNull();
   });
 });

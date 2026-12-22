@@ -411,12 +411,24 @@ describe('detectCoachInsights', () => {
       // 990 kcal / 50 kg = 19,8 em 5 dias → RED-S
       const reds = detectCoachInsights({ meals: [1, 2, 3, 4, 5].map((d) => meal(d, 495)), bodyAssessments: body, runs: [], gymSessions: [] }, {})
         .find((i) => i.id === 'reds_risk');
-      expect(reds.message).toContain('é de 19,8 kcal/kg FFM');
+      // Frase aprovada pelo Rui (2026-12-22): à unidade.
+      expect(reds.title).toBe('Estás a comer pouco para o que treinas');
+      expect(reds.message).toBe('Esta semana ficaram-te em média 20 kcal por quilo de massa magra, e o mínimo é 30. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.');
       // 2 dias a 19,8 e 3 a 49,8 → média 37,8 (subótima)
       const meals = [meal(1, 495), meal(2, 495), meal(3, 1245), meal(4, 1245), meal(5, 1245)];
       const sub = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {})
         .find((i) => i.id === 'ea_subclinical');
       expect(sub.message).toContain('é 37,8 kcal/kg FFM');
+    });
+
+    // A unidade que dá o próprio mínimo («30, e o mínimo é 30») diz-se com uma casa.
+    it('com a média a arredondar para o mínimo, uma casa decimal', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      // 1490 kcal / 50 kg = 29,8
+      const reds = detectCoachInsights({ meals: [1, 2, 3, 4, 5].map((d) => meal(d, 745)), bodyAssessments: body, runs: [], gymSessions: [] }, {})
+        .find((i) => i.id === 'reds_risk');
+      expect(reds.message).toContain('em média 29,8 kcal por quilo de massa magra, e o mínimo é 30.');
     });
   });
 

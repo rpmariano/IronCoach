@@ -115,6 +115,17 @@ describe('Calendário', () => {
     expect(screen.queryByTestId('calendar-register-day')).toBeNull();
   });
 
+  // 19.ª crítica, P2: num dia com registo, não havia «Registar neste dia».
+  it('um dia passado com um registo também tem «Registar neste dia»', () => {
+    useAppStore.setState({ meals: [{ id: 'm9', date: '2026-12-03', meal_type: 'almoco', name: 'Almoço', meal_items: [], total_calories: 500 }] });
+    calendario();
+    fireEvent.click(screen.getByTestId('calendar-day-2026-12-03'));
+    expect(screen.getByText('Almoço')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('calendar-register-day'));
+    expect(useAppStore.getState().registerSheetDay).toBe('2026-12-03');
+    useAppStore.setState({ meals: [], registerSheetDay: null });
+  });
+
   it('o registo abre nesse dia, e fechar esquece-o', () => {
     act(() => useAppStore.getState().openRegistrationV2('assessment', '2026-12-03'));
     expect(useAppStore.getState().registerDay).toBe('2026-12-03');

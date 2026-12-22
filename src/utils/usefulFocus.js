@@ -109,11 +109,43 @@ export function useReturnFocusToOpener(open) {
         const el = findControl(opener);
         const at = document.activeElement;
         const lost = !at || at === document.body || at.matches?.('h1, h2, main');
-        if (el && lost) { el.focus({ preventScroll: true }); return; }
+        if (el && lost) {
+          el.focus({ preventScroll: true });
+          /* O botão de volta chega depois de o ecrã subir ao topo (19.ª crítica, P2): ficava fora da vista,
+             atrás da barra. Mostra-se: é também o sítio onde se estava. */
+          const r = el.getBoundingClientRect?.();
+          const alto = window.innerHeight || document.documentElement.clientHeight;
+          if (r && (r.top < 0 || r.bottom > alto - 80)) el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+          return;
+        }
         if (!el && vezes > 0) tentar(vezes - 1);
       }, 40);
     };
     tentar(25);
     return () => clearTimeout(t);
   }, [open]);
+}
+
+/* A rede do foco perdido (19.ª crítica, P2, transversal): o foco caía no body em muitos sítios (o «voltar»
+   do telemóvel a fechar um registo, um botão que sai ou se desativa ao tocar, um filtro que se tira, um
+   cartão que se troca por outro). Depois de um toque, de uma tecla ou do «voltar», se o foco está no body
+   E o elemento que o tinha saiu da página, ficou desativado ou escondido, vai para o sítio útil (o título
+   do ecrã ou o diálogo aberto). Tocar numa zona vazia deixa o foco no body de propósito: aí o elemento de
+   antes continua lá, e nada se mexe. */
+let lastFocused = null;
+const wasLost = () => {
+  const at = document.activeElement;
+  if (at && at !== document.body) return false;
+  const el = lastFocused;
+  return !!el && el !== document.body && (!el.isConnected || el.disabled || !!el.closest?.('[hidden], [inert]'));
+};
+export function rescueLostFocus() {
+  if (typeof document !== 'undefined' && wasLost()) focusUseful();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (e) => { lastFocused = e.target; }, true);
+  const watch = () => { setTimeout(rescueLostFocus, 80); setTimeout(rescueLostFocus, 500); };
+  document.addEventListener('click', watch, true);
+  document.addEventListener('keydown', watch, true);
+  window.addEventListener('popstate', watch);
 }

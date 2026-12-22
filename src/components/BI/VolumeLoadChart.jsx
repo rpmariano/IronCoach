@@ -205,7 +205,9 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
       unit={last ? `kg · semana de ${last.weekLabel}` : 'ainda sem semana completa'}
       valueColor="var(--text-1)"
       delta={delta}
-      axis={maxVal > 0 ? { min: '0 kg', max: `${fmtNumber(maxVal, 0)} kg` } : undefined}
+      // Os valores na vertical (19.ª crítica, P1); as semanas já estão no eixo do gráfico (v2), ou em baixo.
+      valueAxis={maxVal > 0 ? { min: '0 kg', max: `${fmtNumber(maxVal, 0)} kg` } : undefined}
+      axis={!v2DateTicks() && weeklyData.length > 1 ? { min: weeklyData[0].weekLabel, max: weeklyData[weeklyData.length - 1].weekLabel } : undefined}
       explain={values.length ? {
         title: 'Peso levantado por semana',
         period: hint || `semanas de ${weeklyData[0].weekLabel} a ${weeklyData[weeklyData.length - 1].weekLabel}`,

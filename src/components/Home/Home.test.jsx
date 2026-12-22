@@ -315,7 +315,26 @@ describe('Home — as refeições sugeridas de hoje', () => {
     });
   });
 
-  it('«Ver as refeições de hoje» abre a folha com as refeições sugeridas do plano', async () => {
+  /* 19.ª crítica, P1: «Ver as refeições de hoje» abria a sugestão («Sem sugestão para este dia», com
+     refeições registadas). Agora leva ao Calendário de hoje; a sugestão tem a sua entrada. */
+  it('«Ver as refeições de hoje» leva às refeições registadas, no Calendário de hoje', async () => {
+    const setActiveTab = vi.fn();
+    useAppStore.setState({
+      setActiveTab,
+      pendingCalendarDate: null,
+      profile: { id: 'user-1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160 },
+      meals: [{ id: 'm1', date: today, meal_type: 'pequeno-almoco', meal_items: [{ name: 'Pão', calories: 520 }] }],
+    });
+    renderHome();
+    fireEvent.click(await screen.findByTestId('home-v2-meals', {}, { timeout: 15000 }));
+    expect(setActiveTab).toHaveBeenCalledWith('calendario');
+    expect(useAppStore.getState().pendingCalendarDate).toBe(today);
+    expect(screen.queryByTestId('meal-sheet')).toBeNull();
+    // Sem sugestão no plano, não há entrada para ela.
+    expect(screen.queryByTestId('home-v2-meal-suggestion')).toBeNull();
+  });
+
+  it('«Sugestão da Carol para hoje» abre a folha com as refeições sugeridas do plano', async () => {
     useAppStore.setState({
       // Com uma refeição com kcal: sem nenhuma, a nutrição de hoje é o painel vazio.
       profile: { id: 'user-1', display_name: 'Rui', calorie_goal: 2400, protein_goal: 160 },
@@ -327,7 +346,7 @@ describe('Home — as refeições sugeridas de hoje', () => {
       }],
     });
     renderHome();
-    fireEvent.click(await screen.findByTestId('home-v2-meals', {}, { timeout: 15000 }));
+    fireEvent.click(await screen.findByTestId('home-v2-meal-suggestion', {}, { timeout: 15000 }));
     expect(screen.getByTestId('meal-sheet')).toHaveTextContent('Atum com grão-de-bico');
   });
 });

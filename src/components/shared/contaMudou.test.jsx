@@ -275,8 +275,11 @@ describe('as escritas curtas', () => {
     expect(db.calls).toContain('profiles.update');
     perfilIntacto(r);
   });
+  /* Desde a 19.ª crítica (P1) as notas vão antes do perfil, para o fim só se marcar com elas guardadas: são
+     pedidas com A ainda na sessão, e é em A que ficam. Nenhuma é pedida já com B. */
   it('as notas do arranque de A não ficam na conta de B', async () => {
-    const addCoachNote = vi.fn(async () => true);
+    const contas = [];
+    const addCoachNote = vi.fn(async () => { contas.push(useAppStore.getState().profile?.id); return true; });
     const antigo = useAppStore.getState().addCoachNote;
     useAppStore.setState({ addCoachNote, profile: { ...conta('conta-a').profile, onboarding_done: false } });
     localStorage.setItem('ironcoach_onboarding_draft_conta-a', JSON.stringify({ weekly_km: '30', days_per_week: '4' }));
@@ -290,7 +293,8 @@ describe('as escritas curtas', () => {
     }
     await aMeio(() => toca(/Ver o Início primeiro/));
     expect(db.calls).toContain('profiles.update');
-    expect(addCoachNote).not.toHaveBeenCalled();
+    expect(contas.length).toBeGreaterThan(0);
+    expect(contas.every((id) => id === 'conta-a')).toBe(true);
     useAppStore.setState({ addCoachNote: antigo });
   });
   it('um alimento guardado por A não fecha nem recarrega a despensa de B', async () => {

@@ -31,6 +31,14 @@ describe('goalHorizonSummary', () => {
     expect(h.earliest).toBe(null);
   });
 
+  // 19.ª crítica, P2: «sem semanas com défice até lá, acima do ritmo seguro» lia-se mal.
+  it('sem nenhuma semana para o défice, diz isso e não fala de ritmo', () => {
+    const h = goalHorizonSummary({ ...base, targetDate: '2026-11-14', goals: { goal_weight_kg: 76 },
+      raceEvents: [{ id: 'r', name: 'Maratona', date: '2026-11-15', status: 'agendada', race_priority: 'a', distance_km: 42.2 }] });
+    const linha = h.lines[0].text;
+    expect(linha).toBe('Peso: −4 kg, mas até essa data não sobra nenhuma semana para isso');
+  });
+
   it('acima do ritmo seguro: avisa e dá a data mais cedo', () => {
     const h = goalHorizonSummary({ ...base, targetDate: '2026-11-14', goals: { goal_weight_kg: 76 } });
     expect(h.ok).toBe(false);

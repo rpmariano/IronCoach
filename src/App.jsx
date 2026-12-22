@@ -706,7 +706,14 @@ export default function App() {
   useEffect(() => {
     if (!tutorialOn && tutorialOpen) setTutorialOpen(false);
   }, [tutorialOn, tutorialOpen, setTutorialOpen]);
-  const showOnboarding = !!session && !showTutorial && (needsOnboarding || onboardingOpen);
+  /* O arranque fica montado até ao seu onDone (19.ª crítica, P1): marcado como feito, o primeiro acesso
+     desmontava-o logo, a meio de gravar as notas e a prova, e mostrava um Início sem a prova acabada de
+     dizer. Enquanto guarda, fica preso com o modo em que estava (primeiro acesso ou reentrada). */
+  const [arranqueAGuardar, setArranqueAGuardar] = useState(null);
+  // Outra conta (ou nenhuma) larga o arranque preso a guardar (revisão da 19.ª, médio 16): a seguinte via-o.
+  const sessionUserId = session?.user?.id || null;
+  useEffect(() => { setArranqueAGuardar(null); }, [sessionUserId]);
+  const showOnboarding = !!session && ((!showTutorial && (needsOnboarding || onboardingOpen)) || !!arranqueAGuardar);
 
   useEffect(() => {
     if (silentlyDone) markOnboardingDone();
@@ -787,7 +794,6 @@ export default function App() {
      de ontem (pedido 2026-09-26, utils/carolVida.js). Lê-se uma vez por
      sessão, e as boas-vindas esperam por ela no máximo 1,5 s: uma memória
      lenta ou em falha não atrasa a saudação, só a deixa sem esse contexto. */
-  const sessionUserId = session?.user?.id || null;
   /* #97 (2026-11-04): telemetria do arranque (utils/bootTelemetry.js) — uma linha em app_logs por
      carregamento da página, com sessão: se o sistema a descartou, o tipo de navegação e há quanto
      tempo estava escondida. Para confirmar com dados reais porque é que a app «recarrega sempre». */
@@ -1433,9 +1439,10 @@ export default function App() {
       <ToastProvider>
         <Suspense fallback={<FullScreenLoader still />}>
           <Onboarding
-            reentry={!needsOnboarding}
+            reentry={arranqueAGuardar ? arranqueAGuardar.reentry : !needsOnboarding}
+            onSaving={(aGuardar) => setArranqueAGuardar(aGuardar ? { reentry: !needsOnboarding } : null)}
             // O arranque sai e a app entra: o foco ia para o body (17.ª crítica, P2).
-            onDone={() => { setOnboardingOpen(false); rescueFocusSoon(); }}
+            onDone={() => { setOnboardingOpen(false); setArranqueAGuardar(null); rescueFocusSoon(); }}
           />
         </Suspense>
       </ToastProvider>

@@ -74,13 +74,14 @@ export default function PhotoReadSection({
             ))}
           </div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] text-[var(--text-3)] v2-num">{printsCount(photos.length, maxPhotos)}</span>
+            <span className="text-[12px] text-[var(--text-3)] v2-num">{printsCount(photos.length, maxPhotos)}</span>
           </div>
           {photos.length < maxPhotos && (
-            <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--pr-accent)]/40 rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--pr-accent)]/5 transition mb-2 min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--pr-accent)]">
+            // Neutro (19.ª crítica, P2): os botões não levam a cor da área; na corrida nova já era assim.
+            <label data-testid="photo-read-add" className="flex items-center justify-center gap-2 border-2 border-dashed border-[var(--v2-ctl-bd)] rounded-xl py-3 text-center cursor-pointer hover:bg-[var(--surface-glass-hover)] transition mb-2 min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--v2-focus)]">
               <input ref={inputRef} type="file" accept="image/*" multiple className="sr-only" onChange={onSelect} />
-              <ImagePlus className="w-4 h-4" style={{ color: 'var(--pr-accent)' }} />
-              <span className="text-[12px] font-bold" style={{ color: 'var(--pr-accent)' }}>Juntar outro print</span>
+              <ImagePlus className="w-4 h-4" style={{ color: 'var(--v2-ink)' }} aria-hidden="true" />
+              <span className="text-[12px] font-bold" style={{ color: 'var(--v2-ink)' }}>Juntar outro print</span>
             </label>
           )}
           {onRead ? (

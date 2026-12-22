@@ -94,6 +94,19 @@ describe('phaseGuidance — construção', () => {
 });
 
 describe('phaseGuidance — pico', () => {
+  /* Frase aprovada pelo Rui (2026-12-22): com os km da percentagem abaixo do longo que já faz, não se lhe
+     diz para encurtar. O abastecimento só com um longo que dure pelo menos 50 min (racePacing.ts). */
+  it('os km do volume abaixo do longo recente: o longo anda pelos km que já faz', () => {
+    expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'medio', weeklyVolumeKm: 40, recentLongRunKm: 15.6 }))
+      .toBe('No pico, o teu longo anda pelos 16 km que já fazes. Para ires além disso, sobe primeiro os quilómetros da semana. É nesses longos que testas o que vais comer e beber na prova.');
+    // Um longo de 6 km a 7 min/km são 42 min: sem o abastecimento.
+    expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'iniciante', weeklyVolumeKm: 12, recentLongRunKm: 6 }))
+      .toBe('No pico, o teu longo anda pelos 6 km que já fazes. Para ires além disso, sobe primeiro os quilómetros da semana.');
+    // Com o longo recente abaixo dos km do volume, fica a frase de sempre.
+    expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'medio', weeklyVolumeKm: 40, recentLongRunKm: 10 }))
+      .toMatch(/^No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana/);
+  });
+
   it('o longo pelo volume do atleta, com o teto do nível', () => {
     expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'medio', weeklyVolumeKm: 40 }))
       .toBe('No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana, sem passar de 2 h 30 min de corrida. É nesses longos que testas o que vais comer e beber na prova.');

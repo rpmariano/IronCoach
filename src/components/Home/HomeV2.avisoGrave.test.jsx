@@ -285,3 +285,29 @@ describe('o aviso grave no lugar da linha da Carol', () => {
     expect(screen.getByTestId('home-v2-carol')).toBeInTheDocument();
   });
 });
+
+/* 19.ª crítica, A1-5: com uma dor que a Carol quer ver antes do treino, o aviso vinha por baixo de
+   «Registar a corrida de hoje». Sobe para cima do herói, e o botão passa a secundário. */
+describe('a dor num dia de treino', () => {
+  const RODAGEM_HOJE = { id: 'ih', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'pendente' };
+  it('o aviso vem antes do herói e do «Registar», que fica secundário', async () => {
+    useAppStore.setState({
+      profile: { ...baseState.profile, coach_intervention_status: 'needed', coach_intervention_reason: `Check-in de ${today}: Dor 6/10 (joelho).` },
+      dailyCheckins: [{ date: today, sleep: 3, energy: 3, stress: 3, pain: 6, pain_location: 'joelho' }],
+      coachPlans: [PLANO], coachPlanItems: [RODAGEM_HOJE],
+    });
+    await renderHome();
+    const aviso = screen.getByTestId('home-v2-grave-alert');
+    const botao = screen.getByRole('button', { name: 'Registar a corrida de hoje' });
+    const heroi = screen.getByTestId('home-v2-hero');
+    expect(aviso.compareDocumentPosition(heroi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aviso.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(botao).toHaveClass('is-quiet');
+  });
+
+  it('sem dor, o «Registar» continua o principal', async () => {
+    useAppStore.setState({ coachPlans: [PLANO], coachPlanItems: [RODAGEM_HOJE] });
+    await renderHome();
+    expect(screen.getByRole('button', { name: 'Registar a corrida de hoje' })).not.toHaveClass('is-quiet');
+  });
+});

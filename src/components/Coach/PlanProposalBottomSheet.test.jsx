@@ -27,6 +27,16 @@ describe('PlanProposalBottomSheet', () => {
     protein_goal: 150,
   };
 
+  // 19.ª crítica, P2: «71.5 kg», «2650» e «Peso alvo».
+  it('os números da proposta de objetivos vão à portuguesa, e «Peso-alvo» com hífen', () => {
+    render(<PlanProposalBottomSheet plan={null} items={[]} goalProposal={{ id: 'g', goals: { goal_weight_kg: 71.5, calorie_goal: 2650 } }}
+      profile={{ goal_weight_kg: 74, calorie_goal: 2400 }} onRespondGoal={() => {}} onClose={() => {}} />);
+    expect(screen.getByText('Peso-alvo')).toBeInTheDocument();
+    expect(screen.getByText(/71,5 kg/)).toBeInTheDocument();
+    expect(screen.getByText(/2 650 kcal\/dia/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/71\.5|2650/);
+  });
+
   it('não renderiza nada se não houver nem plano nem proposta de objetivos', () => {
     const { container } = render(<PlanProposalBottomSheet plan={null} goalProposal={null} items={[]} onClose={() => {}} />);
     expect(container.firstChild).toBeNull();
@@ -35,7 +45,7 @@ describe('PlanProposalBottomSheet', () => {
   it('renderiza proposta de plano com botão de aceitar plano', () => {
     render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={() => {}} onClose={() => {}} />);
     expect(screen.getByText('Nova proposta de plano')).toBeInTheDocument();
-    expect(screen.getByText(/Período: 2026-08-15 a 2026-08-20/)).toBeInTheDocument();
+    expect(screen.getByText(/Período: 15 a 20 ago/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceitar plano/i })).toBeInTheDocument();
   });
 
@@ -184,7 +194,7 @@ describe('PlanProposalBottomSheet — a que prova o plano se refere', () => {
 
   it('o subtítulo diz para que prova o plano se destina', () => {
     render(<PlanProposalBottomSheet plan={planParaProvaA} items={itensParciais} raceEvents={raceEvents} onRespondPlan={() => {}} onClose={() => {}} />);
-    expect(screen.getByText(/Período: 2026-09-21 a 2026-11-29, para Meia dos Descobrimentos/)).toBeInTheDocument();
+    expect(screen.getByText(/Período: 21 set a 29 nov, para Meia dos Descobrimentos/)).toBeInTheDocument();
   });
 
   it('a frase do plano nomeia a prova, em vez de só o número de dias', () => {
@@ -214,7 +224,7 @@ describe('PlanProposalBottomSheet — a que prova o plano se refere', () => {
 
   it('sem raceEvents (prop omitida), não rebenta e comporta-se como sem prova', () => {
     render(<PlanProposalBottomSheet plan={planParaProvaA} items={itensParciais} onRespondPlan={() => {}} onClose={() => {}} />);
-    expect(screen.getByText(/Período: 2026-09-21 a 2026-11-29/)).toBeInTheDocument();
+    expect(screen.getByText(/Período: 21 set a 29 nov/)).toBeInTheDocument();
     expect(screen.queryByText(/para Meia dos Descobrimentos/)).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
+import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty, goalValueProblem } from './plausibleValues';
 
 const LABELS = [
   { key: 'weight_kg', label: 'Peso', unit: 'kg' },
@@ -219,5 +219,31 @@ describe('18.ª crítica (P2): validação', () => {
     const { weeklyHabitProblems } = await import('./plausibleValues');
     expect(weeklyHabitProblems({ weekly_km: '80', days_per_week: '0' }).days_per_week).toBe('Com 80 km por semana, corres pelo menos um dia. Escreve quantos.');
     expect(weeklyHabitProblems({ weekly_km: '0', days_per_week: '0' })).toEqual({});
+  });
+});
+
+// 19.ª crítica, P2: o cardio do ginásio passava 99999 min e 99999 km.
+describe('gymValueProblem · os limites do cardio', () => {
+  const passadeira = (set) => ({ key: 'e1', name: 'Passadeira', type: 'cardio', sets: [{ key: 's1', ...set }] });
+  it('99999 min e 99999 km travam, no campo de cada um', () => {
+    expect(gymValueProblem({ exercises: [passadeira({ durationMin: '99999' })] })).toMatchObject({ field: 'gs-cardio-min-s1' });
+    expect(gymValueProblem({ exercises: [passadeira({ distance: '99999' })] })).toMatchObject({ field: 'gs-cardio-dist-s1' });
+    expect(gymValueProblem({ exercises: [passadeira({ laps: '2,5' })] })).toMatchObject({ field: 'gs-cardio-voltas-s1' });
+  });
+  it('valores normais passam; o que já estava gravado, tal e qual, também', () => {
+    expect(gymValueProblem({ exercises: [passadeira({ durationMin: '30', distance: '5,2' })] })).toBeNull();
+    expect(gymValueProblem({ exercises: [passadeira({ durationMin: '99999' })] }, { exercises: [passadeira({ durationMin: 99999 })] })).toBeNull();
+  });
+});
+
+// 19.ª crítica, P2: peso-alvo de 30 kg ou 200 kg num atleta de 178 cm passava.
+describe('goalValueProblem · o peso-alvo pela altura', () => {
+  it('fora de um IMC de 15 a 40 diz-se, com o intervalo em kg', () => {
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30, height_cm: 178 })).toBe('Peso-alvo: 30 kg não é um peso saudável para 178 cm. Escreve um valor entre 48 e 126 kg.');
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 200 }, { height_cm: 178 })).toMatch(/^Peso-alvo: 200 kg/);
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 72, height_cm: 178 })).toBeNull();
+    // Sem altura não se sabe; o já gravado em que ninguém mexeu não trava.
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30 })).toBeNull();
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30, height_cm: 178 }, { goal_weight_kg: 30 })).toBeNull();
   });
 });

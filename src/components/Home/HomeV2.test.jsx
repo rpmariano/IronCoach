@@ -173,14 +173,35 @@ describe('Início — Design v2', () => {
     expect(dias[6]).toHaveAttribute('aria-label', expect.stringMatching(/^domingo.*: prova$/));
   });
 
-  it('a nutrição de hoje: as refeições registadas, e um toque abre a folha delas', async () => {
+  // 19.ª crítica, P2: um descanso marcado no futuro dizia «O plano ainda não tem nada para este dia».
+  it('um descanso marcado num dia que vem diz «Dia para recuperar»', async () => {
     act(() => setDesignV2(true));
-    useAppStore.setState({ meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400 }] }] });
+    const amanha = inDays(1);
+    useAppStore.setState({
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: inDays(7) }],
+      coachPlanItems: [{ id: 'd2', plan_id: 'p1', planned_date: amanha, kind: 'descanso', status: 'pendente' }],
+      raceEvents: [],
+    });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    const acha = () => screen.getAllByTestId('home-v2-week-day').find((b) => (b.getAttribute('aria-label') || '').includes('descanso'));
+    // Ao domingo, amanhã é na semana seguinte.
+    if (!acha()) fireEvent.click(screen.getByRole('button', { name: 'Semana seguinte' }));
+    fireEvent.click(acha());
+    const painel = await screen.findByTestId('home-v2-day-plan');
+    expect(painel).toHaveTextContent('Dia para recuperar.');
+    expect(painel).not.toHaveTextContent('O plano ainda não tem nada');
+  });
+
+  it('a nutrição de hoje: as refeições registadas, e um toque leva a elas', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ pendingCalendarDate: null, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400 }] }] });
     renderHome();
     await screen.findByTestId('home-v2');
     expect(screen.getByTestId('home-v2-meals')).toHaveTextContent('Almoço');
     fireEvent.click(screen.getByTestId('home-v2-meals'));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    // 19.ª crítica, P1: leva às refeições registadas (o Calendário de hoje), não à sugestão.
+    expect(useAppStore.getState().pendingCalendarDate).toBe(today);
   });
 
   it('ligado: a Carol numa linha que expande ali mesmo («Ler mais»); sem «Falar com a Carol» (o chat está no menu)', async () => {
@@ -223,13 +244,13 @@ describe('Início — Design v2, o que a revisão pediu de volta', () => {
 
   it('o check-in diário está lá, e as kcal abrem as refeições de hoje', async () => {
     act(() => setDesignV2(true));
-    useAppStore.setState({ meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400, protein: 8 }] }] });
+    useAppStore.setState({ pendingCalendarDate: null, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400, protein: 8 }] }] });
     renderHome();
     await screen.findByTestId('home-v2');
     expect(screen.getByTestId('home-v2-checkin')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByTestId('home-v2-kcal'));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(useAppStore.getState().pendingCalendarDate).toBe(today);
   });
 });
 

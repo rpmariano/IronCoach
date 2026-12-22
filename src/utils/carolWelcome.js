@@ -408,10 +408,12 @@ export function carolDay(dateISO, data = {}) {
 /** O dia, para a resposta ao check-in (utils/checkinReply.js): o mesmo que
  *  as boas-vindas veem, mais a véspera de uma prova. */
 export function checkinDay(dateISO, data = {}) {
-  const { tipo, corrida } = carolDay(dateISO, data);
+  const { tipo, corrida, prova } = carolDay(dateISO, data);
   return {
     tipo,
     corrida,
+    // A prova de hoje, com a hora de partida: depois dela, a resposta à dor muda (checkinReply).
+    prova,
     vespera: !!raceToday(data.raceEvents, addDays(dateISO, 1)),
     // O que ela sabe da vida dele (utils/carolVida.js): uma cirurgia, uma lesão.
     vida: eventoDaVida(data.coachNotes, dateISO),

@@ -26,6 +26,9 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
+import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
+import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -138,6 +141,7 @@ const agoraHM = () => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 /* As medidas além do peso: fechadas por omissão (10.ª crítica, P2), abertas quando têm valores. */
+const READ_FIRST_TEXT = 'Primeiro leio os prints. Depois revês e guardas.';
 const OTHER_METRICS = BODY_METRICS.slice(1);
 
 /* O registo do Corpo — o primeiro no formulário único (registo unificado,
@@ -153,6 +157,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
 function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
+  const { showToast } = useToast();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
 
@@ -342,14 +347,22 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [metricsTried, setMetricsTried] = useState(false);
   const blockImpossibleMetric = () => {
     const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
-    const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
+    /* Um texto que não se lê («14.2.1», «abc») ficava vazio e guardava-se sem ele, calado, com as «Outras
+       medidas» fechadas (19.ª crítica, P2): o campo fechado não está no ecrã para o guarda dos campos o ver. */
+    const unreadable = BODY_METRICS.find((m) => {
+      const t = String(metricTexts[m.key] ?? '').trim();
+      return t !== '' && numberFromText(m.dec === 0 ? 'metros' : 'decimal', t, m.unit || null) === null;
+    });
+    const problem = unreadable
+      ? { key: unreadable.key, message: `${unreadable.label}: ${numberTextProblem(unreadable.dec === 0 ? 'metros' : 'decimal', metricTexts[unreadable.key], unreadable.unit || null)}` }
+      : bodyMetricProblem(metrics, BODY_METRICS, saved);
     setBadMetric(problem);
     if (!problem) return false;
     // Todas as que não servem, cada uma no seu campo (11.ª crítica): era uma por tentativa.
     setMetricsTried(true);
     setErrorMsg(problem.message);
     // As «Outras medidas» podem estar fechadas: abrem-se, para os erros delas se verem.
-    if (OTHER_METRICS.some(metricProblem)) setOthersOpen(true);
+    if (OTHER_METRICS.some(metricProblem) || OTHER_METRICS.some((m) => m.key === problem.key)) setOthersOpen(true);
     focusMissingField(`br-${problem.key}`);
     return true;
   };
@@ -475,9 +488,37 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas imagens. Tenta outras.' : 'Não consegui abrir esta imagem. Tenta outra.');
   };
 
-  const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); setIsFormDirty(true); };
+  /* Tirar um print já lido (19.ª crítica, P2): a leitura deixava de valer e obrigava a reler, com os valores
+     dela à vista. Os valores ficam (são os do formulário), a leitura vale para os prints que ficam, e há
+     «Anular». Sem prints, a leitura sai. */
+  const removePhoto = (idx) => {
+    const antes = { photos, readState, readAttempt, printQuestions, printAnswers, readNote };
+    const removido = photos[idx];
+    const restantes = photos.filter((_, i) => i !== idx);
+    const lida = readState && readState.count === photos.length;
+    setPhotos(restantes);
+    if (lida && restantes.length) {
+      setReadState({ ...readState, count: restantes.length });
+    } else {
+      setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+      if (!restantes.length) setReadNote(null);
+    }
+    setIsFormDirty(true);
+    /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
+       lista inteira de antes, a apagar os juntados depois, e respondia «Não consegui anular». */
+    showUndoToast(showToast, 'Print removido.', () => {
+      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
+      setReadState(antes.readState); setReadAttempt(antes.readAttempt);
+      setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
+      return true;
+    });
+  };
 
   // ── Ler os prints para o formulário (sem gravar) ─────────────────────
+  // «Primeiro leio os prints» sai quando a leitura acaba (o resultado diz-se na nota dela).
+  useEffect(() => {
+    if (!reading && errorMsg === READ_FIRST_TEXT) setErrorMsg('');
+  }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading) return;
     setReading(true);
@@ -494,6 +535,12 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       const preview = data?.preview || {};
       const merged = mergeBodyPreview(metricsRef.current, preview.metrics);
       setMetrics(merged.metrics);
+      /* O texto por ler de um campo que a leitura preencheu sai, e o campo mostra o valor lido (revisão da
+         19.ª, médio 10: «abc» ficava no texto e travava o guardar). */
+      const preenchidos = Object.keys(merged.metrics).filter((k) => merged.metrics[k] !== metricsRef.current[k]);
+      if (preenchidos.length) {
+        setMetricTexts((prev) => { const n = { ...prev }; for (const k of preenchidos) delete n[k]; return n; });
+      }
       setReadState({ count: photos.length, read: preview.metrics || null, classifications: preview.classifications || null });
       setPrintQuestions(readQuestions(data));
       setPrintAnswers({});
@@ -677,6 +724,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
+        // Com prints por ler, o diálogo ficava aberto, calado, a ler por baixo (19.ª crítica, P2).
+        if (needsRead) { exit.cancelLeave(); handleRead(); setErrorMsg(READ_FIRST_TEXT); return; }
         handleAnalyze();
       }}
       isSaving={isSaving || isAnalyzing}

@@ -11,7 +11,7 @@ import {
 } from '../../utils/formDraftPersistence';
 import {
   StepCarol, StepQuemEs, StepObjetivo, StepComoCorres, StepComoComes, StepMemorias, StepProva, StepAlertas, StepFecho,
-  OBJETIVOS, TEMPO_A_CORRER,
+  OBJETIVOS, TEMPO_A_CORRER, memoriaProblema,
 } from './OnboardingSteps';
 import { dietaryRestrictionLabel } from '../../utils/diet';
 import { supabase } from '../../lib/supabase';
@@ -25,6 +25,9 @@ import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitPr
 import { firstName, reactToRace } from './carolReactions';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
+
+// Os km com vírgula decimal («35,5»), como no resto da app (19.ª crítica, P2).
+const kmPt = (km) => String(km).replace('.', ',');
 
 /* ════════════════════════════════════════════════════════════════════════
    Onboarding — o arranque (ponto 8 do handoff 2026-09, direção 6c)
@@ -97,6 +100,20 @@ const parseNum = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/* A prova semeada na reentrada foi mexida no passo da prova? (19.ª crítica, P1) */
+export function raceFieldsChanged(race, draft) {
+  if (!race) return false;
+  const txt = (v) => String(v ?? '').trim();
+  const num = (v) => parseNum(v);
+  return txt(race.name).toLowerCase() !== txt(draft.race_name).toLowerCase()
+    || String(race.date || '').slice(0, 10) !== draft.race_date
+    || num(race.distance_km) !== num(draft.race_distance_km)
+    || (race.race_type || 'estrada') !== draft.race_type
+    || txt(race.location) !== txt(draft.race_location)
+    || txt(race.target_time) !== txt(draft.race_target_time)
+    || (draft.race_type === 'trail' && num(race.elevation_gain_m) !== num(draft.race_elevation_gain_m));
+}
+
 /* Semanas inteiras entre hoje e a data da prova (mínimo 0). */
 export function weeksUntil(dateISO, from = todayISO()) {
   if (!dateISO) return null;
@@ -114,21 +131,26 @@ export function weeksUntil(dateISO, from = todayISO()) {
 export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
   const p = profile || {};
   const notas = Array.isArray(coachNotes) ? coachNotes : [];
-  const objetivoNota = notas.find((n) => n.category === 'objetivo_pessoal');
-  const objetivo = OBJETIVOS.find((o) => objetivoNota?.note?.startsWith(o.title));
+  /* Só as notas com o formato exato que o arranque escreve (revisão da 19.ª, grave 2): uma nota da Carol
+     («Corre 40 km por semana, não pode às quartas.») era tomada pela do arranque e reescrita, e perdia-se o
+     resto. As outras ficam intactas, na lista das memórias. */
+  const objetivoNota = notas.find((n) => n.category === 'objetivo_pessoal' && OBJETIVOS.some((o) => eNotaDoObjetivo(n.note, o)));
+  const objetivo = OBJETIVOS.find((o) => eNotaDoObjetivo(objetivoNota?.note, o));
 
-  const dispNota = notas.find((n) => n.category === 'disponibilidade' && /km por semana/.test(n.note || ''));
-  const km = dispNota?.note?.match(/(\d+(?:[.,]\d+)?)\s*km por semana/);
-  const dias = dispNota?.note?.match(/(\d+)\s*dias? por semana/);
+  const dispNota = notas.find((n) => n.category === 'disponibilidade' && DISP_NOTA_RE.test(n.note || ''));
+  const dispPartes = dispNota ? dispNota.note.match(DISP_NOTA_RE) : null;
+  const km = dispPartes?.[1] ? [null, dispPartes[1]] : null;
+  const dias = dispPartes?.[2] ? [null, dispPartes[2]] : null;
 
   // Notas extra além do objetivo e km/semana
   const memoriasExtra = notas
-    .filter((n) => n.category !== 'objetivo_pessoal' && !(n.category === 'disponibilidade' && /km por semana/.test(n.note || '')))
+    .filter((n) => n !== objetivoNota && n !== dispNota)
     .map((n) => ({ category: n.category, note: n.note, id: n.id }));
 
   const hoje = todayISO();
   const proxima = (Array.isArray(raceEvents) ? raceEvents : [])
-    .filter((r) => r.date >= hoje)
+    // Uma prova de hoje já concluída não é a próxima (revisão da 19.ª): aparecia editável no arranque.
+    .filter((r) => r.date >= hoje && r.status !== 'concluida')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
 
   return {
@@ -144,6 +166,11 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
     training_altitude_m: p.training_altitude_m ?? null,
     resting_hr_bpm: numText(p.resting_hr_bpm),
     goal: objetivo?.key || '',
+    /* Na reentrada (19.ª crítica, P1), o que se mostrou guarda o id: grava-se por cima, em vez de juntar
+       uma segunda prova, um segundo objetivo ou uma segunda disponibilidade. */
+    goal_note_id: objetivo ? objetivoNota.id ?? null : null,
+    disp_note_id: dispNota?.id ?? null,
+    race_id: proxima?.id ?? null,
     experience_level: TEMPO_A_CORRER.some((t) => t.key === p.experience_level) ? p.experience_level : '',
     weekly_km: km ? km[1].replace(',', '.') : '',
     days_per_week: dias ? dias[1] : '',
@@ -160,7 +187,29 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
     race_location: proxima?.location || '',
     race_target_time: proxima?.target_time || '',
     race_elevation_gain_m: numText(proxima?.elevation_gain_m),
+    // A prova como estava ao semear (revisão da 19.ª, grave 3): um rascunho de outra versão dela não se grava.
+    race_seed: raceSeedOf(proxima),
   };
+}
+
+/* As frases que o arranque grava na memória: o objetivo e a disponibilidade. */
+export const objetivoNotaTexto = (o) => `${o.title}: ${o.description.toLowerCase()}.`;
+// Também a de versões antigas do arranque, com travessão: o mesmo texto, gravado por ele.
+const eNotaDoObjetivo = (note, o) => note === objetivoNotaTexto(o) || note === `${o.title} \u2014 ${o.description.toLowerCase()}.`;
+const DISP_NOTA_RE = /^No arranque declarou (?:(\d+(?:[.,]\d+)?) km por semana)?(?:, )?(?:(\d+) dias? por semana)?\.$/;
+const raceSeedOf = (r) => (r ? JSON.stringify([r.id, r.name, r.date, r.distance_km, r.location, r.target_time, r.race_type, r.elevation_gain_m]) : null);
+const RACE_FIELDS = ['race_id', 'race_seed', 'race_name', 'race_date', 'race_distance_km', 'race_type', 'race_location', 'race_target_time', 'race_elevation_gain_m'];
+
+/* O rascunho guardado por cima do semeado. A prova do rascunho só vale se for a mesma, tal como está
+   agora (revisão da 19.ª, grave 3): sem race_id próprio (rascunho de antes desta versão) herdava o da
+   próxima prova e escrevia nela os dados de outra; e mudada em Provas entretanto, voltava aos valores
+   antigos. Nesses casos ficam os campos da prova de agora. As memórias mostradas são as de agora. */
+export function mergeOnboardingDraft(semeado, guardado) {
+  if (!guardado) return semeado;
+  const junto = { ...semeado, ...guardado };
+  const mesmaProva = 'race_id' in guardado && guardado.race_seed === semeado.race_seed;
+  if (!mesmaProva) for (const k of RACE_FIELDS) junto[k] = semeado[k];
+  return junto;
 }
 
 /* ── botões da barra de ação ─────────────────────────────────────────────── */
@@ -207,12 +256,21 @@ const NOMES_DOS_CAMPOS = {
 
 /* ════════════════════════════════════════════════════════════════════════ */
 
+/* O fim do arranque não ficou guardado (19.ª crítica, P1). */
+function FalhaAoGuardar() {
+  return (
+    <p role="alert" data-testid="arr-falha-guardar" style={{ margin: 0, textAlign: 'center', color: 'var(--danger)', fontSize: 13, fontWeight: 500 }}>
+      Não consegui guardar as tuas respostas. Continuam aqui: tenta outra vez.
+    </p>
+  );
+}
+
 const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0]);
 
 /** Quanto o fim do arranque espera pela procura da cidade escrita sem a escolher. */
 export const CITY_TIMEOUT_MS = 4000;
 
-export default function Onboarding({ reentry = false, onDone }) {
+export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const profile = useAppStore((s) => s.profile);
   const coachNotes = useAppStore((s) => s.coachNotes);
   const raceEvents = useAppStore((s) => s.raceEvents);
@@ -222,6 +280,8 @@ export default function Onboarding({ reentry = false, onDone }) {
   const setOpenCreationMode = useAppStore((s) => s.setOpenCreationMode);
   const setRacePrefill = useAppStore((s) => s.setRacePrefill);
   const setCoachIntent = useAppStore((s) => s.setCoachIntent);
+  const updateCoachNote = useAppStore((s) => s.updateCoachNote);
+  const deleteCoachNote = useAppStore((s) => s.deleteCoachNote);
 
   const userId = profile?.id || 'anon';
   const draftKey = `ironcoach_onboarding_draft_${userId}`;
@@ -231,13 +291,18 @@ export default function Onboarding({ reentry = false, onDone }) {
   const PRIMEIRO = reentry ? 1 : 0;
   const [step, setStep] = useState(PRIMEIRO);
   const [isSaving, setIsSaving] = useState(false);
+  // As memórias com id que este arranque mostrou: as que existem agora (revisão da 19.ª, médio 17: tiradas e a app
+  // recarregada, o rascunho já não as tinha e o DELETE nunca saía).
+  const mostradasRef = useRef(null);
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
-    const guardado = restorePersistedFormDraft(draftKey);
-    return guardado ? { ...semeado, ...guardado } : semeado;
+    mostradasRef.current = (semeado.coach_notes_list || []).filter((n) => n?.id);
+    return mergeOnboardingDraft(semeado, restorePersistedFormDraft(draftKey));
   });
   const [isDirty, setIsDirty] = useState(false);
   const scrollRef = useRef(null);
+  // A falha ao guardar o fim (19.ª crítica, P1): o arranque fica aberto, com o rascunho, e diz-se.
+  const [falhaAoGuardar, setFalhaAoGuardar] = useState(false);
 
   usePersistedFormDraft(draftKey, draft, { isDirty });
 
@@ -261,13 +326,28 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   const semanas = weeksUntil(draft.race_date);
   const temProva = !!(draft.race_name.trim() && draft.race_date && parseNum(draft.race_distance_km));
+  /* A prova que a reentrada mostrou (por id, 19.ª crítica, P1): mexida, grava-se por cima dela; antes, mudar
+     a distância não gravava nada e mudar a data criava uma segunda prova igual. */
+  const provaMostrada = draft.race_id ? (raceEvents || []).find((e) => e?.id === draft.race_id) || null : null;
+  /* Nome e data ambos outros: é outra prova, e a mostrada fica (revisão da 19.ª, médio 13). Só um deles
+     mudado: a mesma prova, atualizada. */
+  const outraProva = !!provaMostrada
+    && draft.race_name.trim().toLowerCase() !== String(provaMostrada.name || '').trim().toLowerCase()
+    && draft.race_date !== String(provaMostrada.date || '').slice(0, 10);
+  const provaSemeada = outraProva ? null : provaMostrada;
+  const semeadaMexida = !!provaSemeada && raceFieldsChanged(provaSemeada, draft);
   // A mesma prova já gravada (nome e data), e o objetivo dela, se ninguém lhe mexeu: não trava nem se regrava.
-  const provaExistente = (raceEvents || []).find((e) => (
-    String(e?.name || '').trim().toLowerCase() === draft.race_name.trim().toLowerCase()
-    && String(e?.date || '').slice(0, 10) === draft.race_date
-  )) || null;
-  const objetivoIntocado = !!provaExistente?.target_time && provaExistente.target_time === draft.race_target_time;
-  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaExistente?.date?.slice(0, 10) });
+  const provaExistente = provaSemeada
+    ? (semeadaMexida ? null : provaSemeada)
+    : (raceEvents || []).find((e) => (
+      String(e?.name || '').trim().toLowerCase() === draft.race_name.trim().toLowerCase()
+      && String(e?.date || '').slice(0, 10) === draft.race_date
+    )) || null;
+  const provaBase = provaSemeada || provaExistente;
+  // O tempo só fica por validar se nem ele nem a distância mudaram (revisão da 19.ª, grave 8: 42,2 km em 55:00).
+  const objetivoIntocado = !!provaBase?.target_time && provaBase.target_time === draft.race_target_time
+    && parseNum(draft.race_distance_km) === Number(provaBase.distance_km);
+  const problemasDaProva = declaredRaceProblems(draft, undefined, { goalUntouched: objetivoIntocado, savedDate: provaBase?.date?.slice(0, 10) });
   /* Com alguma coisa escrita, pedem-se os que faltam, cada um no seu campo (12.ª crítica, P1): sem nome, o
      «Continuar» avançava e a prova perdia-se sem uma palavra. A prova já gravada não se regrava: não pede nada. */
   const provaComecada = [draft.race_name, draft.race_date, draft.race_distance_km, draft.race_location, draft.race_target_time, draft.race_type === 'trail' ? draft.race_elevation_gain_m : '']
@@ -307,7 +387,7 @@ export default function Onboarding({ reentry = false, onDone }) {
     }
     const km = parseNum(draft.weekly_km);
     if (km && semanas != null) {
-      return `Com ${km} km por semana e ${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até lá, já sei por onde começar o plano. Vou dizer-te se algo mudar.`;
+      return `Com ${kmPt(km)} km por semana e ${semanas} ${semanas === 1 ? 'semana' : 'semanas'} até lá, já sei por onde começar o plano. Vou dizer-te se algo mudar.`;
     }
     return 'A data e a distância são o que me deixa contar as semanas para trás. Vou dizer-te se algo mudar.';
   }, [draft.weekly_km, semanas]);
@@ -325,7 +405,8 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (km || dias) {
       linhas.push({
         label: 'Semana típica',
-        value: [km ? `${km} km` : null, dias ? `${dias} dias` : null].filter(Boolean).join(' · '),
+        // «35,5 km · 1 dia», e não «35.5 km · 1 dias» (19.ª crítica, P2).
+        value: [km ? `${kmPt(km)} km` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'}` : null].filter(Boolean).join(' · '),
       });
     }
     const restricoes = draft.dietary_restrictions || [];
@@ -370,7 +451,10 @@ export default function Onboarding({ reentry = false, onDone }) {
 
   const nome = firstName(draft.display_name);
   const feito = nome ? `Está feito, ${nome}.` : 'Está feito.';
-  const tituloFecho = temProva && semanas != null
+  // Na semana da prova (frase aprovada pelo Rui, 2026-12-22): «0 semanas até…» não se diz.
+  const tituloFecho = temProva && semanas === 0
+    ? <>{feito}<br />{draft.race_name.trim()}: é já esta semana.</>
+    : temProva && semanas != null
     ? <>{feito}<br />{semanas} {semanas === 1 ? 'semana' : 'semanas'} até {draft.race_name.trim()}.</>
     : <>{feito}<br />Vamos começar.</>;
 
@@ -446,31 +530,54 @@ export default function Onboarding({ reentry = false, onDone }) {
     perfil.carol_welcome_enabled = draft.carol_welcome_enabled !== false;
     perfil.water_reminder_enabled = !!draft.water_reminder_enabled;
 
-    await sameAccount(markOnboardingDone(perfil));
-
+    /* As notas primeiro, em paralelo; o perfil (que marca o arranque como feito) só no fim e só se elas
+       ficaram (19.ª crítica, P1). Uma falha devolve false: o arranque fica aberto e diz-se. Repetir é
+       seguro: uma nota que já lá está (23505) conta como guardada. */
+    const notas = Array.isArray(coachNotes) ? coachNotes : [];
+    /* Grava por cima da nota que a reentrada mostrou; sem ela, por cima da que uma tentativa anterior deste
+       arranque já gravou (no formato dele: revisão da 19.ª, médio 18, mudar o objetivo entre tentativas
+       deixava duas); senão junta uma nova. */
+    const porCima = (id, category, note, doArranque) => {
+      const antiga = (id ? notas.find((n) => n.id === id) : null)
+        || notas.find((n) => n.category === category && doArranque(n.note));
+      if (!antiga) return addCoachNote({ category, note });
+      return antiga.note === note ? true : updateCoachNote(antiga.id, { note });
+    };
+    const pedidos = [];
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
     if (objetivo) {
-      await sameAccount(addCoachNote({ category: 'objetivo_pessoal', note: `${objetivo.title}: ${objetivo.description.toLowerCase()}.` }));
+      pedidos.push(porCima(draft.goal_note_id, 'objetivo_pessoal', objetivoNotaTexto(objetivo), (t) => OBJETIVOS.some((o) => eNotaDoObjetivo(t, o))));
     }
     const mausHabitos = weeklyHabitProblems(draft);
     const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
     const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
     if (km || dias) {
-      const partes = [km ? `${km} km por semana` : null, dias ? `${dias} dias por semana` : null].filter(Boolean);
-      await sameAccount(addCoachNote({ category: 'disponibilidade', note: `No arranque declarou ${partes.join(', ')}.` }));
+      const partes = [km ? `${kmPt(km)} km por semana` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'} por semana` : null].filter(Boolean);
+      pedidos.push(porCima(draft.disp_note_id, 'disponibilidade', `No arranque declarou ${partes.join(', ')}.`, (t) => DISP_NOTA_RE.test(t || '')));
     }
 
-    if (Array.isArray(draft.coach_notes_list) && draft.coach_notes_list.length > 0) {
-      for (const item of draft.coach_notes_list) {
-        if (item?.note?.trim() && !item.id) {
-          await sameAccount(addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() }));
-        }
+    const lista = (Array.isArray(draft.coach_notes_list) ? draft.coach_notes_list : []).filter((n) => n?.note?.trim());
+    const textos = new Set(lista.map((n) => n.note.trim().toLowerCase()));
+    const ficam = new Set(lista.filter((n) => n.id).map((n) => n.id));
+    const mostradas = mostradasRef.current || [];
+    const jaGuardadas = new Set(mostradas.map((n) => String(n.note || '').trim().toLowerCase()));
+    for (const item of lista) {
+      if (!item.id && !jaGuardadas.has(item.note.trim().toLowerCase())) {
+        pedidos.push(addCoachNote({ category: item.category || 'disponibilidade', note: item.note.trim() }));
+      }
+    }
+    /* Tirada da lista na reentrada, apaga-se (antes ficava). Só as que este arranque mostrou: nunca uma
+       nota que o atleta não viu aqui. A mesma frase tirada e posta de novo fica. */
+    for (const m of mostradas) {
+      if (!ficam.has(m.id) && !textos.has(String(m.note || '').trim().toLowerCase())) {
+        pedidos.push(deleteCoachNote(m.id, profile?.id || null));
       }
     }
 
-    clearPersistedFormDraft(draftKey);
-    setIsDirty(false);
-  }, [draft, addCoachNote, markOnboardingDone, draftKey]);
+    const resultados = await sameAccount(Promise.all(pedidos.map((p) => Promise.resolve(p).catch(() => false))));
+    if (!resultados.every(Boolean)) return false;
+    return !!(await sameAccount(markOnboardingDone(perfil, { confirmar: true })));
+  }, [draft, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone]);
 
   /* Grava a prova do passo 6 diretamente em race_events. Espelha o payload
      de Run/RunAgenda.jsx (handleSaveForm) nos campos que a BD tem como NOT
@@ -497,6 +604,35 @@ export default function Onboarding({ reentry = false, onDone }) {
     const nome = draft.race_name.trim();
     if (provaExistente) return true;
     if (!tempoSegundos) return false;
+    /* A prova que a reentrada mostrou e que foi mexida: grava-se por cima, pelo id (19.ª crítica, P1). */
+    if (provaSemeada) {
+      try {
+        const mudancas = {
+          name: nome,
+          date: draft.race_date,
+          location: draft.race_location.trim(),
+          race_type: draft.race_type,
+          distance_km: distancia,
+          target_time: objetivo,
+          target_time_seconds: tempoSegundos,
+          target_pace_seconds_per_km: Math.round(tempoSegundos / distancia),
+          elevation_gain_m: draft.race_type === 'trail' ? parseNum(draft.race_elevation_gain_m) : null,
+        };
+        // Numa jornada do Troféu estes três não se mudam (o trigger guard_cup_race_columns recusa-os).
+        if (provaSemeada.cup_round_id) { delete mudancas.date; delete mudancas.location; delete mudancas.distance_km; }
+        const { data, error } = await sameAccount(supabase.from('race_events').update(mudancas).eq('id', provaSemeada.id).eq('user_id', userId).select().single());
+        if (error || !data) {
+          console.warn('Não foi possível guardar a prova do arranque:', error);
+          return false;
+        }
+        const { raceEvents: agora, setRaceEvents } = useAppStore.getState();
+        setRaceEvents((agora || []).map((r) => (r.id === provaSemeada.id ? { ...r, ...data } : r)));
+        return true;
+      } catch (err) {
+        console.warn('Não foi possível guardar a prova do arranque:', err);
+        return false;
+      }
+    }
     try {
       const payload = {
         id: idDaProva(),
@@ -537,7 +673,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       console.warn('Não foi possível gravar a prova do arranque:', err);
       return false;
     }
-  }, [profile, draft, provaExistente, idDaProva]);
+  }, [profile, draft, provaExistente, provaSemeada, idDaProva]);
 
   /* Termina o arranque. `destino`:
      - 'home'  → Início. A prova do passo 6 já foi gravada aqui quando tinha
@@ -564,11 +700,23 @@ export default function Onboarding({ reentry = false, onDone }) {
   }), []);
   const terminar = useCallback(async (destino) => {
     if (isSaving) return;
+    /* Fica montado e com «A guardar…» até ao fim (19.ª crítica, P1): o arranque desaparecia logo, e o Início
+       dizia «Vamos escolher a tua prova» durante a gravação. Se falhar, fica aqui, com o rascunho e o aviso. */
     setIsSaving(true);
+    onSaving?.(true);
+    setFalhaAoGuardar(false);
+    let gravado = false;
     try {
-      await gravar();
-    } finally {
+      gravado = await gravar();
+    } catch (err) {
+      console.warn('Não foi possível guardar o arranque:', err);
+    }
+    if (!gravado) {
+      gravadoRef.current = false;
       setIsSaving(false);
+      onSaving?.(false);
+      setFalhaAoGuardar(true);
+      return;
     }
 
     /* A prova declarada no passo 6 grava-se AQUI quando tem tudo o que a BD
@@ -581,6 +729,16 @@ export default function Onboarding({ reentry = false, onDone }) {
     if (provaCompleta) {
       provaGravada = await gravarProva();
     }
+    // A prova mostrada e mexida que não ficou: não se abre um formulário de criar (seria outra prova).
+    if (provaSemeada && semeadaMexida && !provaGravada) {
+      gravadoRef.current = false;
+      setIsSaving(false);
+      onSaving?.(false);
+      setFalhaAoGuardar(true);
+      return;
+    }
+    clearPersistedFormDraft(draftKey);
+    setIsDirty(false);
     // Antes de mudar de separador: as entradas dos passos saem do histórico (revisão do 16.º lote, M1).
     await desfazerEntradas();
 
@@ -607,14 +765,19 @@ export default function Onboarding({ reentry = false, onDone }) {
         race_type: draft.race_type,
         location: draft.race_location.trim(),
         target_time: goalTimeText(draft.race_target_time),
+        // O nível já dito no arranque (19.ª crítica, P2): o formulário pedia-o outra vez em «Escolhe...».
+        ...(draft.experience_level ? { experience_level: draft.experience_level } : {}),
+        // Completa e recusada pelo servidor: diz-se, em vez de abrir o formulário calado.
+        ...(provaCompleta ? { notice: 'Não consegui guardar a prova. Confirma os dados e guarda outra vez.' } : {}),
         ...(draft.race_type === 'trail' && draft.race_elevation_gain_m !== ''
           ? { elevation_gain_m: String(draft.race_elevation_gain_m) }
           : {}),
       });
       setOpenCreationMode('race');
     }
+    setIsSaving(false);
     onDone?.();
-  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone, desfazerEntradas]);
+  }, [isSaving, gravar, gravarProva, reentry, temProva, provaCompleta, provaExistente, provaSemeada, semeadaMexida, draftKey, onSaving, draft, idDaProva, setActiveTab, setCoachIntent, setOpenCreationMode, setRacePrefill, onDone, desfazerEntradas]);
 
   /* O passo seguinte entra do lado de onde se vem — da direita a avançar,
      da esquerda a recuar — com a mesma entrada dos separadores (tabEnter,
@@ -623,6 +786,24 @@ export default function Onboarding({ reentry = false, onDone }) {
   const avancar = () => { setSentido(1); setStep((s) => Math.min(LAST_STEP, s + 1)); };
   /* As notificações vêm ligadas: sem um toque no interruptor, é o «Continuar» que subscreve
      (18.ª crítica, P1). Recusado, grava-se desligado e o resumo di-lo. */
+  // A memória escrita e não juntada com o + (19.ª crítica, P2): «Continuar» junta-a; perdia-se.
+  const continuarMemorias = () => {
+    const texto = String(draft.nota_pendente || '').trim();
+    // Uma memória que a BD recusaria fica no campo, com a frase (revisão da 19.ª, grave 6).
+    if (texto && memoriaProblema(texto)) {
+      set('nota_pendente_mostrar', true);
+      setTimeout(() => document.querySelector('input[aria-label="Nova memória"]')?.focus(), 0);
+      return;
+    }
+    if (texto) {
+      const lista = draft.coach_notes_list || [];
+      if (!lista.some((n) => String(n.note).toLowerCase() === texto.toLowerCase())) {
+        set('coach_notes_list', [...lista, { category: draft.nota_pendente_cat || 'disponibilidade', note: texto }]);
+      }
+      set('nota_pendente', '');
+    }
+    avancar();
+  };
   const sairDosAlertas = () => {
     if (draft.carol_push_enabled !== false && !draft.push_subscribed) {
       // O pedido ao browser sai já, com o toque; a resposta chega antes do resumo, e avança-se sem esperar.
@@ -705,6 +886,8 @@ export default function Onboarding({ reentry = false, onDone }) {
   const semDadosDeContas = emFalta.length > 0;
   const recuar = () => {
     if (step === PRIMEIRO) {
+      // Sair da reentrada larga o rascunho (revisão da 19.ª, grave 3): reaberto depois, gravava valores antigos.
+      if (reentry) { setIsDirty(false); clearPersistedFormDraft(draftKey); }
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }
@@ -763,7 +946,7 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'como-comes': return <StepComoComes draft={draft} set={set} />;
       case 'memorias': return <StepMemorias draft={draft} set={set} />;
       case 'alertas': return <StepAlertas draft={draft} set={set} contaComPush={contaComPush} />;
-      case 'prova': return <StepProva draft={draft} set={set} carolNote={problemasDaProva.race_date ? null : notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} />;
+      case 'prova': return <StepProva draft={draft} set={set} carolNote={problemasDaProva.race_date ? null : notaProva} reaction={Object.keys(problemasDaProva).length ? null : reactToRace(draft, semanas)} errors={erros} cupLocked={!!provaSemeada?.cup_round_id} />;
       default: return <StepFecho titulo={tituloFecho} resumo={resumo} semanas={temProva ? semanas : null} raceName={temProva ? draft.race_name.trim() : ''} />;
     }
   })();
@@ -773,9 +956,10 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'carol':
         return (
           <Barra style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            {falhaAoGuardar && <FalhaAoGuardar />}
             <PrimaryButton onClick={avancar}>Vamos a isso</PrimaryButton>
-            <GhostButton disabled={isSaving} onClick={() => terminar('skip')}>
-              Já uso a app noutro dispositivo
+            <GhostButton aria-disabled={isSaving || undefined} onClick={() => terminar('skip')}>
+              {isSaving ? 'A guardar…' : 'Já uso a app noutro dispositivo'}
             </GhostButton>
           </Barra>
         );
@@ -817,9 +1001,9 @@ export default function Onboarding({ reentry = false, onDone }) {
       case 'memorias':
         return (
           <Barra>
-            <div className="flex-1 min-w-0"><PrimaryButton onClick={avancar}>Continuar</PrimaryButton></div>
+            <div className="flex-1 min-w-0"><PrimaryButton onClick={continuarMemorias}>Continuar</PrimaryButton></div>
             {/* Com memórias na lista, «Saltar» guardava-as na mesma (18.ª crítica, P2): sai. */}
-            {!(draft.coach_notes_list || []).length && <GhostButton onClick={avancar}>Saltar</GhostButton>}
+            {!(draft.coach_notes_list || []).length && !String(draft.nota_pendente || '').trim() && <GhostButton onClick={avancar}>Saltar</GhostButton>}
           </Barra>
         );
       case 'alertas':
@@ -836,6 +1020,8 @@ export default function Onboarding({ reentry = false, onDone }) {
             </PrimaryButton>
             {/* Uma prova que já está marcada não tem nada para saltar: «Continuar» deixa-a como está. */}
             {!provaExistente && <GhostButton onClick={() => {
+              // Sem a prova mostrada também (revisão da 19.ª, grave 4): ficava o id, e o fecho falhava sempre.
+              set('race_id', null);
               set('race_name', '');
               set('race_date', '');
               set('race_distance_km', '');
@@ -856,10 +1042,12 @@ export default function Onboarding({ reentry = false, onDone }) {
                 nenhum e sem conversa — o atleta ficava à espera de algo que
                 não vinha (relatado pelo utilizador). Quem quiser ver a app
                 primeiro continua a poder ir para o Início. */}
-            <PrimaryButton disabled={isSaving} onClick={() => terminar('coach')}>
-              <Sparkles size={17} /> Combinar o meu plano
+            {falhaAoGuardar && <FalhaAoGuardar />}
+            {/* aria-disabled, e não disabled: o foco fica no botão enquanto guarda. */}
+            <PrimaryButton aria-disabled={isSaving || undefined} onClick={() => terminar('coach')}>
+              {isSaving ? 'A guardar…' : <><Sparkles size={17} /> Combinar o meu plano</>}
             </PrimaryButton>
-            <GhostButton disabled={isSaving} onClick={() => terminar('home')}>
+            <GhostButton aria-disabled={isSaving || undefined} onClick={() => terminar('home')}>
               Ver o Início primeiro
             </GhostButton>
           </Barra>

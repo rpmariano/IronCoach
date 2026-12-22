@@ -349,12 +349,14 @@ export function detectPlanDivergence({
         if (!hardRun && !ginasio) continue;
         const maisPerto = naVespera.get(item.id);
         if (maisPerto && (maisPerto.raceId !== race.id || maisPerto.gap !== gap)) continue;
+        // O treino de hoje diz-se «hoje» (frase aprovada pelo Rui, 2026-12-22), e não «a 22 dez».
+        const quando = eve === today ? 'hoje' : `a ${formatDayMonth(eve)}`;
         push(
           'treino_forte_na_vespera',
           `${race.id}:${item.id}`,
-          `${raceLabelAAbrir(race)}: a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)}. ${EVE_LABEL[gap]} da prova só cabe corrida leve.`,
+          `${raceLabelAAbrir(race)}: ${quando} tens ${treinoFalado([item], eve)}. ${EVE_LABEL[gap]} da prova só cabe corrida leve.`,
           raceLabelAAbrir(race),
-          `a ${formatDayMonth(eve)} tens ${treinoFalado([item], eve)} (${EVE_LABEL[gap].toLowerCase()} da prova só cabe corrida leve)`,
+          `${quando} tens ${treinoFalado([item], eve)} (${EVE_LABEL[gap].toLowerCase()} da prova só cabe corrida leve)`,
           eveFix(item, gap),
         );
       }

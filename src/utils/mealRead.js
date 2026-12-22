@@ -85,3 +85,27 @@ export function mealReadNote(itemsCount, questionsCount) {
     ? `${que}. Revê as quantidades e responde ao que souberes antes de guardar.`
     : `${que}. Revê as quantidades antes de guardar.`;
 }
+
+/** O máximo de alimentos numa refeição revista, os lidos mais os escritos depois (o servidor dá 400 acima). */
+export const MEAL_MAX_ITEMS = 30;
+export const MEAL_MAX_ITEMS_TEXT = `No máximo ${MEAL_MAX_ITEMS} alimentos por refeição, contando os lidos das fotos.`;
+
+/** Os alimentos escritos, separados entre os que a leitura já tinha (`items_written`) e os juntados ou
+ *  mudados depois dela (`items_new`, { name, grams | null }). Um mudado conta como novo; um tirado sai
+ *  dos dois. Uma leitura de um rascunho antigo, sem a lista, toma os escritos todos como lidos. */
+export function splitWrittenAfterRead(readState, manualItems) {
+  if (!Array.isArray(readState?.writtenItems)) return { atRead: writtenItemsPayload(manualItems), novos: [], novosKeys: new Set() };
+  const lidos = readState.writtenItems.map((i) => [i.name.toLowerCase(), i.grams ?? null]);
+  const usados = new Set();
+  const atRead = [];
+  const novos = [];
+  const novosKeys = new Set();
+  (manualItems || []).forEach((m) => {
+    const name = String(m.name || '').trim();
+    if (!name) return;
+    const it = { name, grams: gramsValue(m.grams) };
+    const idx = lidos.findIndex(([n, g], k) => !usados.has(k) && n === name.toLowerCase() && g === it.grams);
+    if (idx >= 0) { usados.add(idx); atRead.push(it); } else { novos.push(it); novosKeys.add(m.key); }
+  });
+  return { atRead, novos, novosKeys };
+}

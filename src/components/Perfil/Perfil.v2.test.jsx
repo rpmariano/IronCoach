@@ -273,6 +273,17 @@ describe('Perfil — Design v2', () => {
     expect(screen.getByText(/Mede ao acordar/)).toHaveClass('v2-pfs-field-h');
   });
 
+  // 19.ª crítica, P2: o filete branco a 10% tapava o contorno do campo; nas Metas ficavam sem contorno no Claro.
+  it('os campos das Metas têm o contorno dos de Pessoal', () => {
+    ligarV2();
+    const { container } = render(<Perfil />);
+    for (const id of ['perfil-goal-weight_kg', 'perfil-calorias']) {
+      const campo = container.querySelector(`#${id}`);
+      expect(campo.style.border, id).toBe('');
+      expect(campo.className, id).toMatch(/border-\[var\(--border-control\)\]/);
+    }
+  });
+
   it('«Guardar alterações» desligado é só o :disabled comum: a .v2-btn sem fundo próprio', () => {
     ligarV2();
     render(<Perfil />);

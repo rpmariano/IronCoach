@@ -26,28 +26,48 @@ vi.mock('../../utils/trainingPlace', async (orig) => ({
 let profileUpdates;
 let coachNoteInserts;
 let raceInserts;
+let coachNoteUpdates;
+let coachNoteDeletes;
+let raceUpdates;
 
-function wireSupabase({ profilesError = null, raceError = null } = {}) {
+function wireSupabase({ profilesError = null, raceError = null, noteError = null } = {}) {
   profileUpdates = [];
   coachNoteInserts = [];
   raceInserts = [];
+  coachNoteUpdates = [];
+  coachNoteDeletes = [];
+  raceUpdates = [];
   supabase.from.mockImplementation((table) => {
     if (table === 'profiles') {
       return {
         update: (payload) => {
           profileUpdates.push(payload);
-          return { eq: () => Promise.resolve({ error: profilesError }) };
+          // A coluna em falta (42703) só recusa o pedido que a leva; o repetido sem ela passa.
+          const erro = profilesError && (profilesError.code !== '42703' || 'onboarding_done' in payload) ? profilesError : null;
+          return { eq: () => Promise.resolve({ error: erro }) };
         },
       };
     }
     if (table === 'coach_notes') {
       return {
-        insert: (row) => { coachNoteInserts.push(row); return Promise.resolve({ error: null }); },
+        insert: (row) => { coachNoteInserts.push(row); return Promise.resolve({ error: noteError }); },
+        update: (patch) => ({ eq: (_c, id) => { coachNoteUpdates.push({ id, ...patch }); return Promise.resolve({ error: noteError }); } }),
+        delete: () => {
+          const q = { eq: (c, v) => { if (c === 'id') coachNoteDeletes.push(v); return q; }, then: (r) => Promise.resolve({ error: noteError }).then(r) };
+          return q;
+        },
         select: () => ({ eq: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) }),
       };
     }
     if (table === 'race_events') {
       return {
+        update: (patch) => {
+          const q = {
+            eq: (c, v) => { if (c === 'id') raceUpdates.push({ id: v, ...patch }); return q; },
+            select: () => ({ single: () => Promise.resolve({ data: { id: raceUpdates.at(-1)?.id, ...patch }, error: null }) }),
+          };
+          return q;
+        },
         insert: (row) => {
           raceInserts.push(row);
           return {
@@ -472,6 +492,26 @@ describe('Onboarding — o que fica gravado', () => {
     expect(coachNoteInserts[1].note).toMatch(/20 km por semana, 3 dias por semana/);
   });
 
+  // 19.ª crítica, P2: «35.5 km · 1 dias» no resumo e na nota gravada.
+  it('os km com vírgula e «1 dia» no singular, na nota gravada', async () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar(/Voltar depois de uma pausa/);
+    clicar('Continuar');
+    fireEvent.change(screen.getByLabelText(/Km por semana/), { target: { value: '35,5' } });
+    fireEvent.change(screen.getByLabelText(/Dias por semana/), { target: { value: '1' } });
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Ainda não tenho prova marcada');
+    expect(screen.getByText('35,5 km · 1 dia')).toBeInTheDocument();
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(coachNoteInserts.length).toBe(2));
+    expect(coachNoteInserts[1].note).toMatch(/35,5 km por semana, 1 dia por semana/);
+  });
+
   it('o atleta pode adicionar memórias por chips de exemplos e são guardadas em coach_notes', async () => {
     renderOnboarding();
     clicar('Vamos a isso');
@@ -646,6 +686,7 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Vamos a isso');
     clicar('Continuar');
     clicar('Continuar');
+    clicar(/Um a três anos/);
     clicar('Continuar');
     clicar('Continuar');
     clicar('Continuar'); // → alertas
@@ -660,6 +701,9 @@ describe('Onboarding — o que fica gravado', () => {
 
     await waitFor(() => expect(useAppStore.getState().openCreationMode).toBe('race'));
     expect(useAppStore.getState().racePrefill).toMatchObject({ name: 'Meia de Lisboa', location: 'Lisboa', target_time: '1:45:00' });
+    // 19.ª crítica, P2: diz porquê, e leva o nível já dito no arranque.
+    expect(useAppStore.getState().racePrefill.notice).toBe('Não consegui guardar a prova. Confirma os dados e guarda outra vez.');
+    expect(useAppStore.getState().racePrefill.experience_level).toBe('medio');
   });
 
   it('sem prova declarada não abre formulário nenhum', async () => {
@@ -872,6 +916,18 @@ describe('Onboarding — memórias (17.ª crítica, P2)', () => {
     expect(screen.getAllByRole('button', { name: /^Remover nota/ })).toHaveLength(1);
   });
 
+  // 19.ª crítica, P2: escrita e não juntada com o +, perdia-se com «Continuar».
+  it('«Continuar» junta a memória escrita e não adicionada; sem «Saltar» enquanto há texto', () => {
+    irParaMemorias();
+    fireEvent.change(screen.getByLabelText('Nova memória'), { target: { value: 'Só treino depois das 19h' } });
+    expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
+    clicar('Continuar');
+    expect(passo()).not.toBe('memorias');
+    fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
+    expect(screen.getByRole('button', { name: 'Remover nota: Só treino depois das 19h' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nova memória')).toHaveValue('');
+  });
+
   it('tirar uma nota leva o foco à seguinte, e a última ao campo', async () => {
     irParaMemorias();
     const campo = screen.getByLabelText('Nova memória');
@@ -964,6 +1020,30 @@ describe('Onboarding — a Carol responde', () => {
     const nota = screen.getByTestId('carol-note');
     expect(nota).toHaveTextContent('É já esta semana. Não há plano que caiba; preparo-te a véspera e o dia.');
     expect(nota).not.toHaveTextContent(/0 semanas/);
+  });
+
+  // Frase aprovada pelo Rui (2026-12-22): com nome, na semana da prova o fecho diz «{Prova}: é já esta semana.»
+  it('prova nesta semana, com nome: o fecho diz que é já esta semana', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar('Continuar');
+    fireEvent.change(screen.getByLabelText(/Km por semana/), { target: { value: '30' } });
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar'); // memorias
+    clicar('Continuar'); // alertas -> prova
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: 'Corrida do Tejo' } });
+    fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: iso } });
+    fireEvent.change(screen.getByLabelText(/Dist/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Local/), { target: { value: 'Lisboa' } });
+    fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '0:55:00' } });
+    clicar('Continuar');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Corrida do Tejo: é já esta semana.');
+    expect(screen.getByText('Podes mudar isto quando quiseres: os teus dados e as notas no Perfil, a prova em Provas.')).toBeInTheDocument();
   });
 
   it('na reentrada com a prova já marcada, o objetivo não promete perguntar a data', () => {
@@ -1156,5 +1236,134 @@ describe('Onboarding — revisão da 18.ª', () => {
     // O rascunho grava-se com debounce: espera-se mais do que ele.
     await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
     expect(localStorage.getItem('ironcoach_onboarding_draft_user-1')).toBeNull();
+  });
+});
+
+/* 19.ª crítica, P1: o fim do arranque guarda de verdade (ou diz que não) e a reentrada grava por cima. */
+describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
+  const irPara = (chave) => {
+    for (let i = 0; i < 10 && passo() !== chave; i += 1) clicar('Continuar');
+    expect(passo()).toBe(chave);
+  };
+  const dataDaProva = addDaysISO(todayISO(), 60);
+  const prova = { id: 'race-1', name: 'Atlantic Cliff', date: dataDaProva, distance_km: 10, race_type: 'estrada', location: 'Sintra', target_time: '55:00', status: 'agendada' };
+  const notas = [
+    { id: 'n-obj', category: 'objetivo_pessoal', note: 'Preparar uma prova: estrada ou trail, com data marcada.' },
+    { id: 'n-disp', category: 'disponibilidade', note: 'No arranque declarou 30 km por semana, 3 dias por semana.' },
+    { id: 'n-fascite', category: 'saude', note: 'Fascite plantar' },
+    { id: 'n-carol', category: 'objetivo_pessoal', note: 'Quer baixar dos 50 minutos.' },
+  ];
+  const reentrar = () => {
+    seedStore({ id: 'user-1', onboarding_done: true });
+    useAppStore.setState({ coachNotes: notas, raceEvents: [prova] });
+    renderOnboarding({ reentry: true, onDone: vi.fn() });
+  };
+
+  it('a gravação falha: fica no fecho com o aviso, o rascunho fica e não se marca como feito', async () => {
+    wireSupabase({ profilesError: { code: '503', message: 'Service Unavailable' } });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onDone = vi.fn();
+    renderOnboarding({ onDone });
+    clicar('Vamos a isso');
+    fireEvent.change(screen.getByLabelText(/Como te chamo/), { target: { value: 'Rui' } });
+    percorrerTudoAPartirDoPasso2();
+    clicar('Ver o Início primeiro');
+    expect(await screen.findByTestId('arr-falha-guardar')).toHaveTextContent('Não consegui guardar as tuas respostas');
+    expect(passo()).toBe('fecho');
+    expect(onDone).not.toHaveBeenCalled();
+    expect(localStorage.getItem(onboardingLocalKey('user-1'))).toBeNull();
+    expect(useAppStore.getState().profile.onboarding_done).toBeFalsy();
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+    expect(localStorage.getItem('ironcoach_onboarding_draft_user-1')).toContain('Rui');
+
+    // A rede volta: o mesmo botão guarda e sai.
+    wireSupabase();
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(useAppStore.getState().profile.onboarding_done).toBe(true);
+  });
+
+  it('uma nota que não fica também trava o fim, e o perfil não se marca', async () => {
+    wireSupabase({ noteError: { code: '503', message: 'x' } });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    fireEvent.click(screen.getByRole('button', { name: /Manter-me saudável/ }));
+    irPara('prova');
+    clicar('Ainda não tenho prova marcada');
+    clicar('Ver o Início primeiro');
+    expect(await screen.findByTestId('arr-falha-guardar')).toBeInTheDocument();
+    expect(profileUpdates).toHaveLength(0);
+  });
+
+  it('enquanto guarda, o botão diz «A guardar…» e o arranque não se fecha antes do fim', async () => {
+    let soltar;
+    const aGuardar = new Promise((r) => { soltar = r; });
+    wireSupabase();
+    const base = supabase.from.getMockImplementation();
+    supabase.from.mockImplementation((t) => {
+      if (t !== 'profiles') return base(t);
+      return { update: (p) => { profileUpdates.push(p); return { eq: () => aGuardar.then(() => ({ error: null })) }; } };
+    });
+    const onSaving = vi.fn();
+    const onDone = vi.fn();
+    renderOnboarding({ onDone, onSaving });
+    percorrerTudo();
+    clicar('Combinar o meu plano');
+    expect(await screen.findByRole('button', { name: 'A guardar…' })).toHaveAttribute('aria-disabled', 'true');
+    expect(onSaving).toHaveBeenCalledWith(true);
+    expect(onDone).not.toHaveBeenCalled();
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it('reentrada: mudar a distância grava por cima da prova mostrada, pelo id', async () => {
+    reentrar();
+    irPara('prova');
+    fireEvent.change(screen.getByLabelText(/Distância/), { target: { value: '12' } });
+    irPara('fecho');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(raceUpdates).toHaveLength(1));
+    expect(raceUpdates[0]).toMatchObject({ id: 'race-1', distance_km: 12 });
+    expect(raceInserts).toHaveLength(0);
+  });
+
+  it('reentrada: mudar só a data não cria uma segunda prova', async () => {
+    reentrar();
+    irPara('prova');
+    fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: addDaysISO(dataDaProva, 1) } });
+    irPara('fecho');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(raceUpdates).toHaveLength(1));
+    expect(raceInserts).toHaveLength(0);
+    expect(useAppStore.getState().raceEvents).toHaveLength(1);
+  });
+
+  it('reentrada: a memória tirada da lista apaga-se; as que não se mostraram ficam', async () => {
+    reentrar();
+    irPara('memorias');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover nota: Fascite plantar' }));
+    irPara('fecho');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    expect(coachNoteDeletes).toEqual(['n-fascite']);
+  });
+
+  it('reentrada: outro objetivo e outros km substituem as notas, sem juntar novas', async () => {
+    reentrar();
+    irPara('objetivo');
+    fireEvent.click(screen.getByRole('button', { name: /Manter-me saudável/ }));
+    irPara('como-corres');
+    fireEvent.change(screen.getByLabelText(/km por semana/i), { target: { value: '45' } });
+    irPara('fecho');
+    clicar('Ver o Início primeiro');
+    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    expect(coachNoteUpdates.map((u) => u.id).sort()).toEqual(['n-disp', 'n-obj']);
+    expect(coachNoteUpdates.find((u) => u.id === 'n-obj').note).toMatch(/^Manter-me saudável/);
+    expect(coachNoteUpdates.find((u) => u.id === 'n-disp').note).toMatch(/45 km por semana/);
+    expect(coachNoteInserts).toHaveLength(0);
+    // A nota da Carol sobre o objetivo não se toca.
+    expect(coachNoteUpdates.some((u) => u.id === 'n-carol')).toBe(false);
   });
 });

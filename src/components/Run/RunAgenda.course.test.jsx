@@ -134,6 +134,22 @@ describe('RunAgenda — percurso (GPX)', () => {
     await waitFor(() => expect(screen.getByTestId('race-hub-course')).toHaveTextContent('Carregar o percurso (GPX)'));
   });
 
+  // 19.ª crítica, P2: sem «Anular», e o foco caía no body.
+  it('tirar o percurso tem «Anular», que o põe outra vez; o foco fica no «Carregar»', async () => {
+    renderAgenda();
+    fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });
+    await waitFor(() => expect(mocks.updates).toHaveLength(1));
+    const perfil = mocks.updates[0].patch.course_profile;
+    const hub = screen.getByTestId('race-hub-course');
+    await waitFor(() => expect(hub.querySelector('[data-testid="course-gpx-remove"]')).not.toBeNull());
+    fireEvent.click(hub.querySelector('[data-testid="course-gpx-remove"]'));
+    await waitFor(() => expect(mocks.updates).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId('race-hub-course').querySelector('[data-testid="course-gpx-load"]')).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(mocks.updates).toHaveLength(3));
+    expect(mocks.updates[2].patch.course_profile).toEqual(perfil);
+  });
+
   it('nos Detalhes: a distância do GPX sugere-se e só entra no campo quando o atleta aceita', async () => {
     renderAgenda();
     fireEvent.change(hubInput(), { target: { files: [gpxFile()] } });

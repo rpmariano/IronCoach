@@ -97,6 +97,19 @@ describe('O registo à mão · Design v2', () => {
     expect(screen.getByRole('button', { name: 'Guardar alterações' })).toBeEnabled();
   });
 
+  // 19.ª crítica, P2: apagar a distância e o tempo de uma corrida gravada e guardar levava null aos dois.
+  it('a editar, apagar a distância e o tempo que a corrida tinha não deixa guardar e diz o que falta', async () => {
+    const antiga = { id: 'r-old', name: 'Corrida antiga', date: todayISO(), kind: 'treino', training_type: 'continuo', distance_km: 8, duration_seconds: 2700, details: {}, photo_paths: [] };
+    useAppStore.setState({ runs: [antiga] });
+    render(<RunRegistration onClose={vi.fn()} runIdToEdit="r-old" />);
+    await screen.findByTestId('v2-reg-step5');
+    fireEvent.change(screen.getByLabelText('Distância (km)'), { target: { value: '' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(await screen.findByText('Para guardar, faltam a distância e o tempo.')).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
   it('escrever um dado no passo 5 conta-o no resumo', () => {
     aMao();
     const passo5 = screen.getByTestId('v2-reg-step5');
@@ -333,6 +346,24 @@ describe('O registo à mão · Guardar grava logo (8.ª crítica)', () => {
     expect(useAppStore.getState().runs.map((r) => r.id)).toEqual(['run-m']);
     // Não se insiste: a segunda confirmação já não oferece.
     expect(within(outra).queryByRole('button', { name: 'Juntar mais dados' })).toBeNull();
+  });
+
+  // 19.ª crítica, P2: o aviso dizia que as alterações se perdiam, com a corrida já guardada.
+  it('«Juntar mais dados» e sair sem mexer: fecha sem «Tens alterações por guardar»', async () => {
+    const onClose = vi.fn();
+    mocks.invoke.mockResolvedValueOnce({ data: { run: gravada }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '8' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByTestId('v2-runreg-save'));
+    const confirmacao = await screen.findByTestId('record-confirmation');
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Juntar mais dados' }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    await screen.findByTestId('run-already-saved');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    expect(screen.queryByText(/alterações por guardar/)).toBeNull();
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('um print junto depois: reanalisa essa corrida, e o que ele escreveu à mão ganha', async () => {

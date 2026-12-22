@@ -42,6 +42,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { EXPERIENCE_LEVELS, experienceLevelDescription } from '../../utils/experience';
 import ExperienceLevelHelp from '../shared/ExperienceLevelHelp';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import { assessRaceViability, knownRecentWeeklyVolume } from '../../utils/raceViability';
 import { outlookForRace, volumeReadingNote, volumeReadingText } from '../../utils/raceVolumeText';
 import { raceLabel } from '../../utils/planDivergence';
@@ -244,6 +245,9 @@ function RunAgenda({ onClose, onRestart = null }) {
   useEffect(() => {
     if (racePrefillRef.current) useAppStore.getState().setRacePrefill(null);
   }, []);
+  /* O aviso que vem com o pré-preenchimento (19.ª crítica, P2): a prova do arranque recusada pelo servidor
+     abria este formulário sem uma palavra. Fica fora do rascunho: não é um campo da prova. */
+  const [prefillNotice, setPrefillNotice] = useState(() => racePrefillRef.current?.notice || null);
 
   const editingEventId = editingRaceId;
   const isFormOpen = true;
@@ -449,7 +453,10 @@ function RunAgenda({ onClose, onRestart = null }) {
       // de categoria por poucos km de D+ convertido (ver racePlanEngine.js).
       distanceKm,
       experienceLevel,
-      weeksToRace: prepWeeksForViability >= 0 ? prepWeeksForViability : 0,
+      /* A prova de amanhã a 6 dias (19.ª crítica, P2): a fórmula não avalia 0 semanas (passada ou de hoje),
+         e a 2 ou 3 dias o aviso de tempo faltava quando é mais preciso. Por vir, conta como «menos de uma
+         semana». A de hoje continua sem avaliação, como a fórmula decide. */
+      weeksToRace: prepWeeksForViability > 0 ? prepWeeksForViability : (draft.date > todayIso ? 0.5 : 0),
       weeklyVolumeKm: weeklyVol,
       racePriority: draft.race_priority,
     }) };
@@ -630,12 +637,15 @@ function RunAgenda({ onClose, onRestart = null }) {
         );
         setResumed(persisted && !locked ? { savedAt } : null);
         setIsDirty(!!persisted && !locked);
+        /* Uma prova gravada com tempo: é o tempo que manda (19.ª crítica, P1). A null, mudar a distância (à
+           mão ou com «Usar os valores do GPX») deixava o ritmo antigo, e guardava-se 47:00 a 4:42 em 15 km. */
+        lastEditedTargetRef.current = parseDurationToSeconds((persisted && !locked ? { ...canonical, ...persisted } : canonical).target_time) ? 'time' : null;
         setActivePage('hub');
       }
     } else {
       // Uma prova nova não depende das gravadas: a lista a chegar depois esvaziava o que já estava no formulário.
       if (alreadyRestored) return;
-      const prefill = racePrefillRef.current;
+      const prefill = racePrefillRef.current ? (({ notice: _notice, ...campos }) => campos)(racePrefillRef.current) : null;
       const base = prefill ? { ...EMPTY_DRAFT, ...prefill, target_time: normalizeTargetTimeValue(prefill.target_time) } : EMPTY_DRAFT;
       /* A prioridade por omissão (17.ª crítica, P2): «Principal» só quando ainda não há outra prova
          principal por vir nem um plano aceite a preparar outra; senão «Secundária», e o aviso «Vai
@@ -790,14 +800,27 @@ function RunAgenda({ onClose, onRestart = null }) {
       setCourseBusy(false);
     }
   };
-  const handleCourseRemove = async () => {
+  /* Tirar o percurso (19.ª crítica, P2): sem confirmação nem «Anular», e o foco caía no body. Agora com
+     «Anular», que o põe outra vez, e o foco no botão de juntar um percurso, que fica no lugar dele. */
+  const handleCourseRemove = async (e) => {
+    const antes = draft.course_profile;
+    // O painel tocado (há um no hub e outro nos Detalhes): o foco fica nele.
+    const caixa = e?.currentTarget?.closest?.('[data-testid="course-profile"]')?.parentElement || document;
     setCourseBusy(true);
     setCourseError(null);
     try {
-      if (await persistCourse(null)) showToast('Percurso removido.', 'success');
+      if (await persistCourse(null)) {
+        showUndoToast(showToast, 'Percurso removido.', () => { persistCourse(antes); });
+        setTimeout(() => caixa.querySelector('[data-testid="course-gpx-load"]')?.focus(), 0);
+      }
     } finally {
       setCourseBusy(false);
     }
+  };
+  // «Usar os valores do GPX»: o botão sai e o foco ia para o body; vai para a distância.
+  const applyCourseAndFocus = (s) => {
+    handleCourseApply(s);
+    setTimeout(() => document.getElementById('ra-distancia')?.focus(), 0);
   };
   // A sugestão do GPX (distância, D+) só entra quando o atleta a aceita — e pelo caminho dos
   // campos, para o ritmo/tempo e o nível acompanharem como se a escrevesse à mão.
@@ -1406,6 +1429,9 @@ function RunAgenda({ onClose, onRestart = null }) {
           )}
 
           <DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />
+          {prefillNotice && !editingEventId && (
+            <p role="status" className="text-[13px] font-semibold mb-3" style={{ color: 'var(--warn)' }} data-testid="race-prefill-notice">{prefillNotice}</p>
+          )}
 
           {subnav}
 
@@ -1789,7 +1815,7 @@ function RunAgenda({ onClose, onRestart = null }) {
               {/* Percurso (GPX, opcional) */}
               <div>
                 <span className="text-[11px] text-[var(--text-3)] mb-1 block">Percurso (opcional)</span>
-                <CourseProfilePanel {...coursePanelProps} onApplySuggestion={handleCourseApply} showMap={false} />
+                <CourseProfilePanel {...coursePanelProps} onApplySuggestion={applyCourseAndFocus} showMap={false} />
               </div>
 
               {/* Notas (opcional) */}

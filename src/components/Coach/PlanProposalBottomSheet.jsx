@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Sparkles, Check, Target } from 'lucide-react';
 import { buildPlanDays, diffDaysISO, PlanDayCard, DisclaimerNutricional, diaTemSugestao } from '../Home/WeeklyPlanCard';
-import { formatDayMonth } from '../../utils/homeModels';
+import { formatDayMonth, formatDayRange } from '../../utils/homeModels';
+import { fmtNumber } from '../../utils/verdicts/shared';
 import { PLAN_PART_DAYS } from '../../utils/planContinuation';
 import PremiumModal from '../shared/PremiumModal';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
@@ -14,7 +15,7 @@ const GOAL_LABELS = {
   carbs_goal: { label: 'Hidratos de carbono', unit: 'g/dia' },
   fat_goal: { label: 'Gordura', unit: 'g/dia' },
   water_goal_ml: { label: 'Água', unit: 'ml/dia' },
-  goal_weight_kg: { label: 'Peso alvo', unit: 'kg' },
+  goal_weight_kg: { label: 'Peso-alvo', unit: 'kg' },
   goal_body_fat_pct: { label: 'Gordura corporal alvo', unit: '%' },
   goal_muscle_mass_kg: { label: 'Massa muscular alvo', unit: 'kg' },
   goal_lean_body_mass_kg: { label: 'Massa magra alvo', unit: 'kg' },
@@ -93,7 +94,8 @@ export function PlanProposalBottomSheet({
   const subtitle = both
     ? 'Objetivos e plano por rever'
     : plan
-      ? `Período: ${plan.period_start} a ${plan.period_end}${raceTarget ? `, para ${raceTarget.name}` : ''}`
+      // «23 dez a 19 jan», e não as datas em bruto (19.ª crítica, P2).
+      ? `Período: ${formatDayRange(plan.period_start, plan.period_end) || `${plan.period_start} a ${plan.period_end}`}${raceTarget ? `, para ${raceTarget.name}` : ''}`
       : undefined;
 
   // O que o plano traz, numa frase (caminhadas contadas à parte das corridas, runKinds.ts, 2026-10-05).
@@ -152,7 +154,10 @@ export function PlanProposalBottomSheet({
                 .filter(([k]) => !k.endsWith('_set_by_coach'))
                 .map(([k, newVal]) => {
                   const meta = GOAL_LABELS[k] || { label: k, unit: '' };
-                  const show = (v) => (v == null || v === '' ? 'sem valor' : `${meta.format ? meta.format(v) : v}${meta.unit ? ` ${meta.unit}` : ''}`);
+                  /* Os números à portuguesa (19.ª crítica, P2): «71,5 kg», «2 650 kcal/dia», e não «71.5» nem «2650». */
+                  const num = (v) => (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))
+                    ? fmtNumber(v, Number.isInteger(Number(v)) ? 0 : 1) : v);
+                  const show = (v) => (v == null || v === '' ? 'sem valor' : `${meta.format ? meta.format(v) : num(v)}${meta.unit ? ` ${meta.unit}` : ''}`);
                   return (
                     <li key={k}>
                       <span style={{ color: 'var(--v2-ink2)' }}>{meta.label}</span>

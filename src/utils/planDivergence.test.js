@@ -121,6 +121,20 @@ describe('detectPlanDivergence — quando a realidade se afastou do plano', () =
     r.reasons.forEach((x) => expectCarolVoice(x.text));
   });
 
+  // Frase aprovada pelo Rui (2026-12-22): o treino forte de hoje diz-se «hoje», nas duas frases.
+  it('o treino forte de hoje, na véspera, diz-se «hoje»', () => {
+    const r = detectPlanDivergence({
+      today: '2026-09-19', coachPlans: [plan()],
+      raceEvents: [race({ date: '2026-09-20' })],
+      coachPlanItems: [
+        item({ id: 'i-prova', planned_date: '2026-09-20', training_type: 'prova' }),
+        item({ id: 'i-int', planned_date: '2026-09-19', training_type: 'intervalos' }),
+      ],
+    });
+    expect(r.reasons[0].text).toBe('Corrida do Tejo (20 set): hoje tens um treino intervalado. Na véspera da prova só cabe corrida leve.');
+    expect(r.reasons[0].rest).toBe('hoje tens um treino intervalado (na véspera da prova só cabe corrida leve)');
+  });
+
   /* Revisão de 2026-09-26: 20 minutos de mobilidade ligeira a dois dias de
      uma prova de treino (c) contavam como «treino duro». */
   it('ginásio leve a dois dias da prova não é trabalho duro', () => {

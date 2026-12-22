@@ -21,6 +21,7 @@ const deleteAllCheckins = vi.fn();
 const renderCard = () => render(<ToastProvider><CheckinCard /></ToastProvider>);
 
 beforeEach(() => {
+  window.localStorage.clear();
   saveDailyCheckin.mockReset().mockResolvedValue({ ok: true, alarms: [] });
   setCycleConsent.mockReset().mockResolvedValue(true);
   deleteAllCheckins.mockReset().mockResolvedValue(true);
@@ -161,6 +162,57 @@ describe('CheckinCard', () => {
     renderCard();
     fireEvent.click(screen.getByTestId('checkin-card'));
     expect(screen.queryByText(/ciclo menstrual/)).not.toBeInTheDocument();
+  });
+
+  // 19.ª crítica, P2: fechar depois de uma falha perdia as escolhas.
+  // Revisão da 19.ª: aberta antes da meia-noite, a folha continua a escrever no rascunho do dia em que abriu.
+  it('a folha aberta à meia-noite não passa a escrever na chave do dia novo', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 30));
+      renderCard();
+      fireEvent.click(screen.getByTestId('checkin-card'));
+      fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
+      vi.setSystemTime(new Date(2026, 11, 23, 0, 0, 30));
+      fireEvent.click(screen.getByRole('button', { name: /Como está a energia\? 3 de 5/ }));
+      const chaves = Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho'));
+      expect(chaves).toEqual([expect.stringContaining('2026-12-22')]);
+      expect(JSON.parse(window.localStorage.getItem(chaves[0]))).toMatchObject({ sleep: 4, energy: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('19.ª crítica (P2): fechar com escolhas por guardar e reabrir: estão lá; guardado, o rascunho sai', async () => {
+    saveDailyCheckin.mockResolvedValueOnce({ ok: false });
+    await guardarComDor();
+    await screen.findByTestId('checkin-save-error');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    expect(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Dores?')).toHaveValue('5');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saveDailyCheckin).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho'))).toEqual([]));
+  });
+
+  it('19.ª crítica (P3): o botão diz só o que falta', () => {
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: /Como dormiste\? 4 de 5/ }));
+    expect(screen.getByRole('button', { name: 'Falta escolher a energia e o stress' })).toBeInTheDocument();
+  });
+
+  it('19.ª crítica (P2): a falha do ciclo diz-se dentro da folha, sem tapar os botões', async () => {
+    setCycleConsent.mockResolvedValue(false);
+    useAppStore.setState({ profile: { id: 'u1', gender: 'F', cycle_tracking_consent_at: null } });
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: /Registar também o ciclo menstrual/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aceito registar' }));
+    expect(await screen.findByTestId('checkin-cycle-error')).toHaveTextContent('Não consegui guardar a tua escolha. Tenta outra vez.');
+    expect(screen.getByRole('button', { name: 'Aceito registar' })).toBeInTheDocument();
   });
 
   it('num perfil feminino, o ciclo só pergunta depois de aceitar', async () => {

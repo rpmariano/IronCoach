@@ -34,12 +34,12 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
 import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
-import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
+import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
-import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
+import { MEAL_MAX_ITEMS, MEAL_MAX_ITEMS_TEXT, MEAL_MAX_QUESTIONS, gramsProblem, splitWrittenAfterRead, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 import { sameAccount } from '../../utils/accountScope';
 import { printsCount, printsFull, printsLeftOut } from '../../utils/printsText';
 
@@ -59,6 +59,10 @@ const MEAL_TYPES = [
 
 // O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
 const EMPTY_TEXT = 'Escreve um alimento, ou descreve a refeição nas observações.';
+const MEAL_READ_FIRST_TEXT = 'Primeiro leio as fotos. Depois revês e guardas.';
+const MEAL_WAIT_READ_TEXT = 'Espera que eu acabe de ler as fotos.';
+// A editar, um alimento sem nome saía da refeição ao guardar, calado (19.ª crítica, P2).
+const ITEM_NAME_MISSING = 'Falta o nome deste alimento: escreve-o, ou tira-o da lista.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-meal
 const MAX_NOTES = 500; // espelha MAX_NOTES_LENGTH em supabase/functions/analyze-meal
 
@@ -159,6 +163,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readNote, setReadNote] = useState(null);
   const [readState, setReadState] = useState(null); // { count, written, items, facts } | null
   const [readAttempt, setReadAttempt] = useState(null); // { count, written } | null
+  // A leitura bateu na quota (429): guardar dava o mesmo, e a barra não promete «A análise vem logo a seguir».
+  const [readQuota, setReadQuota] = useState(false);
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
@@ -216,7 +222,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // v2 (como o ginásio, #120): «Preencher à mão» abre o formulário inteiro sem passar pelas fotos.
   const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
-  const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  /* Só fotos já são alterações (19.ª crítica, P1): o ✕ fechava sem aviso e perdia-as. */
+  const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
 
   // Ao gravar uma refeição NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da refeição — mesmo padrão de RunAgenda.jsx
@@ -332,6 +339,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (persisted.itemName !== undefined) setItemName(persisted.itemName);
     if (persisted.itemGrams !== undefined) setItemGrams(persisted.itemGrams);
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
+    // A leitura e as correções também voltam (19.ª crítica, P2): só as fotos voltavam, e era preciso reler.
+    if (persisted.readState) setReadState(persisted.readState);
+    if (persisted.readQs) setReadQs(persisted.readQs);
+    if (persisted.readAnswers) setReadAnswers(persisted.readAnswers);
+    if (persisted.readNote !== undefined) setReadNote(persisted.readNote);
+    if (persisted.readAttempt) setReadAttempt(persisted.readAttempt);
     setIsFormDirty(true);
   }, [mealIdToEdit, draftStorageKey]);
 
@@ -341,6 +354,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // logo abaixo): em localStorage estouravam a quota.
   usePersistedFormDraft(draftStorageKey, {
     date, mealTime, mealType, notes, manualItems, itemName, itemGrams, planChoice,
+    readState, readQs, readAnswers, readNote, readAttempt,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation });
@@ -452,25 +466,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     });
   };
 
-  // A leitura vale enquanto as fotos, os alimentos escritos e as observações forem os mesmos.
-  const writtenSig = writtenSignature(manualItems, notes);
-  const readValid = !!readState && readState.count === photos.length && readState.written === writtenSig;
-  const attemptValid = !!readAttempt && readAttempt.count === photos.length && readAttempt.written === writtenSig;
-  /* Mexer na lista ou nas observações depois de ler deixa a leitura por refazer (17.ª crítica, P2): era
-     sem aviso, e as gramas corrigidas e as respostas iam-se. Avisa uma vez, com «Anular», que repõe a
-     lista e as observações como estavam, e a leitura com elas. */
-  const validSnapRef = useRef(null);
-  useEffect(() => {
-    if (readValid) { validSnapRef.current = { manualItems, notes }; return; }
-    const snap = validSnapRef.current;
-    validSnapRef.current = null;
-    if (!snap || !readState || readState.count !== photos.length) return;
-    showUndoToast(showToast, 'A lista mudou: a leitura das fotos fica por refazer.', () => {
-      setManualItems(snap.manualItems);
-      setNotes(snap.notes);
-      return true;
-    });
-  }, [writtenSig, readValid]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A leitura vale enquanto as fotos forem as mesmas. Juntar, mudar ou tirar um alimento escrito depois
+     de ler já não a deita fora (A4-3, contrato items_new do Backend c592f2f0/a5652c2a): o que mudou vai
+     em `items_new` ao guardar, e a Carol estima-o aí. As observações também não (19.ª crítica, P1). */
+  const writtenSig = writtenSignature(manualItems);
+  const readValid = !!readState && readState.count === photos.length;
+  /* Os escritos à vista: sem leitura, todos; com ela, os juntados depois (os de antes já vêm na lista lida). */
+  const writtenAfterRead = readValid ? splitWrittenAfterRead(readState, manualItems) : null;
+  const visibleManualItems = writtenAfterRead ? manualItems.filter((i) => writtenAfterRead.novosKeys.has(i.key)) : manualItems;
+  const attemptValid = !!readAttempt && readAttempt.count === photos.length;
   const needsRead = !mealIdToEdit && printsNeedRead({
     photosCount: photos.length,
     readCount: readValid ? readState.count : null,
@@ -478,6 +482,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   });
 
   // «Ler e preencher»: lê as fotos (com os escritos e as observações) sem gravar.
+  // «Primeiro leio as fotos» sai quando a leitura acaba (o resultado diz-se na nota dela).
+  useEffect(() => {
+    if (!reading && (errorMsg === MEAL_READ_FIRST_TEXT || errorMsg === MEAL_WAIT_READ_TEXT)) setErrorMsg('');
+  }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
@@ -485,6 +493,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const seq = ++readSeqRef.current;
     const count = photos.length;
     const written = writtenSig;
+    // Reler por cima de uma leitura válida (19.ª crítica, P2): as correções e as respostas voltam com «Anular».
+    const antes = readValid ? { readState, readQs, readAnswers, readNote } : null;
+    const notesAtRead = notes.trim();
     try {
       const writtenItems = writtenItemsPayload(manualItems);
       const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
@@ -501,20 +512,38 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
-      if (!items.length) {
+      // Reler sem ver nada não deita fora a leitura que havia (revisão da 19.ª, médio 11).
+      if (!items.length && antes) {
+        setReadNote({ tone: 'warn', text: 'Desta vez não vi alimentos nas fotos. Fica a leitura de antes.' });
+      } else if (!items.length) {
         setReadState(null); setReadQs([]); setReadAnswers({});
         setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
-        setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [] });
+        setReadState({ count, written, writtenItems: writtenItemsPayload(manualItems), items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [], notes: notesAtRead });
         setReadQs(qs);
         setReadAnswers({});
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
         setIsFormDirty(true);
+        if (antes) {
+          showUndoToast(showToast, 'Li as fotos outra vez.', () => {
+            setReadState(antes.readState);
+            setReadQs(antes.readQs);
+            setReadAnswers(antes.readAnswers);
+            setReadNote(antes.readNote);
+            return true;
+          });
+        }
       }
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
+      if (isQuotaError(err)) setReadQuota(true);
+      // Reler que falha mantém a leitura, as correções e as respostas (revisão da 19.ª, médio 11).
+      if (antes) {
+        setReadNote({ tone: 'warn', text: `${err.message || 'Não consegui ler as fotos agora.'} Fica a leitura de antes.` });
+        return;
+      }
       setReadState(null); setReadQs([]); setReadAnswers({});
       setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou guardar assim: eu leio as fotos ao guardar.` });
     } finally {
@@ -529,9 +558,44 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setReadState(prev => (prev ? { ...prev, items: prev.items.map(i => (i.key === key ? { ...i, ...patch } : i)) } : prev));
     setIsFormDirty(true);
   };
+  /* Tirar um alimento lido (19.ª crítica, P2): com «Anular»; as perguntas sobre ele saem; o foco vai
+     para o «Tirar» seguinte (ou o anterior), em vez de saltar para o título. */
+  const readListRef = useRef(null);
   const removeReadItem = (key) => {
+    if (!readState) return;
+    const idx = readState.items.findIndex(i => i.key === key);
+    const item = readState.items[idx];
+    if (!item) return;
+    const antes = { readState, readQs, readAnswers };
+    const nome = String(item.name || '').trim().toLowerCase();
+    const sobreEle = (q) => String(q?.item_name || '').trim().toLowerCase() === nome;
+    const ficam = readQs.filter(q => !sobreEle(q));
     setReadState(prev => (prev ? { ...prev, items: prev.items.filter(i => i.key !== key) } : prev));
+    if (ficam.length !== readQs.length) {
+      setReadQs(ficam);
+      setReadAnswers(prev => Object.fromEntries(Object.entries(prev || {}).filter(([id]) => ficam.some(q => q.id === id))));
+    }
     setIsFormDirty(true);
+    setTimeout(() => {
+      const botoes = [...(readListRef.current?.querySelectorAll('button[aria-label^="Tirar "]') || [])];
+      (botoes[Math.min(idx, botoes.length - 1)] || itemNameRef.current)?.focus();
+    }, 0);
+    /* «Anular» repõe só esse alimento, no lugar dele, e as perguntas e respostas sobre ele (revisão da 19.ª):
+       repunha a leitura inteira e perdia as gramas corrigidas entretanto. */
+    const perguntasDele = readQs.filter(sobreEle);
+    const respostasDele = Object.fromEntries(Object.entries(readAnswers || {}).filter(([id]) => perguntasDele.some(q => q.id === id)));
+    showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
+      setReadState(prev => {
+        if (!prev) return antes.readState;
+        if (prev.items.some(i => i.key === key)) return prev;
+        const items = [...prev.items];
+        items.splice(Math.min(idx, items.length), 0, item);
+        return { ...prev, items };
+      });
+      setReadQs(prev => [...prev, ...perguntasDele.filter(q => !prev.some(p => p.id === q.id))]);
+      setReadAnswers(prev => ({ ...respostasDele, ...(prev || {}) }));
+      return true;
+    });
   };
 
   // ----------------------------------
@@ -544,12 +608,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com a leitura revista, grava o que ele reviu e as respostas — sem voltar a ler as fotos.
     // Sem ela (a leitura falhou), a Carol lê as fotos ao gravar, como antes.
     const writtenItems = writtenItemsPayload(manualItems);
+    const { atRead, novos } = readValid ? splitWrittenAfterRead(readState, manualItems) : { atRead: writtenItems, novos: [] };
     const reviewedBody = readValid ? {
       reviewed: true,
       items: reviewedItemsPayload(readState.items),
       ...questionsPayload(readQs, readAnswers, undefined, MEAL_MAX_QUESTIONS),
       facts: readState.facts,
-      ...(writtenItems.length ? { items_written: writtenItems } : {}),
+      ...(atRead.length ? { items_written: atRead } : {}),
+      ...(novos.length ? { items_new: novos } : {}),
     } : (manualItems.length ? { items: manualItems.map(i => ({ name: i.name, grams: i.grams })) } : {});
     const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
       body: {
@@ -602,6 +668,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const badGrams = unreadableText(itemGramsRef.current) || gramsProblem(trimmedGrams);
     if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
 
+    // Com a leitura, o servidor aceita até 30 alimentos, contando os lidos (A4-3): diz-se no campo.
+    if (readValid && readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length >= MEAL_MAX_ITEMS) {
+      setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
+    }
     setErrorMsg('');
     setFoodError('');
     setManualItems(prev => [...prev, { key: `${Date.now()}-${prev.length}`, name, grams }]);
@@ -843,7 +913,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // as observações (decisão 15 do registo unificado): a Carol tira delas os
   // alimentos — o mínimo é o mesmo do servidor (analyze-meal/notesItems.ts).
   const notesOnly = notes.trim().length >= 3;
-  const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly;
+  // Um nome escrito e por juntar também conta: o botão fica ativo e diz, no campo, que falta o + (19.ª crítica).
+  const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly || !!itemName.trim();
   // Gramas impossíveis num alimento da lista (o servidor aceita até 5000): diz-se qual e leva-se lá o foco.
   const failGrams = (problem) => {
     setErrorMsg(problem.message);
@@ -861,13 +932,27 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (problem) failGrams(problem);
     return !!problem;
   };
+  /* Um alimento escrito e não juntado com o + (19.ª crítica, P1): ia-se em silêncio ao guardar. Trava,
+     com a frase no campo. */
+  const blockPendingItem = () => {
+    const pendente = itemName.trim();
+    if (!pendente) return false;
+    setFoodError(`Ainda não juntaste «${pendente}»: toca no + para o juntar, ou apaga o nome.`);
+    itemNameRef.current?.focus();
+    return true;
+  };
   const handleAnalyze = () => {
-    if (!canAnalyze || isAnalyzing || reading) return;
+    if (isAnalyzing || reading) return;
+    if (blockPendingItem()) return;
+    if (!canAnalyze) return;
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = unreadableGrams() || reviewedItemsProblem(readState.items);
+      const problem = unreadableGrams() || reviewedItemsProblem(readState.items) || writtenItemsProblem(manualItems);
       if (problem) { failGrams(problem); return; }
+      if (readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length > MEAL_MAX_ITEMS) {
+        setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
+      }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
@@ -921,6 +1006,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
   const handleSaveEdit = () => {
     if (isAnalyzing) return;
+    if (blockPendingItem()) return;
+    const semNome = manualItems.find((it) => !String(it.name ?? '').trim());
+    if (semNome) {
+      setErrorMsg(ITEM_NAME_MISSING);
+      setErrorField(`mr-nome-${semNome.key}`);
+      focusMissingField(`mr-nome-${semNome.key}`);
+      return;
+    }
     if (needsReanalysis && !manualItems.length && !notesOnly) {
       setErrorMsg('A refeição tem de ter pelo menos um alimento, ou descreve-a nas observações.');
       return;
@@ -938,7 +1031,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
      preencher» e, por baixo, «Preencher à mão». A leitura (mesmo falhada), o plano e o rascunho
      abrem o resto. A editar vai sempre direto ao formulário. */
   const shotStage = !isEditing && !manualOpen && !isFormDirty && !readValid && !attemptValid;
-  const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly;
+  const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly && !itemName.trim();
   const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Guardar refeição" hint="Tira foto ao prato, ou preenche à mão." />
   ) : emptyEdit && !isAnalyzing ? (
@@ -965,6 +1058,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       busy={isAnalyzing}
       retry={analysis.hasFailed && !analysis.quota}
       label="Guardar refeição"
+      note={!readQuota}
     />
   );
 
@@ -1004,6 +1098,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             onManual={!isEditing && photos.length > 0
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
+            manualLabel="Escrever"
           >
             As fotos continuam aqui. Podes tentar outra vez, ou escrever o que comeste aqui em baixo: eu junto tudo.
           </AnalysisFailure>
@@ -1070,7 +1165,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             {photos.length < MAX_PHOTOS && photoInputs}
             {/* #106: a leitura, junto das fotos — preenche os alimentos e faz as perguntas. */}
             <div data-testid="meal-read">
-              <ReadPrintsButton onRead={handleRead} reading={reading} label="Ler e preencher" busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
+              <ReadPrintsButton onRead={handleRead} reading={reading} label={readValid ? 'Ler outra vez' : 'Ler e preencher'} busyLabel="A ler as fotos…" accent="var(--mod-nutricao-to)" />
               <p role="status" aria-live="polite" data-testid="meal-read-note" className={`mealreg-note${readNote?.tone === 'warn' ? ' is-warn' : ''}`}>
                 {/* A nota da leitura que já não vale (a lista mudou) sai: dizia «Li 2 alimentos…» por cima de «Primeiro lê as fotos». */}
                 {readNote && !(readNote.tone === 'ok' && !readValid) ? readNote.text : ''}
@@ -1116,7 +1211,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       exit={exit}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
-      onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
+      onSaveAndLeave={() => {
+        // Um alimento por juntar: fecha o diálogo e diz-se no campo (revisão da 19.ª, médio 12: ficava aberto, a tapar o erro).
+        if (itemName.trim()) { exit.cancelLeave(); blockPendingItem(); return; }
+        if (isEditing) { handleSaveEdit(); return; }
+        // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
+        if (reading) { exit.cancelLeave(); setErrorMsg(MEAL_WAIT_READ_TEXT); return; }
+        if (needsRead && canAnalyze && !itemName.trim()) { exit.cancelLeave(); handleRead(); setErrorMsg(MEAL_READ_FIRST_TEXT); return; }
+        handleAnalyze();
+      }}
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
@@ -1340,7 +1443,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           </div>
 
           {readValid && (
-            <div className="mealreg-list mb-3" data-testid="meal-read-items">
+            <div ref={readListRef} className="mealreg-list mb-3" data-testid="meal-read-items">
               <p className="mealreg-label">Lido das fotos · {readState.items.length}. Revê as quantidades</p>
               {readState.items.map(item => (
                 <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
@@ -1379,7 +1482,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 )}</WithFieldError>
               ))}
               {manualItems.length > 0 && (
-                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito, ou as observações, volta a pedir a leitura.</p>
+                <p className="text-[11px] text-[var(--text-3)] px-1">Os alimentos que escreveste já estão nesta lista. Juntar ou mudar um escrito volta a pedir a leitura.</p>
               )}
             </div>
           )}
@@ -1395,20 +1498,22 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             </div>
           )}
 
-          {manualItems.length > 0 && !readValid && (
+          {visibleManualItems.length > 0 && (
             <div className="mealreg-list" data-testid="meal-items">
               {!isEditing && (
-                <p className="mealreg-label">Nesta refeição · {manualItems.length}</p>
+                <p className="mealreg-label">{readValid ? 'Juntado depois de ler' : 'Nesta refeição'} · {visibleManualItems.length}</p>
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
-              {[...manualItems].reverse().map(item => (
+              {[...visibleManualItems].reverse().map(item => (
                 <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
                 <div id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
                   {isEditing ? (
                     <>
                       <FieldInput
                         type="text"
-                        aria-label={`Nome do alimento: ${item.name}`}
+                        id={`mr-nome-${item.key}`}
+                        aria-label={item.name.trim() ? `Nome do alimento: ${item.name}` : 'Nome do alimento'}
+                        problem={item.name.trim() ? null : ITEM_NAME_MISSING}
                         value={item.name}
                         onChange={e => { updateManualItem(item.key, { name: e.target.value }); setIsFormDirty(true); }}
                         className="flex-1 font-bold"
@@ -1497,7 +1602,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               ? (notesOnly
                 ? 'Vou ler o que escreveste e tirar daí os alimentos e as quantidades.'
                 : 'Sem tempo para os alimentos? Escreve aqui o que comeste e eu trato do resto.')
-              : ''}
+              /* Escritas depois de ler, vão no pedido mas não entram nos valores (revisão da 19.ª, médio 20). */
+              : (readValid && notes.trim() && notes.trim() !== (readState.notes ?? '')
+                ? 'Para contar nos valores, junta-o como alimento.'
+                : '')}
           </p>
         </div>
         </RegistrationSection>

@@ -222,22 +222,34 @@ export function formatTargetTimeLabel(targetTime) {
 // ponto, vírgula ou dois-pontos, porque o utilizador escreve as três; à saída
 // normalizamos sempre para dois pontos.
 
+/* 19.ª crítica, P2: «5'20» e «5m20» liam-se 5:00 (o resto deitava-se fora) e «520» 520 minutos. Agora
+   lê-se o texto inteiro ou nada: «5:20», «5.20», «5,2», «5'20"», «5m20s», «5 min 20», com ou sem «/km»;
+   «520» é 5:20. O que sobra não se lê (null), e o campo diz como escrever. */
+const PACE_TAIL = String.raw`\s*(?:\/\s*km|min\/km)?\s*$`;
+const PACE_MS_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:[.,:'’′]|m(?:in)?)\s*(\d{1,2})?\s*(?:["”″]|s(?:eg)?)?` + PACE_TAIL);
+const PACE_MIN_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:m(?:in)?)?` + PACE_TAIL);
+const PACE_DIGITS_RE = /^(\d{1,2})(\d{2})$/;
+
 export function parsePaceToSeconds(paceStr) {
-  if (!paceStr) return null;
-  const str = paceStr.toString().trim().toLowerCase().replace(/[,:]/g, '.');
-  const parts = str.split('.');
+  if (paceStr === null || paceStr === undefined) return null;
+  const str = paceStr.toString().trim().toLowerCase();
+  if (!str) return null;
 
-  const mins = parseInt(parts[0], 10);
-  if (isNaN(mins) || mins < 0) return null;
-
-  if (parts.length === 1) return mins * 60;
-
-  // "5.2" é 5min20s, não 5min02s — o utilizador escreve as dezenas de segundos.
-  const secsRaw = parts[1].padEnd(2, '0').slice(0, 2);
-  const secs = parseInt(secsRaw, 10);
-  if (isNaN(secs) || secs > 59) return null;
-
-  return mins * 60 + secs;
+  const ms = str.match(PACE_MS_RE);
+  if (ms) {
+    const mins = parseInt(ms[1], 10);
+    if (ms[2] === undefined) return mins * 60;
+    // "5.2" é 5min20s, não 5min02s: o utilizador escreve as dezenas de segundos.
+    const secs = parseInt(ms[2].padEnd(2, '0'), 10);
+    return secs > 59 ? null : mins * 60 + secs;
+  }
+  const digits = str.match(PACE_DIGITS_RE);
+  if (digits) {
+    const secs = parseInt(digits[2], 10);
+    return secs > 59 ? null : parseInt(digits[1], 10) * 60 + secs;
+  }
+  const min = str.match(PACE_MIN_RE);
+  return min ? parseInt(min[1], 10) * 60 : null;
 }
 
 // Delega em @formulas/paceFormat.ts (T1.5) — única implementação, partilhada

@@ -361,3 +361,19 @@ describe('O hub · a leitura do objetivo contra o plano', () => {
   });
 });
 
+
+describe('19.ª crítica (P1): o plano de abastecimento quebra em linhas, uma por tipo', () => {
+  it('fuelLines junta os km por tipo, pela ordem', async () => {
+    const { fuelLines } = await import('./RaceHubV2');
+    expect(fuelLines([{ km: 5, what: 'agua' }, { km: 7, what: 'hidratos' }, { km: 10, what: 'agua' }, { km: 14, what: 'hidratos' }]))
+      .toEqual([{ label: 'Água', kms: ['5', '10'] }, { label: 'Hidratos', kms: ['7', '14'] }]);
+  });
+
+  it('na meia, cada tipo tem a sua linha com todos os km', async () => {
+    render(<RaceHubView race={race(4)} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    const linhas = screen.getAllByTestId('race-hub-v2-fuel-line');
+    expect(linhas.length).toBeGreaterThan(0);
+    linhas.forEach((l) => expect(l.textContent).toMatch(/^(Água|Hidratos): km \d+(,\d)?(, \d+(,\d)?)*$/));
+  });
+});

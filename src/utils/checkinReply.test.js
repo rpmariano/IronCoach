@@ -127,6 +127,21 @@ describe('checkinReply', () => {
     expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, sem('prova')).text).toBe('Uma dor de 6 não se ignora. Quero falar contigo antes da partida.');
   });
 
+  /* Frases aprovadas pelo Rui (2026-12-22): depois da hora de partida, a dor já não é «antes da partida».
+     Antes dela, ou sem hora marcada, ficam as de sempre. */
+  it('dor no dia da prova, depois da partida', () => {
+    const prova = { tipo: 'prova', corrida: false, vespera: false, prova: { name: 'Meia', date: HOJE, start_time: '09:30:00', distance_km: 21.1 } };
+    const as = (h) => new Date(`${HOJE}T${h}:00Z`);
+    const antes = { agora: as('07:00') };
+    const depois = { agora: as('11:30') };
+    expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, prova, depois).text).toBe('Uma dor de 6 não se ignora. Quero saber como ficou depois da prova. Fala comigo ainda hoje.');
+    expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, prova, { ...depois, conversaSobreADor: false }).text).toBe('Uma dor de 6 não se ignora. Se piorar, diz-me.');
+    expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, prova, antes).text).toBe('Uma dor de 6 não se ignora. Quero falar contigo antes da partida.');
+    expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, prova, { ...antes, conversaSobreADor: false }).text).toBe('Uma dor de 6 não se ignora. Se piorar antes da partida, diz-me.');
+    const semHora = { ...prova, prova: { ...prova.prova, start_time: null } };
+    expect(checkinReply([dia(HOJE, { pain: 6 })], HOJE, semHora, depois).text).toBe('Uma dor de 6 não se ignora. Quero falar contigo antes da partida.');
+  });
+
   it('com a prova já feita, a resposta não passa a "dia normal"', () => {
     expect(checkinReply([dia(HOJE)], HOJE, sem('provaFeita')).text).toMatch(/^Obrigada\. Hoje foi dia de prova/);
     expect(checkinReply([dia(HOJE, { energy: 1 })], HOJE, sem('provaFeita')).text).not.toMatch(/treino/);

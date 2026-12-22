@@ -71,6 +71,18 @@ describe('ChartFrame', () => {
     expect(axis).toHaveTextContent('48 km');
   });
 
+  // 19.ª crítica, P1: os valores na vertical, o máximo em cima; as datas em baixo.
+  it('os extremos dos valores ficam na vertical: o máximo em cima, o mínimo em baixo', () => {
+    render(<ChartFrame value={1} valueAxis={{ min: '74,1 kg', max: '74,3 kg' }} axis={{ min: '1 dez', max: '22 dez' }}><svg /></ChartFrame>);
+    const y = screen.getByTestId('chart-frame-value-axis');
+    const [top, bottom] = y.querySelectorAll('span');
+    expect(top).toHaveTextContent('74,3 kg');
+    expect(bottom).toHaveTextContent('74,1 kg');
+    expect(screen.getByTestId('chart-frame-plot')).toContainElement(y);
+    expect(screen.getByTestId('chart-frame-axis')).toHaveTextContent('1 dez');
+    expect(screen.getByTestId('chart-frame-axis')).not.toHaveTextContent('kg');
+  });
+
   it('sem legenda nem eixo, não deixa nós vazios', () => {
     render(<ChartFrame value={1}><svg /></ChartFrame>);
     expect(screen.queryByTestId('chart-frame-legend')).not.toBeInTheDocument();

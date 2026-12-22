@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi, onTestFinished } from 'vitest';
 import { format, addMonths } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAppStore } from '../../store';
@@ -190,6 +190,21 @@ describe('Calendário — filtro', () => {
     });
   });
 
+  // 19.ª crítica, P2: depois de guardar, o Calendário abria no topo e o cartão novo ficava fora do ecrã.
+  it('vindo de guardar um registo, o scroll e o foco vão para o cartão dele', async () => {
+    const sobe = vi.fn();
+    Element.prototype.scrollIntoView = sobe;
+    onTestFinished(() => { delete Element.prototype.scrollIntoView; });
+    useAppStore.setState({ pendingCalendarDate: HOJE_ISO, newlyCreatedRecord: { type: 'meal', record: { id: 'meal-1' } } });
+    renderCalendario();
+    const cartao = document.querySelector('[data-record-key="meal-meal-1"]').firstElementChild;
+    // O aviso «Registo guardado» abre primeiro; fechado, o foco vai para o cartão.
+    fireEvent.click(within(await screen.findByRole('dialog')).getAllByRole('button', { name: 'Fechar' }).at(-1));
+    await waitFor(() => expect(cartao).toHaveFocus());
+    expect(sobe.mock.contexts).toContain(cartao);
+    useAppStore.setState({ newlyCreatedRecord: null });
+  });
+
   it('sem filtro, "Tudo" está escolhido e o dia mostra tudo', () => {
     renderCalendario();
     expect(screen.getByTestId('calendar-filter-todos')).toHaveAttribute('aria-pressed', 'true');
@@ -306,6 +321,16 @@ describe('Calendário — filtro', () => {
     fireEvent.click(chip);
     expect(screen.getByText('Almoço')).toBeInTheDocument();
     expect(screen.queryByTestId('calendar-filter-clear')).not.toBeInTheDocument();
+  });
+
+  // 19.ª crítica, P2: o botão sai com o filtro e o foco caía no body.
+  it('tirar o filtro leva o foco ao «Tudo»', async () => {
+    renderCalendario();
+    fireEvent.click(screen.getByTestId('calendar-filter-corpo'));
+    const chip = screen.getByTestId('calendar-filter-clear');
+    chip.focus();
+    fireEvent.click(chip);
+    await waitFor(() => expect(screen.getByTestId('calendar-filter-todos')).toHaveFocus());
   });
 
   it('a grelha só acende o dia de prova com o que o filtro deixa ver', () => {

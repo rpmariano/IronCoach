@@ -132,7 +132,9 @@ export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, 
       unit={metric.unit || undefined}
       valueColor={metricVar(metric)}
       delta={delta}
-      axis={vals.length > 1 ? { min: fmtMetric(metric, Math.min(...vals)), max: fmtMetric(metric, Math.max(...vals)) } : undefined}
+      // Os valores na vertical e as datas do período em baixo (19.ª crítica, P1: liam-se ao contrário).
+      valueAxis={vals.length > 1 ? { min: fmtMetric(metric, Math.min(...vals)), max: fmtMetric(metric, Math.max(...vals)) } : undefined}
+      axis={n ? { min: fmtDayShort(period.start, todayISO), max: fmtDayShort(end || period.end, todayISO) } : undefined}
       legend={[{ label: metric.label, color: metricVar(metric), shape: 'line' }]}
       height={n ? 192 : 0}
       footer={footer}
@@ -259,9 +261,10 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
       valueColor="var(--body)"
       delta={delta || undefined}
       footer={sufficient ? undefined : weightRuleText(estimate)}
-      axis={raw.length > 1
+      valueAxis={raw.length > 1
         ? { min: `${fmtNumber(Math.min(...raw), 1)} kg`, max: `${fmtNumber(Math.max(...raw), 1)} kg` }
         : undefined}
+      axis={raw.length ? { min: fmtDayShort(period.start, todayISO), max: fmtDayShort(end || period.end, todayISO) } : undefined}
       legend={legend}
       height={192}
     >

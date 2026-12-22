@@ -26,7 +26,9 @@ export default function DayRecordList({
     else if (kind === 'gym') card = <GymSessionCard session={item} onEdit={onEditGym} hideActions={hideActions} />;
     else if (kind === 'meal') card = <MealCard meal={item} onEdit={onEditMeal} hideActions={hideActions} />;
     else card = <BodyAssessmentCard assessment={item} onEdit={onEditBody} hideActions={hideActions} />;
-    if (!hideActions) return <React.Fragment key={`${kind}-${item.id}`}>{card}</React.Fragment>;
+    /* data-record-key: o Calendário leva o scroll e o foco ao registo acabado de guardar (19.ª crítica,
+       P2). display: contents, para a caixa não mudar a lista. */
+    if (!hideActions) return <div key={`${kind}-${item.id}`} data-record-key={`${kind}-${item.id}`} style={{ display: 'contents' }}>{card}</div>;
     return (
       <React.Fragment key={`${kind}-${item.id}`}>
         {card}

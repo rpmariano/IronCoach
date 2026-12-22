@@ -232,7 +232,9 @@ export default function PremiumModal({
           className={`px-5 ${!isDialog && enableDrag ? 'pt-7' : 'pt-5'} pb-5 flex items-start justify-between relative shrink-0`}
           style={{ background: 'var(--v2-panel)' }}
         >
-          <div className="flex items-center gap-3 pr-2">
+          {/* O título quebra em linhas e o grupo encolhe (19.ª crítica, P2): com «truncate» num grupo que não
+              encolhia, um título comprido cortava-se e empurrava o ✕ para fora do ecrã. */}
+          <div className="flex items-center gap-3 pr-2 min-w-0 flex-1" data-testid="premium-modal-head">
             {Icon && (
               <div
                 data-testid="premium-modal-icon"
@@ -242,7 +244,7 @@ export default function PremiumModal({
               </div>
             )}
             <div className="flex-1 min-w-0 pr-4">
-              {title && <h2 id={titleId} className="v2-modal-t truncate" style={{ color: 'var(--v2-ink)' }}>{title}</h2>}
+              {title && <h2 id={titleId} className="v2-modal-t break-words" style={{ color: 'var(--v2-ink)' }}>{title}</h2>}
               {subtitle && <p className="text-[12.5px] mt-0.5 leading-snug font-medium" style={{ color: 'var(--v2-ink)', opacity: .82 }}>{subtitle}</p>}
             </div>
           </div>
