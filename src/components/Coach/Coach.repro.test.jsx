@@ -219,3 +219,24 @@ describe('repro pssmartins 25/10', () => {
     aviso.mockRestore();
   });
 });
+
+describe('19.ª crítica (P1): o chat de quem não fala há dias', () => {
+  beforeEach(() => {
+    supabase.from.mockReset();
+    supabase.from.mockImplementation(() => ({ select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }), eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    window.localStorage.clear();
+  });
+  const antiga = (i, dias) => ({ id: `m${i}`, role: i % 2 ? 'model' : 'user', content: `Mensagem ${i}`, created_at: new Date(Date.now() - dias * 86400000 - (100 - i) * 60000).toISOString() });
+
+  it('a última mensagem há 6 dias: mostra as últimas, e «Carregar» junta mais de uma vez', async () => {
+    const msgs = Array.from({ length: 30 }, (_, i) => antiga(i, 6));
+    useAppStore.setState({ coachMessages: msgs, coachPlans: [], coachPlanItems: [], coachGoalProposals: [] });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    expect(await screen.findByText('Mensagem 29')).toBeInTheDocument();
+    expect(screen.getByText('Mensagem 10')).toBeInTheDocument();
+    expect(screen.queryByText('Mensagem 9')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Carregar mensagens anteriores' })); });
+    expect(screen.getByText('Mensagem 0')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Carregar mensagens anteriores' })).toBeNull();
+  });
+});

@@ -59,6 +59,8 @@ const COACH_CHAT_DRAFT_KEY = 'ironcoach:carol-chat-rascunho';
 // aguardamos de forma assíncrona em vez de desistir logo — ver
 // handleAsyncFallback abaixo.
 const POLL_INTERVAL_MS = 4000;
+// Quantas mensagens antigas se mostram de cada vez (no mínimo, as últimas destas).
+export const MSGS_PAGE = 20;
 
 // Quanto tempo a cara do cabeçalho guarda a emoção da última mensagem dela.
 const HEADER_MOOD_TTL_MS = 6 * 60 * 60 * 1000;
@@ -1050,7 +1052,10 @@ export default function Coach() {
   const [photos, setPhotos] = useState([]);
   const [photoNote, setPhotoNote] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
-  const [hoursToShow, setHoursToShow] = useState(24);
+  /* Quantas mensagens antes das últimas 24 h se mostram (19.ª crítica, P1): o chat abria em branco a quem
+     não falava com a Carol há mais de um dia, e cada «Carregar» juntava 24 h, muitas vezes vazias. Agora
+     mostra-se sempre pelo menos as últimas MSGS_PAGE, e cada toque junta mais MSGS_PAGE. */
+  const [countToShow, setCountToShow] = useState(MSGS_PAGE);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -1072,18 +1077,21 @@ export default function Coach() {
   // handleSend limpa-o assim que a mensagem é enviada (ver abaixo).
   usePersistedFormDraft(chatDraftKey, { inputStr }, { isDirty: true });
 
-  const cutoffTime = Date.now() - (hoursToShow * 60 * 60 * 1000);
-  const visibleMessages = (coachMessages || []).filter(msg => {
+  const cutoffTime = Date.now() - (24 * 60 * 60 * 1000);
+  const allMessages = coachMessages || [];
+  // A primeira das últimas 24 h (uma sem hora conta como recente, como antes).
+  const firstRecent = allMessages.findIndex((msg) => {
     let msgTime;
     if (msg.created_at) {
       msgTime = new Date(msg.created_at).getTime();
     } else if (msg.id && !isNaN(msg.id)) {
       msgTime = parseInt(msg.id, 10);
     }
-    if (!msgTime || isNaN(msgTime)) return true;
-    return msgTime >= cutoffTime;
+    return !msgTime || isNaN(msgTime) || msgTime >= cutoffTime;
   });
-  const hasMoreMessages = (coachMessages || []).length > visibleMessages.length;
+  const firstShown = Math.max(0, Math.min(firstRecent === -1 ? allMessages.length : firstRecent, allMessages.length - countToShow));
+  const visibleMessages = allMessages.slice(firstShown);
+  const hasMoreMessages = firstShown > 0;
 
 
   const isFirstRender = useRef(true);
@@ -1815,10 +1823,10 @@ export default function Coach() {
         {hasMoreMessages && (
           <div className="flex justify-center mb-4 mt-2">
             {v2 ? (
-              <V2Chip onClick={() => setHoursToShow(prev => prev + 24)}>Carregar mensagens anteriores</V2Chip>
+              <V2Chip onClick={() => setCountToShow(prev => prev + MSGS_PAGE)}>Carregar mensagens anteriores</V2Chip>
             ) : (
             <button
-              onClick={() => setHoursToShow(prev => prev + 24)}
+              onClick={() => setCountToShow(prev => prev + MSGS_PAGE)}
               className="tap-h-44 text-xs rounded-xl px-4 py-2.5 transition font-medium"
               style={{
                 color: 'var(--mod-coach-to)',
