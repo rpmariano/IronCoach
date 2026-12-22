@@ -53,3 +53,28 @@ export function applyReturn(ret) {
   };
   setTimeout(passo, 40);
 }
+
+/* Trocar de separador pela barra (19.ª crítica): volta-se ao sítio onde se estava nele, se for o mesmo
+   dia; noutro dia, o topo (o ecrã mudou). Só o scroll: o foco fica no separador tocado. */
+const lugaresPorSeparador = new Map();
+const diaDeHoje = () => new Date().toDateString();
+export function rememberTabPlace(tab) {
+  if (!tab || typeof document === 'undefined') return;
+  lugaresPorSeparador.set(tab, { scroll: readScrollNow(), dia: diaDeHoje() });
+}
+export function restoreTabPlace(tab) {
+  const lugar = lugaresPorSeparador.get(tab);
+  if (!lugar || lugar.dia !== diaDeHoje() || !(lugar.scroll?.win || lugar.scroll?.main)) return false;
+  markReturning();
+  let vezes = 0;
+  const passo = () => {
+    vezes += 1;
+    try { window.scrollTo({ top: lugar.scroll.win, left: 0, behavior: 'instant' }); } catch { /* jsdom */ }
+    const main = document.querySelector('main');
+    if (main) main.scrollTop = lugar.scroll.main || 0;
+    // O ecrã pode ainda estar a crescer (um chunk, os dados): tenta-se umas vezes.
+    if (vezes < 4) setTimeout(passo, 60); else aRegressar = 0;
+  };
+  setTimeout(passo, 40);
+  return true;
+}

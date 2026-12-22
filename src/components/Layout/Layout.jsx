@@ -11,7 +11,7 @@ import BugNotificationsHandler from '../shared/BugNotificationsHandler';
 import BrandMark from '../shared/BrandMark';
 import AppBackground from './AppBackground';
 import { scrollToTop as scrollMainToTop, isDashboardSwipe, keepFocusInView } from '../../utils/scrollToTop';
-import { isReturning } from '../../utils/navReturn';
+import { isReturning, rememberTabPlace, restoreTabPlace } from '../../utils/navReturn';
 import WaterSheet from '../Home/WaterSheet';
 import { useFeature } from '../../utils/features';
 import PaceCalculatorSheet from '../shared/PaceCalculatorSheet';
@@ -239,10 +239,20 @@ export default function Layout({ children }) {
       useAppStore.getState().resetToTabRootV2();
       return true;
     }
+    /* Tocar no separador já ativo, sem nada por cima, sobe ao topo (19.ª crítica). */
+    if (tab === activeTab && !openCreationMode) {
+      scrollToTop();
+      return true;
+    }
     /* Vibra só quando o separador muda de facto: uma guarda (alterações por guardar) pode recusar a
        mudança, e aí não houve escolha nenhuma (aviso do hook, 2026-12-08). */
+    if (!openCreationMode) rememberTabPlace(activeTab);
     const moved = setActiveTab(tab);
-    if (moved && tab !== activeTab) haptic('select');
+    if (moved && tab !== activeTab) {
+      haptic('select');
+      // Volta ao sítio onde se estava neste separador, se for o mesmo dia (19.ª crítica).
+      restoreTabPlace(tab);
+    }
     /* Um ecrã por cima que não se feche sozinho tapava o destino (11.ª crítica, P1): com a mudança
        feita, fecha-se. Um com alterações por guardar já a travou antes, no navGuard. */
     if (moved && v2 && useAppStore.getState().openCreationMode) useAppStore.getState().resetToTabRootV2();
