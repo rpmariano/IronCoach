@@ -26,6 +26,8 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
+import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
@@ -155,6 +157,7 @@ const OTHER_METRICS = BODY_METRICS.slice(1);
    A moldura (cabeçalho, saída, confirmação, ActionBar) é o RegistrationShell. */
 function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, onRestart = null }) {
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
+  const { showToast } = useToast();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
   const requestId = useClientRequestId();
 
@@ -485,7 +488,26 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas imagens. Tenta outras.' : 'Não consegui abrir esta imagem. Tenta outra.');
   };
 
-  const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); setIsFormDirty(true); };
+  /* Tirar um print já lido (19.ª crítica, P2): a leitura deixava de valer e obrigava a reler, com os valores
+     dela à vista. Os valores ficam (são os do formulário), a leitura vale para os prints que ficam, e há
+     «Anular». Sem prints, a leitura sai. */
+  const removePhoto = (idx) => {
+    const antes = { photos, readState, readAttempt, printQuestions, printAnswers, readNote };
+    const restantes = photos.filter((_, i) => i !== idx);
+    const lida = readState && readState.count === photos.length;
+    setPhotos(restantes);
+    if (lida && restantes.length) {
+      setReadState({ ...readState, count: restantes.length });
+    } else {
+      setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+      if (!restantes.length) setReadNote(null);
+    }
+    setIsFormDirty(true);
+    showUndoToast(showToast, 'Print removido.', () => {
+      setPhotos(antes.photos); setReadState(antes.readState); setReadAttempt(antes.readAttempt);
+      setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
+    });
+  };
 
   // ── Ler os prints para o formulário (sem gravar) ─────────────────────
   // «Primeiro leio os prints» sai quando a leitura acaba (o resultado diz-se na nota dela).
