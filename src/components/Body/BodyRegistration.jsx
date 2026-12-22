@@ -139,6 +139,7 @@ const agoraHM = () => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 /* As medidas além do peso: fechadas por omissão (10.ª crítica, P2), abertas quando têm valores. */
+const READ_FIRST_TEXT = 'Primeiro leio os prints. Depois revês e guardas.';
 const OTHER_METRICS = BODY_METRICS.slice(1);
 
 /* O registo do Corpo — o primeiro no formulário único (registo unificado,
@@ -487,6 +488,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); setIsFormDirty(true); };
 
   // ── Ler os prints para o formulário (sem gravar) ─────────────────────
+  // «Primeiro leio os prints» sai quando a leitura acaba (o resultado diz-se na nota dela).
+  useEffect(() => {
+    if (!reading && errorMsg === READ_FIRST_TEXT) setErrorMsg('');
+  }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading) return;
     setReading(true);
@@ -686,6 +691,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
+        // Com prints por ler, o diálogo ficava aberto, calado, a ler por baixo (19.ª crítica, P2).
+        if (needsRead) { exit.cancelLeave(); handleRead(); setErrorMsg(READ_FIRST_TEXT); return; }
         handleAnalyze();
       }}
       isSaving={isSaving || isAnalyzing}

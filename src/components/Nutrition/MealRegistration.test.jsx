@@ -1819,3 +1819,27 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 });
+
+// 19.ª crítica, P2: «Guardar e sair» com fotos por ler, ou a ler, deixava o diálogo aberto, calado.
+describe('MealRegistration — «Guardar e sair» com fotos por ler', () => {
+  beforeEach(() => {
+    mocks.invoke.mockReset();
+    mocks.preview.mockReset();
+    useAppStore.setState({ profile: PROFILE, meals: [] });
+  });
+  it('fecha o diálogo, começa a ler e diz que primeiro lê as fotos', async () => {
+    let acabar;
+    mocks.preview.mockReturnValue(new Promise((r) => { acabar = r; }));
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={vi.fn()} /></ToastProvider>);
+    await addPhoto();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull());
+    expect(screen.getByText('Primeiro leio as fotos. Depois revês e guardas.')).toBeInTheDocument();
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    await act(async () => { acabar(PREVIEW_FAILS); });
+    await waitFor(() => expect(screen.queryByText('Primeiro leio as fotos. Depois revês e guardas.')).toBeNull());
+  });
+});

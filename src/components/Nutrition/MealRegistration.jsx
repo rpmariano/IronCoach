@@ -59,6 +59,7 @@ const MEAL_TYPES = [
 
 // O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
 const EMPTY_TEXT = 'Escreve um alimento, ou descreve a refeição nas observações.';
+const MEAL_READ_FIRST_TEXT = 'Primeiro leio as fotos. Depois revês e guardas.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-meal
 const MAX_NOTES = 500; // espelha MAX_NOTES_LENGTH em supabase/functions/analyze-meal
 
@@ -487,6 +488,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   });
 
   // «Ler e preencher»: lê as fotos (com os escritos e as observações) sem gravar.
+  // «Primeiro leio as fotos» sai quando a leitura acaba (o resultado diz-se na nota dela).
+  useEffect(() => {
+    if (!reading && errorMsg === MEAL_READ_FIRST_TEXT) setErrorMsg('');
+  }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
@@ -1174,7 +1179,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       exit={exit}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
-      onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
+      onSaveAndLeave={isEditing ? handleSaveEdit : () => {
+        // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
+        if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler as fotos.'); return; }
+        if (needsRead && canAnalyze && !itemName.trim()) { exit.cancelLeave(); handleRead(); setErrorMsg(MEAL_READ_FIRST_TEXT); return; }
+        handleAnalyze();
+      }}
       isSaving={isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}

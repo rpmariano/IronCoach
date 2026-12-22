@@ -925,3 +925,24 @@ describe('BodyRegistration — 7 prints escolhidos de uma vez', () => {
     expect(screen.getByText('6/6 prints')).toBeInTheDocument();
   });
 });
+
+// 19.ª crítica, P2: «Guardar e sair» com prints por ler deixava o diálogo aberto, calado, a ler por baixo.
+describe('BodyRegistration — «Guardar e sair» com prints por ler', () => {
+  beforeEach(() => {
+    mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
+  });
+  it('fecha o diálogo, começa a ler e diz que primeiro lê os prints', async () => {
+    let acabar;
+    mocks.invoke.mockReturnValue(new Promise((r) => { acabar = r; }));
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull());
+    expect(screen.getByText('Primeiro leio os prints. Depois revês e guardas.')).toBeInTheDocument();
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke.mock.calls[0][1].body.mode).toBe('preview');
+    await act(async () => { acabar({ data: null, error: 'Falhou.' }); });
+  });
+});
