@@ -60,6 +60,7 @@ const MEAL_TYPES = [
 // O motivo do botão inativo com o formulário vazio (8.ª crítica, P2).
 const EMPTY_TEXT = 'Escreve um alimento, ou descreve a refeição nas observações.';
 const MEAL_READ_FIRST_TEXT = 'Primeiro leio as fotos. Depois revês e guardas.';
+const MEAL_WAIT_READ_TEXT = 'Espera que eu acabe de ler as fotos.';
 // A editar, um alimento sem nome saía da refeição ao guardar, calado (19.ª crítica, P2).
 const ITEM_NAME_MISSING = 'Falta o nome deste alimento: escreve-o, ou tira-o da lista.';
 const MAX_PHOTOS = 6; // espelha MAX_PHOTOS em supabase/functions/analyze-meal
@@ -470,16 +471,16 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const attemptValid = !!readAttempt && readAttempt.count === photos.length && readAttempt.written === writtenSig;
   /* Mexer na lista ou nas observações depois de ler deixa a leitura por refazer (17.ª crítica, P2): era
      sem aviso, e as gramas corrigidas e as respostas iam-se. Avisa uma vez, com «Anular», que repõe a
-     lista e as observações como estavam, e a leitura com elas. */
+     lista como estava, e a leitura com ela. As observações não: já não mexem na leitura, e repô-las
+     apagava o que se escreveu depois (revisão da 19.ª, grave 7). */
   const validSnapRef = useRef(null);
   useEffect(() => {
-    if (readValid) { validSnapRef.current = { manualItems, notes }; return; }
+    if (readValid) { validSnapRef.current = { manualItems }; return; }
     const snap = validSnapRef.current;
     validSnapRef.current = null;
     if (!snap || !readState || readState.count !== photos.length) return;
     showUndoToast(showToast, 'A lista mudou: a leitura das fotos fica por refazer.', () => {
       setManualItems(snap.manualItems);
-      setNotes(snap.notes);
       return true;
     });
   }, [writtenSig, readValid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -492,7 +493,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // «Ler e preencher»: lê as fotos (com os escritos e as observações) sem gravar.
   // «Primeiro leio as fotos» sai quando a leitura acaba (o resultado diz-se na nota dela).
   useEffect(() => {
-    if (!reading && errorMsg === MEAL_READ_FIRST_TEXT) setErrorMsg('');
+    if (!reading && (errorMsg === MEAL_READ_FIRST_TEXT || errorMsg === MEAL_WAIT_READ_TEXT)) setErrorMsg('');
   }, [reading, errorMsg]);
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
@@ -519,7 +520,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
-      if (!items.length) {
+      // Reler sem ver nada não deita fora a leitura que havia (revisão da 19.ª, médio 11).
+      if (!items.length && antes) {
+        setReadNote({ tone: 'warn', text: 'Desta vez não vi alimentos nas fotos. Fica a leitura de antes.' });
+      } else if (!items.length) {
         setReadState(null); setReadQs([]); setReadAnswers({});
         setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
@@ -542,6 +546,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
+      // Reler que falha mantém a leitura, as correções e as respostas (revisão da 19.ª, médio 11).
+      if (antes) {
+        setReadNote({ tone: 'warn', text: `${err.message || 'Não consegui ler as fotos agora.'} Fica a leitura de antes.` });
+        return;
+      }
       setReadState(null); setReadQs([]); setReadAnswers({});
       setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou guardar assim: eu leio as fotos ao guardar.` });
     } finally {
@@ -1188,9 +1197,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       exit={exit}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
-      onSaveAndLeave={isEditing ? handleSaveEdit : () => {
+      onSaveAndLeave={() => {
+        // Um alimento por juntar: fecha o diálogo e diz-se no campo (revisão da 19.ª, médio 12: ficava aberto, a tapar o erro).
+        if (itemName.trim()) { exit.cancelLeave(); blockPendingItem(); return; }
+        if (isEditing) { handleSaveEdit(); return; }
         // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
-        if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler as fotos.'); return; }
+        if (reading) { exit.cancelLeave(); setErrorMsg(MEAL_WAIT_READ_TEXT); return; }
         if (needsRead && canAnalyze && !itemName.trim()) { exit.cancelLeave(); handleRead(); setErrorMsg(MEAL_READ_FIRST_TEXT); return; }
         handleAnalyze();
       }}
