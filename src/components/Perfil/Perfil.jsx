@@ -152,6 +152,8 @@ const ALL_CAROL_PUSH_TYPES = CAROL_PUSH_TYPES.map((t) => t.key);
 
 // Design v2: só o filete na cor da Carol, sem o halo.
 const coachFieldStyleV2 = { border: '1px solid var(--coach)' };
+// No v2 sem estilo: fica o contorno do FieldInput (--border-control), e o do foco não é tapado.
+const plainFieldStyleV2 = undefined;
 
 /* Design v2 (lote 4 do r32): os interruptores do Perfil são o .v2-pfs-switch (o mesmo do Aspeto e
    das Tabelas), em vez da pílula do Tailwind: uma caixa nativa com role="switch", o título e a
@@ -174,6 +176,9 @@ export default function Perfil() {
   // Design v2: secções planas, um painel e nunca um cartão dentro de outro.
   const CARD = v2 ? 'v2-perfil-sec' : 'module-card-contrast';
   const coachStyle = v2 ? coachFieldStyleV2 : coachFieldStyle;
+  /* 19.ª crítica, P2: no v2 o filete branco a 10% das Metas era invisível no Claro e quase nos escuros;
+     os campos de Pessoal têm o do FieldInput, que este estilo tapava. */
+  const plainStyle = v2 ? plainFieldStyleV2 : plainFieldStyle;
   /* Os campos dos formulários (lote 4 do r32): no v2, o .v2-pfs-field dá o rótulo (14 px, 600, a
      tinta) e a ajuda (.v2-pfs-field-h, 13 px); na v1 ficam os 11 px de sempre. */
   const FIELD = v2 ? 'v2-pfs-field' : undefined;
@@ -1044,7 +1049,7 @@ export default function Perfil() {
                         const v = e.target.value === '' ? null : parseFloat(e.target.value);
                         updateCoachableGoal('goal_' + m.key, flagKey, v);
                       }}
-                      style={isCoach ? coachStyle : plainFieldStyle} />
+                      style={isCoach ? coachStyle : plainStyle} />
                   </div>
                 );
               })}
@@ -1060,7 +1065,7 @@ export default function Perfil() {
               <FieldInput id="perfil-goals-target-date" type="date" min={todayISO()} value={draft.goals_target_date ?? ''}
                 problem={goalDateProblem(draft.goals_target_date, { saved: profile?.goals_target_date })}
                 onChange={e => updateDraft('goals_target_date', e.target.value || null)}
-                style={plainFieldStyle} />
+                style={plainStyle} />
               {(() => {
                 const h = goalHorizonSummary({ targetDate: draft.goals_target_date, goals: draft, profile: draft, bodyAssessments, raceEvents });
                 if (!h) return null;
@@ -1094,7 +1099,7 @@ export default function Perfil() {
                 <FieldInput id="perfil-calorias" number="metros" value={draft.calorie_goal ?? ''}
                   problem={goalProblem('calorie_goal')}
                   onChange={e => updateCoachableGoal('calorie_goal', 'calorie_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
-                  style={draft.calorie_goal_set_by_coach ? coachStyle : plainFieldStyle} />
+                  style={draft.calorie_goal_set_by_coach ? coachStyle : plainStyle} />
               </div>
               <div className={FIELD}>
                 <label htmlFor="perfil-proteina" className={LBL_ROW}>
@@ -1104,7 +1109,7 @@ export default function Perfil() {
                 <FieldInput id="perfil-proteina" type="number" value={draft.protein_goal ?? ''}
                   problem={goalProblem('protein_goal')}
                   onChange={e => updateCoachableGoal('protein_goal', 'protein_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                  style={draft.protein_goal_set_by_coach ? coachStyle : plainFieldStyle} />
+                  style={draft.protein_goal_set_by_coach ? coachStyle : plainStyle} />
               </div>
               <div className={FIELD}>
                 <label htmlFor="perfil-hidratos" className={LBL_ROW}>
@@ -1114,7 +1119,7 @@ export default function Perfil() {
                 <FieldInput id="perfil-hidratos" type="number" value={draft.carbs_goal ?? ''}
                   problem={goalProblem('carbs_goal')}
                   onChange={e => updateCoachableGoal('carbs_goal', 'carbs_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                  style={draft.carbs_goal_set_by_coach ? coachStyle : plainFieldStyle} />
+                  style={draft.carbs_goal_set_by_coach ? coachStyle : plainStyle} />
               </div>
               <div className={FIELD}>
                 <label htmlFor="perfil-gordura" className={LBL_ROW}>
@@ -1124,7 +1129,7 @@ export default function Perfil() {
                 <FieldInput id="perfil-gordura" type="number" value={draft.fat_goal ?? ''}
                   problem={goalProblem('fat_goal')}
                   onChange={e => updateCoachableGoal('fat_goal', 'fat_goal_set_by_coach', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                  style={draft.fat_goal_set_by_coach ? coachStyle : plainFieldStyle} />
+                  style={draft.fat_goal_set_by_coach ? coachStyle : plainStyle} />
               </div>
               {waterOn && (
               <div className={v2 ? 'col-span-2 v2-pfs-field' : 'col-span-2'}>
@@ -1135,7 +1140,7 @@ export default function Perfil() {
                 <FieldInput id="perfil-agua" number="metros" value={draft.water_goal_ml ?? ''}
                   problem={goalProblem('water_goal_ml')}
                   onChange={e => updateCoachableGoal('water_goal_ml', 'water_goal_set_by_coach', e.target.value === '' ? null : Number(e.target.value))}
-                  style={draft.water_goal_set_by_coach ? coachStyle : plainFieldStyle} />
+                  style={draft.water_goal_set_by_coach ? coachStyle : plainStyle} />
               </div>
               )}
             </div>

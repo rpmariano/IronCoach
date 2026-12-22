@@ -33,6 +33,8 @@ describe('PrescriptionExercises', () => {
     expect(itens[2]).toHaveTextContent('Bicicleta');
     expect(itens[2]).toHaveTextContent('10 min');
     expect(itens[3]).toHaveTextContent('4×15');
+    // 19.ª crítica, P2: o «3×12» em azul ficava abaixo de 4,5:1 na linha de hoje de O plano.
+    expect(screen.getAllByTestId('plan-exercicios-alvo')[0].style.color).toBe('var(--text-1)');
   });
 
   it('resumo: uma linha que abre a lista', () => {

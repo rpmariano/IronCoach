@@ -19,7 +19,9 @@ export default function PrescriptionExercises({ prescription, resumo = false, ti
         <li key={`${e.name}-${i}`} data-testid={`${testid}-item`} className="flex flex-col" style={{ gap: 1 }}>
           <span className="flex items-baseline justify-between" style={{ gap: 10 }}>
             <span className="text-[13px] font-extrabold min-w-0" style={{ color: 'var(--text-1)' }}>{e.name}</span>
-            {e.target && <span className="text-[12.5px] font-extrabold shrink-0" style={{ color: 'var(--gym)' }}>{e.target}</span>}
+            {/* Na tinta do texto (19.ª crítica, P2): o azul do Ginásio sobre a linha de hoje de O plano
+                ficava a 3,8:1 na Ardósia e 4,1:1 no Cinza, abaixo dos 4,5:1 de um texto de 12,5 px. */}
+            {e.target && <span data-testid={`${testid}-alvo`} className="text-[12.5px] font-extrabold shrink-0 v2-num" style={{ color: 'var(--text-1)' }}>{e.target}</span>}
           </span>
           {e.goal && <span className="text-[12px] leading-[1.4]" style={{ color: 'var(--text-3)' }}>{e.goal}</span>}
         </li>
