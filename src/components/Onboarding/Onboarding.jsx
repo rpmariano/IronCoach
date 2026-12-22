@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { sameAccount } from '../../utils/accountScope';
+import { markEntriesDead, navState } from '../../utils/appNavigationHistory';
 import ActionBar from '../shared/ActionBar';
 import { todayISO } from '../../lib/utils';
 import {
@@ -721,6 +722,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
      - 'skip'  → saída pelo "Já uso a app noutro dispositivo" do passo 1: marca
                  o arranque como feito sem levar ninguém a lado nenhum. */
   const entradasRef = useRef(0);
+  const sessaoRef = useRef(Math.random().toString(36).slice(2));
   /* Ao fechar o arranque, as entradas dos passos saem do histórico (revisão do 16.º lote, M1): ficavam até
      8, e o «voltar» depois do fim não fazia nada outras tantas vezes; na reentrada, o histórico deixava de
      bater com a pilha da app. Recua-se de uma vez e espera-se pelo popstate antes de mudar de separador
@@ -937,7 +939,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
      Sempre há pelo menos tantas entradas como o passo; no primeiro, uma de sobra só se gasta. */
   useEffect(() => {
     if (step - PRIMEIRO > entradasRef.current) {
-      for (let i = entradasRef.current; i < step - PRIMEIRO; i += 1) window.history.pushState({ ironcoachArranque: i + 1 }, '');
+      for (let i = entradasRef.current; i < step - PRIMEIRO; i += 1) window.history.pushState(navState({ ironcoachNav: false, ironcoachArranque: i + 1, sessao: sessaoRef.current }), '');
       entradasRef.current = step - PRIMEIRO;
     }
   }, [step]);
@@ -954,7 +956,11 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       });
     };
     window.addEventListener('popstate', onPop, true);
-    return () => window.removeEventListener('popstate', onPop, true);
+    return () => {
+      window.removeEventListener('popstate', onPop, true);
+      // Saiu-se sem desfazer as entradas (pela barra, a meio da reentrada): ficam mortas, e o «voltar» salta-as.
+      if (entradasRef.current > 0 && !desfazendoRef.current) markEntriesDead(sessaoRef.current);
+    };
   }, []);
 
   /* ── cabeçalho contextual ─────────────────────────────────────────────

@@ -3,6 +3,21 @@ import { useAppStore } from '../store';
 import { closeTopOverlay, onCloseStackChange } from '../components/shared/Sheet';
 import { snapshotForLeave, applyReturn, markReturning } from './navReturn';
 
+/* As entradas nossas no histórico levam a marca desta carga da página (19.ª crítica: histórico a mais).
+   Depois de recarregar com um registo aberto, as entradas da carga anterior ficavam por baixo e cada
+   «voltar» nelas não fazia nada; e as do arranque, se se saía da reentrada a meio (pela barra), também.
+   Uma entrada morta salta-se: o «voltar» segue até uma viva. */
+const CARGA = Math.random().toString(36).slice(2);
+const sessoesMortas = new Set();
+export const navState = (extra = {}) => ({ ironcoachNav: true, carga: CARGA, ...extra });
+/** As entradas do arranque desta sessão ficaram órfãs (saiu-se sem as desfazer): saltam-se. */
+export const markEntriesDead = (sessao) => { if (sessao) sessoesMortas.add(sessao); };
+export function isDeadEntry(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (!state.ironcoachNav && !state.ironcoachArranque) return false;
+  return state.carga !== CARGA || (!!state.sessao && sessoesMortas.has(state.sessao));
+}
+
 function sameScreen(a, b) {
   return a.tab === b.tab && a.editing === b.editing;
 }
@@ -64,7 +79,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
   const spareRef = useRef(0);
   const pushEntry = () => {
     if (spareRef.current > 0) { spareRef.current -= 1; return; }
-    window.history.pushState({ ironcoachNav: true }, '');
+    window.history.pushState(navState(), '');
   };
   useEffect(() => onCloseStackChange((abertas) => {
     if (abertas > 0 && !guardRef.current && wasReadyRef.current && stackRef.current.length <= 1) {
@@ -111,7 +126,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       // vez de sair da app — por baixo fica o separador.
       if (current.editing) {
         stackRef.current = [{ tab: activeTab, editing: false }, current];
-        window.history.pushState({ ironcoachNav: true }, '');
+        window.history.pushState(navState(), '');
       }
       return;
     }
@@ -146,6 +161,8 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
 
   useEffect(() => {
     const handlePopState = () => {
+      // Uma entrada morta (de outra carga, ou do arranque abandonado): salta-se, sem mexer em nada.
+      if (isDeadEntry(window.history.state)) { window.history.back(); return; }
       // Uma persiana, diálogo ou ecrã inteiro aberto (a pilha do Escape,
       // shared/Sheet.jsx) fecha-se primeiro, e o ecrã por baixo fica onde
       // estava — o mesmo que as boas-vindas logo abaixo.
@@ -155,7 +172,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       if (closeTopOverlay()) {
         // A entrada era só da folha (guardRef): consumida, fica como estava antes de ela abrir.
         if (guardRef.current) { guardRef.current = false; return; }
-        window.history.pushState({ ironcoachNav: true }, '');
+        window.history.pushState(navState(), '');
         if (eraSobra) spareRef.current += 1;
         return;
       }
@@ -164,7 +181,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
         // A entrada era só das boas-vindas: consumida, fica como estava antes de abrirem.
         if (overlayGuardRef.current) { overlayGuardRef.current = false; overlay.close(); return; }
         overlay.close();
-        window.history.pushState({ ironcoachNav: true }, '');
+        window.history.pushState(navState(), '');
         if (eraSobra) spareRef.current += 1;
         return;
       }
@@ -180,7 +197,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
          ecrã, onde já estava. */
       const sobra = () => { if (eraSobra) spareRef.current += 1; };
       // O «voltar» que não sai do ecrã repõe a entrada que gastou; se a gasta era de sobra, a do ecrã está lá.
-      const repor = () => { if (!eraSobra) window.history.pushState({ ironcoachNav: true }, ''); };
+      const repor = () => { if (!eraSobra) window.history.pushState(navState(), ''); };
 
       const leaving = stack[stack.length - 1];
       if (leaving.editing) {

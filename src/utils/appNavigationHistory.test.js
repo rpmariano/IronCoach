@@ -395,3 +395,33 @@ describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () =>
     expect(setActiveTab).not.toHaveBeenCalled();
   });
 });
+
+// 19.ª crítica: histórico a mais. As entradas de outra carga (recarregar com um registo aberto) e as do
+// arranque abandonado saltam-se: o «voltar» segue até uma entrada viva, sem «voltar» sem efeito.
+describe('entradas mortas', () => {
+  let estado;
+  beforeEach(() => {
+    useAppStore.setState({ navGuard: null });
+    vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    estado = vi.spyOn(window.history, 'state', 'get');
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('uma entrada de outra carga salta-se; uma desta carga não', async () => {
+    const { navState, isDeadEntry, markEntriesDead } = await import('./appNavigationHistory');
+    const { setActiveTab } = setup();
+    act(() => {}); // pronta
+    estado.mockReturnValue({ ironcoachNav: true, carga: 'outra' });
+    act(() => { firePopState(); });
+    expect(window.history.back).toHaveBeenCalledTimes(1);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(isDeadEntry(navState())).toBe(false);
+    expect(isDeadEntry({ ironcoachNav: true })).toBe(true);
+    const arranque = navState({ ironcoachNav: false, ironcoachArranque: 1, sessao: 's1' });
+    expect(isDeadEntry(arranque)).toBe(false);
+    markEntriesDead('s1');
+    expect(isDeadEntry(arranque)).toBe(true);
+    expect(isDeadEntry(null)).toBe(false);
+  });
+});

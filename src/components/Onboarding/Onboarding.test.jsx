@@ -1383,3 +1383,21 @@ describe('«Já uso a app noutro dispositivo» e o push', () => {
     expect(profileUpdates.find((p) => 'carol_push_enabled' in p).carol_push_enabled).toBe(false);
   });
 });
+
+// 19.ª crítica: sair do arranque a meio sem o desfazer deixa as entradas dele mortas; o «voltar» salta-as.
+describe('o histórico do arranque abandonado', () => {
+  beforeEach(() => { seedStore({ id: 'user-1' }); });
+  it('desmontado a meio, as entradas que empilhou ficam mortas', async () => {
+    const { isDeadEntry } = await import('../../utils/appNavigationHistory');
+    const push = vi.spyOn(window.history, 'pushState');
+    const { unmount } = renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    const estados = push.mock.calls.map(([s]) => s).filter((s) => s?.ironcoachArranque);
+    expect(estados.length).toBeGreaterThan(0);
+    expect(estados.every((s) => !isDeadEntry(s))).toBe(true);
+    unmount();
+    expect(estados.every((s) => isDeadEntry(s))).toBe(true);
+    push.mockRestore();
+  });
+});
