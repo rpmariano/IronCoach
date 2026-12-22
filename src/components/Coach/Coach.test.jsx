@@ -1747,6 +1747,21 @@ describe('Coach — conversas que o atleta não escreveu', () => {
     expect(contents).not.toContain(COACH_ASYNC_FALLBACK_TEXT);
   });
 
+  // 19.ª crítica, A6-11: depois de uma falha no fim do arranque, «Pedir o plano outra vez» repete o pedido.
+  it('fim do arranque que falha (500): «Pedir o plano outra vez» repete o pedido', async () => {
+    useAppStore.setState({ coachIntent: 'onboarding_start' });
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'Internal error', status: 500, isTimeout: false, isNetwork: false, serverText: null });
+    semRespostaNaSondagem();
+    renderCoach();
+    const botao = await screen.findByTestId('coach-retry-initiated');
+    expect(botao).toHaveTextContent('Pedir o plano outra vez');
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { model_message: { id: 'r1', content: 'Aqui tens o plano.' }, suggestions: [] }, error: null });
+    await act(async () => { fireEvent.click(botao); });
+    await waitFor(() => expect(invokeEdgeFunctionWithTimeout).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(invokeEdgeFunctionWithTimeout.mock.calls[1][1].body)).toMatchObject({ onboarding_start: true, is_plan_checkin: true });
+    await waitFor(() => expect(screen.queryByTestId('coach-retry-initiated')).toBeNull());
+  });
+
   // A revisão semanal ao abrir o chat, em silêncio: enquanto espera — antes
   // e depois do timeout — o ecrã fica como estava. Antes ficava "a
   // escrever…" até 3 minutos, sem ecrã vazio nem sugestões, e com o campo

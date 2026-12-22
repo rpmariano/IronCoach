@@ -336,8 +336,11 @@ export default function Coach() {
     return run;
   };
 
-  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE } = {}) => {
+  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE, retryLabel = null } = {}) => {
     cancelLateReplyChecks();
+    /* Uma conversa aberta por ela que falha pode pedir-se outra vez (19.ª crítica, A6-11): depois de uma falha
+       no «Combinar o meu plano» ficava uma bolha sem botão nenhum. */
+    const retry = silent ? null : { retryInitiated: { payload, failure, retryLabel } };
     if (!silent) {
       setCoachLoading(true);
       setCoachSuggestions([]);
@@ -356,16 +359,16 @@ export default function Coach() {
           markDeletionPending();
           setCoachLoading(false);
         } else if (isTimeout) {
-          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout });
+          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout, retry });
         } else if (isNetwork) {
           // A ligação pode ter caído com o pedido já no servidor (ver
           // handleImmediateFailure): espera-se pela resposta como num timeout.
-          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.network || COACH_IMMEDIATE_FAILURE_TEXT });
+          await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.network || COACH_IMMEDIATE_FAILURE_TEXT, retry });
         } else if (!silent) {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a
           // (409 busy, 429, 5xx…). Sem frase — um erro do gateway que só traz
           // o texto em inglês da supabase-js — cai no aviso genérico.
-          handleImmediateFailure(serverText || failure?.network);
+          handleImmediateFailure(serverText || failure?.network, undefined, retry);
         }
         return null;
       }
@@ -421,10 +424,10 @@ export default function Coach() {
       // Mesma rede de segurança de sendUserMessage: a espera não pode deixar
       // o coachLoading preso.
       try {
-        await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout });
+        await handleAsyncFallback(requestStartedAt, { silent, failureText: failure?.timeout, retry });
       } catch (fallbackErr) {
         console.warn('[Coach] a espera pela resposta falhou', fallbackErr);
-        if (!silent) handleImmediateFailure(failure?.network);
+        if (!silent) handleImmediateFailure(failure?.network, undefined, retry);
       }
       return null;
     }
@@ -564,7 +567,7 @@ export default function Coach() {
     onboarding_start: true,
     userData: profile || {},
     activeInsights: activeInsightsPayload(),
-  });
+  }, { retryLabel: 'Pedir o plano outra vez' });
 
   /* Vindo do Início, aviso "A Carol precisa de falar contigo" por conflito
      de provas principais (specs/plano-vinculado-a-prova.md §4.4). Vai pelo
@@ -1717,6 +1720,13 @@ export default function Coach() {
   // mensagem qualquer, já não é "a última" que falhou.
   const lastVisibleMsg = visibleMessages[visibleMessages.length - 1];
   const retryMsg = lastVisibleMsg?.retryText || lastVisibleMsg?.retryExtras?.images?.length ? lastVisibleMsg : null;
+  const retryInitiatedMsg = !retryMsg && lastVisibleMsg?.retryInitiated ? lastVisibleMsg : null;
+  const pedirOutraVez = () => {
+    if (!retryInitiatedMsg) return;
+    const { payload, failure, retryLabel } = retryInitiatedMsg.retryInitiated;
+    removeCoachMessage(retryInitiatedMsg.id);
+    sendCoachInitiatedPayload(payload, { failure, retryLabel });
+  };
   /* Reenviar (18.ª crítica, P2): a mensagem saía duas vezes, com a bolha de falha no meio, e o foco caía no
      body. Saem a falha e a mensagem que falhou (vai de novo já a seguir), e o foco fica no campo. */
   const reenviar = () => {
@@ -1960,6 +1970,15 @@ export default function Coach() {
           </div>
         )}
 
+        {/* Pedir outra vez a conversa que ela abriu e falhou (19.ª crítica, A6-11). */}
+        {!coachLoading && !typingActive && retryInitiatedMsg && (
+          <div className={v2 ? 'v2-chat-chips' : 'flex pl-11'}>
+            <V2Chip data-testid="coach-retry-initiated" onClick={pedirOutraVez}>
+              <RotateCcw size={14} aria-hidden="true" />
+              {retryInitiatedMsg.retryInitiated.retryLabel || 'Tentar outra vez'}
+            </V2Chip>
+          </div>
+        )}
         {/* Reenviar a mensagem que falhou, sem a escrever outra vez. */}
         {!coachLoading && !typingActive && retryMsg && v2 && (
           <div className="v2-chat-chips">
