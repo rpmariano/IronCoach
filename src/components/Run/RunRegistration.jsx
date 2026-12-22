@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { focusFirstField } from '../../utils/usefulFocus';
+import { focusFirstField, focusUseful } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
@@ -2898,6 +2898,24 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      leitura, os números grandes para confirmar e o resto fechado em «Mais dados do relógio»;
      'full' = o formulário inteiro (à mão, a editar, ou com o v2 desligado). */
   const v2Stage = !v2 || !showToggle || manualOpenV2 ? 'full' : (readOut ? 'confirm' : 'shot');
+  /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
+     da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
+     menos que já esteja num campo. */
+  const screenKey = `${v2Stage}|${isRaceMode ? raceEvent?.id ?? 'prova' : ''}`;
+  const prevScreenKey = useRef(screenKey);
+  useEffect(() => {
+    if (prevScreenKey.current === screenKey) return undefined;
+    prevScreenKey.current = screenKey;
+    const t = setTimeout(() => {
+      // Só com o foco perdido (no body, ou já no título pela rede de usefulFocus); quem o pôs num
+      // sítio («Preencher à mão» no primeiro campo, ou nas zonas) fica com ele.
+      const at = document.activeElement;
+      if (at && at !== document.body && at.isConnected && !at.matches?.('h1')) return;
+      try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { /* jsdom */ }
+      focusUseful();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [screenKey]);
   /* Design v2 (2.ª crítica): no passo do print, sem imagem nenhuma não há o que analisar; o caminho
      sem print é «Preencher à mão». Antes, «Analisar» gravava uma corrida vazia. */
   const shotWithoutPhotoV2 = v2Stage === 'shot' && !runPhotos.length;

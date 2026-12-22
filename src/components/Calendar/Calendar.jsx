@@ -109,6 +109,9 @@ export default function Calendar({ header = null }) {
   // A página da lista de provas (na "Prova", 5 de cada vez).
   const [racePage, setRacePage] = useState(initialView.racePage);
 
+  // O registo acabado de guardar (19.ª crítica, P2): o Calendário abria no topo e o cartão ficava
+  // fora do ecrã (y 980 em 844). Leva-se o scroll a ele e, sem diálogo aberto, o foco.
+  const [savedKey, setSavedKey] = useState(null);
   useEffect(() => {
     if (pendingCalendarDate) {
       const d = fromIsoDay(pendingCalendarDate);
@@ -118,9 +121,30 @@ export default function Calendar({ header = null }) {
         setFilter(CALENDAR_FILTER_ALL);
         setRacePage(0);
       }
+      const novo = useAppStore.getState().newlyCreatedRecord;
+      if (novo?.record?.id) setSavedKey(`${novo.type}-${novo.record.id}`);
       clearPendingCalendarDate();
     }
   }, [pendingCalendarDate, clearPendingCalendarDate]);
+  // Com o aviso «Registo guardado» aberto, espera-se que feche (até ~1 min) para levar lá o foco.
+  useEffect(() => {
+    if (!savedKey) return undefined;
+    let t;
+    const tentar = (vezes) => {
+      t = setTimeout(() => {
+        const card = document.querySelector(`[data-record-key="${savedKey}"]`)?.firstElementChild;
+        if (!card) { setSavedKey(null); return; }
+        if (document.querySelector('[role="dialog"]')) { if (vezes > 0) tentar(vezes - 1); else setSavedKey(null); return; }
+        setSavedKey(null);
+        card.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+        if (document.activeElement?.matches?.('input, select, textarea')) return;
+        if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+        card.focus({ preventScroll: true });
+      }, vezes === 200 ? 60 : 300);
+    };
+    tentar(200);
+    return () => clearTimeout(t);
+  }, [savedKey]);
 
   // Desmontado por baixo de um ecrã de topo (o separador continua a ser o
   // Calendário): guarda onde estava, para o "voltar" o repor tal e qual.

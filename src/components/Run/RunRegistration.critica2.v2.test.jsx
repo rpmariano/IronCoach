@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import RunRegistration from './RunRegistration';
 import MissingMetricsBottomSheet from './MissingMetricsBottomSheet';
@@ -221,6 +221,23 @@ describe('Revisão da 2.ª crítica · a corrida criada vazia pelo caminho do pr
     fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
     return screen.findByTestId('missing-metrics-bottom-sheet');
   };
+
+  // 19.ª crítica, P2: depois de «Ler e preencher» o botão sai e o foco caía no body.
+  it('depois de «Ler e preencher», o ecrã sobe ao topo e o foco vai para o título', async () => {
+    const sobe = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    onTestFinished(() => sobe.mockRestore());
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { avg_heart_rate_bpm: 150 } }, error: null });
+    render(<RunRegistration onClose={() => {}} />);
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['x'], 'print.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    const ler = screen.getByRole('button', { name: 'Ler e preencher' });
+    ler.focus();
+    fireEvent.click(ler);
+    await screen.findByTestId('v2-reg-confirm');
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+    expect(sobe).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  });
 
   it('a folha diz, junto de «Preencher à mão», que faltam os dois; fechar a folha pergunta se apaga', async () => {
     const onClose = vi.fn();
