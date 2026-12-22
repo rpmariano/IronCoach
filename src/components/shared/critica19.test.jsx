@@ -1,0 +1,70 @@
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useAppStore } from '../../store';
+import { setDesignV2 } from '../../utils/designV2';
+import { ToastProvider, useToast } from './ToastProvider';
+import RunRegistration from '../Run/RunRegistration';
+import BodyRegistration from '../Body/BodyRegistration';
+import GymRegistration from '../Gym/GymRegistration';
+import MealRegistration from '../Nutrition/MealRegistration';
+import { FieldInput } from './registration/Field';
+
+/* 19.ª crítica: os P2 de dados e os temas transversais (mesmos mocks da 17.ª).
+   formulários, e uma só forma de dizer que a gravação falhou. */
+vi.mock('./ReportIssueButton', () => ({ default: () => null }));
+vi.mock('./BugNotificationsHandler', () => ({ default: () => null }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn() }));
+vi.mock('../../lib/supabase', () => {
+  const falha = { data: null, error: { message: 'Failed to fetch' } };
+  const q = (escrita = false) => {
+    const o = {};
+    for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'lte', 'in', 'is', 'not', 'neq']) o[m] = () => o;
+    for (const m of ['single', 'maybeSingle']) o[m] = async () => (escrita ? falha : { data: null, error: null });
+    for (const m of ['update', 'insert', 'upsert', 'delete']) o[m] = (...a) => { mocks.write(m, ...a); return q(true); };
+    o.then = (r, j) => Promise.resolve(escrita ? falha : { data: [], error: null }).then(r, j);
+    return o;
+  };
+  return {
+    supabase: { from: () => q(), rpc: async () => ({ data: [], error: null }), auth: { getSession: async () => ({ data: { session: null } }) }, storage: { from: () => ({ list: async () => ({ data: [] }) }) } },
+    invokeEdgeFunctionWithTimeout: (...a) => mocks.invoke(...a),
+  };
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mocks.invoke.mockReset().mockResolvedValue({ data: null, error: 'Falhou.' });
+  mocks.write.mockReset();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  useAppStore.setState({
+    profile: { id: 'u1', display_name: 'Atleta', gender: 'M', height_cm: 180, weight_kg: 81 }, session: { user: { id: 'u1', email: 'a@b.pt' } },
+    runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [], coachPlans: [], coachPlanItems: [], shoes: [], coachNotes: [], pantryFoods: [],
+    activeTab: 'home', openCreationMode: null, navGuard: null, editingRaceId: null, editingRunId: null, planItemPrefill: null, runRacePrefill: null,
+  });
+  act(() => setDesignV2(true));
+});
+afterEach(() => { cleanup(); act(() => setDesignV2(false)); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+const monta = (ui) => render(<ToastProvider>{ui}</ToastProvider>);
+const el = (id) => document.getElementById(id);
+const escreve = (e, value) => fireEvent.change(e, { target: { value } });
+const css = (p) => readFileSync(resolve(process.cwd(), p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+
+describe('A3-2 · a hora de hoje que ainda não chegou, na corrida e no treino', () => {
+  it.each([
+    ['corrida', () => { monta(<RunRegistration onClose={() => {}} />); fireEvent.click(screen.getByTestId('v2-reg-manual')); return el('rr-hora-da-corrida'); }],
+    ['treino', () => { monta(<GymRegistration onClose={() => {}} />); const m = screen.queryByTestId('gym-reg-manual'); if (m) fireEvent.click(m); return screen.getByLabelText('Hora do treino'); }],
+  ])('%s: 23:50 com o relógio nas 12:07 diz-se no campo', (_, abrir) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const d = new Date(); d.setHours(12, 7, 0, 0); vi.setSystemTime(d);
+    const hora = abrir();
+    fireEvent.change(hora, { target: { value: '23:50' } });
+    fireEvent.blur(hora);
+    expect(hora).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Esta hora ainda não chegou. Escolhe uma hora até agora.')).toBeInTheDocument();
+  });
+});

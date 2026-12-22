@@ -26,7 +26,7 @@ import { parseDurationInput, formatDurationInput, flattenExercises, buildExercis
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
-import { gymValueProblem, gymValueProblems, gymIsEmpty, heartRateOrderProblem, recordDateProblem } from '../../utils/plausibleValues';
+import { gymValueProblem, gymValueProblems, gymIsEmpty, heartRateOrderProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { todayISO } from '../../lib/utils';
@@ -684,6 +684,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const durationRead = parseDurationInput(durationStr);
   // A mesma regra em cada campo, ao sair dele (11.ª crítica, P2): antes só se dizia ao guardar.
   const dateProblem = recordDateProblem(date, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.date : null });
+  // Uma hora de hoje que ainda não chegou (19.ª crítica, P2), como na refeição e no corpo.
+  const timeProblem = recordTimeProblem(date, startTime, { saved: isEditing ? (gymSessions || []).find((s) => s.id === sessionIdToEdit)?.start_time : null });
   const metricProblem = (patch) => gymValueProblem(patch, savedValues())?.message || null;
   // O nome em falta é erro do campo do nome, não de cada série (daí o nome de recurso).
   const setProblem = (ex, setKey, field) => {
@@ -1129,6 +1131,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
             <FieldInput id="gr-hora-do-treino"
               type="time"
               aria-label="Hora do treino"
+              problem={timeProblem}
               value={startTime}
               onChange={e => { setStartTime(e.target.value); setIsFormDirty(true); }}
             />

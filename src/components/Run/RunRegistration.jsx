@@ -38,7 +38,7 @@ import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { runRecordMoment } from '@formulas/runRecord.ts';
 import { checkRaceTime } from '@formulas/raceTimeSanity.ts';
-import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, slowTimeProblem, splitOverRunProblem, splitPaceProblem, splitsSumProblem, splitOverTimeProblem, heartRateOrderProblem, paceProblem, raceDistanceProblem, recordDateProblem, recordTimeProblem, runTimeProblem, valueProblem, positionProblem, splitSeconds, splitTimeProblem } from '../../utils/plausibleValues';
 import RaceRemoveDialog from './RaceRemoveDialog';
 import { WALK_TRAINING_TYPE, isWalk, runMatchesPlanItem } from '@formulas/runKinds.ts';
 import RunTrainingTypeHelp from '../shared/RunTrainingTypeHelp';
@@ -715,16 +715,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      Só a criar (editar uma corrida que já existe nunca se trava aqui). Na prova (ou numa competição)
      o tempo oficial conta como tempo; nos treinos de repetições a distância é opcional. */
   const missingCoreV2 = () => {
-    if (runIdToEdit) return null;
+    /* A editar (19.ª crítica, P2): pede-se o que a corrida já tinha. Apagar a distância e o tempo e guardar
+       levava null aos dois, sem erro, e o cartão ficava sem números. */
+    const saved = runIdToEdit ? (runs || []).find((r) => r.id === runIdToEdit) : null;
+    if (runIdToEdit && !saved) return null;
+    const hadDist = !saved || Number(saved.distance_km) > 0;
+    const hadTime = !saved || Number(saved.duration_seconds) > 0 || Number(saved.official_time_seconds) > 0;
     const official = (isRaceMode || runKind === 'competicao') ? parseDurationToSeconds(officialTime) : 0;
     const distOptional = runKind === 'treino' && RUN_REPEAT_TRAINING_TYPES.has(runTrainingType);
     // Escrita e fora do possível («-3») não falta: é um valor errado, que o campo diz (15.ª crítica, P3).
     const distRaw = String(liveForm.current?.runDistance ?? runDistance ?? '').trim();
-    const noDist = !distOptional && !distRaw;
+    const noDist = hadDist && !distOptional && !distRaw;
     // Escrito e ilegível («99:99») também não falta: é um erro de formato, que o campo diz (18.ª crítica, P2).
     const timeRaw = String(liveForm.current?.runDuration ?? runDuration ?? '').trim();
     const officialRaw = (isRaceMode || runKind === 'competicao') ? String(officialTime ?? '').trim() : '';
-    const noTime = !timeRaw && !officialRaw && !(parseDurationToSeconds(timeRaw) > 0) && !(official > 0);
+    const noTime = hadTime && !timeRaw && !officialRaw && !(parseDurationToSeconds(timeRaw) > 0) && !(official > 0);
     if (noDist && noTime) return 'Para guardar, faltam a distância e o tempo.';
     if (noDist) return 'Para guardar, falta a distância.';
     if (noTime) return 'Para guardar, falta o tempo.';
@@ -3138,6 +3143,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const savedForm = savedRun ? runFormValues(savedRun) : null;
   const hrOrderProblem = savedForm && Number(savedForm.avgHeartRate) === Number(avgHeartRate) && Number(savedForm.maxHeartRate) === Number(maxHeartRate) ? null : heartRateOrderProblem(avgHeartRate, maxHeartRate);
   const runDateProblem = recordDateProblem(runDate, { saved: savedRun?.date });
+  // Uma hora de hoje que ainda não chegou (19.ª crítica, P2), como na refeição e no corpo.
+  const runTimeProblem = recordTimeProblem(runDate, runStartTime, { saved: savedRun?.start_time });
   /* A data trava também no envio (17.ª crítica, P1): no modo prova a data vem da prova e o campo não
      chegava a dizer nada; o resultado de uma prova de amanhã gravava-se. */
   function dateBlock() {
@@ -3835,6 +3842,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <label htmlFor="rr-hora-da-corrida" className="text-[11px] text-[var(--text-3)] mb-1.5 block">Hora</label>
                 <FieldInput id="rr-hora-da-corrida"
                   type="time"
+                  problem={runTimeProblem}
                   value={runStartTime}
                   onChange={e => { setRunStartTime(e.target.value); setIsFormDirty(true); }}
                 />
