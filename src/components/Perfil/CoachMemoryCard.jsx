@@ -104,13 +104,19 @@ export default function CoachMemoryCard() {
     else showToast('Não foi possível guardar', 'error');
   };
 
+  /* Fechar a edição (19.ª crítica, P2): o campo saía e o foco caía no body. Volta ao «Editar» da nota. */
+  const closeEdit = (id) => {
+    setEditingId(null);
+    setTimeout(() => document.querySelector(`[data-note-edit="${id}"]`)?.focus(), 0);
+  };
+
   const handleSaveEdit = async (id) => {
     const text = editText.trim();
     if (!text || busy) return;
     setBusy(true);
     const ok = await updateCoachNote(id, { note: text });
     setBusy(false);
-    if (ok) { showToast('Nota atualizada', { haptic: 'success' }); setEditingId(null); }
+    if (ok) { showToast('Nota atualizada', { haptic: 'success' }); closeEdit(id); }
     else showToast('Não foi possível atualizar', 'error');
   };
 
@@ -265,6 +271,7 @@ export default function CoachMemoryCard() {
                     <button
                       type="button"
                       aria-label="Editar nota"
+                      data-note-edit={n.id}
                       onClick={() => { setEditingId(n.id); setEditText(n.note); }}
                       className="v2-act is-icon"
                     >
@@ -287,6 +294,7 @@ export default function CoachMemoryCard() {
               <div className="flex flex-col gap-2">
                 <FieldTextarea
                   rows="3"
+                  autoFocus
                   aria-label="Nota da memória"
                   value={editText}
                   maxLength={MAX_NOTE_LEN}
@@ -307,7 +315,7 @@ export default function CoachMemoryCard() {
                   </Button>
                   <button
                     type="button"
-                    onClick={() => setEditingId(null)}
+                    onClick={() => closeEdit(n.id)}
                     className="v2-act"
                   >
                     Cancelar

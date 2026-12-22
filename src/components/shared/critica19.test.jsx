@@ -251,3 +251,15 @@ describe('A5-9 · as macros nas cores das macros', () => {
     expect(Object.values(NUTRI_COLOR)).not.toContain('var(--gym)');
   });
 });
+
+describe('A5-8 · Memória: editar uma nota não perde o foco', () => {
+  it('«Editar» foca o campo; «Cancelar» devolve-o ao «Editar» da nota', async () => {
+    const { default: CoachMemoryCard } = await import('../Perfil/CoachMemoryCard');
+    useAppStore.setState({ coachNotes: [{ id: 'n1', category: 'outro', note: 'Gosto de correr cedo', source: 'atleta' }], reloadCoachNotes: vi.fn() });
+    monta(<CoachMemoryCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar nota' }));
+    expect(screen.getByRole('textbox', { name: 'Nota da memória' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Editar nota' })).toHaveFocus());
+  });
+});
