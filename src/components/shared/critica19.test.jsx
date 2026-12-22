@@ -97,3 +97,19 @@ describe('A3-3 · as zonas de FC dizem-se na linha', () => {
     expect(screen.getByText('As zonas somam 340 min, mais do que a corrida (50 min).')).toBeInTheDocument();
   });
 });
+
+describe('A4-4 · uma medida que não se lê, com as «Outras medidas» fechadas', () => {
+  it('não se guarda sem ela: diz-se, abre a secção e leva o foco ao campo', async () => {
+    monta(<BodyRegistration onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('body-reg-manual'));
+    escreve(el('br-weight_kg'), '80');
+    fireEvent.click(screen.getByTestId('body-reg-others'));
+    escreve(el('br-body_fat_pct'), '14.2.1');
+    fireEvent.click(screen.getByTestId('body-reg-others'));
+    expect(el('br-body_fat_pct')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    await waitFor(() => expect(el('br-body_fat_pct')).not.toBeNull());
+    expect(screen.getAllByText(/Gordura corporal:/).length).toBeGreaterThan(0);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});

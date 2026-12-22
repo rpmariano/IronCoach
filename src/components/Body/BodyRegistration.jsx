@@ -26,6 +26,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
+import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -342,14 +343,22 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [metricsTried, setMetricsTried] = useState(false);
   const blockImpossibleMetric = () => {
     const saved = assessmentIdToEdit ? (bodyAssessments || []).find(a => a.id === assessmentIdToEdit) : null;
-    const problem = bodyMetricProblem(metrics, BODY_METRICS, saved);
+    /* Um texto que não se lê («14.2.1», «abc») ficava vazio e guardava-se sem ele, calado, com as «Outras
+       medidas» fechadas (19.ª crítica, P2): o campo fechado não está no ecrã para o guarda dos campos o ver. */
+    const unreadable = BODY_METRICS.find((m) => {
+      const t = String(metricTexts[m.key] ?? '').trim();
+      return t !== '' && numberFromText(m.dec === 0 ? 'metros' : 'decimal', t, m.unit || null) === null;
+    });
+    const problem = unreadable
+      ? { key: unreadable.key, message: `${unreadable.label}: ${numberTextProblem(unreadable.dec === 0 ? 'metros' : 'decimal', metricTexts[unreadable.key], unreadable.unit || null)}` }
+      : bodyMetricProblem(metrics, BODY_METRICS, saved);
     setBadMetric(problem);
     if (!problem) return false;
     // Todas as que não servem, cada uma no seu campo (11.ª crítica): era uma por tentativa.
     setMetricsTried(true);
     setErrorMsg(problem.message);
     // As «Outras medidas» podem estar fechadas: abrem-se, para os erros delas se verem.
-    if (OTHER_METRICS.some(metricProblem)) setOthersOpen(true);
+    if (OTHER_METRICS.some(metricProblem) || OTHER_METRICS.some((m) => m.key === problem.key)) setOthersOpen(true);
     focusMissingField(`br-${problem.key}`);
     return true;
   };
