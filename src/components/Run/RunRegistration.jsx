@@ -330,6 +330,8 @@ const runFormValues = (r) => {
   };
 };
 
+const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
+
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
@@ -516,6 +518,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [recoverySeconds, setRecoverySeconds] = useState('');
   const [splits, setSplits] = useState([]); // { distance_km, minutes, climb? }: splitToForm
   const [hrZones, setHrZones] = useState([]); // { zone, minutes }
+  // As zonas como a leitura as trouxe: enquanto ficarem assim, a soma acima da duração só avisa.
+  const zonasLidasRef = useRef(null);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -2300,10 +2304,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setSplits(extractedDetails.splits.map(splitToForm));
       }
       if (extractedDetails.hr_zones) {
-        setHrZones(extractedDetails.hr_zones.map(z => ({
+        const lidas = extractedDetails.hr_zones.map(z => ({
           zone: z.zone || '',
           minutes: z.minutes || ''
-        })));
+        }));
+        zonasLidasRef.current = zonasAssinatura(lidas);
+        setHrZones(lidas);
       }
 
       setRunSourceApp(extractedDetails.source_app || null);
@@ -2697,7 +2703,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         filled += 1;
       }
       if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
-        setHrZones(read.hr_zones.map((z) => ({ zone: z.zone || '', minutes: z.minutes || '' })));
+        const lidas = read.hr_zones.map((z) => ({ zone: z.zone || '', minutes: z.minutes || '' }));
+        zonasLidasRef.current = zonasAssinatura(lidas);
+        setHrZones(lidas);
         filled += 1;
       }
       /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
@@ -3168,6 +3176,17 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      travam. */
   const hrZonesUntouched = !!savedForm && JSON.stringify((savedForm.hrZones || []).map((z) => [String(z.zone), String(z.minutes)]))
     === JSON.stringify(hrZones.map((z) => [String(z.zone), String(z.minutes)]));
+  /* A soma acima da duração (revisão da 19.ª, médio 19): as zonas em tempo total com a duração em
+     movimento são um caso legítimo. Vindas da leitura, só se avisa; escritas à mão, trava só acima da
+     duração mais uma folga (10 %, pelo menos 5 min), e entre uma e outra avisa-se. */
+  const zonasSoma = hrZones.reduce((t, o) => t + (parseFloat(String(o.minutes ?? '').replace(',', '.')) || 0), 0);
+  const zonasTotal = Math.round((parseDurationToSeconds(runDuration) || 0) / 60);
+  const zonasLidas = !!zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(hrZones);
+  const zonasAcima = !hrZonesUntouched && zonasTotal > 0 && zonasSoma > zonasTotal + 1;
+  const zonasTrava = zonasAcima && !zonasLidas && zonasSoma > zonasTotal + Math.max(5, zonasTotal * 0.1);
+  const zonasAviso = zonasAcima && !zonasTrava
+    ? `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min). Se o relógio conta o tempo total e a duração é em movimento, está certo.`
+    : null;
   const hrZoneRowProblem = (idx) => {
     if (hrZonesUntouched) return null;
     const z = hrZones[idx];
@@ -3175,12 +3194,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!(min > 0)) return null;
     if (!z.zone) return 'Escolhe a zona destes minutos.';
     if (hrZones.slice(0, idx).some((o) => String(o.zone) === String(z.zone))) return `A Z${z.zone} já está noutra linha.`;
-    const runSecs = parseDurationToSeconds(runDuration);
-    if (runSecs > 0 && idx === hrZones.length - 1) {
-      const soma = hrZones.reduce((t, o) => t + (parseFloat(String(o.minutes ?? '').replace(',', '.')) || 0), 0);
-      const total = Math.round(runSecs / 60);
-      if (soma > total + 1) return `As zonas somam ${Math.round(soma)} min, mais do que a ${nomeReg} (${total} min).`;
-    }
+    if (zonasTrava && idx === hrZones.length - 1) return `As zonas somam ${Math.round(zonasSoma)} min, mais do que a ${nomeReg} (${zonasTotal} min).`;
     return null;
   };
   // Uma hora de hoje que ainda não chegou (19.ª crítica, P2), como na refeição e no corpo.
@@ -4406,6 +4420,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   </>)}</FieldRow>
                 ))
               )}
+              {zonasAviso && <p data-testid="rr-zonas-aviso" className="text-[12px] text-[var(--text-2)] mt-1.5">{zonasAviso}</p>}
             </div>
     );
   }

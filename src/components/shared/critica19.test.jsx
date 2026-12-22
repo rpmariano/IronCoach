@@ -97,6 +97,21 @@ describe('A3-3 · as zonas de FC dizem-se na linha', () => {
     fireEvent.blur(el('rr-zona-min-1'));
     expect(screen.getByText('As zonas somam 340 min, mais do que a corrida (50 min).')).toBeInTheDocument();
   });
+  // Revisão da 19.ª, médio 19: à mão, até à duração mais a folga (5 min aqui) só se avisa, sem travar.
+  it('a soma um pouco acima da duração só avisa; bem acima trava', () => {
+    abre();
+    escreve(screen.getByLabelText('Zona de FC na linha 1'), '2');
+    escreve(screen.getByLabelText('Zona de FC na linha 2'), '3');
+    escreve(el('rr-zona-min-0'), '40');
+    escreve(el('rr-zona-min-1'), '14');
+    fireEvent.blur(el('rr-zona-min-1'));
+    expect(screen.getByTestId('rr-zonas-aviso')).toHaveTextContent('As zonas somam 54 min, mais do que a corrida (50 min).');
+    expect(el('rr-zona-min-1')).not.toHaveAttribute('aria-invalid', 'true');
+    escreve(el('rr-zona-min-1'), '20');
+    fireEvent.blur(el('rr-zona-min-1'));
+    expect(screen.queryByTestId('rr-zonas-aviso')).toBeNull();
+    expect(el('rr-zona-min-1')).toHaveAttribute('aria-invalid', 'true');
+  });
 });
 
 describe('A4-4 · uma medida que não se lê, com as «Outras medidas» fechadas', () => {
