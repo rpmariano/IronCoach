@@ -308,6 +308,16 @@ describe('Calendário — filtro', () => {
     expect(screen.queryByTestId('calendar-filter-clear')).not.toBeInTheDocument();
   });
 
+  // 19.ª crítica, P2: o botão sai com o filtro e o foco caía no body.
+  it('tirar o filtro leva o foco ao «Tudo»', async () => {
+    renderCalendario();
+    fireEvent.click(screen.getByTestId('calendar-filter-corpo'));
+    const chip = screen.getByTestId('calendar-filter-clear');
+    chip.focus();
+    fireEvent.click(chip);
+    await waitFor(() => expect(screen.getByTestId('calendar-filter-todos')).toHaveFocus());
+  });
+
   it('a grelha só acende o dia de prova com o que o filtro deixa ver', () => {
     const outro = new Date(HOJE.getFullYear(), HOJE.getMonth(), HOJE.getDate() === 1 ? 2 : 1);
     useAppStore.setState({

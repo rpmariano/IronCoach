@@ -160,3 +160,72 @@ describe('A2-7 · A3-5 · o cabeçalho do PremiumModal', () => {
     expect(screen.getByRole('button', { name: 'Fechar' }).className).toMatch(/\bshrink-0\b/);
   });
 });
+
+describe('Foco perdido · a rede transversal', () => {
+  const Ecra = () => {
+    const [aberto, setAberto] = React.useState(true);
+    return (
+      <main>
+        <h1>Calendário</h1>
+        {aberto && <button type="button" onClick={() => setAberto(false)}>Tirar o filtro</button>}
+        <p>sem foco</p>
+      </main>
+    );
+  };
+  it('um botão que sai ao ser tocado leva o foco ao título, não ao body', async () => {
+    await import('../../utils/usefulFocus');
+    monta(<Ecra />);
+    const b = screen.getByRole('button', { name: 'Tirar o filtro' });
+    b.focus();
+    fireEvent.click(b);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Calendário' })));
+  });
+  it('tocar numa zona vazia deixa o foco onde o browser o põe', async () => {
+    await import('../../utils/usefulFocus');
+    // Os resgates atrasados dos testes de antes (folhas e diálogos fechados) acabam primeiro.
+    await new Promise((r) => setTimeout(r, 600));
+    monta(<Ecra />);
+    const b = screen.getByRole('button', { name: 'Tirar o filtro' });
+    b.focus();
+    b.blur();
+    fireEvent.click(screen.getByText('sem foco'));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(document.activeElement).toBe(document.body);
+  });
+  it('o «voltar» que fecha o ecrã também', async () => {
+    await import('../../utils/usefulFocus');
+    const { rerender } = monta(<main><h1>Início</h1><section><button type="button">Guardar</button></section></main>);
+    screen.getByRole('button', { name: 'Guardar' }).focus();
+    rerender(<ToastProvider><main><h1>Início</h1></main></ToastProvider>);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Início' })));
+  });
+});
+
+describe('A1-2 · voltar ao ecrã de antes mostra o botão que o abriu', () => {
+  it('o botão de volta, fora da vista, é mostrado (scrollIntoView ao centro)', async () => {
+    const { useReturnFocusToOpener } = await import('../../utils/usefulFocus');
+    function Ecra() {
+      const [aberto, setAberto] = React.useState(false);
+      useReturnFocusToOpener(aberto);
+      return aberto
+        ? <div><h1 tabIndex={-1}>O plano</h1><button type="button" onClick={() => setAberto(false)}>Fechar</button></div>
+        : <div><h1 tabIndex={-1}>Início</h1><button type="button" onClick={() => setAberto(true)}>O plano</button></div>;
+    }
+    const vista = vi.fn();
+    const orig = Element.prototype.scrollIntoView;
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.scrollIntoView = vista;
+    Element.prototype.getBoundingClientRect = function () { return this.tagName === 'BUTTON' ? { top: 1037, bottom: 1081 } : { top: 0, bottom: 10 }; };
+    try {
+      monta(<Ecra />);
+      fireEvent.click(screen.getByRole('button', { name: 'O plano' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'O plano' })).toHaveFocus());
+      expect(vista).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' });
+    } finally {
+      Element.prototype.scrollIntoView = orig;
+      Element.prototype.getBoundingClientRect = rect;
+    }
+  });
+});

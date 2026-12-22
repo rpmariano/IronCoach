@@ -154,6 +154,8 @@ export default function Calendar({ header = null }) {
   const clearFilter = () => {
     setRacePage(0);
     setFilter(CALENDAR_FILTER_ALL);
+    // O botão de tirar o filtro sai com ele (19.ª crítica, P2): o foco vai para o «Tudo», agora escolhido.
+    setTimeout(() => document.querySelector('[data-testid="calendar-filter-todos"]')?.focus(), 0);
   };
   const filterActive = isCalendarFilterActive(filter);
   const activeFilterLabel = calendarFilterLabel(filter);

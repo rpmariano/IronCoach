@@ -294,6 +294,7 @@ export function StepQuemEs({ draft, set, errors = {} }) {
         <div className="v2-arr-row">
           <Field
             label="Onde treinas? (cidade, opcional)"
+            id="arr-training_city"
             type="text"
             placeholder="Ex.: Lisboa, Porto"
             value={draft.training_city || ''}
@@ -333,16 +334,23 @@ function ProcurarCidade({ draft, set }) {
   const [aProcurar, setAProcurar] = useState(false);
   const [falha, setFalha] = useState('');
   const seq = useRef(0);
+  const boxRef = useRef(null);
   const texto = String(draft.training_city || '').trim();
   if (!texto && !escolhas) return null;
   const escolhido = draft.training_lat != null;
+  /* O foco não cai no body (19.ª crítica, P2): o botão fica com aria-disabled enquanto procura; com
+     resultados, vai para a primeira escolha; escolhido um, volta ao campo da cidade. */
   const procurar = async () => {
+    if (aProcurar || texto.length < 2) return;
     const n = ++seq.current;
     setAProcurar(true);
     setFalha('');
     try {
       const r = await searchTrainingPlaces(texto);
-      if (n === seq.current) setEscolhas(r);
+      if (n === seq.current) {
+        setEscolhas(r);
+        if (r?.length) setTimeout(() => boxRef.current?.querySelector('[data-testid="arr-cidade-escolhas"] button')?.focus(), 0);
+      }
     } catch {
       if (n === seq.current) { setEscolhas(null); setFalha('Não consegui procurar agora. Tenta daqui a pouco.'); }
     } finally {
@@ -352,13 +360,14 @@ function ProcurarCidade({ draft, set }) {
   const escolher = (p) => {
     for (const [k, v] of Object.entries(trainingPlaceFields(p))) set(k, v);
     setEscolhas(null);
+    setTimeout(() => document.getElementById('arr-training_city')?.focus(), 0);
   };
   return (
-    <div style={{ marginTop: 10 }}>
+    <div ref={boxRef} style={{ marginTop: 10 }}>
       {escolhido ? (
         <p data-testid="arr-cidade-escolhida" style={{ margin: 0, fontSize: 13, color: 'var(--v2-ink2)' }}>Sítio escolhido: {texto}.</p>
       ) : (
-        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} disabled={aProcurar || texto.length < 2} onClick={procurar}>
+        <button type="button" className="v2-btn is-quiet is-sm is-auto" style={{ marginTop: 0 }} aria-disabled={aProcurar || texto.length < 2} onClick={procurar}>
           {aProcurar ? 'A procurar…' : 'Procurar a cidade'}
         </button>
       )}

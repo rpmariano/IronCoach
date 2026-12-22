@@ -116,6 +116,22 @@ describe('P1 · arranque: a cidade com coordenadas', () => {
     expect(set).toHaveBeenCalledWith('training_lon', -8.61);
     expect(set).toHaveBeenCalledWith('training_city', 'Porto');
   });
+  // 19.ª crítica, P2: o foco caía no body ao procurar (o botão desativava-se) e ao escolher.
+  it('a procurar o botão fica com aria-disabled; o foco vai à primeira escolha e, escolhida, ao campo', async () => {
+    let devolve;
+    lugares.search.mockReset().mockReturnValue(new Promise((r) => { devolve = r; }));
+    const { StepQuemEs } = await import('../Onboarding/OnboardingSteps');
+    render(<StepQuemEs draft={{ display_name: '', training_city: 'Porto', training_lat: null }} set={vi.fn()} errors={{}} />);
+    const botao = screen.getByRole('button', { name: 'Procurar a cidade' });
+    botao.focus();
+    fireEvent.click(botao);
+    expect(screen.getByRole('button', { name: 'A procurar…' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'A procurar…' })).not.toBeDisabled();
+    await act(async () => { devolve([PORTO]); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Porto' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Porto' }));
+    await waitFor(() => expect(document.getElementById('arr-training_city')).toHaveFocus());
+  });
 });
 
 describe('P2 · arranque: Memórias', () => {
