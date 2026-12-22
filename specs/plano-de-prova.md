@@ -48,7 +48,11 @@ descrição, sobe/desce/plano — o que o `enrich-race-event` extrai do site).
    - 20% a 55%: ritmo, na base;
    - 55% a 70%: aguentar, na base (maratona +2 s);
    - 70%: ponto de decisão (meia ≈ km 15, maratona ≈ km 30) — se a sensação
-     for boa, acelera; se não, mantém;
+     for boa, acelera; se não, mantém. Com o GPX do atleta, se esse km sobe
+     ou desce, a decisão passa para o primeiro km plano a seguir (o
+     `decisionKm` acompanha-a, o `lateKm` não) e até lá aguenta-se. Sem
+     nenhum km plano antes dos últimos 10%, fica no km dela, junto à
+     instrução da subida ou descida;
    - 70% a 90%: −3 s se acelerar;
    - num plano ambicioso não há ponto de decisão (`decisionKm` é null) nem o
      bloco dos −3 s: aguenta-se dos 55% aos últimos 10%. O `lateKm` (70%)

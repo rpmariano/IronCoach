@@ -263,3 +263,54 @@ Deno.test("revisão do #122: o acerto do arredondamento espalha-se — o km da d
     assert(Math.abs(plan.plannedFinishSeconds - t) <= 1, `${km} km: chegada ${plan.plannedFinishSeconds}`);
   }
 });
+
+// 19.ª crítica, A2-5: uma subida do GPX no km da decisão apagava-a, e a linha
+// seguinte dizia «Se decidiste acelerar» sem ter havido decisão.
+const DECIDE = "Ponto de decisão: se te sentes bem, acelera a partir daqui; se não, mantém o ritmo.";
+const gpxHills = (kms: Record<number, "sobe" | "desce">) => ({
+  routeSource: "gpx" as const,
+  routeSegments: Object.entries(kms).map(([km, elevation]) => ({ km_marker: Number(km) - 1, description: `GPX: ${elevation} 28 m`, elevation })),
+});
+
+Deno.test("GPX: com uma subida ou descida no km da decisão, ela passa para o primeiro km plano a seguir", () => {
+  const cases: [Record<number, "sobe" | "desce">, number][] = [
+    [{ 15: "sobe" }, 16], [{ 15: "desce" }, 16], [{ 15: "sobe", 16: "desce", 17: "sobe" }, 18],
+    [{ 14: "sobe" }, 15], [{ 16: "sobe" }, 15], // o km da decisão é plano: fica onde estava
+  ];
+  for (const [kms, expected] of cases) {
+    const name = JSON.stringify(kms);
+    const plan = buildRacePacingPlan({ ...MEIA, ...gpxHills(kms) })!;
+    assertEquals([plan.decisionKm, plan.lateKm], [expected, 15], name);
+    const decide = plan.rows.filter((r) => r.label === "decidir");
+    assertEquals(decide.map((r) => [r.fromKm, r.toKm, r.route, r.instruction]), [[expected - 1, expected, null, DECIDE]], name);
+    // A subida e a descida ficam com a instrução delas; «Se decidiste» só depois da decisão.
+    for (const r of plan.rows.filter((r) => r.route)) assert(!/decis|decid/i.test(r.instruction), name);
+    for (const r of plan.rows.filter((r) => /^Se decidiste/.test(r.instruction))) assert(r.fromKm >= expected, name);
+    assert(Math.abs(plan.plannedFinishSeconds - 6720) <= 1, `${name}: chegada ${plan.plannedFinishSeconds}`);
+  }
+});
+
+Deno.test("GPX: sem nenhum km plano antes do final, a decisão junta-se à instrução do troço", () => {
+  const five = buildRacePacingPlan({ distanceKm: 5, targetSeconds: 1500, ...gpxHills({ 4: "sobe" }) })!;
+  const row = five.rows.find((r) => r.toKm === 4)!;
+  assertEquals([five.decisionKm, row.label, row.route], [4, "subida", "GPX: sobe 28 m"]);
+  assertEquals(row.instruction, `${DECIDE} Subida: desacelera para manter o esforço, o tempo recupera-se depois.`);
+  const ten = buildRacePacingPlan({ distanceKm: 10, targetSeconds: 3000, ...gpxHills({ 7: "desce", 8: "sobe", 9: "sobe" }) })!;
+  assertEquals([ten.decisionKm, ten.rows.filter((r) => r.instruction.includes(DECIDE)).map((r) => r.toKm)], [7, [7]]);
+});
+
+Deno.test("GPX: o plano tem sempre uma decisão, e uma só, seja qual for o relevo; o ambicioso continua sem ela", () => {
+  for (const { name, km, predicted, raceType } of DISTANCES) {
+    const last = Math.ceil(km);
+    for (let from = 1; from <= last; from += 1) {
+      for (let to = from; to <= last; to += 1) {
+        const hills = gpxHills(Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, i % 2 ? "desce" : "sobe"])));
+        const plan = buildRacePacingPlan({ distanceKm: km, raceType, predictedSeconds: predicted, ...hills })!;
+        const decide = plan.rows.filter((r) => r.instruction.includes("Ponto de decisão"));
+        assertEquals([decide.length, decide[0]?.toKm], [1, plan.decisionKm], `${name}, km ${from} a ${to}`);
+        const amb = buildRacePacingPlan({ distanceKm: km, raceType, predictedSeconds: predicted, targetSeconds: Math.round(predicted * 0.93), ...hills })!;
+        assert(amb.decisionKm === null && !/decid|decis/i.test(JSON.stringify(amb.rows)), `${name}, km ${from} a ${to}`);
+      }
+    }
+  }
+});
