@@ -127,3 +127,24 @@ describe('A6-9 · a prova do arranque recusada pelo servidor', () => {
     expect(el('ra-nome-da-prova')).toHaveValue('Meia de Lisboa');
   });
 });
+
+describe('A6-5 · voltar ao topo do conteúdo não fecha a folha', () => {
+  it('a distância do arrasto conta desde que o conteúdo chega ao topo', async () => {
+    const { Sheet } = await import('./Sheet');
+    const onClose = vi.fn();
+    monta(<Sheet title="Calculadora" onClose={onClose} testId="folha"><div style={{ height: 2000 }}>conteúdo</div></Sheet>);
+    const painel = screen.getByTestId('folha');
+    const corpo = painel.querySelector('.overflow-y-auto') || [...painel.querySelectorAll('div')].find((d) => d.scrollHeight >= 0 && d !== painel);
+    const toque = (type, y) => fireEvent[type](painel, { touches: [{ clientY: y }] });
+    corpo.scrollTop = 190;
+    toque('touchStart', 300);
+    toque('touchMove', 400); // o conteúdo ainda a descer até ao topo: não é arrasto
+    corpo.scrollTop = 10;
+    toque('touchMove', 480); // o último passo do conteúdo (o scroll aplica-se depois do toque)
+    corpo.scrollTop = 0;
+    toque('touchMove', 510); // 30 px desde o topo; 210 desde o início do toque
+    toque('touchEnd', 510);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

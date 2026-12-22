@@ -195,9 +195,15 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
     const start = (e) => { dragRef.current = { startY: e.touches[0].clientY, y: 0, active: true }; };
     const move = (e) => {
       if (!dragRef.current.active) return;
-      const dy = e.touches[0].clientY - dragRef.current.startY;
       const atTop = !bodyRef.current || bodyRef.current.scrollTop <= 0;
-      if (dy > 0 && atTop) {
+      /* A distância conta desde que o conteúdo chega ao topo (19.ª crítica, P2): contava desde o início do
+         toque, e voltar ao topo do conteúdo com o dedo a descer fazia a folha saltar e fechar. */
+      if (!atTop || e.touches[0].clientY < dragRef.current.startY) {
+        dragRef.current.startY = e.touches[0].clientY;
+        return;
+      }
+      const dy = e.touches[0].clientY - dragRef.current.startY;
+      if (dy > 0) {
         if (e.cancelable) e.preventDefault();
         dragRef.current.y = dy;
         setDragY(dy);
