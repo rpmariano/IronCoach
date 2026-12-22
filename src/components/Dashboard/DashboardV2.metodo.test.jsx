@@ -22,6 +22,12 @@ describe('withoutHeroNumber', () => {
     expect(withoutHeroNumber('Faltam duas semanas.', hero)).toBe('Faltam duas semanas.');
   });
 
+  // 19.ª crítica, P2: «o peso quase não mexeu: em 14 dias.»
+  it('os dois pontos que apresentavam o número saem com ele', () => {
+    const t = 'Entre a primeira e a última pesagem o peso quase não mexeu: 80,0 e 80,1 kg, em 14 dias.';
+    expect(withoutHeroNumber(t, { n: '80,1', u: 'kg' })).toBe('Entre a primeira e a última pesagem o peso quase não mexeu, em 14 dias.');
+  });
+
   it('só com a frase do número: nada fica', () => {
     expect(withoutHeroNumber('Esta semana: 3 corridas e 24,5 km.', { n: '24,5' })).toBe('');
   });

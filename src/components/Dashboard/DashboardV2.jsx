@@ -174,8 +174,11 @@ function semOTrecho(frase, res) {
   const partes = troços(corpo).map((p) => ({ ...p, sai: repete(p.t) }));
   // O conector só sai do troço logo a seguir a um que saiu («3 corridas e 24,5 km, e o ritmo subiu»):
   // o da própria frase fica («Mas o ritmo caiu, 24,5 km.» → «Mas o ritmo caiu.»).
+  // Os dois pontos que apresentavam o troço que saiu saem com ele (19.ª crítica, P2: «o peso quase não
+  // mexeu: em 14 dias.»): fica o separador do troço que saiu («…quase não mexeu, em 14 dias.»).
+  const sepDe = (p, i) => (p.sep.trim() === ':' && partes[i + 1]?.sai && partes[i + 1].sep ? partes[i + 1].sep : p.sep);
   const ficam = partes
-    .map((p, i) => (p.sai ? null : { ...p, t: i > 0 && partes[i - 1].sai ? semConector(p.t.trim()) : p.t }))
+    .map((p, i) => (p.sai ? null : { ...p, sep: sepDe(p, i), t: i > 0 && partes[i - 1].sai ? semConector(p.t.trim()) : p.t }))
     .filter(Boolean);
   // 3. Sem nada além do âmbito («Na semana passada: 1 corrida e 5,0 km»): a frase sai inteira. Um
   //    veredito curto («Bom ritmo, 3 treinos.») fica.
