@@ -1372,3 +1372,14 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     expect(coachNoteUpdates.some((u) => u.id === 'n-carol')).toBe(false);
   });
 });
+
+// 19.ª crítica: «Já uso a app noutro dispositivo» sai antes dos alertas; não liga o push sem subscrição.
+describe('«Já uso a app noutro dispositivo» e o push', () => {
+  beforeEach(() => { seedStore({ id: 'user-1' }); });
+  it('sem subscrição neste dispositivo, o push fica desligado', async () => {
+    renderOnboarding();
+    fireEvent.click(screen.getByRole('button', { name: 'Já uso a app noutro dispositivo' }));
+    await waitFor(() => expect(profileUpdates.some((p) => 'carol_push_enabled' in p)).toBe(true));
+    expect(profileUpdates.find((p) => 'carol_push_enabled' in p).carol_push_enabled).toBe(false);
+  });
+});

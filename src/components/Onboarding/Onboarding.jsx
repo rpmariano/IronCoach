@@ -514,7 +514,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     set('push_refused', true);
   };
 
-  const gravar = useCallback(async () => {
+  const gravar = useCallback(async ({ saida } = {}) => {
     gravadoRef.current = true;
     const perfil = {};
     if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
@@ -557,7 +557,12 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
       perfil.resting_hr_bpm = Math.round(hr);
     }
 
-    perfil.carol_push_enabled = draft.carol_push_enabled !== false;
+    /* «Já uso a app noutro dispositivo» sai antes do passo dos alertas: o push só fica ligado se a conta já o
+       tinha, ou se este dispositivo subscreveu (19.ª crítica). Ligava-se sem subscrição nenhuma, e a Carol
+       achava que podia avisar. */
+    perfil.carol_push_enabled = saida === 'skip' && !draft.push_subscribed
+      ? profile?.carol_push_enabled === true
+      : draft.carol_push_enabled !== false;
     perfil.carol_welcome_enabled = draft.carol_welcome_enabled !== false;
     perfil.water_reminder_enabled = !!draft.water_reminder_enabled;
 
@@ -739,7 +744,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     setFalhaAoGuardar(false);
     let gravado = false;
     try {
-      gravado = await gravar();
+      gravado = await gravar({ saida: destino });
     } catch (err) {
       console.warn('Não foi possível guardar o arranque:', err);
     }
