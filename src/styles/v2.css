@@ -325,9 +325,11 @@ html.design-v2:not([data-keyboard="open"]) body:has([data-testid="action-bar"]):
 }
 .v2-screen-title.has-back.is-stuck { border-bottom-color: var(--v2-rule); }
 /* Nos ecrãs por cima de outro (PfsScreenV2, o Troféu, a Inscrição) rola o corpo: preso ao topo dele,
-   e o fundo cobre também o padding de cima (a zona do entalhe). */
+   e o fundo cobre também o padding de cima (a zona do entalhe). O `top` é o mesmo recuo da margem: com
+   `top: 0` o sticky empurrava a caixa 16 px para baixo em repouso e o fundo dela tapava a 1.ª linha do
+   texto (19.ª crítica, A2-8, medido a 390 e 320 px com títulos de uma a quatro linhas). */
 .v2-pfs-body > .v2-screen-title.has-back {
-  top: 0; margin-top: calc(-16px - env(safe-area-inset-top, 0px)); padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  top: calc(-16px - env(safe-area-inset-top, 0px)); margin-top: calc(-16px - env(safe-area-inset-top, 0px)); padding-top: calc(16px + env(safe-area-inset-top, 0px));
 }
 /* Nos corpos em coluna com gap de 12, o gap faz o espaço de baixo: o padding e o filete saem da margem. */
 .v2-pfs-body > .v2-screen-title.has-back, [data-testid="race-hub-screen"] .v2-screen-title.has-back,
