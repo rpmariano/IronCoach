@@ -154,12 +154,18 @@ describe('uma só legenda dos dias', () => {
     coachPlanItems: [{ id: 'i1', plan_id: 'pl', planned_date: dia, kind: 'corrida', training_type: 'rodagem', target_distance_km: 8, status: 'pendente' }],
     ...extra,
   });
-  it('a legenda do Início e a do Calendário são a mesma', async () => {
+  /* A mesma legenda, menos o meio círculo, que o Calendário não usa (19.ª crítica, parte 3: a legenda só
+     tem os sinais que a grelha mostra). */
+  it('a legenda do Calendário é a do Início sem o meio círculo', async () => {
     cenario(hoje);
     const a = monta(<Home />);
-    const inicio = (await screen.findByTestId('home-v2-week-legend', {}, { timeout: 15000 })).innerHTML;
+    const legendaInicio = await screen.findByTestId('home-v2-week-legend', {}, { timeout: 15000 });
+    expect(legendaInicio.querySelector('.is-half')).not.toBeNull();
+    legendaInicio.querySelector('.is-half').parentElement.remove();
+    const inicio = legendaInicio.innerHTML;
     a.unmount();
     monta(<Calendar />);
+    expect(screen.getByTestId('calendar-legend').querySelector('.is-half')).toBeNull();
     expect(screen.getByTestId('calendar-legend').innerHTML).toBe(inicio);
   });
   it('no Calendário, o feito leva o visto e o que está no plano é o ponto cheio', () => {
