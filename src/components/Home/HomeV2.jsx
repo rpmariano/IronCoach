@@ -500,7 +500,7 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
   );
 }
 
-export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterRace, onCreateRace, onCompleteItem, onOpenMeals = null, onGettingStarted = null, onOpenAllRaces = null, onRegisterMeal = null }) {
+export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterRace, onCreateRace, onCompleteItem, onOpenMeals = null, onGettingStarted = null, onOpenAllRaces = null, onRegisterMeal = null, onOpenMealSuggestion = null }) {
   const { raceEvents, runs, profile, coachPlans, coachPlanItems, loadDailySummary, meals, dailyCheckins, dailySummaryNotice, setActiveTab, coachNotes } = useAppStore();
   const messages = useCoachDailyMessages();
   const [carolAberta, setCarolAberta] = useState(false);
@@ -1070,6 +1070,11 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <span className="v2-meals-go">Ver as refeições de hoje</span>
       </button>
       </>
+      )}
+      {onOpenMealSuggestion && (
+        <button type="button" className="v2-act" data-testid="home-v2-meal-suggestion" onClick={onOpenMealSuggestion}>
+          Sugestão da Carol para hoje
+        </button>
       )}
       </>
       )}

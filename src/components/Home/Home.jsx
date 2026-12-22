@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useFeature } from '../../utils/features';
 import { Footprints, ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../store';
-import { buildNutritionGauges, hasAnyRecord } from '../../utils/homeModels';
+import { buildNutritionGauges, hasAnyRecord, mealsForDay } from '../../utils/homeModels';
 import { todayISO } from '../../lib/utils';
 import { goalFromNotes, knownFacts, isFirstDay, firstRunLine } from '../../utils/firstDay';
 import { computeAcceptedWindow, buildPlanDays } from './WeeklyPlanCard';
@@ -42,7 +42,7 @@ function firstNameOf(name) {
 export default function Home() {
   const {
     profile, meals, waterLogs, raceEvents, coachPlans, coachPlanItems, runs, gymSessions, bodyAssessments,
-    setActiveTab, setEditingRaceId, setOpenCreationMode,
+    setActiveTab, setEditingRaceId, setOpenCreationMode, setPendingCalendarDate,
     dailySummary, logImpression, setCoachIntent,
   } = useAppStore();
 
@@ -224,7 +224,10 @@ export default function Home() {
         onRegisterRace={registerRace}
         onCreateRace={createRace}
         onCompleteItem={handleCompleteItem}
-        onOpenMeals={() => setMealDay({ dateISO: today, items: todayPlanItems })}
+        /* «Ver as refeições de hoje» abre as refeições registadas, no Calendário de hoje, onde se editam
+           (19.ª crítica, P1: abria a sugestão da Carol). A sugestão tem o seu nome e a sua entrada. */
+        onOpenMeals={() => { setPendingCalendarDate(today); setActiveTab('calendario'); }}
+        onOpenMealSuggestion={mealsForDay(todayPlanItems) ? () => setMealDay({ dateISO: today, items: todayPlanItems }) : null}
         onGettingStarted={handleGettingStarted}
         onRegisterMeal={registerMeal}
         onOpenAllRaces={() => setActiveTab('provas')}
