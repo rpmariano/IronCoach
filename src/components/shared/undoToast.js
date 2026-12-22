@@ -16,5 +16,6 @@ export function showUndoToast(showToast, message, undo, { afterUndo, ...options 
       else showToast('Não consegui anular. Tenta outra vez.', { type: 'error', action });
     },
   };
-  showToast(message, { type: 'success', ...options, action });
+  // Devolve o que o showToast devolve (a função que tira o aviso), para quem tem de o tirar ao fechar.
+  return showToast(message, { type: 'success', ...options, action });
 }

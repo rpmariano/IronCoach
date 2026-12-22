@@ -169,6 +169,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
   const { showToast } = useToast();
+  /* Os «Anular» que repõem o que está neste registo (fotos, alimentos, a leitura) saem com ele (4.ª revisão):
+     fechado o registo, diziam «Anulado.» sem repor nada. */
+  const avisosDoRegisto = useRef(new Set());
+  const avisoComAnular = (...args) => {
+    const tirar = showUndoToast(showToast, ...args);
+    if (typeof tirar === 'function') avisosDoRegisto.current.add(tirar);
+  };
+  useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
   const photosInputRef = useRef(null);
   const forgetRead = () => {
     readSeqRef.current += 1;
@@ -441,7 +449,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
-    showUndoToast(showToast, 'Foto removida.', () => {
+    avisoComAnular('Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
       setReadState(antes.readState);
       setReadNote(antes.readNote);
@@ -457,7 +465,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setPhotos([]);
     forgetRead();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
-    showUndoToast(showToast, antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
+    avisoComAnular(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
       setReadState(antes.readState);
       setReadNote(antes.readNote);
@@ -528,7 +536,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
         setIsFormDirty(true);
         if (antes) {
-          showUndoToast(showToast, 'Li as fotos outra vez.', () => {
+          avisoComAnular('Li as fotos outra vez.', () => {
             setReadState(antes.readState);
             setReadQs(antes.readQs);
             setReadAnswers(antes.readAnswers);
@@ -586,7 +594,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
        repunha a leitura inteira e perdia as gramas corrigidas entretanto. */
     const perguntasDele = readQs.filter(sobreEle);
     const respostasDele = Object.fromEntries(Object.entries(readAnswers || {}).filter(([id]) => perguntasDele.some(q => q.id === id)));
-    showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
+    avisoComAnular(`${item.name} saiu da lista.`, () => {
       setReadState(prev => {
         if (!prev) return antes.readState;
         if (prev.items.some(i => i.key === key)) return prev;
@@ -883,7 +891,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   }, [manualItems, isFormDirty]);
 
   /* Tirar um alimento escrito tem «Anular», como o lido (19.ª crítica): volta no mesmo lugar. O foco vai ao
-     «Remover» do vizinho ou, sem nenhum, ao campo do nome. */
+     «Remover» do vizinho ou, sem nenhum, ao título «Adicionar alimento» (4.ª revisão: no campo do nome
+     abria o teclado; o botão de juntar está desativado com o campo vazio e não aceita o foco). */
   const handleRemoveManualItem = (key) => {
     const idx = manualItems.findIndex(i => i.key === key);
     const item = manualItems[idx];
@@ -893,8 +902,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // A lista vê-se do mais recente para o mais antigo: o vizinho conta-se nessa ordem.
     const vistos = [...document.querySelectorAll('[data-testid="meal-items"] [id^="mr-item-"]')].map((el) => el.id);
     const naLista = Math.max(0, vistos.indexOf(`mr-item-${key}`));
-    focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-items"]'), prefix: 'Remover ', index: naLista, fallback: () => itemNameRef.current });
-    showUndoToast(showToast, `${item.name} saiu da lista.`, () => {
+    focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-items"]'), prefix: 'Remover ', index: naLista, fallback: () => document.querySelector('[data-testid="meal-add-title"]') || itemNameRef.current });
+    avisoComAnular(`${item.name} saiu da lista.`, () => {
       setManualItems(prev => {
         if (prev.some(i => i.key === key)) return prev;
         const next = [...prev];
@@ -1370,10 +1379,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             className={`mealreg-add ${manualItems.length > 0 ? 'mb-3' : ''}`}
             // Por baixo do header fixo (~88 px no telemóvel).
             style={{ scrollMarginTop: 96 }}
-            onFocus={() => { if (!typingFood) setTypingFood(true); }}
+            // Só um campo ou o botão contam como «a escrever»: o título (foco depois de tirar o último) não.
+            onFocus={(e) => { if (!typingFood && e.target.matches?.('input, button')) setTypingFood(true); }}
             onBlur={(e) => { if (!addBlockRef.current?.contains(e.relatedTarget)) setTypingFood(false); }}
           >
-            <p className="mealreg-label">Adicionar alimento</p>
+            <p className="mealreg-label" data-testid="meal-add-title" tabIndex={-1} style={{ outlineOffset: 2 }}>Adicionar alimento</p>
             <div className="grid grid-cols-[1fr_4.5rem_auto] gap-2">
               <FieldInput
                 ref={itemNameRef}
