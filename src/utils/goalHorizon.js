@@ -43,11 +43,14 @@ export function goalHorizonSummary({ targetDate, goals, profile, bodyAssessments
     races: (raceEvents || []).filter((r) => r?.status === 'agendada'),
   };
   const h = evaluateGoalHorizon({ ...input, targetDate });
+  /* Sem semanas para o défice (a data é já, ou ficam todas antes de provas), o ritmo não existe: dizê-lo assim, sem
+     o «acima do ritmo seguro» a seguir, que não fazia sentido (19.ª crítica, P2). */
   const lines = h.checks.map((c) => ({
     ok: c.ok,
     text: `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.direction === 'perder' ? '−' : '+'}${pt(c.amountKg)} kg` +
-      (Number.isFinite(c.perWeekKg) ? ` · ${pt(c.perWeekKg)} kg/semana` : ' · sem semanas com défice até lá') +
-      (c.ok ? '' : `, acima do ritmo seguro (máx. ${pt(c.limitPerWeekKg)} kg/semana)`),
+      (Number.isFinite(c.perWeekKg)
+        ? ` · ${pt(c.perWeekKg)} kg/semana${c.ok ? '' : `, acima do ritmo seguro (máx. ${pt(c.limitPerWeekKg)} kg/semana)`}`
+        : ', mas até essa data não sobra nenhuma semana para isso'),
   }));
   const windows = h.windows.map((w) =>
     `Sem défice de ${formatTargetDate(w.from)} a ${formatTargetDate(w.to)}${w.race ? `, antes de ${w.race}` : ', antes da prova A'}`);
