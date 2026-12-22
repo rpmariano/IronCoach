@@ -21,6 +21,7 @@
 
 import { todaysCheckin } from './checkin';
 import { parteDoCorpo } from './carolVida';
+import { raceDayPhase } from './raceDayPhase';
 
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -72,7 +73,7 @@ const EXTENSO = ['', 'Uma', 'Duas', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete'];
  * { text, mood, tone } para o check-in de hoje, ou null sem check-in.
  * mood: neutral | happy | worried (CAROL.md §4); tone: coach | warn.
  */
-export function checkinReply(checkins, today, dia = null, { conversaSobreADor } = {}) {
+export function checkinReply(checkins, today, dia = null, { conversaSobreADor, agora = new Date() } = {}) {
   const c = todaysCheckin(checkins, today);
   if (!c) return null;
   const ontem = todaysCheckin(checkins, addDays(today, -1));
@@ -85,6 +86,9 @@ export function checkinReply(checkins, today, dia = null, { conversaSobreADor } 
   const noLocal = onde ? ` (${onde.toLowerCase()})` : '';
   const tipo = dia?.tipo || null;
   const prova = tipo === 'prova';
+  /* Depois da partida (a mesma régua do raceMoment), a dor já não é «antes da partida» (frases aprovadas
+     pelo Rui, 2026-12-22). Sem hora de partida marcada ficam as de antes. */
+  const depoisDaPartida = prova && !!dia?.prova?.start_time && raceDayPhase(dia.prova, { agora }) !== 'antes';
   const provaFeita = tipo === 'provaFeita';
   const treino = tipo === 'treino';
   const descanso = tipo === 'descanso';
@@ -104,11 +108,13 @@ export function checkinReply(checkins, today, dia = null, { conversaSobreADor } 
   // pendente é outro (a carga) — não se promete uma conversa que não vem
   // (revisão de 2026-09-26). Sem se saber (undefined), fica a promessa.
   if (dor >= 4 && conversaSobreADor === false) {
-    const depois = prova ? 'Se piorar antes da partida, diz-me.' : 'Hoje nada de impacto; se piorar, diz-me.';
+    const depois = depoisDaPartida ? 'Se piorar, diz-me.'
+      : prova ? 'Se piorar antes da partida, diz-me.' : 'Hoje nada de impacto; se piorar, diz-me.';
     return { mood: 'worried', tone: 'warn', text: `Uma dor de ${dor}${noLocal} não se ignora. ${depois}` };
   }
   if (dor >= 4) {
-    const depois = prova ? 'Quero falar contigo antes da partida.'
+    const depois = depoisDaPartida ? 'Quero saber como ficou depois da prova. Fala comigo ainda hoje.'
+      : prova ? 'Quero falar contigo antes da partida.'
       : provaFeita ? 'Quero falar contigo sobre ela ainda hoje.'
         : vespera ? 'Quero falar contigo sobre ela antes da prova de amanhã.'
           : treino || !tipo ? 'Hoje não se força, e quero falar contigo sobre ela.'

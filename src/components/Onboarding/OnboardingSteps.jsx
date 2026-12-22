@@ -1057,7 +1057,7 @@ export function StepFecho({ titulo, resumo, semanas, raceName }) {
       </div>
 
       <CarolNote style={{ marginTop: 22 }}>
-        Podes rever ou mudar tudo isto em Perfil · Carol, quando quiseres.
+        Podes mudar isto quando quiseres: os teus dados e as notas no Perfil, a prova em Provas.
       </CarolNote>
     </>
   );

@@ -642,8 +642,9 @@ export function detectCoachInsights(dataIn, profile) {
       if (ea && ea.isAtRisk) {
         insights.push({
           id: 'reds_risk', severity: 'critical',
-          title: 'Risco de RED-S detetado',
-          message: `A tua disponibilidade energética média é de ${fmtDec(ea.average, 1)} kcal/kg FFM, abaixo do limiar crítico de ${Constants.EA_CRITICAL}. Isto pode causar supressão hormonal e perda óssea. Aumenta a ingestão calórica.`,
+          // Frases aprovadas pelo Rui (2026-12-22). À unidade; com uma casa se a unidade der o próprio mínimo.
+          title: 'Estás a comer pouco para o que treinas',
+          message: `Esta semana ficaram-te em média ${Math.round(ea.average) === Constants.EA_CRITICAL ? fmtDec(ea.average, 1) : Math.round(ea.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`,
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
       } else if (ea && ea.average > 0 && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {

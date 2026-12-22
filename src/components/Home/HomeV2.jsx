@@ -551,7 +551,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const checkinHoje = todaysCheckin(dailyCheckins, today);
   const dorAlta = diaDaProva && (Number(checkinHoje?.pain) || 0) >= PAIN_ALARM_THRESHOLD;
   const dorTexto = dorAlta && !assuntos.length
-    ? checkinReply(dailyCheckins, today, checkinDay(today, { coachPlans, coachPlanItems, raceEvents, coachNotes }))?.text
+    ? checkinReply(dailyCheckins, today, checkinDay(today, { coachPlans, coachPlanItems, raceEvents, coachNotes }), { agora: new Date(agoraMin * 60000) })?.text
     : null;
   const avisosDoTopo = [
     ...(dorTexto ? [{ id: 'dor', title: 'A dor que marcaste hoje', message: dorTexto, onTalk: () => setActiveTab?.('coach') }] : []),

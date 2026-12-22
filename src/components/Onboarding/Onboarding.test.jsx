@@ -1022,6 +1022,30 @@ describe('Onboarding — a Carol responde', () => {
     expect(nota).not.toHaveTextContent(/0 semanas/);
   });
 
+  // Frase aprovada pelo Rui (2026-12-22): com nome, na semana da prova o fecho diz «{Prova}: é já esta semana.»
+  it('prova nesta semana, com nome: o fecho diz que é já esta semana', () => {
+    renderOnboarding();
+    clicar('Vamos a isso');
+    clicar('Continuar');
+    clicar('Continuar');
+    fireEvent.change(screen.getByLabelText(/Km por semana/), { target: { value: '30' } });
+    clicar('Continuar');
+    clicar('Continuar');
+    clicar('Continuar'); // memorias
+    clicar('Continuar'); // alertas -> prova
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText(/Nome da prova/), { target: { value: 'Corrida do Tejo' } });
+    fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: iso } });
+    fireEvent.change(screen.getByLabelText(/Dist/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/^Local/), { target: { value: 'Lisboa' } });
+    fireEvent.change(screen.getByLabelText(/Objetivo de tempo/), { target: { value: '0:55:00' } });
+    clicar('Continuar');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Corrida do Tejo: é já esta semana.');
+    expect(screen.getByText('Podes mudar isto quando quiseres: os teus dados e as notas no Perfil, a prova em Provas.')).toBeInTheDocument();
+  });
+
   it('na reentrada com a prova já marcada, o objetivo não promete perguntar a data', () => {
     useAppStore.setState({
       coachNotes: [{ id: 'n1', category: 'objetivo_pessoal', note: 'Preparar uma prova — estrada ou trail, com data marcada.' }],

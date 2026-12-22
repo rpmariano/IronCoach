@@ -451,7 +451,10 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
 
   const nome = firstName(draft.display_name);
   const feito = nome ? `Está feito, ${nome}.` : 'Está feito.';
-  const tituloFecho = temProva && semanas != null
+  // Na semana da prova (frase aprovada pelo Rui, 2026-12-22): «0 semanas até…» não se diz.
+  const tituloFecho = temProva && semanas === 0
+    ? <>{feito}<br />{draft.race_name.trim()}: é já esta semana.</>
+    : temProva && semanas != null
     ? <>{feito}<br />{semanas} {semanas === 1 ? 'semana' : 'semanas'} até {draft.race_name.trim()}.</>
     : <>{feito}<br />Vamos começar.</>;
 
