@@ -619,7 +619,7 @@ export default function RunDashboard({ heroShown = false, emptyShown = false } =
 
           {/* 9. Relógio: cada métrica diz em quantas corridas existe. */}
           {showWatch && (
-            <section className="v2-evo-run-sec" data-testid="relogio" aria-label="Desnível, calorias e cadência">
+            <section className="v2-evo-run-sec" data-testid="relogio" aria-label="Subida, calorias e cadência">
               <div className="v2-evo-run-head">
                 <h2 className="v2-evo-run-t">
                   <Mountain size={16} className="v2-evo-run-ic" aria-hidden="true" /> Subida, calorias e cadência

@@ -3867,8 +3867,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                     onChange={e => { typeTouchedRef.current = true; setRunTrainingType(e.target.value); setIsFormDirty(true); }}
                   >
                     <optgroup label="Corrida solta">
-                      <option value="continuo">Contínuo</option>
-                      <option value="longo">Longo</option>
+                      <option value="continuo">Corrida contínua</option>
+                      <option value="longo">Rodagem longa</option>
                       <option value="recuperacao">Recuperação</option>
                     </optgroup>
                     <optgroup label="Estruturado">
@@ -3883,7 +3883,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       <option value="tecnico">Técnico (trilho)</option>
                     </optgroup>
                   </FieldSelect>
-                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.' : 'A maioria das corridas é «Contínuo». Só muda se for um treino estruturado.'}</p>
+                  <p className="text-[11px] text-[var(--text-3)] mt-1.5">{v2 ? 'A maioria das corridas é «Corrida contínua». Só muda se for um treino estruturado.' : 'A maioria das corridas é «Corrida contínua». Só muda se for um treino estruturado.'}</p>
                   {renderFieldErrorV2(['rr-tipo-de-treino'])}
                 </RunTrainingTypeHelp>
               </div>

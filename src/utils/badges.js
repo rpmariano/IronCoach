@@ -641,8 +641,8 @@ function cabraMontesa({ treinos }) {
     glifo: 'mountain',
     campo: 'details.elevation_gain_m',
     campoLabel: 'o desnível positivo',
-    dependeDe: 'Precisa do D+ (ganho de altimetria) no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria). Vem no resumo do relógio.',
+    dependeDe: 'Precisa da subida total no registo da corrida.',
+    comoResolver: 'Abre o registo da corrida e preenche a subida total. Vem no resumo do relógio.',
     alvo: CABRA_ALVO_RACIO,
     unidade: 'metros',
     candidatas,
@@ -654,7 +654,7 @@ function cabraMontesa({ treinos }) {
     descreveMedida: (racio, run) => `${Math.round(racio)} m/km · ${fmtMetros(num(run?.details?.elevation_gain_m) || 0)} em ${fmtKmLinha(num(run?.distance_km) || 0)}`,
     fmtCentro: (racio) => String(Math.round(racio)),
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}`,
-    semCandidatas: `ainda sem treinos de ${CABRA_KM} km com D+ registado`,
+    semCandidatas: `ainda sem treinos de ${CABRA_KM} km com a subida registada`,
     linhaDue: ({ medida }) => `${Math.round(medida)} metros de subida por quilómetro: terreno de montanha.`,
   });
 }
@@ -732,8 +732,8 @@ const racioDaCorrida = (run) => {
   return dmais && km ? dmais / km : null;
 };
 
-const DEPENDE_MEDIDA = 'Precisa do D+ (ganho de altimetria) no registo da corrida e do D+ da tua prova principal.';
-const RESOLVER_MEDIDA = 'Preenche o D+ (ganho de altimetria) no registo da corrida, e o desnível da prova principal no hub da prova.';
+const DEPENDE_MEDIDA = 'Precisa da subida total no registo da corrida e da subida da tua prova principal.';
+const RESOLVER_MEDIDA = 'Preenche a subida total no registo da corrida, e a da prova principal no hub da prova.';
 
 function medidaDaProva({ treinos, raceEvents, today }) {
   const alvoRace = provaAlvo({ raceEvents, today });
@@ -794,7 +794,7 @@ function medidaDaProva({ treinos, raceEvents, today }) {
     descreveMedida: (pct, run) => `${Math.round(racioDaCorrida(run) || 0)} m/km · ${Math.round(pct)}% do que ${nomeProva} exige`,
     fmtCentro: (pct) => `${Math.round(pct)}%`,
     fmtFalta: (delta) => `+${Math.max(1, Math.round(delta))}%`,
-    semCandidatas: `ainda sem saídas de ${MEDIDA_KM} km com D+ registado`,
+    semCandidatas: `ainda sem saídas de ${MEDIDA_KM} km com a subida registada`,
     linhaDue: ({ run }) => `${Math.round(racioDaCorrida(run) || 0)} metros de subida por quilómetro: o terreno que ${nomeProva} exige (${exigido}).`,
   });
 }
@@ -1207,8 +1207,8 @@ function escalada({ treinos }) {
   });
 
   const sessoes = newestFirst([
-    ...comDmais.map(({ run, dmais }) => sessaoDaCorrida(run, { status: 'conta', meta: `${fmtMetros(dmais)} de D+`, porque: 'Somou ao acumulado.' })),
-    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: run?.distance_km ? fmtKmLinha(num(run.distance_km)) : null, porque: 'Sem D+ no registo, não somou.' })),
+    ...comDmais.map(({ run, dmais }) => sessaoDaCorrida(run, { status: 'conta', meta: `${fmtMetros(dmais)} de subida`, porque: 'Somou ao acumulado.' })),
+    ...indeterminadas.map((run) => sessaoDaCorrida(run, { status: 'indeterminada', meta: run?.distance_km ? fmtKmLinha(num(run.distance_km)) : null, porque: 'Sem a subida no registo, não somou.' })),
   ]);
 
   return badgeDeNiveis({
@@ -1220,8 +1220,8 @@ function escalada({ treinos }) {
     glifo: 'peak',
     campo: 'details.elevation_gain_m',
     campoLabel: 'o desnível positivo',
-    dependeDe: 'Precisa do D+ (ganho de altimetria) no registo da corrida.',
-    comoResolver: 'Abre o registo da corrida e preenche o D+ (ganho de altimetria). Vem no resumo do relógio.',
+    dependeDe: 'Precisa da subida total no registo da corrida.',
+    comoResolver: 'Abre o registo da corrida e preenche a subida total. Vem no resumo do relógio.',
     unidade: 'metros',
     limiares: ESCALADA_LIMIARES,
     passos,
@@ -1229,7 +1229,7 @@ function escalada({ treinos }) {
     fmtCentroValor: fmtMetrosCurto,
     sessoes,
     indeterminadas,
-    semNada: 'ainda sem corridas com D+ registado',
+    semNada: 'ainda sem corridas com a subida registada',
     tituloDe: 'de subida acumulada',
     centroCompara: false,
     linhaDue: (g) => `${fmtMetros(g.valor)} de subida acumulada: ${g.nivel.label.toLowerCase()} d'A Escalada.`,
