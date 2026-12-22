@@ -82,6 +82,9 @@ function carolMoodOf(msg) {
 }
 const POLL_MAX_MS = 180000; // cobre o pior caso de latência do coach-chat
 const OFFLINE_POLLS_MAX = 3; // voltas seguidas sem rede até desistir (ver waitForAsyncReply)
+/* Uma leitura da sondagem que não responde neste prazo conta como falhada (19.ª crítica, P1): sem rede, o
+   cliente repetia cada leitura com esperas crescentes e a app levava 107 s a admitir a falha. */
+const POLL_READ_TIMEOUT_MS = 6000;
 
 // Mesma extração que firstNameOf em coach-chat/index.ts — duplicada porque
 // vive noutro runtime (cliente vs. Edge Function), não porque a lógica seja
@@ -1209,43 +1212,51 @@ export default function Coach() {
   // Nunca lança: uma leitura que rebente conta como leitura falhada — quem
   // chama (handleAsyncFallback) tem de chegar sempre ao fim e destravar o
   // campo.
-  const waitForAsyncReply = async (afterIso) => {
+  // `offlineMax`: com o POST falhado por rede, basta uma volta sem rede para desistir (19.ª crítica, P1).
+  const waitForAsyncReply = async (afterIso, { offlineMax = OFFLINE_POLLS_MAX } = {}) => {
     const deadline = Date.now() + POLL_MAX_MS;
     let freeReads = 0;
     let offlineReads = 0;
     const safeRead = async (read) => {
+      let timer;
       try {
-        return await read();
+        return await Promise.race([
+          read(),
+          new Promise((resolve) => { timer = setTimeout(() => resolve({ data: null, error: new Error('timeout') }), POLL_READ_TIMEOUT_MS); }),
+        ]);
       } catch (err) {
         return { data: null, error: err };
+      } finally {
+        clearTimeout(timer);
       }
     };
     while (Date.now() < deadline) {
       await sameAccount(new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS)));
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         offlineReads += 1;
-        if (offlineReads >= OFFLINE_POLLS_MAX) return null;
+        if (offlineReads >= offlineMax) return null;
         continue;
       }
-      const { data: lock, error: lockError } = await sameAccount(safeRead(() => supabase
+      // As duas leituras ao mesmo tempo: sem rede, cada uma espera o seu prazo, e em série eram dois.
+      const [{ data: lock, error: lockError }, { data: rows, error: rowsError }] = await sameAccount(Promise.all([safeRead(() => supabase
         .from('profiles')
         .select('coach_chat_busy_since')
         .eq('id', profile?.id)
-        .single()));
+        .single()),
       // '*' e não a lista das colunas: a `mood` pode ainda não existir na
       // base (migration por aplicar), e pedi-la pelo nome partia a sondagem.
-      const { data: rows, error: rowsError } = await sameAccount(safeRead(() => supabase
+      safeRead(() => supabase
         .from('coach_messages')
         .select('*')
         .eq('user_id', profile?.id)
         .eq('role', 'model')
         .gt('created_at', afterIso)
         .order('created_at', { ascending: true })
-        .limit(1)));
+        .limit(1))]));
       if (rows && rows.length > 0) return rows[0];
       if (lockError && rowsError) {
         offlineReads += 1;
-        if (offlineReads >= OFFLINE_POLLS_MAX) return null;
+        if (offlineReads >= offlineMax) return null;
         continue;
       }
       offlineReads = 0;
@@ -1372,7 +1383,7 @@ export default function Coach() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
 
-  const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false } = {}) => {
+  const handleAsyncFallback = async (requestStartedAt, { silent = false, failureText = COACH_ASYNC_FALLBACK_TEXT, retry = null, waitingText = null, chained = false, offlineMax = OFFLINE_POLLS_MAX } = {}) => {
     const waitingId = `waiting-${Date.now()}`;
     if (!silent) {
       addCoachMessage({
@@ -1387,8 +1398,8 @@ export default function Coach() {
     let modelRow;
     try {
       modelRow = silent
-        ? await waitForAsyncReply(requestStartedAt).catch(() => null)
-        : await waitForAsyncReply(requestStartedAt);
+        ? await waitForAsyncReply(requestStartedAt, { offlineMax }).catch(() => null)
+        : await waitForAsyncReply(requestStartedAt, { offlineMax });
     } finally {
       if (!silent) removeCoachMessage(waitingId);
     }
@@ -1596,6 +1607,8 @@ export default function Coach() {
           await handleAsyncFallback(requestStartedAt, {
             failureText: isTimeout ? COACH_ASYNC_FALLBACK_TEXT : COACH_IMMEDIATE_FAILURE_TEXT,
             retry,
+            // O POST falhou por rede: se a primeira leitura também falha, diz-se já (19.ª crítica, P1).
+            ...(isNetwork && !isTimeout ? { offlineMax: 1 } : {}),
           });
         } else {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a,

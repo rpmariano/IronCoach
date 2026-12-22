@@ -715,6 +715,36 @@ describe('Coach — falha imediata (sem timeout, isTimeout=false)', () => {
     expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
   });
 
+  // 19.ª crítica, P1: o POST falhou por rede e a primeira leitura também: avisa já, sem esperar mais voltas.
+  it('pedido e primeira leitura sem rede: o «Reenviar» aparece na primeira volta', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') return coachMessagesChain({ data: null, error: { message: 'Failed to fetch' } });
+      return profilesChain({ data: null, error: { message: 'Failed to fetch' } });
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
+  });
+
+  it('uma leitura que não responde conta como falhada ao fim do prazo', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
+    supabase.from.mockImplementation((table) => {
+      const never = new Promise(() => {});
+      if (table === 'coach_messages') return coachMessagesChain(never);
+      return profilesChain(never);
+    });
+    vi.useFakeTimers();
+    renderCoach();
+    await sendOla();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100 + 6100); });
+    await vi.waitFor(() => expect(useAppStore.getState().coachLoading).toBe(false));
+    expect(screen.getByTestId('coach-retry')).toBeInTheDocument();
+  });
+
   it('a sondagem que rebenta (exceção, não erro devolvido) conta como leitura falhada: avisa e destrava', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue(networkError);
     supabase.from.mockImplementation(() => { throw new Error('rebentou'); });
