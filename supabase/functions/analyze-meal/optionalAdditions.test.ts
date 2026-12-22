@@ -151,9 +151,9 @@ Deno.test("nextTimeAdditionsSection: pode pedir que da próxima vez diga logo; n
   assertEquals(nextTimeAdditionsSection(null), "");
 });
 
-Deno.test("index.ts: a manteiga no pão nos três caminhos, a exceção no prompt das perguntas e a sugestão no comentário", async () => {
+Deno.test("index.ts: a manteiga no pão nas duas estimativas (fotos; escritos), a exceção no prompt das perguntas e a sugestão no comentário", async () => {
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  assertEquals(src.split("withButterQuestions(").length - 1, 3);
+  assertEquals(src.split("withButterQuestions(").length - 1, 2);
   assertStringIncludes(src, "pergunta SEMPRE");
   assertStringIncludes(src, "nextTimeAdditionsSection(openQuestions)");
 });

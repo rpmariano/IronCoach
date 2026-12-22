@@ -128,6 +128,8 @@ function notesSayBreadButter(notes: string | null | undefined): boolean {
 
 /** Um alimento que É manteiga («Manteiga», «Margarina Becel»), à parte. */
 const isButterItem = (name: unknown): boolean => /^(manteigas?|margarinas?|creme vegetal)\b/.test(keyOf(name).trim());
+/** A manteiga já está registada à parte entre estes alimentos? */
+export const hasButterItem = (items: Array<{ name?: unknown }>): boolean => items.some((it) => isButterItem(it?.name));
 /** 10 g de manteiga: o que muda entre «sem» e «com». */
 export const BUTTER_QUESTION_KCAL = 72;
 const MAX_BUTTER_QUESTIONS = 2;

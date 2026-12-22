@@ -4,11 +4,11 @@
 // Gemini é injetado (MealDeps) e o Supabase é o FakeFoodsDb.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import {
-  mealReplayBody, parseReviewedMealItems, parseReviewedMealQuestions, previewMealItem, readMealPhotos, saveReviewedMeal,
+  applyMealAnswers, mealReplayBody, parseReviewedMealItems, parseReviewedMealQuestions, previewMealItem, questionItem, readMealPhotos, saveReviewedMeal,
   type MealDeps, type ReviewedMealInput,
 } from "./index.ts";
-import { EMPTY_PANTRY, type CarolQuestion } from "./pantry.ts";
-import { emptyUsage } from "../_shared/geminiUsage.ts";
+import { EMPTY_PANTRY, type CarolQuestion, type Pantry, type PantryFood } from "./pantry.ts";
+import { emptyUsage, type GeminiUsage } from "../_shared/geminiUsage.ts";
 import { FakeFoodsDb } from "./foodsTestkit.ts";
 
 const USER = "u1";
@@ -229,4 +229,223 @@ Deno.test("o handler: preview antes da idempotência, reviewed depois dela, e o 
   assertStringIncludes(src, "({ items, usage, facts, questions } = await readMealPhotos(");
   assertStringIncludes(src, "const r = await applyMealAnswers(sb, userId, meal, body.answers, await pantryPromise, mealDeps);");
   assertStringIncludes(src, "unapplied_question_ids: r.unapplied_question_ids,");
+});
+
+// ── items_new: os alimentos escritos depois da leitura (19.ª crítica, P1) ────
+const usageOf = (n: number): GeminiUsage => ({ ...emptyUsage(), input_tokens: n, output_tokens: 1, calls: 1 });
+type Seen = {
+  photos?: unknown[]; estimates?: { written: { name: string; grams: number | null }[] }[]; uploadsAtEstimate?: number;
+  comments?: { ctx: { totals: { calories: number }; items: { name: string }[]; questions: CarolQuestion[] } }[];
+};
+/** As dependências com tokens contados, e as fotos já subidas no momento da estimativa. */
+function newDeps(db: FakeFoodsDb, seen: Seen, questions: unknown[] = []): MealDeps {
+  const base = fakeDeps(seen as never);
+  return {
+    ...base,
+    estimateManual: async (written, notes, knowledge) => {
+      seen.uploadsAtEstimate = db.uploads.length + db.writes.length;
+      return { ...(await base.estimateManual(written, notes, knowledge)), usage: usageOf(100), facts: [], questions };
+    },
+    attachComment: async (meal, ctx) => {
+      await base.attachComment(meal, ctx);
+      return usageOf(10);
+    },
+  };
+}
+const FULL_MICROS = { iron_mg_per_100g: 1, calcium_mg_per_100g: 10, vitamin_c_mg_per_100g: 1, potassium_mg_per_100g: 100 };
+const rowsOf = (db: FakeFoodsDb) => db.tables.meal_items as { id: string; name: string; quantity_grams: number; calories_per_100g: number }[];
+
+Deno.test("items_new: estimam-se antes de subir as fotos e gravam-se com os lidos; totais, comentário, tokens e despensa contam-nos", async () => {
+  const db = new FakeFoodsDb();
+  const seen: Seen = {};
+  const r = await saveReviewedMeal(db, USER, input({ newItems: [{ name: "Banana", grams: 90 }, { name: "Café", grams: null }] }), EMPTY_PANTRY, newDeps(db, seen));
+  assert("ok" in r && r.ok, JSON.stringify(r));
+  // Uma chamada, só com os novos; nenhuma foto relida, nada subido nem escrito antes dela.
+  assertEquals(seen.estimates!.map((e) => e.written), [[{ name: "Banana", grams: 90 }, { name: "Café", grams: null }]]);
+  assertEquals([seen.photos, seen.uploadsAtEstimate], [undefined, 0]);
+  // Uma refeição, com os quatro; as correções dele ficam (iogurte a 150 g).
+  assertEquals(db.tables.meals.length, 1);
+  assertEquals(r.items.map((i) => [i.name, i.quantity_grams]), [["Tosta mista", 120], ["Iogurte grego", 150], ["Banana", 90], ["Café", 100]]);
+  assert(rowsOf(db).every((i) => (i as unknown as { meal_id: string }).meal_id === db.tables.meals[0].id));
+  // O comentário vê os quatro nos totais: 312 + 145,5 + 234 + 260.
+  assertEquals(seen.comments!.length, 1);
+  assertEquals(seen.comments![0].ctx.items.length, 4);
+  assertEquals(Math.round(seen.comments![0].ctx.totals.calories), 952);
+  // Os tokens da estimativa e do comentário somam-se.
+  assertEquals([r.usage.input_tokens, r.usage.calls], [110, 2]);
+  // A despensa aprende os novos como os outros.
+  const known = db.tables.athlete_foods.map((f) => f.name);
+  assert(known.includes("Banana") && known.includes("Tosta mista"), JSON.stringify(known));
+});
+
+Deno.test("items_new: com respostas, os tokens da estimativa também se somam", async () => {
+  const db = new FakeFoodsDb();
+  const r = await saveReviewedMeal(db, USER,
+    input({ carol_questions: [previewQuestion("2 fatias (~40 g)")], newItems: [{ name: "Banana", grams: 90 }] }), EMPTY_PANTRY, newDeps(db, {}));
+  assert("ok" in r && r.ok);
+  assertEquals(r.usage.input_tokens, 110);
+  assertEquals(r.items.find((i) => i.name === "Tosta mista")!.quantity_grams, 140);
+});
+
+Deno.test("items_new: a despensa primeiro — só o que ela não conhece vai ao modelo", async () => {
+  const db = new FakeFoodsDb();
+  const seen: Seen = {};
+  const food = { name: "Queijo fresco", name_key: "queijo fresco", in_pantry: true, portion_grams: 70, micros_unknown: [], ...per100(170, 12, 3, 12), ...FULL_MICROS } as unknown as PantryFood;
+  const pantry: Pantry = { foods: [food], rules: [], byKey: new Map([[food.name_key, food]]) };
+  const both = await saveReviewedMeal(db, USER, input({ newItems: [{ name: "queijo fresco", grams: null }, { name: "Banana", grams: 90 }] }), pantry, newDeps(db, seen));
+  assert("ok" in both && both.ok);
+  assertEquals(seen.estimates!.map((e) => e.written.map((w) => w.name)), [["Banana"]]);
+  const cheese = both.items.find((i) => i.name === "Queijo fresco")!;
+  assertEquals([cheese.quantity_grams, cheese.calories_per_100g], [70, 170]);
+  // Só da despensa: nenhuma chamada.
+  const db2 = new FakeFoodsDb();
+  const seen2: Seen = {};
+  const only = await saveReviewedMeal(db2, USER, input({ newItems: [{ name: "queijo fresco", grams: 50 }] }), pantry, newDeps(db2, seen2));
+  assert("ok" in only && only.ok);
+  assertEquals([seen2.estimates, only.usage.input_tokens], [undefined, 10]);
+});
+
+Deno.test("items_new: se a estimativa falhar não grava nada, e repetir com o mesmo client_request_id grava uma vez", async () => {
+  const db = new FakeFoodsDb();
+  const id = "11111111-2222-4333-8444-555555555555";
+  const req = input({ clientRequestId: id, newItems: [{ name: "Banana", grams: 90 }] });
+  const failing = { ...fakeDeps(), estimateManual: () => Promise.reject(new Error("O Gemini está ocupado.")) };
+  const r = await saveReviewedMeal(db, USER, req, EMPTY_PANTRY, failing);
+  assertEquals(r, { ok: false, status: 502, error: "O Gemini está ocupado." });
+  assertEquals([db.uploads.length, db.writes.length], [0, 0]);
+  const again = await saveReviewedMeal(db, USER, req, EMPTY_PANTRY, newDeps(db, {}));
+  assert("ok" in again && again.ok);
+  // Uma terceira, já gravada: devolve a mesma, e as fotos dela saem.
+  const third = await saveReviewedMeal(db, USER, req, EMPTY_PANTRY, newDeps(db, {}));
+  assert("existing" in third);
+  assertEquals([third.existing.id, db.tables.meals.length, rowsOf(db).length], [again.meal.id, 1, 3]);
+  assertEquals(db.removed, [db.uploads[1]]);
+});
+
+Deno.test("items_new: um novo com o nome de um lido — cada pergunta fica com o seu, ao gravar e no modo answer", async () => {
+  const db = new FakeFoodsDb();
+  // Sobre o novo, o modelo pergunta o mesmo que perguntou sobre o lido.
+  const deps = newDeps(db, {}, [{ ...RAW_QUESTIONS[0], kind: "preparacao", topic: "queijo", question: "Que queijo levou?", options: ["flamengo", "da serra"], assumed: "flamengo" }]);
+  const pend = { ...previewQuestion(null), id: "q2" };
+  const r = await saveReviewedMeal(db, USER, input({
+    carol_questions: [previewQuestion("2 fatias (~40 g)"), pend], newItems: [{ name: "Tosta mista", grams: 80 }],
+  }), EMPTY_PANTRY, deps);
+  assert("ok" in r && r.ok);
+  const [lida, , nova] = r.items;
+  // A resposta (+20 g) foi ao lido; o novo fica com as gramas dele.
+  assertEquals([lida.name, lida.quantity_grams, nova.name, nova.quantity_grams], ["Tosta mista", 140, "Tosta mista", 80]);
+  const qs = db.tables.meals[0].carol_questions as CarolQuestion[];
+  const doNovo = qs.find((q) => q.topic === "queijo")!;
+  assertEquals([qs.find((q) => q.id === "q2")!.item_id, doNovo.item_id], [lida.id, nova.id]);
+  // Mais tarde, com os alimentos por outra ordem (a do Postgres muda com um update).
+  const meal = { ...db.tables.meals[0], meal_items: [...rowsOf(db)].reverse() };
+  const later = await applyMealAnswers(db, USER, meal, [{ id: "q2", answer: "3 fatias (~60 g)" }], EMPTY_PANTRY, fakeDeps());
+  assert(later.ok);
+  assertEquals(rowsOf(db).map((i) => i.quantity_grams), [180, 150, 80]);
+  // E a do novo mexe no novo: o lido e as perguntas dele não mudam de nome.
+  const meal2 = { ...db.tables.meals[0], meal_items: rowsOf(db) };
+  const last = await applyMealAnswers(db, USER, meal2, [{ id: doNovo.id, answer: "da serra" }], EMPTY_PANTRY, fakeDeps());
+  assert(last.ok);
+  assertEquals(rowsOf(db).map((i) => i.name), ["Tosta mista", "Iogurte grego", "Tosta mista (da serra)"]);
+});
+
+Deno.test("questionItem: pelo id; sem id, pelo nome; null é de nenhum; um id que já não existe volta ao nome", () => {
+  const items = [{ id: "a", name: "Tosta" }, { id: "b", name: "Tosta" }];
+  assertEquals(questionItem(items, { item_name: "Tosta", item_id: "b" })?.id, "b");
+  assertEquals(questionItem(items, { item_name: "tosta" })?.id, "a");
+  assertEquals(questionItem(items, { item_name: "Tosta", item_id: null }), undefined);
+  // A reanálise das fotos apaga os alimentos e insere outros, com ids novos.
+  assertEquals(questionItem(items, { item_name: "Tosta", item_id: "antigo" })?.id, "a");
+});
+
+Deno.test("reviewed: a pergunta de um alimento que ele tirou sai, com e sem novos; a que não é de um alimento fica", async () => {
+  const geral = { ...previewQuestion(null), id: "q9", kind: "preparacao", topic: "gordura", item_name: undefined, question: "Cozinhaste com que gordura?", options: ["azeite", "óleo"], assumed: "azeite" };
+  const iogurteQ = { ...previewQuestion(null), id: "q3", topic: "Iogurte grego · quantidade", item_name: "Iogurte grego" };
+  for (const newItems of [[], [{ name: "Banana", grams: 90 }]]) {
+    // Respondida ou não, a da tosta (tirada) sai; o iogurte ficou.
+    for (const answer of [null, "2 fatias (~40 g)"]) {
+      const db = new FakeFoodsDb();
+      const seen: Seen = {};
+      const r = await saveReviewedMeal(db, USER, input({
+        items: [previewMealItem(IOGURTE)], carol_questions: [previewQuestion(answer), iogurteQ, geral as never], newItems,
+      }), EMPTY_PANTRY, newDeps(db, seen));
+      assert("ok" in r && r.ok, JSON.stringify(r));
+      const saved = (db.tables.meals[0].carol_questions as CarolQuestion[]).map((q) => q.id);
+      assertEquals(saved, ["q3", "q9"]);
+      // O comentário sai uma vez e também não a vê.
+      assertEquals(seen.comments!.map((c) => c.ctx.questions.map((q) => q.id)), [["q3", "q9"]]);
+      assertEquals(r.unapplied_question_ids, []);
+    }
+  }
+  // Só com perguntas do que tirou: nenhuma.
+  const db = new FakeFoodsDb();
+  const r = await saveReviewedMeal(db, USER, input({ items: [previewMealItem(IOGURTE)], carol_questions: [previewQuestion(null)] }), EMPTY_PANTRY, fakeDeps());
+  assert("ok" in r && r.ok);
+  assertEquals(db.tables.meals[0].carol_questions, null);
+});
+
+Deno.test("items_new: a pergunta de um lido que ele tirou não passa para o novo com o mesmo nome", async () => {
+  const db = new FakeFoodsDb();
+  const r = await saveReviewedMeal(db, USER, input({
+    items: [previewMealItem(IOGURTE)], carol_questions: [previewQuestion("2 fatias (~40 g)")], newItems: [{ name: "Tosta mista", grams: 80 }],
+  }), EMPTY_PANTRY, newDeps(db, {}));
+  assert("ok" in r && r.ok);
+  assertEquals(r.items.find((i) => i.name === "Tosta mista")!.quantity_grams, 80);
+  assert(!((db.tables.meals[0].carol_questions ?? []) as CarolQuestion[]).some((q) => q.id === "q1"));
+});
+
+Deno.test("items_new: a manteiga do pão novo pergunta-se, salvo se ela já está entre os lidos", async () => {
+  const butter = async (items: unknown[]) => {
+    const db = new FakeFoodsDb();
+    const r = await saveReviewedMeal(db, USER, input({ items, newItems: [{ name: "Pão de centeio", grams: 60 }] }), EMPTY_PANTRY, newDeps(db, {}));
+    assert("ok" in r && r.ok);
+    return ((db.tables.meals[0].carol_questions ?? []) as CarolQuestion[]).map((q) => q.topic);
+  };
+  assertEquals(await butter([previewMealItem(IOGURTE)]), ["manteiga em Pão de centeio"]);
+  assertEquals(await butter([{ ...previewMealItem(IOGURTE), name: "Manteiga" }]), []);
+});
+
+Deno.test("items_new: o limite de 30 é do total, e grava-se só com novos se ele tirou todos os lidos", async () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Alimento ${i}`, grams: 10 }));
+  const db = new FakeFoodsDb();
+  const seen: Seen = {};
+  const over = await saveReviewedMeal(db, USER, input({ newItems: many(29) }), EMPTY_PANTRY, newDeps(db, seen));
+  assertEquals(over, { ok: false, status: 400, error: "Máximo de 30 alimentos por refeição." });
+  assertEquals([seen.estimates, db.uploads.length], [undefined, 0]);
+  const full = await saveReviewedMeal(db, USER, input({ newItems: many(28) }), EMPTY_PANTRY, newDeps(db, seen));
+  assert("ok" in full && full.ok && full.items.length === 30);
+  const db2 = new FakeFoodsDb();
+  const only = await saveReviewedMeal(db2, USER, input({ items: [], newItems: many(1) }), EMPTY_PANTRY, newDeps(db2, {}));
+  assert("ok" in only && only.ok && only.items.length === 1);
+  // Sem novos, uma lista vazia continua a ser recusada; e lidos inválidos também, com novos ou sem eles.
+  for (const bad of [input({ items: [] }), input({ items: [{ name: "x" }], newItems: many(1) })]) {
+    const no = await saveReviewedMeal(new FakeFoodsDb(), USER, bad, EMPTY_PANTRY, fakeDeps());
+    assert("ok" in no && !no.ok && no.status === 400);
+  }
+});
+
+Deno.test("items_new: sem novos, tudo igual a antes — nem ids, nem item_id, nem estimativa", async () => {
+  const run = async (over: Partial<ReviewedMealInput>) => {
+    const db = new FakeFoodsDb();
+    const seen: Seen = {};
+    const r = await saveReviewedMeal(db, USER, input({ carol_questions: [previewQuestion(null)], ...over }), EMPTY_PANTRY, fakeDeps(seen as never));
+    assert("ok" in r && r.ok);
+    const items = db.writes.find((w) => w.table === "meal_items")!.payload as Record<string, unknown>[];
+    const meal = db.writes.find((w) => w.table === "meals")!.payload as { carol_questions: Record<string, unknown>[] };
+    assertEquals([seen.estimates, items.some((i) => "id" in i), "item_id" in meal.carol_questions[0]], [undefined, false, false]);
+    return { usage: r.usage, items, questions: meal.carol_questions };
+  };
+  assertEquals(await run({}), await run({ newItems: [] }));
+});
+
+Deno.test("items_new: o handler lê-os com parseWrittenItems e a despensa conhece-os; o modo manual usa a mesma estimativa", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assertStringIncludes(src, "const newItems = parseWrittenItems(body.items_new);");
+  assertStringIncludes(src, "[...written, ...newItems].map((w) => w.name)");
+  assertStringIncludes(src, "written, clientRequestId, newItems,");
+  // O limite antes de procurar os nomes na despensa.
+  const iLimit = src.indexOf("if (tooManyReviewedItems(body.items, newItems)) return jsonResponse(");
+  assert(iLimit > 0 && iLimit < src.indexOf("[...written, ...newItems].map((w) => w.name)"));
+  assertStringIncludes(src, "estimated = await estimateWrittenItems(items, rawNotes, pantry, mealDeps);");
+  assertStringIncludes(src, "added = await estimateWrittenItems(newItems, notes, pantry, deps, items);");
 });

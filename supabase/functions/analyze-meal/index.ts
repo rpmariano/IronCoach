@@ -37,7 +37,7 @@ import {
   learnVariantFood, mergeVariantQuestions, normalizeVariantLabel, renameQuestionItems, resolveVariants, variantAnswer, variantName,
 } from "./variants.ts";
 import { foodKey } from "../_shared/formulas/foodKey.ts";
-import { nextTimeAdditionsSection, withButterQuestions } from "./optionalAdditions.ts";
+import { hasButterItem, nextTimeAdditionsSection, withButterQuestions } from "./optionalAdditions.ts";
 import { alignItems, alignPhotoAndWritten, mismatchMeta } from "./itemAlignment.ts";
 import { NOTES_EMPTY_MESSAGE, NOTES_ITEMS_SCHEMA, notesAreAnalyzable, notesItemsPrompt, parseNotesItems } from "./notesItems.ts";
 import { isWalk } from "../_shared/formulas/runKinds.ts";
@@ -1505,7 +1505,7 @@ export type MealDeps = {
     Promise<{ items: any[]; usage: GeminiUsage; facts: CookingFact[]; questions: unknown }>;
   estimateManual: (written: { name: string; grams: number | null }[], notes: string | null, knowledge: string) =>
     // deno-lint-ignore no-explicit-any
-    Promise<{ items: any[]; usage: GeminiUsage }>;
+    Promise<{ items: any[]; usage: GeminiUsage; facts?: CookingFact[]; questions?: unknown }>;
   // deno-lint-ignore no-explicit-any
   attachComment: (meal: any, ctx: Parameters<typeof attachMealCoachNotes>[3]) => Promise<GeminiUsage | null>;
 };
@@ -1515,6 +1515,16 @@ export type MealAnswersResult =
   // deno-lint-ignore no-explicit-any
   | { ok: true; meal: any; items: any[]; learned: unknown; usage: GeminiUsage; unapplied: string[] }
   | { ok: false; status: number; error: string };
+
+/** O alimento a que uma pergunta se refere: pelo item_id, se o traz; senão
+ *  pelo nome. Com item_id null não é de nenhum. Um item_id que já não existe
+ *  (a reanálise das fotos troca os alimentos e deixa as perguntas) volta ao nome. */
+// deno-lint-ignore no-explicit-any
+export function questionItem(items: any[], q: Pick<CarolQuestion, "item_name" | "item_id">): any | undefined {
+  if (q.item_id === null) return undefined;
+  const byId = q.item_id ? items.find((it) => it.id === q.item_id) : undefined;
+  return byId ?? items.find((it) => foodKey(it.name) === foodKey(q.item_name));
+}
 
 /**
  * As respostas do atleta às perguntas da Carol numa refeição gravada (o modo
@@ -1561,7 +1571,7 @@ export async function applyMealAnswers(
   for (const q of answered) {
     if (opts.factOnly?.has(q.id)) continue;
     if (foodKey(q.answer) === foodKey(q.assumed)) continue;
-    const item = mealItems.find((it) => foodKey(it.name) === foodKey(q.item_name));
+    const item = questionItem(mealItems, q);
     if (!item) continue;
     const c = changes.get(item.id) ?? { item, answers: [], facts: [], grams: null, reestimate: false, estimateGrams: false, qids: [] };
     c.qids.push(q.id);
@@ -1662,11 +1672,11 @@ export async function applyMealAnswers(
   // por responder sobre ele passa a apontar para o nome novo — senão,
   // respondida mais tarde, já não o encontrava (revisão pré-master).
   const renamed = new Map(
-    [...changes.values()].filter((c) => c.reestimate || c.variant?.stored).map((c) => [foodKey(c.item.name), newName(c)]),
+    [...changes.values()].filter((c) => c.reestimate || c.variant?.stored).map((c) => [c.item.id, newName(c)]),
   );
   const updatedQuestions = questions.map((q) => {
     if (byId.has(q.id)) return { ...q, answer: byId.get(q.id)!.answer, answered_at: nowISO };
-    const to = !q.answer ? renamed.get(foodKey(q.item_name)) : undefined;
+    const to = !q.answer ? renamed.get(questionItem(mealItems, q)?.id) : undefined;
     return to ? { ...q, item_name: to } : q;
   });
   const { error: qErr } = await sb.from("meals").update({ carol_questions: updatedQuestions }).eq("id", meal.id);
@@ -1732,6 +1742,57 @@ export async function readMealPhotos(
     items, notes,
   );
   return { items, questions, facts: read.facts || [], usage: read.usage };
+}
+
+/**
+ * A estimativa dos alimentos escritos, igual no registo manual e nos que ele
+ * junta ao registo revisto (items_new). `alreadyIn`: os outros alimentos da
+ * refeição, que não se estimam — com a manteiga entre eles, não se pergunta se
+ * o pão a levou. Os alimentos saem pela ordem dos escritos. Rejeita se o
+ * modelo falhar.
+ *
+ * Bugs #48/#52 (fase A): um alimento da despensa entra com os valores
+ * dela — a Carol já o conhece; só os outros vão ao Gemini, com o que
+ * ela sabe de como ele cozinha.
+ * Registar sem o Gemini (2026-10-05): uma refeição só de alimentos da
+ * despensa COMPLETOS (os sete micronutrientes dados), sem fotos e sem
+ * perguntas da Carol em aberto sobre eles, calcula-se aqui — nenhuma
+ * estimativa (splitKnownWritten). Um da despensa que ainda não chega
+ * vai ao modelo, mas só se aproveita dele o que falta à despensa (os
+ * micronutrientes por confirmar, que a seguir a preenchem — nextFoodRow)
+ * e as perguntas em aberto; calorias e macros ficam os dela.
+ */
+export async function estimateWrittenItems(
+  written: { name: string; grams: number | null }[], notes: string | null, pantry: Pantry, deps: Pick<MealDeps, "estimateManual">,
+  alreadyIn: Array<{ name?: unknown }> = [],
+  // deno-lint-ignore no-explicit-any
+): Promise<{ items: any[]; usage: GeminiUsage; facts: CookingFact[]; questions: CarolQuestion[] }> {
+  // Bug #109: a manteiga no pão pergunta-se sempre (optionalAdditions.ts).
+  // deno-lint-ignore no-explicit-any
+  const withButter = (questions: CarolQuestion[], items: any[]) =>
+    hasButterItem(alreadyIn) ? questions : withButterQuestions(questions, items, notes);
+  const { known, unknown } = splitKnownWritten(written, pantry.byKey, pantry.rules);
+  if (!unknown.length) {
+    // Só da despensa, sem o modelo: a pergunta da variante sai na mesma (da
+    // base de dados), e a da manteiga vem do servidor.
+    const v = resolveVariants(written.map((_, i) => known.get(i)!), pantry.variants);
+    return { items: v.items, usage: emptyUsage(), facts: [], questions: withButter(v.questions, v.items) };
+  }
+  const est = await deps.estimateManual(
+    unknown.map((u) => u.item), notes, knowledgeSection(pantry.foods, pantry.rules, pantry.variants),
+  );
+  const byIndex = new Map(unknown.map((u, i) => [u.index, u.food ? withPantryValues(est.items[i], u.food, u.pending) : est.items[i]]));
+  // grams_explicit: as gramas são do atleta — sem pergunta de quantidade.
+  const all = written.map((w, i) => ({ ...(known.get(i) ?? byIndex.get(i)), ...(w.grams != null ? { grams_explicit: true } : {}) }));
+  // Bug #87: a variante de cada genérico, e a pergunta dela (sempre).
+  const v = resolveVariants(all, pantry.variants);
+  return {
+    items: v.items, usage: est.usage, facts: est.facts ?? [],
+    questions: withButter(
+      mergeVariantQuestions(parseQuestions(renameQuestionItems(est.questions, v.renames), v.items, pantry.rules), v.questions, v.renames),
+      v.items,
+    ),
+  };
 }
 
 /** Um alimento do preview, para o cliente: o que se grava, mais o from_label
@@ -1803,9 +1864,13 @@ const qText = (v: unknown, max: number) => (typeof v === "string" ? v.trim().sli
 
 /** As perguntas do preview que voltam com as respostas (`carol_questions`):
  *  limpas, e separadas em perguntas (sem resposta — é como se gravam antes de
- *  as aplicar) e respostas {id, answer}. */
-export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQuestion[]; answers: { id: string; answer: string }[] } {
+ *  as aplicar) e respostas {id, answer}. `general`: os ids das que não dizem
+ *  de que alimento são (sem item_name). */
+export function parseReviewedMealQuestions(
+  raw: unknown,
+): { questions: CarolQuestion[]; answers: { id: string; answer: string }[]; general: Set<string> } {
   const questions: CarolQuestion[] = [];
+  const general = new Set<string>();
   const answers: { id: string; answer: string }[] = [];
   // deno-lint-ignore no-explicit-any
   for (const q of (Array.isArray(raw) ? raw.slice(0, 12) : []) as any[]) {
@@ -1814,8 +1879,10 @@ export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQues
     const question = qText(q?.question, 200);
     const options = (Array.isArray(q?.options) ? q.options : []).map((o: unknown) => qText(o, 60)).filter(Boolean).slice(0, 8);
     if (!id || !topic || !question || options.length < 2 || questions.some((x) => x.id === id)) continue;
+    const itemName = qText(q?.item_name, 120);
+    if (!itemName) general.add(id);
     questions.push({
-      id, kind: QUESTION_KINDS.has(q?.kind) ? q.kind : "preparacao", topic, item_name: qText(q?.item_name, 120) || topic,
+      id, kind: QUESTION_KINDS.has(q?.kind) ? q.kind : "preparacao", topic, item_name: itemName || topic,
       question, options, assumed: qText(q?.assumed, 60),
       impact_kcal: clampAbs(q?.impact_kcal, MAX_IMPACT_KCAL),
       impact_protein_g: clampAbs(q?.impact_protein_g, MAX_IMPACT_PROTEIN_G),
@@ -1824,7 +1891,7 @@ export function parseReviewedMealQuestions(raw: unknown): { questions: CarolQues
     const answer = qText(q?.answer, 60);
     if (answer) answers.push({ id, answer });
   }
-  return { questions, answers };
+  return { questions, answers, general };
 }
 
 /** Os factos de como ele cozinha que o preview leu (voltam para a despensa aprender). */
@@ -1859,7 +1926,7 @@ export function reviewedAnswersOutcome(
       answered.push(q.id);
       continue;
     }
-    const item = before.find((it) => foodKey(it.name) === foodKey(q.item_name));
+    const item = questionItem(before, q);
     // Sem alimento a que se refira, o modo answer também não mexeria em nada.
     if (!item) {
       answered.push(q.id);
@@ -1874,6 +1941,8 @@ export type ReviewedMealInput = {
   date: unknown; meal_type: unknown; notes: string | null; mealTimeField: Record<string, unknown>;
   images: string[]; mime: string; items: unknown; carol_questions: unknown; facts: unknown;
   written: { name: string; grams: number | null }[]; clientRequestId: string | null;
+  /** Os alimentos que ele escreveu depois da leitura (items_new): estimam-se aqui. */
+  newItems?: { name: string; grams: number | null }[];
 };
 
 // deno-lint-ignore no-explicit-any
@@ -1883,6 +1952,11 @@ export type ReviewedMealResult =
   | { ok: false; status: number; error: string }
   // deno-lint-ignore no-explicit-any
   | { existing: any };
+
+/** Com alimentos novos (items_new), o limite por refeição é do total. */
+export const tooManyReviewedItems = (items: unknown, newItems: unknown[]): boolean =>
+  newItems.length > 0 && (Array.isArray(items) ? items.length : 0) + newItems.length > MAX_WRITTEN_ITEMS;
+const TOO_MANY_ITEMS_MESSAGE = `Máximo de ${MAX_WRITTEN_ITEMS} alimentos por refeição.`;
 
 /**
  * Grava o registo revisto: as fotos sobem para o storage como no registo
@@ -1894,6 +1968,12 @@ export type ReviewedMealResult =
  * `unapplied_question_ids`, para o cliente a voltar a pedir pelo modo
  * "answer". `{ existing }` quando outra tentativa com o mesmo
  * client_request_id já a gravou (as fotos desta saem).
+ * Os alimentos escritos depois da leitura (`newItems`) estimam-se como no
+ * registo manual, ANTES de subir as fotos e de gravar: se falhar, nada fica
+ * feito e o pedido repete-se. Gravam-se a seguir aos lidos, e cada pergunta
+ * leva o alimento dela (item_id): um novo pode ter o nome de um lido.
+ * A pergunta de um alimento lido que ele tirou sai, com a resposta: já não há
+ * de que falar. As que não são de um alimento (sem item_name) ficam.
  */
 export async function saveReviewedMeal(
   // deno-lint-ignore no-explicit-any
@@ -1904,9 +1984,32 @@ export async function saveReviewedMeal(
   if (!isRealDateISO(typeof date === "string" ? date : "")) return { ok: false, status: 400, error: "Data inválida (esperado YYYY-MM-DD)" };
   if (input.images.length === 0) return { ok: false, status: 400, error: "Nenhuma imagem recebida" };
   if (input.images.length > MAX_PHOTOS) return { ok: false, status: 400, error: `Máximo de ${MAX_PHOTOS} fotos por refeição` };
-  const items = parseReviewedMealItems(input.items);
+  const newItems = input.newItems ?? [];
+  // Tirou todos os lidos e escreveu outros: grava-se só com os novos.
+  const onlyNew = newItems.length > 0 && Array.isArray(input.items) && input.items.length === 0;
+  const items = onlyNew ? [] : parseReviewedMealItems(input.items);
   if (!items) return { ok: false, status: 400, error: "Os alimentos revistos não são válidos — volta a ler as fotos." };
-  const { questions, answers } = parseReviewedMealQuestions(input.carol_questions);
+  if (tooManyReviewedItems(items, newItems)) return { ok: false, status: 400, error: TOO_MANY_ITEMS_MESSAGE };
+  const sent = parseReviewedMealQuestions(input.carol_questions);
+  const readQuestions = sent.questions.filter((q) => sent.general.has(q.id) || questionItem(items, q));
+  const answers = sent.answers.filter((a) => readQuestions.some((q) => q.id === a.id));
+
+  let added: Awaited<ReturnType<typeof estimateWrittenItems>> | null = null;
+  if (newItems.length) {
+    try {
+      added = await estimateWrittenItems(newItems, notes, pantry, deps, items);
+    } catch (e) {
+      return { ok: false, status: 502, error: e instanceof Error ? e.message : "Falha na estimativa." };
+    }
+  }
+  // Com alimentos novos, os ids nascem aqui, para as perguntas os levarem.
+  const readRows = items.map((it) => ({ ...pickMealItem(it), ...(added ? { id: crypto.randomUUID() as string } : {}) }));
+  const newRows = (added?.items ?? []).map((it) => ({ ...pickMealItem(it), id: crypto.randomUUID() as string }));
+  const ownedBy = (rows: Record<string, unknown>[]) => (q: CarolQuestion): CarolQuestion =>
+    ({ ...q, item_id: (questionItem(rows, { item_name: q.item_name })?.id as string | undefined) ?? null });
+  const questions = added
+    ? [...readQuestions.map(ownedBy(readRows)), ...added.questions.map(ownedBy(newRows))]
+    : readQuestions;
 
   // As fotos sobem como no registo direto.
   const ext = input.mime === "image/png" ? "png" : input.mime === "image/webp" ? "webp" : "jpg";
@@ -1934,7 +2037,7 @@ export async function saveReviewedMeal(
     return { ok: false, status: 500, error: `Falha a gravar refeição: ${mealError.message}` };
   }
   const { data: savedItems, error: itemsError } = await sb.from("meal_items")
-    .insert(items.map((it) => ({ ...pickMealItem(it), meal_id: meal.id, user_id: userId })))
+    .insert([...readRows, ...newRows].map((row) => ({ ...row, meal_id: meal.id, user_id: userId })))
     .select();
   if (itemsError) {
     await sb.from("meals").delete().eq("id", meal.id);
@@ -1957,7 +2060,7 @@ export async function saveReviewedMeal(
   }
   let finalMeal = { ...meal, meal_items: savedItems || [] };
   let finalItems = savedItems || [];
-  let usage: GeminiUsage = emptyUsage();
+  let usage: GeminiUsage = added?.usage ?? emptyUsage();
   let applied = false;
   let unapplied: string[] = [];
   if (answers.length) {
@@ -1965,7 +2068,7 @@ export async function saveReviewedMeal(
     if (r.ok) {
       finalMeal = r.meal;
       finalItems = r.items;
-      usage = r.usage;
+      usage = added ? addUsage(added.usage, r.usage) : r.usage;
       unapplied = r.unapplied;
       applied = true;
     } else {
@@ -2003,8 +2106,11 @@ export async function saveReviewedMeal(
   }
 
   // A despensa aprende com os alimentos revistos (com o from_label do preview)
-  // e com os factos que o preview leu.
-  const learned = await learnFromMeal(sb, userId, items, [...parseReviewedFacts(input.facts), ...portionFacts(input.written, pantry.byKey, pantry.rules)]);
+  // e com os factos que o preview leu; e com os novos, como no registo manual
+  // (o peso escrito conta uma vez, mesmo que venha nas duas listas).
+  const learned = await learnFromMeal(sb, userId, [...items, ...(added?.items ?? [])], [
+    ...parseReviewedFacts(input.facts), ...(added?.facts ?? []), ...portionFacts([...input.written, ...newItems], pantry.byKey, pantry.rules),
+  ]);
   return { ok: true, meal: finalMeal, items: finalItems, usage, pantry_added: learned.fromLabel, unapplied_question_ids: unapplied };
 }
 
@@ -2190,11 +2296,14 @@ Deno.serve(withUsageRecording("analyze-meal", async (req) => {
     // Não volta a ler as fotos: grava o que o atleta reviu no preview.
     if (body.reviewed === true && !body.mode && !body.meal_id) {
       const written = parseWrittenItems(body.items_written);
-      const pantry = await withWrittenFoods(sb, userId, await pantryPromise, written.map((w) => w.name));
+      // Os escritos depois da leitura: estimam-se antes de gravar (saveReviewedMeal).
+      const newItems = parseWrittenItems(body.items_new);
+      if (tooManyReviewedItems(body.items, newItems)) return jsonResponse({ error: TOO_MANY_ITEMS_MESSAGE }, 400);
+      const pantry = await withWrittenFoods(sb, userId, await pantryPromise, [...written, ...newItems].map((w) => w.name));
       const r = await saveReviewedMeal(sb, userId, {
         date: body.date, meal_type: body.meal_type, notes: rawNotes, mealTimeField,
         images: parseMealImages(body), mime: mealImageMime(body.mime_type),
-        items: body.items, carol_questions: body.carol_questions, facts: body.facts, written, clientRequestId,
+        items: body.items, carol_questions: body.carol_questions, facts: body.facts, written, clientRequestId, newItems,
       }, pantry, mealDeps);
       if ("existing" in r) return await replay(r.existing);
       if (!r.ok) return jsonResponse({ error: r.error }, r.status);
@@ -2246,46 +2355,13 @@ Deno.serve(withUsageRecording("analyze-meal", async (req) => {
         return jsonResponse({ error: `Máximo de ${MAX_WRITTEN_ITEMS} alimentos por refeição.` }, 400);
       }
 
-      // Bugs #48/#52 (fase A): um alimento da despensa entra com os valores
-      // dela — a Carol já o conhece; só os outros vão ao Gemini, com o que
-      // ela sabe de como ele cozinha.
-      // Registar sem o Gemini (2026-10-05): uma refeição só de alimentos da
-      // despensa COMPLETOS (os sete micronutrientes dados), sem fotos e sem
-      // perguntas da Carol em aberto sobre eles, calcula-se aqui — nenhuma
-      // estimativa (splitKnownWritten). Um da despensa que ainda não chega
-      // vai ao modelo, mas só se aproveita dele o que falta à despensa (os
-      // micronutrientes por confirmar, que a seguir a preenchem — nextFoodRow)
-      // e as perguntas em aberto; calorias e macros ficam os dela.
+      // A despensa primeiro, só o resto vai ao Gemini (estimateWrittenItems).
       // O comentário da Carol (attachMealCoachNotes) continua a ser pedido:
       // é a opinião dela sobre a refeição, não o cálculo.
       const pantry = await withWrittenFoods(sb, userId, await pantryPromise, items.map((i) => i.name));
-      const { known, unknown } = splitKnownWritten(items, pantry.byKey, pantry.rules);
-      let estimated: { items: unknown[]; usage: GeminiUsage; facts: CookingFact[]; questions: CarolQuestion[] };
+      let estimated: Awaited<ReturnType<typeof estimateWrittenItems>>;
       try {
-        if (unknown.length) {
-          const est = await analyzeManualItems(
-            unknown.map((u) => u.item), rawNotes, geminiKey, extractionDeadline, knowledgeSection(pantry.foods, pantry.rules, pantry.variants),
-            (m) => logItemsMismatch(sb, userId, m),
-          );
-          const byIndex = new Map(unknown.map((u, i) => [u.index, u.food ? withPantryValues(est.items[i], u.food, u.pending) : est.items[i]]));
-          // grams_explicit: as gramas são do atleta — sem pergunta de quantidade.
-          const all = items.map((w, i) => ({ ...(known.get(i) ?? byIndex.get(i)), ...(w.grams != null ? { grams_explicit: true } : {}) }));
-          // Bug #87: a variante de cada genérico, e a pergunta dela (sempre).
-          const v = resolveVariants(all, pantry.variants);
-          estimated = {
-            items: v.items, usage: est.usage, facts: est.facts,
-            // Bug #109: a manteiga no pão pergunta-se sempre (optionalAdditions.ts).
-            questions: withButterQuestions(
-              mergeVariantQuestions(parseQuestions(renameQuestionItems(est.questions, v.renames), v.items, pantry.rules), v.questions, v.renames),
-              v.items, rawNotes,
-            ),
-          };
-        } else {
-          // Só da despensa, sem o modelo: a pergunta da variante sai na mesma (da base de dados).
-          const v = resolveVariants(items.map((_, i) => known.get(i)!), pantry.variants);
-          // Bug #109: sem o modelo, a pergunta da manteiga no pão vem do servidor.
-          estimated = { items: v.items, usage: emptyUsage(), facts: [], questions: withButterQuestions(v.questions, v.items, rawNotes) };
-        }
+        estimated = await estimateWrittenItems(items, rawNotes, pantry, mealDeps);
       } catch (e) {
         return jsonResponse({ error: e instanceof Error ? e.message : "Falha na estimativa." }, 502);
       }
