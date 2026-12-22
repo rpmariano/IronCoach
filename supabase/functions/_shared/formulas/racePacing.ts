@@ -67,7 +67,7 @@ export interface RacePacingPlan {
   firstKmPaceSecPerKm: number;
   /** O km onde o atleta decide se acelera; null num plano ambicioso, que não
    *  tem ponto de decisão (decisão do Rui, 2026-12-14). É o lateKm, ou o
-   *  primeiro km plano a seguir se o GPX lá tem uma subida ou descida. */
+   *  primeiro km plano a seguir se o percurso lá sobe ou desce. */
   decisionKm: number | null;
   /** Onde começa a parte final (70% da distância), com ou sem ponto de decisão. */
   lateKm: number;
@@ -140,16 +140,15 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
     if (!routeByKm.has(km)) routeByKm.set(km, seg);
   }
 
-  /* O ponto de decisão nunca se perde numa subida ou descida do GPX (19.ª
-     crítica, A2-5): a instrução do troço tapava-o, e a linha seguinte dizia
-     «Se decidiste acelerar» sem ter havido decisão. Passa para o primeiro km
-     plano a seguir, onde acelerar faz sentido. Sem nenhum antes do troço
-     final (5 km com o km 4 a subir), fica no km dele, junto à instrução do
-     troço (buildRows). */
-  const fromGpx = input.routeSource === "gpx";
+  /* O ponto de decisão nunca se perde numa subida ou descida do percurso, do
+     GPX ou do site (19.ª crítica, A2-5): a instrução do troço tapava-o, e a
+     linha seguinte dizia «Se decidiste acelerar» sem ter havido decisão.
+     Passa para o primeiro km plano a seguir, onde acelerar faz sentido. Sem
+     nenhum antes do troço final (5 km com o km 4 a subir), fica no km dele,
+     junto à instrução do troço (buildRows). */
   const isHill = (km: number) => ["sobe", "desce"].includes(routeByKm.get(km)?.elevation ?? "");
   let decisionKm = ambitious ? null : lateKm;
-  if (decisionKm != null && fromGpx) {
+  if (decisionKm != null) {
     let flat = decisionKm;
     while (flat < finalFrom && isHill(flat)) flat += 1;
     if (flat < finalFrom) decisionKm = flat;
@@ -207,7 +206,7 @@ export function buildRacePacingPlan(input: RacePacingInput): RacePacingPlan | nu
       // da Carol na própria linha); a instrução não o repete.
       if (seg) {
         route = seg.description;
-        const decision = label === "decidir" && fromGpx ? `${instruction} ` : "";
+        const decision = label === "decidir" ? `${instruction} ` : "";
         if (seg.elevation === "sobe") {
           pace = pace * (1 + hillUp);
           label = "subida";

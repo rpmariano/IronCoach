@@ -264,8 +264,8 @@ Deno.test("revisão do #122: o acerto do arredondamento espalha-se — o km da d
   }
 });
 
-// 19.ª crítica, A2-5: uma subida do GPX no km da decisão apagava-a, e a linha
-// seguinte dizia «Se decidiste acelerar» sem ter havido decisão.
+// 19.ª crítica, A2-5: uma subida no km da decisão (do GPX ou do site) apagava-a,
+// e a linha seguinte dizia «Se decidiste acelerar» sem ter havido decisão.
 const DECIDE = "Ponto de decisão: se te sentes bem, acelera a partir daqui; se não, mantém o ritmo.";
 const gpxHills = (kms: Record<number, "sobe" | "desce">) => ({
   routeSource: "gpx" as const,
@@ -288,6 +288,19 @@ Deno.test("GPX: com uma subida ou descida no km da decisão, ela passa para o pr
     for (const r of plan.rows.filter((r) => /^Se decidiste/.test(r.instruction))) assert(r.fromKm >= expected, name);
     assert(Math.abs(plan.plannedFinishSeconds - 6720) <= 1, `${name}: chegada ${plan.plannedFinishSeconds}`);
   }
+});
+
+Deno.test("troços do site: a decisão conserva-se como com o GPX; um troço plano no km dela não a move", () => {
+  const site = (kms: Record<number, "sobe" | "desce">) => gpxHills(kms).routeSegments;
+  for (const routeSource of ["site", null, undefined] as const) {
+    const plan = buildRacePacingPlan({ ...MEIA, routeSource, routeSegments: site({ 15: "sobe" }) })!;
+    assertEquals([plan.decisionKm, plan.routeSource], [16, "site"]);
+    assertEquals(plan.rows.filter((r) => r.instruction.includes(DECIDE)).map((r) => [r.toKm, r.label]), [[16, "decidir"]]);
+    const five = buildRacePacingPlan({ distanceKm: 5, targetSeconds: 1500, routeSource, routeSegments: site({ 4: "sobe" }) })!;
+    assertEquals(five.rows.filter((r) => r.instruction.includes(DECIDE)).map((r) => [r.toKm, r.label]), [[4, "subida"]]);
+  }
+  const flat = buildRacePacingPlan({ ...MEIA, routeSegments: [{ km_marker: 14, description: "Marginal", elevation: "plano" }] })!;
+  assertEquals(flat.rows.filter((r) => r.label === "decidir").map((r) => [r.toKm, r.route, r.instruction]), [[15, "Marginal", DECIDE]]);
 });
 
 Deno.test("GPX: sem nenhum km plano antes do final, a decisão junta-se à instrução do troço", () => {
