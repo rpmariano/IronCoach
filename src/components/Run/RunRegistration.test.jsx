@@ -747,6 +747,27 @@ describe('RunRegistration — formulário único com details reais (revisão pr�
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body.hr_zones).toEqual([{ zone: 1, minutes: 20 }, { zone: 2, minutes: 40 }]);
   });
+
+  // Revisão 2 da 19.ª, médio 9: a assinatura das zonas lidas vai no rascunho; recarregado, só avisa.
+  it('zonas lidas e a app recarregada: continuam a só avisar', async () => {
+    const lida = {
+      id: 'run-z4', name: 'Corrida de Hoje', date: todayISO(), kind: 'treino', training_type: 'continuo', effort_rpe: null, notes: null, shoe_id: null,
+      distance_km: 8, duration_seconds: 2700, photo_paths: ['user-1/z.jpg'],
+      details: { hr_zones: [{ zone: 1, minutes: 20 }, { zone: 2, minutes: 40 }] },
+    };
+    mocks.invoke.mockResolvedValueOnce({ data: { run: lida }, error: null });
+    const r = render(<RunRegistration onClose={onClose} />);
+    await selectPhoto();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar corrida/ }));
+    fireEvent.click(within(await screen.findByTestId('missing-metrics-bottom-sheet')).getByRole('button', { name: /Preencher à mão/ }));
+    expect(await screen.findByTestId('rr-zonas-aviso')).toHaveTextContent('As zonas somam 60 min');
+    fireEvent.change(screen.getByLabelText('FC média (bpm)'), { target: { value: '151' } });
+    const chave = () => Object.keys(localStorage).find((k) => k.includes('corrida-rascunho'));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(chave()) || '{}').hrZonesRead).toBeTruthy(), { timeout: 3000 });
+    r.unmount();
+    render(<RunRegistration onClose={onClose} />);
+    expect(await screen.findByTestId('rr-zonas-aviso')).toHaveTextContent('As zonas somam 60 min');
+  });
 });
 
 describe('RunRegistration — "Do plano" (o treino de corrida do dia)', () => {

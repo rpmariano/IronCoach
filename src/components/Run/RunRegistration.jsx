@@ -1112,6 +1112,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setRecoverySeconds(persisted?.recoverySeconds ?? saved.recoverySeconds);
         setSplits(persisted?.splits ?? saved.splits);
         setHrZones(persisted?.hrZones ?? saved.hrZones);
+        if (persisted?.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
 
         setOfficialTime(persisted?.officialTime ?? saved.officialTime);
         setPosition(persisted?.position ?? saved.position);
@@ -1269,6 +1270,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.recoverySeconds !== undefined) setRecoverySeconds(persisted.recoverySeconds);
     if (persisted.splits) setSplits(persisted.splits);
     if (persisted.hrZones) setHrZones(persisted.hrZones);
+    if (persisted.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
     if (persisted.officialTime !== undefined) setOfficialTime(persisted.officialTime);
     if (persisted.position !== undefined) setPosition(persisted.position);
     if (persisted.bibNumber !== undefined) setBibNumber(persisted.bibNumber);
@@ -1336,6 +1338,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     sweatLossMl, totalSteps, maxPace, elevationLoss, aerobicThreshold, anaerobicThreshold,
     hrRecovery, groundContactTime, flightTime, verticalOscillation, asymmetryPct, legStiffness,
     warmupMinutes, recoverySeconds, splits, hrZones,
+    // A assinatura das zonas lidas (revisão 2 da 19.ª, médio 9): sem ela, depois de recarregar as mesmas
+    // zonas passavam por escritas à mão e travavam acima dos 10 %.
+    hrZonesRead: zonasLidasRef.current,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
   };
