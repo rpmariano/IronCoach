@@ -14,7 +14,7 @@ import { useDesignV2 } from '../../utils/designV2';
    vez, na criação: fica em memória só enquanto o aviso está aberto e não
    volta a ser lido de lado nenhum. */
 
-export const ASSISTANT_TEXTO = 'A tua assistente executiva pode consultar os teus treinos, corridas, refeições, check-ins, avaliações corporais, provas e objetivos. Só lê: não escreve nada. Não vê as mensagens do coach nem a memória da Carol. Podes retirar o acesso aqui, quando quiseres.';
+export const ASSISTANT_TEXTO = 'A tua assistente executiva pode consultar os teus treinos, corridas, refeições, check-ins, avaliações corporais, provas e objetivos. Só lê: não escreve nada. Não vê as conversas com a Carol nem a memória dela. Podes retirar o acesso aqui, quando quiseres.';
 export const ASSISTANT_MSG_MAX = `Já tens ${MAX_ASSISTANT_TOKENS} acessos ativos. Revoga um para gerares outro.`;
 export const ASSISTANT_MSG_ERRO = 'Não consegui gerar o acesso. Tenta outra vez.';
 export const ASSISTANT_MSG_LISTA = 'Não consegui ver os acessos ativos. Tenta outra vez.';

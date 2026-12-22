@@ -147,7 +147,8 @@ describe('BodyRegistration — ler os prints para o formulário (analyze-body, m
     // O que ele escreveu ganhou; o resto veio dos prints.
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('78.5');
     expect(await screen.findByLabelText('Gordura corporal (%)')).toHaveValue('20,1');
-    expect(screen.getByText(/já tinhas escrito ficaram/)).toBeInTheDocument();
+    // Um só valor escrito, no singular (19.ª crítica, P3: «Os 1 que já tinhas escrito ficaram»).
+    expect(screen.getByText(/O que já tinhas escrito ficou\./)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

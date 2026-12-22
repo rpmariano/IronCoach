@@ -213,6 +213,33 @@ describe('Evolução — Design v2', () => {
   });
 });
 
+/* 19.ª crítica, A5-13: a semana vazia diz-se uma vez, com um só botão de registo; o Corpo sem as linhas
+   «sem leitura» por cima do cartão vazio. */
+describe('Evolução v2 · o período vazio dito uma vez', () => {
+  it('corrida, semana sem corridas (com corridas antes): um aviso e um botão', async () => {
+    useAppStore.setState({ runs: RUNS.filter((r) => r.date < daysAgo(7)) });
+    render(<Host />);
+    await screen.findByTestId('evo-v2-kind');
+    fireEvent.change(screen.getByTestId('evo-v2-kind'), { target: { value: 'semana' } });
+    const area = await screen.findByTestId('evo-v2-area-corrida');
+    expect(screen.getByTestId('evo-v2-empty')).toBeInTheDocument();
+    expect(within(area).getAllByRole('button', { name: /^Registar/ })).toHaveLength(1);
+    expect(area.textContent.match(/sem corridas/gi)).toHaveLength(1);
+    expect(area.textContent).not.toMatch(/Ainda é cedo/);
+    expect(area.textContent).not.toMatch(/Sem corridas esta semana/);
+    expect(screen.getByTestId('run-last-date')).toHaveTextContent(/^A última foi a /);
+  });
+
+  it('corpo, trimestre sem avaliações (com uma antes): sem as linhas «sem leitura»', async () => {
+    setTab('corpo');
+    useAppStore.setState({ bodyAssessments: [{ id: 'b1', date: daysAgo(200), weight: 70, body_fat_pct: 15, muscle_mass_kg: 30 }] });
+    render(<Host />);
+    const area = await screen.findByTestId('evo-v2-area-corpo');
+    expect(area.textContent).toMatch(/Ainda sem avaliações/);
+    expect(area.textContent).not.toMatch(/sem leitura/);
+  });
+});
+
 /* 4.ª crítica do Design v2 (P2, distill): um só estado vazio por ecrã, com uma ação. */
 describe('Evolução v2 · um só estado vazio por ecrã', () => {
   for (const [area, acao] of [['nutricao', 'Registar refeição'], ['corpo', 'Registar avaliação']]) {

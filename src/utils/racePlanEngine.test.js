@@ -7,6 +7,7 @@ import {
   calculateRaceTrainingPlan,
   formatDatePTShort,
   formatDateDayMonth,
+  longoRecenteKm,
 } from './racePlanEngine';
 import { computeRaceEve } from '@formulas/raceEve.ts';
 
@@ -245,7 +246,7 @@ describe('racePlanEngine — calculateRaceTrainingPlan', () => {
     expect(plan.carolAnalysis.overviewText).toMatch(/ainda não tenho nenhuma corrida tua registada/);
     expect(plan.carolAnalysis.overviewText).toMatch(/o ciclo ficou comprimido/);
     // O artigo pela fase (revisão pré-deploy de 2026-09-25): "no Polimento".
-    expect(plan.carolAnalysis.overviewText).toMatch(/^Estás no Polimento \(Taper\), semana /);
+    expect(plan.carolAnalysis.overviewText).toMatch(/^Estás no Polimento \(taper\), semana /);
 
     // Com corridas na fase ativa, mantém o texto original (com dado real a citar).
     const withRuns = calculateRaceTrainingPlan({
@@ -462,5 +463,18 @@ describe('calculateRaceTrainingPlan — o que a orientação da fase recebe', ()
       }
     }
     expect(texto).toMatch(/Com a base que fizeste, entram as subidas, o fartlek e o limiar, e no fim da fase os intervalos\./);
+  });
+});
+
+// Revisão 2 da 19.ª, médio 7: uma prova não é um longo de treino.
+describe('longoRecenteKm', () => {
+  it('não conta provas (ligadas a uma prova ou de competição) nem caminhadas', () => {
+    const runs = [
+      { date: '2026-12-01', distance_km: 42.2, race_id: 'r1' },
+      { date: '2026-12-05', distance_km: 21.1, kind: 'competicao' },
+      { date: '2026-12-08', distance_km: 25, training_type: 'caminhada' },
+      { date: '2026-12-10', distance_km: 16 },
+    ];
+    expect(longoRecenteKm(runs, '2026-12-22')).toBe(16);
   });
 });

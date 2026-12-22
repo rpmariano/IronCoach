@@ -65,7 +65,8 @@ describe('ScreenTitleV2: uma só moldura de ecrã', () => {
     const css = readFileSync(resolve(__dirname, '../../styles/v2.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(/\.v2-screen-title\.has-back \{\s*position: sticky; top: calc\(var\(--header-h, 0px\) \+ var\(--deletion-banner-h, 0px\) - 12px\); z-index: 20;\s*background: var\(--v2-bg\);[^}]*border-bottom: 1px solid transparent;/);
     expect(css).toMatch(/\.v2-screen-title\.has-back\.is-stuck \{ border-bottom-color: var\(--v2-rule\); \}/);
-    expect(css).toMatch(/\.v2-pfs-body > \.v2-screen-title\.has-back \{\s*top: 0;/);
+    // O top é o mesmo recuo da margem (19.ª crítica, A2-8): com top: 0 a caixa descia 16 px e tapava o texto.
+    expect(css).toMatch(/\.v2-pfs-body > \.v2-screen-title\.has-back \{\s*top: calc\(-16px - env\(safe-area-inset-top, 0px\)\);/);
     expect(css).toMatch(/html\.design-v2 main:has\(\.v2-screen-title\.has-back\) \{ overflow: visible; \}/);
 
     // Num corpo que rola (o PfsScreenV2): parado, sem filete; depois de descer, com filete.

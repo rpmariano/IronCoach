@@ -27,6 +27,9 @@ export function AwaitingReadAction({ label, hint = AWAITING_READ_HINT }) {
   return <BlockedAction label={label} reason={hint} />;
 }
 
+/* «Guardar alterações» inativo dizia-se sem motivo, nem visível nem acessível (19.ª crítica, P3). */
+export const NOTHING_CHANGED_TEXT = 'Ainda não mudaste nada.';
+
 /** O botão principal que ainda não pode gravar, o mesmo nos 4 registos (8.ª crítica, P2): o nome da
     ação, inativo, e por cima o motivo. Antes, a corrida dizia-o no próprio botão, a refeição não o
     dizia, e o treino e a avaliação tinham-no ativo com o formulário vazio. */

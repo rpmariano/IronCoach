@@ -107,6 +107,22 @@ describe('phaseGuidance — pico', () => {
       .toMatch(/^No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana/);
   });
 
+  // Revisão 2 da 19.ª, médio 7: acima do teto do nível fica a frase do teto; o abastecimento não em 5 e 10 km.
+  it('o longo recente acima do teto do nível: a frase do teto, não «anda pelos»', () => {
+    const b = { phaseId: 'peak', raceType: 'estrada', racePriority: 'a' };
+    expect(phaseGuidance({ ...b, experienceLevel: 'basico', distanceKm: 21.1, weeklyVolumeKm: 35, recentLongRunKm: 42 }))
+      .toBe('No pico, o teu longo mais comprido fica pelos 18 km ou 2 h de corrida, o que vier primeiro: é o teto para o teu nível. É nesses longos que testas o que vais comer e beber na prova.');
+    expect(phaseGuidance({ ...b, experienceLevel: 'iniciante', distanceKm: 10, weeklyVolumeKm: 25, recentLongRunKm: 21 }))
+      .toBe('No pico, o teu longo mais comprido fica pelos 12 km ou 1 h 30 min de corrida, o que vier primeiro: é o teto para o teu nível.');
+  });
+  it('«anda pelos» em 5 e 10 km sem o abastecimento, mesmo com um longo comprido', () => {
+    const b = { phaseId: 'peak', raceType: 'estrada', racePriority: 'a', experienceLevel: 'medio', targetPaceSeconds: 300 };
+    for (const [distanceKm, weeklyVolumeKm, recentLongRunKm] of [[5, 30, 12], [10, 40, 16]]) {
+      expect(phaseGuidance({ ...b, distanceKm, weeklyVolumeKm, recentLongRunKm }))
+        .toBe(`No pico, o teu longo anda pelos ${recentLongRunKm} km que já fazes. Para ires além disso, sobe primeiro os quilómetros da semana.`);
+    }
+  });
+
   it('o longo pelo volume do atleta, com o teto do nível', () => {
     expect(phaseGuidance({ ...meia, phaseId: 'peak', experienceLevel: 'medio', weeklyVolumeKm: 40 }))
       .toBe('No pico, o teu longo mais comprido fica pelos 12 km, 30% do que corres por semana, sem passar de 2 h 30 min de corrida. É nesses longos que testas o que vais comer e beber na prova.');

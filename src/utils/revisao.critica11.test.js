@@ -8,7 +8,7 @@ const today = '2026-12-14';
 describe('revisão do lote da 11.ª crítica: os limites não recusam casos legítimos', () => {
   it('as calorias de uma ultra vão até 30000', () => {
     expect(valueProblem('calories_kcal', '30000')).toBeNull();
-    expect(valueProblem('calories_kcal', '30001')).toMatch(/entre 0 e 30000/);
+    expect(valueProblem('calories_kcal', '30001')).toMatch(/entre 0 e 30 000/);
   });
   it('um objetivo de 150 horas lê-se', () => {
     expect(raceGoalProblem({ race_distance_km: '330', race_target_time: '150:00:00' })).toBeNull();

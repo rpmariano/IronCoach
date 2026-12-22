@@ -63,7 +63,16 @@ export default function CheckinCard() {
   const interventionReason = useAppStore((s) => s.profile?.coach_intervention_reason ?? null);
   const conversaSobreADor = (interventionStatus === 'needed' || interventionStatus === 'in_progress')
     && !!readCheckinReason(interventionReason)?.dor;
-  const reply = useMemo(() => checkinReply(dailyCheckins, today, dia, { conversaSobreADor }), [dailyCheckins, today, dia, conversaSobreADor]);
+  /* A resposta no dia da prova muda com a partida (antes / depois): lê-se a hora ao voltar à app e ao
+     abrir ou fechar a folha (19.ª crítica). Ficava a de quando o cartão se desenhou. */
+  const [agoraMs, setAgoraMs] = useState(() => Date.now());
+  useEffect(() => { setAgoraMs(Date.now()); }, [open]);
+  useEffect(() => {
+    const onVisibility = () => { if (document.visibilityState === 'visible') setAgoraMs(Date.now()); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+  const reply = useMemo(() => checkinReply(dailyCheckins, today, dia, { conversaSobreADor, agora: new Date(agoraMs) }), [dailyCheckins, today, dia, conversaSobreADor, agoraMs]);
   // Depois da meia-noite e antes das 5h, a noite ainda não acabou: "Como
   // acordaste hoje?" ao lado de "Ainda acordado?" das boas-vindas era a
   // mesma fronteira da meia-noite que as boas-vindas tinham. Menos para quem
@@ -261,8 +270,10 @@ export function CheckinSheet({ initial = null, onClose, onSaved }) {
     const done = await deleteAllCheckins();
     if (!done) { showToast('Não consegui apagar os check-ins. Tenta outra vez.', 'error'); return; }
     // O rascunho do dia também tem dados de saúde (revisão da 19.ª): sai com eles.
+    // Só os desta conta (revisão 2 da 19.ª): no mesmo telemóvel, os de outra conta não são dele.
+    const prefixo = checkinDraftKey(profile?.id, '');
     try {
-      Object.keys(window.localStorage).filter((k) => k.includes('checkin-rascunho')).forEach((k) => window.localStorage.removeItem(k));
+      Object.keys(window.localStorage).filter((k) => k.startsWith(prefixo)).forEach((k) => window.localStorage.removeItem(k));
     } catch { /* storage bloqueado */ }
     showToast('Apaguei todos os teus check-ins.');
     onClose();

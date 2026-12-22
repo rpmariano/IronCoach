@@ -199,6 +199,9 @@ export function withoutHeroNumber(text, hero) {
 }
 
 /** O número herói de cada área, a partir da vista pré-calculada (a mesma dos dashboards). */
+/* O título do período a meio da frase, com minúscula (19.ª crítica, P3: «0 aulas, Esta semana»). */
+const aMeio = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+
 function heroOf(area, view, title) {
   if (!view) return null;
   if (area === 'corrida') {
@@ -208,7 +211,7 @@ function heroOf(area, view, title) {
     return {
       n: fmtNumber(cur.km || 0, 1),
       u: 'km',
-      l: `em ${cur.count || 0} ${plural(cur.count, 'corrida', 'corridas')}, ${title}`,
+      l: `em ${cur.count || 0} ${plural(cur.count, 'corrida', 'corridas')}, ${aMeio(title)}`,
       right: pace,
       also: [countPattern(cur.count, 'corrida')],
     };
@@ -221,7 +224,7 @@ function heroOf(area, view, title) {
     return {
       n: String(total),
       u: plural(total, 'treino', 'treinos'),
-      l: `${cur.strength || 0} de força e ${cur.classes || 0} ${plural(cur.classes, 'aula', 'aulas')}, ${title}`,
+      l: `${cur.strength || 0} de força e ${cur.classes || 0} ${plural(cur.classes, 'aula', 'aulas')}, ${aMeio(title)}`,
       right: per != null ? { v: fmtNumber(per, 1), l: 'força por semana' } : null,
       also: [countPattern(total, 'treino', { fem: false })],
     };
@@ -230,7 +233,7 @@ function heroOf(area, view, title) {
     if (view.kind === 'dia') return null; // o cartão do dia, logo abaixo, já é o número do dia
     const cal = view.summary?.byKey?.calories;
     const prot = view.summary?.byKey?.protein;
-    if (!cal || cal.avg == null) return { n: '0', u: 'kcal', l: `sem refeições registadas, ${title}` };
+    if (!cal || cal.avg == null) return { n: '0', u: 'kcal', l: `sem refeições registadas, ${aMeio(title)}` };
     return {
       n: fmtNumber(Math.round(cal.avg), 0),
       u: 'kcal',
@@ -383,7 +386,7 @@ function Area({ area }) {
       {/* Os blocos de sempre (v1 lite): gráficos, entradas e o «Carol explica» de cada um. */}
       <div className="v2-evo-body" data-testid="evo-v2-body">
         <TabReadyContext.Provider value={ready}>
-          <AreaBody heroShown={!!hero && !heroVazio} />
+          <AreaBody heroShown={!!hero && !heroVazio} emptyShown={heroVazio && !semNada} />
         </TabReadyContext.Provider>
       </div>
     </div>

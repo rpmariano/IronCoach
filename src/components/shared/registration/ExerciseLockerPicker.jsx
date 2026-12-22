@@ -16,6 +16,18 @@ import '../../../styles/v2-armario.css';
 export default function ExerciseLockerPicker({ rows, onPick, onClose }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState(null);
+  /* Os juntados agora (19.ª crítica, P3): dois toques juntavam o exercício duas vezes, sem aviso. O
+     segundo toque não junta outra vez, e a linha diz que já está (anunciado). */
+  const [juntados, setJuntados] = useState(() => new Set());
+  const [anuncio, setAnuncio] = useState('');
+  const chave = (r) => r.id || r.name_key || foodKey(r.name);
+  const juntar = (r) => {
+    const k = chave(r);
+    if (juntados.has(k)) return;
+    setJuntados((prev) => new Set(prev).add(k));
+    setAnuncio(`${r.name}: juntado ao treino.`);
+    onPick(exerciseFromLocker(r));
+  };
 
   const groups = useMemo(() => [...new Set((rows || []).map(r => r.category).filter(Boolean))], [rows]);
   const results = useMemo(() => {
@@ -58,17 +70,19 @@ export default function ExerciseLockerPicker({ rows, onPick, onClose }) {
         <ul className="v2-arm-pick-list">
           {results.map(r => {
             const last = describeLast(r);
+            const ja = juntados.has(chave(r));
             return (
               <li key={r.id || r.name_key}>
-                <button type="button" onClick={() => onPick(exerciseFromLocker(r))} className="v2-arm-pick-b">
+                <button type="button" onClick={() => juntar(r)} aria-disabled={ja || undefined} className="v2-arm-pick-b" data-picked={ja || undefined}>
                   <span className="v2-arm-pick-n">{r.name}</span>
-                  <span className="v2-arm-pick-l">{last || muscleGroupLabel(r.category)}</span>
+                  <span className="v2-arm-pick-l">{ja ? 'Juntado ao treino' : (last || muscleGroupLabel(r.category))}</span>
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+      <p className="sr-only" role="status" aria-live="polite">{anuncio}</p>
     </div>
   );
 }

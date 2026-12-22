@@ -31,7 +31,7 @@ import { showUndoToast } from '../shared/undoToast';
 import { numberFromText, numberTextProblem } from '../../utils/numberText';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-bodyreg.css';
 import { sameAccount } from '../../utils/accountScope';
@@ -128,8 +128,9 @@ export function labelsStillValid(readState, typed) {
 export function bodyReadNote({ filled, kept }) {
   if (filled > 0) {
     const what = filled === 1 ? 'Li 1 valor' : `Li ${filled} valores`;
-    const keep = kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : '';
-    return { text: `${what}. Revê-os e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
+    // Plurais certos (19.ª crítica, P3): «Os 1 que já tinhas escrito ficaram», «Li 1 valor. Revê-os».
+    const keep = kept > 0 ? (kept === 1 ? ' O que já tinhas escrito ficou.' : ` Os ${kept} que já tinhas escrito ficaram.`) : '';
+    return { text: `${what}. ${filled === 1 ? 'Revê-o' : 'Revê-os'} e carrega em «Guardar avaliação».${keep}`, tone: 'ok' };
   }
   if (kept > 0) return { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' };
   return { text: 'Não consegui ler valores nestes prints. Confirma que são da Renpho Health e estão nítidos, ou escreve-os abaixo.', tone: 'warn' };
@@ -636,7 +637,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const primaryAction = shotStage ? (
     <AwaitingReadAction label="Guardar avaliação" hint="Junta os prints da balança, ou preenche à mão." />
   ) : isEditing && !isFormDirty && !isSaving && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : isEditing ? (
     <SaveRecordButton
       onClick={handleSaveEdit}
@@ -682,7 +683,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
      supabase/functions/_shared/sourceApps.ts); sem ele, a linha sai. */
   const renphoMain = ecraPrincipal('renpho');
   const renphoExtra = renphoMain ? (
-    <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez</>
+    <>O ecrã <span className="font-bold">{renphoMain.nome}</span> é o que traz todas as métricas de uma vez.</>
   ) : null;
 
   // A editar não há a secção dos prints: os passos recuam um, como no Ginásio.

@@ -270,6 +270,19 @@ describe('CheckinCard — apagar os check-ins (privacidade)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
     await waitFor(() => expect(deleteAllCheckins).toHaveBeenCalledTimes(1));
   });
+
+  // Revisão 2 da 19.ª: só os rascunhos desta conta saem; os de outra conta no mesmo telemóvel ficam.
+  it('apaga os rascunhos desta conta e deixa os de outra', async () => {
+    window.localStorage.setItem('ironcoach:u:u1:checkin-rascunho:2026-09-01', '{"sleep":3}');
+    window.localStorage.setItem('ironcoach:u:u2:checkin-rascunho:2026-09-01', '{"sleep":4}');
+    useAppStore.setState({ dailyCheckins: [{ date: '2026-09-01', sleep: 3 }] });
+    renderCard();
+    fireEvent.click(screen.getByTestId('checkin-card'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar todos os meus check-ins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo' }));
+    await waitFor(() => expect(window.localStorage.getItem('ironcoach:u:u1:checkin-rascunho:2026-09-01')).toBeNull());
+    expect(window.localStorage.getItem('ironcoach:u:u2:checkin-rascunho:2026-09-01')).toBe('{"sleep":4}');
+  });
 });
 
 // "Fazer o check-in" nas boas-vindas da manhã (2026-09-23): o pedido abre a
@@ -316,3 +329,25 @@ describe('18.ª crítica (P2): o foco do check-in nunca cai no body', () => {
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Apagar todos os meus check-ins'));
   });
 });
+
+// 19.ª crítica: a resposta no dia da prova passa à de depois da partida ao voltar à app.
+describe('CheckinCard — a hora lê-se ao voltar à app', () => {
+  it('dor no dia da prova: antes da partida e, ao voltar depois dela, a de depois', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-20T07:00:00Z'));
+      useAppStore.setState({
+        dailyCheckins: [{ date: '2026-12-20', sleep: 4, energy: 3, stress: 2, pain: 6 }],
+        raceEvents: [{ id: 'r1', name: 'Meia', date: '2026-12-20', start_time: '09:30:00', status: 'agendada', distance_km: 21.1 }],
+      });
+      renderCard();
+      expect(screen.getByTestId('checkin-reply')).toHaveTextContent('Uma dor de 6 não se ignora. Se piorar antes da partida, diz-me.');
+      vi.setSystemTime(new Date('2026-12-20T11:30:00Z'));
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(screen.getByTestId('checkin-reply')).toHaveTextContent('Uma dor de 6 não se ignora. Se piorar, diz-me.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

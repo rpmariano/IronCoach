@@ -61,7 +61,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2, isDesignV2 } from '../../utils/designV2';
@@ -2742,10 +2742,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       planValuesRef.current = {};
       setRunSourceApp(read.source_app || null);
       setReadNote(filled > 0
-        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. Revê-os e carrega em «${isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`}».${kept > 0 ? ` Os ${kept === 1 ? '1 que' : `${kept} que`} já tinhas escrito ficaram.` : ''}`, tone: 'ok' }
+        ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. ${filled === 1 ? 'Revê-o' : 'Revê-os'} e carrega em «${isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`}».${kept > 0 ? (kept === 1 ? ' O que já tinhas escrito ficou.' : ` Os ${kept} que já tinhas escrito ficaram.`) : ''}`, tone: 'ok' }
         : kept > 0
           ? { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' }
-          : { text: 'Não consegui ler valores nestes prints. Confirma que são do resumo da corrida e estão nítidos, ou escreve-os abaixo.', tone: 'warn' });
+          : { text: `Não consegui ler valores nestes prints. Confirma que são do resumo da ${nomeReg} e estão nítidos, ou escreve-os abaixo.`, tone: 'warn' });
       setIsFormDirty(true);
     } catch (err) {
       setPrintQuestions([]); setPrintAnswers({});
@@ -2965,7 +2965,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const analysisFailed = analysis.hasFailed && !analysis.quota;
   const saveLabel = isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`;
   const primaryActionBase = runIdToEdit && !isFormDirty && !isSubmitting && !analysisFailed && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : runIdToEdit ? (
     <SaveRecordButton
       onClick={() => handleSaveCorrida(false, needsReanalysis)}
@@ -3011,7 +3011,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (
     <div className="w-full flex flex-col gap-1.5">
       <p role="status" data-testid="run-already-saved" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
-        A corrida já está guardada. O que juntares atualiza-a.
+        A {nomeReg} já está guardada. O que juntares atualiza-a.
       </p>
       {primaryActionRace}
     </div>
@@ -3768,7 +3768,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // Os prints são o passo 1, como no ginásio (12.ª crítica, P2); a editar não os há, e conta-se daqui.
     const stepOf = (n) => (v2 && showToggle ? n + 1 : n);
     const kindSection = (
-          <RegistrationSection step={stepOf(1)} title="Que corrida foi" done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
+          <RegistrationSection step={stepOf(1)} title={`Que ${nomeReg} foi`} done={Boolean(runDate) && (!v2 || isFormDirty) /* no v2, o ✓ só depois de uma ação do atleta (4.ª crítica) */}>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de registo">
               {/* Cor via style, não pela classe: nestes botões o fundo é escuro ou
                   colorido e o texto tem de ficar branco a valer, não o --text-1
@@ -3813,7 +3813,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
             {isWalkSelected ? (
               <p data-testid="nota-caminhada" className="text-[11px] text-[var(--text-3)]">
-                Uma caminhada fica à parte das corridas: não conta para os km, o pace nem a carga de corrida. Olho para ela como recuperação.
+                Uma caminhada fica à parte das corridas: não conta para os km, o ritmo nem a carga de corrida. Olho para ela como recuperação.
               </p>
             ) : runKind === 'treino' ? (
               <div>

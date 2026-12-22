@@ -12,6 +12,7 @@
 import { assessRaceViability, knownRecentWeeklyVolume } from './raceViability';
 import { formatPace, findRaceRun } from './run';
 import { dayLabel } from './dayLabel';
+import { sentenceCase } from './phaseLabelsV2';
 import { isTrainingPlan } from './planAcceptance';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -128,11 +129,13 @@ export function computeEffectivePrepStartDate(raceDateISO, totalWeeks, raceCreat
 // ─── Cálculo Completo do Plano & Fases ──────────────────────────────────────────
 // `coachPlans`/`coachPlanItems` (os do store) só servem o parecer antes do
 // ciclo: com um plano de treino aceite em vigor, é esse que manda.
-/** A corrida mais comprida das últimas 4 semanas, em km (sem caminhadas), ou null. */
-function longoRecenteKm(runs, today) {
+/** A corrida mais comprida das últimas 4 semanas, em km (sem caminhadas nem provas), ou null. Uma
+ *  maratona há 3 semanas não é um longo de treino (revisão 2 da 19.ª, médio 7). */
+export function longoRecenteKm(runs, today) {
   const desde = addDaysISO(today, -28);
   const km = (runs || [])
-    .filter((r) => r && !isWalk(r) && String(r.date || '').slice(0, 10) > desde && String(r.date || '').slice(0, 10) <= today)
+    .filter((r) => r && !isWalk(r) && !r.race_id && r.kind !== 'competicao')
+    .filter((r) => String(r.date || '').slice(0, 10) > desde && String(r.date || '').slice(0, 10) <= today)
     .map((r) => Number(r.distance_km) || 0);
   const max = km.length ? Math.max(...km) : 0;
   return max > 0 ? max : null;
@@ -446,7 +449,8 @@ export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], today
      reparador, a hidratação") e sem falar de si na terceira pessoa. */
   let carolOverviewText = '';
   const faltam = (n) => (n === 1 ? 'Falta 1 dia' : `Faltam ${n} dias`);
-  const naFase = `${currentPhase.em || 'na'} ${currentPhase.name}`;
+  // Na fala, o nome da fase com maiúscula só no início, como no resto (19.ª crítica, P3: «Pico de Carga»).
+  const naFase = `${currentPhase.em || 'na'} ${sentenceCase(currentPhase.name)}`;
   if (daysToRace < 0) {
     // Semanas depois, a recuperação já passou: não se repete "agora são N dias".
     carolOverviewText = -daysToRace < recoveryDays

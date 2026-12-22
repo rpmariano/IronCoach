@@ -421,6 +421,20 @@ describe('detectCoachInsights', () => {
       expect(sub.message).toContain('é 37,8 kcal/kg FFM');
     });
 
+    // Revisão 2 da 19.ª, médio 2: 5 dias abaixo do mínimo e 2 muito acima, média acima de 30. A frase da
+    // média contradizia-se; sai a dos dias (aprovada pelo Rui, 2026-12-22), e o alerta não se cala.
+    it('vários dias abaixo do mínimo com a média acima: a frase dos dias', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      // 5 dias a 28 (700 g) e 2 a 52 (1300 g): média 35
+      const meals = [1, 2, 3, 4, 5].map((d) => meal(d, 700)).concat([meal(6, 1300), meal(7, 1300)]);
+      const reds = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {})
+        .find((i) => i.id === 'reds_risk');
+      expect(reds.severity).toBe('critical');
+      expect(reds.title).toBe('Estás a comer pouco para o que treinas');
+      expect(reds.message).toBe('Em 5 dias desta semana comeste menos de 30 kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.');
+    });
+
     // A unidade que dá o próprio mínimo («30, e o mínimo é 30») diz-se com uma casa.
     it('com a média a arredondar para o mínimo, uma casa decimal', () => {
       const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];

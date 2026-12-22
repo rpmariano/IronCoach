@@ -1,9 +1,10 @@
 /* A semana cumprida — CAROL.md §3: "Semana cumprida a 100%: uma frase de
    reconhecimento. Uma."
 
-   A semana é a do plano acordado, a mesma do "semana 6 de 18" do cartão "O
-   que faço hoje" (planWeekLabel): contada a partir do arranque do plano, não
-   do calendário. Cumprida quer dizer: todos os treinos dessa semana (corrida
+   A semana é a do plano acordado, a mesma do "semana 6 de 18" e da lista de
+   O plano (planWeekLabel): de segunda a domingo; a primeira começa no
+   arranque (19.ª crítica, A1-7, que trocou os blocos de 7 dias desde o
+   arranque). Cumprida quer dizer: todos os treinos dessa semana (corrida
    e ginásio, sem os cancelados) estão concluídos, e são pelo menos dois — um
    treino sozinho não faz uma semana.
 
@@ -40,6 +41,7 @@ import { addDaysISO } from '../../lib/utils';
 import { isRacePlanItem } from '../../utils/homeModels';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { computeAcceptedWindow, diffDaysISO } from './WeeklyPlanCard';
+import { planWeekLabel } from './DayPlanCard';
 
 const TRAINING = new Set(['corrida', 'ginasio']);
 const EXTENSO = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
@@ -106,11 +108,13 @@ function semanaEscrita(plans, items, desde, ultimoDia) {
 export function weekDone({ plans = [], planItems = [], today }) {
   const win = computeAcceptedWindow(plans, planItems, today);
   if (!win) return null;
-  const elapsed = diffDaysISO(win.start, today);
-  if (elapsed < 0) return null;
-  const week = Math.floor(elapsed / 7) + 1;
-  const weekStart = addDaysISO(win.start, (week - 1) * 7);
-  const weekEnd = addDaysISO(weekStart, 6);
+  if (diffDaysISO(win.start, today) < 0) return null;
+  /* A semana é a de O plano, de segunda a domingo (planWeekLabel): eram blocos de 7 dias desde o
+     arranque, e a «Semana 2 cumprida» do Início não batia com a lista. A primeira semana começa no
+     arranque, se ele não for a uma segunda-feira. */
+  const { current: week, weekStart: segunda } = planWeekLabel(win, today);
+  const weekStart = segunda < win.start ? win.start : segunda;
+  const weekEnd = addDaysISO(segunda, 6);
   const blockEnd = addDaysISO(win.start, win.days - 1);
 
   const aceites = new Set((plans || []).filter((p) => p.status === 'aceite').map((p) => p.id));
@@ -140,7 +144,7 @@ export function weekDone({ plans = [], planItems = [], today }) {
 
   const feitos = new Set(daSemana.map(dateOf));
   const days = Array.from({ length: 7 }, (_, k) => {
-    const dateISO = addDaysISO(weekStart, k);
+    const dateISO = addDaysISO(segunda, k);
     return {
       dateISO,
       initial: DIA[new Date(`${dateISO}T00:00:00Z`).getUTCDay()],

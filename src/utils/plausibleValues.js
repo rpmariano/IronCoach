@@ -1,13 +1,18 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
 import { formatDuration, formatPaceKm, parseDurationToSeconds } from './run';
 import { todayISO } from '../lib/utils';
-import { distanceUnitOf, formatDurationInput, parseDurationInput } from './gymSets';
+import { distanceUnitOf, formatDurationInput, parseDurationInput, repUnitOf } from './gymSets';
 
 /* Valores impossíveis nos registos (8.ª crítica, 2026-12-12): 10 km em 12:00 gravava-se num treino,
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
    ficam para lá dos extremos reais: um atleta verdadeiro nunca os encontra. */
 
-const fmt = (n) => String(n).replace('.', ',');
+// Com separador de milhares (19.ª crítica, P3: «entre 800 e 10000 kcal»): 10 000, à portuguesa.
+const fmt = (n) => {
+  const [int, dec] = String(n).split('.');
+  const grupos = Math.abs(Number(int)) >= 10000 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : int;
+  return dec != null ? `${grupos},${dec}` : grupos;
+};
 
 /* ── A corrida, fora de uma prova da agenda ─────────────────────────────
    Na prova manda o checkRaceTime com o objetivo. Aqui não há referência, e a distância pode ser
@@ -333,19 +338,22 @@ export function gymValueProblems({ exercises = [], durationStr = '', avgHr, maxH
     const savedSets = (saved?.exercises || []).filter((e) => sameName(e.name, name)).flatMap((e) => e.sets || []);
     const wasSaved = (field, v) => savedSets.some((x) => readNumber(x[field]) === v);
     const maxKg = LEG_MACHINE.test(name) ? MAX_LEG_MACHINE_KG : MAX_LOAD_KG;
+    /* A unidade como o campo a mostra (19.ª crítica, P3): a prancha sem repUnit gravado diz «Segundos»
+       no campo, e o erro falava em «999999 repetições». */
+    const emSegundos = repUnitOf(ex) === 's';
     for (const [i, s] of (ex.sets || []).entries()) {
       const kg = readNumber(s.weight);
       const reps = readNumber(s.reps);
       if (kg !== null && (kg < 0 || kg > maxKg) && !wasSaved('weight', kg)) {
         out.push({ exerciseKey: ex.key, field: `gs-kg-${s.key}`, name: `carga (${name}, série ${i + 1})`, message: `${name}, série ${i + 1}: ${rangeMessage(kg, 0, maxKg, 'kg')}` });
       }
-      const repsName = `${ex.repUnit === 's' ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
-      if (reps !== null && ex.repUnit !== 's' && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
+      const repsName = `${emSegundos ? 'segundos' : 'repetições'} (${name}, série ${i + 1})`;
+      if (reps !== null && !emSegundos && !Number.isInteger(reps) && !wasSaved('reps', reps)) {
         out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${fmt(reps)} repetições não existe. ${rangeMessage(null, 1, MAX_REPS, '', true)}` });
       // Nas séries em segundos (prancha) o mesmo campo são segundos.
       // Uma série tem pelo menos 1 repetição, ou 1 segundo (18.ª crítica, P2: 0 reps gravava-se).
-      } else if (reps !== null && (reps < 1 || (ex.repUnit !== 's' && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
-        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${ex.repUnit === 's' ? rangeMessage(reps, 1, Infinity, 's') : rangeMessage(reps, 1, MAX_REPS, 'repetições', true)}` });
+      } else if (reps !== null && (reps < 1 || (!emSegundos && reps > MAX_REPS)) && !wasSaved('reps', reps)) {
+        out.push({ exerciseKey: ex.key, field: `gs-reps-${s.key}`, name: repsName, message: `${name}, série ${i + 1}: ${emSegundos ? rangeMessage(reps, 1, Infinity, 's') : rangeMessage(reps, 1, MAX_REPS, 'repetições', true)}` });
       }
     }
   }
@@ -439,6 +447,10 @@ export function goalValueProblem(key, draft = {}, saved = null) {
     if (alvo === null || !(cm >= 100 && cm <= 250) || sameAsSaved(draft.goal_weight_kg, saved?.goal_weight_kg)) return null;
     const m2 = (cm / 100) ** 2;
     const [min, max] = [Math.ceil(15 * m2), Math.floor(40 * m2)];
+    /* Acima do limite, mas abaixo do peso de agora, é uma meta intermédia (revisão 2 da 19.ª): 135 kg a quem
+       pesa 165 com 1,78 m é um passo para baixo, não um peso a que se quer chegar e ficar. */
+    const atual = readNumber(draft.weight_kg ?? saved?.weight_kg);
+    if (alvo > max && atual !== null && alvo < atual) return null;
     return alvo < min || alvo > max
       ? `Peso-alvo: ${fmt(alvo)} kg não é um peso saudável para ${fmt(cm)} cm. Escreve um valor entre ${fmt(min)} e ${fmt(max)} kg.`
       : null;

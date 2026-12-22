@@ -9,6 +9,7 @@ import { todayISO, addDaysISO } from '../../lib/utils';
 import { ToastProvider } from '../shared/ToastProvider';
 import { setDesignV2 } from '../../utils/designV2';
 import Home from './Home';
+import { weekStartISO } from './DayPlanCard';
 
 /* Os avisos do Início: tudo o que a v1 avisava, a v2 também avisa, nas mesmas condições (pedido do
    Rui, 25/11: «os popups de alerta para falar com a Carol não estavam a aparecer» com o v2). Até ao
@@ -86,11 +87,12 @@ describe('Início — os avisos da v1 também na v2', () => {
   });
 
   it('a semana do plano cumprida', async () => {
+    // A semana é de segunda a domingo (19.ª crítica, A1-7): o plano começa na segunda desta semana.
+    const segunda = weekStartISO(today);
     useAppStore.setState({
-      coachPlans: [{ id: 'p1', status: 'aceite', period_start: inDays(-6), period_end: inDays(7) }],
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: segunda, period_end: inDays(7) }],
       coachPlanItems: [
-        { id: 'a', plan_id: 'p1', planned_date: inDays(-6), kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'concluido', actual_date: inDays(-6) },
-        { id: 'b', plan_id: 'p1', planned_date: inDays(-3), kind: 'corrida', training_type: 'continuo', target_distance_km: 6, status: 'concluido', actual_date: inDays(-3) },
+        { id: 'a', plan_id: 'p1', planned_date: segunda, kind: 'corrida', training_type: 'continuo', target_distance_km: 8, status: 'concluido', actual_date: segunda },
         { id: 'c', plan_id: 'p1', planned_date: today, kind: 'corrida', training_type: 'continuo', target_distance_km: 5, status: 'concluido', actual_date: today },
       ],
     });

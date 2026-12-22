@@ -1679,6 +1679,22 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(useAppStore.getState().meals[0]?.carol_questions).toEqual([pergunta]));
   });
 
+  // Revisão 2 da 19.ª, médio 4: tirar todos os lidos e escrever outro deixa guardar (o servidor estima-o).
+  it('médio 4: sem lidos e com um escrito depois, guarda com items_new', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-n', carol_questions: [] }, items: [], unapplied_question_ids: [] }, error: null });
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Tosta mista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Sumo de laranja' }));
+    addItem('Café', 50);
+    fireEvent.click(analyzeBtn());
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/pelo menos um alimento/)).toBeNull();
+    expect(mocks.invoke.mock.calls[0][1].body.items_new).toEqual([{ name: 'Café', grams: 50 }]);
+  });
+
   // 19.ª crítica, A4-9: a leitura bateu na quota; a barra já não promete «A análise vem logo a seguir».
   it('A4-9: leitura na quota do dia, sem a promessa da análise na barra', async () => {
     mocks.preview.mockResolvedValue({ data: null, error: 'Por hoje já chegámos ao limite. Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });

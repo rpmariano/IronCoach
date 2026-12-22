@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rescueFocusSoon, useReturnFocusToOpener } from './utils/usefulFocus';
 import { offerPlanGapAfterLoad } from './utils/planGap';
 import { supabase, logAppEvent, sendPendingAppLogs } from './lib/supabase';
@@ -1052,11 +1052,26 @@ export default function App() {
     setEditingRunId(null);
     setOnboardingOpen(false);
   }, [v2, setOpenCreationMode, setEditingRaceId, setEditingRunId, setOnboardingOpen]);
+  /* O ecrã de topo aberto, para o «voltar» o reabrir depois de se sair dele para outro separador (19.ª
+     crítica, A1-4 e A2-12): O plano e o hub de uma prova. Os registos não: reabrir perdia o que tinham. */
+  const navScreen = useMemo(() => (
+    openCreationMode === 'plano' ? { mode: 'plano' }
+      : editingRaceId ? { mode: 'race', raceId: editingRaceId }
+        : null
+  ), [openCreationMode, editingRaceId]);
+  const restoreNavScreen = useCallback((scr) => {
+    const st = useAppStore.getState();
+    if (scr?.mode === 'plano') { st.setOpenCreationMode('plano'); return true; }
+    if (scr?.mode === 'race' && scr.raceId && (st.raceEvents || []).some((r) => r?.id === scr.raceId)) { st.setEditingRaceId(scr.raceId); return true; }
+    return false;
+  }, []);
   useAppNavigationHistory({
     activeTab,
     setActiveTab,
     isCreatingOrEditing,
     closeTopScreen,
+    screen: navScreen,
+    restoreScreen: restoreNavScreen,
     ready: !isInitializing,
     // As boas-vindas da Carol não são um ecrã: o "voltar" fecha-as e deixa
     // o ecrã por baixo onde estava.

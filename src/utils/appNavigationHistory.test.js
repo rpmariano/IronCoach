@@ -299,3 +299,99 @@ describe('useAppNavigationHistory · o voltar a partir de um registo aberto no h
   });
 });
 
+
+/* 19.ª crítica (A1-2, A1-3, A1-4, A2-12): o «voltar» regressa ao ecrã de onde se saiu (O plano, o hub
+   da prova), com o scroll e o foco no botão que se tocou. */
+describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () => {
+  const raf = (n = 70) => { for (let i = 0; i < n; i++) vi.advanceTimersByTime(16); };
+  let botao;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 16));
+    useAppStore.setState({ navGuard: null });
+    vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    botao = document.createElement('button');
+    botao.textContent = 'Falar com a Carol';
+    botao.setAttribute('data-testid', 'plano-falar');
+    document.body.appendChild(botao);
+  });
+  afterEach(() => {
+    botao.remove();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const montar = (props = {}) => {
+    const setActiveTab = vi.fn();
+    const closeTopScreen = vi.fn();
+    const restoreScreen = vi.fn(() => true);
+    const utils = renderHook(
+      (p) => useAppNavigationHistory({ setActiveTab, closeTopScreen, restoreScreen, ...p }),
+      { initialProps: { activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null, ...props } },
+    );
+    return { ...utils, setActiveTab, closeTopScreen, restoreScreen };
+  };
+
+  it('A1-4: de O plano para o chat, o «voltar» reabre O plano e o foco vai ao botão tocado', () => {
+    const { rerender, setActiveTab, restoreScreen } = montar();
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: { mode: 'plano' } });
+    // «Falar com a Carol» dentro de O plano: fecha-o e vai ao chat no mesmo toque.
+    act(() => { botao.click(); });
+    rerender({ activeTab: 'coach', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { firePopState(); });
+    expect(setActiveTab).toHaveBeenLastCalledWith('home');
+    expect(restoreScreen).toHaveBeenCalledWith({ mode: 'plano' });
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: { mode: 'plano' } });
+    act(() => { raf(); });
+    expect(document.activeElement).toBe(botao);
+  });
+
+  it('A2-12: do hub da prova para o chat, o «voltar» reabre o hub dessa prova', () => {
+    const { rerender, setActiveTab, restoreScreen } = montar({ activeTab: 'calendario' });
+    rerender({ activeTab: 'calendario', isCreatingOrEditing: true, ready: true, screen: { mode: 'race', raceId: 'r1' } });
+    rerender({ activeTab: 'coach', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { firePopState(); });
+    expect(setActiveTab).toHaveBeenLastCalledWith('calendario');
+    expect(restoreScreen).toHaveBeenCalledWith({ mode: 'race', raceId: 'r1' });
+  });
+
+  it('A1-3: entre separadores, o «voltar» põe o foco no botão que levou ao outro', () => {
+    const { rerender } = montar();
+    act(() => { botao.focus(); botao.click(); });
+    rerender({ activeTab: 'calendario', isCreatingOrEditing: false, ready: true, screen: null });
+    botao.blur();
+    act(() => { firePopState(); });
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { raf(); });
+    expect(document.activeElement).toBe(botao);
+  });
+
+  it('A1-2: fechar pelo ✕ o ecrã de cima repõe o scroll do de baixo e o foco no botão que o abriu', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    window.scrollY = 645;
+    const { rerender } = montar();
+    act(() => { botao.click(); });
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: { mode: 'plano' } });
+    window.scrollY = 0;
+    botao.blur();
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { raf(); });
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 645 }));
+    expect(document.activeElement).toBe(botao);
+    window.scrollY = 0;
+  });
+
+  it('um registo não se reabre: o «voltar» desempilha-o (e com alterações por guardar, o aviso trava-o)', () => {
+    const { rerender, setActiveTab, restoreScreen, closeTopScreen } = montar();
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: null });
+    const guard = vi.fn(() => false);
+    useAppStore.setState({ navGuard: guard });
+    act(() => { firePopState(); });
+    expect(guard).toHaveBeenCalled();
+    expect(closeTopScreen).not.toHaveBeenCalled();
+    expect(restoreScreen).not.toHaveBeenCalled();
+    expect(setActiveTab).not.toHaveBeenCalled();
+  });
+});

@@ -59,7 +59,11 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getByTestId('race-hub-v2-carol')).toHaveTextContent(/^Carol\. /);
     // O resto recolhido, nas secções de sempre.
     expect(within(screen.getByTestId('race-hub-macro')).getAllByRole('button')[0]).toHaveAttribute('aria-expanded', 'false');
-    expect(within(screen.getByTestId('race-hub-carol-section')).getAllByRole('button')[0]).toHaveAttribute('aria-expanded', 'false');
+    // 19.ª crítica, A2-4: sem volume, perfil de carga nem alertas, «Como chegaste aqui» é uma linha que não abre.
+    const comoChegaste = screen.getByTestId('race-hub-carol-section');
+    expect(comoChegaste).toHaveAttribute('data-empty', 'true');
+    expect(within(comoChegaste).queryByRole('button')).toBeNull();
+    expect(comoChegaste).toHaveTextContent(/Prontidão/);
     expect(hub.textContent).not.toMatch(SIGLAS);
     expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/—/);
   });
@@ -209,6 +213,18 @@ describe('RaceHubView — Design v2', () => {
     render(<RaceHubView race={race(0, { start_time: null })} runs={TREINO} profile={PROFILE} />);
     await screen.findByTestId('race-hub-v2-main');
     expect(screen.getByTestId('race-hub-register')).toHaveClass('is-race');
+  });
+
+  // 19.ª crítica, A2-12: «Registar a prova» abre o registo por cima do hub e o ✕ volta a ele.
+  it('«Registar a prova» guarda o hub como regresso: fechado o registo, volta-se ao hub', async () => {
+    useAppStore.setState({ editingRaceId: 'r1', openCreationMode: 'race', runRegistrationReturn: null, navGuard: null });
+    render(<RaceHubView race={race(0, { start_time: null })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    fireEvent.click(screen.getByTestId('race-hub-register'));
+    expect(useAppStore.getState().openCreationMode).toBe('run');
+    expect(useAppStore.getState().runRegistrationReturn).toMatchObject({ editingRaceId: 'r1' });
+    act(() => { useAppStore.getState().closeRunRegistration(); });
+    expect(useAppStore.getState().editingRaceId).toBe('r1');
   });
 
   /* 6.ª crítica, P1: às 10:33 de uma prova das 09:00 o hub abria com «Parte a 5:09 /km e decide ao

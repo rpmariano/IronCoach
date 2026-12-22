@@ -37,7 +37,7 @@ import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import { MEAL_MAX_ITEMS, MEAL_MAX_ITEMS_TEXT, MEAL_MAX_QUESTIONS, gramsProblem, splitWrittenAfterRead, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 import { sameAccount } from '../../utils/accountScope';
@@ -948,7 +948,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = unreadableGrams() || reviewedItemsProblem(readState.items) || writtenItemsProblem(manualItems);
+      /* Lidos todos tirados e outro escrito depois (revisão 2 da 19.ª, médio 4): a lista lida vazia não
+         trava, porque o servidor estima os novos sozinhos (items_new). Só trava se não houver nenhum. */
+      const soNovos = readState.items.length === 0 && splitWrittenAfterRead(readState, manualItems).novos.length > 0;
+      const problem = unreadableGrams() || (soNovos ? null : reviewedItemsProblem(readState.items)) || writtenItemsProblem(manualItems);
       if (problem) { failGrams(problem); return; }
       if (readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length > MEAL_MAX_ITEMS) {
         setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
@@ -1037,7 +1040,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   ) : emptyEdit && !isAnalyzing ? (
     <BlockedAction label="Guardar alterações" reason={EMPTY_TEXT} />
   ) : isEditing && !isFormDirty && !isAnalyzing && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : isEditing ? (
     <SaveRecordButton
       onClick={handleSaveEdit}

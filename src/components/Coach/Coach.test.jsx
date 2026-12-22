@@ -3014,6 +3014,27 @@ describe('Coach — a carga pedida a partir do Início (coachIntent load_topic)'
     expect(logImpression).toHaveBeenCalledWith({ kind: 'moment', key: SIGNATURE, title: null });
   });
 
+  // Revisão 2 da 19.ª, médio 8: «Pedir outra vez» repete a função original, e o assunto fica tratado.
+  it('falha (500) e «Pedir outra vez»: o assunto fica tratado quando o segundo pedido o mostra', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'Internal error', status: 500, isTimeout: false, isNetwork: false, serverText: null });
+    useAppStore.setState({ coachIntent: { kind: 'load_topic', raceId: 'meia', state: 'conflito', signature: SIGNATURE } });
+    renderCoach();
+    const botao = await screen.findByTestId('coach-retry-initiated');
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { model_message: { id: 'm2', content: 'Vamos ver a tua carga.' }, suggestions: [], load_topic_shown: true }, error: null });
+    await act(async () => { fireEvent.click(botao); });
+    await waitFor(() => expect(invokeEdgeFunctionWithTimeout).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(invokeEdgeFunctionWithTimeout.mock.calls[1][1].body)).toMatchObject({ load_topic: { signature: SIGNATURE } });
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('ironcoach:carga-tratada:user-1'))).toEqual([SIGNATURE]));
+  });
+
+  it('na quota (429) não se oferece pedir outra vez', async () => {
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'quota', status: 429, isQuota: true, isTimeout: false, isNetwork: false, serverText: 'Por hoje já chegámos ao limite. Amanhã continuo.' });
+    useAppStore.setState({ coachIntent: { kind: 'load_topic', raceId: 'meia', state: 'conflito', signature: SIGNATURE } });
+    renderCoach();
+    await waitFor(() => expect(document.body.textContent).toContain('Por hoje já chegámos ao limite.'));
+    expect(screen.queryByTestId('coach-retry-initiated')).toBeNull();
+  });
+
   it('com load_profile_choice, as duas opções aparecem por baixo; escolher grava e diz-se no chat', async () => {
     const { TRAIL, MEIA, PATTY_RUNS, PATTY_PLANS, PATTY_PLAN_ITEMS, freezeAtPattyToday } = await import('../../test/pattyLoad');
     freezeAtPattyToday();

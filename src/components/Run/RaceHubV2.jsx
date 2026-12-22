@@ -42,7 +42,16 @@ function Say({ text, testId }) {
 /* A etiqueta curta de cada troço (2 a 4 palavras), para caberem 6 a 8 no ecrã: o nome do troço do
    percurso, quando o plano o conhece; senão, a fase do plano. A instrução inteira do motor
    (racePacing.ts) fica a um toque na linha. */
+/* O ponto de decisão vê-se na linha sem toque (o motor de ritmos, dev-back 5ca6e3a3/45afe760): numa
+   subida ou descida do GPX a decisão junta-se à instrução dela («Ponto de decisão: …»), e num troço do site
+   com nome a linha mostrava só o nome («Marginal»). Nos dois, «Decide aqui» junta-se ao nome. */
 export function splitShortLabel(row) {
+  const base = splitBaseLabel(row);
+  const decide = row?.label === 'decidir' || /^Ponto de decisão/.test(String(row?.instruction || ''));
+  return decide && base !== 'Decide aqui' ? `${base} · Decide aqui` : base;
+}
+
+function splitBaseLabel(row) {
   if (row?.route) return semTravessao(row.route);
   const ins = String(row?.instruction || '');
   if (row?.label === 'subida') return 'Subida';

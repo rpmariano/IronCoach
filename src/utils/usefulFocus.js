@@ -38,9 +38,17 @@ export function focusFirstField() {
 }
 
 /** Só se o foco se perdeu (caiu no body). */
+/** O foco está perdido (revisão 2 da 19.ª, médio 5): no body, ou já no título ou no main para onde a rede
+ *  do foco o levou aos 80 ms. Quem devolve o foco a um botão depois de uma falha (que quase sempre demora
+ *  mais do que isso) tem de contar esses também, senão a rede ganhava sempre. */
+export function isFocusLost() {
+  if (typeof document === 'undefined') return false;
+  const at = document.activeElement;
+  return !at || at === document.body || !!at.matches?.('h1, h2, main');
+}
+
 export function rescueFocus(preferred = null) {
-  const at = typeof document === 'undefined' ? null : document.activeElement;
-  if (!at || at === document.body) focusUseful(preferred);
+  if (isFocusLost()) focusUseful(preferred);
 }
 
 /** Depois de um diálogo ou de um ecrã que fecha: já, se saiu logo; senão quando a animação de saída acabar. */
@@ -87,8 +95,21 @@ const findControl = (d) => {
   const iguais = sameControls(d);
   return iguais[d.nth] || null;
 };
+/* O último botão tocado e o scroll nesse instante (19.ª crítica): o regresso a um ecrã (navReturn.js) usa-o. */
+let lastActivatedAt = 0;
+let lastActivatedScroll = null;
+const readScrollNow = () => {
+  const main = document.querySelector('main');
+  return { win: window.scrollY || document.documentElement?.scrollTop || 0, main: main ? main.scrollTop : 0 };
+};
+export const lastActivatedControl = (maxAgeMs = 2000) => (lastActivated && Date.now() - lastActivatedAt < maxAgeMs
+  ? { control: lastActivated, scroll: lastActivatedScroll } : null);
+export { describeControl, findControl, readScrollNow };
 if (typeof document !== 'undefined') {
-  const remember = (e) => { const d = describeControl(e.target); if (d) lastActivated = d; };
+  const remember = (e) => {
+    const d = describeControl(e.target);
+    if (d) { lastActivated = d; lastActivatedAt = Date.now(); lastActivatedScroll = readScrollNow(); }
+  };
   document.addEventListener('click', remember, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') remember(e); }, true);
 }

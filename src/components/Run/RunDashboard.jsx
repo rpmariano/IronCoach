@@ -132,7 +132,9 @@ function DeltaLine({ label, children }) {
 
 /* `heroShown` (Evolução v2, DashboardV2): o herói por cima já diz os km, as corridas e o ritmo médio;
    a tabela «No período» e o gráfico não os repetem (7.ª crítica, P2: 20,0 km ×3, «2 corridas» ×4). */
-export default function RunDashboard({ heroShown = false } = {}) {
+/* `emptyShown` (19.ª crítica, A5-13): a Evolução v2 já disse por cima que o período está vazio, com o
+   botão de registar; aqui não se repete (as linhas a zero, o «cedo», o cartão vazio com outro botão). */
+export default function RunDashboard({ heroShown = false, emptyShown = false } = {}) {
   // Os gráficos técnicos têm interruptor (v1 lite, advanced_charts): a carga ACWR, a intensidade por
   // zonas e a eficiência aeróbica. Ficam a distância e a previsão de prova.
   const advanced = useFeature('advanced_charts');
@@ -237,7 +239,10 @@ export default function RunDashboard({ heroShown = false } = {}) {
   /* ── As linhas do resumo (todas só de dias fechados) ── */
   const missingNoDays = view.beforeData ? 'antes do 1.º registo' : 'ainda sem dias completos';
   const rows = [];
-  if (heroShown) {
+  const semRepetir = emptyShown && cur.count === 0;
+  if (semRepetir) {
+    // Sem as linhas a zero: o painel de cima já o disse.
+  } else if (heroShown) {
     // O herói diz quantas corridas; a tabela diz em quantos dias.
     rows.push({
       key: 'corridas',
@@ -262,7 +267,7 @@ export default function RunDashboard({ heroShown = false } = {}) {
     missingText: noDays ? missingNoDays : undefined,
   });
   }
-  if (!heroShown) rows.push({
+  if (!heroShown && !semRepetir) rows.push({
     key: 'pace',
     label: 'Ritmo médio',
     value: noDays || !cur.paceSec ? null : paceLabel(cur.paceSec),
@@ -517,13 +522,15 @@ export default function RunDashboard({ heroShown = false } = {}) {
         {deltas}
       </PeriodSummary>
 
-      {early === 'cedo' && !earlyIsVerdict && (
+      {early === 'cedo' && !earlyIsVerdict && !semRepetir && (
         <EarlyPeriodState state="cedo" cal={cal} module="corrida" earlyText={earlyVerdict(cal, earlyOpts).text} />
       )}
 
       <WalksNote walks={view.walks} />
 
-      {emptyPeriod ? (
+      {emptyPeriod && semRepetir ? (
+        view.lastRunDate ? <p className="text-[13px] text-[var(--text-2)]" data-testid="run-last-date">A última foi a {fmtDatePt(view.lastRunDate)}.</p> : null
+      ) : emptyPeriod ? (
         <EmptyModuleState
           tone="run"
           icon={<RunIcon className="w-[22px] h-[22px]" />}

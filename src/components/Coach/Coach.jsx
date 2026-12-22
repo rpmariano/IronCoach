@@ -200,6 +200,11 @@ export default function Coach() {
   const lastProposedPlanIdRef = useRef(null);
   // O último coachIntent tratado (o efeito dos pedidos não trata o mesmo duas vezes).
   const handledIntentRef = useRef(null);
+  /* «Pedir outra vez» repete a função original (revisão 2 da 19.ª, médio 8), não só o payload: o pedido
+     vindo do Início volta a passar pelo intent (e o assunto fica tratado como da primeira vez), e a parte
+     seguinte de um plano longo volta com a cadeia. As funções ficam aqui, pelo token da bolha. */
+  const againRef = useRef(null);
+  const retryFnsRef = useRef(new Map());
   /* A cadeia das partes de um plano longo (tudo-ou-nada): { of, parts: [{ planId,
      part }] } com as propostas já recebidas. Nada se aplica até a última ser
      aceite; recusar uma recusa todas. Vive aqui (recarregar a página deixa as
@@ -336,11 +341,18 @@ export default function Coach() {
     return run;
   };
 
-  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE, retryLabel = null } = {}) => {
+  const runCoachInitiatedPayload = async (payload, { silent = false, failure = COACH_INITIATED_FAILURE, retryLabel = null, again = null } = {}) => {
     cancelLateReplyChecks();
     /* Uma conversa aberta por ela que falha pode pedir-se outra vez (19.ª crítica, A6-11): depois de uma falha
        no «Combinar o meu plano» ficava uma bolha sem botão nenhum. */
-    const retry = silent ? null : { retryInitiated: { payload, failure, retryLabel } };
+    const outraVez = again || againRef.current?.fn || null;
+    againRef.current = null;
+    let retry = null;
+    if (!silent) {
+      const token = `ri-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      if (outraVez) retryFnsRef.current.set(token, outraVez);
+      retry = { retryInitiated: { payload, failure, retryLabel, token } };
+    }
     if (!silent) {
       setCoachLoading(true);
       setCoachSuggestions([]);
@@ -349,7 +361,7 @@ export default function Coach() {
     const requestStartedAt = new Date().toISOString();
 
     try {
-      const { data, error, isTimeout, isNetwork, serverText, isDeletionPending } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
+      const { data, error, isTimeout, isNetwork, isQuota, serverText, isDeletionPending } = await sameAccount(invokeEdgeFunctionWithTimeout('coach-chat', {
         body: JSON.stringify(payload)
       }));
 
@@ -368,7 +380,8 @@ export default function Coach() {
           // O servidor respondeu com uma frase dela (ação P.12): mostra-a
           // (409 busy, 429, 5xx…). Sem frase — um erro do gateway que só traz
           // o texto em inglês da supabase-js — cai no aviso genérico.
-          handleImmediateFailure(serverText || failure?.network, undefined, retry);
+          // Na quota (429) pedir outra vez dava o mesmo erro: sem botão, como nas mensagens dele.
+          handleImmediateFailure(serverText || failure?.network, undefined, isQuota ? undefined : retry);
         }
         return null;
       }
@@ -731,6 +744,10 @@ export default function Coach() {
     if (!coachIntent) { handledIntentRef.current = null; return; }
     if (handledIntentRef.current === coachIntent) return;
     handledIntentRef.current = coachIntent;
+    // O mesmo pedido outra vez é o mesmo intent: o handler e o que faz depois (marcar o assunto) repetem-se.
+    const intent = coachIntent;
+    againRef.current = { fn: () => setCoachIntent(intent), intent };
+    setTimeout(() => { if (againRef.current?.intent === intent) againRef.current = null; }, 0);
     if (coachIntent && coachIntent.kind === 'proactive_intervention') {
       setCoachIntent(null);
       handleProactiveIntervention(coachIntent);
@@ -1690,14 +1707,17 @@ export default function Coach() {
     const sent = { from, to, part, of, ...(until ? { until } : null) };
     setPendingContinuation(null);
     continuationRunsRef.current += 1;
-    inflightContinuationRef.current = sent;
-    sendCoachInitiatedPayload({
-      message: '',
-      // `until` (o dia da prova) volta tal como veio no turno da parte.
-      plan_continuation: sent,
-      userData: profile || {},
-      activeInsights: activeInsightsPayload(),
-    }).finally(() => { inflightContinuationRef.current = null; });
+    const mandar = () => {
+      inflightContinuationRef.current = sent;
+      return sendCoachInitiatedPayload({
+        message: '',
+        // `until` (o dia da prova) volta tal como veio no turno da parte.
+        plan_continuation: sent,
+        userData: profile || {},
+        activeInsights: activeInsightsPayload(),
+      }, { again: () => mandar() }).finally(() => { inflightContinuationRef.current = null; });
+    };
+    mandar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingContinuation, coachLoading]);
 
@@ -1723,9 +1743,13 @@ export default function Coach() {
   const retryInitiatedMsg = !retryMsg && lastVisibleMsg?.retryInitiated ? lastVisibleMsg : null;
   const pedirOutraVez = () => {
     if (!retryInitiatedMsg) return;
-    const { payload, failure, retryLabel } = retryInitiatedMsg.retryInitiated;
+    const { payload, failure, retryLabel, token } = retryInitiatedMsg.retryInitiated;
     removeCoachMessage(retryInitiatedMsg.id);
-    sendCoachInitiatedPayload(payload, { failure, retryLabel });
+    const fn = token ? retryFnsRef.current.get(token) : null;
+    if (token) retryFnsRef.current.delete(token);
+    // Depois de recarregar, a função já não existe: fica o payload, como antes.
+    if (fn) fn();
+    else sendCoachInitiatedPayload(payload, { failure, retryLabel });
   };
   /* Reenviar (18.ª crítica, P2): a mensagem saía duas vezes, com a bolha de falha no meio, e o foco caía no
      body. Saem a falha e a mensagem que falhou (vai de novo já a seguir), e o foco fica no campo. */

@@ -264,13 +264,13 @@ export default function BodyDashboard() {
     return (
       <div className="v2-evo-corpo">
         {header}
+        {/* Sem as linhas «sem leitura» de cada métrica por cima do cartão vazio (19.ª crítica, A5-13): o
+            cartão já diz quando foi a última. */}
         <PeriodSummary
           todayNote={todayNote}
           navigator={nav}
           verdict={v.verdict}
-          rows={rows}
-          averageLabel={averageLabel}
-          countLabel="Data"
+          rows={[]}
           module="corpo"
         />
         <EarlyPeriodState

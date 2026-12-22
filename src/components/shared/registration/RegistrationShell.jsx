@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesignV2 } from '../../../utils/designV2';
 import { X } from 'lucide-react';
-import { rescueFocus, useFocusTitleOnOpen } from '../../../utils/usefulFocus';
+import { isFocusLost, rescueFocus, useFocusTitleOnOpen } from '../../../utils/usefulFocus';
 import UnsavedChangesModal from '../UnsavedChangesModal';
 import RecordConfirmation from '../RecordConfirmation';
 import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
@@ -84,8 +84,7 @@ export default function RegistrationShell({
   useFocusTitleOnOpen();
   useEffect(() => {
     if (!error?.message || isSaving || errorField) return;
-    const at = document.activeElement;
-    if (at && at !== document.body) return;
+    if (!isFocusLost()) return;
     barRef.current?.focus({ preventScroll: true });
   }, [error?.message, isSaving, errorField]);
   // Um botão que sai do ecrã com o toque (remover uma foto, um exercício, um aviso) levava o foco para o topo da página.

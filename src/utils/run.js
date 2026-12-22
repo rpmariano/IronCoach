@@ -225,8 +225,10 @@ export function formatTargetTimeLabel(targetTime) {
 /* 19.ª crítica, P2: «5'20» e «5m20» liam-se 5:00 (o resto deitava-se fora) e «520» 520 minutos. Agora
    lê-se o texto inteiro ou nada: «5:20», «5.20», «5,2», «5'20"», «5m20s», «5 min 20», com ou sem «/km»;
    «520» é 5:20. O que sobra não se lê (null), e o campo diz como escrever. */
-const PACE_TAIL = String.raw`\s*(?:\/\s*km|min\/km)?\s*$`;
-const PACE_MS_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:[.,:'’′]|m(?:in)?)\s*(\d{1,2})?\s*(?:["”″]|s(?:eg)?)?` + PACE_TAIL);
+/* Também «5:20 min», «5:20 por km», «5:20 min/km» e «5'20''» (revisão 2 da 19.ª): liam-se antes e passaram
+   a recusar-se. Um intervalo («5:20 a 5:30») continua a não se ler, e o campo diz como escrever. */
+const PACE_TAIL = String.raw`\s*(?:\/\s*km|m(?:in)?\s*\/\s*km|min(?:utos)?(?:\s+por\s+km)?|por\s+km)?\s*$`;
+const PACE_MS_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:[.,:'’′]|m(?:in)?)\s*(\d{1,2})?\s*(?:["”″]|''|’’|′′|s(?:eg)?)?` + PACE_TAIL);
 const PACE_MIN_RE = new RegExp(String.raw`^(\d{1,2})\s*(?:m(?:in)?)?` + PACE_TAIL);
 const PACE_DIGITS_RE = /^(\d{1,2})(\d{2})$/;
 
