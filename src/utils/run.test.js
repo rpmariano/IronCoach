@@ -14,6 +14,15 @@ import {
 } from './run';
 
 describe('parsePaceToSeconds', () => {
+  // Revisão 2 da 19.ª: as formas que se liam antes voltam a ler-se; um intervalo não.
+  it('«5:20 min», «5:20 por km», «5:20 min/km» e «5\'20\'\'» leem-se; «5:20 a 5:30» não', () => {
+    for (const s of ['5:20 min', '5:20min', '5:20 por km', '5:20 min/km', '5:20 m/km', '5:20 minutos', "5'20''", '5:20/km']) {
+      expect(parsePaceToSeconds(s)).toBe(320);
+    }
+    expect(parsePaceToSeconds('5:20 a 5:30')).toBeNull();
+    expect(parsePaceToSeconds('5:20-5:30')).toBeNull();
+  });
+
   it('aceita ponto, vírgula e dois-pontos como separador', () => {
     expect(parsePaceToSeconds('5.20')).toBe(320);
     expect(parsePaceToSeconds('5,20')).toBe(320);
