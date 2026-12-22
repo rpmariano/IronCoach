@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { focusFirstField, focusUseful } from '../../utils/usefulFocus';
+import { focusAfterRemove, focusFirstField, focusUseful } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
 import { useAppStore } from '../../store';
@@ -4384,7 +4384,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
               <div className="flex items-center justify-between mb-2">
                 <p id="rr-zonas-titulo" className="text-[12px] font-bold text-[var(--text-3)]">{lbl('Zonas de FC (tempo em cada zona)', 'Zonas de frequência cardíaca (tempo em cada zona)')}</p>
                 <AddButton
-                  onClick={() => { setHrZones([...hrZones, { zone: '', minutes: '' }]); setIsFormDirty(true); }}
+                  onClick={() => {
+                    const i = hrZones.length;
+                    setHrZones([...hrZones, { zone: '', minutes: '' }]); setIsFormDirty(true);
+                    // O foco vai à zona nova, como nas parciais (19.ª crítica).
+                    setTimeout(() => document.getElementById(`rr-zona-z-${i}`)?.focus(), 0);
+                  }}
                   variant="run"
                   type="button"
                   // Design v2: em texto normal, não em maiúsculas.
@@ -4399,6 +4404,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 hrZones.map((z, idx) => (
                   <FieldRow key={idx} ids={[`rr-zona-min-${idx}`]} className="flex items-center gap-1.5">{(report) => (<>
                     <FieldSelect 
+                      id={`rr-zona-z-${idx}`}
                       aria-label={`Zona de FC na linha ${idx + 1}`}
                       value={z.zone} 
                       onChange={e => { const copy = [...hrZones]; copy[idx].zone = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
@@ -4415,7 +4421,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       onChange={e => { const copy = [...hrZones]; copy[idx].minutes = e.target.value; setHrZones(copy); setIsFormDirty(true); }} 
                     />
                     <button 
-                      onClick={() => { setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true); }} 
+                      onClick={(e) => {
+                        const grupo = e.currentTarget.closest('[role="group"]');
+                        setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true);
+                        focusAfterRemove({ scope: grupo, prefix: 'Remover zona ', index: idx, fallback: () => grupo?.querySelector('button') });
+                      }} 
                       type="button" 
                       aria-label={`Remover zona ${idx + 1}`}
                       className="v2-act is-icon"
@@ -4490,7 +4500,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
                 <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }) || (i === ultimaParcialComKm ? splitsSumProblem({ splits, runKm: runDistance }) : null))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
                 <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
-                <button onClick={() => { setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true); }} type="button"
+                <button onClick={(e) => {
+                  const grupo = e.currentTarget.closest('[role="group"]');
+                  setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true);
+                  focusAfterRemove({ scope: grupo, prefix: 'Remover parcial ', index: i, fallback: () => grupo?.querySelector('button') });
+                }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
                   className="v2-act is-icon shrink-0"><X size={18} aria-hidden="true" /></button>
               </>)}</FieldRow>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { showUndoToast } from '../shared/undoToast';
 import { useToast } from '../shared/ToastProvider';
-import { focusFirstField, rescueFocus } from '../../utils/usefulFocus';
+import { focusAfterRemove, focusFirstField, rescueFocus } from '../../utils/usefulFocus';
 import { useFeature } from '../../utils/features';
 import { recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import { dayLabel } from '../../utils/dayLabel';
@@ -438,6 +438,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const antes = { photo: photos[idx], readState, readNote, readAttempt, readQs, readAnswers };
     setPhotos(prev => prev.filter((_, i) => i !== idx));
     forgetRead();
+    // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
+    focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
     showUndoToast(showToast, 'Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));

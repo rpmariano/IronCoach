@@ -173,3 +173,16 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', watch, true);
   window.addEventListener('popstate', watch);
 }
+
+/** O foco depois de tirar o item `index` de uma lista (19.ª crítica, consistência: igual em séries, parciais,
+ *  prints, zonas e exercícios). Vai ao botão de remover do vizinho, o que subiu para o lugar dele ou, se era
+ *  o último, o anterior; sem itens, ao `fallback` (o botão de juntar). `scope` é o elemento (ou a função que
+ *  o devolve) onde procurar, e `prefix` o início do nome dos botões de remover. */
+export function focusAfterRemove({ scope, prefix, index, fallback }) {
+  setTimeout(() => {
+    const root = (typeof scope === 'function' ? scope() : scope) || document;
+    const botoes = [...root.querySelectorAll(`button[aria-label^="${prefix}"]`)];
+    const alvo = botoes[Math.min(index, botoes.length - 1)] || (typeof fallback === 'function' ? fallback() : fallback);
+    alvo?.focus?.();
+  }, 0);
+}
