@@ -173,6 +173,26 @@ describe('Início — Design v2', () => {
     expect(dias[6]).toHaveAttribute('aria-label', expect.stringMatching(/^domingo.*: prova$/));
   });
 
+  // 19.ª crítica, P2: um descanso marcado no futuro dizia «O plano ainda não tem nada para este dia».
+  it('um descanso marcado num dia que vem diz «Dia para recuperar»', async () => {
+    act(() => setDesignV2(true));
+    const amanha = inDays(1);
+    useAppStore.setState({
+      coachPlans: [{ id: 'p1', status: 'aceite', period_start: today, period_end: inDays(7) }],
+      coachPlanItems: [{ id: 'd2', plan_id: 'p1', planned_date: amanha, kind: 'descanso', status: 'pendente' }],
+      raceEvents: [],
+    });
+    renderHome();
+    await screen.findByTestId('home-v2');
+    const acha = () => screen.getAllByTestId('home-v2-week-day').find((b) => (b.getAttribute('aria-label') || '').includes('descanso'));
+    // Ao domingo, amanhã é na semana seguinte.
+    if (!acha()) fireEvent.click(screen.getByRole('button', { name: 'Semana seguinte' }));
+    fireEvent.click(acha());
+    const painel = await screen.findByTestId('home-v2-day-plan');
+    expect(painel).toHaveTextContent('Dia para recuperar.');
+    expect(painel).not.toHaveTextContent('O plano ainda não tem nada');
+  });
+
   it('a nutrição de hoje: as refeições registadas, e um toque leva a elas', async () => {
     act(() => setDesignV2(true));
     useAppStore.setState({ pendingCalendarDate: null, meals: [{ id: 'm1', date: today, meal_type: 'almoco', meal_items: [{ name: 'Arroz', calories: 400 }] }] });

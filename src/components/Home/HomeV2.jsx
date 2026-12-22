@@ -487,7 +487,8 @@ function OtherDay({ iso, today, items, race, records, onOpenCalendar, status = n
       ) : (
         <div className="v2-panel v2-today" data-testid="home-v2-day-plan">
           <b className="v2-today-t">{vivos.length ? 'Descanso' : 'Sem treino no plano'}</b>
-          {!temRegistos && !race && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : 'O plano ainda não tem nada para este dia.'}</span>}
+          {/* Com descanso marcado, o plano tem algo para o dia (19.ª crítica, P2: dizia o contrário). */}
+          {!temRegistos && !race && <span className="v2-today-s">{passado ? 'Nada registado neste dia.' : (vivos.length ? 'Dia para recuperar.' : 'O plano ainda não tem nada para este dia.')}</span>}
         </div>
       )}
       {temRegistos && (
