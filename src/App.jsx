@@ -794,7 +794,6 @@ export default function App() {
      de ontem (pedido 2026-09-26, utils/carolVida.js). Lê-se uma vez por
      sessão, e as boas-vindas esperam por ela no máximo 1,5 s: uma memória
      lenta ou em falha não atrasa a saudação, só a deixa sem esse contexto. */
-  const sessionUserId = session?.user?.id || null;
   /* #97 (2026-11-04): telemetria do arranque (utils/bootTelemetry.js) — uma linha em app_logs por
      carregamento da página, com sessão: se o sistema a descartou, o tipo de navegação e há quanto
      tempo estava escondida. Para confirmar com dados reais porque é que a app «recarrega sempre». */
