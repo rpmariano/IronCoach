@@ -674,11 +674,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const gruposDoPedido = [];
     const doObjetivo = (t) => OBJETIVOS.some((o) => eNotaDoObjetivo(t, o));
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
+    // O objetivo não se apaga no arranque («Saltar» repõe o de agora): apaga-se na Memória.
     if (objetivo && mudou('goal')) {
       pedidos.push(porCima(draft.goal_note_id, 'objetivo_pessoal', objetivoNotaTexto(objetivo), doObjetivo));
-      gruposDoPedido.push(['goal']);
-    } else if (apagado('goal')) {
-      pedidos.push(tirarDoArranque(draft.goal_note_id, 'objetivo_pessoal', doObjetivo));
       gruposDoPedido.push(['goal']);
     }
     const mausHabitos = weeklyHabitProblems(draft);
@@ -997,6 +995,19 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     };
     return { texto: fieldsSummary(ordem.map((k) => ({ name: nome(k), missing: !String(draft[k] ?? '').trim() })), { evenOne: true }), varios: ordem.length > 1 };
   })();
+  /* «Saltar» é passar à frente, não apagar. No primeiro arranque esvazia os campos do passo (ou os que têm
+     problema), como sempre. Na reentrada (5.ª revisão) repõe nesses os valores de agora e avança: nada se
+     envia nem se apaga por ter saltado. Os km escritos com o nível por escolher ficam (o «Saltar» é a única
+     saída aí). Para apagar, esvazia-se o próprio campo; o objetivo e a experiência apagam-se na Memória ou
+     no Perfil. */
+  const saltar = (campos) => {
+    if (reentry && draft._seed) {
+      for (const k of campos) if (k in draft._seed) set(k, draft._seed[k]);
+    } else {
+      for (const k of campos) set(k, '');
+    }
+    avancar();
+  };
   const continuar = () => {
     const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
     if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
@@ -1149,14 +1160,14 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
         return (
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={() => { set('goal', ''); avancar(); }}>Saltar</GhostButton>
+            <GhostButton onClick={() => saltar(['goal'])}>Saltar</GhostButton>
           </Barra>
         );
       case 'como-corres':
         return (
           <Barra>
             <div className="flex-1 min-w-0"><PrimaryButton onClick={continuar}>Continuar</PrimaryButton></div>
-            <GhostButton onClick={() => { for (const k of Object.keys(problemas)) set(k, ''); avancar(); }}>Saltar</GhostButton>
+            <GhostButton onClick={() => saltar(Object.keys(problemas))}>Saltar</GhostButton>
           </Barra>
         );
       case 'como-comes': {

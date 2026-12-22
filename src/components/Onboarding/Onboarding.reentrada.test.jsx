@@ -457,14 +457,40 @@ describe('a reentrada: o que foi gravado, o que se apagou e o «voltar» do tele
     expect(profileUpdates[0]).not.toHaveProperty('display_name');
   });
 
-  it('o objetivo tirado com «Saltar» apaga a nota do objetivo que o arranque gravou', async () => {
-    const g = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
-    abre([g], [], CHEIO);
-    irPara('objetivo');
-    clicar('Saltar');
-    await fecha();
-    expect(coachNoteDeletes).toEqual(['g1']);
+  /* «Saltar» é passar à frente, não apagar: na reentrada repõe no passo os valores de agora. */
+  const GOAL_R = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+  const DISP_R = { id: 'd1', category: 'disponibilidade', note: 'No arranque declarou 30 km por semana, 4 dias por semana.' };
+  const semPedidos = () => {
+    expect(profileUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
     expect(coachNoteUpdates).toEqual([]);
+    expect(coachNoteDeletes).toEqual([]);
+  };
+  const saltarNoPasso = (chave) => { irPara(chave); fireEvent.click(screen.getByRole('button', { name: 'Saltar' })); };
+
+  it('«Saltar» no objetivo e em «Como corres» na reentrada: nada se envia nem se apaga', async () => {
+    abre([GOAL_R, DISP_R], [], CHEIO);
+    saltarNoPasso('objetivo');
+    expect(passo()).toBe('como-corres');
+    expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('30');
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar' }));
+    await fecha();
+    expect(fim).toHaveBeenCalled();
+    semPedidos();
+  });
+
+  it('mudar o objetivo e depois saltar: repõe o de agora, e nada se envia', async () => {
+    abre([GOAL_R, DISP_R], [], CHEIO);
+    irPara('objetivo');
+    const opcoes = [...document.querySelectorAll('.v2-arr-opt')];
+    const antes = opcoes.find((b) => b.getAttribute('aria-pressed') === 'true').textContent;
+    fireEvent.click(opcoes.find((b) => b.getAttribute('aria-pressed') !== 'true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ }));
+    expect([...document.querySelectorAll('.v2-arr-opt')].find((b) => b.getAttribute('aria-pressed') === 'true').textContent).toBe(antes);
+    await fecha();
+    expect(fim).toHaveBeenCalled();
+    semPedidos();
   });
 
   it('A→B gravado, o perfil falha, volta a A e repete: fica A', async () => {
