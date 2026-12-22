@@ -2369,6 +2369,43 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     expect(bodies().some((b) => b.message === 'Aceitei o plano.')).toBe(false);
   });
 
+  /* Revisão 2 da 19.ª, médio 8: a parte 2 falha e pede-se outra vez; a resposta chega por sondagem. Repetida
+     pelo payload, a sondagem não sabia que era a continuação (inflightContinuationRef vazio) e a cadeia
+     perdia a parte 1. Repetida pela função da cadeia, aceitar aplica as duas. */
+  it('a parte 2 falha, «Tentar outra vez» chega por sondagem: aceitar aplica a 1 e a 2', async () => {
+    let tentativas = 0;
+    let respondida = false;
+    supabase.from.mockImplementation((table) => {
+      if (table === 'coach_messages') {
+        return coachMessagesChain(respondida
+          ? { data: [{ id: 'a2', content: 'Segunda semana.', created_at: new Date().toISOString() }], error: null }
+          : { data: [], error: null });
+      }
+      return profilesChain({ data: { id: 'user-1' }, error: null });
+    });
+    script((b) => {
+      if (b.plan_continuation?.part === 2) {
+        tentativas += 1;
+        if (tentativas === 1) return { data: null, error: 'Internal error', status: 500, isTimeout: false, isNetwork: false, serverText: null };
+        pendentes = [PLAN(1), PLAN(2)]; respondida = true;
+        return { data: null, error: 'timeout', isTimeout: true };
+      }
+      if (b.message === 'Aceitei o plano.' || b.message === 'Recusei o plano.') return reply('ok', 'Boa.');
+      return reply('a1', 'Primeira semana proposta.', { plan_proposed: true, plan_continuation: C2 });
+    });
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    const outra = await screen.findByTestId('coach-retry-initiated');
+    await act(async () => { fireEvent.click(outra); });
+    await waitFor(() => expect(continuations()).toHaveLength(2));
+    expect(continuations()[1]).toMatchObject({ message: '', plan_continuation: C2 });
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'), { timeout: 12000 });
+    await clicar('Aceitar plano');
+    await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
+    expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]);
+  }, 30000);
+
   it('aceitar a parte 2 (última) aplica a 1 e a 2 por ordem, e só então diz «Aceitei o plano.»', async () => {
     turnos();
     renderCoach();
