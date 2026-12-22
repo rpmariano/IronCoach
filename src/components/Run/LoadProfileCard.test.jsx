@@ -76,6 +76,9 @@ describe('LoadProfileCard — hub da prova, em conflito', () => {
     expect(what).toHaveTextContent('Carga: comparo os teus últimos 7 dias (23,1 km) com o teu habitual (~18 km). Subiu depressa: esta semana, mais leve.');
     expect(what).toHaveTextContent('Volume: para a Meia dos Descobrimentos, o ideal são ~35 km/semana; corres 19.');
     expect(screen.getByTestId('load-profile-conflict')).not.toHaveTextContent(/ACWR|RPE/);
+    // 19.ª crítica: sem caixa própria dentro do cartão da Carol (eram três caixas umas dentro das outras).
+    expect(screen.getByTestId('load-profile-conflict').style.background).toBe('');
+    expect(screen.getByTestId('load-profile-conflict')).not.toHaveClass('rounded-[18px]');
     expect(screen.getByTestId('load-profile-choose-prudente')).toHaveTextContent('A semana fica até 28,4 km; a prova é para completar.');
     expect(screen.getByTestId('load-profile-choose-mais_volume')).toHaveTextContent('Até 30,8 km, mais perto do que a prova pede, com mais risco. Volta sozinho a Prudente se aparecer dor, corridas fáceis muito duras duas vezes seguidas ou recuperação muito baixa.');
   });
