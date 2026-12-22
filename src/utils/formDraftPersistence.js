@@ -105,6 +105,14 @@ export function usePersistedFormDraft(key, draft, { isDirty = true, isEnabled = 
   }, [key, JSON.stringify(draft), isDirty, isEnabled]);
 }
 
+/** Grava já o rascunho de `key`, sem esperar pelo debounce (e cancela o que estava à espera). Para
+ *  quem sai do formulário sem o fechar: o «Voltar» da reentrada perdia a última alteração (3.ª revisão). */
+export function flushPersistedFormDraft(key, draft) {
+  if (!key) return;
+  if (pendingTimers.has(key)) { clearTimeout(pendingTimers.get(key)); pendingTimers.delete(key); }
+  try { writeDraft(key, draft); } catch (_) { /* sem storage */ }
+}
+
 /** Lê o rascunho guardado para `key`, ou null se não existir/for inválido. */
 export function restorePersistedFormDraft(key) {
   if (!key) return null;

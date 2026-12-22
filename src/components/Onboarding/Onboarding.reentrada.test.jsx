@@ -135,17 +135,21 @@ beforeEach(() => {
 
 const irPara = (chave) => { for (let i = 0; i < 10 && passo() !== chave; i += 1) clicar('Continuar'); expect(passo()).toBe(chave); };
 const prova = { id: 'race-1', name: 'Atlantic Cliff', date: addDaysISO(todayISO(), 60), distance_km: 10, race_type: 'estrada', location: 'Sintra', target_time: '55:00', status: 'agendada' };
-const abre = (coachNotes, raceEvents = []) => {
-  seedStore({ id: 'user-1', onboarding_done: true });
+let fim;
+const abre = (coachNotes, raceEvents = [], perfil = {}) => {
+  seedStore({ id: 'user-1', onboarding_done: true, ...perfil });
   useAppStore.setState({ coachNotes, raceEvents });
-  return renderOnboarding({ reentry: true, onDone: vi.fn() });
+  fim = vi.fn();
+  return renderOnboarding({ reentry: true, onDone: fim });
 };
 const esperar = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const KEY = 'ironcoach_onboarding_draft_user-1';
-const rascunho = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+// Um rascunho desta versão leva os valores semeados (_seed); os campos que não estão lá valem os de agora.
+const rascunho = (d) => localStorage.setItem(KEY, JSON.stringify({ _seed: {}, ...d }));
 const terminar = async () => {
   irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
-  await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+  // Na reentrada sem nada mudado no perfil não há UPDATE (3.ª revisão): espera-se pelo fim do arranque.
+  await waitFor(() => expect(fim).toHaveBeenCalled());
 };
 const c1 = { id: 'c1', category: 'contexto_vida', note: 'Tem dois filhos pequenos' };
 const c2 = { id: 'c2', category: 'saude', note: 'Fez uma cirurgia ao joelho em novembro' };
@@ -238,9 +242,19 @@ describe('reentrada: a tabela das memórias', () => {
   });
   it('do arranque, intocada: nada; mudada: update por cima do id', async () => {
     const g = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
-    abre([g]);
+    const r = abre([g]);
     await terminar();
     expect(coachNoteUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+    // A metade que faltava (3.ª revisão, menor): mudada, vai por cima do id, sem juntar outra.
+    r.unmount();
+    localStorage.clear();
+    wireSupabase();
+    abre([g]);
+    irPara('objetivo');
+    fireEvent.click(screen.getByRole('button', { name: /Manter-me saudável/ }));
+    await terminar();
+    expect(coachNoteUpdates).toEqual([expect.objectContaining({ id: 'g1', note: expect.stringMatching(/^Manter-me saudável:/) })]);
     expect(coachNoteInserts).toEqual([]);
   });
 });
@@ -277,5 +291,108 @@ describe('sair pelo «Voltar» do primeiro passo', () => {
     abre([]);
     irPara('como-corres');
     expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('33');
+  });
+});
+
+/* 3.ª revisão da 19.ª, grave 2: o rascunho da reentrada guarda o que foi semeado, e só os campos que o
+   atleta mudou vão por cima dos de agora e no pedido. */
+describe('a reentrada junta campo a campo', () => {
+  const PERFIL = { display_name: 'Rui', weight_kg: 80, height_cm: 180, carol_push_enabled: true, carol_welcome_enabled: true };
+  const GOAL = { id: 'g1', category: 'objetivo_pessoal', note: 'Correr mais rápido: sem prova, foco em ritmo.' };
+  const DISP = { id: 'd1', category: 'disponibilidade', note: 'No arranque declarou 30 km por semana, 4 dias por semana.' };
+  const sairPeloVoltar = () => {
+    while (passo() !== 'quem-es') fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+  };
+
+  it('cenário A: o que mudou no Perfil depois do rascunho fica; só os km dele vão no pedido', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    irPara('como-corres');
+    fireEvent.change(screen.getByLabelText(/Km por semana/i), { target: { value: '33' } });
+    // Sai logo, sem esperar pelo debounce (3.ª revisão, menor): o «Voltar» grava na hora.
+    sairPeloVoltar();
+    r.unmount();
+    abre([GOAL, DISP], [], { ...PERFIL, weight_kg: 72, dietary_notes: 'Alergia a amendoim', dietary_restrictions: ['sem_gluten'], carol_push_enabled: false });
+    irPara('como-corres');
+    expect(screen.getByLabelText(/Km por semana/i)).toHaveValue('33');
+    await terminar();
+    expect(profileUpdates).toEqual([]);
+    expect(coachNoteUpdates).toEqual([expect.objectContaining({ id: 'd1', note: 'No arranque declarou 33 km por semana, 4 dias por semana.' })]);
+    expect(coachNoteInserts).toEqual([]);
+  });
+
+  it('cenário B: as notas do objetivo e da disponibilidade mudadas na Memória não se reescrevem', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    fireEvent.change(screen.getByLabelText(/Como te chamo/i), { target: { value: 'Rui M.' } });
+    sairPeloVoltar();
+    r.unmount();
+    const g = { ...GOAL, note: 'Quero baixar dos 40 min aos 10 km, e o joelho direito não aguenta séries' };
+    const d = { ...DISP, note: 'Corre 30 km por semana, não pode às quartas.' };
+    abre([g, d], [], PERFIL);
+    await terminar();
+    expect(coachNoteUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+    expect(profileUpdates).toEqual([expect.objectContaining({ display_name: 'Rui M.' })]);
+    expect(Object.keys(profileUpdates[0]).sort()).toEqual(['display_name', 'onboarding_done']);
+  });
+
+  it('cenário C: um objetivo apagado na Memória não volta a ser criado', async () => {
+    const r = abre([GOAL, DISP], [], PERFIL);
+    fireEvent.change(screen.getByLabelText(/Como te chamo/i), { target: { value: 'Rui M.' } });
+    await esperar(800);
+    sairPeloVoltar();
+    r.unmount();
+    abre([DISP], [], PERFIL);
+    await terminar();
+    expect(coachNoteInserts).toEqual([]);
+    expect(coachNoteUpdates).toEqual([]);
+  });
+
+  it('um rascunho de antes desta versão (sem os valores semeados) descarta-se: partem-se dos de agora', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ display_name: 'Rui', weight_kg: '90', dietary_notes: '', weekly_km: '50', coach_notes_list: [] }));
+    abre([], [], { ...PERFIL, dietary_notes: 'Alergia a amendoim' });
+    expect(screen.getByLabelText(/Peso atual/i)).toHaveValue('80');
+    await terminar();
+    expect(profileUpdates).toEqual([]);
+    expect(coachNoteInserts).toEqual([]);
+  });
+
+  /* Propriedade: reabrir com qualquer rascunho e terminar sem tocar em nada só escreve os campos que o
+     rascunho mudou. Rascunhos gerados com um gerador fixo (o mesmo em cada corrida). */
+  it('propriedade: terminar sem tocar em nada só escreve o que o rascunho mudou', async () => {
+    const { seedDraftFrom } = await import('./Onboarding');
+    const MUDANCAS = {
+      display_name: [{ display_name: 'Outro Nome' }, ['display_name']],
+      weight_kg: [{ weight_kg: '70' }, ['weight_kg']],
+      height_cm: [{ height_cm: '175' }, ['height_cm']],
+      dietary_notes: [{ dietary_notes: 'Sem lactose' }, ['dietary_notes']],
+      dietary_restrictions: [{ dietary_restrictions: ['sem_gluten'] }, ['dietary_restrictions']],
+      carol_welcome_enabled: [{ carol_welcome_enabled: false }, ['carol_welcome_enabled']],
+      water_reminder_enabled: [{ water_reminder_enabled: true }, ['water_reminder_enabled']],
+      weekly_km: [{ weekly_km: '35' }, []],
+    };
+    const chaves = Object.keys(MUDANCAS);
+    let s = 7;
+    const aleatorio = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+    for (let volta = 0; volta < 6; volta += 1) {
+      localStorage.clear();
+      wireSupabase();
+      const escolhidas = chaves.filter(() => aleatorio() < 0.4);
+      const semeado = seedDraftFrom({ profile: { id: 'user-1', onboarding_done: true, ...PERFIL }, coachNotes: [GOAL, DISP], raceEvents: [] });
+      const r = { ...semeado };
+      for (const k of escolhidas) Object.assign(r, MUDANCAS[k][0]);
+      rascunho(r);
+      const vista = abre([GOAL, DISP], [], PERFIL);
+      await terminar();
+      const esperadas = escolhidas.flatMap((k) => MUDANCAS[k][1]);
+      const escritas = profileUpdates.flatMap((u) => Object.keys(u)).filter((k) => k !== 'onboarding_done');
+      expect({ volta, escritas: [...new Set(escritas)].sort() }).toEqual({ volta, escritas: esperadas.sort() });
+      expect(coachNoteInserts).toEqual([]);
+      expect(coachNoteDeletes).toEqual([]);
+      expect(coachNoteUpdates.map((u) => u.id)).toEqual(escolhidas.includes('weekly_km') ? ['d1'] : []);
+      expect(raceInserts).toEqual([]);
+      expect(raceUpdates).toEqual([]);
+      vista.unmount();
+    }
   });
 });

@@ -9,6 +9,7 @@ import {
   usePersistedFormDraft,
   restorePersistedFormDraft,
   clearPersistedFormDraft,
+  flushPersistedFormDraft,
 } from '../../utils/formDraftPersistence';
 import {
   StepCarol, StepQuemEs, StepObjetivo, StepComoCorres, StepComoComes, StepMemorias, StepProva, StepAlertas, StepFecho,
@@ -24,6 +25,7 @@ import { badFieldIn, focusMissingField, unreadableText } from '../shared/registr
 import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
 import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
+import { juntarCampo, mesmoValor } from '../../utils/reentryMerge';
 import '../../styles/v2-components.css';
 import '../../styles/v2-arranque.css';
 
@@ -154,7 +156,7 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
     .filter((r) => r.date >= hoje && r.status !== 'concluida')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
 
-  return {
+  const draft = {
     ...EMPTY_DRAFT,
     display_name: p.display_name || p.full_name || '',
     birth_date: p.birth_date || '',
@@ -193,6 +195,46 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
     // A prova como estava ao semear (revisão da 19.ª, grave 3): um rascunho de outra versão dela não se grava.
     race_seed: raceSeedOf(proxima),
   };
+  // O que estava na conta ao semear, campo a campo (3.ª revisão, grave 2): só o que difere disto é dele.
+  return { ...draft, _seed: seedSnapshot(draft) };
+}
+
+/* Os campos que a reentrada junta um a um (3.ª revisão, grave 2). O sítio de treino é um só: o nome e as
+   coordenadas andam juntos. A prova e as memórias têm a sua própria junção (race_seed, mergeNotes). */
+const CAMPOS_REENTRADA = {
+  display_name: ['display_name'],
+  birth_date: ['birth_date'],
+  height_cm: ['height_cm'],
+  weight_kg: ['weight_kg'],
+  gender: ['gender'],
+  local: ['training_city', 'training_lat', 'training_lon', 'training_altitude_m'],
+  resting_hr_bpm: ['resting_hr_bpm'],
+  goal: ['goal'],
+  experience_level: ['experience_level'],
+  weekly_km: ['weekly_km'],
+  days_per_week: ['days_per_week'],
+  dietary_restrictions: ['dietary_restrictions'],
+  dietary_notes: ['dietary_notes'],
+  carol_push_enabled: ['carol_push_enabled'],
+  carol_welcome_enabled: ['carol_welcome_enabled'],
+  water_reminder_enabled: ['water_reminder_enabled'],
+};
+const valorDoCampo = (d, g) => {
+  const campos = CAMPOS_REENTRADA[g];
+  return campos.length === 1 ? d?.[campos[0]] : campos.map((c) => d?.[c] ?? null);
+};
+const porNoCampo = (d, g, valor) => {
+  const campos = CAMPOS_REENTRADA[g];
+  if (campos.length === 1) d[campos[0]] = valor;
+  else campos.forEach((c, i) => { d[c] = Array.isArray(valor) ? valor[i] ?? null : null; });
+};
+function seedSnapshot(d) {
+  return Object.fromEntries(Object.keys(CAMPOS_REENTRADA).map((g) => [g, valorDoCampo(d, g)]));
+}
+/** O atleta mudou este campo nesta reentrada (o rascunho difere do que estava na conta ao semear)? */
+export function campoMudado(draft, g) {
+  if (!draft?._seed || !(g in draft._seed)) return false;
+  return !mesmoValor(valorDoCampo(draft, g), draft._seed[g]);
 }
 
 /* As frases que o arranque grava na memória: o objetivo e a disponibilidade. */
@@ -213,6 +255,7 @@ const RACE_FIELDS = ['race_id', 'race_seed', 'race_name', 'race_date', 'race_dis
    da Carol, nova desde o rascunho       | junta-se à lista e a shown: nada; tirada depois disso, DELETE
    da Carol, apagada no chat entretanto  | sai da lista e de shown: nada
    do arranque (objetivo, disponibilidade, fora da lista) | igual: nada | mudada: update por cima do id
+   do arranque, mudada ou apagada fora depois do rascunho | ganha a de agora: nada (juntarCampo, 3.ª revisão)
    tirada e escrita outra vez igual      | nada (o texto conta como a mesma)
 
    Rascunho de antes desta versão (sem notes_shown_ids): conta como mostrada só a que ainda está na
@@ -233,8 +276,27 @@ function mergeNotes(semeado, guardado) {
    agora (revisão da 19.ª, grave 3): mudada em Provas entretanto, voltava aos valores antigos; aí ficam os
    campos da prova de agora. Um rascunho sem race_id (a versão de antes) guarda a prova escrita se não há
    nenhuma semeada (revisão 2, médio 6): no primeiro arranque a prova é só a que ele escreveu. */
-export function mergeOnboardingDraft(semeado, guardado) {
+export function mergeOnboardingDraft(semeado, guardado, { reentrada = false } = {}) {
   if (!guardado) return semeado;
+  /* Na reentrada (3.ª revisão, grave 2) parte-se sempre dos valores de agora, e só os campos que ele mudou
+     se aplicam por cima (juntarCampo). Um rascunho de antes desta versão, sem os valores semeados,
+     descarta-se: perder um rascunho é melhor do que apagar uma alergia. */
+  if (reentrada) {
+    if (!guardado._seed) return semeado;
+    const junto = { ...semeado, ...guardado, ...mergeNotes(semeado, guardado) };
+    for (const g of Object.keys(CAMPOS_REENTRADA)) {
+      const valor = g in guardado._seed
+        ? juntarCampo(guardado._seed[g], valorDoCampo(guardado, g), valorDoCampo(semeado, g)).valor
+        : valorDoCampo(semeado, g);
+      porNoCampo(junto, g, valor);
+    }
+    // As notas do objetivo e da disponibilidade são as de agora; a referência para «mudado» também.
+    junto.goal_note_id = semeado.goal_note_id;
+    junto.disp_note_id = semeado.disp_note_id;
+    junto._seed = semeado._seed;
+    if (guardado.race_seed !== semeado.race_seed || !('race_id' in guardado)) for (const k of RACE_FIELDS) junto[k] = semeado[k];
+    return junto;
+  }
   const junto = { ...semeado, ...guardado, ...mergeNotes(semeado, guardado) };
   const semProvaSemeada = !semeado.race_id && !semeado.race_seed;
   const mesmaProva = 'race_id' in guardado
@@ -329,7 +391,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
      (revisão 2, grave 1). */
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
-    return mergeOnboardingDraft(semeado, restorePersistedFormDraft(draftKey));
+    return mergeOnboardingDraft(semeado, restorePersistedFormDraft(draftKey), { reentrada: reentry });
   });
   const [isDirty, setIsDirty] = useState(false);
   const scrollRef = useRef(null);
@@ -517,21 +579,25 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
 
   const gravar = useCallback(async ({ saida } = {}) => {
     gravadoRef.current = true;
+    /* Na reentrada só vai no pedido o que ele mudou (3.ª revisão, grave 2): um campo intocado não se envia,
+       nem com o mesmo valor (gravava por cima do que mudou no Perfil entretanto). O primeiro arranque
+       grava tudo, como antes. */
+    const mudou = (g) => !reentry || campoMudado(draft, g);
     const perfil = {};
-    if (draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
+    if (mudou('display_name') && draft.display_name.trim()) perfil.display_name = draft.display_name.trim();
     // Um rascunho antigo pode trazer um valor impossível de um passo já feito: esse não se grava.
     const maus = profileValueProblems(draft, profile);
-    if (draft.birth_date && !maus.birth_date) perfil.birth_date = draft.birth_date;
+    if (mudou('birth_date') && draft.birth_date && !maus.birth_date) perfil.birth_date = draft.birth_date;
     const altura = parseNum(draft.height_cm);
-    if (altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
+    if (mudou('height_cm') && altura && !maus.height_cm) perfil.height_cm = Math.round(altura);
     const peso = parseNum(draft.weight_kg);
-    if (peso && !maus.weight_kg) perfil.weight_kg = peso;
-    if (draft.gender) perfil.gender = draft.gender;
-    if (draft.experience_level) perfil.experience_level = draft.experience_level;
-    perfil.dietary_restrictions = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
-    perfil.dietary_notes = draft.dietary_notes.trim() || null;
+    if (mudou('weight_kg') && peso && !maus.weight_kg) perfil.weight_kg = peso;
+    if (mudou('gender') && draft.gender) perfil.gender = draft.gender;
+    if (mudou('experience_level') && draft.experience_level) perfil.experience_level = draft.experience_level;
+    if (mudou('dietary_restrictions')) perfil.dietary_restrictions = (draft.dietary_restrictions || []).length ? draft.dietary_restrictions : null;
+    if (mudou('dietary_notes')) perfil.dietary_notes = draft.dietary_notes.trim() || null;
 
-    if (draft.training_city?.trim()) {
+    if (mudou('local') && draft.training_city?.trim()) {
       let sitio = draft.training_lat != null
         ? { training_city: draft.training_city.trim(), training_lat: draft.training_lat, training_lon: draft.training_lon, training_altitude_m: draft.training_altitude_m ?? null }
         : null;
@@ -561,11 +627,13 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     /* «Já uso a app noutro dispositivo» sai antes do passo dos alertas: o push só fica ligado se a conta já o
        tinha, ou se este dispositivo subscreveu (19.ª crítica). Ligava-se sem subscrição nenhuma, e a Carol
        achava que podia avisar. */
-    perfil.carol_push_enabled = saida === 'skip' && !draft.push_subscribed
-      ? profile?.carol_push_enabled === true
-      : draft.carol_push_enabled !== false;
-    perfil.carol_welcome_enabled = draft.carol_welcome_enabled !== false;
-    perfil.water_reminder_enabled = !!draft.water_reminder_enabled;
+    if (mudou('carol_push_enabled')) {
+      perfil.carol_push_enabled = saida === 'skip' && !draft.push_subscribed
+        ? profile?.carol_push_enabled === true
+        : draft.carol_push_enabled !== false;
+    }
+    if (mudou('carol_welcome_enabled')) perfil.carol_welcome_enabled = draft.carol_welcome_enabled !== false;
+    if (mudou('water_reminder_enabled')) perfil.water_reminder_enabled = !!draft.water_reminder_enabled;
 
     /* As notas primeiro, em paralelo; o perfil (que marca o arranque como feito) só no fim e só se elas
        ficaram (19.ª crítica, P1). Uma falha devolve false: o arranque fica aberto e diz-se. Repetir é
@@ -575,20 +643,21 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
        arranque já gravou (no formato dele: revisão da 19.ª, médio 18, mudar o objetivo entre tentativas
        deixava duas); senão junta uma nova. */
     const porCima = (id, category, note, doArranque) => {
-      const antiga = (id ? notas.find((n) => n.id === id) : null)
+      // Só por cima de uma nota que ainda tem o formato do arranque (3.ª revisão): mudada fora, não se reescreve.
+      const antiga = (id ? notas.find((n) => n.id === id && doArranque(n.note)) : null)
         || notas.find((n) => n.category === category && doArranque(n.note));
       if (!antiga) return addCoachNote({ category, note });
       return antiga.note === note ? true : updateCoachNote(antiga.id, { note });
     };
     const pedidos = [];
     const objetivo = OBJETIVOS.find((o) => o.key === draft.goal);
-    if (objetivo) {
+    if (objetivo && mudou('goal')) {
       pedidos.push(porCima(draft.goal_note_id, 'objetivo_pessoal', objetivoNotaTexto(objetivo), (t) => OBJETIVOS.some((o) => eNotaDoObjetivo(t, o))));
     }
     const mausHabitos = weeklyHabitProblems(draft);
     const km = mausHabitos.weekly_km ? null : parseNum(draft.weekly_km);
     const dias = mausHabitos.days_per_week ? null : parseNum(draft.days_per_week);
-    if (km || dias) {
+    if ((km || dias) && (mudou('weekly_km') || mudou('days_per_week'))) {
       const partes = [km ? `${kmPt(km)} km por semana` : null, dias ? `${dias} ${dias === 1 ? 'dia' : 'dias'} por semana` : null].filter(Boolean);
       pedidos.push(porCima(draft.disp_note_id, 'disponibilidade', `No arranque declarou ${partes.join(', ')}.`, (t) => DISP_NOTA_RE.test(t || '')));
     }
@@ -614,8 +683,10 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
 
     const resultados = await sameAccount(Promise.all(pedidos.map((p) => Promise.resolve(p).catch(() => false))));
     if (!resultados.every(Boolean)) return false;
+    // Na reentrada o arranque já está feito: sem nada mudado no perfil, não há UPDATE nenhum.
+    if (reentry && Object.keys(perfil).length === 0) return true;
     return !!(await sameAccount(markOnboardingDone(perfil, { confirmar: true })));
-  }, [draft, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone]);
+  }, [draft, profile, coachNotes, addCoachNote, updateCoachNote, deleteCoachNote, markOnboardingDone, reentry]);
 
   /* Grava a prova do passo 6 diretamente em race_events. Espelha o payload
      de Run/RunAgenda.jsx (handleSaveForm) nos campos que a BD tem como NOT
@@ -926,7 +997,9 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const recuar = () => {
     if (step === PRIMEIRO) {
       /* Sair pelo «Voltar» guarda o que se escreveu (revisão 2 da 19.ª): apagava-o calado. A prova de um
-         rascunho antigo já não se grava por cima da de agora (race_seed, em mergeOnboardingDraft). */
+         rascunho antigo já não se grava por cima da de agora (race_seed, em mergeOnboardingDraft). Grava-se
+         já (3.ª revisão): à espera do debounce, sair logo depois de escrever perdia a última alteração. */
+      if (isDirty) flushPersistedFormDraft(draftKey, draft);
       if (entradasRef.current > 0) desfazerEntradas().then(() => onDone?.()); else onDone?.();
       return;
     }

@@ -1258,10 +1258,12 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     { id: 'n-fascite', category: 'saude', note: 'Fascite plantar' },
     { id: 'n-carol', category: 'objetivo_pessoal', note: 'Quer baixar dos 50 minutos.' },
   ];
+  let fimDaReentrada;
   const reentrar = () => {
     seedStore({ id: 'user-1', onboarding_done: true });
     useAppStore.setState({ coachNotes: notas, raceEvents: [prova] });
-    renderOnboarding({ reentry: true, onDone: vi.fn() });
+    fimDaReentrada = vi.fn();
+    renderOnboarding({ reentry: true, onDone: fimDaReentrada });
   };
 
   it('a gravação falha: fica no fecho com o aviso, o rascunho fica e não se marca como feito', async () => {
@@ -1351,7 +1353,9 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover memória: Fascite plantar' }));
     irPara('fecho');
     clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    // Sem nada mudado no perfil, a reentrada não faz UPDATE (3.ª revisão): espera-se pelo fim.
+    await waitFor(() => expect(fimDaReentrada).toHaveBeenCalled());
+    expect(profileUpdates).toEqual([]);
     expect(coachNoteDeletes).toEqual(['n-fascite']);
   });
 
@@ -1363,7 +1367,7 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     fireEvent.change(screen.getByLabelText(/km por semana/i), { target: { value: '45' } });
     irPara('fecho');
     clicar('Ver o Início primeiro');
-    await waitFor(() => expect(profileUpdates.length).toBeGreaterThan(0));
+    await waitFor(() => expect(fimDaReentrada).toHaveBeenCalled());
     expect(coachNoteUpdates.map((u) => u.id).sort()).toEqual(['n-disp', 'n-obj']);
     expect(coachNoteUpdates.find((u) => u.id === 'n-obj').note).toMatch(/^Manter-me saudável/);
     expect(coachNoteUpdates.find((u) => u.id === 'n-disp').note).toMatch(/45 km por semana/);
