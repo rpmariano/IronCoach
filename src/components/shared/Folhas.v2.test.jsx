@@ -57,7 +57,7 @@ describe('UnsavedChangesModal no v2', () => {
     expect(sair).toHaveClass('v2-fol-btn', 'is-danger-quiet');
     fireEvent.click(sair);
     expect(onDiscard).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(onCancel).toHaveBeenCalled();
   });
 

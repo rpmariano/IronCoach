@@ -47,7 +47,7 @@ describe('RunCard v2 — o cartão plano', () => {
     render(<RunCard run={RUN} />);
     const card = screen.getByTestId('run-card-v2');
     expect(card.querySelector('.v2-dot')).toBeTruthy();
-    expect(within(card).getByText('Contínuo')).toBeInTheDocument();
+    expect(within(card).getByText('Corrida contínua')).toBeInTheDocument();
     expect(within(card).getByText('Corrida de Hoje')).toBeInTheDocument();
     expect(within(card).getByText(/ 7:30/)).toBeInTheDocument();
     expect(within(card).getByText('10')).toBeInTheDocument();

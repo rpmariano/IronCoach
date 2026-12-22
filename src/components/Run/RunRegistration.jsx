@@ -87,8 +87,8 @@ const SneakerIcon = ({ className, style, ...rest }) => (
    anterior (intervalado/progressivo/series) não existia nesse enum: a
    função descartava-o em silêncio e gravava training_type: null. */
 const RUN_TRAINING_TYPES = [
-  { key: 'continuo', label: 'Contínuo', group: 'Corrida solta' },
-  { key: 'longo', label: 'Longo', group: 'Corrida solta' },
+  { key: 'continuo', label: 'Corrida contínua', group: 'Corrida solta' },
+  { key: 'longo', label: 'Rodagem longa', group: 'Corrida solta' },
   { key: 'recuperacao', label: 'Recuperação', group: 'Corrida solta' },
   { key: 'tempo', label: 'Ritmo (Tempo)', group: 'Estruturado' },
   { key: 'fartlek', label: 'Fartlek', group: 'Estruturado' },

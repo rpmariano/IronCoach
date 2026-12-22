@@ -24,8 +24,8 @@ function runKindLabel(run) {
   if (run.kind === 'competicao') return 'Prova';
   if (run.kind === 'treino' && run.training_type) {
     const map = {
-      continuo: 'Contínuo',
-      longo: 'Longo',
+      continuo: 'Corrida contínua',
+      longo: 'Rodagem longa',
       recuperacao: 'Recuperação',
       tempo: 'Ritmo (Tempo)',
       fartlek: 'Fartlek',

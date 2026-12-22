@@ -772,7 +772,7 @@ describe('Perfil — reorganização das Metas (#41)', () => {
     sujarCalorias('2222');
     fireEvent.click(screen.getByTestId('perfil-metas-carol'));
     expect(useAppStore.getState().activeTab).toBe('perfil');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(useAppStore.getState().coachIntent).toBeNull();
   });
 });

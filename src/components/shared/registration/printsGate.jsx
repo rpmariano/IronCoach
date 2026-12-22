@@ -19,7 +19,7 @@ export function printsNeedRead({ photosCount, readCount, attemptedCount }) {
   return readCount !== photosCount && attemptedCount !== photosCount;
 }
 
-export const AWAITING_READ_HINT = 'Primeiro lê os prints, no botão junto das fotos.';
+export const AWAITING_READ_HINT = 'Primeiro lê os prints, no botão junto deles.';
 
 /** O botão principal enquanto os prints estão por ler (bug #110): o «Guardar» fica à vista mas
     desativado, e a leitura faz-se no botão junto das fotos (PhotoReadSection) — nunca aqui. */

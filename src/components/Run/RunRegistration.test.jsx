@@ -1655,7 +1655,7 @@ describe('RunRegistration — guarda de navegação com formulário sujo', () =>
     dirtyTheForm();
     attemptLeave('home');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(onClose).not.toHaveBeenCalled();
     expect(useAppStore.getState().activeTab).toBe('corrida');

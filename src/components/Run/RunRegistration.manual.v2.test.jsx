@@ -247,7 +247,7 @@ describe('O registo à mão · Design v2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-missing')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   });
 });
 

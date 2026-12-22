@@ -69,7 +69,7 @@ export function analysisLacksReference(kind, { coachPlans, coachPlanItems, bodyA
 }
 
 const CAUSA = {
-  offline: { title: 'Estás sem rede', lead: 'Sem rede, a foto não chega a sair do telemóvel.' },
+  offline: { title: 'Estás sem rede', lead: 'Sem rede, as imagens não chegam a sair do telemóvel.' },
   network: { title: 'A ligação falhou', lead: null },
   timeout: { title: 'A análise demorou demais', lead: 'A rede está lenta, ou o servidor está ocupado.' },
   session: { title: 'A tua sessão expirou', lead: 'Volta a entrar na app; o que tens aqui não se perde.' },
