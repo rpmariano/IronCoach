@@ -35,6 +35,20 @@ describe('parsePaceToSeconds', () => {
     expect(parsePaceToSeconds('5')).toBe(300);
   });
 
+  // 19.ª crítica, P2: «5'20» e «5m20» davam 5:00, e «520» 520 minutos, sem erro.
+  it('lê os formatos de quem escreve à pressa, ou nada', () => {
+    expect(parsePaceToSeconds("5'20")).toBe(320);
+    expect(parsePaceToSeconds('5\'20"')).toBe(320);
+    expect(parsePaceToSeconds('5m20')).toBe(320);
+    expect(parsePaceToSeconds('5m20s')).toBe(320);
+    expect(parsePaceToSeconds('5 min 20')).toBe(320);
+    expect(parsePaceToSeconds('5:20 /km')).toBe(320);
+    expect(parsePaceToSeconds('520')).toBe(320);
+    expect(parsePaceToSeconds('5:20x')).toBeNull();
+    expect(parsePaceToSeconds('5:20:00')).toBeNull();
+    expect(parsePaceToSeconds('590')).toBeNull();
+  });
+
   it('devolve null para entradas inválidas', () => {
     expect(parsePaceToSeconds('')).toBeNull();
     expect(parsePaceToSeconds(null)).toBeNull();
