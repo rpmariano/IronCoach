@@ -124,6 +124,7 @@ export function phaseGuidance(o) {
     }
     case 'peak': {
       let t;
+      const provaLonga = ['meia', 'maratona', 'ultra'].includes(cat) || o.raceType === 'trail';
       if (!declared) {
         // O teto do longo (km e tempo) é por nível: sem ele declarado, seria
         // o do iniciante dito como facto (revisão de 2026-09-26).
@@ -142,18 +143,22 @@ export function phaseGuidance(o) {
           t = `No pico, o teu longo mais comprido não passa dos ${g.km[0]} a ${g.km[1]} km, nem de ${tempo} de corrida: o que vier primeiro.`;
         } else if (g.byVolumeKm >= g.km[1]) {
           t = `No pico, o teu longo mais comprido fica pelos ${g.km[1]} km ou ${tempo} de corrida, o que vier primeiro: é o teto para o teu nível.`;
+        } else if (longoRecente && g.byVolumeKm < longoRecente && longoRecente >= g.km[1]) {
+          // Já passa do teto do nível (revisão 2 da 19.ª, médio 7): fica a frase do teto, não «anda pelos».
+          t = `No pico, o teu longo mais comprido fica pelos ${g.km[1]} km ou ${tempo} de corrida, o que vier primeiro: é o teto para o teu nível.`;
         } else if (longoRecente && g.byVolumeKm < longoRecente) {
           /* Os km da percentagem abaixo do longo que já faz (frase aprovada pelo Rui, 2026-12-22): «fica
-             pelos 12 km» a quem já corre 16 mandava-o encurtar. O teto do nível não muda. */
+             pelos 12 km» a quem já corre 16 mandava-o encurtar. Só abaixo do teto do nível. */
           t = `No pico, o teu longo anda pelos ${longoRecente} km que já fazes. Para ires além disso, sobe primeiro os quilómetros da semana.`;
-          if (longoComAbastecimento(longoRecente, o.targetPaceSeconds)) t += ' É nesses longos que testas o que vais comer e beber na prova.';
+          // O abastecimento só onde já se dizia (meia, maratona, ultra, trail), e com um longo comprido.
+          if (provaLonga && longoComAbastecimento(longoRecente, o.targetPaceSeconds)) t += ' É nesses longos que testas o que vais comer e beber na prova.';
           return t + pergunta;
         } else {
           t = `No pico, o teu longo mais comprido fica pelos ${g.byVolumeKm} km, ${g.pct[1]}% do que corres por semana, sem passar de ${tempo} de corrida.`;
         }
       }
       // Nas provas longas, é nos longos que se ensaia o abastecimento.
-      if (['meia', 'maratona', 'ultra'].includes(cat) || o.raceType === 'trail') {
+      if (provaLonga) {
         t += ' É nesses longos que testas o que vais comer e beber na prova.';
       }
       return t + pergunta;
