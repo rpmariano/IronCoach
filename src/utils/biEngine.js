@@ -644,7 +644,12 @@ export function detectCoachInsights(dataIn, profile) {
           id: 'reds_risk', severity: 'critical',
           // Frases aprovadas pelo Rui (2026-12-22). À unidade; com uma casa se a unidade der o próprio mínimo.
           title: 'Estás a comer pouco para o que treinas',
-          message: `Esta semana ficaram-te em média ${Math.round(ea.average) === Constants.EA_CRITICAL ? fmtDec(ea.average, 1) : Math.round(ea.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`,
+          /* O alerta dispara com os dias abaixo do mínimo, não com a média (revisão 2 da 19.ª, médio 2): com
+             a média no mínimo ou acima, a frase da média contradizia-se. Para esse caso, a frase dos dias,
+             aprovada pelo Rui em 2026-12-22. O alerta nunca se cala. */
+          message: ea.average < Constants.EA_CRITICAL
+            ? `Esta semana ficaram-te em média ${Math.round(ea.average) === Constants.EA_CRITICAL ? fmtDec(ea.average, 1) : Math.round(ea.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`
+            : `Em ${ea.daysAtRisk} dias desta semana comeste menos de ${Constants.EA_CRITICAL} kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.`,
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
       } else if (ea && ea.average > 0 && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
