@@ -193,6 +193,10 @@ export function weeklyHabitProblems({ weekly_km: km, days_per_week: days }) {
   if (!badKm && !badDays && readNumber(km) > 0 && readNumber(days) === 0) {
     out.days_per_week = `Com ${fmt(readNumber(km))} km por semana, corres pelo menos um dia. Escreve quantos.`;
   }
+  // E o contrário: 0 km com dias marcados também passava (19.ª crítica, consistência).
+  if (!badKm && !badDays && readNumber(km) === 0 && readNumber(days) > 0) {
+    out.weekly_km = `Com ${fmt(readNumber(days))} ${readNumber(days) === 1 ? 'dia' : 'dias'} por semana, corres alguns quilómetros. Escreve quantos.`;
+  }
   return out;
 }
 

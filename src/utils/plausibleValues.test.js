@@ -95,6 +95,10 @@ describe('o que se declara no arranque (10.ª crítica)', () => {
     expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '0' })).toHaveProperty('days_per_week');
     expect(weeklyHabitProblems({ weekly_km: '37,5', days_per_week: '3' })).toEqual({});
     expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '' })).toEqual({});
+    // E o contrário: 0 km com dias marcados (19.ª crítica). Os km vazios não contam como 0.
+    expect(weeklyHabitProblems({ weekly_km: '0', days_per_week: '3' })).toEqual({ weekly_km: 'Com 3 dias por semana, corres alguns quilómetros. Escreve quantos.' });
+    expect(weeklyHabitProblems({ weekly_km: '', days_per_week: '3' })).toEqual({});
+    expect(weeklyHabitProblems({ weekly_km: '0', days_per_week: '0' })).toEqual({});
   });
   it('a prova: passada, longa de mais, objetivo ilegível ou impossível', () => {
     const p = (x) => declaredRaceProblems(x, '2026-12-13');
