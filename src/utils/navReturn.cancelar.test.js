@@ -26,3 +26,28 @@ describe('o regresso pendente cancela-se ao mudar de ecrã', () => {
     expect(isReturning()).toBe(false);
   });
 });
+
+/* 4.ª revisão (menor): com frames lentos, o regresso dava-se por acabado antes dos dois frames com que o
+   Layout leva o ecrã novo ao topo, e o ecrã subia. Só acaba depois deles. */
+describe('o regresso acaba depois dos frames do Layout', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  it('isReturning fica verdadeiro até passarem dois frames', () => {
+    vi.useFakeTimers();
+    const frames = [];
+    vi.stubGlobal('requestAnimationFrame', (fn) => { frames.push(fn); return frames.length; });
+    vi.stubGlobal('scrollTo', () => {});
+    const botao = document.createElement('button');
+    document.body.appendChild(botao);
+    applyReturn({ origin: { el: botao }, scroll: { win: 10, main: 0 } });
+    act(() => { vi.advanceTimersByTime(500); });
+    // O botão já tem o foco: o regresso fez o seu, mas os frames do Layout ainda não correram.
+    expect(document.activeElement).toBe(botao);
+    expect(isReturning()).toBe(true);
+    const correrFrames = () => { const agora = frames.splice(0); agora.forEach((fn) => fn()); };
+    correrFrames();
+    expect(isReturning()).toBe(true);
+    correrFrames();
+    expect(isReturning()).toBe(false);
+    botao.remove();
+  });
+});
