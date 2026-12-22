@@ -587,6 +587,9 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   }, 60);
   const avisoGrave = diaDaProva ? null
     : (notices?.alerts || []).find((a) => a && a.severity && a.severity !== 'info' && !avisosDoTopo.some((t) => t.id === a.id)) || null;
+  /* A segurança num dia de treino (19.ª crítica, A1-5): com uma dor que a Carol quer ver antes do treino,
+     o aviso vem por cima do herói e o «Registar» passa a secundário. Vinha por baixo do botão. */
+  const segurancaEmCima = !!avisoGrave && avisoGrave.id === 'assuntos' && isSafetyIntervention(profile);
   const forecast = useMemo(() => (race ? raceForecast({ race, runs, profile }) : null), [race, runs, profile]);
 
   // A semana do plano (segunda a domingo); o dia de hoje sai dela.
@@ -770,7 +773,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const consertoDeHoje = pendenteHoje && !diaDaProva
     ? conflitos.flatMap((a) => a.fixes || []).find((f) => f.itemId === pendenteHoje.id) || null
     : null;
-  const action = diaDaProva
+  const acaoDoDia = diaDaProva
     ? null
     : consertoDeHoje
       ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
@@ -780,6 +783,15 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       : race || !checkinFeito
         ? null
         : { label: 'Marcar prova', cls: 'is-quiet', onClick: onCreateRace };
+  const action = acaoDoDia && segurancaEmCima ? { ...acaoDoDia, cls: 'is-quiet' } : acaoDoDia;
+  const painelGrave = avisoGrave && (
+    <div className="v2-panel v2-conflict" role="status" data-testid="home-v2-grave-alert" data-alert={avisoGrave.id}>
+      <b className="v2-conflict-t"><i className="v2-dot" style={{ background: avisoGrave.severity === 'critical' ? 'var(--danger)' : 'var(--warn)' }} aria-hidden="true" />{avisoGrave.title}</b>
+      <span className="v2-conflict-m">{avisoGrave.message}</span>
+      {avisoGrave.onTalk && <button type="button" className="v2-act is-acc" onClick={avisoGrave.onTalk}>Falar com a Carol</button>}
+      {avisoGrave.onDismiss && <button type="button" className="v2-act" onClick={() => { avisoGrave.onDismiss(); focusAfterAlert(); }}>{avisoGrave.dismissLabel || 'Dispensar'}</button>}
+    </div>
+  );
   /* Um só «Abrir a prova» (5.ª e 6.ª críticas): o herói de uma prova é tocável e abre-a, por isso a
      fala da Carol não repete a ação. */
   const heroAbreAProva = !!race;
@@ -858,6 +870,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
           leitor de ecrã, o nome do ecrã. A marca do cabeçalho já não é h1 no v2. */}
       <h1 className="sr-only">Início</h1>
       {!vespera && avisosNoTopo}
+      {segurancaEmCima && painelGrave}
       {race ? (
         /* O herói de uma prova é tocável e abre o hub (6.ª crítica, P1: «Abrir a prova» estava no
            último bloco, a 1483 de 1702 px na véspera). */
@@ -921,14 +934,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         </div>
       )}
 
-      {avisoGrave && (
-        <div className="v2-panel v2-conflict" role="status" data-testid="home-v2-grave-alert" data-alert={avisoGrave.id}>
-          <b className="v2-conflict-t"><i className="v2-dot" style={{ background: avisoGrave.severity === 'critical' ? 'var(--danger)' : 'var(--warn)' }} aria-hidden="true" />{avisoGrave.title}</b>
-          <span className="v2-conflict-m">{avisoGrave.message}</span>
-          {avisoGrave.onTalk && <button type="button" className="v2-act is-acc" onClick={avisoGrave.onTalk}>Falar com a Carol</button>}
-          {avisoGrave.onDismiss && <button type="button" className="v2-act" onClick={() => { avisoGrave.onDismiss(); focusAfterAlert(); }}>{avisoGrave.dismissLabel || 'Dispensar'}</button>}
-        </div>
-      )}
+      {!segurancaEmCima && painelGrave}
 
       {carol && !avisoGrave && (
         <div className="v2-say v2-say-home" data-testid="home-v2-carol">
