@@ -216,7 +216,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // v2 (como o ginásio, #120): «Preencher à mão» abre o formulário inteiro sem passar pelas fotos.
   const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
-  const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  /* Só fotos já são alterações (19.ª crítica, P1): o ✕ fechava sem aviso e perdia-as. */
+  const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
 
   // Ao gravar uma refeição NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da refeição — mesmo padrão de RunAgenda.jsx
@@ -452,8 +453,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     });
   };
 
-  // A leitura vale enquanto as fotos, os alimentos escritos e as observações forem os mesmos.
-  const writtenSig = writtenSignature(manualItems, notes);
+  /* A leitura vale enquanto as fotos e os alimentos escritos forem os mesmos. As observações já não a
+     deitam fora (19.ª crítica, P1): o ecrã convida a escrevê-las depois de ler, e vão no pedido ao guardar. */
+  const writtenSig = writtenSignature(manualItems);
   const readValid = !!readState && readState.count === photos.length && readState.written === writtenSig;
   const attemptValid = !!readAttempt && readAttempt.count === photos.length && readAttempt.written === writtenSig;
   /* Mexer na lista ou nas observações depois de ler deixa a leitura por refazer (17.ª crítica, P2): era
@@ -843,7 +845,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // as observações (decisão 15 do registo unificado): a Carol tira delas os
   // alimentos — o mínimo é o mesmo do servidor (analyze-meal/notesItems.ts).
   const notesOnly = notes.trim().length >= 3;
-  const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly;
+  // Um nome escrito e por juntar também conta: o botão fica ativo e diz, no campo, que falta o + (19.ª crítica).
+  const canAnalyze = photos.length > 0 || manualItems.length > 0 || notesOnly || !!itemName.trim();
   // Gramas impossíveis num alimento da lista (o servidor aceita até 5000): diz-se qual e leva-se lá o foco.
   const failGrams = (problem) => {
     setErrorMsg(problem.message);
@@ -861,8 +864,19 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (problem) failGrams(problem);
     return !!problem;
   };
+  /* Um alimento escrito e não juntado com o + (19.ª crítica, P1): ia-se em silêncio ao guardar. Trava,
+     com a frase no campo. */
+  const blockPendingItem = () => {
+    const pendente = itemName.trim();
+    if (!pendente) return false;
+    setFoodError(`Ainda não juntaste «${pendente}»: toca no + para o juntar, ou apaga o nome.`);
+    itemNameRef.current?.focus();
+    return true;
+  };
   const handleAnalyze = () => {
-    if (!canAnalyze || isAnalyzing || reading) return;
+    if (isAnalyzing || reading) return;
+    if (blockPendingItem()) return;
+    if (!canAnalyze) return;
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
@@ -921,6 +935,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
   const handleSaveEdit = () => {
     if (isAnalyzing) return;
+    if (blockPendingItem()) return;
     if (needsReanalysis && !manualItems.length && !notesOnly) {
       setErrorMsg('A refeição tem de ter pelo menos um alimento, ou descreve-a nas observações.');
       return;
@@ -938,7 +953,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
      preencher» e, por baixo, «Preencher à mão». A leitura (mesmo falhada), o plano e o rascunho
      abrem o resto. A editar vai sempre direto ao formulário. */
   const shotStage = !isEditing && !manualOpen && !isFormDirty && !readValid && !attemptValid;
-  const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly;
+  const emptyEdit = isEditing && needsReanalysis && !manualItems.length && !notesOnly && !itemName.trim();
   const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Guardar refeição" hint="Tira foto ao prato, ou preenche à mão." />
   ) : emptyEdit && !isAnalyzing ? (

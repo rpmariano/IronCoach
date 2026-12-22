@@ -1530,6 +1530,48 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
   };
   const analyzeBtn = () => screen.getByRole('button', { name: /Guardar refeição/ });
 
+  // 19.ª crítica, P1
+  it('as observações escritas depois de ler vão no pedido revisto, com a leitura', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-n' }, items: [] }, error: null });
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'sem açúcar' } });
+    fireEvent.click(analyzeBtn());
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    const { body } = mocks.invoke.mock.calls[0][1];
+    expect(body.reviewed).toBe(true);
+    expect(body.notes).toBe('sem açúcar');
+  });
+
+  it('um alimento escrito e não juntado trava o guardar, com a frase no campo', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    addItem('Arroz', 150);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'ovo cozido' } });
+    fireEvent.click(analyzeBtn());
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Ainda não juntaste «ovo cozido»');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
+  });
+
+  it('com a lista vazia e um nome no campo, o botão diz o que falta em vez de pedir um alimento', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'arroz' } });
+    expect(analyzeBtn()).toBeEnabled();
+    fireEvent.click(analyzeBtn());
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Ainda não juntaste «arroz»');
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it('só com fotos, o ✕ pergunta antes de sair', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Sair sem guardar' })).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     mocks.invoke.mockReset();
     mocks.preview.mockReset();
@@ -1653,7 +1695,7 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it('trocar as fotos, os escritos ou as observações depois da leitura volta a pedi-la', async () => {
+  it('trocar as fotos ou os escritos depois da leitura volta a pedi-la; as observações não', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
@@ -1667,13 +1709,13 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await readPhotos();
     expect(analyzeBtn()).toBeEnabled();
 
-    // Mudar as observações: a Carol leu com as antigas — volta a pedir (revisão do 50f7dc88).
+    // 19.ª crítica, P1: as observações escritas depois de ler já não deitam a leitura fora (o ecrã convida
+    // a escrevê-las); vão no pedido ao guardar.
+    const leiturasAntes = mocks.preview.mock.calls.length;
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'sem açúcar' } });
-    expect(analyzeBtn()).toBeDisabled();
-    expect(screen.queryByTestId('meal-read-questions')).toBeNull();
-    await readPhotos();
-    expect(mocks.preview.mock.calls.at(-1)[1].body.notes).toBe('sem açúcar');
     expect(analyzeBtn()).toBeEnabled();
+    expect(screen.getByTestId('meal-read-items')).toBeInTheDocument();
+    expect(mocks.preview.mock.calls.length).toBe(leiturasAntes);
 
     // Tirar a foto e pôr outra (o mesmo número): volta a pedir.
     fireEvent.click(screen.getByRole('button', { name: 'Remover foto 1' }));
