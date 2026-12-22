@@ -63,7 +63,16 @@ export default function CheckinCard() {
   const interventionReason = useAppStore((s) => s.profile?.coach_intervention_reason ?? null);
   const conversaSobreADor = (interventionStatus === 'needed' || interventionStatus === 'in_progress')
     && !!readCheckinReason(interventionReason)?.dor;
-  const reply = useMemo(() => checkinReply(dailyCheckins, today, dia, { conversaSobreADor }), [dailyCheckins, today, dia, conversaSobreADor]);
+  /* A resposta no dia da prova muda com a partida (antes / depois): lê-se a hora ao voltar à app e ao
+     abrir ou fechar a folha (19.ª crítica). Ficava a de quando o cartão se desenhou. */
+  const [agoraMs, setAgoraMs] = useState(() => Date.now());
+  useEffect(() => { setAgoraMs(Date.now()); }, [open]);
+  useEffect(() => {
+    const onVisibility = () => { if (document.visibilityState === 'visible') setAgoraMs(Date.now()); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+  const reply = useMemo(() => checkinReply(dailyCheckins, today, dia, { conversaSobreADor, agora: new Date(agoraMs) }), [dailyCheckins, today, dia, conversaSobreADor, agoraMs]);
   // Depois da meia-noite e antes das 5h, a noite ainda não acabou: "Como
   // acordaste hoje?" ao lado de "Ainda acordado?" das boas-vindas era a
   // mesma fronteira da meia-noite que as boas-vindas tinham. Menos para quem
