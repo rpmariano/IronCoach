@@ -520,6 +520,11 @@ describe('Onboarding — o que fica gravado', () => {
     clicar('Continuar'); // → como comes
     clicar('Continuar'); // → memorias
 
+    // 4 exemplos à vista (19.ª crítica); a fascite está atrás de «Ver mais», e o foco vai para o primeiro que aparece.
+    expect(screen.queryByRole('button', { name: /Fascite plantar/ })).toBeNull();
+    clicar('Ver mais');
+    expect(screen.queryByRole('button', { name: 'Ver mais' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Dor no joelho nas descidas/ })).toHaveFocus());
     // Toca no chip de exemplo de fascite plantar
     clicar(/Fascite plantar/);
     expect(screen.getByTestId('onboarding-memorias-lista')).toBeInTheDocument();

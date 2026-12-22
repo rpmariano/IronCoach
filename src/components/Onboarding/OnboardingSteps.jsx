@@ -646,6 +646,22 @@ export function StepMemorias({ draft, set }) {
 
   const catAtual = CATEGORIAS_MEMORIAS.find((c) => c.key === categoria) || CATEGORIAS_MEMORIAS[0];
 
+  /* 4 exemplos à vista e «Ver mais» para os outros (19.ª crítica, consistência): eram 9 de uma vez. Um
+     exemplo já escolhido vê-se sempre. Ao abrir, o foco vai para o primeiro que apareceu. */
+  const [verTodos, setVerTodos] = useState(false);
+  const chipsRef = useRef(null);
+  const exemploAtivo = (ex) => notas.some((n) => n.note.toLowerCase() === ex.note.toLowerCase());
+  const exemplosVistos = verTodos ? EXEMPLOS_MEMORIAS : EXEMPLOS_MEMORIAS.filter((ex, i) => i < 4 || exemploAtivo(ex));
+  const escondidos = EXEMPLOS_MEMORIAS.length - exemplosVistos.length;
+  const verMais = () => {
+    const primeiroNovo = EXEMPLOS_MEMORIAS.find((ex) => !exemplosVistos.includes(ex));
+    setVerTodos(true);
+    requestAnimationFrame(() => {
+      const alvo = primeiroNovo && [...(chipsRef.current?.querySelectorAll('button') || [])].find((b) => b.dataset.nota === primeiroNovo.note);
+      alvo?.focus();
+    });
+  };
+
   return (
     <>
       <CarolHead title="O que devo ter em mente?">
@@ -654,12 +670,13 @@ export function StepMemorias({ draft, set }) {
 
       <div className="shrink-0" style={{ marginTop: 20 }}>
         <FieldLabel>Para que servem as memórias? Toca nos exemplos para adicionar:</FieldLabel>
-        <div className="v2-arr-chips">
-          {EXEMPLOS_MEMORIAS.map((ex) => {
-            const ativa = notas.some((n) => n.note.toLowerCase() === ex.note.toLowerCase());
+        <div className="v2-arr-chips" ref={chipsRef}>
+          {exemplosVistos.map((ex) => {
+            const ativa = exemploAtivo(ex);
             return (
               <button
                 key={ex.note}
+                data-nota={ex.note}
                 type="button"
                 aria-pressed={ativa}
                 onClick={() => toggleExemplo(ex)}
@@ -671,6 +688,9 @@ export function StepMemorias({ draft, set }) {
               </button>
             );
           })}
+          {escondidos > 0 && (
+            <button type="button" className="v2-link" data-testid="memorias-ver-mais" onClick={verMais}>Ver mais</button>
+          )}
         </div>
       </div>
 
