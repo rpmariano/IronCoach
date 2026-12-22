@@ -153,6 +153,21 @@ describe('PlanoScreen', () => {
     expect(diaFeito).toHaveTextContent('Feito');
   });
 
+  // 19.ª crítica, P2: um ginásio fora do plano e o treino do plano por registar davam «0 de 1 feito».
+  it('nada do plano feito, com um treino fora dele: «Por registar»', () => {
+    setDesignV2(true);
+    const ontem = addDaysISO(today, -1);
+    setup({
+      coachPlans: [{ ...plan, period_start: addDaysISO(today, -7), period_end: addDaysISO(today, 7) }],
+      coachPlanItems: [{ ...feito, planned_date: ontem, status: 'pendente' }],
+      runs: [], gymSessions: [{ id: 'gx', date: ontem, categories: ['Pernas'] }], openCreationMode: 'plano',
+    });
+    abrirSemanaDe(ontem);
+    const dia = screen.getByTestId(`plano-dia-${ontem}`);
+    expect(dia).toHaveTextContent('Por registar');
+    expect(dia).not.toHaveTextContent(/0 de 1/);
+  });
+
   // 9.ª crítica, P2: o mesmo estado da faixa e do Calendário, e o «Registar» em cada treino por registar.
   it('um feito e outro por registar: «1 de 2 feitos» e o «Registar» só do que falta, que volta ao plano', () => {
     setDesignV2(true);

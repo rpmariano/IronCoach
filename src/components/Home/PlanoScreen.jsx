@@ -60,6 +60,9 @@ function dayPill(day, today, estado) {
   if (estado.state === 'porRegistar') return { text: 'Por registar', color: estado.kind === 'prova' ? 'var(--race)' : 'var(--warn)' };
   /* O plano conta só os do plano (18.ª crítica, P2): «1 de 2 feitos» num dia com 1 item, por fazer, e uma
      corrida fora dele, ao lado do cabeçalho «0/4». */
+  /* Nada do plano feito, num dia que já chegou: «Por registar», como a faixa e o painel (19.ª crítica,
+     P2: um treino fora do plano punha aqui «0 de 1 feito»). */
+  if (estado.state === 'parcial' && (estado.planDone ?? estado.done) === 0 && day.dateISO <= today) return { text: 'Por registar', color: 'var(--warn)' };
   if (estado.state === 'parcial') return { text: `${estado.planDone ?? estado.done} de ${estado.planTotal ?? estado.total} ${(estado.planTotal ?? estado.total) === 1 ? 'feito' : 'feitos'}`, color: day.dateISO < today ? 'var(--warn)' : 'var(--text-1)' };
   if (status.tone === 'race') return { text: 'Prova', color: 'var(--race)' };
   if (estado.state === 'feito') {
