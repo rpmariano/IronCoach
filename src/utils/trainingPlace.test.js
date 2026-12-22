@@ -53,6 +53,12 @@ describe('searchTrainingPlaces', () => {
       { name: 'Madrid', region: 'Comunidade de Madrid', country: 'Espanha' },
     ]).map((p) => p.label);
     expect(labels).toEqual(['Madrid, Iowa, EUA', 'Madrid, Nova Iorque, EUA', 'Madrid, Espanha']);
+    // 19.ª crítica: com a mesma região, o concelho distingue-os.
+    expect(labelPlaces([
+      { name: 'Santa Maria', municipality: 'Lagos', region: 'Faro', country: 'Portugal' },
+      { name: 'Santa Maria', municipality: 'Tavira', region: 'Faro', country: 'Portugal' },
+      { name: 'Santa Maria', municipality: 'Bragança', region: 'Bragança', country: 'Portugal' },
+    ]).map((p) => p.label)).toEqual(['Santa Maria, Lagos, Portugal', 'Santa Maria, Tavira, Portugal', 'Santa Maria, Bragança, Portugal']);
   });
 
   it('sem nada encontrado devolve []; com menos de duas letras nem procura', async () => {
