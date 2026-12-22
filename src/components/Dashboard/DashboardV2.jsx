@@ -383,7 +383,7 @@ function Area({ area }) {
       {/* Os blocos de sempre (v1 lite): gráficos, entradas e o «Carol explica» de cada um. */}
       <div className="v2-evo-body" data-testid="evo-v2-body">
         <TabReadyContext.Provider value={ready}>
-          <AreaBody heroShown={!!hero && !heroVazio} />
+          <AreaBody heroShown={!!hero && !heroVazio} emptyShown={heroVazio && !semNada} />
         </TabReadyContext.Provider>
       </div>
     </div>
