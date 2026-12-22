@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../store';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
-import { rescueFocus, rescueFocusSoon } from '../../utils/usefulFocus';
+import { isFocusLost, rescueFocus, rescueFocusSoon } from '../../utils/usefulFocus';
 
 /* Depois do conserto e do «Anular», o foco caía no body (16.ª crítica, P2): o botão do conserto sai com
    o aviso, e o do «Anular» com o toast. Vai ao conserto reposto, se voltou; senão ao título. */
@@ -11,9 +11,7 @@ const focoDepoisDoAnular = () => {
   // O aviso volta num render a seguir: espera-se por ele (até ~1 s), só enquanto o foco está perdido.
   const tentar = (vezes) => setTimeout(() => {
     const el = document.querySelector(SEL_CONSERTO);
-    const at = document.activeElement;
-    const perdido = !at || at === document.body || at.matches?.('h1, main');
-    if (!perdido) return;
+    if (!isFocusLost()) return;
     if (el) el.focus();
     else if (vezes > 0) tentar(vezes - 1);
     else rescueFocus();

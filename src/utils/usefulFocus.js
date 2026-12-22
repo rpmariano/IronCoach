@@ -38,9 +38,17 @@ export function focusFirstField() {
 }
 
 /** Só se o foco se perdeu (caiu no body). */
+/** O foco está perdido (revisão 2 da 19.ª, médio 5): no body, ou já no título ou no main para onde a rede
+ *  do foco o levou aos 80 ms. Quem devolve o foco a um botão depois de uma falha (que quase sempre demora
+ *  mais do que isso) tem de contar esses também, senão a rede ganhava sempre. */
+export function isFocusLost() {
+  if (typeof document === 'undefined') return false;
+  const at = document.activeElement;
+  return !at || at === document.body || !!at.matches?.('h1, h2, main');
+}
+
 export function rescueFocus(preferred = null) {
-  const at = typeof document === 'undefined' ? null : document.activeElement;
-  if (!at || at === document.body) focusUseful(preferred);
+  if (isFocusLost()) focusUseful(preferred);
 }
 
 /** Depois de um diálogo ou de um ecrã que fecha: já, se saiu logo; senão quando a animação de saída acabar. */

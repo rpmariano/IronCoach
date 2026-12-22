@@ -7,6 +7,7 @@ import { prefersReducedMotion } from '../../utils/coachBubbles';
 import { useAppStore } from '../../store';
 import { todayISO } from '../../lib/utils';
 import { classifyAnalysisFailure } from '../../utils/saveFailure';
+import { isFocusLost } from '../../utils/usefulFocus';
 
 export { classifyAnalysisFailure };
 
@@ -245,7 +246,7 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
   // O botão que lançou a análise desativou-se e perdeu o foco: vem para o aviso, não para o topo.
   const ref = useRef(null);
   useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    if (isFocusLost()) ref.current?.focus({ preventScroll: true });
   }, []);
   /* Foi a gravação que falhou, não a leitura: só essa frase (12.ª crítica, P2). Com o que quem monta diz
      («As fotos ficaram guardadas.») ficava a dizer que guardou e que não guardou. */
