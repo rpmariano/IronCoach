@@ -87,8 +87,21 @@ const findControl = (d) => {
   const iguais = sameControls(d);
   return iguais[d.nth] || null;
 };
+/* O último botão tocado e o scroll nesse instante (19.ª crítica): o regresso a um ecrã (navReturn.js) usa-o. */
+let lastActivatedAt = 0;
+let lastActivatedScroll = null;
+const readScrollNow = () => {
+  const main = document.querySelector('main');
+  return { win: window.scrollY || document.documentElement?.scrollTop || 0, main: main ? main.scrollTop : 0 };
+};
+export const lastActivatedControl = (maxAgeMs = 2000) => (lastActivated && Date.now() - lastActivatedAt < maxAgeMs
+  ? { control: lastActivated, scroll: lastActivatedScroll } : null);
+export { describeControl, findControl, readScrollNow };
 if (typeof document !== 'undefined') {
-  const remember = (e) => { const d = describeControl(e.target); if (d) lastActivated = d; };
+  const remember = (e) => {
+    const d = describeControl(e.target);
+    if (d) { lastActivated = d; lastActivatedAt = Date.now(); lastActivatedScroll = readScrollNow(); }
+  };
   document.addEventListener('click', remember, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') remember(e); }, true);
 }

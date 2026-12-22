@@ -11,6 +11,7 @@ import BugNotificationsHandler from '../shared/BugNotificationsHandler';
 import BrandMark from '../shared/BrandMark';
 import AppBackground from './AppBackground';
 import { scrollToTop as scrollMainToTop, isDashboardSwipe, keepFocusInView } from '../../utils/scrollToTop';
+import { isReturning } from '../../utils/navReturn';
 import WaterSheet from '../Home/WaterSheet';
 import { useFeature } from '../../utils/features';
 import PaceCalculatorSheet from '../shared/PaceCalculatorSheet';
@@ -146,10 +147,12 @@ export default function Layout({ children }) {
       && prev.editingRunId === editingRunId
       && prev.editingRaceId === editingRaceId;
     if (activeTab !== 'coach' && !onlySwipedDashboard) {
-      scrollToTop();
+      // Num regresso (o «voltar», o ✕ do ecrã de cima), é o navReturn que repõe o scroll e o foco.
+      const subir = () => { if (!isReturning()) scrollToTop(); };
+      subir();
       requestAnimationFrame(() => {
-        scrollToTop();
-        requestAnimationFrame(() => { scrollToTop(); keepFocusInView(mainRef.current); });
+        subir();
+        requestAnimationFrame(() => { subir(); if (!isReturning()) keepFocusInView(mainRef.current); });
       });
     }
   }, [activeTab, openCreationMode, editingRunId, editingRaceId, scrollToTop]);

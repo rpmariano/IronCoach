@@ -215,6 +215,18 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getByTestId('race-hub-register')).toHaveClass('is-race');
   });
 
+  // 19.ª crítica, A2-12: «Registar a prova» abre o registo por cima do hub e o ✕ volta a ele.
+  it('«Registar a prova» guarda o hub como regresso: fechado o registo, volta-se ao hub', async () => {
+    useAppStore.setState({ editingRaceId: 'r1', openCreationMode: 'race', runRegistrationReturn: null, navGuard: null });
+    render(<RaceHubView race={race(0, { start_time: null })} runs={TREINO} profile={PROFILE} />);
+    await screen.findByTestId('race-hub-v2-main');
+    fireEvent.click(screen.getByTestId('race-hub-register'));
+    expect(useAppStore.getState().openCreationMode).toBe('run');
+    expect(useAppStore.getState().runRegistrationReturn).toMatchObject({ editingRaceId: 'r1' });
+    act(() => { useAppStore.getState().closeRunRegistration(); });
+    expect(useAppStore.getState().editingRaceId).toBe('r1');
+  });
+
   /* 6.ª crítica, P1: às 10:33 de uma prova das 09:00 o hub abria com «Parte a 5:09 /km e decide ao
      km 7» e o «regista-a» ficava no fundo. Partida às 00:00: o relógio real está sempre depois. */
   it('dia, depois da partida: abre com «Registar a prova» e a fala pós-prova; o plano fica recolhido', async () => {

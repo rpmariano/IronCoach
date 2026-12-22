@@ -319,9 +319,12 @@ export default function RaceHubView({
      marcada como concluída ou não. É a mesma ação das outras duas entradas
      (Início e agenda) e passa pelo mesmo ponto do store. */
   const canRegisterRace = !!race?.id && daysToRace <= 0 && !raceRun;
+  /* No v2, o openRaceRun guarda o hub como regresso: fechado o registo, volta-se a ele (19.ª crítica,
+     A2-12). Largar a prova antes (setEditingRaceId(null)) apagava esse regresso e voltava-se à lista.
+     Na v1 o openRaceRun larga-a por si. */
   const openRaceRegistration = () => {
     const store = useAppStore.getState();
-    store.setEditingRaceId(null);
+    if (!v2) store.setEditingRaceId(null);
     store.openRaceRun(race.id);
   };
 
@@ -523,6 +526,8 @@ export default function RaceHubView({
       const store = useAppStore.getState();
       // Pelo navGuard, como o «+» do Layout: com alterações por gravar abre o aviso em vez de as perder.
       if (store.navGuard && !store.navGuard(store.activeTab)) return;
+      // No v2, «Marcar a próxima prova» abre por cima e o ✕ volta ao hub, como «Editar o registo» (A2-12).
+      if (mode && v2 && store.openRegistrationV2) { store.openRegistrationV2(mode); return; }
       store.setEditingRaceId(null);
       if (mode) store.setOpenCreationMode(mode);
     };

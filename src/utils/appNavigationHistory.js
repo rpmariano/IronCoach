@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../store';
 import { closeTopOverlay, onCloseStackChange } from '../components/shared/Sheet';
+import { snapshotForLeave, applyReturn, markReturning } from './navReturn';
 
 function sameScreen(a, b) {
   return a.tab === b.tab && a.editing === b.editing;
@@ -31,8 +32,19 @@ function sameScreen(a, b) {
 // `ready`: só começa a empilhar depois da app terminar a inicialização
 // (sessão, `?tab=` da URL) — sem isto, o separador inicial vindo da URL
 // contava como uma "navegação" e empilhava uma entrada logo ao arrancar.
-export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrEditing, closeTopScreen, ready = true, overlayOpen = false, closeOverlay = null }) {
-  const stackRef = useRef([{ tab: activeTab, editing: isCreatingOrEditing }]);
+/* O regresso (19.ª crítica, A1-2, A1-3, A1-4, A2-12): cada entrada guarda também
+   - `screen`: o ecrã de topo que estava aberto (O plano, o hub de uma prova), para o «voltar» o reabrir.
+     Saía-se d'O plano ou do hub para o chat, e o «voltar» caía no Início ou na lista. `screen` é o que
+     App dá (`screen`, com `restoreScreen` para o reabrir); um registo não se reabre (perdia o que tinha);
+   - `ret`: onde se estava ao sair (o scroll e o botão tocado, utils/navReturn.js). Voltar a uma
+     entrada, pelo «voltar» ou pelo ✕ do ecrã de cima, repõe o scroll e põe o foco nesse botão. */
+export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrEditing, closeTopScreen, ready = true, overlayOpen = false, closeOverlay = null, screen = null, restoreScreen = null }) {
+  const stackRef = useRef([{ tab: activeTab, editing: isCreatingOrEditing, screen }]);
+  const restoreRef = useRef(restoreScreen);
+  restoreRef.current = restoreScreen;
+  // O regresso a aplicar quando o ecrã de destino estiver montado (no efeito, depois do Layout).
+  const pendingRef = useRef(null);
+  const screenKey = screen ? `${screen.mode || ''}|${screen.raceId || ''}` : '';
   const wasReadyRef = useRef(false);
   /* A camada que vive por cima de tudo sem ser um ecrã (as boas-vindas da
      Carol): o "voltar" fecha-a primeiro, e repõe a entrada que consumiu para
@@ -82,7 +94,10 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
 
   useEffect(() => {
     if (!ready) return;
-    const current = { tab: activeTab, editing: isCreatingOrEditing };
+    const current = { tab: activeTab, editing: isCreatingOrEditing, screen };
+    // Só o do «voltar» que acabou de acontecer: um que não mudou de ecrã não fica para o seguinte.
+    const pendente = pendingRef.current && Date.now() - pendingRef.current.at < 1500 ? pendingRef.current.ret : null;
+    pendingRef.current = null;
 
     if (!wasReadyRef.current) {
       // Primeira vez "pronta" — reancora a pilha no ecrã atual em vez de
@@ -90,6 +105,7 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       // relevante (ex.: ?tab= da URL a mudar o separador por omissão).
       wasReadyRef.current = true;
       stackRef.current = [current];
+      if (pendente) applyReturn(pendente);
       // A app arrancou já dentro de um ecrã de topo (reposto depois de o
       // Android a matar, utils/navigationRestore.js): o "voltar" fecha-o, em
       // vez de sair da app — por baixo fica o separador.
@@ -106,18 +122,27 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
     // sincronizada, ou é o resultado de um "voltar" que a própria pilha
     // já refletia (ver handlePopState, que desempilha de imediato,
     // síncrono, antes de o estado do React sequer se propagar).
-    if (sameScreen(top, current)) return;
+    if (sameScreen(top, current)) {
+      // O mesmo ecrã, com outro ecrã de topo (o hub → o registo dele → o hub): fica o de agora.
+      if (top.editing) top.screen = screen;
+      if (pendente) applyReturn(pendente);
+      return;
+    }
     // O ecrã de registo fechou-se por dentro (✕, descartar, guardar) e ficou o de baixo: desempilha.
     const below = stack[stack.length - 2];
     if (top.editing && !current.editing && below && sameScreen(below, current)) {
       stack.pop();
       spareRef.current += 1;
+      // De volta ao ecrã de baixo: o scroll e o botão que abriu o de cima (A1-2).
+      applyReturn(pendente || below.ret);
       return;
     }
 
+    // Sai-se deste ecrã para outro: guarda-se onde se estava.
+    top.ret = snapshotForLeave();
     stack.push(current);
     pushEntry();
-  }, [activeTab, isCreatingOrEditing, ready]);
+  }, [activeTab, isCreatingOrEditing, ready, screenKey]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -180,6 +205,12 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       stack.pop();
       const target = stack[stack.length - 1];
       setActiveTab(target.tab);
+      // O ecrã de topo de onde se saiu (O plano, o hub da prova) abre-se outra vez, e o foco volta ao
+      // botão que se tocou nele. Um registo não se reabre: o efeito desempilha-o, e o foco vai ao botão
+      // que o abriu (o `ret` da entrada de baixo).
+      const reaberto = target.editing && !!target.screen && !!restoreRef.current?.(target.screen);
+      pendingRef.current = (!target.editing || reaberto) && target.ret ? { ret: target.ret, at: Date.now() } : null;
+      if (pendingRef.current) markReturning();
       sobra();
     };
     window.addEventListener('popstate', handlePopState);
