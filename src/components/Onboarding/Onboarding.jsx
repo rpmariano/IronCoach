@@ -177,6 +177,8 @@ export function seedDraftFrom({ profile, coachNotes, raceEvents } = {}) {
     dietary_restrictions: p.dietary_restrictions || [],
     dietary_notes: p.dietary_notes || '',
     coach_notes_list: memoriasExtra,
+    // Os ids que a lista mostrou (revisão 2 da 19.ª, grave 1): só um destes se apaga, se o atleta o tirou.
+    notes_shown_ids: memoriasExtra.filter((n) => n.id).map((n) => n.id),
     carol_push_enabled: p.carol_push_enabled !== false,
     carol_welcome_enabled: p.carol_welcome_enabled !== false,
     water_reminder_enabled: !!p.water_reminder_enabled,
@@ -200,15 +202,45 @@ const DISP_NOTA_RE = /^No arranque declarou (?:(\d+(?:[.,]\d+)?) km por semana)?
 const raceSeedOf = (r) => (r ? JSON.stringify([r.id, r.name, r.date, r.distance_km, r.location, r.target_time, r.race_type, r.elevation_gain_m]) : null);
 const RACE_FIELDS = ['race_id', 'race_seed', 'race_name', 'race_date', 'race_distance_km', 'race_type', 'race_location', 'race_target_time', 'race_elevation_gain_m'];
 
+/* A lista das memórias na reentrada (revisão 2 da 19.ª, grave 1). Tabela completa, testada em
+   Onboarding.reentrada.test.jsx:
+
+   nota                                  | intocada        | tirada pelo atleta      | (mudada: a lista não edita;
+   --------------------------------------+-----------------+-------------------------+  tirar e escrever outra
+   escrita agora (sem id)                | insert          | nada                    |  = tirada + escrita)
+   da Carol, mostrada (id em shown)      | nada            | DELETE                  |
+   da Carol, nova desde o rascunho       | junta-se à lista e a shown: nada; tirada depois disso, DELETE
+   da Carol, apagada no chat entretanto  | sai da lista e de shown: nada
+   do arranque (objetivo, disponibilidade, fora da lista) | igual: nada | mudada: update por cima do id
+   tirada e escrita outra vez igual      | nada (o texto conta como a mesma)
+
+   Rascunho de antes desta versão (sem notes_shown_ids): conta como mostrada só a que ainda está na
+   lista dele; as outras de agora juntam-se. Nada se apaga que não se saiba ter estado no ecrã. */
+function mergeNotes(semeado, guardado) {
+  const agora = semeado.coach_notes_list || [];
+  const existe = new Set(agora.filter((n) => n.id).map((n) => n.id));
+  const lista = (Array.isArray(guardado.coach_notes_list) ? guardado.coach_notes_list : [])
+    .filter((n) => !n?.id || existe.has(n.id));
+  const naLista = new Set(lista.filter((n) => n.id).map((n) => n.id));
+  const shown = Array.isArray(guardado.notes_shown_ids) ? guardado.notes_shown_ids.filter((id) => existe.has(id)) : [...naLista];
+  const vistas = new Set([...shown, ...naLista]);
+  const novas = agora.filter((n) => n.id && !vistas.has(n.id));
+  return { coach_notes_list: [...lista, ...novas], notes_shown_ids: [...vistas, ...novas.map((n) => n.id)] };
+}
+
 /* O rascunho guardado por cima do semeado. A prova do rascunho só vale se for a mesma, tal como está
-   agora (revisão da 19.ª, grave 3): sem race_id próprio (rascunho de antes desta versão) herdava o da
-   próxima prova e escrevia nela os dados de outra; e mudada em Provas entretanto, voltava aos valores
-   antigos. Nesses casos ficam os campos da prova de agora. As memórias mostradas são as de agora. */
+   agora (revisão da 19.ª, grave 3): mudada em Provas entretanto, voltava aos valores antigos; aí ficam os
+   campos da prova de agora. Um rascunho sem race_id (a versão de antes) guarda a prova escrita se não há
+   nenhuma semeada (revisão 2, médio 6): no primeiro arranque a prova é só a que ele escreveu. */
 export function mergeOnboardingDraft(semeado, guardado) {
   if (!guardado) return semeado;
-  const junto = { ...semeado, ...guardado };
-  const mesmaProva = 'race_id' in guardado && guardado.race_seed === semeado.race_seed;
+  const junto = { ...semeado, ...guardado, ...mergeNotes(semeado, guardado) };
+  const semProvaSemeada = !semeado.race_id && !semeado.race_seed;
+  const mesmaProva = 'race_id' in guardado
+    ? guardado.race_seed === semeado.race_seed
+    : semProvaSemeada;
   if (!mesmaProva) for (const k of RACE_FIELDS) junto[k] = semeado[k];
+  else if (!('race_id' in guardado)) { junto.race_id = null; junto.race_seed = null; }
   return junto;
 }
 
@@ -291,12 +323,11 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const PRIMEIRO = reentry ? 1 : 0;
   const [step, setStep] = useState(PRIMEIRO);
   const [isSaving, setIsSaving] = useState(false);
-  // As memórias com id que este arranque mostrou: as que existem agora (revisão da 19.ª, médio 17: tiradas e a app
-  // recarregada, o rascunho já não as tinha e o DELETE nunca saía).
-  const mostradasRef = useRef(null);
+  /* As memórias que estiveram no ecrã vão no rascunho (notes_shown_ids): tiradas e a app recarregada, o
+     DELETE sai (revisão da 19.ª, médio 17), e uma nota que a Carol guardou depois nunca se apaga
+     (revisão 2, grave 1). */
   const [draft, setDraft] = useState(() => {
     const semeado = seedDraftFrom({ profile, coachNotes, raceEvents });
-    mostradasRef.current = (semeado.coach_notes_list || []).filter((n) => n?.id);
     return mergeOnboardingDraft(semeado, restorePersistedFormDraft(draftKey));
   });
   const [isDirty, setIsDirty] = useState(false);
@@ -559,7 +590,8 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const lista = (Array.isArray(draft.coach_notes_list) ? draft.coach_notes_list : []).filter((n) => n?.note?.trim());
     const textos = new Set(lista.map((n) => n.note.trim().toLowerCase()));
     const ficam = new Set(lista.filter((n) => n.id).map((n) => n.id));
-    const mostradas = mostradasRef.current || [];
+    const shownIds = new Set(Array.isArray(draft.notes_shown_ids) ? draft.notes_shown_ids : []);
+    const mostradas = notas.filter((n) => n?.id && shownIds.has(n.id));
     const jaGuardadas = new Set(mostradas.map((n) => String(n.note || '').trim().toLowerCase()));
     for (const item of lista) {
       if (!item.id && !jaGuardadas.has(item.note.trim().toLowerCase())) {

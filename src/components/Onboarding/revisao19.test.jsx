@@ -234,8 +234,8 @@ describe('revisão da 19.ª: o arranque', () => {
   });
   it('17: uma memória tirada e a app recarregada antes do fim ainda se apaga', async () => {
     const nota = { id: 'm1', category: 'contexto_vida', note: 'Trabalho por turnos' };
-    // O rascunho já sem ela, como fica depois de a tirar e recarregar.
-    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ coach_notes_list: [] }));
+    // O rascunho já sem ela, como fica depois de a tirar e recarregar; mostrada, diz o rascunho (revisão 2, grave 1).
+    localStorage.setItem('ironcoach_onboarding_draft_user-1', JSON.stringify({ coach_notes_list: [], notes_shown_ids: ['m1'] }));
     abre([nota]);
     irPara('prova'); clicar('Ainda não tenho prova marcada'); clicar('Ver o Início primeiro');
     await waitFor(() => expect(coachNoteDeletes).toEqual(['m1']));
