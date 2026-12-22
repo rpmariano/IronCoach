@@ -493,6 +493,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
      «Anular». Sem prints, a leitura sai. */
   const removePhoto = (idx) => {
     const antes = { photos, readState, readAttempt, printQuestions, printAnswers, readNote };
+    const removido = photos[idx];
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = readState && readState.count === photos.length;
     setPhotos(restantes);
@@ -503,9 +504,13 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       if (!restantes.length) setReadNote(null);
     }
     setIsFormDirty(true);
+    /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
+       lista inteira de antes, a apagar os juntados depois, e respondia «Não consegui anular». */
     showUndoToast(showToast, 'Print removido.', () => {
-      setPhotos(antes.photos); setReadState(antes.readState); setReadAttempt(antes.readAttempt);
+      setPhotos((agora) => (agora.includes(removido) ? agora : [...agora.slice(0, idx), removido, ...agora.slice(idx)]));
+      setReadState(antes.readState); setReadAttempt(antes.readAttempt);
       setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
+      return true;
     });
   };
 
@@ -530,6 +535,12 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       const preview = data?.preview || {};
       const merged = mergeBodyPreview(metricsRef.current, preview.metrics);
       setMetrics(merged.metrics);
+      /* O texto por ler de um campo que a leitura preencheu sai, e o campo mostra o valor lido (revisão da
+         19.ª, médio 10: «abc» ficava no texto e travava o guardar). */
+      const preenchidos = Object.keys(merged.metrics).filter((k) => merged.metrics[k] !== metricsRef.current[k]);
+      if (preenchidos.length) {
+        setMetricTexts((prev) => { const n = { ...prev }; for (const k of preenchidos) delete n[k]; return n; });
+      }
       setReadState({ count: photos.length, read: preview.metrics || null, classifications: preview.classifications || null });
       setPrintQuestions(readQuestions(data));
       setPrintAnswers({});
