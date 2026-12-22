@@ -1645,23 +1645,51 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     useAppStore.setState({ profile: PROFILE, meals: [] });
   });
 
-  it('17.ª crítica (P2): mexer na lista depois de ler avisa com «Anular», que repõe a lista e a leitura', async () => {
-    const { ToastProvider } = await import('../shared/ToastProvider');
+  /* A4-3 (contrato items_new, Backend c592f2f0/a5652c2a): juntar, mudar ou tirar um alimento escrito
+     depois de ler já não deita a leitura fora; o que mudou vai em items_new, e items_written fica com os
+     que a leitura tinha. */
+  it('A4-3: um alimento juntado, outro mudado e outro tirado depois de ler vão em items_new, sem reler', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
-    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    const pergunta = { id: 'qn1', item_id: 'it-cafe', question: 'O café tinha açúcar?', options: ['Sim', 'Não'], answer: null };
+    mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-n', carol_questions: [pergunta] }, items: [{ id: 'it-cafe', name: 'Café' }], unapplied_question_ids: [] }, error: null });
+    render(<MealRegistration onClose={onClose} />);
+    addItem('Pão', 60);
+    addItem('Queijo', 30);
     await addPhoto();
     await readPhotos();
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/Li 2/);
-    expect(analyzeBtn()).toBeEnabled();
+    const leituras = mocks.preview.mock.calls.length;
     addItem('Café', 50);
-    expect(await screen.findByText('A lista mudou: a leitura das fotos fica por refazer.')).toBeInTheDocument();
-    // A nota da leitura que já não vale sai.
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent('');
-    expect(analyzeBtn()).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Anular' }));
-    await waitFor(() => expect(analyzeBtn()).toBeEnabled());
-    expect(screen.getByTestId('meal-read-note')).toHaveTextContent(/Li 2/);
-    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    addItem('Bolo', 40);
+    expect(screen.getByTestId('meal-items')).toHaveTextContent('Juntado depois de ler · 2');
+    fireEvent.change(screen.getByLabelText('Gramas de Café'), { target: { value: '60' } });
+    const bolo = screen.getByRole('group', { name: 'Bolo' });
+    fireEvent.click(within(bolo).getAllByRole('button').at(-1));
+    expect(screen.getByTestId('meal-read-items')).toBeInTheDocument();
+    expect(screen.queryByText(/a leitura das fotos fica por refazer/)).toBeNull();
+    expect(analyzeBtn()).toBeEnabled();
+    fireEvent.click(analyzeBtn());
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    const { body } = mocks.invoke.mock.calls[0][1];
+    expect(mocks.preview.mock.calls.length).toBe(leituras);
+    expect(body.reviewed).toBe(true);
+    expect(body.items_new).toEqual([{ name: 'Café', grams: 60 }]);
+    expect(body.items_written).toEqual([{ name: 'Pão', grams: 60 }, { name: 'Queijo', grams: 30 }]);
+    expect(body.items.map((i) => i.name)).toEqual(['Tosta mista', 'Sumo de laranja']);
+    // As perguntas da Carol sobre um alimento novo chegam na refeição, por responder.
+    await waitFor(() => expect(useAppStore.getState().meals[0]?.carol_questions).toEqual([pergunta]));
+  });
+
+  it('A4-3: acima de 30 alimentos, contando os lidos, diz-se no campo e não se junta', async () => {
+    const muitos = { ...PREVIEW_OK, data: { ...PREVIEW_OK.data, items: Array.from({ length: 29 }, (_, i) => ITEM(`Alimento ${i + 1}`, 50, 100)) } };
+    mocks.preview.mockResolvedValue(muitos);
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    addItem('Café', 50);
+    expect(screen.queryByTestId('meal-food-error')).toBeNull();
+    addItem('Bolacha', 20);
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('No máximo 30 alimentos por refeição, contando os lidos das fotos.');
+    expect(screen.getByPlaceholderText(/peito de frango grelhado/)).toHaveValue('Bolacha');
   });
 
   it('17.ª crítica (P2): tirar uma foto lida traz «Anular», que a repõe com a leitura', async () => {
@@ -1760,19 +1788,17 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it('trocar as fotos ou os escritos depois da leitura volta a pedi-la; as observações não', async () => {
+  it('trocar as fotos depois da leitura volta a pedi-la; os escritos e as observações não', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     render(<MealRegistration onClose={onClose} />);
     await addPhoto();
     await readPhotos();
     expect(analyzeBtn()).toBeEnabled();
 
-    // Um alimento escrito novo: a leitura já não vale.
+    // Um alimento escrito novo já não deita a leitura fora (A4-3): vai em items_new ao guardar.
     addItem('Café', null);
-    expect(analyzeBtn()).toBeDisabled();
-    expect(screen.queryByTestId('meal-read-items')).toBeNull();
-    await readPhotos();
     expect(analyzeBtn()).toBeEnabled();
+    expect(screen.getByTestId('meal-read-items')).toBeInTheDocument();
 
     // 19.ª crítica, P1: as observações escritas depois de ler já não deitam a leitura fora (o ecrã convida
     // a escrevê-las); vão no pedido ao guardar.

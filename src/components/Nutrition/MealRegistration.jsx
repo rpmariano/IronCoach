@@ -39,7 +39,7 @@ import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
-import { MEAL_MAX_QUESTIONS, gramsProblem, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
+import { MEAL_MAX_ITEMS, MEAL_MAX_ITEMS_TEXT, MEAL_MAX_QUESTIONS, gramsProblem, splitWrittenAfterRead, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 import { sameAccount } from '../../utils/accountScope';
 import { printsCount, printsFull, printsLeftOut } from '../../utils/printsText';
 
@@ -464,26 +464,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     });
   };
 
-  /* A leitura vale enquanto as fotos e os alimentos escritos forem os mesmos. As observações já não a
-     deitam fora (19.ª crítica, P1): o ecrã convida a escrevê-las depois de ler, e vão no pedido ao guardar. */
+  /* A leitura vale enquanto as fotos forem as mesmas. Juntar, mudar ou tirar um alimento escrito depois
+     de ler já não a deita fora (A4-3, contrato items_new do Backend c592f2f0/a5652c2a): o que mudou vai
+     em `items_new` ao guardar, e a Carol estima-o aí. As observações também não (19.ª crítica, P1). */
   const writtenSig = writtenSignature(manualItems);
-  const readValid = !!readState && readState.count === photos.length && readState.written === writtenSig;
-  const attemptValid = !!readAttempt && readAttempt.count === photos.length && readAttempt.written === writtenSig;
-  /* Mexer na lista ou nas observações depois de ler deixa a leitura por refazer (17.ª crítica, P2): era
-     sem aviso, e as gramas corrigidas e as respostas iam-se. Avisa uma vez, com «Anular», que repõe a
-     lista como estava, e a leitura com ela. As observações não: já não mexem na leitura, e repô-las
-     apagava o que se escreveu depois (revisão da 19.ª, grave 7). */
-  const validSnapRef = useRef(null);
-  useEffect(() => {
-    if (readValid) { validSnapRef.current = { manualItems }; return; }
-    const snap = validSnapRef.current;
-    validSnapRef.current = null;
-    if (!snap || !readState || readState.count !== photos.length) return;
-    showUndoToast(showToast, 'A lista mudou: a leitura das fotos fica por refazer.', () => {
-      setManualItems(snap.manualItems);
-      return true;
-    });
-  }, [writtenSig, readValid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readValid = !!readState && readState.count === photos.length;
+  /* Os escritos à vista: sem leitura, todos; com ela, os juntados depois (os de antes já vêm na lista lida). */
+  const writtenAfterRead = readValid ? splitWrittenAfterRead(readState, manualItems) : null;
+  const visibleManualItems = writtenAfterRead ? manualItems.filter((i) => writtenAfterRead.novosKeys.has(i.key)) : manualItems;
+  const attemptValid = !!readAttempt && readAttempt.count === photos.length;
   const needsRead = !mealIdToEdit && printsNeedRead({
     photosCount: photos.length,
     readCount: readValid ? readState.count : null,
@@ -529,7 +518,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadNote({ tone: 'warn', text: 'Não vi alimentos nas fotos. Escreve-os abaixo, ou guarda assim: eu volto a olhar para elas ao guardar.' });
       } else {
         const qs = readQuestions(res.data, MEAL_MAX_QUESTIONS);
-        setReadState({ count, written, items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [], notes: notesAtRead });
+        setReadState({ count, written, writtenItems: writtenItemsPayload(manualItems), items, facts: Array.isArray(res.data?.facts) ? res.data.facts : [], notes: notesAtRead });
         setReadQs(qs);
         setReadAnswers({});
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
@@ -616,12 +605,14 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com a leitura revista, grava o que ele reviu e as respostas — sem voltar a ler as fotos.
     // Sem ela (a leitura falhou), a Carol lê as fotos ao gravar, como antes.
     const writtenItems = writtenItemsPayload(manualItems);
+    const { atRead, novos } = readValid ? splitWrittenAfterRead(readState, manualItems) : { atRead: writtenItems, novos: [] };
     const reviewedBody = readValid ? {
       reviewed: true,
       items: reviewedItemsPayload(readState.items),
       ...questionsPayload(readQs, readAnswers, undefined, MEAL_MAX_QUESTIONS),
       facts: readState.facts,
-      ...(writtenItems.length ? { items_written: writtenItems } : {}),
+      ...(atRead.length ? { items_written: atRead } : {}),
+      ...(novos.length ? { items_new: novos } : {}),
     } : (manualItems.length ? { items: manualItems.map(i => ({ name: i.name, grams: i.grams })) } : {});
     const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
       body: {
@@ -674,6 +665,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const badGrams = unreadableText(itemGramsRef.current) || gramsProblem(trimmedGrams);
     if (badGrams) { setFoodError(badGrams); itemGramsRef.current?.focus(); return; }
 
+    // Com a leitura, o servidor aceita até 30 alimentos, contando os lidos (A4-3): diz-se no campo.
+    if (readValid && readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length >= MEAL_MAX_ITEMS) {
+      setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
+    }
     setErrorMsg('');
     setFoodError('');
     setManualItems(prev => [...prev, { key: `${Date.now()}-${prev.length}`, name, grams }]);
@@ -950,8 +945,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // #106: com fotos por ler, o primeiro passo é lê-las.
     if (needsRead) { handleRead(); return; }
     if (readValid) {
-      const problem = unreadableGrams() || reviewedItemsProblem(readState.items);
+      const problem = unreadableGrams() || reviewedItemsProblem(readState.items) || writtenItemsProblem(manualItems);
       if (problem) { failGrams(problem); return; }
+      if (readState.items.length + splitWrittenAfterRead(readState, manualItems).novos.length > MEAL_MAX_ITEMS) {
+        setFoodError(MEAL_MAX_ITEMS_TEXT); itemNameRef.current?.focus(); return;
+      }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
     analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
@@ -1495,13 +1493,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
             </div>
           )}
 
-          {manualItems.length > 0 && !readValid && (
+          {visibleManualItems.length > 0 && (
             <div className="mealreg-list" data-testid="meal-items">
               {!isEditing && (
-                <p className="mealreg-label">Nesta refeição · {manualItems.length}</p>
+                <p className="mealreg-label">{readValid ? 'Juntado depois de ler' : 'Nesta refeição'} · {visibleManualItems.length}</p>
               )}
               {/* #100: o mais recente primeiro — cada alimento novo empurra os anteriores para baixo. */}
-              {[...manualItems].reverse().map(item => (
+              {[...visibleManualItems].reverse().map(item => (
                 <WithFieldError key={item.key} id={`mr-gramas-${item.key}`}>{(onProblem) => (
                 <div id={`mr-item-${item.key}`} tabIndex={-1} role="group" aria-label={item.name} className="mealreg-row outline-none">
                   {isEditing ? (

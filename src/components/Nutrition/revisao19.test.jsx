@@ -104,13 +104,14 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
 
 
   const monta = async () => { const { ToastProvider } = await import('../shared/ToastProvider'); render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>); };
-  it('G: Anular não apaga as observações escritas depois', async () => {
+  it('G: juntar um alimento depois de escrever as observações não as apaga, e a leitura fica', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     await monta(); await addPhoto(); await readPhotos();
     fireEvent.change(screen.getByPlaceholderText(/Detalhes que mudam os valores/), { target: { value: 'com um copo de leite' } });
     addItem('Banana', 100);
-    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    expect(screen.getByTestId('meal-read-items')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Detalhes que mudam os valores/)).toHaveValue('com um copo de leite');
   });
   it('P: «Ler outra vez» que falha mantém a leitura e as correções', async () => {
