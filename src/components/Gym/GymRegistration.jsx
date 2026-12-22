@@ -40,7 +40,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import '../../styles/v2-components.css';
 import '../../styles/v2-partilhadas.css';
@@ -914,7 +914,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const primaryAction = shotStage && !photos.length ? (
     <AwaitingReadAction label="Guardar treino" hint="Junta os prints da app de treino, ou preenche à mão." />
   ) : isEditing && !isFormDirty && !isSaving && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : isEditing ? (
     <SaveRecordButton
       id="gr-guardar"

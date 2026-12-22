@@ -7,7 +7,12 @@ import { distanceUnitOf, formatDurationInput, parseDurationInput } from './gymSe
    e 720 kg numa pesagem. Os limites apanham o erro de entrada (um zero a mais, as horas em falta), e
    ficam para lá dos extremos reais: um atleta verdadeiro nunca os encontra. */
 
-const fmt = (n) => String(n).replace('.', ',');
+// Com separador de milhares (19.ª crítica, P3: «entre 800 e 10000 kcal»): 10 000, à portuguesa.
+const fmt = (n) => {
+  const [int, dec] = String(n).split('.');
+  const grupos = Math.abs(Number(int)) >= 10000 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : int;
+  return dec != null ? `${grupos},${dec}` : grupos;
+};
 
 /* ── A corrida, fora de uma prova da agenda ─────────────────────────────
    Na prova manda o checkRaceTime com o objetivo. Aqui não há referência, e a distância pode ser

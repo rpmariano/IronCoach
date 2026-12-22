@@ -245,7 +245,7 @@ describe('racePlanEngine — calculateRaceTrainingPlan', () => {
     expect(plan.carolAnalysis.overviewText).toMatch(/ainda não tenho nenhuma corrida tua registada/);
     expect(plan.carolAnalysis.overviewText).toMatch(/o ciclo ficou comprimido/);
     // O artigo pela fase (revisão pré-deploy de 2026-09-25): "no Polimento".
-    expect(plan.carolAnalysis.overviewText).toMatch(/^Estás no Polimento \(Taper\), semana /);
+    expect(plan.carolAnalysis.overviewText).toMatch(/^Estás no Polimento \(taper\), semana /);
 
     // Com corridas na fase ativa, mantém o texto original (com dado real a citar).
     const withRuns = calculateRaceTrainingPlan({

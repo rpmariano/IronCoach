@@ -12,6 +12,7 @@
 import { assessRaceViability, knownRecentWeeklyVolume } from './raceViability';
 import { formatPace, findRaceRun } from './run';
 import { dayLabel } from './dayLabel';
+import { sentenceCase } from './phaseLabelsV2';
 import { isTrainingPlan } from './planAcceptance';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -446,7 +447,8 @@ export function calculateRaceTrainingPlan({ race, profile = {}, runs = [], today
      reparador, a hidratação") e sem falar de si na terceira pessoa. */
   let carolOverviewText = '';
   const faltam = (n) => (n === 1 ? 'Falta 1 dia' : `Faltam ${n} dias`);
-  const naFase = `${currentPhase.em || 'na'} ${currentPhase.name}`;
+  // Na fala, o nome da fase com maiúscula só no início, como no resto (19.ª crítica, P3: «Pico de Carga»).
+  const naFase = `${currentPhase.em || 'na'} ${sentenceCase(currentPhase.name)}`;
   if (daysToRace < 0) {
     // Semanas depois, a recuperação já passou: não se repete "agora são N dias".
     carolOverviewText = -daysToRace < recoveryDays

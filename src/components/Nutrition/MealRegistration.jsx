@@ -37,7 +37,7 @@ import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import { MEAL_MAX_ITEMS, MEAL_MAX_ITEMS_TEXT, MEAL_MAX_QUESTIONS, gramsProblem, splitWrittenAfterRead, mealReadNote, previewItems, reviewedItemsPayload, reviewedItemsProblem, writtenItemsPayload, writtenItemsProblem, writtenSignature } from '../../utils/mealRead';
 import { sameAccount } from '../../utils/accountScope';
@@ -1037,7 +1037,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   ) : emptyEdit && !isAnalyzing ? (
     <BlockedAction label="Guardar alterações" reason={EMPTY_TEXT} />
   ) : isEditing && !isFormDirty && !isAnalyzing && !(analysis.hasFailed && !analysis.quota) && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : isEditing ? (
     <SaveRecordButton
       onClick={handleSaveEdit}

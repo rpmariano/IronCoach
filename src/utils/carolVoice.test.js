@@ -66,7 +66,7 @@ describe('racePlanEngine — carolOverviewText, cada ramo na voz dela', () => {
     const raceDate = iso(-40); // dentro do macrociclo, fora da semana da prova
     const runs = Array.from({ length: 6 }, (_, i) => ({ date: iso(i * 3), distance_km: 8, duration_seconds: 2700, kind: 'treino' }));
     const text = overview({ date: raceDate }, runs);
-    expect(text).toMatch(/^Estás na Base Aeróbica, semana /);
+    expect(text).toMatch(/^Estás na Base aeróbica, semana /);
     semRotina(text);
     // Terceira revisão (2026-09-25): o que a fase quer, sem repetir o cartão
     // da fase (as fáceis, o volume), e o volume com vírgula.

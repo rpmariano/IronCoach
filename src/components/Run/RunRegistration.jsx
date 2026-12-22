@@ -61,7 +61,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
-import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
+import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
 import { PrintQuestions, questionsPayload, readQuestions } from '../shared/CarolQuestionsForm';
 import ReadDateQuestion from './ReadDateQuestion';
 import { useDesignV2, isDesignV2 } from '../../utils/designV2';
@@ -2965,7 +2965,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const analysisFailed = analysis.hasFailed && !analysis.quota;
   const saveLabel = isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`;
   const primaryActionBase = runIdToEdit && !isFormDirty && !isSubmitting && !analysisFailed && !needsReanalysis ? (
-    <BlockedAction label="Guardar alterações" reason={null} />
+    <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : runIdToEdit ? (
     <SaveRecordButton
       onClick={() => handleSaveCorrida(false, needsReanalysis)}
