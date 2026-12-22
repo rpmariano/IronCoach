@@ -431,6 +431,18 @@ export function valueProblem(key, raw, saved = null) {
 export function goalValueProblem(key, draft = {}, saved = null) {
   const own = valueProblem(key, draft[key], saved?.[key]);
   if (own) return own;
+  /* O peso-alvo pela altura (19.ª crítica, P2): 30 kg ou 200 kg num atleta de 178 cm passavam sem data.
+     Fora de um IMC de 15 a 40 diz-se, com o intervalo em kg para esta altura. */
+  if (key === 'goal_weight_kg') {
+    const alvo = readNumber(draft.goal_weight_kg);
+    const cm = readNumber(draft.height_cm ?? saved?.height_cm);
+    if (alvo === null || !(cm >= 100 && cm <= 250) || sameAsSaved(draft.goal_weight_kg, saved?.goal_weight_kg)) return null;
+    const m2 = (cm / 100) ** 2;
+    const [min, max] = [Math.ceil(15 * m2), Math.floor(40 * m2)];
+    return alvo < min || alvo > max
+      ? `Peso-alvo: ${fmt(alvo)} kg não é um peso saudável para ${fmt(cm)} cm. Escreve um valor entre ${fmt(min)} e ${fmt(max)} kg.`
+      : null;
+  }
   const part = key.replace(/^goal_/, '');
   if (!PART_OF_WEIGHT.includes(part)) return null;
   const v = readNumber(draft[key]);

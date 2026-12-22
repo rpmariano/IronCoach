@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty } from './plausibleValues';
+import { clockProblem, goalTimeText, raceGoalProblem, declaredRaceProblems, weeklyHabitProblems, runTimeProblem, bodyMetricProblem, gymValueProblem, gymIsEmpty, goalValueProblem } from './plausibleValues';
 
 const LABELS = [
   { key: 'weight_kg', label: 'Peso', unit: 'kg' },
@@ -233,5 +233,17 @@ describe('gymValueProblem · os limites do cardio', () => {
   it('valores normais passam; o que já estava gravado, tal e qual, também', () => {
     expect(gymValueProblem({ exercises: [passadeira({ durationMin: '30', distance: '5,2' })] })).toBeNull();
     expect(gymValueProblem({ exercises: [passadeira({ durationMin: '99999' })] }, { exercises: [passadeira({ durationMin: 99999 })] })).toBeNull();
+  });
+});
+
+// 19.ª crítica, P2: peso-alvo de 30 kg ou 200 kg num atleta de 178 cm passava.
+describe('goalValueProblem · o peso-alvo pela altura', () => {
+  it('fora de um IMC de 15 a 40 diz-se, com o intervalo em kg', () => {
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30, height_cm: 178 })).toBe('Peso-alvo: 30 kg não é um peso saudável para 178 cm. Escreve um valor entre 48 e 126 kg.');
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 200 }, { height_cm: 178 })).toMatch(/^Peso-alvo: 200 kg/);
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 72, height_cm: 178 })).toBeNull();
+    // Sem altura não se sabe; o já gravado em que ninguém mexeu não trava.
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30 })).toBeNull();
+    expect(goalValueProblem('goal_weight_kg', { goal_weight_kg: 30, height_cm: 178 }, { goal_weight_kg: 30 })).toBeNull();
   });
 });
