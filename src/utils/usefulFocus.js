@@ -47,8 +47,11 @@ export function isFocusLost() {
   return !at || at === document.body || !!at.matches?.('h1, h2, main');
 }
 
+/* A rede geral só age com o foco no body: um título focado de propósito (a «Classificação» do Troféu)
+   não é foco perdido para ela. Só quem devolve o foco a um botão depois de uma falha usa isFocusLost. */
 export function rescueFocus(preferred = null) {
-  if (isFocusLost()) focusUseful(preferred);
+  const at = typeof document === 'undefined' ? null : document.activeElement;
+  if (!at || at === document.body) focusUseful(preferred);
 }
 
 /** Depois de um diálogo ou de um ecrã que fecha: já, se saiu logo; senão quando a animação de saída acabar. */
@@ -64,7 +67,7 @@ export function refocusIfLost(id) {
   const tentar = (vezes) => setTimeout(() => {
     const el = document.getElementById(id);
     if (el?.disabled && vezes > 0) tentar(vezes - 1);
-    else rescueFocus(el);
+    else if (isFocusLost()) focusUseful(el);
   }, 30);
   tentar(10);
 }
