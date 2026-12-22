@@ -1284,7 +1284,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                 key={t.key}
                 type="button"
                 aria-pressed={isActive}
-                className="v2-btn is-quiet is-sm is-auto"
+                className="v2-btn is-quiet is-pick is-area-nutrition is-sm is-auto"
                 onClick={() => {
                   setMealType(t.key);
                   // A hora sugerida segue o tipo enquanto o atleta não a tocar.

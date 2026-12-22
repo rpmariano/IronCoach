@@ -3095,7 +3095,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             type="button"
             aria-pressed={runEffortRpe === i + 1}
             onClick={() => { setRunEffortRpe(runEffortRpe === i + 1 ? 0 : i + 1); setIsFormDirty(true); }}
-            className="v2-btn is-quiet is-sm v2-num"
+            className="v2-btn is-quiet is-pick is-area-run is-sm v2-num"
           >
             {i + 1}
           </button>
