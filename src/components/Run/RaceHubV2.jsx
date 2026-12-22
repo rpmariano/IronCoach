@@ -18,6 +18,16 @@ import { pacingRouteInput } from '../../utils/coursePacing';
 
 const nf1 = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 1 });
 const kmN = (v) => nf1.format(Math.round(Number(v) * 10) / 10);
+/** O abastecimento por tipo, pela ordem em que aparece: [{ label: 'Água', kms: ['5', '10'] }]. */
+export function fuelLines(fuel) {
+  const porTipo = new Map();
+  for (const f of fuel || []) {
+    const label = String(FUEL_LABEL[f.what] || f.what);
+    if (!porTipo.has(label)) porTipo.set(label, []);
+    porTipo.get(label).push(kmN(f.km));
+  }
+  return [...porTipo].map(([label, kms]) => ({ label: label.charAt(0).toUpperCase() + label.slice(1), kms }));
+}
 
 function Say({ text, testId }) {
   if (!text) return null;
@@ -80,7 +90,12 @@ function Splits({ plan }) {
       {plan.fuel?.length > 0 && (
         <div className="v2-sp is-stop" data-testid="race-hub-v2-fuel">
           <span className="v2-km">Abastecer</span>
-          <span className="v2-w">{plan.fuel.map((f) => `km ${kmN(f.km)}, ${String(FUEL_LABEL[f.what] || f.what).toLowerCase()}`).join('; ')}</span>
+          {/* Por tipo, uma linha cada, a quebrar (19.ª crítica, P1): numa só linha cortava-se no km 14 de 13 abastecimentos. */}
+          <span className="v2-w v2-fuel">
+            {fuelLines(plan.fuel).map(({ label, kms }) => (
+              <span key={label} className="v2-fuel-l" data-testid="race-hub-v2-fuel-line">{label}: km {kms.join(', ')}</span>
+            ))}
+          </span>
         </div>
       )}
     </div>
