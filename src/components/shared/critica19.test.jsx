@@ -148,3 +148,15 @@ describe('A6-5 · voltar ao topo do conteúdo não fecha a folha', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('A2-7 · A3-5 · o cabeçalho do PremiumModal', () => {
+  it('o título quebra em linhas e o grupo dele encolhe; o ✕ fica', async () => {
+    const { default: PremiumModal } = await import('./PremiumModal');
+    monta(<PremiumModal isOpen onClose={() => {}} title="Eliminar «Longo de domingo» de 17 de dezembro?">texto</PremiumModal>);
+    const titulo = screen.getByRole('heading', { name: /Longo de domingo/ });
+    expect(titulo.className).not.toMatch(/\btruncate\b/);
+    expect(screen.getByTestId('premium-modal-head').className).toMatch(/\bmin-w-0\b/);
+    expect(screen.getByTestId('premium-modal-head').className).toMatch(/\bflex-1\b/);
+    expect(screen.getByRole('button', { name: 'Fechar' }).className).toMatch(/\bshrink-0\b/);
+  });
+});
