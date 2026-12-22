@@ -29,11 +29,18 @@ export function totalFromPace(distanceKm, paceSecondsPerKm) {
    mesmo que "21.1", senão a meia maratona não se consegue escrever. */
 export function parseDistanceKm(raw) {
   if (raw === null || raw === undefined) return null;
-  const s = String(raw).trim().replace(',', '.');
+  /* Aceita a unidade (19.ª crítica): «10 km» e «5000 m» (ou «5 000 m») davam erro. Sem unidade, km. */
+  let s = String(raw).trim().toLowerCase().replace(/\s+(?=\d{3}\b)/g, '').replace(',', '.');
+  let fator = 1;
+  const unidade = s.match(/\s*(km|m)$/);
+  if (unidade) {
+    fator = unidade[1] === 'm' ? 0.001 : 1;
+    s = s.slice(0, unidade.index).trim();
+  }
   if (!s) return null;
   const n = Number(s);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return n;
+  return Math.round(n * fator * 10000) / 10000;
 }
 
 /** "21.1" → "21,1 km"; corta o ".0" que só faz ruído ("5.0 km" → "5 km"). */

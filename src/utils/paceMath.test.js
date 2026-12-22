@@ -48,6 +48,17 @@ describe('parseDistanceKm — a vírgula é o separador decimal em português', 
     expect(parseDistanceKm('0')).toBeNull();
     expect(parseDistanceKm('-5')).toBeNull();
   });
+
+  // 19.ª crítica: a unidade escrita também se lê.
+  it('aceita «10 km», «10km», «5000 m» e «5 000 m»', () => {
+    expect(parseDistanceKm('10 km')).toBe(10);
+    expect(parseDistanceKm('10km')).toBe(10);
+    expect(parseDistanceKm('21,1 km')).toBe(21.1);
+    expect(parseDistanceKm('5000 m')).toBe(5);
+    expect(parseDistanceKm('5 000 m')).toBe(5);
+    expect(parseDistanceKm('400m')).toBe(0.4);
+    expect(parseDistanceKm('km')).toBeNull();
+  });
 });
 
 describe('formatDistanceKm', () => {

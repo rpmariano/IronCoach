@@ -34,6 +34,8 @@ export default function PaceCalculatorSheet({ onClose }) {
   const [ritmo, setRitmo] = useState('5:30');
   const [tempo, setTempo] = useState('');
   const [ultimo, setUltimo] = useState('ritmo');
+  // O que o atleta escreveu de facto (19.ª crítica): o ritmo de exemplo não é «escrito por ti».
+  const [escritos, setEscritos] = useState({});
 
   const km = parseDistanceKm(distancia);
   const ritmoSeg = parseDurationToSeconds(ritmo);
@@ -42,7 +44,8 @@ export default function PaceCalculatorSheet({ onClose }) {
   // Fora dos limites não há conta: diz-se o que escrever, em vez de um número impossível ou cortado
   // (12.ª crítica, P3).
   // Um por campo, por baixo dele (14.ª crítica, P3): antes era uma frase só, a do primeiro.
-  const problemas = paceCalcProblems({ distance: distancia, km, pace: ritmo, paceSecs: ritmoSeg, time: tempo, timeSecs: tempoSeg, typed: ultimo });
+  // A distância já lida (aceita «10 km» e «5000 m»); sem leitura, o texto, para a frase do erro.
+  const problemas = paceCalcProblems({ distance: km != null ? String(km) : distancia, km, pace: ritmo, paceSecs: ritmoSeg, time: tempo, timeSecs: tempoSeg, typed: ultimo });
   const problema = Object.keys(problemas).length > 0;
   // A frase só aparece ao sair do campo, como nos registos: a escrever «21,1», o «2» é a meio. Mexer na
   // distância muda a conta dos outros dois, por isso cala também os deles até se sair dela.
@@ -88,7 +91,7 @@ export default function PaceCalculatorSheet({ onClose }) {
               {...erro('distancia')}
               onChange={(e) => { setDistancia(e.target.value); escreve('distancia'); }}
               onBlur={() => sai('distancia')}
-              placeholder="ex.: 21,1"
+              placeholder="ex.: 21,1 ou 5000 m"
               className="v2-fol-input bg-transparent"
             />
             <span className="v2-fol-unit">km</span>
@@ -98,7 +101,8 @@ export default function PaceCalculatorSheet({ onClose }) {
             {DISTANCIAS_RAPIDAS.map((d) => (
               <Chip
                 key={d.km}
-                variant="light"
+                /* A escolhida vê-se (19.ª crítica): a tinta da corrida, como a escolha marcada nos registos. */
+                variant="run"
                 rounded="xl"
                 active={km === d.km}
                 aria-pressed={km === d.km}
@@ -121,7 +125,8 @@ export default function PaceCalculatorSheet({ onClose }) {
               valor={ritmoMostrado}
               derivado={ultimo !== 'ritmo'}
               erro={erro('ritmo')}
-              onChange={(v) => { setRitmo(v); setUltimo('ritmo'); escreve('ritmo'); }}
+              escrito={!!escritos.ritmo}
+              onChange={(v) => { setRitmo(v); setUltimo('ritmo'); escreve('ritmo'); setEscritos((e) => ({ ...e, ritmo: true })); }}
               onBlur={() => sai('ritmo')}
               frase={frase('ritmo')}
             />
@@ -132,7 +137,8 @@ export default function PaceCalculatorSheet({ onClose }) {
               valor={tempoMostrado}
               derivado={ultimo !== 'tempo'}
               erro={erro('tempo')}
-              onChange={(v) => { setTempo(v); setUltimo('tempo'); escreve('tempo'); }}
+              escrito={!!escritos.tempo}
+              onChange={(v) => { setTempo(v); setUltimo('tempo'); escreve('tempo'); setEscritos((e) => ({ ...e, tempo: true })); }}
               onBlur={() => sai('tempo')}
               frase={frase('tempo')}
             />
@@ -144,7 +150,8 @@ export default function PaceCalculatorSheet({ onClose }) {
             e é ela que confirma qual das três coisas mudou. */}
         {completo ? (
           <p className="v2-fol-result" data-testid="pace-resultado" aria-live="polite">
-            <b>{formatDistanceKm(km)}</b> a <b>{formatPaceKm(ritmoFinal)}</b> são <b>{formatDuration(tempoFinal)}</b>
+            {/* «21,1 km», como no resto da app (19.ª crítica): 21,0975 mostrava as quatro casas. */}
+            <b>{formatDistanceKm(Math.round(km * 10) / 10)}</b> a <b>{formatPaceKm(ritmoFinal)}</b> são <b>{formatDuration(tempoFinal)}</b>
           </p>
         ) : algumAVista ? null : (
           <p className="v2-fol-result v2-fol-note" data-testid="pace-resultado-vazio">
@@ -160,7 +167,7 @@ export default function PaceCalculatorSheet({ onClose }) {
    preencheu: fundo da corrida e "calculado" por baixo, para o atleta nunca
    ter dúvidas sobre qual dos dois é a resposta. Continua editável — escrever
    nele passa a ser o valor escrito e inverte os papéis. */
-function CampoTempo({ id, rotulo, sufixo, valor, derivado, erro, onChange, onBlur, frase = null }) {
+function CampoTempo({ id, rotulo, sufixo, valor, derivado, escrito = true, erro, onChange, onBlur, frase = null }) {
   return (
     <div className="v2-fol-cell">
       <label htmlFor={id}>{rotulo}</label>
@@ -179,7 +186,7 @@ function CampoTempo({ id, rotulo, sufixo, valor, derivado, erro, onChange, onBlu
         {sufixo && <span aria-hidden="true" className="v2-fol-suffix">{sufixo}</span>}
       </div>
       <span className={`v2-fol-src ${derivado ? 'is-derived' : ''}`}>
-        {derivado ? 'calculado' : 'escrito por ti'}
+        {derivado ? 'calculado' : escrito ? 'escrito por ti' : '\u00a0'}
       </span>
       {frase}
     </div>

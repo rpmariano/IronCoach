@@ -59,7 +59,8 @@ describe('PaceCalculatorSheet — escreve um, sai o outro', () => {
   it('o campo derivado diz que é calculado, e o escrito diz que é do atleta', () => {
     abrir();
     expect(screen.getAllByText('calculado')).toHaveLength(1);
-    expect(screen.getAllByText('escrito por ti')).toHaveLength(1);
+    // O ritmo de exemplo ninguém o escreveu (19.ª crítica): não diz «escrito por ti».
+    expect(screen.queryAllByText('escrito por ti')).toHaveLength(0);
     // Escrever no derivado inverte os papéis, sem nunca haver dois calculados.
     fireEvent.change(tempo(), { target: { value: '4000' } });
     expect(screen.getAllByText('calculado')).toHaveLength(1);
@@ -138,5 +139,21 @@ describe('as distâncias rápidas (14.ª crítica, P3)', () => {
   it('a meia diz-se por extenso', () => {
     abrir();
     expect(screen.getByRole('button', { name: 'Distância Meia maratona' })).toHaveTextContent('Meia maratona');
+  });
+});
+
+// 19.ª crítica: «10 km» e «5000 m» lêem-se; 21,0975 mostra «21,1 km»; o exemplo não é «escrito por ti».
+describe('a calculadora, 19.ª crítica', () => {
+  it('lê a unidade, arredonda a distância do resultado e só diz «escrito por ti» do que se escreveu', () => {
+    abrir();
+    expect(screen.queryByText('escrito por ti')).toBeNull();
+    const dist = screen.getByTestId('pace-distancia');
+    fireEvent.change(dist, { target: { value: '5000 m' } });
+    fireEvent.blur(dist);
+    expect(screen.getByTestId('pace-resultado')).toHaveTextContent('5 km a 5:30 /km são 27:30');
+    fireEvent.change(dist, { target: { value: '21,0975' } });
+    expect(screen.getByTestId('pace-resultado')).toHaveTextContent(/^21,1 km a/);
+    fireEvent.change(screen.getByLabelText('Ritmo'), { target: { value: '500' } });
+    expect(screen.getByText('escrito por ti')).toBeInTheDocument();
   });
 });
