@@ -51,3 +51,5 @@
 @media (prefers-reduced-motion: reduce) {
   .v2-week-track { transition: none !important; }
 }
+/* A metade cheia do dia parcial leva o aro das outras marcas cheias (no Claro; nos escuros, nenhum). */
+.v2-week-half { stroke: var(--v2-mark-stroke, none); stroke-width: 1.5; }

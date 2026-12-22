@@ -350,6 +350,9 @@ describe('o estado do dia na faixa (dayStatus)', () => {
     await renderHome();
     expect(dias()[2]).toHaveAttribute('aria-label', 'quarta: 1 de 2 feitos, ginásio por registar');
     expect(dias()[2].querySelector('[data-state="parcial"]')).toBeTruthy();
+    // 19.ª crítica: a metade cheia com a cor das outras marcas cheias (o néon, com aro no Claro).
+    const metade = dias()[2].querySelector('[data-state="parcial"] .v2-week-half');
+    expect(metade).toHaveAttribute('fill', 'var(--v2-week-run)');
     expect(dias()[2]).toHaveTextContent('1 de 2');
     fireEvent.click(dias()[2]);
     fireEvent.click(screen.getByTestId('home-v2-day-register'));

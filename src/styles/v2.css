@@ -371,6 +371,7 @@ html.design-v2 {
   --v2-week-run: var(--fill-run);
   --v2-week-gym: var(--fill-gym);
   --v2-mark-ring: none;
+  --v2-mark-stroke: none;
   --v2-week-race: var(--race);
 }
 
@@ -560,6 +561,8 @@ html.design-v2[data-ui-theme="claro"] {
   --fill-nutrition: #dcb2ff;
   --fill-body: #ff7cc4;
   --v2-mark-ring: 0 0 0 1.5px var(--fill-ink);
+  /* O mesmo aro na metade cheia do dia parcial (um path de SVG, sem box-shadow). */
+  --v2-mark-stroke: var(--fill-ink);
   --v2-run-ink: #ffffff;
   --warn: #ae3a0a;
   --warn-soft: #ae3a0a;

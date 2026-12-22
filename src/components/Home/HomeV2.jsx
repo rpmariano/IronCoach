@@ -267,11 +267,13 @@ const reducedMotion = () => typeof window === 'undefined' || typeof window.match
 // A faixa tem 300% de largura: 100%/3 é uma semana. -1 é a do meio.
 const trackAt = (weeks, px = 0) => `translateX(calc(${weeks} * 100% / 3 + ${px}px))`;
 
-/* O dia parcial (9.ª crítica, P2): metade cheia na cor do que se fez, o contorno na do que falta. */
+/* O dia parcial (9.ª crítica, P2): metade cheia na cor do que se fez, o contorno na do que falta.
+   A metade cheia é a cor das outras marcas cheias (KIND_DOT), com o aro escuro no Claro
+   (.v2-week-half, 19.ª crítica): no Claro era azul e verde escuros, ao lado do néon com aro. */
 const HalfDot = ({ done, open }) => (
   <svg className="v2-week-hollow" data-kind={done} data-state="parcial" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <circle cx="8" cy="8" r="6" fill="none" stroke={KIND_LINE[open]} strokeWidth="2" />
-    <path d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_LINE[done]} />
+    <path className="v2-week-half" d="M8 1 A7 7 0 0 0 8 15 Z" fill={KIND_DOT[done] || KIND_LINE[done]} />
   </svg>
 );
 
