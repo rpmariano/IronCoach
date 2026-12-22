@@ -59,7 +59,11 @@ describe('RaceHubView — Design v2', () => {
     expect(screen.getByTestId('race-hub-v2-carol')).toHaveTextContent(/^Carol\. /);
     // O resto recolhido, nas secções de sempre.
     expect(within(screen.getByTestId('race-hub-macro')).getAllByRole('button')[0]).toHaveAttribute('aria-expanded', 'false');
-    expect(within(screen.getByTestId('race-hub-carol-section')).getAllByRole('button')[0]).toHaveAttribute('aria-expanded', 'false');
+    // 19.ª crítica, A2-4: sem volume, perfil de carga nem alertas, «Como chegaste aqui» é uma linha que não abre.
+    const comoChegaste = screen.getByTestId('race-hub-carol-section');
+    expect(comoChegaste).toHaveAttribute('data-empty', 'true');
+    expect(within(comoChegaste).queryByRole('button')).toBeNull();
+    expect(comoChegaste).toHaveTextContent(/Prontidão/);
     expect(hub.textContent).not.toMatch(SIGLAS);
     expect(screen.getByTestId('race-hub-v2-main').textContent).not.toMatch(/—/);
   });

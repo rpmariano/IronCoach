@@ -89,11 +89,26 @@ export function formatKmPt(km) {
    resumo, e o conteúdo por baixo. Fechada, o conteúdo fica montado mas escondido (hidden): o que
    está lá dentro (o GPX, por exemplo) não perde o estado ao fechar e abrir. Quem precisa de saber
    se está aberta (o gráfico do GPX, que escondido se mediria a 0×0) passa uma função: children(open). */
-function HubCollapsible({ id, title, summary = null, defaultOpen = false, nested = false, testId, children }) {
+function HubCollapsible({ id, title, summary = null, defaultOpen = false, nested = false, empty = false, testId, children }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = `rh-collapsible-${id}`;
   // Um título a sério (12.ª crítica): o hub só tinha o h1.
   const H = nested ? 'h3' : 'h2';
+  /* Sem nada dentro, uma linha que não abre (19.ª crítica, A2-4): abria uma caixa vazia. O resumo fica. */
+  if (empty) {
+    return (
+      <section className={nested ? 'rh-collapsible rh-collapsible-nested' : 'rh-collapsible'} data-testid={testId} data-empty="true">
+        <H className="m-0">
+          <span className="v2-row">
+            <span className="v2-row-m">
+              <span className="v2-row-t">{title}</span>
+              {summary && <span className="v2-row-s truncate">{summary}</span>}
+            </span>
+          </span>
+        </H>
+      </section>
+    );
+  }
   return (
     <section className={nested ? 'rh-collapsible rh-collapsible-nested' : 'rh-collapsible'} data-testid={testId} data-open={open ? 'true' : 'false'}>
       <H className="m-0">
@@ -173,6 +188,11 @@ export default function RaceHubView({
   const volumeNote = moreVolumeHere ? null : volumeReadingNote(volumeOutlook);
   // Os outros alertas de viabilidade ficam; o do volume passa à leitura acima.
   const viabilityAlerts = plan.viability.flags.filter((f) => f !== 'volume_insuficiente');
+  /* «Como chegaste aqui» sem volume, perfil de carga nem alertas abria uma caixa vazia no v2 (19.ª
+     crítica, A2-4). O perfil de carga mostra-se nas condições de LoadProfileCard. */
+  const loadChoiceOn = useFeature('load_profile_choice');
+  const temPerfilCarga = !!(loadChoiceOn && race?.id && loadState?.race?.id === race.id);
+  const comoChegasteVazio = v2 && !volumeLine && !temPerfilCarga && viabilityAlerts.length === 0;
 
   const {
     raceDate,
@@ -1248,7 +1268,7 @@ export default function RaceHubView({
         fetchingWebInfo={fetchingWebInfo}
         extras={extras}
         carolSection={(
-          <HubCollapsible id="carol" title="Como chegaste aqui" summary={readinessTextV2(readiness)} testId="race-hub-carol-section">
+          <HubCollapsible id="carol" title="Como chegaste aqui" summary={readinessTextV2(readiness)} empty={comoChegasteVazio} testId="race-hub-carol-section">
             {carol}
           </HubCollapsible>
         )}
@@ -1272,7 +1292,7 @@ export default function RaceHubView({
           {/* A frase da Carol do dia («É dia de prova…») vale agora: logo a seguir ao plano. */}
           <p className="rh-hub-day-line" data-testid="race-hub-day-line">{carolAnalysis.overviewText}</p>
           {extras}
-          <HubCollapsible id="carol" title="Como chegaste aqui" summary={v2 ? readinessTextV2(readiness) : (calibrating ? 'Prontidão a calibrar' : `Prontidão ${readinessTitle} (${readiness.score}%)`)} testId="race-hub-carol-section">
+          <HubCollapsible id="carol" title="Como chegaste aqui" summary={v2 ? readinessTextV2(readiness) : (calibrating ? 'Prontidão a calibrar' : `Prontidão ${readinessTitle} (${readiness.score}%)`)} empty={comoChegasteVazio} testId="race-hub-carol-section">
             {carol}
           </HubCollapsible>
         </>
