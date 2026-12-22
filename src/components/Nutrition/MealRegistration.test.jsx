@@ -1679,6 +1679,16 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(useAppStore.getState().meals[0]?.carol_questions).toEqual([pergunta]));
   });
 
+  // 19.ª crítica, A4-9: a leitura bateu na quota; a barra já não promete «A análise vem logo a seguir».
+  it('A4-9: leitura na quota do dia, sem a promessa da análise na barra', async () => {
+    mocks.preview.mockResolvedValue({ data: null, error: 'Por hoje já chegámos ao limite. Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<MealRegistration onClose={onClose} />);
+    await addPhoto();
+    await readPhotos();
+    expect(analyzeBtn()).toBeEnabled();
+    expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
+  });
+
   it('A4-3: acima de 30 alimentos, contando os lidos, diz-se no campo e não se junta', async () => {
     const muitos = { ...PREVIEW_OK, data: { ...PREVIEW_OK.data, items: Array.from({ length: 29 }, (_, i) => ITEM(`Alimento ${i + 1}`, 50, 100)) } };
     mocks.preview.mockResolvedValue(muitos);

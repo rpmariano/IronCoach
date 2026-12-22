@@ -34,7 +34,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
 import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
-import { saveError, saveFailureMessage, saveRefusal, isNoRetryError } from '../../utils/saveFailure';
+import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
 import { ReadPrintsButton } from '../shared/registration/PhotoReadSection';
 import { printsNeedRead, AwaitingReadAction, BlockedAction } from '../shared/registration/printsGate';
@@ -163,6 +163,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readNote, setReadNote] = useState(null);
   const [readState, setReadState] = useState(null); // { count, written, items, facts } | null
   const [readAttempt, setReadAttempt] = useState(null); // { count, written } | null
+  // A leitura bateu na quota (429): guardar dava o mesmo, e a barra não promete «A análise vem logo a seguir».
+  const [readQuota, setReadQuota] = useState(false);
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
@@ -536,6 +538,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
+      if (isQuotaError(err)) setReadQuota(true);
       // Reler que falha mantém a leitura, as correções e as respostas (revisão da 19.ª, médio 11).
       if (antes) {
         setReadNote({ tone: 'warn', text: `${err.message || 'Não consegui ler as fotos agora.'} Fica a leitura de antes.` });
@@ -1055,6 +1058,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       busy={isAnalyzing}
       retry={analysis.hasFailed && !analysis.quota}
       label="Guardar refeição"
+      note={!readQuota}
     />
   );
 

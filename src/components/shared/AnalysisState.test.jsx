@@ -124,6 +124,14 @@ describe('AnalysisFailure — quota do dia (429)', () => {
     expect(screen.getByText('Seguir sem os prints')).toBeInTheDocument();
   });
 
+  // 19.ª crítica, A4-9: na quota diz-se que ainda não ficou guardado; «Por hoje» não se diz duas vezes.
+  it('a quota do dia ao guardar: sem o título repetido, e diz que ainda não ficou guardado', () => {
+    render(<AnalysisFailure quota="day" detail="Por hoje já chegámos ao limite de leituras. Amanhã continuo.">x</AnalysisFailure>);
+    const aviso = screen.getByTestId('analysis-failure');
+    expect(aviso).not.toHaveTextContent('Por hoje chega.');
+    expect(screen.getByTestId('analysis-failure-kept')).toHaveTextContent('Ainda não ficou guardado. O que escreveste fica aqui.');
+  });
+
   // 19.ª crítica, A3-6: a ligação que falhou ao guardar diz-se uma vez, com a saída «Seguir sem os prints».
   it('a ligação falhada ao guardar: uma só mensagem', () => {
     render(<AnalysisFailure detail="A ligação falhou. Pode já ter ficado guardado. Tentar de novo não o repete." onManual={() => {}}>Podes tentar outra vez, ou seguir sem os prints.</AnalysisFailure>);

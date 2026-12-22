@@ -235,6 +235,8 @@ export function AnalysisSkeleton({
  *   quota        false | true | 'hour' | 'day' | 'final' — a quota (429) ou uma recusa final: a frase é a
  *                do servidor, sem causa técnica. «Por hoje chega» só no limite diário.
  */
+export const QUOTA_KEPT_TEXT = 'Ainda não ficou guardado. O que escreveste fica aqui.';
+
 export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false }) {
   const cause = quota === 'final' ? 'final' : quota ? 'quota' : classifyAnalysisFailure(detail);
   const causa = quota
@@ -257,12 +259,16 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
       </div>
     );
   }
+  /* A quota ao guardar (19.ª crítica, A4-9): diz-se que o registo ainda não ficou, e o que fica. A frase do
+     servidor que já começa por «Por hoje» dispensa o título «Por hoje chega» (dizia-o duas vezes). */
+  const repeteTitulo = quota === 'day' && /^Por hoje/.test(String(detail || ''));
   return (
     <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause={cause} className="v2-fail">
       <p>
-        <b>{title || causa.title}.</b>{' '}
+        {!repeteTitulo && <><b>{title || causa.title}.</b>{' '}</>}
         {quota ? (detail || null) : <>{causa.lead && <>{causa.lead} </>}{children}</>}
       </p>
+      {quota && quota !== 'final' && <p data-testid="analysis-failure-kept" className="v2-fail-why">{QUOTA_KEPT_TEXT}</p>}
       {detail && !quota && <p data-testid="analysis-failure-detail" className="v2-fail-why">{detail}</p>}
       {onManual && <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0" onClick={onManual}>{manualLabel}</button>}
     </div>
