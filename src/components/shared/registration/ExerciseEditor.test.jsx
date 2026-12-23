@@ -17,6 +17,13 @@ const abrir = (nome) => fireEvent.click(screen.getByRole('button', { name: new R
 const state = () => JSON.parse(screen.getByTestId('state').textContent);
 // O editor é só v2: os campos opcionais vazios fecham-se num «Detalhes»; o resto vive no ⋯.
 const detalhes = () => fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
+// O objetivo vive na persiana «Como se faz» (2026-12-23): abre-a e, se pedido, a caixa do objetivo.
+const comoSeFaz = (nome) => fireEvent.click(screen.getByRole('button', { name: `Como se faz: ${nome}` }));
+const objetivo = (nome) => {
+  comoSeFaz(nome);
+  fireEvent.click(screen.getByRole('button', { name: /^(Alterar|Escrever)$/ }));
+  return screen.getByLabelText(`Objetivo, ${nome}`);
+};
 const menu = (nome, item) => {
   fireEvent.click(screen.getByRole('button', { name: `Mais opções, ${nome}` }));
   fireEvent.click(screen.getByRole('button', { name: item }));
@@ -114,7 +121,7 @@ describe('ExerciseEditor', () => {
       render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
       abrir('Prensa');
       detalhes();
-      fireEvent.focus(screen.getByLabelText('Objetivo, Prensa'));
+      fireEvent.focus(screen.getByLabelText(/^Afinação da máquina, Prensa/));
       vi.advanceTimersByTime(400);
       expect(rolar).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
     } finally {
@@ -127,17 +134,15 @@ describe('ExerciseEditor', () => {
   it('#93: objetivo e afinação são caixas de texto com etiqueta (quebram a linha, sem scroll lateral)', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', goal: 'descida controlada em 3 segundos, pausa de 1 s em baixo e subida rápida' })]} />);
     abrir('Prensa');
-    const objetivo = screen.getByLabelText('Objetivo, Prensa');
-    expect(objetivo.tagName).toBe('TEXTAREA');
-    expect(screen.getByText('Objetivo (opcional)')).toBeTruthy();
+    detalhes();
     expect(screen.getByLabelText(/^Afinação da máquina, Prensa/).tagName).toBe('TEXTAREA');
+    expect(objetivo('Prensa').tagName).toBe('TEXTAREA');
   });
 
   it('nome, objetivo, reps e kg', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca' })]} />);
     abrir('Prensa');
-    detalhes();
-    fireEvent.change(screen.getByLabelText('Objetivo, Prensa'), { target: { value: 'descida em 3 s' } });
+    fireEvent.change(objetivo('Prensa'), { target: { value: 'descida em 3 s' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '85' } });
     expect(state()[0]).toMatchObject({ goal: 'descida em 3 s', sets: [{ reps: '12', weight: '85' }] });
@@ -201,6 +206,9 @@ describe('ExerciseEditor', () => {
   it('objetivo qualitativo (decisão 9): o "Cumpriste?" confirma-se com um toque e desfaz-se', () => {
     render(<Harness initial={[newExercise({ name: 'Supino', type: 'forca', goal: 'descida em 3 s' })]} />);
     abrir('Supino');
+    // Fora do ecrã do exercício: só na persiana.
+    expect(screen.queryByText('Cumpriste o objetivo?')).toBeNull();
+    comoSeFaz('Supino');
     fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
     expect(state()[0].goalMet).toBe(true);
     expect(screen.getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
@@ -212,6 +220,9 @@ describe('ExerciseEditor', () => {
 
   it('objetivo mensurável ou sem objetivo: não pergunta', () => {
     render(<Harness initial={[newExercise({ name: 'Prensa', type: 'forca', goal: 'chegar às 12 reps' }), newExercise({ name: 'Remo sentado', type: 'forca' })]} />);
+    abrir('Prensa');
+    comoSeFaz('Prensa');
+    expect(screen.getByText('chegar às 12 reps')).toBeInTheDocument();
     expect(screen.queryByText('Cumpriste o objetivo?')).toBeNull();
   });
 

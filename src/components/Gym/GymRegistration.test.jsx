@@ -137,9 +137,12 @@ describe('GymRegistration — formulário único (registo unificado, F1)', () =>
     render(<GymRegistration onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Extensões de pernas' } });
-    // O editor é só v2: o objetivo vazio vive em «Detalhes».
-    fireEvent.click(screen.getByRole('button', { name: /^Detalhes/ }));
-    fireEvent.change(screen.getByLabelText(/^Objetivo/), { target: { value: 'chegar às 12' } });
+    // O objetivo vive na persiana «Como se faz» (2026-12-23); fechá-la não perde nada.
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Extensões de pernas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever' }));
+    fireEvent.change(screen.getByLabelText('Objetivo, Extensões de pernas'), { target: { value: 'chegar às 12' } });
+    fireEvent.click(within(screen.getByTestId('howto-sheet')).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByTestId('howto-sheet')).toBeNull());
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '40' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
@@ -1160,7 +1163,6 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
 
     expect(screen.getByText(/A usar o plano/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Extensões de pernas')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('chegar às 12 sem falhar')).toBeInTheDocument();
     // Os alvos são SUGESTÃO: vazios, com o alvo e o kg da última vez à vista.
     const reps = screen.getAllByLabelText(/Repetições da série/);
     expect(reps).toHaveLength(3);
@@ -1171,6 +1173,11 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
     expect(screen.getByText(/Os números do plano são sugestão/)).toBeInTheDocument();
     // Os exercícios vêm colapsados (#91): abre-se o da Extensões de pernas.
     fireEvent.click(screen.getByRole('button', { name: /^Extensões de pernas/, expanded: false }));
+    // O objetivo do plano está na persiana «Como se faz» do exercício aberto.
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Extensões de pernas' }));
+    expect(screen.getByTestId('howto-sheet')).toHaveTextContent('chegar às 12 sem falhar');
+    fireEvent.click(within(screen.getByTestId('howto-sheet')).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByTestId('howto-sheet')).toBeNull());
     // "Marcar todas" confirma o exercício inteiro tal e qual.
     // No v2 está no ⋯ do exercício aberto.
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções, Extensões de pernas' }));

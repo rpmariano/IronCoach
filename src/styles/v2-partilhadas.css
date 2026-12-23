@@ -188,3 +188,5 @@
 .v2-sh-empty-text { margin: 9px 0 0; max-width: 260px; font-size: var(--text-sm); line-height: 1.55; color: var(--v2-ink2); }
 .v2-sh-empty-action { margin-top: 16px; width: auto; padding: 0 18px; }
 .v2-sh-empty-plot { position: absolute; inset: 0; border: 1px dashed var(--v2-rule); border-radius: var(--v2-radius); }
+/* O rodapé fixo de uma persiana (`footer`), fora do corpo com scroll. */
+.v2-sh-foot { border-top: 1px solid var(--v2-rule); margin: 12px -18px 0; padding: 12px 18px 0; }

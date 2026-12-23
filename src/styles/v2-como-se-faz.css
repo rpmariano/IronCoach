@@ -1,0 +1,41 @@
+/* «Como se faz» (shared/howto/ComoSeFaz.jsx): o botão «?» e a persiana B do protótipo
+   (specs/mockups/como-se-faz-2026-12). Só tokens, menos a tinta do «?».
+   O botão a cores é a exceção à regra dos botões neutros, pedida pelo Rui: a cor está numa só variável,
+   `--howto-bg` (o azul do ginásio; a alternativa mostrada é o ciano da Carol, var(--coach)). A tinta do
+   «?» ≥ 4,5:1 sobre ela; o círculo ≥ 3:1 sobre o fundo e o painel, nos três temas. */
+html.design-v2 { --howto-bg: var(--gym); --howto-ink: #0b1a33; }
+html.design-v2[data-ui-theme="claro"] { --howto-ink: #ffffff; }
+
+.v2-howto-q { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; padding: 0; border-radius: var(--v2-radius); cursor: pointer; }
+.v2-howto-q i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 20px/1 var(--v2-font-num); font-style: normal; background: var(--howto-bg); color: var(--howto-ink); }
+.v2-howto-q:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 0; }
+
+.v2-howto-title { display: flex; flex-direction: column; gap: 2px; font-size: 18px; font-weight: 700; line-height: 1.25; color: var(--v2-ink); overflow-wrap: anywhere; }
+.v2-howto-title small { font-size: 14px; font-weight: 500; color: var(--v2-ink2); }
+.v2-howto { padding: 2px 0 4px; color: var(--v2-ink); }
+.v2-howto h3 { margin: 0 0 3px; font-size: 13.5px; font-weight: 600; color: var(--v2-ink2); }
+.v2-howto-side { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; }
+.v2-howto-half { position: relative; width: 116px; height: 132px; border-radius: var(--v2-radius); overflow: hidden; background: #0b1120; }
+.v2-howto-half img { position: absolute; top: 0; height: 100%; width: auto; max-width: none; }
+.v2-howto-half.is-frente img { left: 0; }
+.v2-howto-half.is-costas img { right: 0; transform: translateX(3px); }
+.v2-howto-goal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v2-howto-goal-h h3 { margin: 0; }
+.v2-howto-goal-p { margin: 0; font-size: 15.5px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.v2-howto-edit { border: 0; background: none; color: var(--v2-ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0 2px; cursor: pointer; }
+.v2-howto-cap { margin: 6px 0 0; font-size: 14px; color: var(--v2-ink2); }
+.v2-howto-cap b { color: var(--v2-ink); font-weight: 600; }
+.v2-howto-blk { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--v2-rule); }
+.v2-howto-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.v2-howto-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; font-size: 15.5px; line-height: 1.42; }
+.v2-howto-steps li i { font: 700 20px/1.1 var(--v2-font-num); font-style: normal; color: var(--v2-ink2); }
+.v2-howto-err { margin: 14px 0 0; font-size: 15px; line-height: 1.42; }
+.v2-howto-err b { color: var(--warn); font-weight: 700; }
+.v2-howto-none { margin: 0; font-size: 15.5px; line-height: 1.45; }
+.v2-howto-met { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.v2-howto-met span { flex: 1; min-width: 0; font-size: 14px; color: var(--v2-ink2); }
+.v2-howto-met button { min-width: 56px; min-height: 44px; border-radius: 12px; border: 1px solid var(--text-4); background: none; color: var(--v2-ink); font-size: 14px; font-weight: 700; cursor: pointer; }
+.v2-howto-met button[aria-pressed="true"] { background: color-mix(in srgb, var(--gym) 18%, transparent); border-color: var(--gym); }
+.v2-howto-vid { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: var(--v2-radius); border: 1px solid var(--text-4); color: var(--v2-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
+.v2-howto-vid:hover { background: var(--v2-raise); }
+.v2-howto-vid:focus-visible, .v2-howto-edit:focus-visible, .v2-howto-met button:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }

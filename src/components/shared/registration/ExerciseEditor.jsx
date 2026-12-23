@@ -8,7 +8,7 @@ import { useToast } from '../ToastProvider';
 import { showUndoToast } from '../undoToast';
 import ExerciseLockerPicker from './ExerciseLockerPicker';
 import { Field, FieldInput, FieldTextarea, WithFieldError, keepVisible } from './Field';
-import { isMeasurableGoal } from '@formulas/goalCheck.ts';
+import ComoSeFaz from '../howto/ComoSeFaz';
 import {
   cardioFieldsOf, describeLast, distanceUnitOf, exerciseType, hasUnconfirmedPlanSets, lockerEntryFor, markAllDone,
   newExercise, newSet, nudgeSet, renameExercise, setSuggestion, toggleSetDone,
@@ -504,7 +504,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
             const menuOpen = isOpen && menuKey === ex.key;
             const menuId = `ex-menu-${ex.key}`;
             const machine = ex.machineSettings ?? last?.machine_settings ?? '';
-            const detailsFilled = !!(String(machine).trim() || (ex.goal || '').trim());
+            // O objetivo e o «Cumpriste?» vivem na persiana «Como se faz» (pedido do Rui, 2026-12-23).
+            const detailsFilled = !!String(machine).trim();
             const showDetails = detailsFilled || detailsOpen.has(ex.key);
             const menuItem = (text, onClick, danger = false) => (
               <button type="button" onClick={() => { setMenuKey(null); onClick(); setFocusMoreKey(ex.key); }}
@@ -528,36 +529,6 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                         />
                       )}
                     </Field>
-                  )}
-                  <Field label="Objetivo (opcional)">
-                    {(id) => (
-                      <FieldTextarea
-                        id={id}
-                        aria-label={`Objetivo, ${label(ex)}`}
-                        value={ex.goal || ''}
-                        maxLength={200}
-                        onChange={e => replace(ex.key, { ...ex, goal: e.target.value })}
-                        placeholder="ex.: descida controlada em 3 s"
-                      />
-                    )}
-                  </Field>
-                  {/* Decisão 9: o objetivo mensurável a Carol confere pelos números;
-                      o qualitativo ("descida em 3 s") confirma-o ele, com um toque. */}
-                  {(ex.goal || '').trim() && !isMeasurableGoal(ex.goal) && (
-                    <div role="group" aria-label={`Objetivo cumprido (${label(ex)})?`} className="flex items-center gap-2">
-                      <span className="flex-1 min-w-0 text-[12px] text-[var(--text-2)]">Cumpriste o objetivo?</span>
-                      {[[true, 'Sim'], [false, 'Não']].map(([value, text]) => (
-                        <button
-                          key={text}
-                          type="button"
-                          aria-pressed={ex.goalMet === value}
-                          onClick={() => replace(ex.key, { ...ex, goalMet: ex.goalMet === value ? null : value })}
-                          className="min-h-[44px] min-w-[56px] px-3 rounded-xl border text-[12px] font-bold transition active:scale-[0.99] v2-exed-choice"
-                        >
-                          {ex.goalMet === value && <Check size={13} className="inline mr-1 -mt-0.5" aria-hidden="true" />}{text}
-                        </button>
-                      ))}
-                    </div>
                   )}
               </>
             );
@@ -598,6 +569,19 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     </span>
                     <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--text-4)] transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
                   </button>
+                  {/* «Como se faz»: entre a seta e os três pontos, no exercício aberto. O objetivo e o
+                      «Cumpriste?» (decisão 9: o qualitativo confirma-o ele) alteram-se lá. */}
+                  {isOpen && (ex.name || '').trim() && (
+                    <ComoSeFaz
+                      name={ex.name}
+                      target={resumo}
+                      goal={ex.goal || ''}
+                      goalMet={ex.goalMet ?? null}
+                      editable
+                      onGoal={(goal) => replace(ex.key, { ...ex, goal })}
+                      onGoalMet={(goalMet) => replace(ex.key, { ...ex, goalMet })}
+                    />
+                  )}
                   {isOpen && (
                     <button
                       type="button"
@@ -650,12 +634,13 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                     ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />
                     : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
                   {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
-                  {showDetails ? (
+                  {/* No cardio não há afinação: sem «Detalhes» (o objetivo está no «Como se faz»). */}
+                  {type !== 'forca' ? null : showDetails ? (
                     <div className="v2-exed-details space-y-2.5">{detailFields}</div>
                   ) : (
                     <button type="button" className="v2-exed-details-btn" aria-expanded={false}
                       onClick={() => setDetailsOpen((prev) => new Set(prev).add(ex.key))}>
-                      Detalhes <span className="v2-exed-details-hint">afinação da máquina, objetivo</span>
+                      Detalhes <span className="v2-exed-details-hint">afinação da máquina</span>
                     </button>
                   )}
                 </div>

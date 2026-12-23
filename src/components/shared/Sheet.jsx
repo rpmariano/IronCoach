@@ -175,7 +175,8 @@ function useDialogFocus(panelRef, requestClose) {
   }, [panelRef, requestClose, opener]);
 }
 
-export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId }) {
+/* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»). */
+export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null }) {
   const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS);
   const panelRef = useRef(null);
   useDialogFocus(panelRef, requestClose);
@@ -260,6 +261,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
           </button>
         </div>
         <div ref={bodyRef} className="data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
+        {footer && <div className="v2-sh-foot shrink-0">{footer}</div>}
       </div>
     </>
   );
