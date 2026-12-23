@@ -52,12 +52,14 @@ describe('a fase da prova', () => {
     expect(raceDayPhase({ ...MANHA, status: 'concluida' }, { agora: at('22:35') })).toBe('registada');
   });
 
-  it('sem hora marcada, conta como uma partida às 9:00; sem objetivo, 7 min/km', () => {
+  // 20.ª crítica, P1 9: contava-se uma partida às 9:00, e às 10:40 a prova de 10 km já tinha passado.
+  it('sem hora marcada, nunca se diz que passou: antes da partida o dia todo', () => {
     const semHora = { ...MANHA, start_time: null, target_time: null, target_time_seconds: null };
-    expect(raceDayPhase(semHora, { agora: at('08:30') })).toBe('antes');
-    // 10 km a 7 min/km = 70 min, mais 30: até às 10:40.
-    expect(raceDayPhase(semHora, { agora: at('10:39') })).toBe('aCorrer');
-    expect(raceDayPhase(semHora, { agora: at('10:40') })).toBe('porRegistar');
+    for (const h of ['08:30', '10:40', '15:00', '23:30']) expect(raceDayPhase(semHora, { agora: at(h) }), h).toBe('antes');
+    expect(raceDayPhase(semHora, { agora: at('15:00'), registered: true })).toBe('registada');
+    const v = raceDayVoice({ race: semHora, agora: at('15:00') });
+    expect(v.action).toMatchObject({ label: 'Registar a prova', registar: true });
+    expect(v.secondary).toMatchObject({ kind: 'openRaceTime', label: 'Marcar a hora' });
   });
 });
 

@@ -7,6 +7,7 @@ import { formatDuration, formatPace } from '../../utils/run';
 import { FUEL_LABEL, renderRacePlanFile, downloadFile, shareOrDownload, canShareFiles } from '../../utils/racePlanImage';
 import { clockText } from '../../utils/startTime';
 import { pacingRouteInput } from '../../utils/coursePacing';
+import { runRaceAction } from '../../utils/raceActions';
 
 /* O hub da prova no Design v2 (direção C · Painel, 2026-11-24; utils/designV2.js), antes da prova.
    Só a forma: o RaceHubView continua a calcular tudo (o momento, o plano, a previsão, o plano para
@@ -314,6 +315,10 @@ export default function RaceHubV2({
             hora, não se sabe quando parte, e fica. */}
         {moment === 'dia' && canRegister && !partiu && !(race?.start_time && racePhase === 'antes') && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>
+        )}
+        {/* Sem hora (20.ª crítica, P1 9): marca-se aqui, e a partir daí a régua sabe quando acaba. */}
+        {moment === 'dia' && canRegister && !partiu && !race?.start_time && race?.id && (
+          <button type="button" className="v2-btn is-quiet" data-testid="race-hub-set-time" onClick={() => runRaceAction({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: race.id })}>Marcar a hora</button>
         )}
 
         {/* Longe, com os dois: a diferença em número e a leitura, numa grelha de dois. */}

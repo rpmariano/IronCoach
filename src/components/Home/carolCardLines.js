@@ -19,6 +19,7 @@
 import { lisbonParts, pickByDay, carolDay, acordouParaAProva, aHora } from '../../utils/carolWelcome';
 import { isRacePlanItem, formatWeekday } from '../../utils/homeModels';
 import { addDaysISO } from '../../lib/utils';
+import { raceDayPhaseAt, raceHasStartTime } from '../../utils/raceDayPhase';
 import { PAIN_ALARM_THRESHOLD } from '@formulas/checkinAlarms.ts';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
@@ -165,6 +166,9 @@ export const FRASES = {
   provaPorRegistar: ['Já cortaste a meta? Regista a prova e fazemos o balanço.', 'Ainda não vi a prova de hoje registada. Quero saber como correu.', 'Falta-me o registo da prova de hoje. Regista-a e fazemos o balanço.'],
   // Às 23h não se pede um registo: fica para amanhã.
   provaPorRegistarNoite: 'Ainda não vi a prova de hoje registada. Regista-a amanhã, com calma; agora, descansa.',
+  /* A prova de hoje sem hora de partida, depois das 5h (20.ª crítica, P1 9). [aprovação: fala da Carol
+     pedida ao Rui] Até chegar, fica a frase de antes da partida. `(cabeca) => texto`. */
+  provaSemHora: null,
   provaFeita: (k) => `Vi os ${k} km da prova de hoje. Quero fazer o balanço contigo.`,
   provaFeitaSemCorrida: 'A prova de hoje já passou. Conta-me como correu.',
   semPlano: 'Ainda não temos plano. Diz-me o que queres preparar e monto-o contigo.',
@@ -364,18 +368,13 @@ export function linhaDaAgua({ totalMl = 0, profile = null, agora = new Date() })
 /**
  * Em que ponto está a prova de hoje: 'antes' da partida, 'aCorrer' (até à
  * meta estimada pelo objetivo, ou a 7 min/km; sem distância, 3 h), ou
- * 'depois'. Sem hora marcada: antes das 9h, entre as 9h e o meio-dia, e
- * depois. É a mesma régua das boas-vindas (buildWelcome, momentoDaProva),
+ * 'depois'. Sem hora marcada: 'antes' o dia todo. É a régua de raceDayPhase, a mesma das boas-vindas (buildWelcome, momentoDaProva),
  * para o cartão e a saudação nunca discordarem sobre se a prova já acabou.
  */
 export function momentoDaProva(race, { hour, minute }) {
-  const inicio = minutosDe(race?.start_time);
-  if (inicio == null) return hour >= 12 ? 'depois' : hour >= 9 ? 'aCorrer' : 'antes';
-  const passou = hour * 60 + minute - inicio;
-  if (passou < 0) return 'antes';
-  const duracao = Number(race?.target_time_seconds) > 0 ? race.target_time_seconds / 60
-    : Number(race?.distance_km) > 0 ? Number(race.distance_km) * 7 : 180;
-  return passou < duracao ? 'aCorrer' : 'depois';
+  // A régua de raceDayPhase (20.ª crítica, P1 9): sem hora marcada, 'antes' o dia todo.
+  const fase = raceDayPhaseAt(race, { hour, minute });
+  return fase === 'porRegistar' ? 'depois' : fase;
 }
 
 /**
@@ -430,6 +429,14 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
     const acorda = s && noiteDoHorario(s) ? minutosDe(s.wake) : null;
     const quando = acorda != null && acorda > agoraMin && acorda < 12 * 60 ? `: acordas ${aHora(s.wake)}` : '';
     return { text: `${cabeca}. Agora, o que conta é dormir${quando}.`, action: firstKmPaceLabel ? abrirPlano : abrir };
+  }
+
+  /* Sem hora de partida não se sabe quando acaba (20.ª crítica, P1 9): o plano fica à vista o dia todo, e
+     as ações são «Registar a prova» e «Marcar a hora». */
+  if (!raceHasStartTime(race)) {
+    const marcarHora = { kind: 'openRaceTime', label: 'Marcar a hora', raceId };
+    if (FRASES.provaSemHora) return { text: FRASES.provaSemHora(cabeca), action: registar, secondary: marcarHora };
+    return { text: `${cabeca}. Pequeno-almoço 2 h 45 antes da partida, água aos goles até 45 min antes.${plano}`, action: registar, secondary: marcarHora };
   }
 
   // Sem objetivo não há plano km a km. Longe da partida pede-se o objetivo;

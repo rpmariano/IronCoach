@@ -11,8 +11,6 @@ import { isWalk, isWalkPlanItem } from '@formulas/runKinds.ts';
 
 /** A margem depois da meta prevista: o abastecimento, a medalha, o caminho até ao telemóvel. */
 export const RACE_MARGIN_MIN = 30;
-/** Sem hora de partida marcada, conta-se como uma partida às 9:00. */
-const PARTIDA_SEM_HORA = 9 * 60;
 
 const day = (e) => String(e?.date || '').slice(0, 10);
 const minutosDe = (hhmm) => {
@@ -40,15 +38,27 @@ function duracaoPrevista(race) {
   return 180;
 }
 
-/** A fase da prova de hoje: 'antes', 'aCorrer', 'porRegistar' ou 'registada'. */
-export function raceDayPhase(race, { agora = new Date(), registered = false } = {}) {
-  if (registered || race?.status === 'concluida') return 'registada';
-  const { hour, minute } = lisbonParts(agora);
+/** A prova tem hora de partida marcada. */
+export const raceHasStartTime = (race) => minutosDe(race?.start_time) != null;
+
+/** A fase da prova de hoje à hora `hour`:`minute` (Lisboa), sem o registo: 'antes', 'aCorrer' ou
+ *  'porRegistar'. Sem hora marcada nunca se diz que passou (20.ª crítica, P1 9: partida contada às 9:00,
+ *  uma prova ao fim do dia perdia o plano à vista): fica 'antes' o dia todo, e no dia seguinte está por
+ *  registar (raceMoment). É a régua de todos: as falas do cartão e das boas-vindas, os tópicos da Carol,
+ *  o hub, as Provas, o Início, o cartão da prontidão e o biEngine. */
+export function raceDayPhaseAt(race, { hour, minute }) {
+  const inicio = minutosDe(race?.start_time);
+  if (inicio == null) return 'antes';
   const agoraMin = hour * 60 + minute;
-  const inicio = minutosDe(race?.start_time) ?? PARTIDA_SEM_HORA;
   if (agoraMin < inicio) return 'antes';
   if (agoraMin < inicio + duracaoPrevista(race) + RACE_MARGIN_MIN) return 'aCorrer';
   return 'porRegistar';
+}
+
+/** A fase da prova de hoje: 'antes', 'aCorrer', 'porRegistar' ou 'registada'. */
+export function raceDayPhase(race, { agora = new Date(), registered = false } = {}) {
+  if (registered || race?.status === 'concluida') return 'registada';
+  return raceDayPhaseAt(race, lisbonParts(agora));
 }
 
 /** O momento de uma prova, o mesmo nas Provas, no Início e no hub (6.ª crítica, P1: a prova de hoje

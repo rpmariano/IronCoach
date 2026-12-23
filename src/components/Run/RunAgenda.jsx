@@ -379,13 +379,18 @@ function RunAgenda({ onClose, onRestart = null }) {
     if (!raceHubFocus || !editingEventId || raceHubFocus.raceId !== editingEventId) return;
     useAppStore.getState().setRaceHubFocus(null);
     const timers = focusTimersRef.current;
-    if (raceHubFocus.focus === 'objetivo') {
+    if (raceHubFocus.focus === 'objetivo' || raceHubFocus.focus === 'hora') {
       // Pela prova gravada, não pelo rascunho (no 1.º render ainda vazio): uma prova concluída tem
       // os Detalhes fechados e fica no hub.
       const ev = (raceEvents || []).find((r) => r.id === editingEventId);
       if (ev?.status === 'concluida') return;
       // Depois da inicialização do rascunho, que põe a página no hub (o efeito de editingEventId).
-      timers.timeout = setTimeout(() => { setActivePage('details'); scrollToRef.current?.(1); }, 0);
+      const hora = raceHubFocus.focus === 'hora';
+      timers.timeout = setTimeout(() => {
+        setActivePage('details'); scrollToRef.current?.(1);
+        // «Marcar a hora» (20.ª crítica, P1 9): a hora vive em «Mais dados», que se abre.
+        if (hora) { setMoreOpen(true); setTimeout(() => focusMissingField('ra-hora-de-partida'), 0); }
+      }, 0);
       return;
     }
     if (raceHubFocus.focus !== 'plano') return;

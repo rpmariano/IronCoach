@@ -392,11 +392,19 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
     expect(action).toEqual({ kind: 'openRace', label: 'Abrir a prova', raceId: 'r1' });
   });
 
-  it('sem hora marcada: antes das 9h os conselhos; do meio-dia em diante, o registo', () => {
+  // 20.ª crítica, P1 9: sem hora marcada nunca se diz que passou; o dia todo, «Registar a prova» e «Marcar a hora».
+  it('sem hora marcada: o dia todo antes da partida, com «Registar a prova» e «Marcar a hora»', () => {
     const r = race({ start_time: null });
     const eve = eveDe(r);
-    expect(linhaDaProvaDeHoje({ race: r, eve, agora: at('2026-09-26T07:00:00') }).text).toMatch(/^Hoje é dia de prova: Corrida do Tejo\. Pequeno-almoço 2 h 45 antes da partida/);
-    expect(FRASES.provaPorRegistar).toContain(linhaDaProvaDeHoje({ race: r, eve, agora: at('2026-09-26T13:00:00') }).text);
+    for (const hhmm of ['07:00', '10:40', '13:00', '20:00']) {
+      const { text, action, secondary } = linhaDaProvaDeHoje({ race: r, eve, agora: at(`2026-09-26T${hhmm}:00`) });
+      expect(text, hhmm).toMatch(/^Hoje é dia de prova: Corrida do Tejo\. Pequeno-almoço 2 h 45 antes da partida/);
+      expect(FRASES.provaPorRegistar).not.toContain(text);
+      expect(action).toEqual({ label: 'Registar a prova', raceId: 'r1', registar: true });
+      expect(secondary).toEqual({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: 'r1' });
+    }
+    // O caminho contrário: com hora marcada, depois da meta, o registo.
+    expect(FRASES.provaPorRegistar).toContain(linhaDaProvaDeHoje({ race: race({ start_time: '09:00' }), eve, agora: at('2026-09-26T15:00:00') }).text);
   });
 
   /* Revisão de 2026-09-26: de madrugada, a frase manda dormir — e o botão

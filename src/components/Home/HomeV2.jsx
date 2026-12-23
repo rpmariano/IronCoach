@@ -918,6 +918,10 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {raceDayAction && (
         <button type="button" className="v2-btn is-race" onClick={raceDayAction.onClick} data-testid="home-v2-action">{raceDayAction.label}</button>
       )}
+      {/* Sem hora de partida (20.ª crítica, P1 9): «Marcar a hora», ao lado de «Registar a prova». */}
+      {raceDayAction && raceVoice?.secondary && (
+        <button type="button" className="v2-btn is-quiet" onClick={() => runRaceAction(raceVoice.secondary, { onOpenRace })} data-testid="home-v2-action-secondary">{raceVoice.secondary.label}</button>
+      )}
       {action && (
         <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action">{action.label}</button>
       )}

@@ -90,8 +90,8 @@ export function raceDayVoice({ race, agora = new Date(), registered = false, kmH
   const phase = raceDayPhase(race, { agora, registered });
   if (phase === 'registada') return { phase, text: VOICE_TEXT.registada, action: abrir };
   if (phase === 'antes') {
-    const { text, action } = linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel, agora, inHub });
-    return { phase, text, action };
+    const { text, action, secondary } = linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel, agora, inHub });
+    return { phase, text, action, ...(secondary ? { secondary } : {}) };
   }
   if (phase === 'aCorrer') return { phase, text: VOICE_TEXT.aCorrer, action: registar };
   // Com uma corrida registada hoje, a prova pode ter sido ela, gravada como corrida normal.
