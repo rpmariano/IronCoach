@@ -664,11 +664,16 @@ export function detectCoachInsights(dataIn, profile) {
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
       } else if (ea && ea.average >= Constants.EA_CRITICAL && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
-        // Só com a média entre 30 e 45, que é o que a frase diz. [aprovação: frase nova, pedida ao Rui]
+        /* Só com a média entre 30 e 45. Frase aprovada pelo Rui (2026-12-23): à unidade, com uma casa se a
+           unidade der o próprio mínimo ou o próprio 45. Com a média exatamente no mínimo, «acima do mínimo»
+           seria falso: sai a frase dos dias. */
+        const r = Math.round(ea.average);
+        const media = r === Constants.EA_CRITICAL || r === Constants.EA_OPTIMAL ? fmtDec(ea.average, 1) : r;
         insights.push({
           id: 'ea_subclinical', severity: 'info',
-          title: 'Disponibilidade energética subótima',
-          message: `A tua EA média é ${fmtDec(ea.average, 1)} kcal/kg FFM, entre 30 e 45. Aceitável a curto prazo mas monitoriza de perto.`,
+          title: ea.average === Constants.EA_CRITICAL ? 'Estás a comer pouco para o que treinas' : 'Comeste um pouco menos do que precisas',
+          message: ea.average === Constants.EA_CRITICAL ? fraseDosDias(ea)
+            : `Esta semana ficaram-te em média ${media} kcal por quilo de massa magra. Está acima do mínimo, que é ${Constants.EA_CRITICAL}, mas abaixo das ${Constants.EA_OPTIMAL} que o treino pede. Junta um pouco mais nos dias de treino.`,
           metric: 'EA', value: ea.average, threshold: Constants.EA_OPTIMAL, module: 'nutricao'
         });
       }

@@ -418,7 +418,19 @@ describe('detectCoachInsights', () => {
       const meals = [meal(1, 495), meal(2, 495), meal(3, 1245), meal(4, 1245), meal(5, 1245)];
       const sub = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {})
         .find((i) => i.id === 'ea_subclinical');
-      expect(sub.message).toContain('é 37,8 kcal/kg FFM');
+      // Frase aprovada pelo Rui (2026-12-23), à unidade.
+      expect(sub.title).toBe('Comeste um pouco menos do que precisas');
+      expect(sub.message).toBe('Esta semana ficaram-te em média 38 kcal por quilo de massa magra. Está acima do mínimo, que é 30, mas abaixo das 45 que o treino pede. Junta um pouco mais nos dias de treino.');
+    });
+
+    it('subótima: com uma casa quando a unidade dá o mínimo; exatamente no mínimo, a frase dos dias', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      const sub = (g) => detectCoachInsights({ meals: [meal(1, 495), meal(2, 495), meal(3, g), meal(4, g), meal(5, g)], bodyAssessments: body, runs: [], gymSessions: [] }, {})
+        .find((i) => i.id === 'ea_subclinical');
+      expect(sub(928.5).message).toContain('em média 30,2 kcal por quilo de massa magra. Está acima do mínimo');
+      const noMinimo = sub(920);
+      expect(noMinimo.message).toBe('Em 2 dias desta semana comeste menos de 30 kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.');
     });
 
     // 20.ª crítica, P1 3: 2 a 4 dias abaixo e a média também abaixo de 30 diziam «entre 30 e 45. Aceitável».
