@@ -71,7 +71,9 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
      na corrida, por cima do que estava. Era preciso tocar em "Aplicar", e os
      números ficavam de fora quando ninguém tocava — foi o que aconteceu a
      quem o reportou, com três leituras bem sucedidas e nada aplicado. */
-  it('ao juntar o diploma, lê-o e grava sozinho em runs.details, por cima do manual', async () => {
+  /* 20.ª crítica, P1 8: aplicava-se logo à corrida; sair sem guardar deixava os números mudados e a corrida
+     sem o diploma. Agora lê-se sozinho, sem botão, e vai para a corrida ao guardar. */
+  it('ao juntar o diploma, lê-o sozinho; só ao guardar vai para runs.details, por cima do manual', async () => {
     mocks.diploma = { data: { reading: TEJO }, error: null };
     render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={() => {}} />);
     await screen.findByTestId('race-memories-save');
@@ -86,15 +88,48 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     expect(screen.getByText('Diploma').parentElement).toContainElement(leitura);
     // Sem passar por nenhum botão.
     expect(screen.queryByRole('button', { name: 'Aplicar à corrida' })).not.toBeInTheDocument();
+    // Ainda nada na corrida: fica para quando se guardar.
+    expect(mocks.updates).toEqual([]);
+    expect(leitura).toHaveTextContent('Fica na corrida, por cima do que estava, quando guardares as memórias.');
 
-    expect(mocks.updates).toEqual([{ table: 'runs', id: 'run-1', payload: { details: {
+    await act(async () => { fireEvent.click(screen.getByTestId('race-memories-save')); });
+    await waitFor(() => expect(mocks.updates[0]).toEqual({ table: 'runs', id: 'run-1', payload: { details: {
       official_time_seconds: 3087, position: 1668, age_group_position: 226, gun_time_seconds: 3111, official_splits: [{ km: 5, seconds: 1515 }],
-    } } }]);
+    } } }));
     // A corrida no store já leva o tempo oficial — o hub redesenha sem recarregar.
     expect(useAppStore.getState().runs[0].details.official_time_seconds).toBe(3087);
-    // O diploma em si ainda está por guardar.
-    expect(screen.getByTestId('race-memories-save')).toBeEnabled();
-    expect(leitura).toHaveTextContent('Guarda as memórias para ficares com o diploma');
+    // E o diploma guarda-se com ela.
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'race_events')).toBe(true));
+  });
+
+  it('sair com alterações pergunta (a seta, o Escape); «Sair sem guardar» não muda a corrida', async () => {
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } });
+    });
+    await waitFor(() => expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'applied'));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.updates).toEqual([]);
+  });
+
+  it('o caminho contrário: sem alterações, a seta fecha logo', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Tens alterações por guardar')).toBeNull();
   });
 
   it('sem corrida registada não há leitura; com a leitura falhada, diz porquê e deixa preencher à mão', async () => {
