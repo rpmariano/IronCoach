@@ -58,7 +58,7 @@ import {
 import { addUsage, emptyUsage, type GeminiUsage, usageFromGemini } from "../_shared/geminiUsage.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId, settleReplay, STILL_SAVING_MESSAGE } from "../_shared/idempotency.ts";
-import { isResend, loadSaved, removeReplacedFiles, replaceSaved, stillRecorded } from "../_shared/resend.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, saveFailure, stillRecorded } from "../_shared/resend.ts";
 import { parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule } from "../_shared/recordQuestions.ts";
 import { ACTIVITY_PERIODS_PROMPT, ACTIVITY_PERIODS_SCHEMA, durationBreakdown, sessionDurationSeconds } from "../_shared/formulas/sessionDuration.ts";
 import { isIsometricExercise } from "../_shared/formulas/isometric.ts";
@@ -1060,8 +1060,10 @@ async function attachGymCoachNotes(
     planLink?: PlanLink; meta?: ReturnType<typeof parseExercisesMeta>;
     // Registo novo: o comentário só entra se ainda não houver nenhum — um
     // reenvio (_shared/resend.ts) pode ter substituído a sessão entretanto.
-    // São as séries que este registo gravou.
-    fresh?: { id: string }[];
+    fresh?: boolean;
+    // Registo novo ou reenvio: as séries que ele gravou. O comentário só entra
+    // se a sessão ainda for essa.
+    recorded?: { id: string }[];
   },
   geminiKey: string,
   deadline = Number.POSITIVE_INFINITY,
@@ -1173,7 +1175,7 @@ async function attachGymCoachNotes(
       plan,
     );
     usage = result.usage ?? null;
-    if (ctx.fresh && !await stillRecorded(sb, "workout_sessions", session, { table: "workout_session_sets", fk: "session_id", ids: ctx.fresh.map((r) => r.id) })) return usage;
+    if (ctx.recorded && !await stillRecorded(sb, "workout_sessions", session, { table: "workout_session_sets", fk: "session_id", ids: ctx.recorded.map((r) => r.id) })) return usage;
 
     if (result.text) {
       const write = sb.from("workout_sessions").update({ coach_notes: result.text }).eq("id", session.id);
@@ -1525,7 +1527,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
         : await insertOnce(sb, "workout_sessions", userId, row, clientRequestId);
       // Outra tentativa do mesmo formulário gravou entretanto: é essa.
       if (savedMeanwhile) return await replay(savedMeanwhile);
-      if (sessionError) return jsonResponse({ error: `Falha a gravar sessão: ${sessionError.message}` }, 500);
+      if (sessionError) return jsonResponse(...saveFailure(sessionError, "Falha a gravar sessão"));
 
       // Séries falhadas desfazem a sessão — uma sessão sem as séries que o
       // atleta escreveu seria um registo diferente do que ele fez.
@@ -1548,7 +1550,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
 
       const coachUsage = await attachGymCoachNotes(sb, userId, session, {
         date: body.date, kind, categories, classTypes, metrics: userMetrics, notes: rawNotes, sets: newSets,
-        planLink: parsePlanLink(body), meta: newMeta, fresh: saved ? undefined : savedNewSets as { id: string }[],
+        planLink: parsePlanLink(body), meta: newMeta, fresh: !saved, recorded: savedNewSets as { id: string }[],
         answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
       }, geminiKey, coachDeadline);
 
@@ -1760,8 +1762,8 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
       return await replay(savedMeanwhile);
     }
     if (sessionError) {
-      await sb.storage.from("gym-photos").remove(photoPaths);
-      return jsonResponse({ error: `Falha a gravar sessão: ${sessionError.message}` }, 500);
+      if (!sessionError.keepFiles) await sb.storage.from("gym-photos").remove(photoPaths);
+      return jsonResponse(...saveFailure(sessionError, "Falha a gravar sessão"));
     }
 
     let savedSets: unknown[] = replaced?.children ?? [];
@@ -1785,7 +1787,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
     // 4. Comentário do Coach (best-effort — ver attachGymCoachNotes)
     const coachUsage = await attachGymCoachNotes(sb, userId, session, {
       date, kind, categories: mergedCategories, classTypes: mergedClassTypes, metrics: mergeMetrics(analysis.metrics), notes: rawNotes,
-      sets: setRows, planLink: parsePlanLink(body), meta: parseExercisesMeta(body.exercises_meta), fresh: saved ? undefined : savedSets as { id: string }[],
+      sets: setRows, planLink: parsePlanLink(body), meta: parseExercisesMeta(body.exercises_meta), fresh: !saved, recorded: savedSets as { id: string }[],
       answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
     }, geminiKey, coachDeadline);
 

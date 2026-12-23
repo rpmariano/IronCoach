@@ -15,8 +15,12 @@ const bucket = new Set<string>();
 let geminiCalls = 0;
 /** O que o Gemini responde (null: recusa). */
 let geminiReply: (() => Promise<string>) | null = null;
-/** O próximo pedido que falha; `skip`: os que passam antes dele. */
-let failNext: { table: string; method: string; skip?: number } | null = null;
+/** O próximo pedido que falha; `skip`: os que passam antes dele; `lost`: a base
+ *  grava e só a resposta se perde; `down`: daí para a frente nada mais se grava. */
+let failNext: { table: string; method: string; skip?: number; lost?: boolean; down?: boolean } | null = null;
+let isDown = false;
+/** Corre no próximo upload: já depois de o reenvio ler o registo e antes de o gravar. */
+let onUpload: (() => void) | null = null;
 let longestUrl = 0;
 let seq = 0;
 
@@ -58,6 +62,8 @@ async function fakeFetch(input: Request | URL | string, init?: RequestInit): Pro
       for (const p of (await req.json()).prefixes) bucket.delete(p);
       return json([]);
     }
+    onUpload?.();
+    onUpload = null;
     bucket.add(decodeURIComponent(url.pathname.split("/").slice(5).join("/")));
     await req.body?.cancel();
     return json({ Key: "ok" });
@@ -66,12 +72,17 @@ async function fakeFetch(input: Request | URL | string, init?: RequestInit): Pro
   const table = url.pathname.replace("/rest/v1/", "");
   const rows = (db[table] ??= []);
   longestUrl = Math.max(longestUrl, req.url.length);
+  let lost = false;
   if (failNext && failNext.table === table && failNext.method === req.method && !(failNext.skip && failNext.skip-- > 0)) {
+    lost = !!failNext.lost;
+    isDown = !!failNext.down;
     failNext = null;
-    return json({ code: "XX000", message: "falhou" }, 500);
+    if (!lost) return json({ code: "XX000", message: "falhou" }, 500);
   }
+  if (isDown && req.method !== "GET") return json({ code: "XX000", message: "em baixo" }, 500);
   const one = (req.headers.get("accept") ?? "").includes("vnd.pgrst.object");
   const reply = (list: Row[]) => {
+    if (lost) return json({ code: "XX000", message: "resposta perdida" }, 500);
     const copy = structuredClone(list);
     if (one) return copy.length === 1 ? json(copy[0]) : json({ code: "PGRST116", message: "0 rows", details: "The result contains 0 rows" }, 406);
     return json(copy);
@@ -119,7 +130,7 @@ function test(name: string, fn: () => Promise<void>) {
       await loadHandlers();
       await fn();
     } finally {
-      [failNext, geminiReply] = [null, null];
+      [failNext, geminiReply, onUpload, isDown] = [null, null, null, false];
       globalThis.fetch = realFetch;
       // deno-lint-ignore no-explicit-any
       (Deno as any).serve = realServe;
@@ -197,6 +208,7 @@ test("corrida: uma falha a substituir deixa o registo e os prints dele como esta
   const first = await call("analyze-run", { ...RUN, client_request_id: CID(2) });
   age("runs");
   const row = db.runs.find((x) => x.id === first.body.run.id)!;
+  db.runs.forEach((x) => x.coach_notes ??= null); // como na base: a coluna vem sempre
   const before = structuredClone(row);
   const files = [...bucket].sort();
   failNext = { table: "runs", method: "PATCH" };
@@ -299,23 +311,46 @@ test("refeição: o reenvio do registo revisto guarda alimentos, fotos e respost
 
 test("a primeira tentativa atrasada não escreve o comentário dela por cima do do reenvio, nem quando o do reenvio falhou", async () => {
   // O reenvio com comentário; o reenvio sem ele (o Gemini recusa); e os dois à mão, sem prints que os distingam.
-  const manual = { mode: "manual", date: "2026-12-20", kind: "treino", training_type: "continuo", name: "À mão", distance_km: 8, duration_seconds: 2400 };
+  const manual = { mode: "manual", date: "2026-12-20", kind: "treino", training_type: "continuo", name: "À mão", effort_rpe: 4, distance_km: 8, duration_seconds: 2400 };
   for (const [n, body, reply] of [[6, RUN, "comentário do reenvio"], [7, RUN, null], [8, manual, null]] as [number, Row, string | null][]) {
     const held = holdGemini(reply ? () => Promise.resolve(reply) : null);
     const first = call("analyze-run", { ...body, client_request_id: CID(n) });
     await held.waiting;
     const row = db.runs.find((x) => x.client_request_id === CID(n))!;
     row.created_at = "2026-01-01T00:00:00Z";
-    const r = await call("analyze-run", { ...body, run_id: row.id, resend: true, name: "Nova" });
-    assertEquals([r.status, row.name, row.coach_notes], [200, "Nova", reply], JSON.stringify(r.body));
+    const r = await call("analyze-run", { ...body, run_id: row.id, resend: true, effort_rpe: 8 });
+    assertEquals([r.status, row.effort_rpe, row.coach_notes], [200, 8, reply], JSON.stringify(r.body));
     held.release("comentário de antes");
     assertEquals((await first).status, 200);
-    assertEquals([row.name, row.coach_notes], ["Nova", reply]);
+    assertEquals([row.effort_rpe, row.coach_notes], [8, reply]);
   }
   // Sem reenvio pelo meio, o comentário da primeira tentativa entra.
   geminiReply = () => Promise.resolve("comentário");
   const plain = await call("analyze-run", { ...manual, client_request_id: CID(9) });
   assertEquals(db.runs.find((x) => x.id === plain.body.run.id)!.coach_notes, "comentário");
+});
+
+test("o que a app grava a seguir ao registo não faz perder o comentário que ainda vem a caminho", async () => {
+  const PROVA = { ...RUN, kind: "competicao", training_type: undefined, race_type: "estrada" };
+  const MEAL = { date: "2026-12-20", meal_type: "lanche", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, items: [FOOD("Galão", 200)], facts: [], carol_questions: [] };
+  const cases: [string, string, Row, (row: Row) => Row][] = [
+    // A prova: o dorsal e a classificação do diploma vão para runs.details.
+    ["analyze-run", "runs", PROVA, (row) => ({ details: { ...row.details, bib_number: "123", overall_position: 40 }, race_id: "prova-1" })],
+    ["analyze-run", "runs", RUN, () => ({ date: "2026-12-19", name: "Outra" })],
+    ["analyze-gym", "workout_sessions", GYM, () => ({ date: "2026-12-19", name: "Outro" })],
+    ["analyze-meal", "meals", MEAL, () => ({ date: "2026-12-19", meal_type: "jantar" })],
+  ];
+  for (const [i, [fn, table, body, change]] of cases.entries()) {
+    const held = holdGemini(null);
+    const first = call(fn, { ...body, client_request_id: CID(20 + i) });
+    await held.waiting;
+    const row = db[table].find((x) => x.client_request_id === CID(20 + i))!;
+    const patch = change(row);
+    Object.assign(row, patch);
+    held.release("comentário da Carol");
+    assertEquals([(await first).status, row.coach_notes], [200, "comentário da Carol"], `${fn} ${i}`);
+    for (const [k, v] of Object.entries(patch)) assertEquals(row[k], v, `${fn} ${k}`);
+  }
 });
 
 test("ginásio: o comentário atrasado não entra num reenvio que só mudou as séries", async () => {
@@ -341,22 +376,124 @@ test("ginásio: se as séries de antes não saírem, o registo volta aos valores
   assertEquals([r.status, row, mine(), [...bucket].sort()], [500, before, sets, files]);
 });
 
-test("dois reenvios em paralelo: fica um só conjunto de séries e de prints, o do último", async () => {
-  const first = await call("analyze-gym", { ...GYM, client_request_id: CID(12) });
+test("se a base gravar e só a resposta se perder, o registo volta ao que era", async () => {
+  const run = await call("analyze-run", { ...RUN, client_request_id: CID(30) });
+  const gym = await call("analyze-gym", { ...GYM, client_request_id: CID(31) });
+  const runRow = db.runs.find((x) => x.id === run.body.run.id)!;
+  const gymRow = db.workout_sessions.find((x) => x.id === gym.body.session.id)!;
+  for (const row of [runRow, gymRow]) Object.assign(row, { created_at: "2026-01-01T00:00:00Z", coach_notes: "o de antes" });
+  const state = () => structuredClone([runRow, gymRow, db.workout_session_sets.filter((x) => x.session_id === gymRow.id), [...bucket].sort()]);
+  const before = state();
+  failNext = { table: "runs", method: "PATCH", lost: true };
+  assertEquals((await call("analyze-run", { ...RUN, run_id: runRow.id, resend: true, name: "Nova", images: [IMG(5)] })).status, 500);
+  assertEquals(state(), before);
+  for (const [table, method] of [["workout_sessions", "PATCH"], ["workout_session_sets", "POST"]]) {
+    failNext = { table, method, lost: true };
+    const r = await call("analyze-gym", { ...GYM, session_id: gymRow.id, resend: true, name: "Nova", images: [IMG(5)], sets: [SET("Lunges", 20)] });
+    assertEquals([r.status, state()], [500, before], `${table} ${method}`);
+  }
+});
+
+test("se nem a reposição se conseguir gravar, as fotos do registo ficam, e repetir acerta tudo", async () => {
+  const first = await call("analyze-gym", { ...GYM, client_request_id: CID(32) });
   const row = db.workout_sessions.find((x) => x.id === first.body.session.id)!;
   row.created_at = "2026-01-01T00:00:00Z";
-  // Sem grupos musculares, a função pergunta-os ao Gemini antes de gravar: o primeiro fica aí à espera.
-  const resend = (name: string, weight: number) =>
-    call("analyze-gym", { ...GYM, categories: [], session_id: row.id, resend: true, name, sets: [SET("Agachamento", weight), SET("Prensa", weight)] });
-  const others = new Set([...bucket].filter((p) => !row.photo_paths.includes(p)));
-  const held = holdGemini(null);
-  const a = resend("A", 81);
+  const old: string[] = [...row.photo_paths];
+  const resend = () => call("analyze-gym", { ...GYM, session_id: row.id, resend: true, name: "Nova", images: [IMG(6)], sets: [SET("Lunges", 20)] });
+  failNext = { table: "workout_session_sets", method: "DELETE", down: true };
+  assertEquals((await resend()).status, 500);
+  assert(row.photo_paths[0] !== old[0], "o registo ficou a apontar para as fotos novas");
+  assert([...row.photo_paths, ...old].every((p) => bucket.has(p)), "nenhuma foto sai");
+  isDown = false;
+  assertEquals((await resend()).status, 200);
+  assertEquals([row.name, db.workout_session_sets.filter((x) => x.session_id === row.id).map((x) => x.exercise_name)], ["Nova", ["Lunges"]]);
+  assert(row.photo_paths.every((p: string) => bucket.has(p)));
+});
+
+test("dois reenvios em paralelo: o que leu o registo antes de o outro o trocar não grava, e pede para repetir", async () => {
+  // Sem grupos musculares, a função pergunta-os ao Gemini antes de gravar: fica aí à espera.
+  for (const [n, olderFirst] of [[12, false], [14, true]] as [number, boolean][]) {
+    const first = await call("analyze-gym", { ...GYM, client_request_id: CID(n) });
+    const row = db.workout_sessions.find((x) => x.id === first.body.session.id)!;
+    row.created_at = "2026-01-01T00:00:00Z";
+    const others = new Set([...bucket].filter((p) => !row.photo_paths.includes(p)));
+    const resend = (name: string, weight: number, categories: string[] = []) =>
+      call("analyze-gym", { ...GYM, categories, session_id: row.id, resend: true, name, sets: [SET("Agachamento", weight), SET("Prensa", weight)] });
+    const heldA = holdGemini(null);
+    const a = resend("A, o antigo", 81);
+    await heldA.waiting;
+    let late, ok;
+    if (olderFirst) {
+      const heldB = holdGemini(null);
+      const b = resend("B, o novo", 82);
+      await heldB.waiting;
+      heldA.release("nada");
+      ok = await a;
+      heldB.release("nada");
+      late = await b;
+    } else {
+      ok = await resend("B, o novo", 82, ["Pernas"]);
+      heldA.release("nada");
+      late = await a;
+    }
+    assertEquals([ok.status, late.status, late.body.retry], [200, 409, true]);
+    const now = () => [row.name, db.workout_session_sets.filter((x) => x.session_id === row.id).map((x) => x.weight), [...bucket].filter((p) => !others.has(p))];
+    assertEquals(now(), olderFirst ? ["A, o antigo", [81, 81], row.photo_paths] : ["B, o novo", [82, 82], row.photo_paths]);
+    // Repetir o pedido do atleta grava-o por cima.
+    assertEquals((await resend("B, o novo", 82, ["Pernas"])).status, 200);
+    assertEquals(now(), ["B, o novo", [82, 82], row.photo_paths]);
+  }
+});
+
+test("as quatro funções devolvem 409 com retry se o registo mudou desde que o reenvio o leu, sem gravar nada", async () => {
+  const MEAL = { date: "2026-12-20", meal_type: "lanche", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, items: [FOOD("Galão", 200)], facts: [], carol_questions: [] };
+  const BODY = { date: "2026-12-20", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, metrics: { weight_kg: 70 }, typed: { weight_kg: 70 } };
+  const cases: [string, string, string, string, Row, Row][] = [
+    ["analyze-run", "runs", "run_id", "run", RUN, { details: { bib_number: "9" } }],
+    ["analyze-gym", "workout_sessions", "session_id", "session", GYM, { exertion: 2 }],
+    ["analyze-meal", "meals", "meal_id", "meal", MEAL, { meal_type: "jantar" }],
+    ["analyze-body", "body_assessments", "assessment_id", "assessment", BODY, { notes: "outra" }],
+  ];
+  for (const [i, [fn, table, idKey, key, body, change]] of cases.entries()) {
+    const first = await call(fn, { ...body, client_request_id: CID(40 + i) });
+    assertEquals(first.status, 200, JSON.stringify(first.body));
+    const row = db[table].find((x) => x.id === first.body[key].id)!;
+    row.created_at = "2026-01-01T00:00:00Z";
+    const files = [...bucket].sort();
+    const before = structuredClone({ ...row, ...change });
+    onUpload = () => Object.assign(row, change);
+    const r = await call(fn, { ...body, [idKey]: row.id, resend: true });
+    assertEquals([r.status, r.body], [409, { error: "Esta gravação ainda não ficou feita. Tenta outra vez.", retry: true }], fn);
+    assertEquals([row, [...bucket].sort()], [before, files], fn);
+    // Repetido, relê o registo e grava.
+    assertEquals((await call(fn, { ...body, [idKey]: row.id, resend: true })).status, 200, fn);
+  }
+});
+
+test("o comentário e as respostas de um reenvio não entram por cima dos do reenvio seguinte", async () => {
+  const run = await call("analyze-run", { ...RUN, client_request_id: CID(50) });
+  const row = db.runs.find((x) => x.id === run.body.run.id)!;
+  row.created_at = "2026-01-01T00:00:00Z";
+  const held = holdGemini(() => Promise.resolve("comentário de B"));
+  const a = call("analyze-run", { ...RUN, run_id: row.id, resend: true, name: "A" });
   await held.waiting;
-  assertEquals((await resend("B", 82)).status, 200);
-  held.release("nada");
-  assertEquals((await a).status, 200);
-  assertEquals(db.workout_session_sets.filter((x) => x.session_id === row.id).map((x) => x.weight), [81, 81]);
-  assertEquals([row.name, [...bucket].filter((p) => !others.has(p))], ["A", row.photo_paths]);
+  assertEquals((await call("analyze-run", { ...RUN, run_id: row.id, resend: true, name: "B" })).status, 200);
+  held.release("comentário de A");
+  assertEquals([(await a).status, row.name, row.coach_notes], [200, "B", "comentário de B"]);
+
+  const q = { id: "q1", kind: "preparacao", topic: "leite do galão", item_name: "Galão", question: "Que leite levou?", options: ["Magro", "Meio-gordo"], assumed: "Meio-gordo", impact_kcal: 20, impact_protein_g: 0 };
+  const MEAL = { date: "2026-12-20", meal_type: "lanche", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, items: [FOOD("Galão", 200)], facts: [] };
+  const meal = await call("analyze-meal", { ...MEAL, carol_questions: [q], client_request_id: CID(51) });
+  const mealRow = db.meals.find((x) => x.id === meal.body.meal.id)!;
+  mealRow.created_at = "2026-01-01T00:00:00Z";
+  const resend = (answer: string) => call("analyze-meal", { ...MEAL, carol_questions: [{ ...q, answer }], meal_id: mealRow.id, resend: true });
+  const heldMeal = holdGemini(null);
+  const older = resend("Magro");
+  await heldMeal.waiting;
+  assertEquals([(await resend("Meio-gordo")).status, mealRow.carol_questions[0].answer], [200, "Meio-gordo"]);
+  const saved = structuredClone(mealRow);
+  heldMeal.release("nada");
+  assertEquals([(await older).status, mealRow], [200, saved]);
 });
 
 test("refeição: as respostas atrasadas da primeira tentativa não entram por cima das do reenvio", async () => {
@@ -386,7 +523,7 @@ test("replaceSaved: 250 séries saem em lotes, e uma falha no segundo lote repõ
   db.filhas = Array.from({ length: 250 }, () => ({ id: crypto.randomUUID(), fk: "s1", user_id: USER, n: 1 }));
   const before = structuredClone([db.muitas, db.filhas]);
   const replace = () =>
-    replaceSaved(sb, "muitas", USER, { row: db.muitas[0], children: [] }, { user_id: USER, name: "depois", coach_notes: null }, { table: "filhas", fk: "fk", rows: [{ n: 2 }] });
+    replaceSaved(sb, "muitas", USER, structuredClone({ row: db.muitas[0], children: db.filhas }), { user_id: USER, name: "depois", coach_notes: null }, { table: "filhas", fk: "fk", rows: [{ n: 2 }] });
   longestUrl = 0;
   failNext = { table: "filhas", method: "DELETE", skip: 1 };
   assert((await replace()).error);

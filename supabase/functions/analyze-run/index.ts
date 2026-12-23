@@ -57,7 +57,7 @@ import {
 } from "../_shared/geminiFetch.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId } from "../_shared/idempotency.ts";
-import { isResend, loadSaved, removeReplacedFiles, replaceSaved, stillRecorded } from "../_shared/resend.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, saveFailure, stillRecorded } from "../_shared/resend.ts";
 import { durationBreakdown } from "../_shared/formulas/sessionDuration.ts";
 import { parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule, type RecordQuestion } from "../_shared/recordQuestions.ts";
 import { geminiHeaders, geminiUrl, geminiWithFallback, thinkingConfig } from "../_shared/geminiModel.ts";
@@ -1068,6 +1068,8 @@ async function attachCoachNotes(
     // Registo novo: o comentário só entra se ainda não houver nenhum — um
     // reenvio (_shared/resend.ts) pode ter substituído a corrida entretanto.
     fresh?: boolean;
+    // Registo novo ou reenvio: só se a corrida ainda for a que ele gravou.
+    recorded?: boolean;
   },
   geminiKey: string,
   deadline = Number.POSITIVE_INFINITY,
@@ -1253,7 +1255,7 @@ async function attachCoachNotes(
       (await seriesPromise)?.text ?? null,
     );
     usage = coachResult.usage ?? null;
-    if (ctx.fresh && !await stillRecorded(sb, "runs", run)) return usage;
+    if (ctx.recorded && !await stillRecorded(sb, "runs", run)) return usage;
 
     if (coachResult.text) {
       const write = sb.from("runs").update({ coach_notes: coachResult.text }).eq("id", run.id);
@@ -2130,7 +2132,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
         : await insertOnce(sb, "runs", userId, row, clientRequestId);
       // Outra tentativa do mesmo formulário gravou entretanto: é essa.
       if (savedMeanwhile) return replay(savedMeanwhile);
-      if (insertError) return jsonResponse({ error: `Falha a gravar corrida: ${insertError.message}` }, 500);
+      if (insertError) return jsonResponse(...saveFailure(insertError, "Falha a gravar corrida"));
       await removeReplacedFiles(sb, "run-photos", saved);
 
       const coachUsage = await attachCoachNotes(sb, userId, run, {
@@ -2143,7 +2145,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
         effort_rpe: effortRpe,
         details,
         answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
-        fresh: !saved,
+        fresh: !saved, recorded: true,
       }, geminiKey, coachDeadline);
 
       // Só o comentário da Carol gasta tokens aqui (ver _shared/geminiUsage.ts).
@@ -2257,8 +2259,8 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       return replay(savedMeanwhile);
     }
     if (insertError) {
-      await sb.storage.from("run-photos").remove(photoPaths);
-      return jsonResponse({ error: `Falha a gravar corrida: ${insertError.message}` }, 500);
+      if (!insertError.keepFiles) await sb.storage.from("run-photos").remove(photoPaths);
+      return jsonResponse(...saveFailure(insertError, "Falha a gravar corrida"));
     }
 
     await removeReplacedFiles(sb, "run-photos", saved);
@@ -2274,7 +2276,7 @@ Deno.serve(withUsageRecording("analyze-run", async (req) => {
       effort_rpe: effortRpe,
       details: detailsFromExtraction(kind, result.extraction, trainingType, raceType),
       answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
-      fresh: !saved,
+      fresh: !saved, recorded: true,
     }, geminiKey, coachDeadline);
 
     if (!reviewed) await checkAndLogAppImage(sb, userId, "run", images, mime, result.extraction as unknown as Record<string, unknown>);

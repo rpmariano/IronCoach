@@ -53,7 +53,7 @@ import {
 import { type GeminiUsage, usageFromGemini } from "../_shared/geminiUsage.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId } from "../_shared/idempotency.ts";
-import { isResend, loadSaved, removeReplacedFiles, replaceSaved } from "../_shared/resend.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, saveFailure } from "../_shared/resend.ts";
 import { fastingFromAnswers, parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule, type RecordQuestion } from "../_shared/recordQuestions.ts";
 import { checkGeminiQuota, geminiQuotaBody, quotaReplayCandidate } from "../_shared/geminiQuota.ts";
 import { isRealDateISO } from "../_shared/realDate.ts";
@@ -866,7 +866,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         : await insertOnce(sb, "body_assessments", userId, row, clientRequestId);
       // Outra tentativa do mesmo formulário gravou entretanto: é essa.
       if (savedMeanwhile) return replay(savedMeanwhile);
-      if (insertError) return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
+      if (insertError) return jsonResponse(...saveFailure(insertError, "Falha a gravar avaliação"));
       await removeReplacedFiles(sb, "body-photos", saved);
 
       await syncProfileAfterAssessment(sb, userId, assessment, summaryResult.goalsReview);
@@ -1010,8 +1010,8 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         return replay(savedMeanwhile);
       }
       if (insertError) {
-        await sb.storage.from("body-photos").remove(photoPaths);
-        return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
+        if (!insertError.keepFiles) await sb.storage.from("body-photos").remove(photoPaths);
+        return jsonResponse(...saveFailure(insertError, "Falha a gravar avaliação"));
       }
       await removeReplacedFiles(sb, "body-photos", saved);
       await syncProfileAfterAssessment(sb, userId, assessment, summaryResult.goalsReview);
@@ -1046,8 +1046,8 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
       return replay(savedMeanwhile);
     }
     if (insertError) {
-      await sb.storage.from("body-photos").remove(photoPaths);
-      return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
+      if (!insertError.keepFiles) await sb.storage.from("body-photos").remove(photoPaths);
+      return jsonResponse(...saveFailure(insertError, "Falha a gravar avaliação"));
     }
 
     await removeReplacedFiles(sb, "body-photos", saved);
