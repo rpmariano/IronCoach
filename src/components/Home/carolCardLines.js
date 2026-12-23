@@ -166,9 +166,10 @@ export const FRASES = {
   provaPorRegistar: ['Já cortaste a meta? Regista a prova e fazemos o balanço.', 'Ainda não vi a prova de hoje registada. Quero saber como correu.', 'Falta-me o registo da prova de hoje. Regista-a e fazemos o balanço.'],
   // Às 23h não se pede um registo: fica para amanhã.
   provaPorRegistarNoite: 'Ainda não vi a prova de hoje registada. Regista-a amanhã, com calma; agora, descansa.',
-  /* A prova de hoje sem hora de partida, depois das 5h (20.ª crítica, P1 9). [aprovação: fala da Carol
-     pedida ao Rui] Até chegar, fica a frase de antes da partida. `(cabeca) => texto`. */
-  provaSemHora: null,
+  /* A prova de hoje sem hora de partida, a partir das 9h (a partida que se contava), em vez de «A prova de
+     hoje já passou» (20.ª crítica, P1 9). Aprovada pelo Rui (2026-12-23). Só com o plano km a km à vista
+     (o hub) ou a um toque (o Início); com a prova registada, nunca. */
+  provaSemHora: 'Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço. Se ainda vais correr, o plano está aqui.',
   provaFeita: (k) => `Vi os ${k} km da prova de hoje. Quero fazer o balanço contigo.`,
   provaFeitaSemCorrida: 'A prova de hoje já passou. Conta-me como correu.',
   semPlano: 'Ainda não temos plano. Diz-me o que queres preparar e monto-o contigo.',
@@ -435,7 +436,10 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
      as ações são «Registar a prova» e «Marcar a hora». */
   if (!raceHasStartTime(race)) {
     const marcarHora = { kind: 'openRaceTime', label: 'Marcar a hora', raceId };
-    if (FRASES.provaSemHora) return { text: FRASES.provaSemHora(cabeca), action: registar, secondary: marcarHora };
+    // Uma corrida registada hoje pode ter sido a prova: pergunta-se por ela, como com hora marcada.
+    const k = hour >= 9 ? kmFalado(kmHoje) : null;
+    if (k) return { text: FRASES.provaComCorrida(k), action: abrir };
+    if (firstKmPaceLabel && hour >= 9) return { text: FRASES.provaSemHora, action: registar, secondary: marcarHora };
     return { text: `${cabeca}. Pequeno-almoço 2 h 45 antes da partida, água aos goles até 45 min antes.${plano}`, action: registar, secondary: marcarHora };
   }
 

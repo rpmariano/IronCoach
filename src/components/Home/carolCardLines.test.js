@@ -403,6 +403,15 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
       expect(action).toEqual({ label: 'Registar a prova', raceId: 'r1', registar: true });
       expect(secondary).toEqual({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: 'r1' });
     }
+    // Com o plano km a km, a partir das 9h: a frase aprovada (2026-12-23); antes, a de antes da partida.
+    const comPlano = (hhmm, extra = {}) => linhaDaProvaDeHoje({ race: r, eve, firstKmPaceLabel: '5:12', agora: at(`2026-09-26T${hhmm}:00`), ...extra });
+    expect(comPlano('07:30').text).toMatch(/^Hoje é dia de prova: Corrida do Tejo\. Pequeno-almoço/);
+    for (const hhmm of ['09:00', '13:00', '22:00']) {
+      expect(comPlano(hhmm).text).toBe('Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço. Se ainda vais correr, o plano está aqui.');
+      expect(comPlano(hhmm).secondary).toMatchObject({ label: 'Marcar a hora' });
+    }
+    // Uma corrida registada hoje: pergunta-se pela prova.
+    expect(comPlano('13:00', { kmHoje: 10.2 }).text).toBe(FRASES.provaComCorrida('10,2'));
     // O caminho contrário: com hora marcada, depois da meta, o registo.
     expect(FRASES.provaPorRegistar).toContain(linhaDaProvaDeHoje({ race: race({ start_time: '09:00' }), eve, agora: at('2026-09-26T15:00:00') }).text);
   });
