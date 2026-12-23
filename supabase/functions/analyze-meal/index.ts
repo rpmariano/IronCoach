@@ -28,7 +28,7 @@ import { geminiHeaders, geminiUrl, geminiWithFallback, thinkingConfig } from "..
 import { addUsage, emptyUsage, type GeminiUsage, usageFromGemini } from "../_shared/geminiUsage.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId, settleReplay, STILL_SAVING_MESSAGE } from "../_shared/idempotency.ts";
-import { isResend, loadSaved, removeReplacedFiles, replaceSaved, type SavedRecord } from "../_shared/resend.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, type SavedRecord, stillRecorded } from "../_shared/resend.ts";
 import {
   applyPantry, type CarolQuestion, type CookingFact, EMPTY_PANTRY, NUTRIENT_COLUMNS, type Pantry, fetchPantry, knowledgeSection, learnFromMeal, learnRules,
   isMicroColumn, microFromModel, optionGrams, parseCookingFacts, portionFacts, quantityAnswerGrams, parseQuestions, pickMealItem, remapQuestionItems, splitKnownWritten,
@@ -1313,6 +1313,11 @@ async function generateMealCoachNotes(
   }
 }
 
+/** A refeição ainda é a que este registo gravou, com os alimentos dele. */
+// deno-lint-ignore no-explicit-any
+const mealStillRecorded = (sb: any, meal: any, items: { id: string }[]): Promise<boolean> =>
+  stillRecorded(sb, "meals", meal, { table: "meal_items", fk: "meal_id", ids: items.map((it) => it.id) });
+
 // Busca metas + refeições recentes do mesmo tipo, gera o comentário e grava-o
 // — best-effort, tal como em analyze-run: uma falha aqui nunca desfaz a
 // refeição já gravada, só fica sem comentário. Devolve o consumo de tokens do
@@ -1335,7 +1340,8 @@ async function attachMealCoachNotes(
     questions?: CarolQuestion[];
     // Registo novo: o comentário só entra se ainda não houver nenhum — um
     // reenvio (_shared/resend.ts) pode ter substituído a refeição entretanto.
-    fresh?: boolean;
+    // São os alimentos que este registo gravou.
+    fresh?: { id: string }[];
   },
   geminiKey: string,
   deadline = Number.POSITIVE_INFINITY,
@@ -1471,6 +1477,7 @@ async function attachMealCoachNotes(
       nearRace,
     );
     usage = result.usage;
+    if (ctx.fresh && !await mealStillRecorded(sb, meal, ctx.fresh)) return usage;
 
     if (result.text) {
       const write = sb.from("meals").update({ coach_notes: result.text }).eq("id", meal.id);
@@ -1542,7 +1549,8 @@ export function questionItem(items: any[], q: Pick<CarolQuestion, "item_name" | 
  * revisto — a edição dele manda). `keepOnEstimateFailure`: se a reestimativa
  * falhar, o resto aplica-se na mesma e as perguntas dela ficam por responder
  * (`unapplied`), para o modo answer as aplicar depois. `fresh`: ver
- * attachMealCoachNotes. `learned`: respostas que já somaram às regras dele
+ * attachMealCoachNotes; se um reenvio já a substituiu, devolve a que lá está
+ * sem gravar nem ensinar nada (as respostas são as do reenvio). `learned`: respostas que já somaram às regras dele
  * (answerKey), para um reenvio não as contar outra vez.
  */
 export async function applyMealAnswers(
@@ -1686,6 +1694,11 @@ export async function applyMealAnswers(
     const to = !q.answer ? renamed.get(questionItem(mealItems, q)?.id) : undefined;
     return to ? { ...q, item_name: to } : q;
   });
+  if (opts.fresh && !await mealStillRecorded(sb, meal, mealItems)) {
+    const { data: items } = await sb.from("meal_items").select("*").eq("meal_id", meal.id);
+    const { data: now } = await sb.from("meals").select("*").eq("id", meal.id).maybeSingle();
+    return { ok: true, meal: { ...(now ?? meal), meal_items: items || mealItems }, items: items || mealItems, learned: [], usage, unapplied: [] };
+  }
   const { error: qErr } = await sb.from("meals").update({ carol_questions: updatedQuestions }).eq("id", meal.id);
   if (qErr) return { ok: false, status: 500, error: `Falha a gravar as respostas: ${qErr.message}` };
 
@@ -1697,7 +1710,7 @@ export async function applyMealAnswers(
       ? deps.attachComment(meal, {
         date: meal.date, meal_type: meal.meal_type, meal_time: meal.meal_time ?? null, notes: meal.notes ?? null,
         totals: totalsFromItems(freshItems || []), items: freshItems || [],
-        questions: updatedQuestions, ...(opts.fresh ? { fresh: true } : {}),
+        questions: updatedQuestions, ...(opts.fresh ? { fresh: mealItems } : {}),
       })
       : Promise.resolve(null),
     // A variante pergunta-se sempre: a resposta não vira regra (uma regra por
@@ -2120,7 +2133,7 @@ export async function saveReviewedMeal(
     const outcome = reviewedAnswersOutcome(questions, answers, savedItems || [], finalItems, factOnly);
     unapplied = outcome.unapplied;
     let commentQuestions = questions;
-    if (outcome.answered.length) {
+    if (outcome.answered.length && (saved || await mealStillRecorded(sb, meal, savedItems || []))) {
       const nowISO = new Date().toISOString();
       const byId = new Map(answers.map((a) => [a.id, a.answer]));
       const done = new Set(outcome.answered);
@@ -2131,7 +2144,7 @@ export async function saveReviewedMeal(
     }
     const coachUsage = await deps.attachComment(meal, {
       date: meal.date ?? date, meal_type: meal.meal_type ?? meal_type, meal_time: meal.meal_time ?? null, notes,
-      totals: totalsFromItems(finalItems), items: finalItems, questions: commentQuestions, ...(saved ? {} : { fresh: true }),
+      totals: totalsFromItems(finalItems), items: finalItems, questions: commentQuestions, ...(saved ? {} : { fresh: savedItems || [] }),
     });
     usage = addUsage(usage, coachUsage);
     const { data: fresh } = await sb.from("meals").select("*").eq("id", meal.id).maybeSingle();
@@ -2488,7 +2501,7 @@ Deno.serve(withUsageRecording("analyze-meal", async (req) => {
       const [coachUsage] = await Promise.all([
         attachMealCoachNotes(sb, userId, meal, {
           date: body.date, meal_type: body.meal_type, meal_time: meal?.meal_time ?? null, notes: rawNotes,
-          totals: totalsFromItems(savedItems || []), items: savedItems || [], questions: estimated.questions, fresh: !saved,
+          totals: totalsFromItems(savedItems || []), items: savedItems || [], questions: estimated.questions, fresh: saved ? undefined : savedItems || [],
         }, geminiKey, coachDeadline),
         // Bug #75: o peso escrito de um alimento da despensa também ensina —
         // só o que veio de body.items, nunca as gramas que a Carol tirou das
@@ -2650,7 +2663,7 @@ Deno.serve(withUsageRecording("analyze-meal", async (req) => {
     const [coachUsage, learned] = await Promise.all([
       attachMealCoachNotes(sb, userId, meal, {
         date, meal_type, meal_time: meal?.meal_time ?? null, notes: rawNotes, totals: totalsFromItems(savedItems || []),
-        items: savedItems || [], questions, fresh: !saved,
+        items: savedItems || [], questions, fresh: saved ? undefined : savedItems || [],
       }, geminiKey, coachDeadline),
       learnFromMeal(sb, userId, ...unlearned(items, [...facts, ...portionFacts(written, pantry.byKey, pantry.rules)], saved)),
     ]);

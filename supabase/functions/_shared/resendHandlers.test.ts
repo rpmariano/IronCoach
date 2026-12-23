@@ -4,6 +4,8 @@
 // simulada: um PostgREST em memória, o Storage e o Gemini (que recusa — o
 // comentário da Carol é best-effort).
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { replaceSaved } from "./resend.ts";
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -13,7 +15,9 @@ const bucket = new Set<string>();
 let geminiCalls = 0;
 /** O que o Gemini responde (null: recusa). */
 let geminiReply: (() => Promise<string>) | null = null;
-let failNext: { table: string; method: string } | null = null;
+/** O próximo pedido que falha; `skip`: os que passam antes dele. */
+let failNext: { table: string; method: string; skip?: number } | null = null;
+let longestUrl = 0;
 let seq = 0;
 
 const json = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -61,7 +65,8 @@ async function fakeFetch(input: Request | URL | string, init?: RequestInit): Pro
   if (url.pathname.startsWith("/rest/v1/rpc/")) return json({ code: "PGRST202", message: "sem rpc" }, 404);
   const table = url.pathname.replace("/rest/v1/", "");
   const rows = (db[table] ??= []);
-  if (failNext && failNext.table === table && failNext.method === req.method) {
+  longestUrl = Math.max(longestUrl, req.url.length);
+  if (failNext && failNext.table === table && failNext.method === req.method && !(failNext.skip && failNext.skip-- > 0)) {
     failNext = null;
     return json({ code: "XX000", message: "falhou" }, 500);
   }
@@ -90,13 +95,9 @@ async function fakeFetch(input: Request | URL | string, init?: RequestInit): Pro
 
 type Handler = (req: Request) => Response | Promise<Response>;
 const handlers: Record<string, Handler> = {};
+const ENV = { GEMINI_API_KEY: "teste", SUPABASE_URL: "http://supabase.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service" };
 async function loadHandlers() {
   if (handlers["analyze-run"]) return;
-  Deno.env.set("GEMINI_API_KEY", "teste");
-  Deno.env.set("SUPABASE_URL", "http://supabase.test");
-  Deno.env.set("SUPABASE_ANON_KEY", "anon");
-  Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service");
-  globalThis.fetch = fakeFetch as typeof fetch;
   let last: Handler | null = null;
   // deno-lint-ignore no-explicit-any
   (Deno as any).serve = (h: Handler) => { last = h; };
@@ -104,6 +105,39 @@ async function loadHandlers() {
   await import("../analyze-gym/index.ts"); handlers["analyze-gym"] = last!;
   await import("../analyze-body/index.ts"); handlers["analyze-body"] = last!;
   await import("../analyze-meal/index.ts"); handlers["analyze-meal"] = last!;
+}
+/** Um teste com a rede e o ambiente simulados, repostos no fim: o ambiente é
+ *  do processo todo, e com a service role definida os ficheiros seguintes
+ *  ligavam o disjuntor a sério (_shared/geminiCircuit.ts). */
+function test(name: string, fn: () => Promise<void>) {
+  Deno.test({ name, sanitizeOps: false, sanitizeResources: false, fn: async () => {
+    const before = Object.keys(ENV).map((k) => [k, Deno.env.get(k)] as const);
+    const [realFetch, realServe] = [globalThis.fetch, Deno.serve];
+    for (const [k, v] of Object.entries(ENV)) Deno.env.set(k, v);
+    globalThis.fetch = fakeFetch as typeof fetch;
+    try {
+      await loadHandlers();
+      await fn();
+    } finally {
+      [failNext, geminiReply] = [null, null];
+      globalThis.fetch = realFetch;
+      // deno-lint-ignore no-explicit-any
+      (Deno as any).serve = realServe;
+      for (const [k, v] of before) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v);
+    }
+  } });
+}
+/** O próximo pedido ao Gemini fica à espera; os seguintes respondem com `next`. */
+function holdGemini(next: (() => Promise<string>) | null) {
+  let release = (_: string) => {};
+  let arrived = () => {};
+  const waiting = new Promise<void>((ok) => { arrived = ok; });
+  geminiReply = () => {
+    geminiReply = next;
+    arrived();
+    return new Promise((ok) => { release = ok; });
+  };
+  return { waiting, release: (text: string) => release(text) };
 }
 async function call(fn: string, body: Row): Promise<{ status: number; body: Row }> {
   const res = await handlers[fn](new Request(`http://edge.test/${fn}`, {
@@ -113,7 +147,6 @@ async function call(fn: string, body: Row): Promise<{ status: number; body: Row 
 }
 /** A primeira tentativa já acabou (o reenvio não tem de esperar por ela). */
 const age = (table: string) => { for (const r of db[table]) r.created_at = "2026-01-01T00:00:00Z"; };
-const opts = { sanitizeOps: false, sanitizeResources: false };
 const IMG = (n: number) => btoa(`imagem-${n}`);
 const CID = (n: number) => `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`;
 
@@ -123,8 +156,7 @@ const RUN = {
   read_details: { temperature_c: 12 },
 };
 
-Deno.test({ name: "corrida: a resposta repetida traz a linha toda; o reenvio com prints substitui sem perder nada", ...opts }, async () => {
-  await loadHandlers();
+test("corrida: a resposta repetida traz a linha toda; o reenvio com prints substitui sem perder nada", async () => {
   const first = await call("analyze-run", { ...RUN, client_request_id: CID(1) });
   assertEquals(first.status, 200, JSON.stringify(first.body));
   const again = await call("analyze-run", { ...RUN, name: "Outra", client_request_id: CID(1) });
@@ -148,8 +180,7 @@ Deno.test({ name: "corrida: a resposta repetida traz a linha toda; o reenvio com
   assert(row.photo_paths.every((p: string) => bucket.has(p)));
 });
 
-Deno.test({ name: "corrida: o reenvio à mão (tirou os prints) grava como um registo à mão; de outro atleta ou apagada é 404", ...opts }, async () => {
-  await loadHandlers();
+test("corrida: o reenvio à mão (tirou os prints) grava como um registo à mão; de outro atleta ou apagada é 404", async () => {
   const id = db.runs[0].id;
   const manual = { mode: "manual", date: "2026-12-21", kind: "treino", training_type: "continuo", name: "À mão", distance_km: 8, duration_seconds: 2400, resend: true };
   const r = await call("analyze-run", { ...manual, run_id: id });
@@ -162,8 +193,7 @@ Deno.test({ name: "corrida: o reenvio à mão (tirou os prints) grava como um re
   assertEquals(db.runs[1].name, "x");
 });
 
-Deno.test({ name: "corrida: uma falha a substituir deixa o registo e os prints dele como estavam", ...opts }, async () => {
-  await loadHandlers();
+test("corrida: uma falha a substituir deixa o registo e os prints dele como estavam", async () => {
   const first = await call("analyze-run", { ...RUN, client_request_id: CID(2) });
   age("runs");
   const row = db.runs.find((x) => x.id === first.body.run.id)!;
@@ -181,8 +211,7 @@ const GYM = {
   images: [IMG(1)], mime_type: "image/jpeg", reviewed: true,
 };
 
-Deno.test({ name: "ginásio: repetida traz as séries; o reenvio troca séries, prints e objetivos sem contar outra execução", ...opts }, async () => {
-  await loadHandlers();
+test("ginásio: repetida traz as séries; o reenvio troca séries, prints e objetivos sem contar outra execução", async () => {
   const first = await call("analyze-gym", { ...GYM, client_request_id: CID(3) });
   assertEquals([first.status, first.body.sets?.length], [200, 2], JSON.stringify(first.body));
   const again = await call("analyze-gym", { ...GYM, client_request_id: CID(3) });
@@ -214,8 +243,7 @@ Deno.test({ name: "ginásio: repetida traz as séries; o reenvio troca séries, 
   assertEquals([manual.status, manual.body.sets.length, db.workout_session_sets.length, db.workout_sessions[0].photo_paths], [200, 2, 2, []]);
 });
 
-Deno.test({ name: "avaliação: o reenvio troca valores, prints e classificações; à mão as classificações saem", ...opts }, async () => {
-  await loadHandlers();
+test("avaliação: o reenvio troca valores, prints e classificações; à mão as classificações saem", async () => {
   const BODY = {
     date: "2026-12-20", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, metrics: { weight_kg: 70, body_fat_pct: 15 },
     classifications: { body_fat_pct: "normal", source_app: "Zepp Life" },
@@ -238,8 +266,7 @@ const FOOD = (name: string, grams: number) => ({
   name, quantity_grams: grams, preview_grams: grams, calories_per_100g: 200, protein_per_100g: 10, carbs_per_100g: 20, fat_per_100g: 5,
 });
 
-Deno.test({ name: "refeição: o reenvio do registo revisto guarda alimentos, fotos e respostas, e não ensina a despensa duas vezes", ...opts }, async () => {
-  await loadHandlers();
+test("refeição: o reenvio do registo revisto guarda alimentos, fotos e respostas, e não ensina a despensa duas vezes", async () => {
   const question = {
     id: "q1", kind: "preparacao", topic: "leite", item_name: "Galão", question: "Que leite levou?", options: ["Magro", "Meio-gordo"], assumed: "Meio-gordo",
     impact_kcal: 20, impact_protein_g: 0,
@@ -270,28 +297,107 @@ Deno.test({ name: "refeição: o reenvio do registo revisto guarda alimentos, fo
   assertEquals(db.athlete_foods.slice(foods.length).map((f) => f.name), ["Banana"]);
 });
 
-Deno.test({ name: "a primeira tentativa atrasada não escreve o comentário dela por cima do do reenvio", ...opts }, async () => {
-  await loadHandlers();
-  let release = (_: string) => {};
-  let started = () => {};
-  const firstAtGemini = new Promise<void>((r) => { started = r; });
-  geminiReply = () => { started(); return new Promise((r) => { release = r; }); };
-  const first = call("analyze-run", { ...RUN, client_request_id: CID(6) });
-  await firstAtGemini;
-  const row = db.runs.find((x) => x.client_request_id === CID(6))!;
-  row.created_at = "2026-01-01T00:00:00Z";
-  const releaseFirst = release;
-  geminiReply = () => Promise.resolve("comentário do reenvio");
-  const r = await call("analyze-run", { ...RUN, run_id: row.id, resend: true, name: "Nova" });
-  assertEquals([r.status, r.body.run.coach_notes, row.coach_notes], [200, "comentário do reenvio", "comentário do reenvio"]);
-  releaseFirst("comentário de antes");
-  assertEquals((await first).status, 200);
-  assertEquals([row.name, row.coach_notes], ["Nova", "comentário do reenvio"]);
-  geminiReply = null;
+test("a primeira tentativa atrasada não escreve o comentário dela por cima do do reenvio, nem quando o do reenvio falhou", async () => {
+  // O reenvio com comentário; o reenvio sem ele (o Gemini recusa); e os dois à mão, sem prints que os distingam.
+  const manual = { mode: "manual", date: "2026-12-20", kind: "treino", training_type: "continuo", name: "À mão", distance_km: 8, duration_seconds: 2400 };
+  for (const [n, body, reply] of [[6, RUN, "comentário do reenvio"], [7, RUN, null], [8, manual, null]] as [number, Row, string | null][]) {
+    const held = holdGemini(reply ? () => Promise.resolve(reply) : null);
+    const first = call("analyze-run", { ...body, client_request_id: CID(n) });
+    await held.waiting;
+    const row = db.runs.find((x) => x.client_request_id === CID(n))!;
+    row.created_at = "2026-01-01T00:00:00Z";
+    const r = await call("analyze-run", { ...body, run_id: row.id, resend: true, name: "Nova" });
+    assertEquals([r.status, row.name, row.coach_notes], [200, "Nova", reply], JSON.stringify(r.body));
+    held.release("comentário de antes");
+    assertEquals((await first).status, 200);
+    assertEquals([row.name, row.coach_notes], ["Nova", reply]);
+  }
+  // Sem reenvio pelo meio, o comentário da primeira tentativa entra.
+  geminiReply = () => Promise.resolve("comentário");
+  const plain = await call("analyze-run", { ...manual, client_request_id: CID(9) });
+  assertEquals(db.runs.find((x) => x.id === plain.body.run.id)!.coach_notes, "comentário");
 });
 
-Deno.test({ name: "sem resend, a edição com id é a de sempre; o guarda do comentário está nas três", ...opts }, async () => {
-  await loadHandlers();
+test("ginásio: o comentário atrasado não entra num reenvio que só mudou as séries", async () => {
+  const body = { ...GYM, images: undefined, reviewed: undefined, mode: "manual" };
+  const held = holdGemini(null);
+  const first = call("analyze-gym", { ...body, client_request_id: CID(10) });
+  await held.waiting;
+  const row = db.workout_sessions.find((x) => x.client_request_id === CID(10))!;
+  row.created_at = "2026-01-01T00:00:00Z";
+  assertEquals((await call("analyze-gym", { ...body, sets: [SET("Agachamento", 95)], session_id: row.id, resend: true })).status, 200);
+  held.release("comentário de antes");
+  assertEquals([(await first).status, row.coach_notes], [200, null]);
+});
+
+test("ginásio: se as séries de antes não saírem, o registo volta aos valores, ao comentário e aos prints dele", async () => {
+  const first = await call("analyze-gym", { ...GYM, client_request_id: CID(11) });
+  const row = db.workout_sessions.find((x) => x.id === first.body.session.id)!;
+  Object.assign(row, { created_at: "2026-01-01T00:00:00Z", coach_notes: "o de antes" });
+  const mine = () => db.workout_session_sets.filter((x) => x.session_id === row.id);
+  const [before, sets, files] = structuredClone([row, mine(), [...bucket].sort()]) as [Row, Row[], string[]];
+  failNext = { table: "workout_session_sets", method: "DELETE" };
+  const r = await call("analyze-gym", { ...GYM, session_id: row.id, resend: true, name: "Nova", exertion: 9, images: [IMG(4)], sets: [SET("Lunges", 20)] });
+  assertEquals([r.status, row, mine(), [...bucket].sort()], [500, before, sets, files]);
+});
+
+test("dois reenvios em paralelo: fica um só conjunto de séries e de prints, o do último", async () => {
+  const first = await call("analyze-gym", { ...GYM, client_request_id: CID(12) });
+  const row = db.workout_sessions.find((x) => x.id === first.body.session.id)!;
+  row.created_at = "2026-01-01T00:00:00Z";
+  // Sem grupos musculares, a função pergunta-os ao Gemini antes de gravar: o primeiro fica aí à espera.
+  const resend = (name: string, weight: number) =>
+    call("analyze-gym", { ...GYM, categories: [], session_id: row.id, resend: true, name, sets: [SET("Agachamento", weight), SET("Prensa", weight)] });
+  const others = new Set([...bucket].filter((p) => !row.photo_paths.includes(p)));
+  const held = holdGemini(null);
+  const a = resend("A", 81);
+  await held.waiting;
+  assertEquals((await resend("B", 82)).status, 200);
+  held.release("nada");
+  assertEquals((await a).status, 200);
+  assertEquals(db.workout_session_sets.filter((x) => x.session_id === row.id).map((x) => x.weight), [81, 81]);
+  assertEquals([row.name, [...bucket].filter((p) => !others.has(p))], ["A", row.photo_paths]);
+});
+
+test("refeição: as respostas atrasadas da primeira tentativa não entram por cima das do reenvio", async () => {
+  const q = { id: "q1", kind: "preparacao", topic: "leite de aveia", item_name: "Galão", question: "Que leite levou?", options: ["Magro", "Meio-gordo"], assumed: "Meio-gordo", impact_kcal: 20, impact_protein_g: 0 };
+  const MEAL = {
+    date: "2026-12-20", meal_type: "lanche", meal_time: "16:00", notes: null, images: [IMG(1)], mime_type: "image/jpeg", reviewed: true, items: [FOOD("Galão", 200)], facts: [],
+  };
+  // A resposta que muda o alimento volta a estimá-lo: a primeira tentativa fica à espera do Gemini.
+  const held = holdGemini(null);
+  const first = call("analyze-meal", { ...MEAL, carol_questions: [{ ...q, answer: "Magro" }], client_request_id: CID(13) });
+  await held.waiting;
+  const row = db.meals.find((x) => x.client_request_id === CID(13))!;
+  row.created_at = "2026-01-01T00:00:00Z";
+  const r = await call("analyze-meal", { ...MEAL, items: [FOOD("Galão", 250)], carol_questions: [{ ...q, answer: "Meio-gordo" }], meal_id: row.id, resend: true });
+  assertEquals([r.status, row.carol_questions[0].answer], [200, "Meio-gordo"], JSON.stringify(r.body));
+  const saved = structuredClone(row);
+  const rules = structuredClone(db.athlete_food_rules);
+  held.release("nada");
+  assertEquals((await first).status, 200);
+  assertEquals([row, db.athlete_food_rules], [saved, rules]);
+  assertEquals(db.meal_items.filter((x) => x.meal_id === row.id).map((x) => x.quantity_grams), [250]);
+});
+
+test("replaceSaved: 250 séries saem em lotes, e uma falha no segundo lote repõe as que já tinham saído", async () => {
+  const sb = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  db.muitas = [{ id: "s1", user_id: USER, name: "antes", coach_notes: "c" }];
+  db.filhas = Array.from({ length: 250 }, () => ({ id: crypto.randomUUID(), fk: "s1", user_id: USER, n: 1 }));
+  const before = structuredClone([db.muitas, db.filhas]);
+  const replace = () =>
+    replaceSaved(sb, "muitas", USER, { row: db.muitas[0], children: [] }, { user_id: USER, name: "depois", coach_notes: null }, { table: "filhas", fk: "fk", rows: [{ n: 2 }] });
+  longestUrl = 0;
+  failNext = { table: "filhas", method: "DELETE", skip: 1 };
+  assert((await replace()).error);
+  const byId = (list: Row[]) => list.toSorted((x, y) => x.id < y.id ? -1 : 1);
+  assertEquals([db.muitas, byId(db.filhas).map((x) => [x.id, x.fk, x.n])], [before[0], byId(before[1]).map((x) => [x.id, x.fk, x.n])]);
+  assertEquals((await replace()).error, undefined);
+  assertEquals([db.muitas[0].name, db.filhas.map((x) => x.n)], ["depois", [2]]);
+  assert(longestUrl < 5000, String(longestUrl));
+});
+
+test("sem resend, a edição com id é a de sempre; o guarda do comentário está nas três", async () => {
   // Sem modo e sem resend, um session_id sem prints guardados continua a ser a reanálise.
   const r = await call("analyze-gym", { ...GYM, session_id: db.workout_sessions[0].id });
   assertEquals([r.status, String(r.body.error).includes("não tem imagens guardadas")], [400, true]);
@@ -300,4 +406,8 @@ Deno.test({ name: "sem resend, a edição com id é a de sempre; o guarda do com
     assert(src.includes('await (ctx.fresh ? write.is("coach_notes", null) : write);'), f);
   }
   assert(geminiCalls > 0);
+});
+
+Deno.test("no fim, o ambiente fica como estava (não liga o disjuntor nos ficheiros seguintes)", () => {
+  assert(!Object.entries(ENV).some(([k, v]) => Deno.env.get(k) === v));
 });

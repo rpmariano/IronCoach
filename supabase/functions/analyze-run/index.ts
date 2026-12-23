@@ -57,7 +57,7 @@ import {
 } from "../_shared/geminiFetch.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId } from "../_shared/idempotency.ts";
-import { isResend, loadSaved, removeReplacedFiles, replaceSaved } from "../_shared/resend.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, stillRecorded } from "../_shared/resend.ts";
 import { durationBreakdown } from "../_shared/formulas/sessionDuration.ts";
 import { parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule, type RecordQuestion } from "../_shared/recordQuestions.ts";
 import { geminiHeaders, geminiUrl, geminiWithFallback, thinkingConfig } from "../_shared/geminiModel.ts";
@@ -1253,6 +1253,7 @@ async function attachCoachNotes(
       (await seriesPromise)?.text ?? null,
     );
     usage = coachResult.usage ?? null;
+    if (ctx.fresh && !await stillRecorded(sb, "runs", run)) return usage;
 
     if (coachResult.text) {
       const write = sb.from("runs").update({ coach_notes: coachResult.text }).eq("id", run.id);

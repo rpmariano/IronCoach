@@ -10,6 +10,8 @@
 // ler as fotos guardadas. Com `resend`, o pedido segue o caminho do registo
 // novo, campo por campo, e só a gravação muda: em vez de inserir, substitui.
 // O que a app grava à parte (race_id, hora de início) não se toca.
+// `runs.details` é substituído por inteiro: o que a app lá grava depois do
+// registo (diploma, prova) tem de ser gravado outra vez a seguir ao reenvio.
 // Sem `resend`, tudo como antes.
 import { SETTLE_STEP_MS, SETTLE_YOUNG_MS } from "./idempotency.ts";
 
@@ -56,10 +58,26 @@ export async function loadSaved(
   }
 }
 
+/** Os ids vão no URL do pedido: em lotes, para não passar do limite. */
+const ID_BATCH = 100;
+
+// deno-lint-ignore no-explicit-any
+async function deleteByIds(sb: any, table: string, ids: string[]): Promise<{ error: any }> {
+  for (let i = 0; i < ids.length; i += ID_BATCH) {
+    const { error } = await sb.from(table).delete().in("id", ids.slice(i, i + ID_BATCH));
+    if (error) return { error };
+  }
+  return { error: null };
+}
+
 /**
  * Substitui o registo e as linhas-filhas. As novas entram primeiro e as velhas
- * só saem no fim: uma falha a meio deixa o registo como estava, em vez de o
+ * só saem no fim: uma falha a meio repõe o registo como estava, em vez de o
  * deixar sem séries ou sem alimentos.
+ *
+ * O que lá está relê-se aqui (e fica em `saved`): entre o loadSaved e a
+ * gravação passa a leitura do Gemini, e outro reenvio pode ter trocado tudo
+ * entretanto. Fica uma janela de milissegundos entre reler e trocar.
  */
 export async function replaceSaved(
   // deno-lint-ignore no-explicit-any
@@ -68,6 +86,15 @@ export async function replaceSaved(
   // deno-lint-ignore no-explicit-any
 ): Promise<{ data: any; children: any[]; error?: undefined } | { data?: undefined; children?: undefined; error: any }> {
   const id = saved.row.id;
+  const { data: current, error: readError } = await sb.from(table).select("*").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (readError || !current) return { error: readError ?? { message: "o registo já não existe" } };
+  if (child) {
+    const { data, error } = await sb.from(child.table).select("*").eq(child.fk, id);
+    if (error) return { error };
+    saved.children = data ?? [];
+  }
+  saved.row = current;
+
   // deno-lint-ignore no-explicit-any
   let children: any[] = [];
   if (child?.rows.length) {
@@ -77,7 +104,9 @@ export async function replaceSaved(
     children = data ?? [];
   }
   const undo = async () => {
-    if (child && children.length) await sb.from(child.table).delete().in("id", children.map((c) => c.id));
+    if (!child || !children.length) return;
+    const { error } = await deleteByIds(sb, child.table, children.map((c) => c.id));
+    if (error) console.warn(`Reenvio por desfazer em ${child.table}:`, error.message);
   };
   const { user_id: _owner, ...patch } = row;
   const { data, error } = await sb.from(table).update(patch).eq("id", id).eq("user_id", userId).select().single();
@@ -86,13 +115,66 @@ export async function replaceSaved(
     return { error };
   }
   if (child && saved.children.length) {
-    const { error: deleteError } = await sb.from(child.table).delete().in("id", saved.children.map((c) => c.id));
+    const { error: deleteError } = await deleteByIds(sb, child.table, saved.children.map((c) => c.id));
     if (deleteError) {
+      await restore(sb, table, userId, saved, Object.keys(patch), child);
       await undo();
       return { error: deleteError };
     }
   }
   return { data, children };
+}
+
+/** As linhas velhas não saíram todas: as que já saíram voltam, e o registo
+ *  fica com os valores que tinha (as fotos novas saem a seguir, em quem chama). */
+async function restore(
+  // deno-lint-ignore no-explicit-any
+  sb: any, table: string, userId: string, saved: SavedRecord, columns: string[], child: { table: string; fk: string },
+): Promise<void> {
+  const { data: left, error: readError } = await sb.from(child.table).select("id").eq(child.fk, saved.row.id);
+  // deno-lint-ignore no-explicit-any
+  const kept = new Set((left ?? []).map((c: any) => c.id));
+  const gone = readError ? [] : saved.children.filter((c) => !kept.has(c.id));
+  if (gone.length) {
+    const { error } = await sb.from(child.table).insert(gone);
+    if (error) console.warn(`Reenvio: linhas por repor em ${child.table}:`, error.message);
+  }
+  const before = Object.fromEntries(columns.map((k) => [k, saved.row[k] ?? null]));
+  const { error } = await sb.from(table).update(before).eq("id", saved.row.id).eq("user_id", userId);
+  if (error) console.warn(`Reenvio: registo por repor em ${table}:`, error.message);
+}
+
+/** O que um reenvio troca e a primeira tentativa não volta a mexer. Fora
+ *  ficam o comentário, as perguntas e o que a app grava à parte. */
+const RECORDED_COLUMNS = [
+  "date", "photo_paths", "notes", "name", "kind", // comuns
+  "training_type", "details", "effort_rpe", "distance_km", "duration_seconds", // corrida
+  "categories", "class_types", "exercises_meta", "calories_kcal", "avg_hr", "max_hr", "exertion", "volume_kg", // ginásio
+  "meal_type", // refeição
+];
+
+/**
+ * A linha ainda é a que esta tentativa gravou? A primeira tentativa escreve o
+ * comentário e as respostas segundos depois da linha, e um reenvio pode tê-la
+ * substituído entretanto: aí já não escreve nada. `ids`: as linhas-filhas que
+ * ela gravou (um reenvio troca-as todas). Uma leitura falhada conta como sim:
+ * antes um comentário a mais do que um registo novo sem comentário.
+ */
+export async function stillRecorded(
+  // deno-lint-ignore no-explicit-any
+  sb: any, table: string, row: any, child?: { table: string; fk: string; ids: string[] },
+): Promise<boolean> {
+  try {
+    const { data: now, error } = await sb.from(table).select("*").eq("id", row.id).maybeSingle();
+    if (error || !now) return true;
+    if (RECORDED_COLUMNS.some((k) => k in row && JSON.stringify(row[k] ?? null) !== JSON.stringify(now[k] ?? null))) return false;
+    if (!child?.ids.length) return true;
+    const { data: rows, error: childError } = await sb.from(child.table).select("id").eq(child.fk, row.id);
+    // deno-lint-ignore no-explicit-any
+    return !!childError || (rows ?? []).some((c: any) => child.ids.includes(c.id));
+  } catch {
+    return true;
+  }
 }
 
 /** Os ficheiros do registo substituído saem do bucket (best-effort). */
