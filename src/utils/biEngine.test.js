@@ -487,6 +487,23 @@ describe('detectCoachInsights', () => {
       expect(vol.severity).toBe('warning');
       expect(vol.title).toContain('Maratona Teste');
       expect(vol.value).toBeCloseTo(10, 0);
+      // Números com espaço (inseparável) antes da unidade.
+      expect(vol.message).toContain('(10\u00a0km)');
+      expect(vol.message).toContain('distância de 42\u00a0km');
+    });
+
+    // 20.ª crítica, P1 4: dentro do polimento, «Recomendo-te aumentar a carga» (ou reduzir a distância) já não vem.
+    it('dentro do polimento, nem aumentar a carga nem mudar a distância', () => {
+      const runs = [1, 8, 15, 22].map((daysAgo) => ({ date: iso(daysAgo), distance_km: 10, duration_seconds: 3600 }));
+      for (const diasAte of [1, 5, 10]) {
+        const insights = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-diasAte), distance_km: 42, name: 'Maratona Teste' }] }, {});
+        expect(insights.some((i) => /aumentar a carga|reduzir a distância/.test(i.message))).toBe(false);
+      }
+      const ultra = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-2), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
+      expect(ultra.find((i) => i.id === 'race_tactic_ultra')).toBeUndefined();
+      // O caminho contrário: longe da prova, os dois avisos continuam.
+      const longe = detectCoachInsights({ runs, raceEvents: [{ status: 'agendada', date: iso(-90), distance_km: 100, race_type: 'trail', name: 'Ultra Teste' }] }, { experience_level: 'iniciante' });
+      expect(longe.find((i) => i.id === 'race_tactic_ultra')).toBeTruthy();
     });
 
     it('"Dia da prova" só no próprio dia: na véspera é "Reta Final" com 1 dia (bug 2026-09-12)', () => {

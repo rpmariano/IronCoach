@@ -819,8 +819,12 @@ export function detectCoachInsights(dataIn, profile) {
           const predictedPaceReal = prediction.predictedPaceReal;
           const targetPace = next.target_pace_seconds_per_km;
 
+          /* Dentro do polimento (e no próprio dia) já não se mexe na carga nem na distância (20.ª crítica,
+             P1 4): «Recomendo-te aumentar a carga» na véspera. A mesma guarda do calendário apertado, abaixo. */
+          const antesDoPolimento = daysLeft > taperDaysForNext;
+          const kmTexto = (n) => `${Number.isInteger(Number(n)) ? Number(n) : fmtDec(n, 1)}\u00a0km`;
           if (viability.flags.includes('ultra_para_iniciante')) {
-            insights.push({
+            if (antesDoPolimento) insights.push({
               id: 'race_tactic_ultra', severity: 'critical',
               title: 'Risco elevado: ultra-trail',
               message: `Falta-te histórico de corrida de fundo (maratona) para suportar as cargas de uma Ultra. Recomendo-te reduzir a distância para evitar sobrecargas articulares.`,
@@ -844,10 +848,10 @@ export function detectCoachInsights(dataIn, profile) {
               });
             }
           } else if (viability.flags.includes('volume_insuficiente')) {
-            insights.push({
+            if (antesDoPolimento) insights.push({
               id: 'race_volume', severity: 'warning',
               title: `Volume de treino insuficiente: ${raceName}`,
-              message: `O teu volume semanal médio (${weeklyVol} km) não suporta em segurança a distância de ${dist}km. Recomendo-te aumentar a carga gradualmente (regra dos 10%/semana) ou rever a distância.`,
+              message: `O teu volume semanal médio (${kmTexto(weeklyVol)}) não suporta em segurança a distância de ${kmTexto(dist)}. Recomendo-te aumentar a carga gradualmente (regra dos 10%/semana) ou rever a distância.`,
               metric: 'Volume', value: weeklyVol, threshold: 0, module: 'corrida', raceId: next.id || null
             });
           } else if (targetPace && predictedPaceReal > 0) {
