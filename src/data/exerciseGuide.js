@@ -9,6 +9,8 @@
    - `name`: o nome que se mostra.
    - `aliases`: os outros nomes por que é conhecido (Carol, Armário, Hevy).
    - `muscles`: as camadas de public/carol-anatomia (`anatomia_<chave>.webp`).
+   - `lado`: a metade da imagem onde se vê o músculo principal: 'frente'
+     (à esquerda) ou 'costas' (à direita).
    - `steps` e `mistake`: como se faz e o erro mais comum. Num isométrico ou
      num exercício de um lado de cada vez, o último passo diz como contar.
 
@@ -23,6 +25,7 @@ export const EXERCISE_GUIDE = [
     name: 'Agachamento',
     aliases: ['Agachamentos', 'Agachamento sem carga', 'Agachamento com halteres', 'Agachamento com peso do corpo', 'Squat', 'Bodyweight squat'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Põe os pés à largura dos ombros, com as pontas um pouco para fora.',
       'Leva a anca para trás e dobra os joelhos, com o peito levantado.',
@@ -36,6 +39,7 @@ export const EXERCISE_GUIDE = [
     name: 'Agachamento com barra',
     aliases: ['Agachamento com barra atrás', 'Back squat', 'Barbell squat', 'Squat (Barbell)'],
     muscles: ['coxas', 'gluteos', 'core'],
+    lado: 'frente',
     steps: [
       'Apoia a barra na parte de cima das costas, nunca no pescoço, e agarra-a com firmeza.',
       'Dá um passo atrás, põe os pés à largura dos ombros e aperta a barriga.',
@@ -49,6 +53,7 @@ export const EXERCISE_GUIDE = [
     name: 'Agachamento goblet',
     aliases: ['Goblet squat', 'Goblet'],
     muscles: ['coxas', 'gluteos', 'core'],
+    lado: 'frente',
     steps: [
       'Segura um halter ou um kettlebell junto ao peito, com as duas mãos.',
       'Põe os pés à largura dos ombros, com as pontas um pouco para fora.',
@@ -62,6 +67,7 @@ export const EXERCISE_GUIDE = [
     name: 'Agachamento com salto',
     aliases: ['Agachamentos com salto', 'Jump squat', 'Squat jump'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Põe os pés à largura da anca e desce como num agachamento curto.',
       'Salta para cima, a esticar as ancas, os joelhos e os tornozelos.',
@@ -75,6 +81,7 @@ export const EXERCISE_GUIDE = [
     name: 'Leg press',
     aliases: ['Prensa', 'Prensa de pernas', 'Prensa 45°', 'Leg press 45°', 'Leg press inclinada', 'Leg press horizontal', 'Leg Press (Machine)', 'Leg press na máquina'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Encosta bem as costas e a bacia ao banco e põe os pés na plataforma, à largura da anca.',
       'Dobra os joelhos devagar, até perto dos 90 graus.',
@@ -88,6 +95,7 @@ export const EXERCISE_GUIDE = [
     name: 'Cadeira extensora',
     aliases: ['Extensora', 'Extensões de pernas', 'Extensão de pernas', 'Extensões de perna', 'Extensão de pernas na máquina', 'Leg extension', 'Leg extension (Machine)'],
     muscles: ['coxas'],
+    lado: 'frente',
     steps: [
       'Senta-te com as costas encostadas e os joelhos alinhados com o eixo da máquina.',
       'Põe o rolo mesmo acima dos pés.',
@@ -101,6 +109,7 @@ export const EXERCISE_GUIDE = [
     name: 'Cadeira flexora',
     aliases: ['Flexora sentado', 'Flexora sentada', 'Leg curl sentado', 'Seated leg curl', 'Seated leg curl (Machine)'],
     muscles: ['coxas'],
+    lado: 'costas',
     steps: [
       'Senta-te com as costas encostadas e os joelhos alinhados com o eixo da máquina.',
       'Põe os tornozelos em cima do rolo e ajusta o apoio às coxas.',
@@ -114,6 +123,7 @@ export const EXERCISE_GUIDE = [
     name: 'Peso morto',
     aliases: ['Peso morto com barra', 'Peso morto convencional', 'Deadlift', 'Deadlift (Barbell)'],
     muscles: ['coxas', 'gluteos', 'costas', 'antebracos'],
+    lado: 'costas',
     steps: [
       'Põe os pés à largura da anca, com a barra por cima do meio dos pés.',
       'Leva a anca para trás, dobra os joelhos e agarra a barra com as costas direitas.',
@@ -127,6 +137,7 @@ export const EXERCISE_GUIDE = [
     name: 'Peso morto romeno',
     aliases: ['Peso morto romeno com barra', 'Peso morto romeno com halteres', 'Romeno', 'Romanian deadlift', 'RDL'],
     muscles: ['coxas', 'gluteos', 'costas'],
+    lado: 'costas',
     steps: [
       'Fica de pé com o peso à frente das coxas e os joelhos só um pouco dobrados.',
       'Leva a anca para trás e desce o peso junto às pernas, com as costas direitas.',
@@ -140,6 +151,7 @@ export const EXERCISE_GUIDE = [
     name: 'Peso morto a uma perna',
     aliases: ['Peso morto a uma perna sem carga', 'Peso morto a uma perna com halter', 'Peso morto a uma perna com halteres', 'Peso morto unilateral', 'Peso morto romeno a uma perna', 'Peso morto romeno unilateral', 'Single leg deadlift', 'Single leg Romanian deadlift'],
     muscles: ['coxas', 'gluteos', 'core'],
+    lado: 'costas',
     steps: [
       'Fica de pé numa perna, com o joelho um pouco dobrado.',
       'Inclina o tronco para a frente e leva a outra perna para trás, as duas partes ao mesmo tempo.',
@@ -153,6 +165,7 @@ export const EXERCISE_GUIDE = [
     name: 'Ponte de glúteos',
     aliases: ['Ponte', 'Ponte de glúteo', 'Glute bridge', 'Elevação da anca no chão'],
     muscles: ['gluteos', 'coxas', 'core'],
+    lado: 'costas',
     steps: [
       'Deita-te de costas, com os joelhos dobrados e os pés no chão à largura da anca.',
       'Aperta a barriga e empurra o chão com os calcanhares.',
@@ -166,6 +179,7 @@ export const EXERCISE_GUIDE = [
     name: 'Ponte de glúteos a uma perna',
     aliases: ['Ponte a uma perna', 'Ponte unilateral', 'Ponte de glúteos unilateral', 'Single leg glute bridge'],
     muscles: ['gluteos', 'coxas', 'core'],
+    lado: 'costas',
     steps: [
       'Deita-te de costas, com um pé no chão e a outra perna levantada.',
       'Empurra o chão com o calcanhar e sobe a anca até ficar em linha com o ombro e o joelho.',
@@ -179,6 +193,7 @@ export const EXERCISE_GUIDE = [
     name: 'Hip thrust',
     aliases: ['Hip thrust com barra', 'Hip thrust com halter', 'Hip thrust na máquina', 'Hip thrust sem carga', 'Elevação de anca no banco', 'Hip thrust (Barbell)', 'Hip thrust (Machine)'],
     muscles: ['gluteos', 'coxas'],
+    lado: 'costas',
     steps: [
       'Apoia a parte de cima das costas no banco, com os pés no chão à largura da anca.',
       'Se usares peso, põe-no sobre a dobra da anca, com uma proteção.',
@@ -192,6 +207,7 @@ export const EXERCISE_GUIDE = [
     name: 'Nórdico assistido',
     aliases: ['Nórdico', 'Curl nórdico', 'Curl nórdico assistido', 'Nórdico com elástico', 'Nórdico assistido com elástico', 'Nordic curl', 'Nordic hamstring curl'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'costas',
     steps: [
       'Ajoelha-te numa superfície macia, com os tornozelos bem presos.',
       'Desce o corpo para a frente devagar, direito dos joelhos à cabeça.',
@@ -205,6 +221,7 @@ export const EXERCISE_GUIDE = [
     name: 'Abdutora',
     aliases: ['Máquina abdutora', 'Cadeira abdutora', 'Abdutora na máquina', 'Abdução da anca na máquina', 'Abdutores na máquina', 'Hip abduction (Machine)'],
     muscles: ['gluteos'],
+    lado: 'costas',
     steps: [
       'Senta-te com as costas encostadas e os apoios do lado de fora das coxas.',
       'Afasta os joelhos devagar, até onde consegues sem mexer o tronco.',
@@ -217,6 +234,7 @@ export const EXERCISE_GUIDE = [
     name: 'Adutora',
     aliases: ['Máquina adutora', 'Cadeira adutora', 'Adutora na máquina', 'Adução da anca na máquina', 'Adutores na máquina', 'Hip adduction (Machine)'],
     muscles: ['coxas'],
+    lado: 'frente',
     steps: [
       'Senta-te com as costas encostadas e os apoios do lado de dentro das coxas.',
       'Junta os joelhos devagar e para um instante.',
@@ -229,6 +247,7 @@ export const EXERCISE_GUIDE = [
     name: 'Passo lateral com elástico',
     aliases: ['Passos laterais com elástico', 'Passo lateral com banda', 'Caminhada lateral com elástico', 'Lateral band walk'],
     muscles: ['gluteos', 'coxas'],
+    lado: 'costas',
     steps: [
       'Põe o elástico à volta das pernas, acima dos joelhos ou nos tornozelos.',
       'Dobra um pouco os joelhos e a anca, com os pés à largura da anca.',
@@ -242,6 +261,7 @@ export const EXERCISE_GUIDE = [
     name: 'Clamshell',
     aliases: ['Clamshells', 'Concha', 'Clam', 'Clamshell com elástico', 'Clamshell sem elástico'],
     muscles: ['gluteos'],
+    lado: 'costas',
     steps: [
       'Deita-te de lado, com os joelhos dobrados e uma perna em cima da outra.',
       'Mantém os pés juntos e levanta o joelho de cima, sem rodar a anca.',
@@ -255,6 +275,7 @@ export const EXERCISE_GUIDE = [
     name: 'Búlgaro',
     aliases: ['Agachamento búlgaro', 'Búlgaro sem carga', 'Búlgaro com halteres', 'Agachamento búlgaro com halteres', 'Agachamento búlgaro sem carga', 'Bulgarian split squat'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Apoia o peito do pé de trás num banco e põe o outro pé bem à frente.',
       'Desce a direito até a coxa da frente ficar quase paralela ao chão.',
@@ -268,6 +289,7 @@ export const EXERCISE_GUIDE = [
     name: 'Lunges',
     aliases: ['Lunge', 'Lunges à frente', 'Lunge à frente', 'Lunges sem carga', 'Lunges com halteres', 'Afundos', 'Afundos com halteres', 'Forward lunge'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Fica de pé e dá um passo grande em frente.',
       'Desce a direito até a coxa da frente ficar quase paralela ao chão.',
@@ -281,6 +303,7 @@ export const EXERCISE_GUIDE = [
     name: 'Lunges para trás',
     aliases: ['Lunge para trás', 'Lunges atrás', 'Lunge invertido', 'Lunges invertidos', 'Afundos para trás', 'Lunges para trás com halteres', 'Reverse lunge'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Fica de pé e dá um passo grande para trás, com a ponta do pé no chão.',
       'Desce a direito até o joelho de trás quase tocar no chão.',
@@ -294,6 +317,7 @@ export const EXERCISE_GUIDE = [
     name: 'Step-up',
     aliases: ['Step ups', 'Step-up sem carga', 'Step-up com halteres', 'Subida ao banco', 'Subidas ao banco', 'Subida à caixa', 'Subidas à caixa'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Põe o pé todo em cima de um banco ou de uma caixa estável.',
       'Sobe com a força dessa perna, com o tronco direito.',
@@ -307,6 +331,7 @@ export const EXERCISE_GUIDE = [
     name: 'Saltos à caixa',
     aliases: ['Salto à caixa', 'Saltos à caixa baixa', 'Saltos para a caixa', 'Box jump', 'Box jumps'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Fica de frente para uma caixa estável, com os pés à largura da anca.',
       'Dobra os joelhos, leva os braços atrás e salta para cima da caixa.',
@@ -320,6 +345,7 @@ export const EXERCISE_GUIDE = [
     name: 'Skipping',
     aliases: ['Skipping alto', 'Joelhos altos', 'High knees'],
     muscles: ['coxas', 'gemeos', 'core'],
+    lado: 'frente',
     steps: [
       'Fica de pé, com o tronco direito e os braços como na corrida.',
       'Levanta um joelho até perto da altura da anca e troca depressa de perna.',
@@ -332,6 +358,7 @@ export const EXERCISE_GUIDE = [
     name: 'Saltos a pés juntos',
     aliases: ['Salto a pés juntos', 'Saltos de pés juntos'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Fica de pé, com os pés juntos ou quase, e dobra um pouco os joelhos.',
       'Salta com os dois pés ao mesmo tempo, com a ajuda dos braços.',
@@ -345,6 +372,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elevação de gémeos',
     aliases: ['Elevações de gémeos', 'Elevação de gémeos em pé', 'Gémeos em pé', 'Elevação de gémeos com halteres', 'Elevação de calcanhares', 'Calf raise', 'Standing calf raise'],
     muscles: ['gemeos'],
+    lado: 'costas',
     steps: [
       'Fica de pé, com os pés à largura da anca e uma mão apoiada na parede.',
       'Sobe os calcanhares o mais que conseguires, com os joelhos esticados.',
@@ -357,6 +385,7 @@ export const EXERCISE_GUIDE = [
     name: 'Gémeos na máquina',
     aliases: ['Elevação de gémeos na máquina', 'Gémeos em pé na máquina', 'Standing calf raise (Machine)'],
     muscles: ['gemeos'],
+    lado: 'costas',
     steps: [
       'Encosta os ombros aos apoios e põe só a parte da frente dos pés no degrau.',
       'Deixa os calcanhares descerem devagar abaixo do degrau.',
@@ -369,6 +398,7 @@ export const EXERCISE_GUIDE = [
     name: 'Sóleo sentado',
     aliases: ['Sóleo na máquina', 'Gémeos sentado', 'Gémeos sentados', 'Elevação de gémeos sentado', 'Elevação de sóleo sentado', 'Seated calf raise', 'Seated calf raise (Machine)'],
     muscles: ['gemeos'],
+    lado: 'costas',
     steps: [
       'Senta-te com os joelhos a 90 graus e a parte da frente dos pés no apoio.',
       'Põe o peso sobre as coxas, perto dos joelhos.',
@@ -381,6 +411,7 @@ export const EXERCISE_GUIDE = [
     name: 'Tibial anterior',
     aliases: ['Tibial', 'Elevação de pontas dos pés', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise'],
     muscles: ['gemeos'],
+    lado: 'frente',
     steps: [
       'Encosta as costas à parede, com os pés um pouco à frente e as pernas esticadas.',
       'Levanta as pontas dos pés em direção às canelas, com os calcanhares no chão.',
@@ -393,6 +424,7 @@ export const EXERCISE_GUIDE = [
     name: 'Wall sit',
     aliases: ['Cadeirinha', 'Agachamento na parede', 'Agachamento isométrico na parede', 'Cadeira na parede'],
     muscles: ['coxas', 'gluteos'],
+    lado: 'frente',
     steps: [
       'Encosta as costas à parede e afasta os pés dela.',
       'Escorrega até as coxas ficarem paralelas ao chão e os joelhos a 90 graus.',
@@ -406,6 +438,7 @@ export const EXERCISE_GUIDE = [
     name: 'Kettlebell swing',
     aliases: ['Kettlebell swings', 'Swing com kettlebell', 'Swing', 'Balanço com kettlebell'],
     muscles: ['gluteos', 'coxas', 'core'],
+    lado: 'costas',
     steps: [
       'Afasta os pés, leva a anca para trás e agarra o kettlebell com as costas direitas.',
       'Leva-o para trás, entre as pernas, com os braços esticados.',
@@ -420,6 +453,7 @@ export const EXERCISE_GUIDE = [
     name: 'Copenhagen plank',
     aliases: ['Prancha copenhagen', 'Prancha Copenhaga', 'Copenhagen'],
     muscles: ['coxas', 'core'],
+    lado: 'frente',
     steps: [
       'Deita-te de lado, com o antebraço no chão e a perna de cima apoiada num banco.',
       'Sobe a anca até o corpo ficar em linha e segura a perna de baixo no ar.',
@@ -433,6 +467,7 @@ export const EXERCISE_GUIDE = [
     name: 'Dead bug',
     aliases: ['Dead bugs', 'Deadbug'],
     muscles: ['core'],
+    lado: 'frente',
     steps: [
       'Deita-te de costas, com os braços para o teto e os joelhos dobrados por cima da anca.',
       'Aperta a barriga e mantém a zona lombar encostada ao chão.',
@@ -446,6 +481,7 @@ export const EXERCISE_GUIDE = [
     name: 'Hollow hold',
     aliases: ['Hollow body hold', 'Hollow body', 'Hollow'],
     muscles: ['core'],
+    lado: 'frente',
     steps: [
       'Deita-te de costas e encosta a zona lombar ao chão.',
       'Levanta um pouco os ombros e as pernas, com os braços esticados para trás.',
@@ -459,6 +495,7 @@ export const EXERCISE_GUIDE = [
     name: 'Pallof press',
     aliases: ['Press Pallof', 'Pallof', 'Pallof press com elástico', 'Pallof press na polia'],
     muscles: ['core'],
+    lado: 'frente',
     steps: [
       'Fica de lado para a polia ou para o elástico, com as mãos juntas ao peito.',
       'Dobra um pouco os joelhos e aperta a barriga.',
@@ -472,6 +509,7 @@ export const EXERCISE_GUIDE = [
     name: 'Pallof hold',
     aliases: ['Pallof isométrico', 'Pallof press isométrico', 'Pallof hold com elástico'],
     muscles: ['core'],
+    lado: 'frente',
     steps: [
       'Fica de lado para a polia ou para o elástico, com as mãos juntas ao peito.',
       'Dobra um pouco os joelhos, aperta a barriga e estica os braços em frente.',
@@ -485,6 +523,7 @@ export const EXERCISE_GUIDE = [
     name: 'Prancha',
     aliases: ['Prancha frontal', 'Prancha abdominal', 'Prancha nos antebraços', 'Plank', 'Front plank'],
     muscles: ['core', 'ombros'],
+    lado: 'frente',
     steps: [
       'Apoia os antebraços no chão, com os cotovelos debaixo dos ombros.',
       'Estica as pernas e levanta o corpo, em linha da cabeça aos calcanhares.',
@@ -498,6 +537,7 @@ export const EXERCISE_GUIDE = [
     name: 'Prancha com joelhos apoiados',
     aliases: ['Prancha de joelhos', 'Prancha com os joelhos no chão', 'Prancha nos joelhos', 'Knee plank'],
     muscles: ['core', 'ombros'],
+    lado: 'frente',
     steps: [
       'Apoia os antebraços e os joelhos no chão, com os cotovelos debaixo dos ombros.',
       'Avança a anca até o corpo ficar em linha da cabeça aos joelhos.',
@@ -511,6 +551,7 @@ export const EXERCISE_GUIDE = [
     name: 'Prancha lateral',
     aliases: ['Pranchas laterais', 'Side plank'],
     muscles: ['core', 'ombros'],
+    lado: 'frente',
     steps: [
       'Deita-te de lado, com o cotovelo debaixo do ombro e as pernas esticadas.',
       'Sobe a anca até o corpo ficar em linha da cabeça aos pés.',
@@ -524,6 +565,7 @@ export const EXERCISE_GUIDE = [
     name: 'Prancha com toque nos ombros',
     aliases: ['Prancha com toques nos ombros', 'Toque nos ombros em prancha', 'Shoulder taps', 'Plank shoulder taps'],
     muscles: ['core', 'ombros'],
+    lado: 'frente',
     steps: [
       'Põe-te em prancha com os braços esticados e afasta um pouco os pés.',
       'Levanta uma mão e toca no ombro contrário, sem mexer a anca.',
@@ -537,6 +579,7 @@ export const EXERCISE_GUIDE = [
     name: 'Bird dog',
     aliases: ['Bird dogs', 'Birddog'],
     muscles: ['core', 'gluteos'],
+    lado: 'costas',
     steps: [
       'Põe as mãos debaixo dos ombros e os joelhos debaixo da anca.',
       'Aperta a barriga e estica um braço em frente e a perna contrária para trás.',
@@ -550,6 +593,7 @@ export const EXERCISE_GUIDE = [
     name: 'Superman',
     aliases: ['Supermans', 'Super-homem'],
     muscles: ['costas', 'gluteos'],
+    lado: 'costas',
     steps: [
       'Deita-te de barriga para baixo, com os braços esticados à frente.',
       'Levanta ao mesmo tempo os braços e as pernas, só um pouco.',
@@ -562,6 +606,7 @@ export const EXERCISE_GUIDE = [
     name: 'Mountain climbers',
     aliases: ['Mountain climber', 'Escalador', 'Escaladores'],
     muscles: ['core', 'ombros', 'coxas'],
+    lado: 'frente',
     steps: [
       'Põe-te em prancha, com os braços esticados e as mãos debaixo dos ombros.',
       'Leva um joelho em direção ao peito.',
@@ -575,6 +620,7 @@ export const EXERCISE_GUIDE = [
     name: 'Abdominais',
     aliases: ['Abdominal', 'Abdominais no chão', 'Crunch', 'Crunches'],
     muscles: ['core'],
+    lado: 'frente',
     steps: [
       'Deita-te de costas, com os joelhos dobrados e os pés no chão.',
       'Põe as mãos ao lado da cabeça, com os cotovelos abertos.',
@@ -588,6 +634,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elevação de pernas em suspensão',
     aliases: ['Elevação de pernas em suspensão na barra', 'Elevações de pernas em suspensão', 'Elevação de pernas na barra', 'Hanging leg raise'],
     muscles: ['core', 'antebracos'],
+    lado: 'frente',
     steps: [
       'Pendura-te na barra, com os braços esticados e os ombros firmes.',
       'Aperta a barriga e sobe as pernas à frente, sem dar balanço.',
@@ -602,6 +649,7 @@ export const EXERCISE_GUIDE = [
     name: 'Supino com barra',
     aliases: ['Supino', 'Supino reto', 'Supino reto com barra', 'Supino plano', 'Supino plano com barra', 'Supino (barra)', 'Bench press', 'Bench press (Barbell)'],
     muscles: ['peito', 'triceps', 'ombros'],
+    lado: 'frente',
     steps: [
       'Deita-te no banco, com os pés no chão e as omoplatas juntas.',
       'Agarra a barra com as mãos um pouco mais abertas do que os ombros.',
@@ -615,6 +663,7 @@ export const EXERCISE_GUIDE = [
     name: 'Supino com halteres',
     aliases: ['Supino reto com halteres', 'Supino plano com halteres', 'Supino (halteres)', 'Bench press (Dumbbell)', 'Dumbbell bench press'],
     muscles: ['peito', 'triceps', 'ombros'],
+    lado: 'frente',
     steps: [
       'Deita-te no banco, com os pés no chão e os halteres por cima do peito.',
       'Junta as omoplatas e desce os halteres devagar, para os lados do peito.',
@@ -627,6 +676,7 @@ export const EXERCISE_GUIDE = [
     name: 'Chest press',
     aliases: ['Chest press na máquina', 'Press de peito na máquina', 'Press de peito', 'Supino na máquina', 'Chest press (Machine)'],
     muscles: ['peito', 'triceps', 'ombros'],
+    lado: 'frente',
     steps: [
       'Ajusta o banco até as pegas ficarem à altura do meio do peito.',
       'Encosta as costas e agarra as pegas com os pulsos direitos.',
@@ -640,6 +690,7 @@ export const EXERCISE_GUIDE = [
     name: 'Flexões',
     aliases: ['Flexão', 'Flexões de braços', 'Flexão de braços', 'Push-up', 'Push-ups'],
     muscles: ['peito', 'triceps', 'ombros', 'core'],
+    lado: 'frente',
     steps: [
       'Põe as mãos no chão, um pouco mais abertas do que os ombros, e estica as pernas.',
       'Aperta a barriga e os glúteos, com o corpo em linha da cabeça aos pés.',
@@ -653,6 +704,7 @@ export const EXERCISE_GUIDE = [
     name: 'Flexões com joelhos apoiados',
     aliases: ['Flexões de joelhos', 'Flexões com os joelhos no chão', 'Flexões nos joelhos', 'Knee push-up'],
     muscles: ['peito', 'triceps', 'ombros', 'core'],
+    lado: 'frente',
     steps: [
       'Apoia os joelhos no chão e põe as mãos um pouco mais abertas do que os ombros.',
       'Avança o corpo até ficar em linha da cabeça aos joelhos.',
@@ -666,6 +718,7 @@ export const EXERCISE_GUIDE = [
     name: 'Remada sentada',
     aliases: ['Remada baixa', 'Remada sentada na polia', 'Remada sentada na máquina', 'Remada na polia baixa', 'Seated row', 'Seated cable row'],
     muscles: ['costas', 'biceps'],
+    lado: 'costas',
     steps: [
       'Senta-te com as costas direitas, os pés apoiados e os braços esticados.',
       'Junta as omoplatas e puxa a pega para a barriga, com os cotovelos junto ao corpo.',
@@ -678,6 +731,7 @@ export const EXERCISE_GUIDE = [
     name: 'Remada com halter',
     aliases: ['Remada com halteres', 'Remada unilateral', 'Remada unilateral com halter', 'Remada com halter a um braço', 'Remada a um braço', 'Dumbbell row', 'Single arm row'],
     muscles: ['costas', 'biceps'],
+    lado: 'costas',
     steps: [
       'Apoia uma mão e o joelho do mesmo lado num banco, com as costas direitas.',
       'Deixa o halter pendurado, com o outro braço esticado.',
@@ -691,6 +745,7 @@ export const EXERCISE_GUIDE = [
     name: 'Puxada à frente',
     aliases: ['Puxada', 'Puxada alta', 'Puxada na polia alta', 'Puxada na polia', 'Lat pulldown', 'Lat pulldown (Cable)', 'Lat pulldown (Machine)'],
     muscles: ['costas', 'biceps'],
+    lado: 'costas',
     steps: [
       'Senta-te com as coxas presas debaixo do apoio e agarra a barra.',
       'Inclina o tronco só um pouco para trás e baixa os ombros.',
@@ -704,6 +759,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elevações na barra',
     aliases: ['Elevações', 'Elevações na barra fixa', 'Pull-up', 'Pull-ups'],
     muscles: ['costas', 'biceps', 'antebracos'],
+    lado: 'costas',
     steps: [
       'Pendura-te na barra, com as palmas para a frente e os braços esticados.',
       'Aperta a barriga e baixa os ombros.',
@@ -717,6 +773,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elevações assistidas',
     aliases: ['Elevações assistidas na máquina', 'Elevações assistidas com elástico', 'Elevações com elástico', 'Elevações na barra assistidas', 'Assisted pull-up', 'Pull-up (Assisted)'],
     muscles: ['costas', 'biceps', 'antebracos'],
+    lado: 'costas',
     steps: [
       'Agarra a barra e apoia os joelhos na almofada da máquina ou no elástico.',
       'Começa com os braços esticados e baixa os ombros.',
@@ -730,6 +787,7 @@ export const EXERCISE_GUIDE = [
     name: 'Pull-over',
     aliases: ['Pullover', 'Pull-over com halter', 'Pullover com halter', 'Dumbbell pullover', 'Pullover (Dumbbell)'],
     muscles: ['costas', 'peito'],
+    lado: 'costas',
     steps: [
       'Deita-te no banco e segura um halter com as duas mãos por cima do peito.',
       'Dobra um pouco os cotovelos e aperta a barriga.',
@@ -743,6 +801,7 @@ export const EXERCISE_GUIDE = [
     name: 'Press de ombros',
     aliases: ['Press de ombro', 'Press de ombros com halteres', 'Press de ombros sentado', 'Press de ombros na máquina', 'Desenvolvimento de ombros', 'Shoulder press', 'Shoulder press (Dumbbell)', 'Shoulder press (Machine)'],
     muscles: ['ombros', 'triceps'],
+    lado: 'frente',
     steps: [
       'Começa com as mãos à altura dos ombros e os pulsos direitos.',
       'Aperta a barriga e mantém as costas direitas.',
@@ -756,6 +815,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elevações laterais',
     aliases: ['Elevação lateral', 'Elevações laterais com halteres', 'Elevação lateral com halteres', 'Lateral raise', 'Lateral raise (Dumbbell)'],
     muscles: ['ombros'],
+    lado: 'frente',
     steps: [
       'Fica de pé, com os halteres ao lado do corpo e os cotovelos um pouco dobrados.',
       'Sobe os braços para os lados até à altura dos ombros.',
@@ -768,6 +828,7 @@ export const EXERCISE_GUIDE = [
     name: 'Face pull',
     aliases: ['Face pulls', 'Face pull na polia', 'Face pull com elástico', 'Face pull (Cable)'],
     muscles: ['ombros', 'costas'],
+    lado: 'costas',
     steps: [
       'Põe a corda ou o elástico à altura da cara e agarra uma ponta em cada mão.',
       'Dá um passo atrás e estica os braços.',
@@ -781,6 +842,7 @@ export const EXERCISE_GUIDE = [
     name: 'Curl de bíceps',
     aliases: ['Curl de bíceps com halteres', 'Curl de bíceps com barra', 'Curl com halteres', 'Curl com barra', 'Biceps curl', 'Bicep curl', 'Bicep curl (Dumbbell)', 'Bicep curl (Barbell)'],
     muscles: ['biceps', 'antebracos'],
+    lado: 'frente',
     steps: [
       'Fica de pé, com os braços esticados e as palmas para a frente.',
       'Dobra os cotovelos e sobe o peso até perto dos ombros.',
@@ -793,6 +855,7 @@ export const EXERCISE_GUIDE = [
     name: 'Tríceps na polia',
     aliases: ['Tríceps na polia alta', 'Tríceps na polia com corda', 'Tríceps com corda', 'Extensão de tríceps na polia', 'Triceps pushdown', 'Triceps pressdown', 'Triceps pushdown (Cable)'],
     muscles: ['triceps'],
+    lado: 'costas',
     steps: [
       'Fica de frente para a polia alta e agarra a barra ou a corda.',
       'Põe os cotovelos junto ao corpo, dobrados.',
@@ -806,6 +869,7 @@ export const EXERCISE_GUIDE = [
     name: 'Fundos nas paralelas',
     aliases: ['Fundos', 'Fundos em paralelas', 'Dips', 'Triceps dip'],
     muscles: ['triceps', 'peito', 'ombros'],
+    lado: 'costas',
     steps: [
       'Apoia as mãos nas paralelas e segura o corpo com os braços esticados.',
       'Baixa os ombros e desce devagar, com os cotovelos a apontar para trás.',
@@ -819,6 +883,7 @@ export const EXERCISE_GUIDE = [
     name: 'Farmer walk',
     aliases: ['Farmer’s walk', 'Farmer carry', 'Farmer’s carry', 'Farmers walk', 'Farmers carry', 'Passeio do agricultor', 'Caminhada do agricultor'],
     muscles: ['antebracos', 'costas', 'core'],
+    lado: 'frente',
     steps: [
       'Agarra um peso em cada mão e levanta-te com as costas direitas.',
       'Põe os ombros para trás e para baixo e aperta a barriga.',
@@ -832,6 +897,7 @@ export const EXERCISE_GUIDE = [
     name: 'Suspensão na barra',
     aliases: ['Suspensão na barra fixa', 'Suspensão passiva na barra', 'Dead hang', 'Bar hang'],
     muscles: ['antebracos', 'costas', 'ombros'],
+    lado: 'frente',
     steps: [
       'Agarra a barra com as duas mãos, à largura dos ombros, com o polegar à volta.',
       'Tira os pés do apoio devagar e fica com os braços esticados.',
@@ -846,6 +912,7 @@ export const EXERCISE_GUIDE = [
     name: 'Rotação externa com elástico',
     aliases: ['Rotação externa do ombro com elástico', 'Rotação externa do ombro', 'Rotação externa de ombro com elástico', 'Rotadores do ombro', 'Rotadores do ombro com elástico'],
     muscles: ['ombros'],
+    lado: 'costas',
     steps: [
       'Prende o elástico à altura do cotovelo e fica de lado para ele.',
       'Agarra-o com a mão de fora, com o cotovelo a 90 graus e encostado ao corpo.',
@@ -859,6 +926,7 @@ export const EXERCISE_GUIDE = [
     name: 'Y-T-W',
     aliases: ['YTW', 'Y T W', 'Y-T-W no chão', 'Y-T-W deitado'],
     muscles: ['ombros', 'costas'],
+    lado: 'costas',
     steps: [
       'Deita-te de barriga para baixo, a olhar para o chão.',
       'Levanta os braços em Y, depois em T e por fim em W, com os cotovelos dobrados.',
@@ -872,6 +940,7 @@ export const EXERCISE_GUIDE = [
     name: '90/90',
     aliases: ['90/90 da anca', 'Anca 90/90', 'Mobilidade da anca 90/90', 'Rotação da anca 90/90', '90/90 hip switch'],
     muscles: ['gluteos', 'coxas'],
+    lado: 'costas',
     steps: [
       'Senta-te no chão, com uma perna dobrada à frente e a outra ao lado, as duas a 90 graus.',
       'Endireita o tronco, com as mãos no chão atrás de ti se precisares.',
@@ -885,6 +954,7 @@ export const EXERCISE_GUIDE = [
     name: 'Alongamento dos flexores da anca',
     aliases: ['Flexores da anca', 'Mobilidade dos flexores da anca', 'Alongamento de flexores da anca', 'Hip flexor stretch'],
     muscles: ['coxas'],
+    lado: 'frente',
     steps: [
       'Põe um joelho no chão e o outro pé à frente, com o joelho a 90 graus.',
       'Endireita o tronco, aperta a barriga e o glúteo da perna de trás.',
@@ -898,6 +968,7 @@ export const EXERCISE_GUIDE = [
     name: 'Abertura da anca com elástico',
     aliases: ['Abertura de anca com elástico', 'Abertura das ancas com elástico', 'Abdução da anca sentado com elástico'],
     muscles: ['gluteos'],
+    lado: 'costas',
     steps: [
       'Senta-te num banco, com o elástico acima dos joelhos e os pés no chão.',
       'Endireita o tronco e afasta os joelhos contra o elástico.',
@@ -910,6 +981,7 @@ export const EXERCISE_GUIDE = [
     name: 'Mobilidade do tornozelo',
     aliases: ['Mobilidade de tornozelo', 'Tornozelo', 'Mobilidade do tornozelo na parede', 'Joelho à parede'],
     muscles: ['gemeos'],
+    lado: 'costas',
     steps: [
       'Põe-te de frente para a parede, com um pé à frente e a poucos centímetros dela.',
       'Leva o joelho em direção à parede, na linha dos dedos do pé.',
@@ -924,6 +996,7 @@ export const EXERCISE_GUIDE = [
     name: 'Bicicleta',
     aliases: ['Bicicleta estática', 'Bicicleta estacionária', 'Bicicleta de ginásio'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Ajusta o selim: com o pedal em baixo, o joelho fica só um pouco dobrado.',
       'Apoia a parte da frente do pé no pedal.',
@@ -936,6 +1009,7 @@ export const EXERCISE_GUIDE = [
     name: 'Remo',
     aliases: ['Remo ergómetro', 'Remo estático', 'Remo indoor', 'Máquina de remo', 'Rowing', 'Rowing machine'],
     muscles: ['cardio', 'coxas', 'gluteos', 'costas', 'biceps'],
+    lado: 'frente',
     steps: [
       'Prende os pés, dobra os joelhos e agarra a pega com os braços esticados.',
       'Empurra primeiro com as pernas.',
@@ -949,6 +1023,7 @@ export const EXERCISE_GUIDE = [
     name: 'Passadeira',
     aliases: ['Corrida na passadeira', 'Passadeira rolante', 'Treadmill'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Prende o clipe de segurança e começa devagar.',
       'Fica a meio do tapete, a olhar em frente, com o tronco direito.',
@@ -962,6 +1037,7 @@ export const EXERCISE_GUIDE = [
     name: 'Elíptica',
     aliases: ['Crosstrainer', 'Cross trainer', 'Bicicleta elíptica', 'Máquina elíptica', 'Elliptical', 'Elliptical trainer'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
+    lado: 'frente',
     steps: [
       'Põe os pés inteiros nos pedais e agarra as pegas móveis.',
       'Endireita o tronco e olha em frente.',
@@ -974,6 +1050,7 @@ export const EXERCISE_GUIDE = [
     name: 'Air bike',
     aliases: ['Airbike', 'Assault bike', 'Bicicleta de ar'],
     muscles: ['cardio', 'coxas', 'gluteos', 'ombros', 'costas'],
+    lado: 'frente',
     steps: [
       'Ajusta o selim: com o pedal em baixo, o joelho fica só um pouco dobrado.',
       'Senta-te com as costas direitas, os pés nos pedais e as mãos nas pegas.',
@@ -986,6 +1063,7 @@ export const EXERCISE_GUIDE = [
     name: 'Trenó',
     aliases: ['Empurrar o trenó', 'Trenó (empurrar)', 'Sled push'],
     muscles: ['coxas', 'gluteos', 'gemeos', 'core'],
+    lado: 'frente',
     steps: [
       'Agarra as pegas e inclina o corpo todo para a frente, com as costas direitas.',
       'Aperta a barriga e mantém os braços firmes.',

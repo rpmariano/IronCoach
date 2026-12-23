@@ -23,7 +23,7 @@
 
 **Erro mais comum:** Deixar os joelhos caírem para dentro ou levantar os calcanhares.
 
-Músculos: coxas, glúteos. Também abre com: Agachamentos, Agachamento sem carga, Agachamento com halteres, Agachamento com peso do corpo, Squat, Bodyweight squat. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Agachamentos, Agachamento sem carga, Agachamento com halteres, Agachamento com peso do corpo, Squat, Bodyweight squat. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/)
 
 ### Agachamento com barra
 
@@ -34,7 +34,7 @@ Músculos: coxas, glúteos. Também abre com: Agachamentos, Agachamento sem carg
 
 **Erro mais comum:** Arredondar as costas ou inclinar demasiado o tronco para a frente.
 
-Músculos: coxas, glúteos, core. Também abre com: Agachamento com barra atrás, Back squat, Barbell squat, Squat (Barbell). [Fonte](https://www.healthline.com/health/fitness-exercise/proper-squat-form)
+Músculos: coxas, glúteos, core (imagem de frente). Também abre com: Agachamento com barra atrás, Back squat, Barbell squat, Squat (Barbell). [Fonte](https://www.healthline.com/health/fitness-exercise/proper-squat-form)
 
 ### Agachamento goblet
 
@@ -45,7 +45,7 @@ Músculos: coxas, glúteos, core. Também abre com: Agachamento com barra atrás
 
 **Erro mais comum:** Afastar o peso do peito e deixar o tronco cair para a frente.
 
-Músculos: coxas, glúteos, core. Também abre com: Goblet squat, Goblet. [Fonte](https://www.nasm.org/resource-center/exercise-library/goblet-squat)
+Músculos: coxas, glúteos, core (imagem de frente). Também abre com: Goblet squat, Goblet. [Fonte](https://www.nasm.org/resource-center/exercise-library/goblet-squat)
 
 ### Agachamento com salto
 
@@ -56,7 +56,7 @@ Músculos: coxas, glúteos, core. Também abre com: Goblet squat, Goblet. [Fonte
 
 **Erro mais comum:** Aterrar com as pernas esticadas ou com os joelhos para dentro.
 
-Músculos: coxas, glúteos, gémeos. Também abre com: Agachamentos com salto, Jump squat, Squat jump. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/222/squat-jump/)
+Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Agachamentos com salto, Jump squat, Squat jump. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/222/squat-jump/)
 
 ### Leg press
 
@@ -67,7 +67,7 @@ Músculos: coxas, glúteos, gémeos. Também abre com: Agachamentos com salto, J
 
 **Erro mais comum:** Levantar a bacia do banco no fundo ou trancar os joelhos em cima.
 
-Músculos: coxas, glúteos. Também abre com: Prensa, Prensa de pernas, Prensa 45°, Leg press 45°, Leg press inclinada, Leg press horizontal, Leg Press (Machine), Leg press na máquina. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/154/seated-leg-press/)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Prensa, Prensa de pernas, Prensa 45°, Leg press 45°, Leg press inclinada, Leg press horizontal, Leg Press (Machine), Leg press na máquina. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/154/seated-leg-press/)
 
 ### Cadeira extensora
 
@@ -78,7 +78,7 @@ Músculos: coxas, glúteos. Também abre com: Prensa, Prensa de pernas, Prensa 4
 
 **Erro mais comum:** Dar balanço para subir e deixar cair o peso na descida.
 
-Músculos: coxas. Também abre com: Extensora, Extensões de pernas, Extensão de pernas, Extensões de perna, Extensão de pernas na máquina, Leg extension, Leg extension (Machine). [Fonte](https://www.puregym.com/exercises/legs/quad-exercises/leg-extensions/)
+Músculos: coxas (imagem de frente). Também abre com: Extensora, Extensões de pernas, Extensão de pernas, Extensões de perna, Extensão de pernas na máquina, Leg extension, Leg extension (Machine). [Fonte](https://www.puregym.com/exercises/legs/quad-exercises/leg-extensions/)
 
 ### Cadeira flexora
 
@@ -89,7 +89,7 @@ Músculos: coxas. Também abre com: Extensora, Extensões de pernas, Extensão d
 
 **Erro mais comum:** Levantar a bacia do banco ou largar o peso de repente na volta.
 
-Músculos: coxas. Também abre com: Flexora sentado, Flexora sentada, Leg curl sentado, Seated leg curl, Seated leg curl (Machine). [Fonte](https://www.nasm.org/resource-center/exercise-library/seated-leg-curl)
+Músculos: coxas (imagem de costas). Também abre com: Flexora sentado, Flexora sentada, Leg curl sentado, Seated leg curl, Seated leg curl (Machine). [Fonte](https://www.nasm.org/resource-center/exercise-library/seated-leg-curl)
 
 ### Peso morto
 
@@ -100,7 +100,7 @@ Músculos: coxas. Também abre com: Flexora sentado, Flexora sentada, Leg curl s
 
 **Erro mais comum:** Arredondar as costas ou deixar a barra afastar-se das pernas.
 
-Músculos: coxas, glúteos, costas, antebraços. Também abre com: Peso morto com barra, Peso morto convencional, Deadlift, Deadlift (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-deadlift)
+Músculos: coxas, glúteos, costas, antebraços (imagem de costas). Também abre com: Peso morto com barra, Peso morto convencional, Deadlift, Deadlift (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-deadlift)
 
 ### Peso morto romeno
 
@@ -111,7 +111,7 @@ Músculos: coxas, glúteos, costas, antebraços. Também abre com: Peso morto co
 
 **Erro mais comum:** Dobrar os joelhos como num agachamento, em vez de levar a anca para trás.
 
-Músculos: coxas, glúteos, costas. Também abre com: Peso morto romeno com barra, Peso morto romeno com halteres, Romeno, Romanian deadlift, RDL. [Fonte](https://www.nasm.org/resource-center/exercise-library/romanian-deadlift-barbell)
+Músculos: coxas, glúteos, costas (imagem de costas). Também abre com: Peso morto romeno com barra, Peso morto romeno com halteres, Romeno, Romanian deadlift, RDL. [Fonte](https://www.nasm.org/resource-center/exercise-library/romanian-deadlift-barbell)
 
 ### Peso morto a uma perna
 
@@ -122,7 +122,7 @@ Músculos: coxas, glúteos, costas. Também abre com: Peso morto romeno com barr
 
 **Erro mais comum:** Rodar a anca para o lado, em vez de a manter virada para o chão.
 
-Músculos: coxas, glúteos, core. Também abre com: Peso morto a uma perna sem carga, Peso morto a uma perna com halter, Peso morto a uma perna com halteres, Peso morto unilateral, Peso morto romeno a uma perna, Peso morto romeno unilateral, Single leg deadlift, Single leg Romanian deadlift. [Fonte](https://www.puregym.com/exercises/legs/hamstring-exercises/deadlifts/single-leg-deadlift/)
+Músculos: coxas, glúteos, core (imagem de costas). Também abre com: Peso morto a uma perna sem carga, Peso morto a uma perna com halter, Peso morto a uma perna com halteres, Peso morto unilateral, Peso morto romeno a uma perna, Peso morto romeno unilateral, Single leg deadlift, Single leg Romanian deadlift. [Fonte](https://www.puregym.com/exercises/legs/hamstring-exercises/deadlifts/single-leg-deadlift/)
 
 ### Ponte de glúteos
 
@@ -133,7 +133,7 @@ Músculos: coxas, glúteos, core. Também abre com: Peso morto a uma perna sem c
 
 **Erro mais comum:** Subir demasiado e arquear a zona lombar.
 
-Músculos: glúteos, coxas, core. Também abre com: Ponte, Ponte de glúteo, Glute bridge, Elevação da anca no chão. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/49/glute-bridge/)
+Músculos: glúteos, coxas, core (imagem de costas). Também abre com: Ponte, Ponte de glúteo, Glute bridge, Elevação da anca no chão. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/49/glute-bridge/)
 
 ### Ponte de glúteos a uma perna
 
@@ -144,7 +144,7 @@ Músculos: glúteos, coxas, core. Também abre com: Ponte, Ponte de glúteo, Glu
 
 **Erro mais comum:** Deixar cair o lado da perna que está no ar.
 
-Músculos: glúteos, coxas, core. Também abre com: Ponte a uma perna, Ponte unilateral, Ponte de glúteos unilateral, Single leg glute bridge. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/145/glute-bridge-single-leg-progression/)
+Músculos: glúteos, coxas, core (imagem de costas). Também abre com: Ponte a uma perna, Ponte unilateral, Ponte de glúteos unilateral, Single leg glute bridge. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/145/glute-bridge-single-leg-progression/)
 
 ### Hip thrust ⚠
 
@@ -157,7 +157,7 @@ Músculos: glúteos, coxas, core. Também abre com: Ponte a uma perna, Ponte uni
 
 **⚠ Dúvida:** A fonte descreve a versão com barra. O mesmo texto abre para «Hip thrust na máquina», onde os apoios variam.
 
-Músculos: glúteos, coxas. Também abre com: Hip thrust com barra, Hip thrust com halter, Hip thrust na máquina, Hip thrust sem carga, Elevação de anca no banco, Hip thrust (Barbell), Hip thrust (Machine). [Fonte](https://www.acefitness.org/continuing-education/certified/november-2019/7403/understanding-the-barbell-hip-thrust/)
+Músculos: glúteos, coxas (imagem de costas). Também abre com: Hip thrust com barra, Hip thrust com halter, Hip thrust na máquina, Hip thrust sem carga, Elevação de anca no banco, Hip thrust (Barbell), Hip thrust (Machine). [Fonte](https://www.acefitness.org/continuing-education/certified/november-2019/7403/understanding-the-barbell-hip-thrust/)
 
 ### Nórdico assistido ⚠
 
@@ -170,7 +170,7 @@ Músculos: glúteos, coxas. Também abre com: Hip thrust com barra, Hip thrust c
 
 **⚠ Dúvida:** As fontes ajudam o exercício com um parceiro, uma caixa ou as mãos no chão. O elástico é uso corrente, mas não o confirmei.
 
-Músculos: coxas, glúteos. Também abre com: Nórdico, Curl nórdico, Curl nórdico assistido, Nórdico com elástico, Nórdico assistido com elástico, Nordic curl, Nordic hamstring curl. [Fonte](https://www.hss.edu/health-library/move-better/posterior-chain-strengthening)
+Músculos: coxas, glúteos (imagem de costas). Também abre com: Nórdico, Curl nórdico, Curl nórdico assistido, Nórdico com elástico, Nórdico assistido com elástico, Nordic curl, Nordic hamstring curl. [Fonte](https://www.hss.edu/health-library/move-better/posterior-chain-strengthening)
 
 ### Abdutora
 
@@ -180,7 +180,7 @@ Músculos: coxas, glúteos. Também abre com: Nórdico, Curl nórdico, Curl nór
 
 **Erro mais comum:** Dar balanço com o tronco para abrir mais.
 
-Músculos: glúteos. Também abre com: Máquina abdutora, Cadeira abdutora, Abdutora na máquina, Abdução da anca na máquina, Abdutores na máquina, Hip abduction (Machine). [Fonte](https://www.puregym.com/exercises/legs/inner-outer-thigh/seated-hip-abduction/)
+Músculos: glúteos (imagem de costas). Também abre com: Máquina abdutora, Cadeira abdutora, Abdutora na máquina, Abdução da anca na máquina, Abdutores na máquina, Hip abduction (Machine). [Fonte](https://www.puregym.com/exercises/legs/inner-outer-thigh/seated-hip-abduction/)
 
 ### Adutora
 
@@ -190,7 +190,7 @@ Músculos: glúteos. Também abre com: Máquina abdutora, Cadeira abdutora, Abdu
 
 **Erro mais comum:** Deixar o peso abrir as pernas de repente na volta.
 
-Músculos: coxas. Também abre com: Máquina adutora, Cadeira adutora, Adutora na máquina, Adução da anca na máquina, Adutores na máquina, Hip adduction (Machine). [Fonte](https://www.puregym.com/exercises/legs/inner-outer-thigh/seated-hip-adduction/)
+Músculos: coxas (imagem de frente). Também abre com: Máquina adutora, Cadeira adutora, Adutora na máquina, Adução da anca na máquina, Adutores na máquina, Hip adduction (Machine). [Fonte](https://www.puregym.com/exercises/legs/inner-outer-thigh/seated-hip-adduction/)
 
 ### Passo lateral com elástico
 
@@ -201,7 +201,7 @@ Músculos: coxas. Também abre com: Máquina adutora, Cadeira adutora, Adutora n
 
 **Erro mais comum:** Balançar o tronco ou deixar os joelhos virarem para dentro.
 
-Músculos: glúteos, coxas. Também abre com: Passos laterais com elástico, Passo lateral com banda, Caminhada lateral com elástico, Lateral band walk. [Fonte](https://www.hss.edu/health-library/move-better/hip-strengthening-exercises)
+Músculos: glúteos, coxas (imagem de costas). Também abre com: Passos laterais com elástico, Passo lateral com banda, Caminhada lateral com elástico, Lateral band walk. [Fonte](https://www.hss.edu/health-library/move-better/hip-strengthening-exercises)
 
 ### Clamshell
 
@@ -212,7 +212,7 @@ Músculos: glúteos, coxas. Também abre com: Passos laterais com elástico, Pas
 
 **Erro mais comum:** Rodar a bacia para trás para conseguir abrir mais.
 
-Músculos: glúteos. Também abre com: Clamshells, Concha, Clam, Clamshell com elástico, Clamshell sem elástico. [Fonte](https://blog.nasm.org/banded-clamshell-workout)
+Músculos: glúteos (imagem de costas). Também abre com: Clamshells, Concha, Clam, Clamshell com elástico, Clamshell sem elástico. [Fonte](https://blog.nasm.org/banded-clamshell-workout)
 
 ### Búlgaro
 
@@ -223,7 +223,7 @@ Músculos: glúteos. Também abre com: Clamshells, Concha, Clam, Clamshell com e
 
 **Erro mais comum:** Pôr o pé da frente demasiado perto do banco e levantar o calcanhar.
 
-Músculos: coxas, glúteos. Também abre com: Agachamento búlgaro, Búlgaro sem carga, Búlgaro com halteres, Agachamento búlgaro com halteres, Agachamento búlgaro sem carga, Bulgarian split squat. [Fonte](https://www.nasm.org/resource-center/exercise-library/bulgarian-split-squat)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Agachamento búlgaro, Búlgaro sem carga, Búlgaro com halteres, Agachamento búlgaro com halteres, Agachamento búlgaro sem carga, Bulgarian split squat. [Fonte](https://www.nasm.org/resource-center/exercise-library/bulgarian-split-squat)
 
 ### Lunges
 
@@ -234,7 +234,7 @@ Músculos: coxas, glúteos. Também abre com: Agachamento búlgaro, Búlgaro sem
 
 **Erro mais comum:** Dar um passo curto e deixar o joelho da frente cair para dentro.
 
-Músculos: coxas, glúteos. Também abre com: Lunge, Lunges à frente, Lunge à frente, Lunges sem carga, Lunges com halteres, Afundos, Afundos com halteres, Forward lunge. [Fonte](https://health.clevelandclinic.org/lunges-muscles-worked)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Lunge, Lunges à frente, Lunge à frente, Lunges sem carga, Lunges com halteres, Afundos, Afundos com halteres, Forward lunge. [Fonte](https://health.clevelandclinic.org/lunges-muscles-worked)
 
 ### Lunges para trás
 
@@ -245,7 +245,7 @@ Músculos: coxas, glúteos. Também abre com: Lunge, Lunges à frente, Lunge à 
 
 **Erro mais comum:** Inclinar o tronco para a frente e empurrar com a perna de trás.
 
-Músculos: coxas, glúteos. Também abre com: Lunge para trás, Lunges atrás, Lunge invertido, Lunges invertidos, Afundos para trás, Lunges para trás com halteres, Reverse lunge. [Fonte](https://www.puregym.com/exercises/legs/quad-exercises/lunges/reverse-lunges/)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Lunge para trás, Lunges atrás, Lunge invertido, Lunges invertidos, Afundos para trás, Lunges para trás com halteres, Reverse lunge. [Fonte](https://www.puregym.com/exercises/legs/quad-exercises/lunges/reverse-lunges/)
 
 ### Step-up
 
@@ -256,7 +256,7 @@ Músculos: coxas, glúteos. Também abre com: Lunge para trás, Lunges atrás, L
 
 **Erro mais comum:** Dar impulso com o pé que está no chão, em vez de subir com a perna de cima.
 
-Músculos: coxas, glúteos. Também abre com: Step ups, Step-up sem carga, Step-up com halteres, Subida ao banco, Subidas ao banco, Subida à caixa, Subidas à caixa. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/28/step-up/)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Step ups, Step-up sem carga, Step-up com halteres, Subida ao banco, Subidas ao banco, Subida à caixa, Subidas à caixa. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/28/step-up/)
 
 ### Saltos à caixa
 
@@ -267,7 +267,7 @@ Músculos: coxas, glúteos. Também abre com: Step ups, Step-up sem carga, Step-
 
 **Erro mais comum:** Escolher uma caixa tão alta que obrigue a aterrar com o corpo encolhido.
 
-Músculos: coxas, glúteos, gémeos. Também abre com: Salto à caixa, Saltos à caixa baixa, Saltos para a caixa, Box jump, Box jumps. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/115/box-jumps/)
+Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Salto à caixa, Saltos à caixa baixa, Saltos para a caixa, Box jump, Box jumps. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/115/box-jumps/)
 
 ### Skipping ⚠
 
@@ -279,7 +279,7 @@ Músculos: coxas, glúteos, gémeos. Também abre com: Salto à caixa, Saltos à
 
 **⚠ Dúvida:** Li como o exercício de corrida (joelhos altos), não como saltar à corda.
 
-Músculos: coxas, gémeos, core. Também abre com: Skipping alto, Joelhos altos, High knees. [Fonte](https://www.nsca.com/education/articles/kinetic-select/high-knee-drills/)
+Músculos: coxas, gémeos, core (imagem de frente). Também abre com: Skipping alto, Joelhos altos, High knees. [Fonte](https://www.nsca.com/education/articles/kinetic-select/high-knee-drills/)
 
 ### Saltos a pés juntos ⚠
 
@@ -292,7 +292,7 @@ Músculos: coxas, gémeos, core. Também abre com: Skipping alto, Joelhos altos,
 
 **⚠ Dúvida:** O nome não diz se é em frente ou no lugar. A fonte é a dos saltos em frente; o texto serve para os dois.
 
-Músculos: coxas, glúteos, gémeos. Também abre com: Salto a pés juntos, Saltos de pés juntos. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/177/forward-linear-jumps/)
+Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Salto a pés juntos, Saltos de pés juntos. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/177/forward-linear-jumps/)
 
 ### Elevação de gémeos
 
@@ -302,7 +302,7 @@ Músculos: coxas, glúteos, gémeos. Também abre com: Salto a pés juntos, Salt
 
 **Erro mais comum:** Fazer repetições curtas e rápidas, sem subir nem descer até ao fim.
 
-Músculos: gémeos. Também abre com: Elevações de gémeos, Elevação de gémeos em pé, Gémeos em pé, Elevação de gémeos com halteres, Elevação de calcanhares, Calf raise, Standing calf raise. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/)
+Músculos: gémeos (imagem de costas). Também abre com: Elevações de gémeos, Elevação de gémeos em pé, Gémeos em pé, Elevação de gémeos com halteres, Elevação de calcanhares, Calf raise, Standing calf raise. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/)
 
 ### Gémeos na máquina ⚠
 
@@ -314,7 +314,7 @@ Músculos: gémeos. Também abre com: Elevações de gémeos, Elevação de gém
 
 **⚠ Dúvida:** A fonte confirma a amplitude (calcanhares abaixo do degrau, pausa, subida completa); a posição dos ombros nos apoios é conhecimento geral.
 
-Músculos: gémeos. Também abre com: Elevação de gémeos na máquina, Gémeos em pé na máquina, Standing calf raise (Machine). [Fonte](https://www.nasm.org/resource-center/blog/training/calf-training-how-to-program-this-stubborn-muscle-group-for-clients)
+Músculos: gémeos (imagem de costas). Também abre com: Elevação de gémeos na máquina, Gémeos em pé na máquina, Standing calf raise (Machine). [Fonte](https://www.nasm.org/resource-center/blog/training/calf-training-how-to-program-this-stubborn-muscle-group-for-clients)
 
 ### Sóleo sentado
 
@@ -324,7 +324,7 @@ Músculos: gémeos. Também abre com: Elevação de gémeos na máquina, Gémeos
 
 **Erro mais comum:** Dar balanço no fundo, em vez de subir com controlo.
 
-Músculos: gémeos. Também abre com: Sóleo na máquina, Gémeos sentado, Gémeos sentados, Elevação de gémeos sentado, Elevação de sóleo sentado, Seated calf raise, Seated calf raise (Machine). [Fonte](https://www.puregym.com/exercises/legs/calf-exercises/seated-calf-raises/)
+Músculos: gémeos (imagem de costas). Também abre com: Sóleo na máquina, Gémeos sentado, Gémeos sentados, Elevação de gémeos sentado, Elevação de sóleo sentado, Seated calf raise, Seated calf raise (Machine). [Fonte](https://www.puregym.com/exercises/legs/calf-exercises/seated-calf-raises/)
 
 ### Tibial anterior ⚠
 
@@ -336,7 +336,7 @@ Músculos: gémeos. Também abre com: Sóleo na máquina, Gémeos sentado, Géme
 
 **⚠ Dúvida:** A fonte descreve o movimento (puxar as pontas dos pés para cima e descer devagar) sentado e com elástico. A versão de pé, encostado à parede, é a corrente, mas não a encontrei descrita numa fonte de confiança.
 
-Músculos: gémeos. Também abre com: Tibial, Elevação de pontas dos pés, Elevação do tibial anterior, Tibial anterior na parede, Tibialis raise. [Fonte](https://www.hss.edu/health-library/move-better/anterior-chain-exercises)
+Músculos: gémeos (imagem de frente). Também abre com: Tibial, Elevação de pontas dos pés, Elevação do tibial anterior, Tibial anterior na parede, Tibialis raise. [Fonte](https://www.hss.edu/health-library/move-better/anterior-chain-exercises)
 
 ### Wall sit
 
@@ -347,7 +347,7 @@ Músculos: gémeos. Também abre com: Tibial, Elevação de pontas dos pés, Ele
 
 **Erro mais comum:** Apoiar as mãos nas coxas para aliviar.
 
-Músculos: coxas, glúteos. Também abre com: Cadeirinha, Agachamento na parede, Agachamento isométrico na parede, Cadeira na parede. [Fonte](https://health.clevelandclinic.org/wall-sits)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Cadeirinha, Agachamento na parede, Agachamento isométrico na parede, Cadeira na parede. [Fonte](https://health.clevelandclinic.org/wall-sits)
 
 ### Kettlebell swing
 
@@ -358,7 +358,7 @@ Músculos: coxas, glúteos. Também abre com: Cadeirinha, Agachamento na parede,
 
 **Erro mais comum:** Levantar o peso com os braços, em vez de o empurrar com a anca.
 
-Músculos: glúteos, coxas, core. Também abre com: Kettlebell swings, Swing com kettlebell, Swing, Balanço com kettlebell. [Fonte](https://www.acefitness.org/continuing-education/certified/january-2025/8788/the-ace-do-it-better-series-the-two-handed-kettlebell-swing/)
+Músculos: glúteos, coxas, core (imagem de costas). Também abre com: Kettlebell swings, Swing com kettlebell, Swing, Balanço com kettlebell. [Fonte](https://www.acefitness.org/continuing-education/certified/january-2025/8788/the-ace-do-it-better-series-the-two-handed-kettlebell-swing/)
 
 ## Core
 
@@ -373,7 +373,7 @@ Músculos: glúteos, coxas, core. Também abre com: Kettlebell swings, Swing com
 
 **⚠ Dúvida:** Exercício exigente. Na fonte, a versão mais fácil apoia o joelho no banco em vez do pé: o texto diz «a perna de cima», que serve para as duas.
 
-Músculos: coxas, core. Também abre com: Prancha copenhagen, Prancha Copenhaga, Copenhagen. [Fonte](https://www.physio-pedia.com/Practical_Musculoskeletal_Testing_for_Runners)
+Músculos: coxas, core (imagem de frente). Também abre com: Prancha copenhagen, Prancha Copenhaga, Copenhagen. [Fonte](https://www.physio-pedia.com/Practical_Musculoskeletal_Testing_for_Runners)
 
 ### Dead bug
 
@@ -384,7 +384,7 @@ Músculos: coxas, core. Também abre com: Prancha copenhagen, Prancha Copenhaga,
 
 **Erro mais comum:** Deixar a zona lombar levantar-se do chão quando a perna desce.
 
-Músculos: core. Também abre com: Dead bugs, Deadbug. [Fonte](https://www.nasm.org/resource-center/exercise-library/dead-bug)
+Músculos: core (imagem de frente). Também abre com: Dead bugs, Deadbug. [Fonte](https://www.nasm.org/resource-center/exercise-library/dead-bug)
 
 ### Hollow hold ⚠
 
@@ -397,7 +397,7 @@ Músculos: core. Também abre com: Dead bugs, Deadbug. [Fonte](https://www.nasm.
 
 **⚠ Dúvida:** A ACE, a NASM e a NSCA não descrevem este exercício. A fonte é um guia da Peloton.
 
-Músculos: core. Também abre com: Hollow body hold, Hollow body, Hollow. [Fonte](https://www.onepeloton.com/blog/hollow-hold)
+Músculos: core (imagem de frente). Também abre com: Hollow body hold, Hollow body, Hollow. [Fonte](https://www.onepeloton.com/blog/hollow-hold)
 
 ### Pallof press
 
@@ -408,7 +408,7 @@ Músculos: core. Também abre com: Hollow body hold, Hollow body, Hollow. [Fonte
 
 **Erro mais comum:** Deixar o tronco ou a anca rodar para o lado da polia.
 
-Músculos: core. Também abre com: Press Pallof, Pallof, Pallof press com elástico, Pallof press na polia. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/5625/7-exercises-to-create-an-anti-rotation-progression-sequence/)
+Músculos: core (imagem de frente). Também abre com: Press Pallof, Pallof, Pallof press com elástico, Pallof press na polia. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/5625/7-exercises-to-create-an-anti-rotation-progression-sequence/)
 
 ### Pallof hold
 
@@ -419,7 +419,7 @@ Músculos: core. Também abre com: Press Pallof, Pallof, Pallof press com elást
 
 **Erro mais comum:** Deixar os braços fugirem para o lado da polia.
 
-Músculos: core. Também abre com: Pallof isométrico, Pallof press isométrico, Pallof hold com elástico. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/5625/7-exercises-to-create-an-anti-rotation-progression-sequence/)
+Músculos: core (imagem de frente). Também abre com: Pallof isométrico, Pallof press isométrico, Pallof hold com elástico. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/5625/7-exercises-to-create-an-anti-rotation-progression-sequence/)
 
 ### Prancha
 
@@ -430,7 +430,7 @@ Músculos: core. Também abre com: Pallof isométrico, Pallof press isométrico,
 
 **Erro mais comum:** Deixar cair a anca ou levantá-la demasiado.
 
-Músculos: core, ombros. Também abre com: Prancha frontal, Prancha abdominal, Prancha nos antebraços, Plank, Front plank. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/)
+Músculos: core, ombros (imagem de frente). Também abre com: Prancha frontal, Prancha abdominal, Prancha nos antebraços, Plank, Front plank. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/)
 
 ### Prancha com joelhos apoiados
 
@@ -441,7 +441,7 @@ Músculos: core, ombros. Também abre com: Prancha frontal, Prancha abdominal, P
 
 **Erro mais comum:** Ficar com a anca para trás, por cima dos joelhos.
 
-Músculos: core, ombros. Também abre com: Prancha de joelhos, Prancha com os joelhos no chão, Prancha nos joelhos, Knee plank. [Fonte](https://www.healthline.com/health/14-plank-variations-your-core-will-thank-you-for-later)
+Músculos: core, ombros (imagem de frente). Também abre com: Prancha de joelhos, Prancha com os joelhos no chão, Prancha nos joelhos, Knee plank. [Fonte](https://www.healthline.com/health/14-plank-variations-your-core-will-thank-you-for-later)
 
 ### Prancha lateral
 
@@ -452,7 +452,7 @@ Músculos: core, ombros. Também abre com: Prancha de joelhos, Prancha com os jo
 
 **Erro mais comum:** Deixar cair a anca ou rodar o ombro para a frente.
 
-Músculos: core, ombros. Também abre com: Pranchas laterais, Side plank. [Fonte](https://www.nasm.org/resource-center/exercise-library/side-plank)
+Músculos: core, ombros (imagem de frente). Também abre com: Pranchas laterais, Side plank. [Fonte](https://www.nasm.org/resource-center/exercise-library/side-plank)
 
 ### Prancha com toque nos ombros
 
@@ -463,7 +463,7 @@ Músculos: core, ombros. Também abre com: Pranchas laterais, Side plank. [Fonte
 
 **Erro mais comum:** Balançar a anca de um lado para o outro a cada toque.
 
-Músculos: core, ombros. Também abre com: Prancha com toques nos ombros, Toque nos ombros em prancha, Shoulder taps, Plank shoulder taps. [Fonte](https://www.onepeloton.com/blog/shoulder-taps)
+Músculos: core, ombros (imagem de frente). Também abre com: Prancha com toques nos ombros, Toque nos ombros em prancha, Shoulder taps, Plank shoulder taps. [Fonte](https://www.onepeloton.com/blog/shoulder-taps)
 
 ### Bird dog
 
@@ -474,7 +474,7 @@ Músculos: core, ombros. Também abre com: Prancha com toques nos ombros, Toque 
 
 **Erro mais comum:** Levantar demasiado a perna e arquear a zona lombar.
 
-Músculos: core, glúteos. Também abre com: Bird dogs, Birddog. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/)
+Músculos: core, glúteos (imagem de costas). Também abre com: Bird dogs, Birddog. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/)
 
 ### Superman
 
@@ -484,7 +484,7 @@ Músculos: core, glúteos. Também abre com: Bird dogs, Birddog. [Fonte](https:/
 
 **Erro mais comum:** Levantar a cabeça e subir demasiado, com um esticão.
 
-Músculos: costas, glúteos. Também abre com: Supermans, Super-homem. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/9/supermans/)
+Músculos: costas, glúteos (imagem de costas). Também abre com: Supermans, Super-homem. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/9/supermans/)
 
 ### Mountain climbers
 
@@ -495,7 +495,7 @@ Músculos: costas, glúteos. Também abre com: Supermans, Super-homem. [Fonte](h
 
 **Erro mais comum:** Levantar a anca ou deixar as mãos ficarem à frente dos ombros.
 
-Músculos: core, ombros, coxas. Também abre com: Mountain climber, Escalador, Escaladores. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/258/mountain-climbers/)
+Músculos: core, ombros, coxas (imagem de frente). Também abre com: Mountain climber, Escalador, Escaladores. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/258/mountain-climbers/)
 
 ### Abdominais
 
@@ -506,7 +506,7 @@ Músculos: core, ombros, coxas. Também abre com: Mountain climber, Escalador, E
 
 **Erro mais comum:** Puxar o pescoço com as mãos.
 
-Músculos: core. Também abre com: Abdominal, Abdominais no chão, Crunch, Crunches. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/52/crunch/)
+Músculos: core (imagem de frente). Também abre com: Abdominal, Abdominais no chão, Crunch, Crunches. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/52/crunch/)
 
 ### Elevação de pernas em suspensão ⚠
 
@@ -519,7 +519,7 @@ Músculos: core. Também abre com: Abdominal, Abdominais no chão, Crunch, Crunc
 
 **⚠ Dúvida:** A fonte descreve as pernas até ficarem paralelas ao chão; escrevi «até onde consegues», por ser um exercício avançado.
 
-Músculos: core, antebraços. Também abre com: Elevação de pernas em suspensão na barra, Elevações de pernas em suspensão, Elevação de pernas na barra, Hanging leg raise. [Fonte](https://health.clevelandclinic.org/how-to-do-leg-lifts)
+Músculos: core, antebraços (imagem de frente). Também abre com: Elevação de pernas em suspensão na barra, Elevações de pernas em suspensão, Elevação de pernas na barra, Hanging leg raise. [Fonte](https://health.clevelandclinic.org/how-to-do-leg-lifts)
 
 ## Tronco
 
@@ -534,7 +534,7 @@ Músculos: core, antebraços. Também abre com: Elevação de pernas em suspens�
 
 **⚠ Dúvida:** «Supino» sozinho abre este texto, o da barra. Quem o faz com halteres sem o escrever vê a versão com barra.
 
-Músculos: peito, tríceps, ombros. Também abre com: Supino, Supino reto, Supino reto com barra, Supino plano, Supino plano com barra, Supino (barra), Bench press, Bench press (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-bench-press)
+Músculos: peito, tríceps, ombros (imagem de frente). Também abre com: Supino, Supino reto, Supino reto com barra, Supino plano, Supino plano com barra, Supino (barra), Bench press, Bench press (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-bench-press)
 
 ### Supino com halteres
 
@@ -544,7 +544,7 @@ Músculos: peito, tríceps, ombros. Também abre com: Supino, Supino reto, Supin
 
 **Erro mais comum:** Descer um halter mais do que o outro ou perder o apoio das omoplatas.
 
-Músculos: peito, tríceps, ombros. Também abre com: Supino reto com halteres, Supino plano com halteres, Supino (halteres), Bench press (Dumbbell), Dumbbell bench press. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/)
+Músculos: peito, tríceps, ombros (imagem de frente). Também abre com: Supino reto com halteres, Supino plano com halteres, Supino (halteres), Bench press (Dumbbell), Dumbbell bench press. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/)
 
 ### Chest press
 
@@ -555,7 +555,7 @@ Músculos: peito, tríceps, ombros. Também abre com: Supino reto com halteres, 
 
 **Erro mais comum:** Encolher os ombros ou descolar as costas do banco para empurrar.
 
-Músculos: peito, tríceps, ombros. Também abre com: Chest press na máquina, Press de peito na máquina, Press de peito, Supino na máquina, Chest press (Machine). [Fonte](https://www.nasm.org/resource-center/exercise-library/chest-press-machine)
+Músculos: peito, tríceps, ombros (imagem de frente). Também abre com: Chest press na máquina, Press de peito na máquina, Press de peito, Supino na máquina, Chest press (Machine). [Fonte](https://www.nasm.org/resource-center/exercise-library/chest-press-machine)
 
 ### Flexões
 
@@ -566,7 +566,7 @@ Músculos: peito, tríceps, ombros. Também abre com: Chest press na máquina, P
 
 **Erro mais comum:** Deixar cair a anca ou levantá-la durante o movimento.
 
-Músculos: peito, tríceps, ombros, core. Também abre com: Flexão, Flexões de braços, Flexão de braços, Push-up, Push-ups. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/)
+Músculos: peito, tríceps, ombros, core (imagem de frente). Também abre com: Flexão, Flexões de braços, Flexão de braços, Push-up, Push-ups. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/)
 
 ### Flexões com joelhos apoiados
 
@@ -577,7 +577,7 @@ Músculos: peito, tríceps, ombros, core. Também abre com: Flexão, Flexões de
 
 **Erro mais comum:** Dobrar a anca e descer só com a cabeça e os ombros.
 
-Músculos: peito, tríceps, ombros, core. Também abre com: Flexões de joelhos, Flexões com os joelhos no chão, Flexões nos joelhos, Knee push-up. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/13/bent-knee-push-up/)
+Músculos: peito, tríceps, ombros, core (imagem de frente). Também abre com: Flexões de joelhos, Flexões com os joelhos no chão, Flexões nos joelhos, Knee push-up. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/13/bent-knee-push-up/)
 
 ### Remada sentada ⚠
 
@@ -589,7 +589,7 @@ Músculos: peito, tríceps, ombros, core. Também abre com: Flexões de joelhos,
 
 **⚠ Dúvida:** Um só texto para a polia e para a máquina. «Remada» sozinha fica sem explicação.
 
-Músculos: costas, bíceps. Também abre com: Remada baixa, Remada sentada na polia, Remada sentada na máquina, Remada na polia baixa, Seated row, Seated cable row. [Fonte](https://www.nasm.org/resource-center/exercise-library/seated-machine-row-close-grip)
+Músculos: costas, bíceps (imagem de costas). Também abre com: Remada baixa, Remada sentada na polia, Remada sentada na máquina, Remada na polia baixa, Seated row, Seated cable row. [Fonte](https://www.nasm.org/resource-center/exercise-library/seated-machine-row-close-grip)
 
 ### Remada com halter ⚠
 
@@ -602,7 +602,7 @@ Músculos: costas, bíceps. Também abre com: Remada baixa, Remada sentada na po
 
 **⚠ Dúvida:** O texto é o da remada a um braço, com apoio no banco. «Remada com halteres» abre este mesmo texto, mesmo que a pessoa a faça com os dois braços.
 
-Músculos: costas, bíceps. Também abre com: Remada com halteres, Remada unilateral, Remada unilateral com halter, Remada com halter a um braço, Remada a um braço, Dumbbell row, Single arm row. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/)
+Músculos: costas, bíceps (imagem de costas). Também abre com: Remada com halteres, Remada unilateral, Remada unilateral com halter, Remada com halter a um braço, Remada a um braço, Dumbbell row, Single arm row. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/)
 
 ### Puxada à frente
 
@@ -613,7 +613,7 @@ Músculos: costas, bíceps. Também abre com: Remada com halteres, Remada unilat
 
 **Erro mais comum:** Balançar o tronco para trás ou puxar a barra para trás do pescoço.
 
-Músculos: costas, bíceps. Também abre com: Puxada, Puxada alta, Puxada na polia alta, Puxada na polia, Lat pulldown, Lat pulldown (Cable), Lat pulldown (Machine). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/)
+Músculos: costas, bíceps (imagem de costas). Também abre com: Puxada, Puxada alta, Puxada na polia alta, Puxada na polia, Lat pulldown, Lat pulldown (Cable), Lat pulldown (Machine). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/)
 
 ### Elevações na barra
 
@@ -624,7 +624,7 @@ Músculos: costas, bíceps. Também abre com: Puxada, Puxada alta, Puxada na pol
 
 **Erro mais comum:** Dar balanço com as pernas ou ficar a meio da descida.
 
-Músculos: costas, bíceps, antebraços. Também abre com: Elevações, Elevações na barra fixa, Pull-up, Pull-ups. [Fonte](https://www.nasm.org/resource-center/exercise-library/pull-up)
+Músculos: costas, bíceps, antebraços (imagem de costas). Também abre com: Elevações, Elevações na barra fixa, Pull-up, Pull-ups. [Fonte](https://www.nasm.org/resource-center/exercise-library/pull-up)
 
 ### Elevações assistidas ⚠
 
@@ -637,7 +637,7 @@ Músculos: costas, bíceps, antebraços. Também abre com: Elevações, Elevaç�
 
 **⚠ Dúvida:** A fonte é a da versão com elástico; os joelhos na almofada da máquina são conhecimento geral.
 
-Músculos: costas, bíceps, antebraços. Também abre com: Elevações assistidas na máquina, Elevações assistidas com elástico, Elevações com elástico, Elevações na barra assistidas, Assisted pull-up, Pull-up (Assisted). [Fonte](https://www.nasm.org/resource-center/exercise-library/band-assisted-pull-up)
+Músculos: costas, bíceps, antebraços (imagem de costas). Também abre com: Elevações assistidas na máquina, Elevações assistidas com elástico, Elevações com elástico, Elevações na barra assistidas, Assisted pull-up, Pull-up (Assisted). [Fonte](https://www.nasm.org/resource-center/exercise-library/band-assisted-pull-up)
 
 ### Pull-over
 
@@ -648,7 +648,7 @@ Músculos: costas, bíceps, antebraços. Também abre com: Elevações assistida
 
 **Erro mais comum:** Arquear a zona lombar quando o halter vai para trás.
 
-Músculos: costas, peito. Também abre com: Pullover, Pull-over com halter, Pullover com halter, Dumbbell pullover, Pullover (Dumbbell). [Fonte](https://www.healthline.com/health/fitness/dumbbell-pullover)
+Músculos: costas, peito (imagem de costas). Também abre com: Pullover, Pull-over com halter, Pullover com halter, Dumbbell pullover, Pullover (Dumbbell). [Fonte](https://www.healthline.com/health/fitness/dumbbell-pullover)
 
 ### Press de ombros ⚠
 
@@ -661,7 +661,7 @@ Músculos: costas, peito. Também abre com: Pullover, Pull-over com halter, Pull
 
 **⚠ Dúvida:** Um só texto para halteres e máquina.
 
-Músculos: ombros, tríceps. Também abre com: Press de ombro, Press de ombros com halteres, Press de ombros sentado, Press de ombros na máquina, Desenvolvimento de ombros, Shoulder press, Shoulder press (Dumbbell), Shoulder press (Machine). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/186/seated-shoulder-press/)
+Músculos: ombros, tríceps (imagem de frente). Também abre com: Press de ombro, Press de ombros com halteres, Press de ombros sentado, Press de ombros na máquina, Desenvolvimento de ombros, Shoulder press, Shoulder press (Dumbbell), Shoulder press (Machine). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/186/seated-shoulder-press/)
 
 ### Elevações laterais
 
@@ -671,7 +671,7 @@ Músculos: ombros, tríceps. Também abre com: Press de ombro, Press de ombros c
 
 **Erro mais comum:** Dar balanço com o tronco ou encolher os ombros para subir.
 
-Músculos: ombros. Também abre com: Elevação lateral, Elevações laterais com halteres, Elevação lateral com halteres, Lateral raise, Lateral raise (Dumbbell). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/26/lateral-raise/)
+Músculos: ombros (imagem de frente). Também abre com: Elevação lateral, Elevações laterais com halteres, Elevação lateral com halteres, Lateral raise, Lateral raise (Dumbbell). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/26/lateral-raise/)
 
 ### Face pull
 
@@ -682,7 +682,7 @@ Músculos: ombros. Também abre com: Elevação lateral, Elevações laterais co
 
 **Erro mais comum:** Inclinar o tronco para trás para puxar.
 
-Músculos: ombros, costas. Também abre com: Face pulls, Face pull na polia, Face pull com elástico, Face pull (Cable). [Fonte](https://www.nasm.org/resource-center/exercise-library/face-pull)
+Músculos: ombros, costas (imagem de costas). Também abre com: Face pulls, Face pull na polia, Face pull com elástico, Face pull (Cable). [Fonte](https://www.nasm.org/resource-center/exercise-library/face-pull)
 
 ### Curl de bíceps
 
@@ -692,7 +692,7 @@ Músculos: ombros, costas. Também abre com: Face pulls, Face pull na polia, Fac
 
 **Erro mais comum:** Balançar o tronco ou levar os cotovelos para a frente.
 
-Músculos: bíceps, antebraços. Também abre com: Curl de bíceps com halteres, Curl de bíceps com barra, Curl com halteres, Curl com barra, Biceps curl, Bicep curl, Bicep curl (Dumbbell), Bicep curl (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl)
+Músculos: bíceps, antebraços (imagem de frente). Também abre com: Curl de bíceps com halteres, Curl de bíceps com barra, Curl com halteres, Curl com barra, Biceps curl, Bicep curl, Bicep curl (Dumbbell), Bicep curl (Barbell). [Fonte](https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl)
 
 ### Tríceps na polia
 
@@ -703,7 +703,7 @@ Músculos: bíceps, antebraços. Também abre com: Curl de bíceps com halteres,
 
 **Erro mais comum:** Afastar os cotovelos do corpo ou empurrar com o peso do tronco.
 
-Músculos: tríceps. Também abre com: Tríceps na polia alta, Tríceps na polia com corda, Tríceps com corda, Extensão de tríceps na polia, Triceps pushdown, Triceps pressdown, Triceps pushdown (Cable). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/185/triceps-pushdowns/)
+Músculos: tríceps (imagem de costas). Também abre com: Tríceps na polia alta, Tríceps na polia com corda, Tríceps com corda, Extensão de tríceps na polia, Triceps pushdown, Triceps pressdown, Triceps pushdown (Cable). [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/185/triceps-pushdowns/)
 
 ### Fundos nas paralelas ⚠
 
@@ -716,7 +716,7 @@ Músculos: tríceps. Também abre com: Tríceps na polia alta, Tríceps na polia
 
 **⚠ Dúvida:** «Fundos» sozinho abre este texto, o das paralelas; os fundos no banco ficam sem explicação.
 
-Músculos: tríceps, peito, ombros. Também abre com: Fundos, Fundos em paralelas, Dips, Triceps dip. [Fonte](https://www.puregym.com/exercises/chest/dips/)
+Músculos: tríceps, peito, ombros (imagem de costas). Também abre com: Fundos, Fundos em paralelas, Dips, Triceps dip. [Fonte](https://www.puregym.com/exercises/chest/dips/)
 
 ### Farmer walk
 
@@ -727,7 +727,7 @@ Músculos: tríceps, peito, ombros. Também abre com: Fundos, Fundos em paralela
 
 **Erro mais comum:** Inclinar o tronco ou deixar os ombros caírem para a frente.
 
-Músculos: antebraços, costas, core. Também abre com: Farmer’s walk, Farmer carry, Farmer’s carry, Farmers walk, Farmers carry, Passeio do agricultor, Caminhada do agricultor. [Fonte](https://health.clevelandclinic.org/how-to-improve-grip-strength)
+Músculos: antebraços, costas, core (imagem de frente). Também abre com: Farmer’s walk, Farmer carry, Farmer’s carry, Farmers walk, Farmers carry, Passeio do agricultor, Caminhada do agricultor. [Fonte](https://health.clevelandclinic.org/how-to-improve-grip-strength)
 
 ### Suspensão na barra
 
@@ -738,7 +738,7 @@ Músculos: antebraços, costas, core. Também abre com: Farmer’s walk, Farmer 
 
 **Erro mais comum:** Saltar para a barra e ficar a balançar.
 
-Músculos: antebraços, costas, ombros. Também abre com: Suspensão na barra fixa, Suspensão passiva na barra, Dead hang, Bar hang. [Fonte](https://health.clevelandclinic.org/how-to-improve-grip-strength)
+Músculos: antebraços, costas, ombros (imagem de frente). Também abre com: Suspensão na barra fixa, Suspensão passiva na barra, Dead hang, Bar hang. [Fonte](https://health.clevelandclinic.org/how-to-improve-grip-strength)
 
 ## Mobilidade e prevenção
 
@@ -751,7 +751,7 @@ Músculos: antebraços, costas, ombros. Também abre com: Suspensão na barra fi
 
 **Erro mais comum:** Afastar o cotovelo do corpo ou rodar o tronco.
 
-Músculos: ombros. Também abre com: Rotação externa do ombro com elástico, Rotação externa do ombro, Rotação externa de ombro com elástico, Rotadores do ombro, Rotadores do ombro com elástico. [Fonte](https://orthoinfo.aaos.org/en/recovery/rotator-cuff-and-shoulder-conditioning-program/)
+Músculos: ombros (imagem de costas). Também abre com: Rotação externa do ombro com elástico, Rotação externa do ombro, Rotação externa de ombro com elástico, Rotadores do ombro, Rotadores do ombro com elástico. [Fonte](https://orthoinfo.aaos.org/en/recovery/rotator-cuff-and-shoulder-conditioning-program/)
 
 ### Y-T-W
 
@@ -762,7 +762,7 @@ Músculos: ombros. Também abre com: Rotação externa do ombro com elástico, R
 
 **Erro mais comum:** Encolher os ombros ou levantar o peito do chão.
 
-Músculos: ombros, costas. Também abre com: YTW, Y T W, Y-T-W no chão, Y-T-W deitado. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/249/prone-scapular-shoulder-stabilization-series-i-y-t-w-o-formation/)
+Músculos: ombros, costas (imagem de costas). Também abre com: YTW, Y T W, Y-T-W no chão, Y-T-W deitado. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/249/prone-scapular-shoulder-stabilization-series-i-y-t-w-o-formation/)
 
 ### 90/90 ⚠
 
@@ -775,7 +775,7 @@ Músculos: ombros, costas. Também abre com: YTW, Y T W, Y-T-W no chão, Y-T-W d
 
 **⚠ Dúvida:** A fonte confirma a posição, não a troca de lado com os calcanhares no chão. Se a Carol quer só o alongamento parado, os passos 3 e 4 mudam para segundos de cada lado.
 
-Músculos: glúteos, coxas. Também abre com: 90/90 da anca, Anca 90/90, Mobilidade da anca 90/90, Rotação da anca 90/90, 90/90 hip switch. [Fonte](https://health.clevelandclinic.org/90-90-stretch)
+Músculos: glúteos, coxas (imagem de costas). Também abre com: 90/90 da anca, Anca 90/90, Mobilidade da anca 90/90, Rotação da anca 90/90, 90/90 hip switch. [Fonte](https://health.clevelandclinic.org/90-90-stretch)
 
 ### Alongamento dos flexores da anca
 
@@ -786,7 +786,7 @@ Músculos: glúteos, coxas. Também abre com: 90/90 da anca, Anca 90/90, Mobilid
 
 **Erro mais comum:** Arquear a zona lombar, em vez de avançar a anca.
 
-Músculos: coxas. Também abre com: Flexores da anca, Mobilidade dos flexores da anca, Alongamento de flexores da anca, Hip flexor stretch. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/142/kneeling-hip-flexor-stretch/)
+Músculos: coxas (imagem de frente). Também abre com: Flexores da anca, Mobilidade dos flexores da anca, Alongamento de flexores da anca, Hip flexor stretch. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/142/kneeling-hip-flexor-stretch/)
 
 ### Abertura da anca com elástico ⚠
 
@@ -798,7 +798,7 @@ Músculos: coxas. Também abre com: Flexores da anca, Mobilidade dos flexores da
 
 **⚠ Dúvida:** O prompt diz só «abertura com elástico», dentro da mobilidade da anca. Li como afastar os joelhos sentado; na fonte o elástico está nas pernas, mais abaixo. O nome sem «anca» fica sem explicação, porque também é um exercício de peito e ombros.
 
-Músculos: glúteos. Também abre com: Abertura de anca com elástico, Abertura das ancas com elástico, Abdução da anca sentado com elástico. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/6471/recruit-the-glutes-6-exercises-to-improve-mobility-and-strength/)
+Músculos: glúteos (imagem de costas). Também abre com: Abertura de anca com elástico, Abertura das ancas com elástico, Abdução da anca sentado com elástico. [Fonte](https://www.acefitness.org/resources/pros/expert-articles/6471/recruit-the-glutes-6-exercises-to-improve-mobility-and-strength/)
 
 ### Mobilidade do tornozelo
 
@@ -809,7 +809,7 @@ Músculos: glúteos. Também abre com: Abertura de anca com elástico, Abertura 
 
 **Erro mais comum:** Levantar o calcanhar para o joelho chegar à parede.
 
-Músculos: gémeos. Também abre com: Mobilidade de tornozelo, Tornozelo, Mobilidade do tornozelo na parede, Joelho à parede. [Fonte](https://www.physio-pedia.com/Knee_to_Wall_Test)
+Músculos: gémeos (imagem de costas). Também abre com: Mobilidade de tornozelo, Tornozelo, Mobilidade do tornozelo na parede, Joelho à parede. [Fonte](https://www.physio-pedia.com/Knee_to_Wall_Test)
 
 ## Cardio no ginásio
 
@@ -821,7 +821,7 @@ Músculos: gémeos. Também abre com: Mobilidade de tornozelo, Tornozelo, Mobili
 
 **Erro mais comum:** Pedalar com o selim baixo demais e os joelhos muito dobrados.
 
-Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Bicicleta estática, Bicicleta estacionária, Bicicleta de ginásio. [Fonte](https://www.hss.edu/health-library/move-better/set-up-exercise-bike)
+Músculos: cardio, coxas, glúteos, gémeos (imagem de frente). Também abre com: Bicicleta estática, Bicicleta estacionária, Bicicleta de ginásio. [Fonte](https://www.hss.edu/health-library/move-better/set-up-exercise-bike)
 
 ### Remo
 
@@ -832,7 +832,7 @@ Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Bicicleta estáti
 
 **Erro mais comum:** Puxar com os braços antes de as pernas empurrarem.
 
-Músculos: cardio, coxas, glúteos, costas, bíceps. Também abre com: Remo ergómetro, Remo estático, Remo indoor, Máquina de remo, Rowing, Rowing machine. [Fonte](https://www.britishrowing.org/knowledge/rower-development/british-rowing-technique/indoor-rowing-technique/)
+Músculos: cardio, coxas, glúteos, costas, bíceps (imagem de frente). Também abre com: Remo ergómetro, Remo estático, Remo indoor, Máquina de remo, Rowing, Rowing machine. [Fonte](https://www.britishrowing.org/knowledge/rower-development/british-rowing-technique/indoor-rowing-technique/)
 
 ### Passadeira
 
@@ -843,7 +843,7 @@ Músculos: cardio, coxas, glúteos, costas, bíceps. Também abre com: Remo erg�
 
 **Erro mais comum:** Agarrar os apoios ou ir demasiado perto da frente.
 
-Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Corrida na passadeira, Passadeira rolante, Treadmill. [Fonte](https://www.webmd.com/pain-management/knee-pain/treadmill-knee-pain)
+Músculos: cardio, coxas, glúteos, gémeos (imagem de frente). Também abre com: Corrida na passadeira, Passadeira rolante, Treadmill. [Fonte](https://www.webmd.com/pain-management/knee-pain/treadmill-knee-pain)
 
 ### Elíptica
 
@@ -853,7 +853,7 @@ Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Corrida na passad
 
 **Erro mais comum:** Apoiar o peso do corpo nas pegas.
 
-Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Crosstrainer, Cross trainer, Bicicleta elíptica, Máquina elíptica, Elliptical, Elliptical trainer. [Fonte](https://www.healthline.com/health/fitness-exercise/elliptical-benefits)
+Músculos: cardio, coxas, glúteos, gémeos (imagem de frente). Também abre com: Crosstrainer, Cross trainer, Bicicleta elíptica, Máquina elíptica, Elliptical, Elliptical trainer. [Fonte](https://www.healthline.com/health/fitness-exercise/elliptical-benefits)
 
 ### Air bike ⚠
 
@@ -865,7 +865,7 @@ Músculos: cardio, coxas, glúteos, gémeos. Também abre com: Crosstrainer, Cro
 
 **⚠ Dúvida:** Não encontrei uma página própria: juntei a regra do selim da bicicleta e a de empurrar e puxar as pegas ao ritmo das pernas.
 
-Músculos: cardio, coxas, glúteos, ombros, costas. Também abre com: Airbike, Assault bike, Bicicleta de ar. [Fonte](https://www.puregym.com/blog/how-to-use-gym-equipment/)
+Músculos: cardio, coxas, glúteos, ombros, costas (imagem de frente). Também abre com: Airbike, Assault bike, Bicicleta de ar. [Fonte](https://www.puregym.com/blog/how-to-use-gym-equipment/)
 
 ### Trenó
 
@@ -875,4 +875,4 @@ Músculos: cardio, coxas, glúteos, ombros, costas. Também abre com: Airbike, A
 
 **Erro mais comum:** Levantar demasiado o tronco ou arredondar as costas.
 
-Músculos: coxas, glúteos, gémeos, core. Também abre com: Empurrar o trenó, Trenó (empurrar), Sled push. [Fonte](https://www.healthline.com/health/sled-push)
+Músculos: coxas, glúteos, gémeos, core (imagem de frente). Também abre com: Empurrar o trenó, Trenó (empurrar), Sled push. [Fonte](https://www.healthline.com/health/sled-push)

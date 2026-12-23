@@ -49,6 +49,21 @@ describe('catálogo «Como se faz»', () => {
     }
   });
 
+  it('o lado é a metade da imagem onde o músculo principal aparece', () => {
+    // As camadas que só acendem numa das metades (as outras acendem nas duas).
+    const onlyOn = { peito: 'frente', biceps: 'frente', costas: 'costas', triceps: 'costas', gluteos: 'costas' };
+    for (const g of EXERCISE_GUIDE) {
+      expect(['frente', 'costas'], g.name).toContain(g.lado);
+      expect(g.lado, g.name).toBe(onlyOn[g.muscles[0]] ?? g.lado);
+    }
+    const sideOf = (id) => EXERCISE_GUIDE.find((g) => g.id === id).lado;
+    // A mesma camada, com o músculo principal em lados diferentes.
+    expect([sideOf('cadeira-extensora'), sideOf('cadeira-flexora')]).toEqual(['frente', 'costas']);
+    expect([sideOf('tibial-anterior'), sideOf('elevacao-gemeos')]).toEqual(['frente', 'costas']);
+    expect([sideOf('elevacoes-laterais'), sideOf('face-pull')]).toEqual(['frente', 'costas']);
+    expect([sideOf('prancha'), sideOf('bird-dog')]).toEqual(['frente', 'costas']);
+  });
+
   it('um isométrico diz para contar segundos; os outros não', () => {
     const seconds = EXERCISE_GUIDE.filter((g) => g.steps.some((s) => /[Cc]onta os segundos/.test(s))).map((g) => g.id);
     const isometric = EXERCISE_GUIDE.filter((g) => isIsometricExercise(g.name)).map((g) => g.id);
