@@ -44,6 +44,11 @@ const PASSOS_MANUAL_SEM_REFERENCIA = {
   run: [...PASSOS_MANUAL.run.slice(0, -1), 'A ver onde encaixa na tua semana…'],
   body: [...PASSOS_MANUAL.body.slice(0, -1), 'A guardar como ponto de partida…'],
 };
+/* As cores do texto na camada escura (20.ª crítica, P1 10): fixas, como a camada. Pior caso: a camada a 74 %
+   sobre um ecrã branco (Claro), #474B51; todas passam 4,5:1 aí e no escuro. */
+export const ANALYSIS_INK = { label: '#CBD5E1', step: '#DDD3FF', note: '#E2E8F0' };
+export const ANALYSIS_SCRIM = [7, 12, 20, 0.74];
+
 const PASSO_MS = 2400;
 const DEMORA_MS = 12000;
 
@@ -195,12 +200,14 @@ export function AnalysisSkeleton({
             <CarolCena kind={kind} size={alturaCena} fallback={<LogoLoader size={64} label={null} />} onFalhou={() => setSemCena(true)} />
           </div>
           {/* A Carol a trabalhar: a linha fixa por cima das frases (que descrevem o que a análise faz). */}
-          <span data-testid="analysis-carol-line" style={{ fontSize: 11, fontWeight: 800, letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: 'var(--text-4)' }}>
+          {/* Cores claras fixas sobre a camada escura fixa (20.ª crítica, P1 10): as do tema ficavam escuras
+              no Claro (1,25 a 1,6:1). ANALYSIS_INK, abaixo: ≥ 4,5:1 nos três temas, mesmo sobre um ecrã branco. */}
+          <span data-testid="analysis-carol-line" style={{ fontSize: 12, fontWeight: 800, letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: ANALYSIS_INK.label }}>
             A Carol está a analisar
           </span>
           {steps && (
             <div data-testid="analysis-step" className="flex items-center justify-center" style={{ gap: 10 }}>
-              <span className="min-w-0 text-center" style={{ fontSize: 13, fontWeight: 700, color: 'var(--coach-soft)' }}>
+              <span className="min-w-0 text-center" style={{ fontSize: 13, fontWeight: 700, color: ANALYSIS_INK.step }}>
                 <span key={step.text} className="fade-in" style={{ display: 'inline-block' }}>{step.slow ? 'Está a demorar mais do que o costume. Continuo.' : step.text}</span>
               </span>
               <span className="inline-flex items-center" style={{ gap: 4 }} aria-hidden="true">
@@ -212,7 +219,7 @@ export function AnalysisSkeleton({
           )}
         </div>
         {note && (
-          <p style={{ margin: 0, fontSize: 'var(--text-xs)', lineHeight: 1.55, color: 'var(--text-muted)' }}>
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: ANALYSIS_INK.note }}>
             {note}
           </p>
         )}
