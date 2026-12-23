@@ -64,6 +64,15 @@ describe('catálogo «Como se faz»', () => {
     expect([sideOf('prancha'), sideOf('bird-dog')]).toEqual(['frente', 'costas']);
   });
 
+  it('«trabalha» manda sobre os nomes das camadas só onde eles enganam', () => {
+    const own = Object.fromEntries(EXERCISE_GUIDE.filter((g) => 'trabalha' in g).map((g) => [g.id, g.trabalha]));
+    expect(own).toEqual({
+      'tibial-anterior': 'frente da perna', 'soleo-sentado': 'sóleo', 'flexores-anca': 'flexores da anca', 'mobilidade-tornozelo': 'tornozelo e gémeos',
+    });
+    expect(findExerciseGuide('Tibial').trabalha).toBe('frente da perna');
+    expect(findExerciseGuide('Leg press').trabalha).toBeNull();
+  });
+
   it('um isométrico diz para contar segundos; os outros não', () => {
     const seconds = EXERCISE_GUIDE.filter((g) => g.steps.some((s) => /[Cc]onta os segundos/.test(s))).map((g) => g.id);
     const isometric = EXERCISE_GUIDE.filter((g) => isIsometricExercise(g.name)).map((g) => g.id);
@@ -97,6 +106,44 @@ describe('findExerciseGuide', () => {
         expect(idOf(name), name).toBe(g.id);
       }
     }
+  });
+
+  it('um nome que serve a mais de uma versão diz qual é a explicada', () => {
+    const wide = {
+      'Supino com barra': ['Supino', 'supinos', 'Supino reto', 'Supino plano', 'Bench press'],
+      'Chest press': ['Press de peito'],
+      'Fundos nas paralelas': ['Fundos', 'Dips', 'Triceps dip'],
+      'Remada com halter': ['Remada com halteres', 'REMADA (halteres)', 'Remada unilateral', 'Remada a um braço', 'Dumbbell row', 'Single arm row'],
+      'Puxada à frente': ['Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta'],
+      'Elevações na barra': ['Elevações'],
+      'Rotação externa com elástico': ['Rotação externa do ombro', 'Rotadores do ombro'],
+      Agachamento: ['Agachamento com halteres'],
+      'Ponte de glúteos': ['Ponte'],
+      'Hip thrust': ['Hip thrust na máquina', 'Hip Thrust (Machine)'],
+      'Nórdico assistido': ['Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl'],
+      'Kettlebell swing': ['Swing'],
+      'Pallof press': ['Pallof'],
+      'Alongamento dos flexores da anca': ['Flexores da anca'],
+      'Mobilidade do tornozelo': ['Tornozelo'],
+    };
+    for (const [version, names] of Object.entries(wide)) {
+      for (const n of names) {
+        const g = findExerciseGuide(n);
+        expect([g?.name, g?.versao], n).toEqual([version, version]);
+      }
+    }
+    // Todos os outros nomes, a começar pelo próprio, já dizem a versão.
+    const known = new Set(Object.values(wide).flat());
+    for (const g of EXERCISE_GUIDE) {
+      for (const n of [g.name, ...g.aliases]) if (!known.has(n) && n !== 'Hip thrust (Machine)') expect(findExerciseGuide(n).versao, n).toBeNull();
+    }
+    for (const n of ['Remada com halter', 'Supino com barra', 'Supino com halteres', 'Hip thrust', 'Fundos nas paralelas']) {
+      expect(findExerciseGuide(n).versao, n).toBeNull();
+    }
+    // O mesmo nome devolve sempre o mesmo objeto, com os mesmos campos nos dois casos.
+    expect(findExerciseGuide('Supino')).toBe(findExerciseGuide('supino'));
+    expect(Object.keys(findExerciseGuide('Supino')).sort())
+      .toEqual(['aliases', 'id', 'lado', 'mistake', 'muscles', 'name', 'steps', 'trabalha', 'versao']);
   });
 
   it('os pares perigosos não se confundem', () => {

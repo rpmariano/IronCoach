@@ -11,12 +11,15 @@
    - `muscles`: as camadas de public/carol-anatomia (`anatomia_<chave>.webp`).
    - `lado`: a metade da imagem onde se vê o músculo principal: 'frente'
      (à esquerda) ou 'costas' (à direita).
+   - `trabalha` (só em alguns): o que se escreve em «Trabalha» em vez dos nomes
+     das camadas, quando eles enganam (o tibial acende a camada dos gémeos).
    - `steps` e `mistake`: como se faz e o erro mais comum. Num isométrico ou
      num exercício de um lado de cada vez, o último passo diz como contar.
 
    A procura é por igualdade, nunca por semelhança: antes nada do que a
    explicação de outro exercício. Um nome que serve a dois exercícios
-   («Remada», «Gémeos», «Abertura com elástico») fica de fora de propósito. */
+   («Remada», «Gémeos», «Abertura com elástico») fica de fora de propósito.
+   Um nome largo que mesmo assim abre uma explicação está em WIDE_NAMES. */
 
 export const EXERCISE_GUIDE = [
   // ── Pernas e glúteos ──
@@ -399,6 +402,7 @@ export const EXERCISE_GUIDE = [
     aliases: ['Sóleo na máquina', 'Gémeos sentado', 'Gémeos sentados', 'Elevação de gémeos sentado', 'Elevação de sóleo sentado', 'Seated calf raise', 'Seated calf raise (Machine)'],
     muscles: ['gemeos'],
     lado: 'costas',
+    trabalha: 'sóleo',
     steps: [
       'Senta-te com os joelhos a 90 graus e a parte da frente dos pés no apoio.',
       'Põe o peso sobre as coxas, perto dos joelhos.',
@@ -412,6 +416,7 @@ export const EXERCISE_GUIDE = [
     aliases: ['Tibial', 'Elevação de pontas dos pés', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise'],
     muscles: ['gemeos'],
     lado: 'frente',
+    trabalha: 'frente da perna',
     steps: [
       'Encosta as costas à parede, com os pés um pouco à frente e as pernas esticadas.',
       'Levanta as pontas dos pés em direção às canelas, com os calcanhares no chão.',
@@ -955,6 +960,7 @@ export const EXERCISE_GUIDE = [
     aliases: ['Flexores da anca', 'Mobilidade dos flexores da anca', 'Alongamento de flexores da anca', 'Hip flexor stretch'],
     muscles: ['coxas'],
     lado: 'frente',
+    trabalha: 'flexores da anca',
     steps: [
       'Põe um joelho no chão e o outro pé à frente, com o joelho a 90 graus.',
       'Endireita o tronco, aperta a barriga e o glúteo da perna de trás.',
@@ -982,6 +988,7 @@ export const EXERCISE_GUIDE = [
     aliases: ['Mobilidade de tornozelo', 'Tornozelo', 'Mobilidade do tornozelo na parede', 'Joelho à parede'],
     muscles: ['gemeos'],
     lado: 'costas',
+    trabalha: 'tornozelo e gémeos',
     steps: [
       'Põe-te de frente para a parede, com um pé à frente e a poucos centímetros dela.',
       'Leva o joelho em direção à parede, na linha dos dedos do pé.',
@@ -1087,10 +1094,9 @@ function singular(word) {
   return word.endsWith('s') ? word.slice(0, -1) : word;
 }
 
-/** A forma do nome por que se compara: sem maiúsculas, acentos, plurais,
- *  hífenes, parênteses nem palavras de ligação. */
-export function normalizeExerciseName(name) {
-  if (typeof name !== 'string') return '';
+/** As palavras do nome, sem maiúsculas, acentos, hífenes, parênteses nem palavras de ligação. */
+function words(name) {
+  if (typeof name !== 'string') return [];
   return name
     .toLowerCase()
     .normalize('NFD')
@@ -1100,21 +1106,50 @@ export function normalizeExerciseName(name) {
     .trim()
     .replace(COUNT_SUFFIX, '')
     .split(' ')
-    .filter((w) => w && !FILLER.has(w))
-    .map(singular)
-    .join(' ');
+    .filter((w) => w && !FILLER.has(w));
 }
 
+/** A forma do nome por que se compara: as palavras dele, no singular. */
+export function normalizeExerciseName(name) {
+  return words(name).map(singular).join(' ');
+}
+
+/* Os nomes que servem a mais de uma versão do exercício: abrem a explicação de
+   uma delas, e a app diz qual é (`versao`). */
+const WIDE_NAMES = [
+  'Supino', 'Supino reto', 'Supino plano', 'Bench press', 'Press de peito',
+  'Fundos', 'Dips', 'Triceps dip',
+  'Remada com halteres', 'Remada unilateral', 'Remada a um braço', 'Dumbbell row', 'Single arm row',
+  'Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta',
+  'Elevações', 'Rotação externa do ombro', 'Rotadores do ombro',
+  'Agachamento com halteres', 'Ponte', 'Hip thrust na máquina', 'Hip thrust (Machine)',
+  'Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl',
+  'Swing', 'Pallof', 'Flexores da anca', 'Tornozelo',
+];
+const WIDE_KEYS = new Set(WIDE_NAMES.map(normalizeExerciseName));
+/* «Remada com halteres» só difere de «Remada com halter» no plural. */
+const WIDE_WORDS = new Set(WIDE_NAMES.map((n) => words(n).join(' ')));
+
 const BY_NAME = new Map();
-for (const guide of EXERCISE_GUIDE) {
-  for (const name of [guide.name, ...guide.aliases]) {
+for (const g of EXERCISE_GUIDE) {
+  const base = { ...g, trabalha: g.trabalha ?? null };
+  // Dois objetos fixos por exercício: o mesmo nome devolve sempre o mesmo objeto.
+  const guide = { key: normalizeExerciseName(g.name), exact: { ...base, versao: null }, wide: { ...base, versao: g.name } };
+  for (const name of [g.name, ...g.aliases]) {
     const key = normalizeExerciseName(name);
     // O primeiro fica; o teste garante que nenhum nome serve a dois exercícios.
     if (key && !BY_NAME.has(key)) BY_NAME.set(key, guide);
   }
 }
 
-/** A explicação do exercício com este nome, ou null. */
+/** A explicação do exercício com este nome, ou null: o exercício do catálogo,
+ *  com `trabalha` (texto ou null) e `versao`. `versao` é o nome do exercício
+ *  explicado quando o nome pedido serve a mais de uma versão («Supino» →
+ *  «Supino com barra»); nos outros é null. */
 export function findExerciseGuide(name) {
-  return BY_NAME.get(normalizeExerciseName(name)) ?? null;
+  const key = normalizeExerciseName(name);
+  const guide = BY_NAME.get(key);
+  if (!guide) return null;
+  const wide = WIDE_WORDS.has(words(name).join(' ')) || (key !== guide.key && WIDE_KEYS.has(key));
+  return wide ? guide.wide : guide.exact;
 }
