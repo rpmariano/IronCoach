@@ -421,6 +421,28 @@ describe('detectCoachInsights', () => {
       expect(sub.message).toContain('é 37,8 kcal/kg FFM');
     });
 
+    // 20.ª crítica, P1 3: 2 a 4 dias abaixo e a média também abaixo de 30 diziam «entre 30 e 45. Aceitável».
+    it('2 a 4 dias abaixo do mínimo com a média abaixo de 30: aviso com a frase da média', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meal = (d, g) => ({ date: iso(d), meal_items: [{ quantity_grams: g, calories_per_100g: 200 }] });
+      // 3 dias a 19,8 e 1 a 36: média 23,85
+      const meals = [meal(1, 495), meal(2, 495), meal(3, 495), meal(4, 900)];
+      const insights = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {});
+      expect(insights.find((i) => i.id === 'ea_subclinical')).toBeUndefined();
+      expect(insights.find((i) => i.id === 'reds_risk')).toBeUndefined();
+      const baixo = insights.find((i) => i.id === 'ea_low');
+      expect(baixo.severity).toBe('warning');
+      expect(baixo.title).toBe('Estás a comer pouco para o que treinas');
+      expect(baixo.message).toBe('Esta semana ficaram-te em média 24 kcal por quilo de massa magra, e o mínimo é 30. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.');
+    });
+    it('2 a 4 dias abaixo do mínimo com a média a 0: aviso com a frase dos dias', () => {
+      const body = [{ date: iso(1), weight_kg: 65, lean_body_mass_kg: 50 }];
+      const meals = [1, 2].map((d) => ({ date: iso(d), meal_items: [{ quantity_grams: 0, calories_per_100g: 200 }] }));
+      const baixo = detectCoachInsights({ meals, bodyAssessments: body, runs: [], gymSessions: [] }, {}).find((i) => i.id === 'ea_low');
+      expect(baixo.severity).toBe('warning');
+      expect(baixo.message).toBe('Em 2 dias desta semana comeste menos de 30 kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.');
+    });
+
     // Revisão 2 da 19.ª, médio 2: 5 dias abaixo do mínimo e 2 muito acima, média acima de 30. A frase da
     // média contradizia-se; sai a dos dias (aprovada pelo Rui, 2026-12-22), e o alerta não se cala.
     it('vários dias abaixo do mínimo com a média acima: a frase dos dias', () => {

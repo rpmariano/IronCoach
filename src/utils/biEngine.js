@@ -639,6 +639,9 @@ export function detectCoachInsights(dataIn, profile) {
     // Agora sai com vírgula decimal (fmtDec), como o resto da app.
     if (data.meals?.length > 0 && data.bodyAssessments?.length > 0) {
       const ea = calculateEnergyAvailability(data.meals, data.bodyAssessments, allRuns, data.gymSessions || [], 'semana');
+      // As duas frases aprovadas pelo Rui (2026-12-22): a da média e a dos dias.
+      const fraseDaMedia = (e) => `Esta semana ficaram-te em média ${Math.round(e.average) === Constants.EA_CRITICAL ? fmtDec(e.average, 1) : Math.round(e.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`;
+      const fraseDosDias = (e) => `Em ${e.daysAtRisk} dias desta semana comeste menos de ${Constants.EA_CRITICAL} kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.`;
       if (ea && ea.isAtRisk) {
         insights.push({
           id: 'reds_risk', severity: 'critical',
@@ -647,12 +650,21 @@ export function detectCoachInsights(dataIn, profile) {
           /* O alerta dispara com os dias abaixo do mínimo, não com a média (revisão 2 da 19.ª, médio 2): com
              a média no mínimo ou acima, a frase da média contradizia-se. Para esse caso, a frase dos dias,
              aprovada pelo Rui em 2026-12-22. O alerta nunca se cala. */
-          message: ea.average < Constants.EA_CRITICAL
-            ? `Esta semana ficaram-te em média ${Math.round(ea.average) === Constants.EA_CRITICAL ? fmtDec(ea.average, 1) : Math.round(ea.average)} kcal por quilo de massa magra, e o mínimo é ${Constants.EA_CRITICAL}. A manter-se, pode afetar as hormonas e os ossos. Come mais, sobretudo nos dias de treino.`
-            : `Em ${ea.daysAtRisk} dias desta semana comeste menos de ${Constants.EA_CRITICAL} kcal por quilo de massa magra, que é o mínimo. A repetir-se, pode afetar as hormonas e os ossos. Come mais nesses dias, sobretudo se treinas.`,
+          message: ea.average < Constants.EA_CRITICAL ? fraseDaMedia(ea) : fraseDosDias(ea),
           metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
         });
-      } else if (ea && ea.average > 0 && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
+      } else if (ea && ea.daysAtRisk >= 2 && ea.average < Constants.EA_CRITICAL) {
+        /* De 2 a 4 dias abaixo do mínimo, com a média também abaixo (20.ª crítica, P1 3): dizia «entre 30 e
+           45. Aceitável a curto prazo». Aviso (não o alerta, que pede 5 dias), com a frase aprovada: a da
+           média, ou a dos dias quando a média não diz nada (≤ 0). */
+        insights.push({
+          id: 'ea_low', severity: 'warning',
+          title: 'Estás a comer pouco para o que treinas',
+          message: ea.average > 0 ? fraseDaMedia(ea) : fraseDosDias(ea),
+          metric: 'EA', value: ea.average, threshold: Constants.EA_CRITICAL, module: 'nutricao'
+        });
+      } else if (ea && ea.average >= Constants.EA_CRITICAL && ea.average < Constants.EA_OPTIMAL && ea.daysAtRisk >= 2) {
+        // Só com a média entre 30 e 45, que é o que a frase diz. [aprovação: frase nova, pedida ao Rui]
         insights.push({
           id: 'ea_subclinical', severity: 'info',
           title: 'Disponibilidade energética subótima',
