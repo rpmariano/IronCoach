@@ -87,15 +87,17 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
     ? (e) => { rest.onChange(e); marcar(e.target.value === '' && String(e.target.text ?? '').trim() ? e.target.text : null); }
     : rest.onChange;
   const numberProps = useNumberText(number, rest.value, aoMudarNumero, textoGuardado, unit);
-  /* Uma data incompleta («12/__/1990») chega vazia, como apagada: fica o valor de antes no rascunho e
-     marca-se, para nada se gravar nem apagar com ela. */
+  /* Uma data incompleta («12/__/1990») chega vazia, como apagada: marca-se enquanto o browser a tiver por
+     acabar, para nada se gravar nem apagar com ela. O onChange vai sempre: sem ele, o React repunha a data
+     antiga a meio da escrita por segmentos (30/04/1990 + «3112» dava 12/04/1990). */
   const aoMudarData = marcar && rest.type === 'date' && rest.onChange
-    ? (e) => {
-      if (e.target.value === '' && e.target.validity?.badInput) { marcar('data incompleta'); return; }
-      marcar(null);
-      rest.onChange(e);
-    }
+    ? (e) => { marcar(e.target.value === '' && e.target.validity?.badInput ? 'data incompleta' : null); rest.onChange(e); }
     : null;
+  /* Uma data marcada não sobrevive a sair do passo (7.ª revisão): o input de data não mostra o que ficou meio
+     escrito, e vazio à vista tocar e sair tirava a marca e apagava a data gravada. Ao montar (voltar ao
+     passo, reabrir, recarregar) repõe-se a data de agora, ou vazio no primeiro arranque. */
+  const dataMarcada = !!(aoMudarData && ilegiveis?.textos?.[campo]);
+  useEffect(() => { if (dataMarcada) ilegiveis.repor?.(campo); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
   // O que voltou do rascunho ainda por ler diz-se logo.
@@ -115,7 +117,7 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
           {...rest}
           {...(aoMudarData ? { onChange: aoMudarData } : {})}
           {...numberProps}
-          onBlur={(e) => { setBad(unreadableText(e.currentTarget)); onBlur?.(e); }}
+          onBlur={(e) => { if (aoMudarData && !e.currentTarget.validity?.badInput) marcar(null); setBad(unreadableText(e.currentTarget)); onBlur?.(e); }}
           onInput={(e) => { setBad(null); onInput?.(e); }}
           rows={multiline ? 3 : undefined}
           className={`v2-arr-ctl${suffix ? ' has-suffix' : ''}`}

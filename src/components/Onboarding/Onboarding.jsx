@@ -24,7 +24,7 @@ import { ensurePushSubscription } from '../../lib/push';
 import { searchTrainingPlaces, trainingPlaceFields } from '../../utils/trainingPlace';
 import { badFieldIn, focusMissingField, unreadableText } from '../shared/registration/Field';
 import { fieldsSummary, labelInSentence } from '../../utils/fieldsSummary';
-import { declaredRaceProblems, goalTimeText, profileValueProblems, weeklyHabitProblems } from '../../utils/plausibleValues';
+import { declaredRaceProblems, goalTimeText, profileValueProblems, recordDateProblem, weeklyHabitProblems } from '../../utils/plausibleValues';
 import { firstName, reactToRace } from './carolReactions';
 import { juntarCampo, mesmoValor } from '../../utils/reentryMerge';
 import '../../styles/v2-components.css';
@@ -430,7 +430,15 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     });
     setIsDirty(true);
   }, []);
-  const ilegiveisCtx = useMemo(() => ({ textos: draft._ilegivel || null, marcar: marcarIlegivel }), [draft._ilegivel, marcarIlegivel]);
+  // O campo volta ao valor de agora (reentrada) ou a vazio (primeiro arranque), sem marca.
+  const reporIlegivel = useCallback((campo) => {
+    setDraft((d) => {
+      const { [campo]: _, ...resto } = d._ilegivel || {};
+      return { ...d, [campo]: reentry && d._seed && campo in d._seed ? d._seed[campo] : '', _ilegivel: resto };
+    });
+    setIsDirty(true);
+  }, [reentry]);
+  const ilegiveisCtx = useMemo(() => ({ textos: draft._ilegivel || null, marcar: marcarIlegivel, repor: reporIlegivel }), [draft._ilegivel, marcarIlegivel, reporIlegivel]);
   /* O rascunho como se grava: um campo ilegível vale o valor de agora (na reentrada) ou fica vazio (no
      primeiro arranque). Assim nunca vai no pedido nem conta como apagado, saia-se por onde se sair. */
   const draftParaGravar = useMemo(() => semIlegiveis(draft, reentry), [draft, reentry]);
@@ -1036,12 +1044,15 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     }
     avancar();
   };
+  // Uma data por acabar («12/__/1990»): o browser entrega-a vazia, e trava como um número que não se lê.
+  const dataPorAcabar = (el) => (el.type === 'date' && el.validity?.badInput ? recordDateProblem('') : null);
   const continuar = () => {
-    const ilegivel = badFieldIn(scrollRef.current)?.el; // um número que não se lê
+    const campos = [...(scrollRef.current?.querySelectorAll('input[id^="arr-"]') || [])];
+    const ilegivel = badFieldIn(scrollRef.current)?.el || campos.find(dataPorAcabar); // um número que não se lê
     if (!ilegivel && !Object.keys(problemas).length) { setPassoComErros(null); avancar(); return; }
     setPassoComErros(step);
-    setNaoLidos(Object.fromEntries([...(scrollRef.current?.querySelectorAll('input[id^="arr-"]') || [])]
-      .filter((el) => unreadableText(el)).map((el) => [el.id.slice(4), unreadableText(el)])));
+    setNaoLidos(Object.fromEntries(campos
+      .filter((el) => unreadableText(el) || dataPorAcabar(el)).map((el) => [el.id.slice(4), unreadableText(el) || dataPorAcabar(el)])));
     // O primeiro pela ordem do ecrã (12.ª crítica), ao centro: a barra do fundo tapava o campo (11.ª crítica, P1).
     const primeiro = [...(scrollRef.current?.querySelectorAll('[id^="arr-"]') || [])].find((el) => el === ilegivel || problemas[el.id.slice(4)]);
     focusMissingField(primeiro || ilegivel);

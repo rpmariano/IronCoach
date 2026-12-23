@@ -600,11 +600,45 @@ describe('o texto que não se lê no arranque', () => {
         nadaDoCampo(c);
         // Fora do «Saltar», o campo mostra outra vez o que se escreveu (a data incompleta fica a de antes).
         const el = document.querySelector(`#arr-${c.id}`);
-        if (saida !== 'Saltar' && el) expect(el.value).toBe(c.data ? P.birth_date : c.texto);
+        if (c.data && saida === 'terminar') {
+          // A data por acabar à vista trava o «Continuar», com a frase de data em falta.
+          expect(passo()).toBe('quem-es');
+          expect(el).toHaveAttribute('aria-invalid', 'true');
+          expect(screen.getByText('Indica a data.')).toBeInTheDocument();
+        } else if (saida !== 'Saltar' && el) expect(el.value).toBe(c.data ? P.birth_date : c.texto);
         vista.unmount();
       });
     }
   }
+
+  /* Uma data marcada não sobrevive a sair do passo (7.ª revisão): o input de data não mostra texto meio
+     escrito, e tocar e sair do campo vazio tirava a marca e apagava a data gravada. Ao voltar, o campo mostra
+     a data que a conta tem. */
+  for (const saida of ['Voltar', 'voltar do telemóvel', 'recarregar']) {
+    it(`data gravada, dia apagado, ${saida}, tocar e sair do campo: a data fica e não vai no pedido`, async () => {
+      const nascimento = CAMPOS.find((c) => c.data);
+      vista = abre([G, D], [], P);
+      escreve(nascimento);
+      if (saida === 'Voltar') fireEvent.click(screen.getByRole('button', { name: /^Voltar$/ }));
+      else if (saida === 'voltar do telemóvel') act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+      await reabre();
+      const el = document.querySelector('#arr-birth_date');
+      expect(el).toHaveValue(P.birth_date);
+      fireEvent.focus(el);
+      fireEvent.blur(el);
+      await tentaTerminar();
+      expect(fim).toHaveBeenCalled();
+      for (const u of profileUpdates) expect(u).not.toHaveProperty('birth_date');
+      vista.unmount();
+    });
+  }
+  it('esvaziar a data de propósito continua a apagá-la', async () => {
+    vista = abre([G, D], [], P);
+    fireEvent.change(document.querySelector('#arr-birth_date'), { target: { value: '' } });
+    await tentaTerminar();
+    expect(profileUpdates).toEqual([expect.objectContaining({ birth_date: null })]);
+    vista.unmount();
+  });
 
   // As reproduções do revisor (rev5b).
   it('«30-40», «Continuar» e «Saltar», com km e dias na conta: nada se apaga nem se reescreve', async () => {
