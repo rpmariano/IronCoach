@@ -53,6 +53,7 @@ import {
 import { type GeminiUsage, usageFromGemini } from "../_shared/geminiUsage.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId } from "../_shared/idempotency.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved } from "../_shared/resend.ts";
 import { fastingFromAnswers, parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule, type RecordQuestion } from "../_shared/recordQuestions.ts";
 import { checkGeminiQuota, geminiQuotaBody, quotaReplayCandidate } from "../_shared/geminiQuota.ts";
 import { isRealDateISO } from "../_shared/realDate.ts";
@@ -771,7 +772,14 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
     const alreadySaved = !body.assessment_id ? await findByClientRequestId(sb, "body_assessments", userId, clientRequestId) : null;
     if (alreadySaved) return replay(alreadySaved);
     // Não era um reenvio: daqui para baixo há Gemini.
+    const resend = isResend(body, "assessment_id");
     if (!geminiQuota.ok) return jsonResponse(geminiQuotaBody(geminiQuota), 429);
+
+    // «Tentar de novo» com valores mudados, por cima do que a primeira tentativa
+    // gravou (_shared/resend.ts): segue o caminho do registo novo e substitui.
+    const loaded = resend ? await loadSaved(sb, "body_assessments", userId, body.assessment_id, { notFound: "Avaliação não encontrada" }) : null;
+    if (loaded && "error" in loaded) return jsonResponse({ error: loaded.error }, loaded.status);
+    const saved = loaded?.saved ?? null;
 
     if (body.mode === "manual") {
       if (!isRealDateISO(body.date ?? "")) {
@@ -790,7 +798,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
       // mesmo caminho do registo e regenera-o. Distingue-se da reanálise
       // (assessment_id sem mode) por essa repescar os prints guardados;
       // aqui a fonte são os campos que o atleta editou.
-      const editingId = typeof body.assessment_id === "string" && body.assessment_id
+      const editingId = !saved && typeof body.assessment_id === "string" && body.assessment_id
         ? body.assessment_id
         : null;
 
@@ -814,7 +822,8 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         .lte("date", body.date)
         .order("date", { ascending: false })
         .limit(HISTORY_FOR_CONTEXT);
-      if (editingId) historyQuery = historyQuery.neq("id", editingId);
+      const ownId = editingId ?? saved?.row.id;
+      if (ownId) historyQuery = historyQuery.neq("id", ownId);
       const { data: history } = await historyQuery;
 
       const summaryResult = await generateBodySummaryFromMetrics(metrics, rawNotes, history || [], geminiKey, await memoryPromise, await goalsCtxPromise, coachDeadline, rawTime, false, rawFasting, answersBlock);
@@ -839,7 +848,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         return jsonResponse({ assessment: updated, usage: summaryResult.usage });
       }
 
-      const { data: assessment, existing: savedMeanwhile, error: insertError } = await insertOnce(sb, "body_assessments", userId, {
+      const row = {
         user_id: userId,
         date: body.date,
         // A coluna é NOT NULL com default '{}' — null aqui rebentava o
@@ -850,17 +859,22 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         notes: rawNotes,
         ai_summary: summaryResult.text,
         ...metrics,
-      }, clientRequestId);
+      };
+      // Sem prints não há classificações: as da primeira tentativa saem.
+      const { data: assessment, existing: savedMeanwhile, error: insertError } = saved
+        ? { existing: undefined, ...await replaceSaved(sb, "body_assessments", userId, saved, { ...row, classifications: null }) }
+        : await insertOnce(sb, "body_assessments", userId, row, clientRequestId);
       // Outra tentativa do mesmo formulário gravou entretanto: é essa.
       if (savedMeanwhile) return replay(savedMeanwhile);
       if (insertError) return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
+      await removeReplacedFiles(sb, "body-photos", saved);
 
       await syncProfileAfterAssessment(sb, userId, assessment, summaryResult.goalsReview);
       return jsonResponse({ assessment, usage: summaryResult.usage });
     }
 
     // ── Modo reanálise por foto: assessment_id presente sem mode manual ─
-    if (typeof body.assessment_id === "string" && body.assessment_id && body.mode !== "manual") {
+    if (!saved && typeof body.assessment_id === "string" && body.assessment_id && body.mode !== "manual") {
       const assessmentId = body.assessment_id;
       const { data: existing, error: fetchError } = await sb
         .from("body_assessments")
@@ -946,13 +960,16 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
 
     // Histórico para comparação: avaliações até esta data (exclusive é tratado
     // no cliente ao ordenar; aqui usamos <= data e limitamos as mais recentes).
-    const { data: history } = await sb
+    let historyQuery = sb
       .from("body_assessments")
       .select(metricSelect)
       .eq("user_id", userId)
       .lte("date", date)
       .order("date", { ascending: false })
       .limit(HISTORY_FOR_CONTEXT);
+    // A avaliação que se substitui não se compara consigo mesma.
+    if (saved) historyQuery = historyQuery.neq("id", saved.row.id);
+    const { data: history } = await historyQuery;
 
     // 1. Upload de todas as imagens para o bucket privado, pasta do próprio utilizador
     const photoPaths: string[] = [];
@@ -975,7 +992,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
       if (typeof body.classifications?.source_app === "string") {
         classifications.source_app = normalizarFonteCorpo(body.classifications.source_app);
       }
-      const { data: assessment, existing: savedMeanwhile, error: insertError } = await insertOnce(sb, "body_assessments", userId, {
+      const row = {
         user_id: userId,
         date,
         photo_paths: photoPaths,
@@ -984,7 +1001,10 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         ai_summary: summaryResult.text,
         classifications,
         ...typed!,
-      }, clientRequestId);
+      };
+      const { data: assessment, existing: savedMeanwhile, error: insertError } = saved
+        ? { existing: undefined, ...await replaceSaved(sb, "body_assessments", userId, saved, row) }
+        : await insertOnce(sb, "body_assessments", userId, row, clientRequestId);
       if (savedMeanwhile) {
         await sb.storage.from("body-photos").remove(photoPaths);
         return replay(savedMeanwhile);
@@ -993,6 +1013,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
         await sb.storage.from("body-photos").remove(photoPaths);
         return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
       }
+      await removeReplacedFiles(sb, "body-photos", saved);
       await syncProfileAfterAssessment(sb, userId, assessment, summaryResult.goalsReview);
       return jsonResponse({ assessment, source_app: classifications.source_app ?? null, usage: summaryResult.usage });
     }
@@ -1007,7 +1028,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
     }
 
     // 3. Gravar avaliação
-    const { data: assessment, existing: savedMeanwhile, error: insertError } = await insertOnce(sb, "body_assessments", userId, {
+    const row = {
       user_id: userId,
       date,
       photo_paths: photoPaths,
@@ -1016,7 +1037,10 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
       ai_summary: result.summary,
       classifications: result.classifications,
       ...result.metrics,
-    }, clientRequestId);
+    };
+    const { data: assessment, existing: savedMeanwhile, error: insertError } = saved
+      ? { existing: undefined, ...await replaceSaved(sb, "body_assessments", userId, saved, row) }
+      : await insertOnce(sb, "body_assessments", userId, row, clientRequestId);
     if (savedMeanwhile) {
       await sb.storage.from("body-photos").remove(photoPaths);
       return replay(savedMeanwhile);
@@ -1026,6 +1050,7 @@ Deno.serve(withUsageRecording("analyze-body", async (req) => {
       return jsonResponse({ error: `Falha a gravar avaliação: ${insertError.message}` }, 500);
     }
 
+    await removeReplacedFiles(sb, "body-photos", saved);
     await checkAndLogAppImage(sb, userId, "body", images, mime, result as unknown as Record<string, unknown>);
 
     await syncProfileAfterAssessment(sb, userId, assessment, result.goalsReview);
