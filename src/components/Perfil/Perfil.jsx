@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import AccountDeletionSection from './AccountDeletionSection';
 import DataExportSection from './DataExportSection';
 import { useFeature } from '../../utils/features';
@@ -193,7 +193,8 @@ export default function Perfil() {
   /* As conquistas têm interruptor (v1 lite): desligadas, a Vitrina sai do carrossel — os separadores
      que ficam são os de TAB_KEYS sem ela, e as páginas contam-se por chave (pageIdx). */
   const badgesOn = useFeature('badges');
-  const tabKeys = badgesOn ? TAB_KEYS : TAB_KEYS.filter((k) => k !== 'vitrina');
+  // Estável (20.ª crítica, P1 2): um array novo a cada desenho refazia o scrollTo e subia a página ao topo.
+  const tabKeys = useMemo(() => (badgesOn ? TAB_KEYS : TAB_KEYS.filter((k) => k !== 'vitrina')), [badgesOn]);
   const tabs = TABS.filter((t) => tabKeys.includes(t.key));
   const pageIdx = (k) => tabKeys.indexOf(k);
   const { profile, setProfile, session, setNavGuard, setOnboardingOpen, setTutorialOpen, bodyAssessments, raceEvents } = useAppStore();
@@ -269,11 +270,12 @@ export default function Perfil() {
   // tab também muda por fora do carrossel (ex.: goToPendingTarget) —
   // sincroniza o scroll nesses casos. Ao trocar de separador, o ecrã
   // apresenta-se com scroll up.
-  const isFirstRender = useRef(true);
+  // Sobe ao topo só quando o separador muda mesmo (20.ª crítica, P1 2), não quando o scrollTo se refaz.
+  const shownTabRef = useRef(tabIndex);
   useEffect(() => {
     scrollTo(tabIndex);
-    if (!isFirstRender.current) scrollToTop();
-    isFirstRender.current = false;
+    if (shownTabRef.current !== tabIndex) scrollToTop();
+    shownTabRef.current = tabIndex;
   }, [tabIndex, scrollTo]);
 
   /* A ação de cada separador vive na ActionBar fixa (ponto 2 do handoff).

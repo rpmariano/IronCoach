@@ -935,3 +935,24 @@ describe('Perfil — interruptores da v1 lite', () => {
     expect(screen.getByText(/Lembretes de água/)).toBeInTheDocument();
   });
 });
+
+// 20.ª crítica, P1 2: um desenho novo (escrever num campo) subia a página ao topo; só a troca de separador sobe.
+describe('Perfil — o scroll fica onde está', () => {
+  beforeEach(() => {
+    useAppStore.setState({ profile: PROFILE, session: { user: { email: 'atleta@ironhealth.app' } }, navGuard: null, activeTab: 'perfil' });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('escrever num campo não sobe ao topo; trocar de separador sobe (conquistas desligadas, o caso normal)', () => {
+    useAppStore.setState({ featureFlags: { ...(useAppStore.getState().featureFlags || {}), badges: false } });
+    render(<Perfil />);
+    const sobe = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    abrirMetas();
+    expect(sobe).toHaveBeenCalledTimes(1);
+    sobe.mockClear();
+    const calorias = screen.getByDisplayValue('2100');
+    fireEvent.change(calorias, { target: { value: '2200' } });
+    fireEvent.change(calorias, { target: { value: '2300' } });
+    expect(sobe).not.toHaveBeenCalled();
+  });
+});
