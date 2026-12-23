@@ -445,27 +445,25 @@ describe('entradas mortas', () => {
     expect(isDeadEntry(null)).toBe(false);
   });
 
-  // 5.ª revisão (menor): o arranque desmontado a meio deixava um «voltar» sem efeito no ecrã de agora.
-  it('saltadas as entradas de um arranque desmontado, o «voltar» é do ecrã de agora', async () => {
-    const { navState, markEntriesDead } = await import('./appNavigationHistory');
+  /* Recarregada a meio do arranque: as entradas dele são de outra carga e saltam-se. Depois, Perfil →
+     «voltar» dá o Início, sem sair da app (6.ª revisão: saía cedo de mais, sem o aviso das alterações). */
+  it('recarregada a meio do arranque, Perfil → «voltar» → Início', () => {
+    estado.mockReturnValue(null); // a página recarregada abre na primeira entrada
     const { setActiveTab, rerender } = setup();
     act(() => {}); // pronta
     rerender({ activeTab: 'perfil', isCreatingOrEditing: false, ready: true });
-    markEntriesDead('s-desmontado');
-    // As duas entradas do arranque, mortas: saltam-se.
-    estado.mockReturnValue(navState({ ironcoachNav: false, ironcoachArranque: 2, sessao: 's-desmontado' }));
+    // O «voltar» no Perfil cai nas entradas do arranque da carga anterior: saltam-se.
+    estado.mockReturnValue({ ironcoachNav: false, ironcoachArranque: 2, carga: 'outra', sessao: 's-antiga' });
     act(() => { firePopState(); });
-    estado.mockReturnValue(navState({ ironcoachNav: false, ironcoachArranque: 1, sessao: 's-desmontado' }));
+    estado.mockReturnValue({ ironcoachNav: false, ironcoachArranque: 1, carga: 'outra', sessao: 's-antiga' });
     act(() => { firePopState(); });
     expect(window.history.back).toHaveBeenCalledTimes(2);
-    // A entrada viva do Perfil: não para nela, recua mais uma.
-    estado.mockReturnValue(navState());
-    act(() => { firePopState(); });
-    expect(window.history.back).toHaveBeenCalledTimes(3);
     expect(setActiveTab).not.toHaveBeenCalled();
-    // A do Início: esse é o «voltar» do atleta.
+    // A primeira entrada, a do Início: para aí, sem sair da app.
+    estado.mockReturnValue(null);
     act(() => { firePopState(); });
     expect(setActiveTab).toHaveBeenCalledWith('home');
+    expect(window.history.back).toHaveBeenCalledTimes(2);
   });
 
   // 4.ª revisão (menor): recarregar no primeiro ecrã deixava um «voltar» sem efeito.

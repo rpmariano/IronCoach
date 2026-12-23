@@ -600,7 +600,12 @@ describe('o texto que não se lê no arranque', () => {
         nadaDoCampo(c);
         // Fora do «Saltar», o campo mostra outra vez o que se escreveu (a data incompleta fica a de antes).
         const el = document.querySelector(`#arr-${c.id}`);
-        if (saida !== 'Saltar' && el) expect(el.value).toBe(c.data ? P.birth_date : c.texto);
+        if (c.data && saida === 'terminar') {
+          // A data por acabar à vista trava o «Continuar», com a frase de data em falta.
+          expect(passo()).toBe('quem-es');
+          expect(el).toHaveAttribute('aria-invalid', 'true');
+          expect(screen.getByText('Indica a data.')).toBeInTheDocument();
+        } else if (saida !== 'Saltar' && el) expect(el.value).toBe(c.data ? P.birth_date : c.texto);
         vista.unmount();
       });
     }
