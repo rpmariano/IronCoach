@@ -180,6 +180,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const photosInputRef = useRef(null);
   const forgetRead = () => {
     readSeqRef.current += 1;
+    /* A leitura a meio fica ultrapassada e o seu fim já não conta (o `finally` só limpa a da sequência de
+       agora): sem isto, tirar ou juntar uma foto a meio deixava o «Guardar» morto (20.ª crítica, P1 1). */
+    setReading(false);
     setReadState(null); setReadAttempt(null); setReadQs([]); setReadAnswers({}); setReadNote(null);
   };
 
