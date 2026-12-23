@@ -93,6 +93,11 @@ export function Field({ label, as = 'input', suffix, narrow = false, className =
   const aoMudarData = marcar && rest.type === 'date' && rest.onChange
     ? (e) => { marcar(e.target.value === '' && e.target.validity?.badInput ? 'data incompleta' : null); rest.onChange(e); }
     : null;
+  /* Uma data marcada não sobrevive a sair do passo (7.ª revisão): o input de data não mostra o que ficou meio
+     escrito, e vazio à vista tocar e sair tirava a marca e apagava a data gravada. Ao montar (voltar ao
+     passo, reabrir, recarregar) repõe-se a data de agora, ou vazio no primeiro arranque. */
+  const dataMarcada = !!(aoMudarData && ilegiveis?.textos?.[campo]);
+  useEffect(() => { if (dataMarcada) ilegiveis.repor?.(campo); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const errorId = useId();
   // «10-5» num campo numérico chega vazio: diz-se ao sair do campo, como nos registos (11.ª crítica, P2).
   // O que voltou do rascunho ainda por ler diz-se logo.

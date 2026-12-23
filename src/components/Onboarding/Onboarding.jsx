@@ -430,7 +430,15 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     });
     setIsDirty(true);
   }, []);
-  const ilegiveisCtx = useMemo(() => ({ textos: draft._ilegivel || null, marcar: marcarIlegivel }), [draft._ilegivel, marcarIlegivel]);
+  // O campo volta ao valor de agora (reentrada) ou a vazio (primeiro arranque), sem marca.
+  const reporIlegivel = useCallback((campo) => {
+    setDraft((d) => {
+      const { [campo]: _, ...resto } = d._ilegivel || {};
+      return { ...d, [campo]: reentry && d._seed && campo in d._seed ? d._seed[campo] : '', _ilegivel: resto };
+    });
+    setIsDirty(true);
+  }, [reentry]);
+  const ilegiveisCtx = useMemo(() => ({ textos: draft._ilegivel || null, marcar: marcarIlegivel, repor: reporIlegivel }), [draft._ilegivel, marcarIlegivel, reporIlegivel]);
   /* O rascunho como se grava: um campo ilegível vale o valor de agora (na reentrada) ou fica vazio (no
      primeiro arranque). Assim nunca vai no pedido nem conta como apagado, saia-se por onde se sair. */
   const draftParaGravar = useMemo(() => semIlegiveis(draft, reentry), [draft, reentry]);
