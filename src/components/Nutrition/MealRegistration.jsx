@@ -738,6 +738,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setManualItems(prev => [...prev, { key: `${Date.now()}-${prev.length}`, name: variant.name, grams }]);
     setIsFormDirty(true);
     setVariantQueue((q) => q.slice(1));
+    setFoodError('');
     itemNameRef.current?.focus();
   };
   /* Desde 2026-10-05 só um alimento da despensa COMPLETO (os 7
@@ -967,6 +968,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   /* Um alimento escrito e não juntado com o + (19.ª crítica, P1): ia-se em silêncio ao guardar. Trava,
      com a frase no campo. */
   const blockPendingItem = () => {
+    /* Uma variante por escolher (20.ª crítica, P1 11): o alimento ia-se em silêncio ao guardar. Trava como um
+       alimento por juntar, com a frase junto da escolha e o foco na primeira opção. */
+    if (variantPick) {
+      setFoodError(`Ainda não escolheste qual era «${variantPick.food.name}»: toca numa das opções, ou em «Cancelar».`);
+      setTimeout(() => document.querySelector('[data-testid="meal-variant-pick"] button')?.focus(), 0);
+      return true;
+    }
     const pendente = itemName.trim();
     if (!pendente) return false;
     setFoodError(`Ainda não juntaste «${pendente}»: toca no + para o juntar, ou apaga o nome.`);
@@ -1248,7 +1256,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       busy={isAnalyzing}
       onSaveAndLeave={() => {
         // Um alimento por juntar: fecha o diálogo e diz-se no campo (revisão da 19.ª, médio 12: ficava aberto, a tapar o erro).
-        if (itemName.trim()) { exit.cancelLeave(); blockPendingItem(); return; }
+        if (itemName.trim() || variantPick) { exit.cancelLeave(); blockPendingItem(); return; }
         if (isEditing) { handleSaveEdit(); return; }
         // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
         if (reading) { exit.cancelLeave(); setErrorMsg(MEAL_WAIT_READ_TEXT); return; }
@@ -1442,7 +1450,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       {v.variant_label}<span className="mealreg-chip-sub"> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setVariantQueue((q) => q.slice(1))} className="v2-act">Cancelar</button>
+                  <button type="button" onClick={() => { setVariantQueue((q) => q.slice(1)); setFoodError(''); }} className="v2-act">Cancelar</button>
                 </div>
               </div>
             )}

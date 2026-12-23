@@ -1067,6 +1067,28 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  // 20.ª crítica, P1 11: com uma variante por escolher, guardar ia-se sem esse alimento, calado.
+  it('uma variante por escolher trava o guardar, com a frase junto da escolha; escolhida, guarda-se', async () => {
+    const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
+    const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };
+    useAppStore.setState({ pantryFoods: [...FOODS, coxa, com] });
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'coxa' } });
+    fireEvent.click(screen.getByRole('option', { name: /Coxa de frango/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Ainda não escolheste qual era «Coxa de frango»');
+    expect(document.activeElement).toBe(within(screen.getByTestId('meal-variant-pick')).getAllByRole('button')[0]);
+    fireEvent.click(within(screen.getByTestId('meal-variant-pick')).getByRole('button', { name: /com pele/ }));
+    expect(screen.queryByTestId('meal-food-error')).not.toBeInTheDocument();
+    mocks.invoke.mockResolvedValue({ data: null, error: 'falhou' });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+  });
+
   it('bug #87: cancelar a pergunta da variante não junta nada; as gramas escritas valem para a variante', () => {
     const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
     const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };
