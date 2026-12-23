@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { showUndoToast } from '../shared/undoToast';
 import { useToast } from '../shared/ToastProvider';
 import { focusAfterRemove, focusFirstField, rescueFocus } from '../../utils/usefulFocus';
@@ -630,7 +631,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       ...(atRead.length ? { items_written: atRead } : {}),
       ...(novos.length ? { items_new: novos } : {}),
     } : (manualItems.length ? { items: manualItems.map(i => ({ name: i.name, grams: i.grams })) } : {});
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -919,7 +920,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const finalizeManualTask = async () => {
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-meal', {
       body: {
         client_request_id: requestId.get(),
         mode: 'manual',

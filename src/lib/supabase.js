@@ -181,6 +181,8 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
       let serverMessageId = null;
       let detail = null;
       let serverCode = null;
+      // 409 { retry: true } das analyze-*: a primeira tentativa com o mesmo client_request_id ainda corre (saveResend.js).
+      let serverRetry = false;
       if (error.context && typeof error.context.json === 'function') {
         try {
           const bodyJson = await error.context.json();
@@ -192,6 +194,7 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
           // dela, o recarregamento ao voltar à app não a repete.
           if (bodyJson?.model_message?.id) serverMessageId = bodyJson.model_message.id;
           isBusy = bodyJson?.busy === true;
+          serverRetry = bodyJson?.retry === true;
           if (bodyJson?.scope === 'hour' || bodyJson?.scope === 'day') quotaScope = bodyJson.scope;
           if (Number(bodyJson?.retry_after_minutes) > 0) retryAfterMinutes = Number(bodyJson.retry_after_minutes);
         } catch (_) {}
@@ -254,6 +257,7 @@ export async function invokeEdgeFunctionWithTimeout(fnName, options = {}, timeou
         error: status === 401 ? SESSION_TEXT : (detailedMsg || 'Erro ao processar o pedido no servidor.'),
         isTimeout: false,
         isBusy,
+        ...(serverRetry ? { serverRetry: true } : {}),
         serverText: status === 401 ? SESSION_TEXT : serverText,
         serverMessageId,
         status: error.context?.status ?? null,

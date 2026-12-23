@@ -1802,6 +1802,24 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     expect(mocks.invoke.mock.calls[1][1].body.client_request_id).toBe(mocks.invoke.mock.calls[0][1].body.client_request_id);
   });
 
+  // 20.ª crítica, P1 5b: a 1.ª tentativa gravou e a resposta perdeu-se; a 2.ª, com o esforço mudado, vinha
+  // «replayed» e o esforço novo perdia-se. Agora reenvia-se o corpo de agora, com o id e resend.
+  it('«Tentar de novo» com o esforço mudado e a resposta repetida: reenvia com session_id e resend', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null })
+      .mockResolvedValueOnce({ data: { session: { id: 'sess-r', date: '2026-10-31' }, sets: [], replayed: true }, error: null })
+      .mockResolvedValueOnce({ data: { session: { id: 'sess-r', date: '2026-10-31', exertion: 7 }, sets: [] }, error: null });
+    render(<GymRegistration onClose={onClose} />);
+    preencherEGravar();
+    await screen.findByText(/^A ligação falhou\./);
+    fireEvent.click(within(screen.getByTestId('gr-effort')).getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const reenvio = mocks.invoke.mock.calls[2][1].body;
+    expect(reenvio).toMatchObject({ resend: true, session_id: 'sess-r', exertion: 7, mode: 'manual' });
+    await waitFor(() => expect(useAppStore.getState().gymSessions.find((s) => s.id === 'sess-r')?.exertion).toBe(7));
+  });
+
   it('replayed: true conta como sucesso e não aparece duas vezes no store', async () => {
     useAppStore.setState({ gymSessions: [{ id: 'sess-x', date: '2026-10-31' }] });
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-x', date: '2026-10-31' }, sets: [], replayed: true }, error: null });

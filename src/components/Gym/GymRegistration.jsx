@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField, refocusIfLost } from '../../utils/usefulFocus';
 import { useEscapeClose } from '../shared/Sheet';
 import { useAppStore } from '../../store';
@@ -628,7 +629,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // mesmas fotos e os mesmos campos.
   const analyzePhotosTask = async () => {
     {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           images: photos.map(p => p.base64),
@@ -750,7 +751,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-gym', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-gym', {
         body: {
           client_request_id: requestId.get(),
           mode: 'manual',

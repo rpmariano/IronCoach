@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { focusAfterRemove, focusFirstField, focusUseful } from '../../utils/usefulFocus';
 import { ImagePlus, X, PencilLine, Footprints, Trophy, AlertTriangle, PersonStanding } from 'lucide-react';
 import { dayLabel as formatDay } from '../../utils/dayLabel';
@@ -2238,7 +2239,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const typed = typedFormFields();
       const hasTyped = Object.values(typed).some((v) => v !== null && !(Array.isArray(v) && v.length === 0));
       const reviewed = hasTyped && readState?.count === runPhotos.length;
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-run', {
         body: {
           client_request_id: requestId.get(),
           images: runPhotos.map(p => p.base64),
@@ -2563,7 +2564,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // manual atualiza-a em vez de criar uma segunda.
       const created = createdRunRef.current;
       setSavingWithCarol('manual');
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-run', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-run', {
         body: {
           ...(created ? {} : { client_request_id: requestId.get() }),
           mode: 'manual',

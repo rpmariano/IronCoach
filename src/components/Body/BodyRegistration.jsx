@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { saveNewRecord } from '../../utils/saveResend';
 import { focusFirstField } from '../../utils/usefulFocus';
 import { useAppStore } from '../../store';
 import { scopedDraftKey } from '../../utils/draftScope';
@@ -624,7 +625,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const hasTyped = Object.keys(typed).length > 0;
     // Os prints já lidos e os mesmos, com valores no formulário: não se volta a ler.
     const reviewed = hasTyped && readState?.count === photos.length;
-    const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
+    const saveRes = await sameAccount(saveNewRecord('analyze-body', {
       body: {
         client_request_id: requestId.get(),
         images: photos.map(p => p.base64),
@@ -654,7 +655,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     setIsSaving(true);
     setErrorMsg('');
     try {
-      const saveRes = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-body', {
+      const saveRes = await sameAccount(saveNewRecord('analyze-body', {
         body: { mode: 'manual', date, assessment_time: normalizeStartTime(assessmentTime), notes: notes.trim() || null, metrics: payloadMetricsOf(metrics), ...fastingField(notes), client_request_id: requestId.get() },
       }, ANALYZE_TIMEOUT_MS));
       const { data, error } = saveRes;
