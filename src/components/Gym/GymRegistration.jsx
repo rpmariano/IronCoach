@@ -742,6 +742,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // o comentário do Coach a partir dos números indicados, comparando com
   // sessões anteriores do mesmo tipo — mode:"manual" em analyze-gym.
   // ----------------------------------
+  /* «Tentar de novo» envia sempre o formulário de agora (20.ª crítica, P1 5a): a função guardada na falha
+     ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
+  const latestSaveRef = useRef({});
   const handleSaveManual = async () => {
     if (isSaving) return;
     setIsSaving(true);
@@ -785,7 +788,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       reportSaveFailure('gym', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveManual() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveManual() });
     } finally {
       setIsSaving(false);
     }
@@ -846,7 +849,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       reportSaveFailure('gym', err, { step: 'edit' });
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveEdit() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
     } finally {
       setIsSaving(false);
     }
@@ -1070,6 +1073,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // A editar não há o passo dos prints: os outros contam a partir de 1.
   const stepOf = (n) => (isEditing ? n - 1 : n);
 
+  latestSaveRef.current = { handleSaveManual, handleSaveEdit };
   return (
     <RegistrationShell
       accent="var(--gym)"

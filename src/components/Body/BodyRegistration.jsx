@@ -411,6 +411,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   //   • Métricas, observações ou data mudaram → analyze-body em mode manual
   //     com assessment_id, que regenera o resumo.
   //   • Só a hora (ou só a data numa avaliação sem métricas) → update direto.
+  /* «Tentar de novo» envia sempre o formulário de agora (20.ª crítica, P1 5a): a função guardada na falha
+     ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
+  const latestSaveRef = useRef({});
   const handleSaveEdit = async () => {
     if (isSaving) return;
     if (requireAssessmentTime() || blockImpossibleMetric()) return;
@@ -453,7 +456,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       reportSaveFailure('body', err, { step: 'edit' });
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveEdit() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
     } finally {
       setIsSaving(false);
     }
@@ -609,7 +612,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       reportSaveFailure('body', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => saveFromFields() });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.saveFromFields() });
     } finally {
       setIsSaving(false);
     }
@@ -714,6 +717,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     </div>
   );
 
+  latestSaveRef.current = { handleSaveEdit, saveFromFields };
   return (
     <RegistrationShell
       leaveMissing={nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}

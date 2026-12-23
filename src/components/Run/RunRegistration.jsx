@@ -2387,6 +2387,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // partir dos números que o próprio formulário já tem. A editar uma
   // corrida existente mantém-se o update direto (sem reanálise — essa é a
   // ação dedicada "Reanalisar" no cartão da corrida).
+  /* «Tentar de novo» envia sempre o formulário de agora (20.ª crítica, P1 5a): a função guardada na falha
+     ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
+  const latestSaveRef = useRef({});
   const handleSaveCorrida = async (forceBypassMissing = false, forceReanalyze = false) => {
     const isBypass = forceBypassMissing === true;
     const isForceReanalyze = forceReanalyze === true;
@@ -2628,7 +2631,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       reportSaveFailure('run', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
-      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => handleSaveCorrida(forceBypassMissing, forceReanalyze) });
+      setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveCorrida(forceBypassMissing, forceReanalyze) });
     } finally {
       savingRef.current = false;
       setIsSubmitting(false);
@@ -4575,6 +4578,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     );
   }
 
+  latestSaveRef.current = { handleSaveCorrida };
   return (
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
     // No modo prova o módulo é a prova, e o âmbar é dela — o anel acompanha:

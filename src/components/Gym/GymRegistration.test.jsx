@@ -1786,6 +1786,22 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     expect(b).toBe(a);
   });
 
+  // 20.ª crítica, P1 5a: «Tentar de novo» ficava preso ao formulário da falha; uma escolha por botão depois dela perdia-se.
+  it('«Tentar de novo» envia o formulário de agora: o esforço escolhido depois da falha vai', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null })
+      .mockResolvedValueOnce({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null });
+    render(<GymRegistration onClose={onClose} />);
+    preencherEGravar();
+    await screen.findByText(/^A ligação falhou\./);
+    expect(mocks.invoke.mock.calls[0][1].body.exertion).toBeNull();
+    fireEvent.click(within(screen.getByTestId('gr-effort')).getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    expect(mocks.invoke.mock.calls[1][1].body.exertion).toBe(7);
+    expect(mocks.invoke.mock.calls[1][1].body.client_request_id).toBe(mocks.invoke.mock.calls[0][1].body.client_request_id);
+  });
+
   it('replayed: true conta como sucesso e não aparece duas vezes no store', async () => {
     useAppStore.setState({ gymSessions: [{ id: 'sess-x', date: '2026-10-31' }] });
     mocks.invoke.mockResolvedValue({ data: { session: { id: 'sess-x', date: '2026-10-31' }, sets: [], replayed: true }, error: null });
