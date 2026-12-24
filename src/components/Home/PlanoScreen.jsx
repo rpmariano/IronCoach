@@ -437,7 +437,7 @@ export default function PlanoScreen({ onClose }) {
                       <div key={`prova-${it.id}`} data-testid={`plano-treino-na-prova-${it.id}`}>
                         <p className="v2-plano-note">{`O plano ${d.dateISO < today ? 'tinha' : 'ainda tem'} neste dia: ${planItemTitle(it)}`}</p>
                         {it.status === 'pendente' && d.dateISO >= today && (
-                          <button type="button" data-testid={`plano-tirar-${it.id}`} disabled={!!consertando} onClick={() => consertar({ itemId: it.id })} className="v2-plano-act is-fix">
+                          <button type="button" data-testid={`plano-tirar-${it.id}`} data-fix-item={it.id} disabled={!!consertando} onClick={() => consertar({ itemId: it.id })} className="v2-plano-act is-fix">
                             {consertando === it.id ? 'A mudar o plano…' : dayOfRaceFixLabel(it)}
                           </button>
                         )}
@@ -446,7 +446,7 @@ export default function PlanoScreen({ onClose }) {
                     {treinosVivos(d).filter((it) => consertosDaVespera.has(it.id)).map((it) => {
                       const fix = consertosDaVespera.get(it.id);
                       return (
-                        <button key={`vespera-${it.id}`} type="button" data-testid={`plano-vespera-${it.id}`} disabled={!!consertando} onClick={() => consertar(fix)} className="v2-plano-act is-fix">
+                        <button key={`vespera-${it.id}`} type="button" data-testid={`plano-vespera-${it.id}`} data-fix-item={it.id} disabled={!!consertando} onClick={() => consertar(fix)} className="v2-plano-act is-fix">
                           {consertando === it.id ? 'A mudar o plano…' : fix.label}
                         </button>
                       );

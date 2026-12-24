@@ -784,7 +784,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const acaoDoDia = diaDaProva
     ? null
     : consertoDeHoje
-      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true }
+      ? { label: consertando === consertoDeHoje.itemId ? 'A mudar o plano…' : consertoDeHoje.label, cls: '', onClick: () => consertar(consertoDeHoje), fix: true, fixItem: consertoDeHoje.itemId }
     : pendenteHoje
       /* «Registar», e não «Começar» (18.ª crítica, P2): a app regista o que se fez, não cronometra. */
       ? { label: pendenteHoje.kind === 'ginasio' ? 'Registar o treino de hoje' : 'Registar a corrida de hoje', cls: '', onClick: () => onCompleteItem(pendenteHoje), itemId: pendenteHoje.id }
@@ -833,7 +833,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   const vespera = momento === 'vespera';
   // Dois consertos iguais (duas provas) dizem no nome acessível de que prova é cada um (16.ª crítica, P3).
   const botaoConserto = (f, todos) => (
-    <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" disabled={!!consertando} onClick={() => consertar(f)}
+    <button key={f.itemId} type="button" className="v2-act is-acc" data-testid="home-v2-plan-fix" data-fix-item={f.itemId} disabled={!!consertando} onClick={() => consertar(f)}
       aria-label={f.raceLabel && consertando !== f.itemId && todos.filter((g) => g.label === f.label).length > 1 ? `${f.label}: ${f.raceLabel}` : undefined}>
       {consertando === f.itemId ? 'A mudar o plano…' : f.label}
     </button>
@@ -923,7 +923,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
         <button type="button" className="v2-btn is-quiet" onClick={() => runRaceAction(raceVoice.secondary, { onOpenRace })} data-testid="home-v2-action-secondary">{raceVoice.secondary.label}</button>
       )}
       {action && (
-        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action">{action.label}</button>
+        <button type="button" className={`v2-btn ${action.cls}`} onClick={action.onClick} disabled={action.fix && !!consertando} data-testid="home-v2-action" data-fix-item={action.fixItem}>{action.label}</button>
       )}
       {/* Sem ação do dia, o check-in sobe para logo a seguir ao herói (7.ª crítica, P2): é ele a ação. */}
       {checkinEmCima && <div className="v2-embed" data-testid="home-v2-checkin"><CheckinCard /></div>}
