@@ -1,6 +1,6 @@
 import { describeDuration } from './run';
 import { describe, it, expect } from 'vitest';
-import { parseDurationInput, formatDurationInput, flattenExercises, describeSavedSet, exercisesFromPreview, mergePreview } from './gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, describeSavedSet, exercisesFromPreview, mergePreview, podarLidos } from './gymSets';
 
 describe('parseDurationInput', () => {
   // A regra única dos tempos (17.ª crítica, P2): até três algarismos são minutos, quatro ou mais o cronómetro.
@@ -406,10 +406,72 @@ describe('mergePreview: lido ou escrito', () => {
     const cardio = (min) => ({ name: 'Passadeira', type: 'cardio', plan_block_index: null, sets: [{ duration_seconds: min * 60 }] });
     const a = mergePreview(forma(), pv({ exercises: [cardio(10), cardio(5)] }));
     const b = mergePreview(forma({ exercises: a.patch.exercises }), pv({ exercises: [cardio(8)] }), [], { fromRead: a.fromRead, readExercises: a.readExercises });
-    expect(b.patch.exercises.map((e) => e.sets[0].durationMin)).toEqual(['10', '8']);
+    // Cada um no seu lugar (2.ª ronda): o 1.º lugar dá lugar ao 8, o 2.º, que a leitura não traz, fica.
+    expect(b.patch.exercises.map((e) => e.sets[0].durationMin)).toEqual(['8', '5']);
     // Com o print saído (gone), saem os dois e fica só o da leitura nova.
     const c = mergePreview(forma({ exercises: a.patch.exercises }), pv({ exercises: [cardio(8)] }), [], { fromRead: a.fromRead, readExercises: a.readExercises, gone: true });
     expect(c.patch.exercises.map((e) => e.sets[0].durationMin)).toEqual(['8']);
+  });
+
+  /* Revisão do bloco A, print trocado, 2.ª ronda: cada exercício lido tem o seu lugar (o nome lido e a ordem entre
+     os lidos desse nome); a leitura nova compara lugar com lugar. */
+  describe('os lugares dos blocos lidos', () => {
+    const P = (kg) => ({ name: 'Supino', type: 'forca', plan_block_index: null, sets: [{ reps: 8, weight: kg }] });
+    const pesos = (list) => list.map((e) => String(e.sets[0].weight));
+    const mexe = (list, i, kg) => list.map((e, j) => (j === i ? { ...e, sets: [{ ...e.sets[0], weight: kg }] } : e));
+    const reler = (antes, lista, leitura, opts = {}) => mergePreview(forma({ exercises: lista }), pv({ exercises: leitura }), [], { fromRead: antes.fromRead, readExercises: antes.readExercises, ...opts });
+    it.each([
+      ['10,5 com o 5 a 6, lido 10,5', [10, 5], 1, 6, [10, 5], ['10', '6']],
+      ['10,5,3 com o 5 a 6, lido 10,5,3', [10, 5, 3], 1, 6, [10, 5, 3], ['10', '6', '3']],
+      ['10,5,3 com o 3 a 4, lido 10,5,3', [10, 5, 3], 2, 4, [10, 5, 3], ['10', '5', '4']],
+      ['10,5 intactos, lido só 10', [10, 5], null, null, [10], ['10', '5']],
+    ])('%s', (_n, primeira, i, kg, segunda, fica) => {
+      const a = mergePreview(forma(), pv({ exercises: primeira.map(P) }));
+      const lista = i === null ? a.patch.exercises : mexe(a.patch.exercises, i, kg);
+      const b = reler(a, lista, segunda.map(P));
+      expect(pesos(b.patch.exercises || lista)).toEqual(fica);
+    });
+    it('um lido intacto é substituído no mesmo sítio da lista', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10), ex('Prensa', 10)] }));
+      const b = reler(a, a.patch.exercises, [P(12)]);
+      expect(b.patch.exercises.map((e) => e.name)).toEqual(['Supino', 'Prensa']);
+      expect(pesos(b.patch.exercises.slice(0, 1))).toEqual(['12']);
+    });
+    it('mudar o nome a um lido não traz o original de volta', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10)] }));
+      const renomeado = { ...a.patch.exercises[0], name: 'Supino inclinado' };
+      const b = reler(a, [renomeado], [P(10)]);
+      expect((b.patch.exercises || [renomeado]).map((e) => e.name)).toEqual(['Supino inclinado']);
+    });
+    it('o lugar mudado fica dele nas leituras seguintes, e um lugar que a nova não traz sai com o print (gone)', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10), P(5)] }));
+      const l1 = mexe(a.patch.exercises, 0, 11);
+      const b = reler(a, l1, [P(10), P(5)]);
+      const l2 = b.patch.exercises || l1;
+      expect(pesos(l2)).toEqual(['11', '5']);
+      const c = reler(b, l2, [P(9)]);
+      expect(pesos(c.patch.exercises || l2)).toEqual(['11', '5']);
+      const d = reler(b, l2, [P(9)], { gone: true });
+      expect(pesos(d.patch.exercises || l2)).toEqual(['11']);
+    });
+    it('um escrito de raiz com o mesmo nome segue a regra de antes: conta como um dos que chegam', () => {
+      const meu = { ...mergePreview(forma(), pv({ exercises: [P(20)] })).patch.exercises[0] };
+      const b = mergePreview(forma({ exercises: [meu] }), pv({ exercises: [P(10), P(5)] }));
+      expect(pesos(b.patch.exercises)).toEqual(['20', '5']);
+    });
+    it('um rascunho antigo, com as marcas só com a assinatura, continua a funcionar', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10), P(5)] }));
+      const antigas = Object.fromEntries(Object.entries(a.readExercises).map(([k, m]) => [k, m.sig]));
+      const lista = mexe(a.patch.exercises, 1, 6);
+      const b = mergePreview(forma({ exercises: lista }), pv({ exercises: [P(10), P(5)] }), [], { readExercises: antigas });
+      expect(pesos(b.patch.exercises || lista)).toEqual(['10', '6']);
+    });
+  });
+
+  it('um campo lido que ele mudou e voltou ao valor lido continua dele (podarLidos)', () => {
+    const fr = { avgHr: '150', calories: '400' };
+    expect(podarLidos({ avgHr: '150', calories: '400' }, fr)).toBe(fr);
+    expect(podarLidos({ avgHr: '151', calories: '400' }, fr)).toEqual({ calories: '400' });
   });
 
   it('uma leitura sem nada não mexe em nada', () => {

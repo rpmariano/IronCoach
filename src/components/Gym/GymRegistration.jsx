@@ -25,7 +25,7 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY, podarLidos } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
@@ -446,6 +446,14 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // formulário quando a resposta chega, não sobre o de quando o pedido saiu.
   const formRef = useRef(null);
   formRef.current = { kind, categories, classTypes, name, durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises };
+  /* Um campo lido que ele mudou passa a escrito, e voltar ao valor lido não o devolve à leitura (revisão do bloco
+     A, print trocado, 2.ª ronda; a regra das origens, utils/fieldOrigins.js). */
+  useEffect(() => {
+    const p = podarLidos(formRef.current, fromRead);
+    if (p !== fromRead) setFromRead(p);
+  });
+  /* A duração que está no alvo do plano: automática e não lida. Trocar de treino passa-a para o alvo novo. */
+  const durationNoAlvo = () => durationAuto && !(fromRead.durationStr !== undefined && String(fromRead.durationStr) === String(durationStr));
 
   const toggleIn = (list, value) => (list.includes(value) ? list.filter(c => c !== value) : [...list, value]);
   const handleToggleCategory = (cat) => setCategories(prev => toggleIn(prev, cat));
@@ -506,13 +514,16 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const largarLidos = () => {
     const form = formRef.current;
     const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, durationStr: setDurationStr, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+    // O que saiu e com que valor ficou, para o «Anular» do «Seguir sem os prints».
+    const campos = {};
     for (const k of untouchedReadFields(form, fromRead)) {
-      if (k === 'durationStr') { const alvo = planDurationTarget(); setDurationStr(alvo); setDurationAuto(!!alvo); }
-      else setters[k](READ_FIELD_EMPTY[k]);
+      if (k === 'durationStr') { const alvo = planDurationTarget(); setDurationStr(alvo); setDurationAuto(!!alvo); campos[k] = alvo; }
+      else { setters[k](READ_FIELD_EMPTY[k]); campos[k] = READ_FIELD_EMPTY[k]; }
     }
     const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
     if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
     setFromRead({}); setReadExercises({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+    return { campos, exercicios: largar };
   };
 
   /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os campos e os exercícios que vieram da
@@ -578,7 +589,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     setPlanChoice({ id: item.id, mode: 'plano' });
     if (!categories.length && item.categories?.length) setCategories(item.categories);
     if (!notes.trim() && item.notes) setNotes(item.notes);
-    if (!durationStr.trim() && item.target_duration_min) { setDurationStr(String(item.target_duration_min)); setDurationAuto(true); }
+    // A duração entra vazia ou no alvo do treino anterior (revisão do bloco A, print trocado, 2.ª ronda); lida ou escrita, fica.
+    if (!durationStr.trim() || durationNoAlvo()) { const alvo = item.target_duration_min ? String(item.target_duration_min) : ''; setDurationStr(alvo); setDurationAuto(!!alvo); }
     if (incoming.length) setExercises(prev => appendExercises(prev, incoming));
     setIsFormDirty(true);
   };
@@ -1064,17 +1076,32 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                 // Os prints saem com «Anular» (19.ª crítica, A3-6): saíam sem volta.
                 /* E o que só veio deles também (revisão do bloco A, print trocado, extra): o exercício e a FC
                    desse print ficavam. O «Anular» devolve tudo. */
+                /* O «Anular» devolve só o que saiu e continua como ficou (revisão do bloco A, print trocado, 2.ª
+                   ronda): o que ele escreveu entretanto fica. */
                 const f = formRef.current;
                 const antes = { photos, reviewedPhotos, form: f, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote };
                 readSeqRef.current += 1;
-                largarLidos();
+                const levados = largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
                 showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
                   setPhotos(antes.photos); setReviewedPhotos(antes.reviewedPhotos);
                   const a = antes.form;
-                  setCategories(a.categories); setClassTypes(a.classTypes); setName(a.name); setDurationStr(a.durationStr); setDurationAuto(a.durationAuto);
-                  setCalories(a.calories); setAvgHr(a.avgHr); setMaxHr(a.maxHr); setExertion(a.exertion); setExercises(a.exercises);
-                  setFromRead(antes.fromRead); setReadExercises(antes.readExercises); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
+                  const agora = formRef.current;
+                  const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+                  const fr = {};
+                  for (const [k, ficou] of Object.entries(levados.campos)) {
+                    if (JSON.stringify(agora[k] ?? '') !== JSON.stringify(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
+                    if (k === 'durationStr') { setDurationStr(a.durationStr); setDurationAuto(a.durationAuto); } else setters[k](a[k]);
+                    fr[k] = antes.fromRead[k];
+                  }
+                  // Os exercícios que saíram voltam ao sítio deles; os que ele mudou, juntou ou tirou entretanto ficam como estão.
+                  const atuais = new Map(agora.exercises.map((e) => [e.key, e]));
+                  const deAntes = new Set(a.exercises.map((e) => e.key));
+                  const voltam = a.exercises.flatMap((e) => (levados.exercicios.has(e.key) ? [e] : atuais.has(e.key) ? [atuais.get(e.key)] : []));
+                  setExercises([...voltam, ...agora.exercises.filter((e) => !deAntes.has(e.key))]);
+                  setFromRead((cur) => ({ ...cur, ...fr }));
+                  setReadExercises((cur) => ({ ...cur, ...Object.fromEntries([...levados.exercicios].map((k) => [k, antes.readExercises[k]])) }));
+                  readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
                   return true;
                 });
               }
@@ -1163,7 +1190,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       mode={planChoice?.mode || null}
       onUse={handleUsePlan}
       onFree={handleFreeWorkout}
-      onChange={() => setPlanChoice(null)}
+      onChange={() => { if (durationNoAlvo()) { setDurationStr(''); setDurationAuto(false); } setPlanChoice(null); }}
       dayLabel={date === todayISO() ? 'hoje' : formatDay(date)}
       freeCountsAs={pendingPlanItems.length > 1 ? describePlanItem(pendingPlanItems[0]) : null}
     />

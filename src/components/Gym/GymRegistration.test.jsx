@@ -1986,6 +1986,49 @@ describe('GymRegistration — o print trocado', () => {
     expect(fc()).toBe('160');
   });
 
+  /* Revisão do bloco A, print trocado, 2.ª ronda: o «Anular» repunha o formulário inteiro de antes e apagava o que
+     ele escreveu entretanto. Devolve só o que saiu e continua como ficou. */
+  it('o «Anular» do «Seguir sem os prints» não apaga o que ele escreveu entretanto', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    // Entretanto escreve a FC máxima e a média à mão.
+    fireEvent.change(document.getElementById('gr-fc-maxima-bpm') || document.getElementById('gr-fc-max-bpm'), { target: { value: '181' } });
+    fireEvent.change(document.getElementById('gr-fc-media-bpm'), { target: { value: '155' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('155');
+    expect((document.getElementById('gr-fc-maxima-bpm') || document.getElementById('gr-fc-max-bpm')).value).toBe('181');
+  });
+
+  /* 2.ª ronda: trocar de treino do plano passa a duração que estava no alvo para o alvo novo; a escrita fica. */
+  it('trocar de treino do plano: a duração no alvo passa para o novo; «Mudar» tira-a', () => {
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    const it1 = { id: 'g1', plan_id: 'pg', kind: 'ginasio', planned_date: hojeISO, status: 'pendente', title: 'Força A', target_duration_min: 50, prescription: null };
+    const it2 = { ...it1, id: 'g2', title: 'Força B', target_duration_min: 35 };
+    useAppStore.setState({ coachPlans: [{ id: 'pg', status: 'aceite' }], coachPlanItems: [it1, it2] });
+    render(<GymRegistration onClose={vi.fn()} />);
+    const dur = () => document.querySelector('input[id^="gr-duracao"]')?.value;
+    const region = () => screen.getByRole('region', { name: /Treino do plano/ });
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Usar o plano/ })[0]);
+    if (!dur()) fireEvent.click(screen.getByRole('button', { name: /Preencher à mão|Escrever à mão/ }));
+    expect(dur()).toBe('50');
+    fireEvent.click(within(region()).getByRole('button', { name: 'Mudar' }));
+    expect(dur()).toBe('');
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Usar o plano/ })[1]);
+    expect(dur()).toBe('35');
+    useAppStore.setState({ coachPlans: [], coachPlanItems: [] });
+  });
+
   it('o caminho contrário: «Seguir sem os prints» deixa o que ele escreveu', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))

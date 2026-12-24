@@ -450,14 +450,41 @@ const filledValue = (v) => (Array.isArray(v) ? v.length > 0 : !blank(v) && v !==
  *  Tudo menos as chaves; um campo vazio (null, undefined, '') conta como ausente. */
 const signaturePart = (o, skip) => Object.keys(o || {}).filter((k) => !skip.includes(k) && o[k] != null && o[k] !== '').sort().map((k) => [k, o[k]]);
 export const exerciseSignature = (e) => JSON.stringify([signaturePart(e, ['key', 'sets']), (e.sets || []).map((s) => signaturePart(s, ['key']))]);
+/* O lugar de cada exercício lido (revisão do bloco A, print trocado, 2.ª ronda): `readExercises` é
+   `{ key: { sig, name, ord } }`: a assinatura de quando foi lido, o nome lido e a ordem entre os lidos desse
+   nome. O lugar segue o nome lido, por isso mudar-lhe o nome não traz o original de volta. Um rascunho antigo
+   (`{ key: assinatura }`) ganha o nome atual e a ordem na lista. */
+function lugaresLidos(exercises, readExercises) {
+  const out = new Map();
+  const proxima = new Map();
+  for (const e of exercises || []) {
+    const m = readExercises?.[e.key];
+    if (!m) continue;
+    const mm = typeof m === 'string' ? { sig: m } : m;
+    const name = mm.name ?? foodKey(e.name);
+    const ord = Number.isInteger(mm.ord) ? mm.ord : (proxima.get(name) || 0);
+    proxima.set(name, Math.max(proxima.get(name) || 0, ord + 1));
+    out.set(e.key, { sig: mm.sig, name, ord });
+  }
+  return out;
+}
+/** Os campos lidos que ele já mudou saem de `fromRead`: passam a escritos, e voltar ao valor de antes não os
+ *  devolve (revisão do bloco A, print trocado, 2.ª ronda). Devolve o mesmo objeto se nada mudou. */
+export function podarLidos(form, fromRead) {
+  let out = fromRead;
+  for (const [k, v] of Object.entries(fromRead || {})) {
+    if (!sameValue(form?.[k], v)) { if (out === fromRead) out = { ...fromRead }; delete out[k]; }
+  }
+  return out;
+}
 /** Os campos lidos que ninguém mudou. */
 export function untouchedReadFields(form, fromRead) {
   return Object.entries(fromRead || {}).filter(([k, v]) => READ_FIELDS.includes(k) && filledValue(form?.[k]) && sameValue(form[k], v)).map(([k]) => k);
 }
 /** As chaves dos exercícios lidos que ninguém mudou. */
 export function untouchedReadExercises(exercises, readExercises) {
-  const marks = readExercises || {};
-  return (exercises || []).filter((e) => marks[e.key] && marks[e.key] === exerciseSignature(e)).map((e) => e.key);
+  const lugares = lugaresLidos(exercises, readExercises);
+  return (exercises || []).filter((e) => lugares.get(e.key)?.sig === exerciseSignature(e)).map((e) => e.key);
 }
 /** O valor vazio de cada campo lido, para o largar. */
 export const READ_FIELD_EMPTY = { categories: [], classTypes: [], name: '', durationStr: '', calories: '', avgHr: '', maxHr: '', exertion: '' };
@@ -495,27 +522,42 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
     else nextFromRead[k] = fromRead[k];
   }
   if (!algumValor) Object.assign(nextFromRead, fromRead || {});
-  const lidos = new Set(algumValor ? untouchedReadExercises(form0.exercises, readExercises) : []);
-  /* Por blocos, e não só por nomes (revisão do bloco A, print trocado, 2): com dois do mesmo nome, corrigir o
-     primeiro e reler fazia sair o segundo, que não voltava. Um lido intacto sai só quando o print saiu (`gone`)
-     ou quando a leitura traz um que o substitui. Cada escrito desse nome ocupa um dos blocos lidos. */
+  /* Por lugares (revisão do bloco A, print trocado, 2.ª ronda): cada exercício lido tem o seu (o nome lido e a
+     ordem entre os lidos desse nome), e a leitura nova compara lugar com lugar. Num lugar que ele mudou fica o
+     dele e o novo desse lugar não entra; num lugar intacto, o novo substitui-o no mesmo sítio da lista; um lugar
+     que a leitura nova não traz fica, a não ser que o print dele tenha saído (`gone`). Os escritos de raiz e os
+     do plano com o mesmo nome seguem a regra de antes: cada um conta como um dos que chegam. */
   const porNome = (list) => {
     const m = new Map();
     for (const e of list) { const k = foodKey(e.name); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
     return m;
   };
-  const largar = new Set(gone ? lidos : []);
-  const restam = form0.exercises.filter((e) => !largar.has(e.key));
-  const escritosPorNome = porNome(restam.filter((e) => !lidos.has(e.key)));
-  const lidosPorNome = porNome(restam.filter((e) => lidos.has(e.key)));
+  const lugares = algumValor ? lugaresLidos(form0.exercises, readExercises) : new Map();
+  const intacto = (e) => lugares.get(e.key)?.sig === exerciseSignature(e);
+  const porLugar = new Map();
+  for (const e of form0.exercises) { const l = lugares.get(e.key); if (l) porLugar.set(`${l.name}#${l.ord}`, e); }
+  const escritosPorNome = porNome(form0.exercises.filter((e) => !lugares.has(e.key)));
+  const substituir = new Map();
+  const cobertos = new Set();
   const incoming = [];
+  const novasMarcas = {};
   for (const [k, novos] of porNome(previewExercises)) {
-    const vagos = novos.slice((escritosPorNome.get(k) || []).length);
-    const meusLidos = lidosPorNome.get(k) || [];
-    meusLidos.slice(Math.max(0, meusLidos.length - vagos.length)).forEach((e) => largar.add(e.key));
-    incoming.push(...vagos);
+    let escritos = (escritosPorNome.get(k) || []).length;
+    novos.forEach((n, ord) => {
+      const marca = { sig: exerciseSignature(n), name: k, ord };
+      const atual = porLugar.get(`${k}#${ord}`);
+      if (atual) {
+        cobertos.add(atual.key);
+        if (intacto(atual)) { substituir.set(atual.key, n); novasMarcas[n.key] = marca; }
+        return;
+      }
+      if (escritos > 0) { escritos -= 1; return; }
+      incoming.push(n);
+      novasMarcas[n.key] = marca;
+    });
   }
-  form.exercises = form0.exercises.filter((e) => !largar.has(e.key));
+  const largar = new Set(gone ? form0.exercises.filter((e) => intacto(e) && !cobertos.has(e.key)).map((e) => e.key) : []);
+  form.exercises = form0.exercises.filter((e) => !largar.has(e.key)).map((e) => substituir.get(e.key) || e);
 
   if (!form.categories.length && preview.categories?.length) { patch.categories = preview.categories; nextFromRead.categories = preview.categories; }
   if (form.kind === 'aula' && !form.classTypes.length && preview.class_types?.length) { patch.classTypes = preview.class_types; nextFromRead.classTypes = preview.class_types; }
@@ -529,12 +571,17 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
 
   // Uma linha em branco que o atleta deixou aberta não é um exercício: sai.
   const kept = form.exercises.filter(e => (e.name || '').trim() || e.sets.some(s => !blank(s.reps) || !blank(s.weight) || !blank(s.durationMin) || !blank(s.distance) || !blank(s.laps)));
-  if (incoming.length || kept.length !== form0.exercises.length) patch.exercises = [...kept, ...incoming];
-  const nextReadExercises = {};
-  for (const e of kept) if (lidos.has(e.key)) nextReadExercises[e.key] = readExercises[e.key];
-  for (const e of incoming) nextReadExercises[e.key] = exerciseSignature(e);
+  if (incoming.length || substituir.size || kept.length !== form0.exercises.length) patch.exercises = [...kept, ...incoming];
+  // Sem nada lido, as marcas ficam como estavam; senão, as dos que ficam (mudados incluídos: o lugar é deles) e as dos novos.
+  const nextReadExercises = algumValor ? {} : { ...(readExercises || {}) };
+  for (const e of kept) {
+    if (novasMarcas[e.key]) nextReadExercises[e.key] = novasMarcas[e.key];
+    else if (lugares.has(e.key)) nextReadExercises[e.key] = lugares.get(e.key);
+  }
+  for (const e of incoming) nextReadExercises[e.key] = novasMarcas[e.key];
+  const entraram = incoming.length + substituir.size;
 
-  return { patch, exercises: incoming.length, metrics, skipped: (preview.exercises || []).length - incoming.length, fromRead: nextFromRead, readExercises: nextReadExercises, algumValor };
+  return { patch, exercises: entraram, metrics, skipped: (preview.exercises || []).length - entraram, fromRead: nextFromRead, readExercises: nextReadExercises, algumValor };
 }
 
 /** A frase para o atleta, na voz da Carol, depois de uma leitura. */
