@@ -585,7 +585,9 @@ export const useAppStore = create((set, get) => ({
   registerDay: null,
   openRegistrationV2: (mode, day = null) => set((s) => ({
     registerDay: day,
-    runRegistrationReturn: s.editingRaceId ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
+    /* O regresso: o hub da prova, ou O plano (revisão da navegação, 4: o «+» aberto em O plano voltava ao
+       Início). Um registo aberto por baixo não: fechar o novo não o reabre. */
+    runRegistrationReturn: s.editingRaceId || s.openCreationMode === 'plano' ? { openCreationMode: s.openCreationMode, editingRaceId: s.editingRaceId } : null,
     editingRunId: null,
     editingRaceId: null,
     openCreationMode: mode,

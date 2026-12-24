@@ -333,6 +333,24 @@ describe('O regresso ao hub · a sair para outro separador e o voltar', () => {
     });
   }
 
+  /* Revisão da navegação, 4: o «+» aberto em O plano voltava ao Início ao fechar o registo. */
+  it.each(['meal', 'run', 'workout'])('v2, %s aberto pelo «+» em O plano: o ✕ volta a O plano', (modo) => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ editingRaceId: null, openCreationMode: 'plano', runRegistrationReturn: null });
+    act(() => useAppStore.getState().openRegistrationV2(modo));
+    expect(useAppStore.getState().openCreationMode).toBe(modo);
+    act(() => useAppStore.getState().closeCreationV2());
+    expect(useAppStore.getState().openCreationMode).toBe('plano');
+  });
+
+  it('o caminho contrário: o «+» com outro registo aberto não o reabre ao fechar', () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({ editingRaceId: null, openCreationMode: 'meal', runRegistrationReturn: null });
+    act(() => useAppStore.getState().openRegistrationV2('workout'));
+    act(() => useAppStore.getState().closeCreationV2());
+    expect(useAppStore.getState().openCreationMode).toBeNull();
+  });
+
   it('o voltar do telemóvel (closeTopScreen) volta ao hub no v2, com o regresso guardado', () => {
     const src = app();
     // 18.ª crítica: pelo store (backFromRegistrationV2), que cobre também O plano.
