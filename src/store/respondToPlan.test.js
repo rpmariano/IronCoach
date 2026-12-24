@@ -49,6 +49,7 @@ function builder(table) {
     gte: (c, v) => { q.filters.push([c, v, 'gte']); return chain; },
     in: (c, v) => { q.filters.push([c, v, 'in']); return chain; },
     lte: (c, v) => { q.filters.push([c, v, 'lte']); return chain; },
+    is: (c, v) => { q.filters.push([c, v, 'is']); return chain; },
     single: () => Promise.resolve(run()),
     maybeSingle: () => Promise.resolve(run()),
     then: (resolve, reject) => Promise.resolve(run()).then(resolve, reject),
@@ -84,7 +85,9 @@ beforeEach(() => {
   });
 });
 
-const updatesTo = (table) => writes.filter((w) => w.table === table);
+// Sem a marca de «aceite começado», que se grava na própria proposta antes de tudo o resto.
+const eMarca = (w) => w.table === 'coach_plans' && Object.keys(w.data).join() === 'accepted_at' && w.filters.some(([c, v]) => c === 'status' && v === 'proposto');
+const updatesTo = (table) => writes.filter((w) => w.table === table && !eMarca(w));
 
 describe('respondToPlan — objetivo novo abre um bloco de raiz', () => {
   beforeEach(() => {
@@ -144,7 +147,7 @@ describe('respondToPlan — um ajuste que falha a meio não conta como aceite', 
     db.plans['p-novo'] = plano({ id: 'p-novo', period_start: '2026-09-18', race_id: 'r1', supersedes_plan_id: 'p-antigo' });
     failOn = (table, data) => table === 'coach_plan_items' && 'plan_id' in data;
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(false);
-    expect(writes.some((w) => 'accepted_at' in (w.data || {}))).toBe(false);
+    expect(updatesTo('coach_plans').some((w) => 'accepted_at' in (w.data || {}))).toBe(false);
   });
 });
 
@@ -152,12 +155,13 @@ describe('respondToPlan — a fusão (caso A) não apaga os treinos já feitos',
   it('apaga só os itens do original que não estão concluídos, no período da proposta', async () => {
     db.plans['p-antigo'] = plano({ id: 'p-antigo', race_id: 'r1' });
     db.plans['p-novo'] = plano({ id: 'p-novo', period_start: '2026-10-26', period_end: '2026-11-01', race_id: 'r1', supersedes_plan_id: 'p-antigo', coach_plan_items: [{ kind: 'corrida', planned_date: '2026-10-28' }, { kind: 'corrida', planned_date: '2026-11-01' }] });
+    db.items = ['pendente', 'concluido'].map((status) => ({ id: `o-${status}`, plan_id: 'p-antigo', planned_date: '2026-10-27', status, kind: 'corrida' }));
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(true);
     const apagados = deletes.filter((d) => d.table === 'coach_plan_items');
     expect(apagados).toHaveLength(1);
     // Um concluído dentro do período (ex.: o treino de hoje, já feito) fica.
     expect(apagados[0].filters).toEqual(expect.arrayContaining([
-      ['plan_id', 'p-antigo'], ['status', 'concluido', 'neq'],
+      ['plan_id', 'p-antigo'], ['status', 'concluido', 'neq'], ['id', ['o-pendente'], 'in'],
       ['planned_date', '2026-10-26', 'gte'], ['planned_date', '2026-11-01', 'lte'],
     ]));
   });
@@ -230,6 +234,7 @@ describe('respondToPlan — a fusão só substitui até onde a proposta chega', 
 
   it('o dia da prova só entra no apagar se a proposta trouxer o item da prova', async () => {
     db.plans['p-antigo'] = plano({ id: 'p-antigo', period_start: '2026-11-02', period_end: '2026-11-30', race_id: 'r1' });
+    db.items = [{ id: 'o1', plan_id: 'p-antigo', planned_date: dia(25), status: 'pendente', kind: 'corrida' }];
     db.plans['p-novo'] = plano({
       id: 'p-novo', period_start: '2026-11-23', period_end: '2026-11-30', race_id: 'r1', supersedes_plan_id: 'p-antigo',
       coach_plan_items: [{ kind: 'corrida', planned_date: dia(24) }, { kind: 'corrida', training_type: 'prova', planned_date: dia(30) }],
@@ -398,7 +403,7 @@ describe('respondToPlan — os treinos já feitos passam para o bloco novo', () 
     db.items = [concluidoHoje];
     failOn = (table, data) => table === 'coach_plan_items' && 'plan_id' in data;
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(false);
-    expect(writes.some((w) => w.table === 'coach_plans')).toBe(false);
+    expect(updatesTo('coach_plans')).toEqual([]);
   });
 });
 

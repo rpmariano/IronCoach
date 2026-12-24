@@ -211,13 +211,31 @@ aceite:
   (`closeOldBlock`), os treinos dele a partir desse dia cancelam-se, e o
   novo é aceite como plano próprio. Se o antigo nem chegou a começar antes
   do novo, sai como `recusado`.
-- **Planos só de refeições** (`save_meal_suggestions`, dias de `descanso`)
-  nunca abrem nem fecham um bloco: fundem, como antes.
+- **Refeições e treino juntam-se, nunca se substituem** (2026-12-24;
+  `src/utils/planMeals.js`). Um plano só de refeições (`save_meal_suggestions`:
+  todos os itens com a marca «só refeições») não abre nem fecha um bloco, e
+  fica sempre um só plano aceite por período:
+  - *Refeições sobre um plano aceite:* nenhum treino se apaga nem se cancela.
+    Em cada dia que a proposta traz, a refeição entra no item que o dia já
+    tem; um jantar só troca o jantar. Um dia sem item recebe o da refeição.
+  - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
+    dele. As refeições já aceites ficam nos dias em que ele não traz nenhuma.
+  - *Limites:* sem prova, o plano estica só até aos dias precisos. Com prova,
+    o fim não mexe: as refeições de depois dela ficam num plano só delas, a
+    seguir.
 - **Uma resposta de cada vez** (2026-12-24): no mesmo aparelho, a mesma
   resposta partilha o pedido que já corre, e a contrária espera por ele. Entre
   aparelhos, a app confirma na base que a proposta está por responder antes de
   escrever, e nunca apaga nem cancela os treinos da própria proposta. Se outro
   aparelho a recusar depois de o bloco antigo começar a fechar, vale o aceite.
+  Duas propostas diferentes no mesmo aparelho respondem-se uma a seguir à outra.
+- **Um aceite começado só se acaba a aceitar** (2026-12-24). Mesmo antes da
+  primeira escrita no plano antigo, a proposta fica com `accepted_at`, ainda
+  `proposto`. Se o aceite falhar a meio, a recusa não segue: deixava o atleta
+  sem os treinos antigos e sem os novos. `answerPlan` devolve `{ ok, reason }`,
+  com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
+  `a_meio`; `respondToPlan` devolve só o `ok`. A proposta para fazer isto numa
+  transação está em `resposta-a-proposta-na-base.md`.
 - **Os treinos já feitos não se perdem.** Antes de fechar (ou recusar) o
   bloco antigo, os itens `concluido` dele a partir do primeiro dia do novo
   passam para o plano novo, que é o que cobre esses dias; um item pendente do
