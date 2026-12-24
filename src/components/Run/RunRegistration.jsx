@@ -332,6 +332,10 @@ const runFormValues = (r) => {
 };
 
 const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
+/** Os campos que vieram de uma leitura e ninguém mudou desde então (revisão do bloco A, 2). */
+const lidosIntactos = (form, fromRead) => Object.entries(fromRead || {})
+  .filter(([k, v]) => form?.[k] !== '' && form?.[k] !== null && form?.[k] !== undefined && String(form[k]) === v)
+  .map(([k]) => k);
 const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s) => [String(s.distance_km ?? ''), String(s.minutes ?? '')]));
 
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
@@ -527,6 +531,20 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const zonasLidasRef = useRef(null);
   // As parciais como a leitura as trouxe (4.ª revisão): o mesmo das zonas, a soma dos tempos só avisa.
   const parciaisLidasRef = useRef(null);
+  /* Cada campo sabe se veio da leitura (revisão do bloco A, 2; a regra da avaliação): `{ campo: texto lido }`.
+     Lia um print errado, tirava-o, lia o certo e ficavam os valores do errado, com «Já tinhas escrito esses
+     valores. Ficaram os teus.», que era falso. Reler substitui os lidos que ninguém mudou; tirar o último
+     print lido larga-os; o que ele escreveu ou mexeu nunca se perde. `readPhotosRef`: os prints que a
+     leitura leu; `readGoneRef`: saiu um deles e ficaram outros (a leitura seguinte substitui os lidos
+     intactos, mesmo os que não trouxer); `readSeqRef` sobe a cada leitura e a cada print tirado (uma
+     leitura ultrapassada é ignorada). */
+  const [fromRead, setFromRead] = useState({});
+  const fromReadRef = useRef(fromRead);
+  fromReadRef.current = fromRead;
+  const readPhotosRef = useRef(null);
+  const pendingReadIdxRef = useRef(null);
+  const readGoneRef = useRef(false);
+  const readSeqRef = useRef(0);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -1268,6 +1286,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
     if (persisted.readNote) setReadNote(persisted.readNote);
     if (persisted.readState) setReadState(persisted.readState);
+    if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
+    if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
+    if (persisted.readGone) readGoneRef.current = true;
     if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
     if (persisted.planChoice) {
       setPlanChoice(persisted.planChoice);
@@ -1389,6 +1410,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     numberTexts: draftTexts.texts,
     // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
     printQuestions, printAnswers, readNote,
+    // De onde veio cada campo e que prints foram lidos (pela posição), para depois de reabrir (revisão do bloco A, 2).
+    fromRead,
+    readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => runPhotos.indexOf(p)).filter((i) => i >= 0) : null,
+    readGone: readGoneRef.current,
   };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
@@ -1415,6 +1440,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const newDiploma = diploma?.blob ? diploma : null;
   const newMedal = medal?.blob ? medal : null;
   usePersistedDraftMedia(draftMediaKey, 'runPhotos', newRunPhotos, (v) => {
+    if (pendingReadIdxRef.current && Array.isArray(v)) {
+      readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
+      pendingReadIdxRef.current = null;
+    }
     setRunPhotos((prev) => [...prev.filter((p) => !p.base64), ...v].slice(0, MAX_PHOTOS));
     setIsFormDirty(true);
   });
@@ -1478,6 +1507,29 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
 
   const removePhoto = (index) => {
+    /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os valores que vieram da leitura e
+       ninguém mudou saem com ele; os escritos ficam. Com outros lidos a ficar, os valores esperam pela nova
+       leitura, que os substitui. Uma leitura a meio fica ultrapassada. */
+    const removido = runPhotos[index];
+    const restantes = runPhotos.filter((_, i) => i !== index);
+    const lida = readState && readState.count === runPhotos.length;
+    const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
+    const lidosQueFicam = readPhotosRef.current
+      ? readPhotosRef.current.filter((p) => p !== removido && restantes.includes(p)).length
+      : (lida ? restantes.length : 0);
+    readSeqRef.current += 1;
+    if (reading) setReading(false);
+    if (foiLido && !lidosQueFicam) {
+      const agora = liveForm.current;
+      for (const k of lidosIntactos(agora, fromRead)) SETTERS[k]('');
+      if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { setSplits([]); parciaisLidasRef.current = null; }
+      if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { setHrZones([]); zonasLidasRef.current = null; }
+      setFromRead({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+    } else if (foiLido) {
+      readGoneRef.current = true;
+      if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
+    }
+    if (!restantes.length) setReadNote(null);
     setRunPhotos(prev => prev.filter((_, i) => i !== index));
     /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
        prints, o «Carregar/Juntar». Antes caía no topo da página. */
@@ -2746,6 +2798,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /** "Ler os prints e preencher": a Carol lê os prints SEM gravar; os campos vazios enchem-se. */
   const handleReadRunPrints = async () => {
     if (!runPhotos.length || reading) return;
+    const seq = ++readSeqRef.current;
+    const lidasAgora = [...runPhotos];
     setReading(true);
     setReadNote(null);
     setErrorMsg('');
@@ -2761,31 +2815,57 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           notes: runNotes.trim() || null,
         },
       }, ANALYZE_TIMEOUT_MS));
+      if (seq !== readSeqRef.current) return; // ultrapassada: um print saiu entretanto
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
       const read = data?.preview || {};
       const now = liveForm.current;
+      /* Revisão do bloco A, 2: os lidos que ninguém mudou estão abertos a esta leitura, como os vazios; só os
+         escritos contam como «ficaram os teus». Um lido intacto que esta leitura não traz fica, a não ser que
+         um print da leitura de onde veio já tenha saído. Uma leitura sem nada não mexe em nada. */
+      const lidoValido = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+      const trazidos = new Set(PREVIEW_FIELDS.filter(([rk]) => lidoValido(read[rk])).map(([, fk]) => fk));
+      const trazParciais = Array.isArray(read.splits) && read.splits.length > 0;
+      const trazZonas = Array.isArray(read.hr_zones) && read.hr_zones.length > 0;
+      const algumValor = trazidos.size > 0 || trazParciais || trazZonas;
+      const gone = readGoneRef.current;
+      const nextFromRead = {};
+      const abertos = new Set();
+      for (const k of lidosIntactos(now, fromReadRef.current)) {
+        if (trazidos.has(k)) abertos.add(k);
+        else if (gone && algumValor) SETTERS[k]('');
+        else nextFromRead[k] = fromReadRef.current[k];
+      }
+      const parciaisIntactas = !!parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(now.splits);
+      const zonasIntactas = !!zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(now.hrZones);
+      if (gone && algumValor && parciaisIntactas && !trazParciais) { setSplits([]); parciaisLidasRef.current = null; }
+      if (gone && algumValor && zonasIntactas && !trazZonas) { setHrZones([]); zonasLidasRef.current = null; }
       let filled = 0;
       let kept = 0;
       for (const [readKey, formKey, fmt] of PREVIEW_FIELDS) {
         const v = read[readKey];
-        if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
-        if (isOpenForRead(formKey, now[formKey])) { SETTERS[formKey](fmt(v)); filled += 1; }
+        if (!lidoValido(v)) continue;
+        if (abertos.has(formKey) || isOpenForRead(formKey, now[formKey])) { SETTERS[formKey](fmt(v)); filled += 1; nextFromRead[formKey] = fmt(v); }
         else kept += 1;
       }
-      if (Array.isArray(read.splits) && read.splits.length && !(now.splits || []).length) {
+      if (trazParciais && (!(now.splits || []).length || parciaisIntactas)) {
         const lidas = read.splits.map(splitToForm);
         parciaisLidasRef.current = parciaisAssinatura(lidas);
         setSplits(lidas);
         filled += 1;
       }
-      if (Array.isArray(read.hr_zones) && read.hr_zones.length && !(now.hrZones || []).length) {
+      if (trazZonas && (!(now.hrZones || []).length || zonasIntactas)) {
         const lidas = read.hr_zones.map((z) => ({ zone: z.zone || '', minutes: z.minutes || '' }));
         zonasLidasRef.current = zonasAssinatura(lidas);
         setHrZones(lidas);
         filled += 1;
+      }
+      if (algumValor) {
+        setFromRead(nextFromRead);
+        readPhotosRef.current = lidasAgora;
+        readGoneRef.current = false;
       }
       /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
          escolheu (nem o plano, nem a prova). A analyze-run devolve-os no preview (Backend, 2026-11-30), qualquer um pode vir a null. */
@@ -2827,13 +2907,16 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           : { text: `Não consegui ler valores nestes prints. Confirma que são do resumo da ${nomeReg} e estão nítidos, ou escreve-os abaixo.`, tone: 'warn' });
       setIsFormDirty(true);
     } catch (err) {
+      if (seq !== readSeqRef.current) return;
       setPrintQuestions([]); setPrintAnswers({});
       setReadOut(null);
       setReadDateAsk(null);
       setReadNote({ text: err.message || READ_FALLBACK_TEXT, tone: 'warn', retry: !!err.retry });
     } finally {
-      setReadAttempt(runPhotos.length);
-      setReading(false);
+      if (seq === readSeqRef.current) {
+        setReadAttempt(runPhotos.length);
+        setReading(false);
+      }
     }
   };
   // #106: com prints novos por ler, o primeiro passo é lê-los; o «Analisar» vem depois.
