@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /* Regressão do caso de pssmartins (25/10): o turno que propõe a semana 1 demora
@@ -93,6 +93,22 @@ describe('repro pssmartins 25/10', () => {
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
     expect(await screen.findByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
     expect(screen.queryByTestId('plan-part-note')).not.toBeInTheDocument();
+  });
+
+  // 20.ª crítica, P2: ao fechar a proposta, o foco voltava à caixa de texto e o teclado escondia o botão.
+  it('fechar a proposta leva o foco a «Proposta de plano por rever», e não à caixa de texto', async () => {
+    supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [] });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    const botao = await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ });
+    screen.getByPlaceholderText('Escreve a tua pergunta...').focus();
+    await act(async () => { fireEvent.click(botao); });
+    await screen.findByRole('button', { name: 'Aceitar plano' });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })));
   });
 
   // 19.ª crítica, P1: recusar ou aceitar com o servidor a falhar fechava a folha sem uma palavra.

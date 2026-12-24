@@ -1071,9 +1071,31 @@ export default function Coach() {
   // Fecho total da persiana (X, backdrop, arrastar) — abandona as duas
   // propostas por decidir agora; continuam pendentes na base de dados e
   // reaparecem no botão flutuante.
+  /* Ao fechar a folha, o foco vai a «Propostas por rever», que se vê (20.ª crítica, P2): voltava à caixa de
+     texto, o teclado abria, e o botão ficava escondido por ele (hide-when-keyboard). Num efeito: corre na
+     mesma ronda e depois da limpeza da folha que desmonta, que devolve o foco a quem a abriu. Sem propostas
+     por rever, o botão já não existe e fica o de sempre. */
+  const proposalsNudgeRef = useRef(null);
+  const [focusNudge, setFocusNudge] = useState(false);
+  useEffect(() => {
+    if (!focusNudge) return;
+    setFocusNudge(false);
+    /* Com a caixa de texto focada, o modo teclado esconde o botão (display: none) e ele não recebe o foco:
+       sai-se da caixa primeiro, e foca-se depois de o modo teclado fechar (utils/softKeyboard.js, também
+       num setTimeout(0), registado antes deste). */
+    const at = document.activeElement;
+    if (at && at !== proposalsNudgeRef.current && at.matches?.('input, textarea, [contenteditable="true"]')) at.blur();
+    setTimeout(() => {
+      const el = proposalsNudgeRef.current;
+      if (!el?.isConnected || el.disabled) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
+  }, [focusNudge]);
   const handleCloseProposalsSheet = () => {
     setActiveProposalSheetPlan(null);
     setActiveGoalProposal(null);
+    setFocusNudge(true);
   };
 
   const [inputStr, setInputStr] = useState('');
@@ -2092,6 +2114,7 @@ export default function Coach() {
               // persiana continuaria a abrir mas a mensagem de seguimento
               // perdia-se.
               disabled={coachLoading}
+              ref={proposalsNudgeRef}
               onClick={() => {
                 // Com uma cadeia viva, abre na parte mais recente.
                 const latestId = planChain?.parts?.length ? [...planChain.parts].sort((a, b) => b.part - a.part)[0].planId : null;
