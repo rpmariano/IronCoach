@@ -67,6 +67,8 @@ describe('Coach: a resposta a uma proposta de plano (answerPlan)', () => {
     ['já estava aceite', true, { ok: true, reason: 'aceite', already: true }, 'Este plano já estava aceite.'],
     ['recusar uma que já estava aceite', false, { ok: false, reason: 'aceite', already: true }, 'Este plano já estava aceite.'],
     ['aceitar uma que já foi recusada', true, { ok: false, reason: 'recusada' }, 'Esta proposta já não está ativa.'],
+    // Revisão do bloco B, folha da proposta, 5: com a marca `already` (a dev-back ainda não a põe nas recusadas).
+    ['recusar uma que já estava recusada', false, { ok: true, reason: 'recusada', already: true }, 'Esta proposta já não está ativa.'],
   ])('%s: diz o que ficou, fecha a folha e não escreve à Carol', async (_n, accept, resposta, texto) => {
     const f = answerPlanFalsa();
     useAppStore.setState({ answerPlan: f.answerPlan });
@@ -141,7 +143,9 @@ describe('Coach: a resposta a uma proposta de plano (answerPlan)', () => {
     await act(async () => { fireEvent.click(aGuardar); });
     expect(f.answerPlan).toHaveBeenCalledTimes(1);
     await f.solta({ ok: true, reason: 'aceite' }, () => useAppStore.setState({ coachPlans: [{ ...PLAN, status: 'aceite' }] }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // A folha fecha-se; o que fica é o cartão do plano aceite (folha da proposta, 4: antes perdia-se com o Coach antigo).
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Aceitar plano|A guardar/ })).toBeNull());
+    expect(await screen.findByRole('dialog', { name: 'Plano aceite' })).toBeInTheDocument();
     await waitFor(() => expect(enviadas('Aceitei o plano.')).toBe(1));
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(enviadas('Aceitei o plano.')).toBe(1);
@@ -164,5 +168,64 @@ describe('Coach: a resposta a uma proposta de plano (answerPlan)', () => {
     expect(await screen.findByTestId('plan-part-note')).toHaveTextContent('Parte 1 de 5');
     expect(screen.getByRole('button', { name: 'Aceitar plano' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aceitar e ver próximos 7 dias' })).toBeNull();
+  });
+});
+
+/* Revisão do bloco B, folha da proposta, 3 e 4. */
+describe('Coach: a folha da proposta, depois de sair e voltar', () => {
+  beforeEach(() => {
+    invokeEdgeFunctionWithTimeout.mockReset();
+    invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: { reply: 'Boa.' }, error: null });
+    supabase.from.mockReset();
+    window.localStorage.clear();
+    semConversa();
+    useAppStore.setState({
+      profile: { id: 'user-1', display_name: 'P' }, session: { user: { id: 'user-1' } },
+      coachMessages: [], coachLoading: false, coachSuggestions: [], coachPlans: [PLAN], coachPlanItems: ITENS, coachGoalProposals: [],
+      runs: [], meals: [], gymSessions: [], bodyAssessments: [], raceEvents: [], shoes: [], insightStates: {},
+      reloadCoachPlans: vi.fn().mockResolvedValue([PLAN]), reloadCoachGoalProposals: vi.fn().mockResolvedValue([]),
+      respondToPlan: vi.fn().mockResolvedValue(true), planAnswering: {}, answerPlan: undefined,
+    });
+  });
+
+  it('sem saber ainda se é parte de uma cadeia, outra resposta em curso trava a folha', async () => {
+    useAppStore.setState({ planAnswering: { 'outra-parte': true } });
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    expect(await screen.findByRole('button', { name: 'A guardar…' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('button', { name: 'Aceitar plano' })).toBeNull();
+  });
+
+  it('o caminho contrário: sem nenhuma resposta em curso, a folha está livre', async () => {
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    expect(await screen.findByRole('button', { name: 'Aceitar plano' })).not.toBeDisabled();
+  });
+
+  it('sair a meio e voltar: o cartão do plano aceite aparece no Coach novo', async () => {
+    const f = answerPlanFalsa();
+    const aceite = { ...PLAN, status: 'aceite', period_start: '2030-01-07', period_end: '2030-01-13' };
+    useAppStore.setState({ answerPlan: f.answerPlan });
+    const primeiro = render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    primeiro.unmount();
+    render(<ToastProvider><Coach /></ToastProvider>);
+    await f.solta({ ok: true, reason: 'aceite' }, () => useAppStore.setState({ coachPlans: [aceite], coachPlanItems: [] }));
+    expect(await screen.findByRole('dialog', { name: 'Plano aceite' })).toBeInTheDocument();
+  });
+
+  it('e sem nenhum Coach aberto quando acaba, o cartão espera pelo próximo', async () => {
+    const f = answerPlanFalsa();
+    const aceite = { ...PLAN, status: 'aceite', period_start: '2030-01-07', period_end: '2030-01-13' };
+    useAppStore.setState({ answerPlan: f.answerPlan });
+    const primeiro = render(<ToastProvider><Coach /></ToastProvider>);
+    await abre();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+    primeiro.unmount();
+    await f.solta({ ok: true, reason: 'aceite' }, () => useAppStore.setState({ coachPlans: [aceite], coachPlanItems: [] }));
+    render(<ToastProvider><Coach /></ToastProvider>);
+    expect(await screen.findByRole('dialog', { name: 'Plano aceite' })).toBeInTheDocument();
+    fireEvent.click(document.querySelector('#record-confirmation-close') || screen.getByRole('button', { name: /Fechar|Continuar|OK/i }));
   });
 });

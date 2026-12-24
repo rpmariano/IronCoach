@@ -7,6 +7,13 @@ import { ToastProvider } from '../shared/ToastProvider';
 import { readRaceBalanceCache } from '../../utils/coachProactive';
 import { stopStrayRequests } from '../../test/noStrayRequests';
 import Coach, { LOAD_TOPIC_UNAVAILABLE_TEXT, COACH_ASYNC_FALLBACK_TEXT, COACH_EMPTY_REPLY_TEXT, COACH_IMMEDIATE_FAILURE_TEXT, COACH_INITIATED_FALLBACK_TEXT, COACH_INITIATED_NETWORK_TEXT, COACH_INITIATED_LATER_TEXT } from './Coach';
+
+/* O Coach responde pela answerPlan ({ ok, reason, already?, shared? }) quando o store a tem (revisão do bloco B,
+   folha da proposta, 1). Com o store da dev-back ela existe sempre, e um mock só da respondToPlan deixava a
+   verdadeira a responder: aqui a answerPlan passa pela respondToPlan do teste, com a forma dela. */
+const answerPlanDoTeste = (planId, accept) => Promise.resolve(useAppStore.getState().respondToPlan(planId, accept))
+  .then((ok) => ({ ok: !!ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' }));
+beforeEach(() => { useAppStore.setState({ answerPlan: answerPlanDoTeste, planAnswering: {} }); });
 // A região viva (só para o leitor de ecrã) repete a última mensagem: estes testes leem a conversa.
 configure({ defaultIgnore: 'script, style, [role="log"] *' });
 
@@ -2405,6 +2412,47 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     await waitFor(() => expect(respondToPlan).toHaveBeenCalledTimes(2));
     expect(respondToPlan.mock.calls).toEqual([['p1', true], ['p2', true]]);
   }, 30000);
+
+  /* Revisão do bloco B, folha da proposta, 2 e 5. */
+  it('a parte 1 já recusada noutro aparelho sai da cadeia, e a seguinte pode ser aceite', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    const answerPlan = vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: false, reason: 'recusada' } : { ok: true, reason: 'aceite' }));
+    useAppStore.setState({ answerPlan });
+    await clicar('Aceitar plano');
+    expect(await screen.findByText('Esta proposta já não está ativa.')).toBeInTheDocument();
+    await clicar('Aceitar plano');
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', true], ['p2', true]]));
+    await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
+  });
+
+  it('todas as partes já aceites noutro aparelho: «Este plano já estava aceite.», sem mensagem nova à Carol', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    useAppStore.setState({ answerPlan: vi.fn().mockResolvedValue({ ok: true, reason: 'aceite', already: true }) });
+    await clicar('Aceitar plano');
+    expect(await screen.findByText('Este plano já estava aceite.')).toBeInTheDocument();
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(bodies().some((b) => b.message === 'Aceitei o plano.')).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Plano aceite' })).toBeNull();
+  });
+
+  it('o caminho contrário: só uma parte já estava aceite, a outra aceita-se agora: «Aceitei o plano.» segue', async () => {
+    turnos();
+    renderCoach();
+    await send('Plano até à prova');
+    await clicar('Aceitar e ver próximos 7 dias');
+    await waitFor(() => expect(screen.getByTestId('plan-part-note')).toHaveTextContent('Parte 2 de 2'));
+    useAppStore.setState({ answerPlan: vi.fn((id) => Promise.resolve(id === 'p1' ? { ok: true, reason: 'aceite', already: true } : { ok: true, reason: 'aceite' })) });
+    await clicar('Aceitar plano');
+    await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
+  });
 
   it('aceitar a parte 2 (última) aplica a 1 e a 2 por ordem, e só então diz «Aceitei o plano.»', async () => {
     turnos();

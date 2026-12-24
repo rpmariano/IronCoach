@@ -153,6 +153,21 @@ const NADA_A_RESPONDER = Object.freeze({});
 /* Os avisos de uma resposta a uma proposta de plano que não ficou como ele pediu (revisão do bloco B, D). */
 const PLAN_ERRO_TEXT = 'Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.';
 const PLAN_JA_ACEITE_TEXT = 'Este plano já estava aceite.';
+/* O cartão do plano aceite, fora do Coach: a resposta acaba às vezes com ele desmontado (saiu a meio). Com um Coach
+   aberto vai para ele; sem nenhum, espera pelo próximo, que o leva. Por conta: o de outra conta não aparece. */
+const planStartBox = (() => {
+  let held = null;
+  const subs = new Set();
+  return {
+    peek: (user) => (held && held.user === (user ?? null) ? held.moment : null),
+    // Um Coach montado já o tem no estado dele: daqui para a frente é ele que o guarda.
+    listen: (f) => { held = null; subs.add(f); return () => subs.delete(f); },
+    put: (moment, user) => {
+      held = moment && !subs.size ? { moment, user: user ?? null } : null;
+      subs.forEach((f) => f(moment || null));
+    },
+  };
+})();
 const PLAN_INATIVA_TEXT = 'Esta proposta já não está ativa.';
 const PLAN_A_MEIO_TEXT = 'O plano ficou a meio. Aceita outra vez para o acabar.';
 
@@ -946,26 +961,37 @@ export default function Coach() {
      arranque do bloco dito por ela — quantas semanas, quando começa, o
      primeiro treino —, no cartão da confirmação. Recusar continua a ser só
      o aviso: não há nada a começar. */
-  const [planStart, setPlanStart] = useState(null);
+  /* Guarda-se fora do componente (revisão do bloco B, folha da proposta, 4): quem sai a meio da resposta e volta
+     encontra o cartão; antes ia para o Coach desmontado e perdia-se. */
+  const [planStart, setPlanStartState] = useState(() => planStartBox.peek(profile?.id));
+  useEffect(() => planStartBox.listen(setPlanStartState), []);
+  const setPlanStart = (moment) => planStartBox.put(moment, profile?.id);
   /* Aplica (ou recusa) as propostas da cadeia por ordem de parte. Pára à primeira
      que falhar e deixa na cadeia só as que ficaram por tratar. */
   const applyChain = async (accept) => {
     const chain = planChainRef.current;
     const ordered = [...chain.parts].sort((a, b) => a.part - b.part);
     const done = [];
+    // As partes que já estavam assim noutro aparelho (`already`): todas assim, não há nada a dizer à Carol.
+    let jaEstavam = 0;
     for (const { planId } of ordered) {
       const answer = await sameAccount(answerPlan(planId, accept));
       // A resposta é a de um pedido que já corria: é esse que trata da cadeia, dos avisos e da Carol.
       if (answer.shared) return { ok: false, done, shared: true };
       if (!answer.ok) {
+        /* Uma parte já recusada noutro aparelho sai da cadeia (revisão do bloco B, folha da proposta, 2): ficava, e
+           cada «Aceitar plano» voltava a tropeçar nela; agora a seguinte pode ser aceite. */
+        const recusadaNoutro = accept && answer.reason === 'recusada';
         // Fica na cadeia só o que falta; o que já se gravou fica registado para
         // a decisão seguinte não mentir sobre o estado do plano.
-        setPlanChain({ ...chain, parts: chain.parts.filter((p) => !done.includes(p.planId)), applied: [...(chain.applied || []), ...(accept ? done : [])] });
-        return { ok: false, done, answer };
+        const sai = recusadaNoutro ? [...done, planId] : done;
+        setPlanChain({ ...chain, parts: chain.parts.filter((p) => !sai.includes(p.planId)), applied: [...(chain.applied || []), ...(accept ? done : [])] });
+        return { ok: false, done, answer, recusadaNoutro };
       }
+      if (answer.already) jaEstavam += 1;
       done.push(planId);
     }
-    return { ok: true, done };
+    return { ok: true, done, jaEstavam: jaEstavam === done.length && done.length > 0 };
   };
 
   /* A continuação desta parte: a pendente (se for desta proposta) ou, se se
@@ -1008,7 +1034,9 @@ export default function Coach() {
         // Já respondida noutro sítio: diz-se o que ficou, e a folha fecha-se (o efeito mais abaixo).
         if (reason === 'aceite' || reason === 'recusada') {
           showToast(reason === 'aceite' ? PLAN_JA_ACEITE_TEXT : PLAN_INATIVA_TEXT);
-          setActiveProposalSheetPlan(null);
+          // A parte recusada noutro saiu da cadeia: com as outras ainda por aceitar, a folha fica para as aceitar.
+          const resta = r.recusadaNoutro && (planChainRef.current?.parts || []).some((p) => p.planId === planId);
+          if (!resta) setActiveProposalSheetPlan(null);
           return;
         }
         // «Guardei N partes…» só quando é verdade; uma parte a meio diz que só aceitar outra vez a acaba.
@@ -1019,6 +1047,13 @@ export default function Coach() {
       }
       setPlanChain(null);
       setPendingContinuation(null);
+      /* Todas as partes já estavam assim noutro aparelho (revisão do bloco B, folha da proposta, 5): diz-se, sem
+         mensagem nova à Carol (a resposta foi dada lá). */
+      if (r.jaEstavam) {
+        showToast(accept ? PLAN_JA_ACEITE_TEXT : PLAN_INATIVA_TEXT);
+        setActiveProposalSheetPlan(null);
+        return;
+      }
       if (accept) {
         // As partes fundem-se num só bloco e a proposta apagada já não existe:
         // o início do plano procura-se no bloco aceite que cobre a 1.ª parte.
@@ -1054,8 +1089,14 @@ export default function Coach() {
       return;
     }
     // Já estava aceite (noutro aparelho, ou um pedido anterior): diz-se, sem «Aceitei o plano.» à Carol.
-    if (answer.already || (!accept && answer.reason === 'aceite')) {
+    if ((answer.already && answer.reason !== 'recusada') || (!accept && answer.reason === 'aceite')) {
       showToast(PLAN_JA_ACEITE_TEXT);
+      setActiveProposalSheetPlan(null);
+      return;
+    }
+    // Recusar uma que já estava recusada: também não se diz nada à Carol.
+    if (answer.already && answer.reason === 'recusada') {
+      showToast(PLAN_INATIVA_TEXT);
       setActiveProposalSheetPlan(null);
       return;
     }
@@ -1100,7 +1141,11 @@ export default function Coach() {
     const parts = planChain?.parts || [];
     return parts.some((p) => p.planId === id) ? parts.map((p) => p.planId) : [id];
   })();
-  const answeringNow = sheetPlanIds.map((id) => planAnswering[id]).find((v) => v !== undefined);
+  /* Enquanto não se sabe se a proposta é parte de uma cadeia (revisão do bloco B, folha da proposta, 3: recarregou-se,
+     e a cadeia ainda se está a montar), qualquer resposta em curso trava a folha: podia ser a de outra parte. */
+  const chainKnown = !!activeProposalSheetPlan && (planChain?.parts || []).some((p) => p.planId === activeProposalSheetPlan.id);
+  const answeringNow = sheetPlanIds.map((id) => planAnswering[id]).find((v) => v !== undefined)
+    ?? (activeProposalSheetPlan && !chainKnown ? Object.values(planAnswering).find((v) => v !== undefined) : undefined);
   const sheetBusy = respondBusy || (answeringNow !== undefined ? { kind: 'plan', accept: answeringNow } : null);
   /* A proposta da folha deixou de estar por responder (aqui, noutro separador ou noutro aparelho): a folha
      fecha-se. Uma proposta aceite funde-se num plano e deixa de existir; conta só depois de a termos visto. */

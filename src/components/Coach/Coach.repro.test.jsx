@@ -13,6 +13,13 @@ const { useAppStore } = await import('../../store');
 const { default: Coach } = await import('./Coach');
 const { ToastProvider } = await import('../shared/ToastProvider');
 
+/* O Coach responde pela answerPlan ({ ok, reason, already?, shared? }) quando o store a tem (revisão do bloco B,
+   folha da proposta, 1). Com o store da dev-back ela existe sempre, e um mock só da respondToPlan deixava a
+   verdadeira a responder: aqui a answerPlan passa pela respondToPlan do teste, com a forma dela. */
+const answerPlanDoTeste = (planId, accept) => Promise.resolve(useAppStore.getState().respondToPlan(planId, accept))
+  .then((ok) => ({ ok: !!ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' }));
+beforeEach(() => { useAppStore.setState({ answerPlan: answerPlanDoTeste, planAnswering: {} }); });
+
 const CONT = { of: 5, to: '2026-11-08', from: '2026-11-02', part: 2, until: '2026-11-29' };
 const PLAN = { id: 'p1', status: 'proposto', race_id: 'race-meia', period_start: '2026-10-26', period_end: '2026-11-01', summary: 'Semana 1' };
 
