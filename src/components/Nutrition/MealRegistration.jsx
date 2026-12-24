@@ -277,7 +277,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // gravar outra vez duplicava-o (revisão pré-deploy de 5ce5f31).
     clearPersistedFormDraft(draftStorageKey);
     setConfirmation({ label, first, done: () => {
-      exit.close();
+      exit.close({ saved: true });
       if (!hadPendingNav) {
         setNavGuard(null);
         if (createdRecord && !isEditing) {

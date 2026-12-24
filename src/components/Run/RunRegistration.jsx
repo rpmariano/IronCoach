@@ -2104,7 +2104,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       tone: 'race',
       achievement: novaConquistaDaProva(),
       done: () => {
-        exit.close();
+        exit.close({ saved: true }); // gravada: a partir d'O plano, o hub da prova fica à vista
         if (!hadPendingNav) {
           setNavGuard(null);
           useAppStore.getState().setEditingRaceId(raceId);

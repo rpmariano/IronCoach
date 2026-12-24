@@ -2332,6 +2332,23 @@ describe('RunRegistration — modo prova', () => {
     expect(cartao).toHaveTextContent('A tua 1.ª prova');
   });
 
+  /* Revisão da navegação, 4 (f71e54ba): aberta a partir d'O plano, a prova gravada deixava O plano por cima do hub. */
+  it("prova aberta a partir d'O plano: guardar leva ao hub dela, e O plano não volta por cima", async () => {
+    entrarPeloPrefill();
+    useAppStore.setState({ openCreationMode: 'run', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null } });
+    try {
+      render(<RunRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+      fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '1:53:50' } });
+      fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+      const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
+      if (prosseguir) fireEvent.click(prosseguir);
+      await dispensarConfirmacao();
+      await waitFor(() => expect(useAppStore.getState().editingRaceId).toBe('race-1'));
+      expect(useAppStore.getState().openCreationMode).not.toBe('plano');
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null, editingRaceId: null }); }
+  });
+
   it('se o upload falhar, a corrida fica gravada e a memória oferece "Tentar de novo"', async () => {
     entrarPeloPrefill();
     mocks.uploadError = { message: 'rede' };

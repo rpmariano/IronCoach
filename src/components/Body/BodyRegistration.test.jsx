@@ -1105,6 +1105,27 @@ describe('BodyRegistration — «Guardar e sair» grava uma vez só', () => {
     expect(ids[1]).toBe(ids[0]);
   });
 
+  /* Revisão da navegação, 4 (f71e54ba): aberta pelo «+» d'O plano, guardar deixava O plano por cima do Calendário. */
+  it("aberta a partir d'O plano, guardar leva ao Calendário; O plano não volta por cima", async () => {
+    useAppStore.setState({ openCreationMode: 'assessment', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<BodyRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      abrirFormulario(); setHora(); fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+      fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/ }).at(-1));
+      await dispensarConfirmacao({ timeout: 3000 });
+      await waitFor(() => expect(useAppStore.getState().activeTab).toBe('calendario'));
+      expect(useAppStore.getState().openCreationMode).toBeNull();
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+  it("o caminho contrário: aberta a partir d'O plano, fechar sem mexer volta a O plano", () => {
+    useAppStore.setState({ openCreationMode: 'assessment', runRegistrationReturn: { openCreationMode: 'plano', editingRaceId: null }, activeTab: 'dashboard' });
+    try {
+      render(<BodyRegistration onClose={(o) => useAppStore.getState().closeCreationV2(o)} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      expect(useAppStore.getState().openCreationMode).toBe('plano');
+    } finally { useAppStore.setState({ openCreationMode: null, runRegistrationReturn: null }); }
+  });
+
   it('a saída para outro separador chega ao destino depois de gravar', async () => {
     preencher();
     act(() => { useAppStore.getState().setActiveTab('perfil'); });
