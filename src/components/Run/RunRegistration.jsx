@@ -555,6 +555,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const [officialTime, setOfficialTime] = useState(
     !initialRace && planItem?.target_duration ? formatDuration(planItem.target_duration) : ''
   );
+  /* O tempo oficial que veio do alvo do plano (revisão do bloco B, dados e registos, 8): ao escolher uma prova sai,
+     se ainda for esse e ninguém lhe mexeu. Ficava, e entrava como o resultado de outra prova. */
+  const oficialDoPlanoRef = useRef(!initialRace && planItem?.target_duration ? formatDuration(planItem.target_duration) : null);
   const [position, setPosition] = useState('');
   // O que o diploma traz e a app não calcula (utils/run.js,
   // RACE_RESULT_FIELDS): grava-se em runs.details por update à parte.
@@ -1038,6 +1041,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (planChoice?.mode === 'plano') setPlanChoice(null);
     }
     trazidoDaProvaRef.current = { name: nome };
+    if (oficialDoPlanoRef.current) {
+      const doPlano = oficialDoPlanoRef.current;
+      setOfficialTime((t) => (t === doPlano ? '' : t));
+      oficialDoPlanoRef.current = null;
+    }
   };
 
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
@@ -1358,6 +1366,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.hrZonesRead) zonasLidasRef.current = persisted.hrZonesRead;
     if (persisted.splitsRead) parciaisLidasRef.current = persisted.splitsRead;
     if (persisted.officialTime !== undefined) setOfficialTime(persisted.officialTime);
+    if (persisted.officialFromPlan !== undefined) oficialDoPlanoRef.current = persisted.officialFromPlan || null;
     if (persisted.position !== undefined) setPosition(persisted.position);
     if (persisted.bibNumber !== undefined) setBibNumber(persisted.bibNumber);
     if (persisted.ageGroup !== undefined) setAgeGroup(persisted.ageGroup);
@@ -1435,7 +1444,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // zonas passavam por escritas à mão e travavam acima dos 10 %.
     hrZonesRead: zonasLidasRef.current,
     splitsRead: parciaisLidasRef.current,
-    officialTime, position, completedRaceType,
+    officialTime, officialFromPlan: oficialDoPlanoRef.current, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
     // O texto dos números que não se leem («10,5,»), por id do campo (20.ª crítica, P2).
     numberTexts: draftTexts.texts,

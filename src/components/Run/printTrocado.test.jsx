@@ -582,3 +582,42 @@ describe('corrida: a prova escolhida aqui, depois de recarregar', () => {
     expect(screen.queryByTestId('rr-trocar-prova')).toBeNull();
   });
 });
+
+/* Revisão do bloco B, dados e registos, 8: o alvo do treino do plano entrava como tempo oficial e ficava ao escolher
+   uma prova, como se fosse o resultado dela. */
+describe('corrida: o alvo do plano no tempo oficial, ao escolher uma prova', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+  const item = () => ({ id: 'itP', plan_id: 'p1', planned_date: todayISO(), kind: 'corrida', training_type: 'longo', status: 'pendente', title: 'Longo', target_distance_km: 15, target_duration: 5400 });
+  const monta = () => {
+    const it0 = item();
+    useAppStore.setState({ planItemPrefill: it0, coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [it0], raceEvents: [{ id: 'race-1', name: 'Dez de Belém', date: hoje(), distance_km: 10, race_type: 'estrada', status: 'agendada' }] });
+    render(<RunRegistration onClose={vi.fn()} />);
+  };
+  afterEach(() => { useAppStore.setState({ planItemPrefill: null }); });
+  const escolhe = async () => {
+    const m = screen.queryByTestId('v2-reg-manual'); if (m) fireEvent.click(m);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await T(10);
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    await T(10);
+  };
+  it('os dois tempos do plano saem', async () => {
+    monta();
+    await T(10);
+    await escolhe();
+    expect(document.getElementById('rr-tempo-oficial').value).toBe('');
+    expect(document.getElementById('rr-duracao').value).toBe('');
+  });
+  it('o caminho contrário: o tempo oficial que ele escreveu fica', async () => {
+    monta();
+    await T(10);
+    const m = screen.queryByTestId('v2-reg-manual'); if (m) fireEvent.click(m);
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    await T(10);
+    fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '48:30' } });
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    await T(10);
+    expect(document.getElementById('rr-tempo-oficial').value).toBe('48:30');
+  });
+});
