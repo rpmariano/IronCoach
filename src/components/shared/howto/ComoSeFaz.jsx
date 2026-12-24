@@ -3,7 +3,7 @@ import { Check, Video } from 'lucide-react';
 import { Sheet } from '../Sheet';
 import { FieldTextarea } from '../registration/Field';
 import { isMeasurableGoal } from '@formulas/goalCheck.ts';
-import { findExerciseGuide as findDefault } from './exerciseGuideLookup';
+import { findExerciseGuide as findDefault } from '../../../data/exerciseGuide';
 import '../../../styles/v2-como-se-faz.css';
 
 /* «Como se faz» (pedido do Rui, 2026-12-23; specs/como-se-faz-exercicio.md, «Decisão do Rui»): um botão
