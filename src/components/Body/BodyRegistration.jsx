@@ -363,6 +363,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (persisted.metrics) setMetrics(persisted.metrics);
     if (persisted.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     if (persisted.readState) setReadState(persisted.readState);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted.readNote) setReadNote(persisted.readNote);
     if (persisted.fromRead) setFromRead(persisted.fromRead);
     if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
     if (persisted.readGone) readGoneRef.current = true;
@@ -375,7 +379,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   /* Os prints lidos vão no rascunho pela posição (revisão da 20.ª, menor): reaberto, sem eles, tirar o print
      lido não largava os valores dele. */
   const readIdx = readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null;
-  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState, fromRead, readIdx, readGone: readGoneRef.current }, { isDirty: dirtyForReal && !confirmation });
+  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState, fromRead, readIdx, readGone: readGoneRef.current, printQuestions, printAnswers, readNote }, { isDirty: dirtyForReal && !confirmation });
   usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => {
     if (pendingReadIdxRef.current && Array.isArray(v)) {
       readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
@@ -860,7 +864,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
                 emptyHint="Junta os ecrãs da mesma pesagem; eu leio os valores e preencho os campos abaixo para reveres."
                 emptyExtra={renphoExtra}
               />
-              <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+              <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
             </>
           )}
         </RegistrationSection>

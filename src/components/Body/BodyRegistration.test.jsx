@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { onTestFinished, describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import BodyRegistration from './BodyRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
@@ -692,6 +692,21 @@ describe('BodyRegistration — BUG CORRIGIDO (2026-08-30) — rascunho sobrevive
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByRole('button', { name: 'Sair sem guardar' })).toBeNull();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  // 20.ª crítica, P2: a pergunta e a resposta à Carol, e a nota da leitura, desapareciam ao recarregar.
+  it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+    // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+    const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::photos') ? [foto] : undefined));
+    onTestFinished(() => spy.mockRestore());
+    localStorage.setItem('ironcoach:avaliacao-rascunho:nova', JSON.stringify({ metrics: { weight_kg: '78.5' }, printQuestions: [{ id: 'q1', question: 'Foi em jejum?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } }));
+    render(<BodyRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em jejum?'));
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
+    localStorage.removeItem('ironcoach:avaliacao-rascunho:nova');
   });
 
   it('gravar com sucesso limpa o rascunho — a próxima avaliação nova não vem com valores antigos', async () => {

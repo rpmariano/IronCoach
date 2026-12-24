@@ -267,6 +267,20 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
       expect(document.getElementById('rr-calorias-kcal')).toHaveValue('4l0');
       expect(document.getElementById('rr-fc-media-bpm')).toHaveValue('150');
     });
+
+    // 20.ª crítica, P2: a pergunta e a resposta à Carol desapareciam ao recarregar.
+    it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+      // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+      const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+      const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+      const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::runPhotos') ? [foto] : undefined));
+      onTestFinished(() => spy.mockRestore());
+      localStorage.setItem(KEY, JSON.stringify({ runDistance: '10', ...{ printQuestions: [{ id: 'q1', question: 'Foi em passadeira?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } } }));
+      render(<RunRegistration onClose={onClose} />);
+      await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em passadeira?'));
+      expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
+    });
   });
 
   /* Relatado 2026-09-24: a primeira análise GRAVA a corrida antes de o aviso

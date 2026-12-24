@@ -1381,6 +1381,20 @@ describe('GymRegistration — o rascunho guarda os números que não se leem', (
     await waitFor(() => expect(screen.getByLabelText(/^Peso da série 1 \(kg\),/)).toHaveValue('6o'));
     expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('12');
   });
+
+  // 20.ª crítica, P2: a pergunta e a resposta à Carol desapareciam ao recarregar.
+  it('as perguntas da Carol, as respostas e a nota da leitura voltam com o rascunho', async () => {
+    // Os prints voltam do IndexedDB (a nota só se mostra com eles).
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const foto = { dataUrl: 'data:image/jpeg;base64,AAAA', url: 'data:image/jpeg;base64,AAAA', name: 'a.jpg', mime: 'image/jpeg' };
+    const spy = vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => (String(k).endsWith('::photos') ? [foto] : undefined));
+    onTestFinished(() => spy.mockRestore());
+    localStorage.setItem(KEY, JSON.stringify({ name: 'Peito', ...{ printQuestions: [{ id: 'q1', question: 'Foi em passadeira?', options: ['Sim', 'Não'], assumed: 'Não' }], printAnswers: { q1: { picked: 'Sim' } }, readNote: { text: 'Li 3 valores. Revê-os.', tone: 'ok' } } }));
+    render(<GymRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByTestId('carol-question-q1')).toHaveTextContent('Foi em passadeira?'));
+    expect(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByText('Li 3 valores. Revê-os.')).toBeInTheDocument());
+  });
 });
 
 /* Revisão da 9.ª crítica: «Registar» num treino do plano abre ESSE treino, e guardar leva ao Calendário. */
@@ -1706,6 +1720,27 @@ describe('GymRegistration — #106: as perguntas da leitura seguem com o registo
     expect(sent.map(q => [q.id, q.answer])).toEqual([['q1', 'Não'], ['q2', null]]);
     expect(sent[0].answered_at).toBeTruthy();
     expect(sent[1].answered_at).toBeNull();
+  });
+
+  // 20.ª crítica, P2: uma leitura que não preenche nada não marcava o formulário, e responder também
+  // não: o rascunho não se gravava e a resposta perdia-se ao recarregar.
+  it('responder à Carol grava o rascunho com a pergunta e a resposta', async () => {
+    const KEY = 'ironcoach:u:user-1:treino-rascunho:nova';
+    localStorage.removeItem(KEY);
+    onTestFinished(() => localStorage.removeItem(KEY));
+    useAppStore.setState({ session: { user: { id: 'user-1' } } });
+    onTestFinished(() => useAppStore.setState({ session: null }));
+    render(<GymRegistration onClose={onClose} />);
+    await selectPhoto({ ler: false });
+    mocks.invoke.mockResolvedValueOnce({ data: { preview: { exercises: [], metrics: {}, categories: [], class_types: [], session_name: '' }, readable: true, questions: [Q] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    expect(await screen.findByTestId('carol-question-q1')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('carol-question-q1')).getByRole('button', { name: 'Não' }));
+    await waitFor(() => {
+      const d = JSON.parse(localStorage.getItem(KEY) || '{}');
+      expect(d.printQuestions?.map((q) => q.id)).toEqual(['q1']);
+      expect(d.printAnswers).toEqual({ q1: { picked: 'Não' } });
+    }, { timeout: 2000 });
   });
 
   it('sem perguntas na leitura, o pedido não leva carol_questions (como antes)', async () => {

@@ -1092,6 +1092,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         restoredForKeyRef.current = draftStorageKey;
         if (persisted) setResumed({ savedAt: persisted.savedAt });
         if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
+        // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+        if (Array.isArray(persisted?.printQuestions)) setPrintQuestions(persisted.printQuestions);
+        if (persisted?.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+        if (persisted?.readNote) setReadNote(persisted.readNote);
 
         const d = r.details || {};
         const saved = runFormValues(r);
@@ -1259,6 +1263,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setManualOpenV2(true);
     // Os números que não se liam voltam como estavam escritos (20.ª crítica, P2).
     if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted.readNote) setReadNote(persisted.readNote);
     if (persisted.readState) setReadState(persisted.readState);
     if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
     if (persisted.planChoice) {
@@ -1379,6 +1387,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
     // O texto dos números que não se leem («10,5,»), por id do campo (20.ª crítica, P2).
     numberTexts: draftTexts.texts,
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    printQuestions, printAnswers, readNote,
   };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
@@ -4143,7 +4153,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           inputRef={addPhotoInputRef}
           race={isRaceMode}
         />
-        <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+        <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
         {renderReadDateQuestion()}
         {showReadOut && v2Stage !== 'confirm' && <RunReadOutV2 rows={readOutRows(readOut, { trainingTypeLabel: typeLabel })} />}
       </div>
@@ -4182,7 +4192,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           </>
         ) : null}
       />
-      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
       {renderReadDateQuestion()}
       </>
     );

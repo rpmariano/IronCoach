@@ -285,6 +285,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
     restoredForKeyRef.current = draftStorageKey;
     if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted?.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted?.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted?.readNote) setReadNote(persisted.readNote);
 
     const canonicalExercises = exercisesFromSession(session);
     setDate(persisted?.date ?? (session.date || todayISO()));
@@ -355,6 +359,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
     // Os números que não se liam voltam como estavam escritos (20.ª crítica, P2).
     if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
+    // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
+    if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
+    if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
+    if (persisted.readNote) setReadNote(persisted.readNote);
     setIsFormDirty(true);
     restoreGymScroll(draftStorageKey);
   }, [sessionIdToEdit, draftStorageKey]);
@@ -383,6 +391,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     date, startTime, kind, categories, classTypes, customCategory, name, notes, planChoice,
     durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
     numberTexts: draftTexts.texts,
+    printQuestions, printAnswers, readNote,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation && !saved });
@@ -1076,7 +1085,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         reading={reading}
         note={readNote}
       />
-      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={setPrintAnswers} />
+      <PrintQuestions questions={printQuestions} answers={printAnswers} onChange={(a) => { setPrintAnswers(a); setIsFormDirty(true); }} />
     </RegistrationSection>
   );
   // A editar não há o passo dos prints: os outros contam a partir de 1.
