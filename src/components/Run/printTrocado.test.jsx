@@ -114,3 +114,70 @@ describe('corrida: o print trocado', () => {
     expect(screen.getByText(/O que já tinhas escrito ficou\./)).toBeInTheDocument();
   });
 });
+
+/* Revisão do bloco A, print trocado, 3 (já existia): a hora e o tipo lidos ficavam fora do fromRead, e a pergunta
+   «Foi a …?» ficava depois de tirar o print. O errado trazia 07:10, o certo 18:30, e gravava-se 07:10. */
+describe('corrida: a hora, o tipo e a data do print tirado', () => {
+  const abreTudo = () => { document.querySelectorAll('button[aria-expanded="false"]').forEach((b) => { if (/dados|relógio|passo|Mais/i.test(b.textContent)) fireEvent.click(b); }); };
+  const hora = () => document.querySelector('input[type="time"]')?.value ?? null;
+  const tipo = () => [...document.querySelectorAll('select')].map((s) => s.value).join('|');
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+
+  it('tirar o print errado larga a hora, o tipo e a pergunta da data; o certo entra', async () => {
+    const ontem = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+    mocks.invoke
+      .mockResolvedValueOnce(lido({ distance_km: 21.1, start_time: '07:10', training_type: 'longo', date: ontem }))
+      .mockResolvedValueOnce(lido({ distance_km: 10, start_time: '18:30', date: todayISO() }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    abreTudo();
+    expect(hora()).toBe('07:10');
+    expect(tipo()).toContain('longo');
+    expect(document.body.textContent).toMatch(/Foi a /);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(60);
+    abreTudo();
+    expect(hora() ?? '').toBe('');
+    expect(tipo()).not.toContain('longo');
+    expect(document.body.textContent).not.toMatch(/Foi a /);
+    await juntar(1);
+    await ler(2);
+    abreTudo();
+    expect(hora()).toBe('18:30');
+  });
+
+  it('reler com um print saído: a hora lida que ninguém mudou dá lugar à nova', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce(lido({ distance_km: 21.1, start_time: '07:10' }))
+      .mockResolvedValueOnce(lido({ distance_km: 10, start_time: '18:30' }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(50);
+    await ler(2);
+    abreTudo();
+    expect(hora()).toBe('18:30');
+  });
+
+  it('o caminho contrário: a hora que ele escreveu fica', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce(lido({ distance_km: 21.1, start_time: '07:10' }))
+      .mockResolvedValueOnce(lido({ distance_km: 10, start_time: '18:30' }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    abreTudo();
+    fireEvent.change(document.querySelector('input[type="time"]'), { target: { value: '07:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(50);
+    abreTudo();
+    expect(hora()).toBe('07:15');
+    await juntar(1);
+    await ler(2);
+    abreTudo();
+    expect(hora()).toBe('07:15');
+  });
+});

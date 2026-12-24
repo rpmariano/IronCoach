@@ -547,6 +547,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
+  /* A hora e o tipo de treino que a leitura pôs (revisão do bloco A, print trocado, 3): ficavam fora do fromRead,
+     e o print errado tirado deixava a hora dele (07:10 em vez de 18:30) e o tipo dele. `{ start_time,
+     training_type, typeBefore }`; `typeBefore` é o tipo que estava antes de a leitura o trocar. */
+  const readExtrasRef = useRef({});
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -1296,6 +1300,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
     if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
     if (persisted.readGone) readGoneRef.current = true;
+    if (persisted.readExtras && typeof persisted.readExtras === 'object') readExtrasRef.current = persisted.readExtras;
     if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
     if (persisted.planChoice) {
       setPlanChoice(persisted.planChoice);
@@ -1421,6 +1426,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     fromRead,
     readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => runPhotos.indexOf(p)).filter((i) => i >= 0) : null,
     readGone: readGoneRef.current,
+    readExtras: readExtrasRef.current,
   };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
@@ -1532,6 +1538,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { setSplits([]); parciaisLidasRef.current = null; }
       if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { setHrZones([]); zonasLidasRef.current = null; }
       setFromRead({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+      // A hora e o tipo que só vieram dele saem também; a pergunta «Foi a …?» sobre a data dele também.
+      const extras = readExtrasRef.current;
+      if (extras.start_time && runStartTime === extras.start_time) setRunStartTime('');
+      if (extras.training_type && !typeTouchedRef.current && runTrainingType === extras.training_type && extras.typeBefore) setRunTrainingType(extras.typeBefore);
+      readExtrasRef.current = {};
+      setReadDateAsk(null);
     } else if (foiLido) {
       readGoneRef.current = true;
       if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
@@ -2888,12 +2900,24 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
          escolheu (nem o plano, nem a prova). A analyze-run devolve-os no preview (Backend, 2026-11-30), qualquer um pode vir a null. */
       const readExtra = {};
+      /* A hora e o tipo lidos seguem a regra dos outros campos (revisão do bloco A, print trocado, 3): os que
+         ninguém mudou estão abertos a esta leitura; com um print da leitura anterior saído, os que ela não
+         traz saem. */
+      const extras0 = readExtrasRef.current;
+      const horaLidaIntacta = !!extras0.start_time && runStartTime === extras0.start_time;
+      const tipoLidoIntacto = !!extras0.training_type && runTrainingType === extras0.training_type && !typeTouchedRef.current;
+      const nextExtras = {};
       // Só no Design v2: com ele desligado, a leitura faz exatamente o que fazia.
       if (v2 && typeof read.training_type === 'string' && runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
         && runTrainingType !== WALK_TRAINING_TYPE && !typeTouchedRef.current && !planChoice && !cameFromHomePlan
         && RUN_TRAINING_TYPES.some((t) => t.key === read.training_type)) {
         setRunTrainingType(read.training_type);
         readExtra.training_type = read.training_type;
+        nextExtras.training_type = read.training_type;
+        nextExtras.typeBefore = tipoLidoIntacto ? extras0.typeBefore : runTrainingType;
+      } else if (tipoLidoIntacto) {
+        if (gone && algumValor && extras0.typeBefore) setRunTrainingType(extras0.typeBefore);
+        else { nextExtras.training_type = extras0.training_type; nextExtras.typeBefore = extras0.typeBefore; }
       }
       /* A data lida (2026-11-30, v1 e v2): só uma data plausível (nunca no futuro, no máximo um ano
          para trás) e nunca a de uma prova marcada nem a de um registo a editar. Igual à do registo,
@@ -2904,10 +2928,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (readDate && readDate === runDate) readExtra.date = readDate;
       setReadDateAsk(readDate && readDate !== runDate ? readDate : null);
       const readTime = normalizeStartTime(read.start_time);
-      if (v2 && readTime && isBlankValue(runStartTime)) {
+      if (v2 && readTime && (isBlankValue(runStartTime) || horaLidaIntacta)) {
         setRunStartTime(readTime);
         readExtra.start_time = readTime;
+        nextExtras.start_time = readTime;
+      } else if (horaLidaIntacta) {
+        if (gone && algumValor) setRunStartTime('');
+        else nextExtras.start_time = extras0.start_time;
       }
+      if (algumValor || Object.keys(nextExtras).length) readExtrasRef.current = nextExtras;
       setReadOut({ ...read, training_type: readExtra.training_type || null, date: readExtra.date || null, start_time: readExtra.start_time || null });
       // O que só os prints sabem segue com o registo revisto.
       const details = Object.fromEntries(READ_ONLY_KEYS.filter((k) => read[k] !== null && read[k] !== undefined).map((k) => [k, read[k]]));
