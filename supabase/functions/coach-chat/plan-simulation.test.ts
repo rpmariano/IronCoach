@@ -12,7 +12,7 @@
 // isso acontece na app.
 
 import { assertEquals, assert } from "jsr:@std/assert@1";
-import { halfAcceptedError, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
+import { halfAcceptedError, isMealsOnlyPlan, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
 
 // ─── Supabase falso com estado ───────────────────────────────────────────
@@ -761,4 +761,58 @@ Deno.test("PERCURSO K5: sem conseguir ler ou recusar as propostas por decidir, n
     assert(r.startsWith("Erro") && r.includes("rede"), `${falha}: ${r}`);
     assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"]], falha);
   }
+});
+
+// ─── PERCURSO L: um plano aceite só de refeições não é um plano de treino ──
+// Depois da prova só ficavam as refeições aceites, e a Carol lia «PLANO ACEITE
+// EM CURSO … NÃO propões plano novo».
+
+const mealDay = (id: string, plan_id: string, n: number, meal: string): Row =>
+  run(id, plan_id, n, { kind: "descanso", categories: ["so-refeicoes"], meal_suggestion: meal });
+const accepted = (id: string, a: number, b: number, items: Row[], o: Row = {}): Row => ({
+  id, status: "aceite", period_start: plus(a), period_end: plus(b), race_id: null,
+  coach_plan_items: items.map(({ kind, categories }) => ({ kind, categories })), ...o,
+});
+
+Deno.test("PERCURSO L1: só com refeições aceites, a Carol não lê que há plano em curso, e continua a ver as refeições", () => {
+  const items = [mealDay("m1", "m", 1, "Sopa e peixe"), mealDay("m2", "m", 2, "Massa com atum")];
+  const ctx = buildPlanContext([], items, today, null, true, [accepted("m", 0, 7, items, { summary: "Sugestões alimentares do Coach" })]);
+  assertEquals(
+    ctx,
+    `REFEIÇÕES ACEITES, SEM TREINO (de ${today} a ${plus(7)} — só sugestões alimentares: não contam como plano de treino ` +
+      `e não te impedem de propor treinos para esses dias):\n  - ${plus(1)}: Sopa e peixe\n  - ${plus(2)}: Massa com atum`,
+  );
+});
+
+Deno.test("PERCURSO L2: treino e refeições seguidos — o treino proíbe como sempre, e as refeições ficam à parte", () => {
+  const treino = [run("t1", "t", 1, { training_type: "longo", target_distance_km: 18 }), mealDay("t2", "t", 2, "Arroz no plano")];
+  const refeicoes = [mealDay("m1", "m", 8, "Sopa e peixe")];
+  const prova = { race_id: "r1", summary: "Bloco da prova" };
+  const plano = accepted("t", 0, 7, treino, prova);
+  const comRefeicoes = buildPlanContext([], [...treino, ...refeicoes], today, plano, true, [accepted("m", 8, 9, refeicoes), plano])!;
+  const soTreino = buildPlanContext([], treino, today, plano, true, [plano])!;
+  // A secção do treino é a de sempre, à letra: as refeições não entram nela.
+  assert(soTreino.startsWith("PLANO ACEITE EM CURSO") && soTreino.includes("Arroz no plano"));
+  const [plan, meals, ...resto] = comRefeicoes.split("\n\n");
+  assertEquals(plan, soTreino);
+  assert(meals.startsWith(`REFEIÇÕES ACEITES, SEM TREINO (de ${plus(8)} a ${plus(9)}`) && meals.includes("Sopa e peixe"));
+  assertEquals(resto, []);
+});
+
+Deno.test("PERCURSO L3: só é de refeições um plano em que nenhum dia tem treino nem descanso marcado", () => {
+  const m = mealDay("m1", "m", 1, "x");
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m])), true);
+  // Um treino já feito ou cancelado também conta: os itens vêm todos, e não só os que faltam.
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m, run("t", "m")])), false);
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m, run("d", "m", 2, { kind: "descanso", categories: null })])), false);
+  // Sem os itens à mão, ou sem nenhum, não se sabe: fica como sempre foi.
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [])), false);
+  assertEquals(isMealsOnlyPlan({ id: "m" }), false);
+});
+
+Deno.test("PERCURSO L4: o handler lê os itens dos planos e o plano de cada dia, e o modo não conta as refeições (ligações no código)", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replaceAll("\r\n", "\n");
+  assert(src.includes('.select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at, coach_plan_items(kind, categories)")'));
+  assert(src.includes('.select("plan_id, planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")\n        .in("plan_id", activePlanIds)'));
+  assert(src.includes("(activePlans || []).some((p: any) => !isMealsOnlyPlan(p)),\n    );"));
 });

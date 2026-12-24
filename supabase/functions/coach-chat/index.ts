@@ -6783,6 +6783,15 @@ export function buildCoachingModeContext(mode: CoachingMode): string {
     `orientação que pressuponha plano ou prova.`;
 }
 
+/** Um plano aceite só com refeições (save_meal_suggestions). Não é um microciclo
+ *  de treino: não trava uma proposta de treino, nem conta como plano no modo de
+ *  acompanhamento. Conta o que o plano tem todo, e não só o que falta. */
+// deno-lint-ignore no-explicit-any
+export function isMealsOnlyPlan(plan: any): boolean {
+  const items = plan?.coach_plan_items;
+  return Array.isArray(items) && items.length > 0 && items.every(isMealOnlyItem);
+}
+
 export function buildPlanContext(
   pendingItems: any[],
   activeItems: any[],
@@ -6805,6 +6814,10 @@ export function buildPlanContext(
   recentExecution: string[] = [],
 ): string | null {
   const sections: string[] = [];
+  const mealPlans = (activeMeta || []).filter(isMealsOnlyPlan);
+  const mealPlanIds = new Set(mealPlans.map((p) => p.id));
+  const mealItems = activeItems.filter((i) => mealPlanIds.has(i.plan_id));
+  const trainingItems = activeItems.filter((i) => !mealPlanIds.has(i.plan_id));
 
   /* Sem plano nenhum e sem passado: o que aí vem é o PRIMEIRO plano deste
      atleta. Sem isto dito por extenso, o modelo caía nas instruções de
@@ -6836,8 +6849,8 @@ export function buildPlanContext(
   }
 
   // Plano ACEITE em curso (itens futuros ou de hoje ainda pendentes)
-  if (activeItems.length > 0) {
-    const lines = activeItems.map((i) => {
+  if (trainingItems.length > 0) {
+    const lines = trainingItems.map((i) => {
       const refeicao = i.meal_suggestion ? ` [sugestão alimentar: ${i.meal_suggestion}]` : "";
       return `  - ${i.planned_date}: ${describeItem(i)}${i.notes ? ` (${i.notes})` : ""}${refeicao}`;
     });
@@ -6846,7 +6859,7 @@ export function buildPlanContext(
     const vinculo = boundPlan?.race_id
       ? `\n  ESTE PLANO PREPARA UMA PROVA: ao ajustá-lo (replace_active_plan=true) passa race_id="${boundPlan.race_id}" e period_end=${boundPlan.period_end} — o bloco continua a acabar no dia da prova; muda-se o que está lá dentro, não o objetivo.`
       : "";
-    const meta = (activeMeta || []).filter((p) => p && (p.period_start || p.period_end)).map((p) => {
+    const meta = (activeMeta || []).filter((p) => p && !mealPlanIds.has(p.id) && (p.period_start || p.period_end)).map((p) => {
       const bits = [`bloco de ${String(p.period_start ?? "?").slice(0, 10)} a ${String(p.period_end ?? "?").slice(0, 10)}`];
       if (typeof p.summary === "string" && p.summary.trim()) bits.push(`resumo: ${p.summary.trim().slice(0, 160)}`);
       if (p.race_lost_at) bits.push(`a prova a que estava ligado foi apagada a ${String(p.race_lost_at).slice(0, 10)} — o bloco ficou sem objetivo; fala disso com ele antes de propor seja o que for`);
@@ -6856,6 +6869,18 @@ export function buildPlanContext(
     sections.push(
       `PLANO ACEITE EM CURSO (microciclo ativo — NÃO propões plano novo a não ser que o atleta ` +
       `refira explicitamente um dos sinais de interrupção abaixo):\n${meta.length ? `${meta.join("\n")}\n` : ""}${lines.join("\n")}${vinculo}`
+    );
+  }
+
+  // Refeições aceites sem treino: ficam à vista, fora do PLANO ACEITE EM CURSO,
+  // que proíbe de propor. Depois da prova, era só isto que a proibia.
+  if (mealItems.length > 0) {
+    const periods = mealPlans.filter((p) => mealItems.some((i) => i.plan_id === p.id))
+      .map((p) => `de ${String(p.period_start ?? "?").slice(0, 10)} a ${String(p.period_end ?? "?").slice(0, 10)}`);
+    const lines = mealItems.map((i) => `  - ${i.planned_date}: ${i.meal_suggestion || "sem sugestão"}`);
+    sections.push(
+      `REFEIÇÕES ACEITES, SEM TREINO (${periods.join("; ")} — só sugestões alimentares: não contam como plano de treino ` +
+      `e não te impedem de propor treinos para esses dias):\n${lines.join("\n")}`,
     );
   }
 
@@ -9265,7 +9290,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // O modelo precisa de saber que existe para não propor outro sem sinal claro.
     const { data: activePlans } = await sb
       .from("coach_plans")
-      .select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at")
+      .select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at, coach_plan_items(kind, categories)")
       .eq("user_id", userId)
       .eq("status", "aceite")
       .gte("period_end", todayISO);
@@ -9276,7 +9301,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     if (activePlanIds.length > 0) {
       const { data } = await sb
         .from("coach_plan_items")
-        .select("planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")
+        .select("plan_id, planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")
         .in("plan_id", activePlanIds)
         .eq("status", "pendente")
         .gte("planned_date", todayISO)
@@ -9373,14 +9398,16 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     );
 
     /* Modo de acompanhamento — qual das quatro situações se aplica.
-       Usa activePlanIds (plano ACEITE cujo período cobre hoje) e não
+       Usa activePlans (plano ACEITE cujo período cobre hoje) e não
        activePlanItems: um plano em curso cujos dias restantes já passaram
        continua a ser um plano, e tratá-lo como "sem plano" faria a Carol
        mudar de registo a meio do microciclo. Uma proposta por aceitar
-       também não conta — ver resolveCoachingMode. */
+       também não conta — ver resolveCoachingMode. Nem um plano só de
+       refeições: «PROVA_COM_PLANO» dizia o contrário do contexto do plano. */
     const coachingMode = resolveCoachingMode(
       (upcomingRaces || []).length > 0,
-      activePlanIds.length > 0,
+      // deno-lint-ignore no-explicit-any
+      (activePlans || []).some((p: any) => !isMealsOnlyPlan(p)),
     );
 
     // ── Memória de longo prazo (ver runSaveCoachNote) ────────────────────
