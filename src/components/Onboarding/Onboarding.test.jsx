@@ -1334,6 +1334,38 @@ describe('Onboarding — 19.ª crítica: guardar o fim e a reentrada', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
+  // 20.ª crítica, P2: recuar durante «A guardar…» abria a prova editável, e o que se escrevia perdia-se.
+  it('enquanto guarda, os dois «Voltar» não recuam; acabado, o do ecrã volta a recuar', async () => {
+    let soltar;
+    const aGuardar = new Promise((r) => { soltar = r; });
+    wireSupabase();
+    const base = supabase.from.getMockImplementation();
+    let falhar = true;
+    supabase.from.mockImplementation((t) => {
+      if (t !== 'profiles') return base(t);
+      return { update: (p) => { profileUpdates.push(p); return { eq: () => aGuardar.then(() => ({ error: falhar ? { message: 'x' } : null })) }; } };
+    });
+    renderOnboarding({ onDone: vi.fn() });
+    percorrerTudo();
+    const fecho = passo();
+    clicar('Combinar o meu plano');
+    await screen.findByRole('button', { name: 'A guardar…' });
+    expect(screen.getByRole('button', { name: 'Voltar' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(passo()).toBe(fecho);
+    const antes = window.history.length;
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
+    expect(passo()).toBe(fecho);
+    // A entrada gasta pelo browser volta.
+    expect(window.history.length).toBe(antes + 1);
+    // A gravação falhou: fica no fecho, e o «Voltar» volta a recuar.
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Voltar' })).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(passo()).not.toBe(fecho);
+    falhar = false;
+  });
+
   it('reentrada: mudar a distância grava por cima da prova mostrada, pelo id', async () => {
     reentrar();
     irPara('prova');

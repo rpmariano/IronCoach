@@ -1090,7 +1090,12 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
   const emFalta = [['birth_date', 'a data de nascimento'], ['height_cm', 'a altura'], ['weight_kg', 'o peso']]
     .filter(([k]) => !String(draft[k] ?? '').trim()).map(([, n]) => n);
   const semDadosDeContas = emFalta.length > 0;
+  /* Enquanto grava, os dois «Voltar» ficam travados (20.ª crítica, P2): recuar abria o passo da prova
+     editável, o que se escrevia perdia-se e gravava-se o de antes, sem aviso. */
+  const savingRef = useRef(false);
+  savingRef.current = isSaving;
   const recuar = () => {
+    if (savingRef.current) return;
     if (step === PRIMEIRO) {
       /* Sair pelo «Voltar» guarda o que se escreveu (revisão 2 da 19.ª): apagava-o calado. A prova de um
          rascunho antigo já não se grava por cima da de agora (race_seed, em mergeOnboardingDraft). Grava-se
@@ -1120,6 +1125,11 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     const onPop = () => {
       // O recuo do fecho (desfazerEntradas): é nosso, a app não o vê.
       if (desfazendoRef.current) { desfazendoRef.current(); return true; }
+      // A gravar: fica no passo; a entrada que o browser gastou volta.
+      if (savingRef.current && entradasRef.current > 0) {
+        window.history.pushState(navState({ ironcoachNav: false, ironcoachArranque: entradasRef.current, sessao: sessaoRef.current }), '');
+        return true;
+      }
       if (entradasRef.current <= 0) {
         /* Nada nosso: o voltar é o da app, e sai do arranque. Grava-se o rascunho já, como no botão «Voltar»
            (5.ª revisão): à espera do debounce, perdia-se a última alteração. */
@@ -1297,7 +1307,7 @@ export default function Onboarding({ reentry = false, onDone, onSaving }) {
     >
       {(mostraVoltar || mostraProgresso) && (
         <div className="v2-arr-top">
-          <button type="button" aria-label="Voltar" onClick={recuar} className="v2-arr-back">
+          <button type="button" aria-label="Voltar" aria-disabled={isSaving || undefined} onClick={recuar} className="v2-arr-back">
             <ChevronLeft size={22} />
           </button>
           {mostraProgresso && (
