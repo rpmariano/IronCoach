@@ -19,7 +19,7 @@ O que isso não resolve:
 | O que pode acontecer | Efeito |
 |---|---|
 | O aceite falha a meio e o atleta não volta a tentar | O plano fica incompleto até ele aceitar outra vez |
-| A Carol faz outra proposta com uma aceite a meio | A primeira passa a `recusado`, e já não se consegue acabar |
+| A prova é apagada, ou passa para antes da proposta, com uma aceite a meio | A proposta passa a `recusado`, e já não se consegue acabar (`planos-seguidos-por-corrigir.md` §1) |
 | Um aparelho escreve os limites do plano muito depois de o outro ter acabado | O plano pode ficar com limites antigos |
 | Outra recusa chega entre dois passos do bloco novo | Vale o aceite, mas um treino feito pode voltar ao bloco fechado |
 | Duas propostas diferentes aceites ao mesmo tempo em dois aparelhos | Podem ficar dois planos aceites nos mesmos dias |
@@ -67,9 +67,9 @@ passava a existir em dois sítios (a coach-chat usa a de TypeScript), e os teste
 2. A app passa a chamá-la. Uma app antiga continua a escrever como hoje, e as duas convivem.
 3. Semanas depois, tirar da app o caminho antigo.
 
-Nenhuma Edge Function muda. A coach-chat continua a marcar como `recusado` uma proposta antiga; com
-a proposta trancada, ou o faz antes do aceite, ou espera e já a encontra aceite. Para a segunda
-hipótese dar certo, esse `update` precisa de exigir `status = 'proposto'`, e hoje não exige.
+Nenhuma Edge Function muda. A coach-chat já só marca como `recusado` uma proposta por decidir que
+ninguém começou a aceitar (`status = 'proposto'` e `accepted_at` a nulo, no próprio `update`): com a
+proposta trancada, ou o faz antes do aceite, ou espera e já a encontra aceite.
 
 ## 5. A decidir
 
