@@ -4505,6 +4505,39 @@ export function maintenanceGapError(rows: any[], races: { name: string; date: st
   return null;
 }
 
+/** Uma proposta com accepted_at e ainda 'proposto' foi aceite a meio (answerPlan,
+ *  src/store/index.js): o plano antigo já perdeu treinos, e os novos ainda estão
+ *  nela. Recusá-la deixava o atleta sem uns e sem os outros. */
+export function halfAcceptedError(plan: { period_start?: string | null; period_end?: string | null }): string {
+  return `Erro: o atleta começou a aceitar a proposta de ${String(plan.period_start ?? "?").slice(0, 10)} a ${String(plan.period_end ?? "?").slice(0, 10)}, ` +
+    `e a aceitação ficou a meio. Nada foi gravado: não podes propor outro plano enquanto essa proposta não estiver aceite. ` +
+    `Diz-lhe que tem de acabar de a aceitar aqui no Coach (tocar outra vez em aceitar); só depois propões o plano novo.`;
+}
+
+/** Recusa as propostas que a nova substitui. Só as que ninguém começou a aceitar:
+ *  a condição vai no próprio update, por isso um aceite que comece entretanto
+ *  ganha. Devolve o erro para a Carol, ou null se a nova pode seguir. */
+// deno-lint-ignore no-explicit-any
+async function refusePendingPlans(sb: any, ids: string[]): Promise<string | null> {
+  const { data: refused, error } = await sb.from("coach_plans").update({ status: "recusado" })
+    .in("id", ids).eq("status", "proposto").is("accepted_at", null).select("id");
+  if (error) return `Erro ao gravar o plano: ${error.message}`;
+  const refusedIds: string[] = (refused || []).map((p: { id: string }) => p.id);
+  const left = ids.filter((id) => !refusedIds.includes(id));
+  if (!left.length) return null;
+  // Alguma ficou de fora: ou já foi respondida, ou o aceite dela começou agora.
+  const { data: still, error: stillErr } = await sb.from("coach_plans").select("id, period_start, period_end")
+    .in("id", left).eq("status", "proposto");
+  if (!stillErr && !(still || []).length) return null;
+  // Não se propõe nada, e por isso as outras (as partes seguintes, por exemplo)
+  // voltam a estar por decidir.
+  if (refusedIds.length) {
+    const { error: backErr } = await sb.from("coach_plans").update({ status: "proposto" }).in("id", refusedIds).eq("status", "recusado");
+    if (backErr) console.warn("coach-chat: propostas por repor:", backErr.message);
+  }
+  return stillErr ? `Erro ao gravar o plano: ${stillErr.message}` : halfAcceptedError(still[0]);
+}
+
 export async function runProposeTrainingPlan(
   // deno-lint-ignore no-explicit-any
   sb: any, userId: string, args: any, seriesIntents: Record<string, SeriesIntent> | null = null,
@@ -4593,6 +4626,19 @@ export async function runProposeTrainingPlan(
     return `Erro: numa parte de um plano partido, o período é o da semana dela — period_end tem de ser no máximo ` +
       `${addDaysISO(period_start, MAX_PLAN_SPAN_DAYS - 1)} (está ${period_end}). Mantém o race_id e o plan_until; o bloco junta as partes sozinho quando o atleta as aceita.`;
   }
+
+  // As propostas por decidir. Uma aceite a meio trava tudo, antes das outras
+  // regras: não se propõe por cima dela (halfAcceptedError). Sem as ler não se
+  // sabe se há uma, e não se propõe.
+  const { data: pendingPlans, error: pendingErr } = await sb
+    .from("coach_plans")
+    .select("id, race_id, period_start, period_end, accepted_at, coach_plan_items(kind)")
+    .eq("user_id", userId)
+    .eq("status", "proposto");
+  if (pendingErr) return `Erro ao ler as propostas por decidir: ${pendingErr.message}`;
+  // deno-lint-ignore no-explicit-any
+  const halfAccepted = (pendingPlans || []).find((p: any) => p.accepted_at);
+  if (halfAccepted) return halfAcceptedError(halfAccepted);
 
   // As provas agendadas no período (e até 2 dias depois — 3 com uma jornada
   // para atacar —, para a véspera de uma prova logo a seguir ao plano): o dia
@@ -5029,11 +5075,6 @@ export async function runProposeTrainingPlan(
   // parte não é continuação e recusou todas as pendentes que havia, por isso
   // o que fica pendente antes da semana desta é a cadeia. Uma proposta que
   // não é continuação recusa tudo, as partes incluídas.
-  const { data: pendingPlans } = await sb
-    .from("coach_plans")
-    .select("id, race_id, period_end, coach_plan_items(kind)")
-    .eq("user_id", userId)
-    .eq("status", "proposto");
   // Uma pendente só é parte da cadeia se uma mensagem da Carol a deu como
   // parte (2.ª revisão do lote, R4): a coach_messages.plan_continuation dessa
   // parte começa no dia a seguir ao fim dela. Sem isso — uma pendente qualquer
@@ -5070,7 +5111,8 @@ export async function runProposeTrainingPlan(
     // deno-lint-ignore no-explicit-any
     .map((p: any) => p.id);
   if (stalePendingIds.length > 0) {
-    await sb.from("coach_plans").update({ status: "recusado" }).in("id", stalePendingIds);
+    const refused = await refusePendingPlans(sb, stalePendingIds);
+    if (refused) return refused;
   }
 
   const { data: plan, error: planErr } = await sb

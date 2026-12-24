@@ -12,7 +12,7 @@
 // isso acontece na app.
 
 import { assertEquals, assert } from "jsr:@std/assert@1";
-import { runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
+import { halfAcceptedError, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
 
 // ─── Supabase falso com estado ───────────────────────────────────────────
@@ -98,6 +98,7 @@ function createFakeDb(seed: Record<string, Row[]> = {}) {
       neq(c: string, v: unknown) { filters.push((r) => r[c] !== v); return api; },
       gte(c: string, v: unknown) { filters.push((r) => r[c] >= (v as never)); return api; },
       lte(c: string, v: unknown) { filters.push((r) => r[c] <= (v as never)); return api; },
+      is(c: string, v: unknown) { filters.push((r) => (r[c] ?? null) === v); return api; },
       in(c: string, vals: unknown[]) { filters.push((r) => vals.includes(r[c])); return api; },
       order(c: string, o?: { ascending?: boolean }) { orderCol = c; orderAsc = o?.ascending !== false; return api; },
       limit(n: number) { limitN = n; return api; },
@@ -659,3 +660,105 @@ Deno.test("PERCURSO J5: sem plano, mais de um dia cria um plano PROPOSTO só de 
   assert(db.coach_plan_items.every((i) => isMealOnlyItem(i)));
 });
 
+// ─── PERCURSO K: a Carol e uma proposta aceite a meio ────────────────────
+// Um aceite que falha a meio deixa a proposta 'proposto' com accepted_at: o
+// plano antigo já perdeu treinos, e os novos ainda estão nela (answerPlan, em
+// src/store/index.js). Recusá-la deixava o atleta sem uns e sem os outros.
+
+const half = (o: Row = {}): Row => ({
+  id: "meio", user_id: USER, status: "proposto", accepted_at: `${today}T09:00:00Z`,
+  period_start: today, period_end: plus(6), race_id: null, ...o,
+});
+const run = (id: string, plan_id: string, n = 1, o: Row = {}): Row => ({
+  id, plan_id, user_id: USER, planned_date: plus(n), kind: "corrida", status: "pendente", ...o,
+});
+const HALF_ERROR = halfAcceptedError({ period_start: today, period_end: plus(6) });
+
+Deno.test("PERCURSO K1: com uma proposta aceite a meio, a Carol não propõe outra, e nada muda na base", async () => {
+  for (const [nome, seed, args, part] of [
+    ["treino", [run("i1", "meio")], trainingPlan(), null],
+    ["a substituir o plano ativo", [run("i1", "meio")], trainingPlan({ replace_active_plan: true }), null],
+    // Os treinos já passaram para o plano: a proposta está vazia, e falta apagá-la.
+    ["já sem treinos", [], trainingPlan(), null],
+    ["só de refeições", [run("i1", "meio", 1, { kind: "descanso", categories: ["so-refeicoes"] })], trainingPlan(), null],
+    // A parte seguinte de um plano partido também espera.
+    ["numa parte", [run("i1", "meio")], trainingPlan({ period_start: plus(7), period_end: plus(13), items: [
+      { planned_date: plus(8), kind: "corrida", training_type: "continuo", target_distance_km: 8 },
+    ] }), { from: plus(7), to: plus(13), part: 2, of: 2, until: plus(13) }],
+  ] as [string, Row[], Row, Row | null][]) {
+    // Outra por decidir, ao lado: também não se recusa por causa de um plano que não chegou a haver.
+    const outra = half({ id: "outra", accepted_at: null });
+    const { sb, db } = createFakeDb({ coach_plans: [half(), outra], coach_plan_items: [...seed, run("i2", "outra", 2)] });
+    const antes = structuredClone(db);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(await runProposeTrainingPlan(sb, USER, args, null, part as any), HALF_ERROR, nome);
+    assertEquals(db, antes, nome);
+  }
+});
+
+Deno.test("PERCURSO K2: depois de acabar de a aceitar, a Carol já pode propor", async () => {
+  const { sb, db } = createFakeDb({ coach_plans: [half()], coach_plan_items: [run("i1", "meio")] });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  db.coach_plans[0].status = "aceite";
+  assert((await runProposeTrainingPlan(sb, USER, trainingPlan())).startsWith("Plano criado"));
+  assertEquals(db.coach_plans.map((p) => p.status), ["aceite", "proposto"]);
+});
+
+/** O aceite de `id` muda a proposta mesmo antes de a Carol a recusar: depois de ela a ter lido. */
+function changeBeforeRefusal(sb: Row, db: Record<string, Row[]>, id: string, change: Row) {
+  const from = sb.from;
+  sb.from = (table: string) => ({
+    ...from(table),
+    update: (p: Row) => {
+      if (table === "coach_plans" && p.status === "recusado") Object.assign(db.coach_plans.find((x) => x.id === id)!, change);
+      return from(table).update(p);
+    },
+  });
+}
+
+Deno.test("PERCURSO K3: o aceite começa entre a leitura e a recusa — a proposta fica, e as outras voltam a estar por decidir", async () => {
+  const { sb, db } = createFakeDb({
+    coach_plans: [half({ accepted_at: null }), half({ id: "outra", accepted_at: null, period_start: plus(7), period_end: plus(13) })],
+    coach_plan_items: [run("i1", "meio"), run("i2", "outra", 8)],
+  });
+  changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"], ["outra", "proposto"]]);
+  assertEquals(db.coach_plan_items.map((i) => i.id), ["i1", "i2"]);
+});
+
+Deno.test("PERCURSO K4: aceite por inteiro entre a leitura e a recusa — o plano aceite não passa a recusado", async () => {
+  // Sem data também: um plano aceite antigo pode não a ter.
+  for (const accepted_at of [`${today}T10:00:00Z`, null]) {
+    const { sb, db } = createFakeDb({ coach_plans: [half({ accepted_at: null })], coach_plan_items: [run("i1", "meio")] });
+    changeBeforeRefusal(sb, db, "meio", { accepted_at, status: "aceite" });
+    assert((await runProposeTrainingPlan(sb, USER, trainingPlan())).startsWith("Plano criado"));
+    assertEquals(db.coach_plans.map((p) => p.status), ["aceite", "proposto"]);
+  }
+});
+
+Deno.test("PERCURSO K5: sem conseguir ler ou recusar as propostas por decidir, não se propõe outra", async () => {
+  // As leituras das propostas: a primeira, e a que confirma as que ficaram por recusar.
+  for (const falha of ["ler", "recusar", "confirmar"]) {
+    const { sb, db } = createFakeDb({ coach_plans: [half({ accepted_at: null })], coach_plan_items: [run("i1", "meio")] });
+    if (falha === "confirmar") changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+    const from = sb.from;
+    // deno-lint-ignore no-explicit-any
+    const erro: any = { then: (ok: (v: unknown) => void) => ok({ data: null, error: { message: "rede" } }) };
+    for (const m of ["eq", "in", "is", "select"]) erro[m] = () => erro;
+    let recusou = false;
+    // deno-lint-ignore no-explicit-any
+    sb.from = (table: string): any => {
+      const t = from(table);
+      if (table !== "coach_plans") return t;
+      return {
+        ...t,
+        select: (c: string) => (falha === "ler" && c.includes("accepted_at")) || (falha === "confirmar" && recusou) ? erro : t.select(c),
+        update: (p: Row) => { recusou = true; return falha === "recusar" ? erro : t.update(p); },
+      };
+    };
+    const r = await runProposeTrainingPlan(sb, USER, trainingPlan());
+    assert(r.startsWith("Erro") && r.includes("rede"), `${falha}: ${r}`);
+    assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"]], falha);
+  }
+});

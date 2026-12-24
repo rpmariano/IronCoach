@@ -329,7 +329,9 @@ function makePlanSb(opts: { planError?: any; itemsError?: any; activePlans?: any
           update: (_data: unknown) => ({
             in: (_col: string, ids: string[]) => {
               calls.supersededIds.push(...ids);
-              return Promise.resolve({ error: null });
+              // deno-lint-ignore no-explicit-any
+              const q: any = { eq: () => q, is: () => q, select: () => Promise.resolve({ data: ids.map((id) => ({ id })), error: null }) };
+              return q;
             },
           }),
         };
