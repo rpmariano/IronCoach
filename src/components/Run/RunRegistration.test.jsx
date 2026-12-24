@@ -2597,6 +2597,48 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
     await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.objectContaining({ runId: 'run-auto-5' })));
   });
 
+  /* Revisão do print trocado, 3.ª ronda, 5: um treino do plano escolhido e depois uma prova. Os alvos da prova
+     substituem todos os do treino (a duração fica vazia), e o treino só se conclui com a prova se for o item dela
+     (specs/plano-de-treino.md §5.4: um treino nunca passa para a corrida de uma prova). */
+  async function treinoDepoisProva(planItems, run, { usarPlano = true } = {}) {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    const prova = { id: 'race-hoje', name: 'Dez de Belém', date: hoje, race_type: 'estrada', distance_km: 10, status: 'agendada' };
+    const completePlanItem = vi.fn().mockResolvedValue(undefined);
+    const originalComplete = useAppStore.getState().completePlanItem;
+    onTestFinished(() => useAppStore.setState({ completePlanItem: originalComplete }));
+    useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [prova], runRacePrefill: null, shoes: [], coachPlans: [{ id: 'plano-1', status: 'aceite' }], coachPlanItems: planItems(hoje), completePlanItem });
+    mocks.invoke.mockResolvedValue({ data: { run: { ...run, date: hoje } }, error: null });
+    render(<RunRegistration onClose={onClose} />);
+    if (usarPlano) {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Treino do plano' })).getByRole('button', { name: /^Usar o plano/ }));
+      expect(document.getElementById('rr-duracao').value).not.toBe('');
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-hoje' } });
+    const duracao = document.getElementById('rr-duracao').value;
+    fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '45:00' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '45:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar (resultado|corrida)$/i }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalled(), ESPERA);
+    return { completePlanItem, duracao };
+  }
+  const treino = (d) => ({ id: 'item-longo', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'longo', title: 'Longo', target_distance_km: 15, target_duration: 5400 });
+
+  it('treino do plano e depois uma prova: a duração do treino sai, e o treino não se conclui com a prova', async () => {
+    const { completePlanItem, duracao } = await treinoDepoisProva((d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }], { id: 'run-p5', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700 });
+    expect(duracao).toBe('');
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-prova', expect.anything()));
+    expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+  });
+
+  it('o caminho contrário: a prova sem treino escolhido antes conclui o item da prova, e só esse', async () => {
+    const { completePlanItem } = await treinoDepoisProva((d) => [treino(d), { id: 'item-prova', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'prova' }], { id: 'run-p5b', kind: 'competicao', name: 'Dez de Belém', distance_km: 10, duration_seconds: 2700 }, { usarPlano: false });
+    await waitFor(() => expect(completePlanItem).toHaveBeenCalledTimes(1));
+    expect(completePlanItem.mock.calls[0][0]).toBe('item-prova');
+  });
+
   it('um parkrun de 5 km no dia de uma meia agendada NÃO fecha a meia: cria a sua própria prova', async () => {
     const meia = { id: 'race-meia', name: 'Meia de Lisboa', date: '2026-09-20', race_type: 'estrada', distance_km: 21.0975, status: 'agendada', race_priority: 'a' };
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [meia], runRacePrefill: null, shoes: [], coachPlans: [], coachPlanItems: [] });

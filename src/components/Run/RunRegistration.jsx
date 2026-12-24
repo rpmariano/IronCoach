@@ -1020,12 +1020,23 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setRunDate(ev.date);
     setCompletedRaceType(raceTypeFromRaceEvent(ev));
     /* A distância, o D+ e a hora da agenda são os alvos (revisão do bloco A, print trocado, 2.ª ronda): os campos
-       alvo e os vazios passam para os da prova nova; os lidos e os escritos ficam. */
+       alvo e os vazios passam para os da prova nova; os lidos e os escritos ficam. Os alvos da prova substituem
+       todos os de um treino do plano escolhido antes, a duração incluída, que fica vazia (3.ª ronda, 5). */
     aplicarAlvos({
       runDistance: ev.distance_km ? String(ev.distance_km) : '',
+      runDuration: '',
       elevationGain: ev.elevation_gain_m ? String(ev.elevation_gain_m) : '',
       runStartTime: ev.start_time ? startTimeInputValue(ev.start_time) || '' : '',
+      runTrainingType: TIPO_OMISSAO,
     });
+    /* Um treino nunca passa para a corrida de uma prova (specs/plano-de-treino.md §5.4): o treino do plano escolhido
+       antes só fica ligado se for o item dessa prova; senão a ligação sai, e é o item da prova que se conclui. */
+    const ligado = completingPlanItemRef.current;
+    const daProva = ligado && isRacePlanItem(ligado) && String(ligado.planned_date || '').slice(0, 10) === String(ev.date || '').slice(0, 10);
+    if (ligado && !daProva) {
+      completingPlanItemRef.current = null;
+      if (planChoice?.mode === 'plano') setPlanChoice(null);
+    }
     trazidoDaProvaRef.current = { name: nome };
   };
 
