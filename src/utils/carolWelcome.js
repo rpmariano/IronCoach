@@ -662,6 +662,9 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
     const fase = raceDayPhaseAt(race, { hour, minute });
     return fase === 'porRegistar' ? 'depois' : fase;
   };
+  /* Sem hora marcada é 'antes' o dia todo; com uma corrida registada hoje, a partir das 9h, pergunta-se
+     pela prova, como antes (revisão da 20.ª, ponto 5). */
+  const corridaNaProvaSemHora = (race) => !horaDe(race) && hour >= 9 && !!kHoje;
   /* Já depois da partida: com uma corrida registada, pergunta-se pela prova;
      a correr, fica o pedido para quando cortar a meta; depois, o registo. */
   const linhaDepoisDaPartida = (race) => {
@@ -689,7 +692,7 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
     const comPlano = (data.coachPlans || []).some((p) => p?.status === 'aceite' && race.id && p.race_id === race.id)
       || planFor(hoje, data).some(isRacePlanItem);
     lines.push(`${race.name || 'A tua prova'}${partida(race)}.`);
-    if (momento !== 'antes') lines.push(linhaDepoisDaPartida(race));
+    if (momento !== 'antes' || corridaNaProvaSemHora(race)) lines.push(linhaDepoisDaPartida(race));
     else if (falta != null && falta > 4 * 60) lines.push(comPlano ? 'Até à partida, poupa as pernas. O trabalho está feito.' : 'Até à partida, poupa as pernas.');
     else if (comPlano) {
       lines.push(Number(race.distance_km) >= 21
@@ -765,7 +768,7 @@ export function buildWelcome(variant, data = {}, now = new Date(), timeZone = we
   const linhaDaProvaDeHoje = () => {
     if (diaHoje.tipo === 'provaFeita') return linhaDaCorrida(() => null) || P.provaRegistada[0];
     const hora = horaDe(diaHoje.prova);
-    if (momentoDaProva(diaHoje.prova) === 'antes') {
+    if (momentoDaProva(diaHoje.prova) === 'antes' && !corridaNaProvaSemHora(diaHoje.prova)) {
       return hora ? pick(P.provaAntes(hora), 'provaAntes') : `Hoje é ${diaHoje.prova.name ? `a prova: ${diaHoje.prova.name}` : 'dia de prova'}.`;
     }
     return linhaDepoisDaPartida(diaHoje.prova);

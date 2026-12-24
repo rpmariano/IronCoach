@@ -398,7 +398,10 @@ describe('o dia da prova (backlog CarolCard.jsx:201)', () => {
     const eve = eveDe(r);
     for (const hhmm of ['07:00', '10:40', '13:00', '20:00']) {
       const { text, action, secondary } = linhaDaProvaDeHoje({ race: r, eve, agora: at(`2026-09-26T${hhmm}:00`) });
-      expect(text, hhmm).toMatch(/^Hoje é dia de prova: Corrida do Tejo\. Pequeno-almoço 2 h 45 antes da partida/);
+      // Antes das 9h, o conselho da manhã; depois, sem plano, nada de horas contadas a partir de uma partida
+      // que não se conhece (revisão da 20.ª).
+      if (hhmm === '07:00') expect(text, hhmm).toMatch(/^Hoje é dia de prova: Corrida do Tejo\. Pequeno-almoço 2 h 45 antes da partida/);
+      else expect(text, hhmm).toBe(FRASES.provaSemHoraSemPlano);
       expect(FRASES.provaPorRegistar).not.toContain(text);
       expect(action).toEqual({ label: 'Registar a prova', raceId: 'r1', registar: true });
       expect(secondary).toEqual({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: 'r1' });

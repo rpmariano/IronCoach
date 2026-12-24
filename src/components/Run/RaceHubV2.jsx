@@ -153,7 +153,8 @@ function PlanTools({ plan, race, moment, onGoToEdit, onFetchWebInfo, fetchingWeb
       ) : (
         <div className="v2-plan-row">
           <p className="v2-sub" data-testid="race-pacing-start-time-missing">{moment === 'dia' ? 'A hora de partida está por marcar.' : 'Sem hora de partida: marca-a para eu planear a véspera.'}</p>
-          {onGoToEdit && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={onGoToEdit}>Marcar a hora</button>}
+          {/* Um só «Marcar a hora» no hub (revisão da 20.ª), com o destino do Início: os Detalhes, com o foco na hora. */}
+          {(onGoToEdit || race?.id) && <button type="button" className="v2-link v2-link-inline" data-testid="race-pacing-edit" onClick={() => (race?.id ? runRaceAction({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: race.id }) : onGoToEdit())}>Marcar a hora</button>}
         </div>
       )}
       {plan?.effortMode && (
@@ -315,10 +316,6 @@ export default function RaceHubV2({
             hora, não se sabe quando parte, e fica. */}
         {moment === 'dia' && canRegister && !partiu && !(race?.start_time && racePhase === 'antes') && (
           <button type="button" className="v2-btn is-race" data-testid="race-hub-register" onClick={onRegister}>Registar a prova</button>
-        )}
-        {/* Sem hora (20.ª crítica, P1 9): marca-se aqui, e a partir daí a régua sabe quando acaba. */}
-        {moment === 'dia' && canRegister && !partiu && !race?.start_time && race?.id && (
-          <button type="button" className="v2-btn is-quiet" data-testid="race-hub-set-time" onClick={() => runRaceAction({ kind: 'openRaceTime', label: 'Marcar a hora', raceId: race.id })}>Marcar a hora</button>
         )}
 
         {/* Longe, com os dois: a diferença em número e a leitura, numa grelha de dois. */}

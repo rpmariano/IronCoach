@@ -170,6 +170,8 @@ export const FRASES = {
      hoje já passou» (20.ª crítica, P1 9). Aprovada pelo Rui (2026-12-23). Só com o plano km a km à vista
      (o hub) ou a um toque (o Início); com a prova registada, nunca. */
   provaSemHora: 'Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço. Se ainda vais correr, o plano está aqui.',
+  // Sem plano km a km (revisão da 20.ª): sem contar horas a partir de uma partida que não se conhece. POR APROVAR.
+  provaSemHoraSemPlano: 'Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço.',
   provaFeita: (k) => `Vi os ${k} km da prova de hoje. Quero fazer o balanço contigo.`,
   provaFeitaSemCorrida: 'A prova de hoje já passou. Conta-me como correu.',
   semPlano: 'Ainda não temos plano. Diz-me o que queres preparar e monto-o contigo.',
@@ -439,7 +441,7 @@ export function linhaDaProvaDeHoje({ race, eve, firstKmPaceLabel = null, agora =
     // Uma corrida registada hoje pode ter sido a prova: pergunta-se por ela, como com hora marcada.
     const k = hour >= 9 ? kmFalado(kmHoje) : null;
     if (k) return { text: FRASES.provaComCorrida(k), action: abrir };
-    if (firstKmPaceLabel && hour >= 9) return { text: FRASES.provaSemHora, action: registar, secondary: marcarHora };
+    if (hour >= 9) return { text: firstKmPaceLabel ? FRASES.provaSemHora : FRASES.provaSemHoraSemPlano, action: registar, secondary: marcarHora };
     return { text: `${cabeca}. Pequeno-almoço 2 h 45 antes da partida, água aos goles até 45 min antes.${plano}`, action: registar, secondary: marcarHora };
   }
 
