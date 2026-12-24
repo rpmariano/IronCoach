@@ -181,3 +181,47 @@ describe('corrida: a hora, o tipo e a data do print tirado', () => {
     expect(hora()).toBe('07:15');
   });
 });
+
+/* Revisão do bloco A, print trocado, 4: print e diploma com o mesmo tempo oficial e o mesmo lugar; tirar o print
+   apagava os que o diploma também tinha dado. */
+describe('prova: o diploma e o print com os mesmos valores', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const PROVA = { id: 'race-1', name: 'Meia de Lisboa', date: '2026-12-20', distance_km: 21.1, race_type: 'estrada', race_priority: 'a', target_time: '1:52:00', status: 'concluida' };
+  const oficial = () => document.getElementById('rr-tempo-oficial')?.value ?? null;
+  const lugar = () => document.getElementById('rr-posicao')?.value ?? null;
+  const diplomaInput = () => document.querySelector('input[type=file][accept*="pdf"]');
+
+  const montar = async (diploma) => {
+    useAppStore.setState({ raceEvents: [PROVA], runRacePrefill: { raceId: 'race-1' } });
+    mocks.invoke.mockImplementation(async (fn) => (fn === 'analyze-diploma'
+      ? { data: { reading: diploma }, error: null }
+      : lido({ distance_km: 21.3, duration_seconds: 6010, official_time_seconds: 6000, position: 123 })));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(50);
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Print 1');
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints/ }));
+    await T(150);
+    expect(oficial()).toBe('1:40:00');
+    expect(lugar()).toBe('123');
+    fireEvent.change(diplomaInput(), { target: { files: [new File(['d'], 'd.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(mocks.invoke.mock.calls.some((c) => c[0] === 'analyze-diploma')).toBe(true));
+    await T(150);
+  };
+
+  it('tirar o print deixa o tempo oficial e o lugar que o diploma deu', async () => {
+    await montar({ chip_time_seconds: 6000, position: 123 });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remover print 1/ })[0]);
+    await T(80);
+    expect(oficial()).toBe('1:40:00');
+    expect(lugar()).toBe('123');
+  });
+
+  it('o caminho contrário: o diploma sem lugar, e o lugar que só veio do print sai com ele', async () => {
+    await montar({ chip_time_seconds: 6000 });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remover print 1/ })[0]);
+    await T(80);
+    expect(oficial()).toBe('1:40:00');
+    expect(lugar() ?? '').toBe('');
+  });
+});

@@ -1645,6 +1645,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (values.bibNumber) setBibNumber(values.bibNumber);
     if (values.gunTimeSeconds) setGunTimeSeconds(values.gunTimeSeconds);
     if (values.officialSplits) setOfficialSplits(values.officialSplits);
+    /* O que o diploma deu deixa de ser do print (revisão do bloco A, print trocado, 4): com o mesmo valor nos
+       dois, tirar o print apagava o tempo oficial e o lugar que o diploma também tinha dado. */
+    const doDiploma = ['officialTime', 'position'].filter((k) => values[k]);
+    if (doDiploma.some((k) => k in fromReadRef.current)) {
+      const next = { ...fromReadRef.current };
+      for (const k of doDiploma) delete next[k];
+      fromReadRef.current = next;
+      setFromRead(next);
+    }
     setIsFormDirty(true);
     diplomaReading.markApplied();
   };
