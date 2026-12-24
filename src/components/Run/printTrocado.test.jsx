@@ -303,3 +303,121 @@ describe('corrida: dois lidos, um tirado', () => {
     expect(screen.getByText(/carrega em «Guardar corrida»/)).toBeInTheDocument();
   });
 });
+
+/* Revisão do bloco A, print trocado, 2.ª ronda: uma regra só para a origem de cada campo (vazio, alvo, lido,
+   escrito; utils/fieldOrigins.js). Os três casos que os remendos deixavam abertos, e os que a regra fecha. */
+describe('corrida: a origem de cada campo', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const hora = () => document.querySelector('input[type="time"]')?.value ?? null;
+  const abreTudo = () => { document.querySelectorAll('button[aria-expanded="false"]').forEach((b) => { if (/dados|relógio|passo|Mais/i.test(b.textContent)) fireEvent.click(b); }); };
+  const item = (km) => ({ id: `it${km}`, plan_id: 'p1', planned_date: todayISO(), kind: 'corrida', training_type: 'longo', status: 'pendente', title: `Longo ${km}`, target_distance_km: km });
+  afterEach(() => { useAppStore.setState({ planItemPrefill: null }); });
+
+  it('a) plano de 15 km, print com 14,2, ele corrige para 15, outro print com 14,2: fica 15', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 14.2 })).mockResolvedValueOnce(lido({ distance_km: 14.2 }));
+    useAppStore.setState({ planItemPrefill: item(15), coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [item(15)] });
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('14,2');
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '15' } });
+    await juntar(2);
+    await ler(2);
+    expect(dist()).toBe('15');
+    expect(screen.getByText(/Já tinhas escrito esses valores\. Ficaram os teus\./)).toBeInTheDocument();
+  });
+
+  it('b) prova de 21,1, print com 21,3, troca para a de 10 km e tira o print: 10, nunca 21,1', async () => {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    useAppStore.setState({ raceEvents: [
+      { id: 'race-1', name: 'Meia de Lisboa', date: hoje, distance_km: 21.1, race_type: 'estrada', status: 'agendada' },
+      { id: 'race-2', name: 'Dez de Belém', date: hoje, distance_km: 10, race_type: 'estrada', status: 'agendada' },
+    ] });
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.3 }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(dist()).toMatch(/^21[.,]1$/);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toMatch(/^21[.,]3$/);
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-2' } });
+    expect(dist()).toMatch(/^21[.,]3$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(60);
+    expect(dist()).toBe('10');
+  });
+
+  it('c) plano de 15 km, print só com a FC, «Mudar» para o de 8 km: ficam os alvos de 8, e um print com 8,2 entra', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ avg_heart_rate_bpm: 150 })).mockResolvedValueOnce(lido({ distance_km: 8.2 }));
+    useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [item(15), item(8)] });
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    const region = () => screen.getByRole('region', { name: 'Treino do plano' });
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Usar o plano/ })[0]);
+    expect(dist()).toBe('15');
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('15');
+    fireEvent.click(within(region()).getByRole('button', { name: 'Mudar' }));
+    const usar = within(region()).getAllByRole('button', { name: /^Usar o plano/ });
+    fireEvent.click(usar.find((b) => /8/.test(b.closest('li,div')?.textContent || b.textContent)) || usar.at(-1));
+    expect(dist()).toBe('8');
+    await juntar(2);
+    await ler(2);
+    expect(dist()).toBe('8,2');
+  });
+
+  it('a hora escrita durante a leitura fica (a leitura usa o valor de quando acaba)', async () => {
+    let solta;
+    mocks.invoke.mockReturnValueOnce(new Promise((r) => { solta = r; }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    await juntar(1);
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints/ }));
+    await T(20);
+    abreTudo();
+    fireEvent.change(document.querySelector('input[type="time"]'), { target: { value: '06:45' } });
+    await act(async () => { solta(lido({ distance_km: 10, start_time: '18:30' })); });
+    await T(80);
+    abreTudo();
+    expect(hora()).toBe('06:45');
+  });
+
+  it('o tipo escolhido à mão não se perde ao recarregar: a leitura seguinte não o troca', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, training_type: 'longo' }));
+    const r = render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText(/Tipo de treino/), { target: { value: 'intervalos' } });
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '9' } });
+    await T(750);
+    r.unmount();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(100);
+    expect(screen.getByLabelText(/Tipo de treino/)).toHaveValue('intervalos');
+    await juntar(1);
+    await ler(1);
+    expect(screen.getByLabelText(/Tipo de treino/)).toHaveValue('intervalos');
+  });
+
+  it('um segundo print só com a hora, tirado: a hora dele sai, os valores do primeiro ficam', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 })).mockResolvedValueOnce(lido({ start_time: '18:30' }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    await juntar(2);
+    await ler(2);
+    abreTudo();
+    expect(hora()).toBe('18:30');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await T(60);
+    // O 1.º continua lido: a nova leitura (pedida pelo botão) é que decide; a hora do 2.º não se grava.
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 }));
+    await ler(3);
+    abreTudo();
+    expect(hora() ?? '').toBe('');
+    expect(dist()).toBe('10');
+  });
+});

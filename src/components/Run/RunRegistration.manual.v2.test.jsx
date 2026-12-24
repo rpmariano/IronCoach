@@ -468,7 +468,7 @@ describe('O registo à mão · uma corrida do plano já gravada (revisão de 202
     fireEvent.click(screen.getByTestId('v2-runreg-save'));
     // Logo que o servidor responde, sem esperar pelo debounce do rascunho.
     await waitFor(() => expect(completar).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, planValues: {}, runDistance: '10.5' });
+    expect(JSON.parse(localStorage.getItem('ironcoach:corrida-rascunho:nova:i1'))).toMatchObject({ createdRun: { id: 'run-m' }, createdManual: true, origens: {}, runDistance: '10.5' });
     unmount();
     completar.mockImplementation(async () => true);
     render(<RunRegistration onClose={vi.fn()} />);

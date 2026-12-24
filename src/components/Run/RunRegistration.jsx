@@ -54,6 +54,7 @@ import { isRacePlanItem, planItemTitle, planItemWithDay } from '../../utils/home
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import useSavedLock from '../shared/registration/useSavedLock';
+import { origemDe, abertoALeitura, podar, marcar, largarLidos, trocarAlvos, alvosParaEscritos } from '../../utils/fieldOrigins';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -197,6 +198,7 @@ const IMAGE_ONLY_DETAIL_KEYS = new Set(['regularity_score', 'recommended_hydrati
 /* A leitura dos prints ("Ler os prints e preencher", analyze-run mode preview):
    o que ela devolve → o campo do formulário. Só se enchem os campos vazios —
    o que o atleta escreveu ganha (registo unificado, decisão 6). */
+const TIPO_OMISSAO = 'continuo';
 const PREVIEW_FIELDS = [
   ['distance_km', 'runDistance', (v) => String(v)],
   ['duration_seconds', 'runDuration', (v) => formatDuration(v)],
@@ -333,10 +335,6 @@ const runFormValues = (r) => {
 };
 
 const zonasAssinatura = (zonas) => JSON.stringify((zonas || []).map((z) => [String(z.zone), String(z.minutes)]));
-/** Os campos que vieram de uma leitura e ninguém mudou desde então (revisão do bloco A, 2). */
-const lidosIntactos = (form, fromRead) => Object.entries(fromRead || {})
-  .filter(([k, v]) => form?.[k] !== '' && form?.[k] !== null && form?.[k] !== undefined && String(form[k]) === v)
-  .map(([k]) => k);
 const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s) => [String(s.distance_km ?? ''), String(s.minutes ?? '')]));
 
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
@@ -541,17 +539,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      leitura leu; `readGoneRef`: saiu um deles e ficaram outros (a leitura seguinte substitui os lidos
      intactos, mesmo os que não trouxer); `readSeqRef` sobe a cada leitura e a cada print tirado (uma
      leitura ultrapassada é ignorada). */
-  const [fromRead, setFromRead] = useState({});
-  const fromReadRef = useRef(fromRead);
-  fromReadRef.current = fromRead;
   const readPhotosRef = useRef(null);
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
-  /* A hora e o tipo de treino que a leitura pôs (revisão do bloco A, print trocado, 3): ficavam fora do fromRead,
-     e o print errado tirado deixava a hora dele (07:10 em vez de 18:30) e o tipo dele. `{ start_time,
-     training_type, typeBefore }`; `typeBefore` é o tipo que estava antes de a leitura o trocar. */
-  const readExtrasRef = useRef({});
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -662,28 +653,27 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // O passo 5 no v2: null = segue os dados (aberto se houver); depois, o que o atleta escolheu.
   const [step5OpenV2, setStep5OpenV2] = useState(null);
   // O tipo e a data que o atleta escolheu à mão não se trocam pelo que a leitura trouxer.
-  const typeTouchedRef = useRef(false);
   const dateTouchedRef = useRef(false);
   /* "Do plano": o treino de corrida que a Carol marcou para o dia, escolhido
      no banner — { id, mode: 'plano' | 'livre' } | null. O "Registar sessão"
      do Início já vem com ele (planItem) e não mostra o banner. */
   const [planChoice, setPlanChoice] = useState(null);
-  /* Os valores que o PLANO pôs no formulário (distância, duração, desnível):
-     são o alvo, não o feito — enquanto ninguém lhes mexer, a leitura dos
-     prints escreve por cima e não vão como "escritos pelo atleta". */
-  const planValuesRef = useRef(initialRace ? {
+  /* A origem de cada campo: vazio, alvo, lido ou escrito (utils/fieldOrigins.js; revisão do bloco A, print
+     trocado, 2.ª ronda). Uma regra só no lugar do fromRead, dos alvos do plano e dos extras da leitura. Os alvos
+     em vigor (do treino do plano ou da prova) ficam em `alvosRef`; os dois vão no rascunho. O tipo de treino
+     nunca está em branco: o alvo dele é o do plano, ou o de omissão. */
+  const alvosRef = useRef({
     // A distância e o D+ da agenda da prova são o percurso, não o que o relógio mediu.
-    runDistance: initialRace.distance_km ? String(initialRace.distance_km) : '',
-    elevationGain: initialRace.elevation_gain_m ? String(initialRace.elevation_gain_m) : '',
-  } : planItem ? {
-    runDistance: planItem?.target_distance_km ? String(planItem.target_distance_km) : '',
+    runDistance: initialRace?.distance_km ? String(initialRace.distance_km) : planItem?.target_distance_km ? String(planItem.target_distance_km) : '',
     runDuration: planItem?.target_duration ? formatDuration(planItem.target_duration) : '',
-    elevationGain: planItem?.elevation_gain_m ? String(planItem.elevation_gain_m) : '',
-  } : {});
-  /* Os alvos do plano (ou da agenda da prova), para a leitura (revisão do bloco A, print trocado, 5). Depois de
-     uma leitura o planValuesRef esvazia (o que fica grava-se como está), mas um alvo que ela não trouxe e que
-     ninguém mudou continua aberto à leitura seguinte; e tirar o print que o tinha substituído devolve o alvo. */
-  const planTargetsRef = useRef({ ...planValuesRef.current });
+    elevationGain: initialRace?.elevation_gain_m ? String(initialRace.elevation_gain_m) : planItem?.elevation_gain_m ? String(planItem.elevation_gain_m) : '',
+    runStartTime: startTimeInputValue(initialRace?.start_time || planItem?.start_time) || '',
+    runTrainingType: planItem?.training_type || TIPO_OMISSAO,
+  });
+  const [origens, setOrigensState] = useState(() => Object.fromEntries(Object.entries(alvosRef.current).filter(([, v]) => v).map(([k, v]) => [k, { o: 'alvo', v }])));
+  const origensRef = useRef(origens);
+  const setOrigens = (m) => { origensRef.current = m; setOrigensState(m); };
+  const VAZIOS = { runTrainingType: TIPO_OMISSAO };
   // De onde veio o aviso das métricas em falta: da corrida que os prints
   // gravaram ('photo') ou do formulário ('form') — decide o "Prosseguir".
   const sheetFromRef = useRef(null);
@@ -1003,14 +993,13 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* O nome e a hora que a prova escolhida trouxe (19.ª crítica): ao trocar de prova saem com ela, se ninguém
      os mudou. Ficavam os da prova anterior. A distância e a subida também (4.ª revisão): trocar da meia para
      a milha deixava 21,1 km. */
-  const NADA_TRAZIDO = { name: null, time: null, distance: null, elevation: null };
+  const NADA_TRAZIDO = { name: null };
   const trazidoDaProvaRef = useRef(NADA_TRAZIDO);
   const largarOQueAProvaTrouxe = () => {
-    const { name, time, distance, elevation } = trazidoDaProvaRef.current;
+    const { name } = trazidoDaProvaRef.current;
     if (name) setRunName((n) => (n === name ? defaultNameFor(runDate, { race: true }) : n));
-    if (time) setRunStartTime((t) => (t === time ? '' : t));
-    if (distance) setRunDistance((d) => (d === distance ? '' : d));
-    if (elevation) setElevationGain((g) => (g === elevation ? '' : g));
+    // Sem prova, sem os alvos dela: os campos alvo ficam vazios.
+    aplicarAlvos({ runDistance: '', elevationGain: '', runStartTime: '' });
     trazidoDaProvaRef.current = NADA_TRAZIDO;
   };
   const applyRaceSelection = (id) => {
@@ -1023,18 +1012,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const nome = ev.name || defaultRunName();
     setRunName(nome);
     setRunDate(ev.date);
-    // A hora da prova só se impõe se ainda não houver uma escrita aqui (a que a prova anterior trouxe não conta).
-    const horaAnterior = trazidoDaProvaRef.current.time;
-    const horaLivre = !runStartTime || runStartTime === horaAnterior;
-    const hora = ev.start_time ? startTimeInputValue(ev.start_time) : null;
-    if (horaLivre) setRunStartTime(hora || '');
     setCompletedRaceType(raceTypeFromRaceEvent(ev));
-    // Os da agenda ficam abertos à leitura dos prints, como os alvos do plano.
-    const distancia = !runDistance && ev.distance_km ? String(ev.distance_km) : null;
-    const subida = !elevationGain && ev.elevation_gain_m ? String(ev.elevation_gain_m) : null;
-    if (distancia) { setRunDistance(distancia); planValuesRef.current = { ...planValuesRef.current, runDistance: distancia }; planTargetsRef.current = { ...planTargetsRef.current, runDistance: distancia }; }
-    if (subida) { setElevationGain(subida); planValuesRef.current = { ...planValuesRef.current, elevationGain: subida }; planTargetsRef.current = { ...planTargetsRef.current, elevationGain: subida }; }
-    trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null, distance: distancia, elevation: subida };
+    /* A distância, o D+ e a hora da agenda são os alvos (revisão do bloco A, print trocado, 2.ª ronda): os campos
+       alvo e os vazios passam para os da prova nova; os lidos e os escritos ficam. */
+    aplicarAlvos({
+      runDistance: ev.distance_km ? String(ev.distance_km) : '',
+      elevationGain: ev.elevation_gain_m ? String(ev.elevation_gain_m) : '',
+      runStartTime: ev.start_time ? startTimeInputValue(ev.start_time) || '' : '',
+    });
+    trazidoDaProvaRef.current = { name: nome };
   };
 
   // Assinatura do que é analítico. Normaliza (descarta vazios, ordena
@@ -1306,13 +1292,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
     if (persisted.readNote) setReadNote(persisted.readNote);
     if (persisted.readState) setReadState(persisted.readState);
-    if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
+    // Um rascunho antigo, sem marcas, conta tudo como escrito.
+    setOrigens(persisted.origens && typeof persisted.origens === 'object' ? persisted.origens : {});
+    if (persisted.alvos && typeof persisted.alvos === 'object') alvosRef.current = persisted.alvos;
     if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
     if (persisted.readGone) readGoneRef.current = true;
-    if (persisted.readExtras && typeof persisted.readExtras === 'object') readExtrasRef.current = persisted.readExtras;
-    if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
-    if (persisted.planTargets && typeof persisted.planTargets === 'object') planTargetsRef.current = persisted.planTargets;
-    else if (persisted.planValues && typeof persisted.planValues === 'object') planTargetsRef.current = { ...persisted.planValues };
     if (persisted.planChoice) {
       setPlanChoice(persisted.planChoice);
       // A escolha do banner volta a ligar o registo ao treino (se ainda estiver pendente).
@@ -1372,8 +1356,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
       const run = persisted.createdRun;
       createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
-      planValuesRef.current = {}; // gravados com ela (ver adoptCreatedRun)
-      planTargetsRef.current = {};
+      // Gravados com ela, os alvos passam a valores dele (ver adoptCreatedRun).
+      setOrigens(alvosParaEscritos(persisted.origens || {}));
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1418,7 +1402,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
     raceId,
-    readState, planChoice, planValues: planValuesRef.current, planTargets: planTargetsRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
+    readState, planChoice, origens, alvos: alvosRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
     runDistance, runDuration, runEffortRpe, runNotes,
     elevationGain, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate,
     sweatLossMl, totalSteps, maxPace, elevationLoss, aerobicThreshold, anaerobicThreshold,
@@ -1435,10 +1419,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // As perguntas da Carol sobre os prints, as respostas e a nota da leitura (20.ª crítica, P2).
     printQuestions, printAnswers, readNote,
     // De onde veio cada campo e que prints foram lidos (pela posição), para depois de reabrir (revisão do bloco A, 2).
-    fromRead,
     readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => runPhotos.indexOf(p)).filter((i) => i >= 0) : null,
     readGone: readGoneRef.current,
-    readExtras: readExtrasRef.current,
   };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
@@ -1545,16 +1527,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     readSeqRef.current += 1;
     if (reading) setReading(false);
     if (foiLido && !lidosQueFicam) {
-      const agora = liveForm.current;
-      for (const k of lidosIntactos(agora, fromRead)) voltaAoAlvo(k);
+      const agora = valoresAgora();
+      // Os lidos voltam ao alvo em vigor, se houver, ou a vazios (a hora e o tipo também).
+      const { marks, sets } = largarLidos(origensRef.current, agora, alvosRef.current, { vazios: VAZIOS });
+      for (const [k, v] of Object.entries(sets)) SETTERS[k](v);
+      setOrigens(marks);
       if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { setSplits([]); parciaisLidasRef.current = null; }
       if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { setHrZones([]); zonasLidasRef.current = null; }
-      setFromRead({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
-      // A hora e o tipo que só vieram dele saem também; a pergunta «Foi a …?» sobre a data dele também.
-      const extras = readExtrasRef.current;
-      if (extras.start_time && runStartTime === extras.start_time) setRunStartTime('');
-      if (extras.training_type && !typeTouchedRef.current && runTrainingType === extras.training_type && extras.typeBefore) setRunTrainingType(extras.typeBefore);
-      readExtrasRef.current = {};
+      readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+      // A pergunta «Foi a …?» sobre a data dele também sai.
       setReadDateAsk(null);
     } else if (foiLido) {
       readGoneRef.current = true;
@@ -1663,11 +1644,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     /* O que o diploma deu deixa de ser do print (revisão do bloco A, print trocado, 4): com o mesmo valor nos
        dois, tirar o print apagava o tempo oficial e o lugar que o diploma também tinha dado. */
     const doDiploma = ['officialTime', 'position'].filter((k) => values[k]);
-    if (doDiploma.some((k) => k in fromReadRef.current)) {
-      const next = { ...fromReadRef.current };
+    if (doDiploma.some((k) => origensRef.current[k])) {
+      const next = { ...origensRef.current };
       for (const k of doDiploma) delete next[k];
-      fromReadRef.current = next;
-      setFromRead(next);
+      setOrigens(next);
     }
     setIsFormDirty(true);
     diplomaReading.markApplied();
@@ -2223,8 +2203,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     createdRunRef.current = { run, photosShown: paths.every((p) => shown.has(p)), manual };
     // Gravados, os alvos do plano por mexer passam a ser valores dele: sem isto iam como vazios (typed)
     // e a leitura de um print apagava-os (revisão de 2026-12-13; PRD: o que foi escrito ganha).
-    planValuesRef.current = {};
-    planTargetsRef.current = {};
+    setOrigens(alvosParaEscritos(origensRef.current));
     setPendingCreatedRun(run);
   };
 
@@ -2233,7 +2212,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const writeCreatedRunDraft = (run) => {
     try {
       localStorage.setItem(draftStorageKey, JSON.stringify({
-        ...runDraft, planValues: {}, createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(), savedAt: Date.now(),
+        ...runDraft, origens: alvosParaEscritos(origensRef.current), createdRun: run, createdManual: true, createdFormSig: formMetricsSignature(), savedAt: Date.now(),
       }));
     } catch { /* sem storage: fica o que a próxima gravação do rascunho puser */ }
   };
@@ -2835,13 +2814,33 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // O formulário de agora, para a leitura (que demora) se juntar ao que ele
   // escreveu entretanto e não ao que havia quando carregou em "Ler".
   const liveForm = useRef({});
+  // A hora e o tipo de agora (uma leitura usa o valor de quando acaba, não o de quando se carregou em «Ler»).
+  const extrasAgoraRef = useRef({});
+  extrasAgoraRef.current = { runStartTime, runTrainingType };
   liveForm.current = {
     runDistance, runDuration, officialTime, position, elevationGain, elevationLoss, cadence, maxCadence, calories,
     vo2Max, avgHeartRate, maxHeartRate, sweatLossMl, totalSteps, maxPace, aerobicThreshold, anaerobicThreshold,
     hrRecovery, groundContactTime, flightTime, verticalOscillation, asymmetryPct, legStiffness, warmupMinutes,
     recoverySeconds, splits, hrZones,
   };
+  /** Os valores de agora, com a hora e o tipo. */
+  const valoresAgora = () => ({ ...liveForm.current, ...extrasAgoraRef.current });
+  // Ele mexeu num campo marcado: passa a escrito, e voltar ao valor de antes não lhe devolve a marca.
+  useEffect(() => {
+    const p = podar(origensRef.current, valoresAgora());
+    if (p !== origensRef.current) setOrigens(p);
+  });
+  /* Os alvos novos (outro treino do plano, outra prova, nenhum): os campos alvo e os vazios passam para eles; os
+     lidos e os escritos ficam. */
+  const aplicarAlvos = (novos) => {
+    const keys = Object.keys(novos);
+    const { marks, sets } = trocarAlvos(origensRef.current, valoresAgora(), novos, keys, { vazios: VAZIOS });
+    for (const [k, v] of Object.entries(sets)) SETTERS[k](v);
+    setOrigens(marks);
+    alvosRef.current = { ...alvosRef.current, ...novos };
+  };
   const SETTERS = {
+    runStartTime: setRunStartTime, runTrainingType: setRunTrainingType,
     runDistance: setRunDistance, runDuration: setRunDuration, officialTime: setOfficialTime, position: setPosition,
     elevationGain: setElevationGain, elevationLoss: setElevationLoss, cadence: setCadence, maxCadence: setMaxCadence,
     calories: setCalories, vo2Max: setVo2Max, avgHeartRate: setAvgHeartRate, maxHeartRate: setMaxHeartRate,
@@ -2851,17 +2850,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     legStiffness: setLegStiffness, warmupMinutes: setWarmupMinutes, recoverySeconds: setRecoverySeconds,
   };
   const isBlankValue = (v) => v === '' || v === null || v === undefined;
-  // Ainda com o alvo do plano (ou da agenda), mesmo depois de uma leitura que não o trouxe.
-  const aindaNoAlvo = (key, value) => !!planTargetsRef.current[key] && String(value ?? '') === planTargetsRef.current[key];
-  // Um lido que sai: volta ao alvo do plano, se havia um, e o alvo volta a não ir como escrito; senão, vazio.
-  const voltaAoAlvo = (key) => {
-    const alvo = planTargetsRef.current[key];
-    SETTERS[key](alvo || '');
-    if (alvo) planValuesRef.current = { ...planValuesRef.current, [key]: alvo };
-  };
-  // Um campo "vazio" para a leitura: em branco, ou ainda com o alvo do plano.
-  const isOpenForRead = (key, value) => isBlankValue(value)
-    || (planValuesRef.current[key] !== undefined && planValuesRef.current[key] !== '' && String(value) === planValuesRef.current[key]);
+  // Um campo é «aberto à leitura» se for vazio, alvo ou lido (utils/fieldOrigins.js).
+  const isOpenForRead = (key, value) => abertoALeitura(origensRef.current, key, value);
 
   /** "Ler os prints e preencher": a Carol lê os prints SEM gravar; os campos vazios enchem-se. */
   const handleReadRunPrints = async () => {
@@ -2889,7 +2879,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
       const read = data?.preview || {};
-      const now = liveForm.current;
+      const now = valoresAgora();
       /* Revisão do bloco A, 2: os lidos que ninguém mudou estão abertos a esta leitura, como os vazios; só os
          escritos contam como «ficaram os teus». Um lido intacto que esta leitura não traz fica, a não ser que
          um print da leitura de onde veio já tenha saído. Uma leitura sem nada não mexe em nada. */
@@ -2897,14 +2887,29 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const trazidos = new Set(PREVIEW_FIELDS.filter(([rk]) => lidoValido(read[rk])).map(([, fk]) => fk));
       const trazParciais = Array.isArray(read.splits) && read.splits.length > 0;
       const trazZonas = Array.isArray(read.hr_zones) && read.hr_zones.length > 0;
-      const algumValor = trazidos.size > 0 || trazParciais || trazZonas;
+      const algumNumero = trazidos.size > 0 || trazParciais || trazZonas;
       const gone = readGoneRef.current;
-      const nextFromRead = {};
-      const abertos = new Set();
-      for (const k of lidosIntactos(now, fromReadRef.current)) {
-        if (trazidos.has(k)) abertos.add(k);
-        else if (gone && algumValor) voltaAoAlvo(k);
-        else nextFromRead[k] = fromReadRef.current[k];
+      /* O tipo de treino e a hora, quando a leitura os trouxer (a analyze-run devolve-os no preview, Backend,
+         2026-11-30; qualquer um pode vir a null): campos como os outros, só no Design v2 (com ele desligado a
+         leitura faz o que fazia). O tipo nunca quando o plano ou o «Registar sessão» o deram. */
+      const readTime = normalizeStartTime(read.start_time);
+      const tipoLido = v2 && typeof read.training_type === 'string' && runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
+        && now.runTrainingType !== WALK_TRAINING_TYPE && !planChoice && !cameFromHomePlan
+        && RUN_TRAINING_TYPES.some((t) => t.key === read.training_type) ? read.training_type : null;
+      const horaLida = v2 && readTime ? readTime : null;
+      if (tipoLido) trazidos.add('runTrainingType');
+      if (horaLida) trazidos.add('runStartTime');
+      // A hora e o tipo contam como os outros valores: uma leitura só com a hora é uma leitura (o print dela é lido).
+      const algumValor = algumNumero || !!tipoLido || !!horaLida;
+      let marks = origensRef.current;
+      /* Com um print da leitura anterior saído, os lidos que esta não traz saem (voltam ao alvo ou a vazios).
+         Uma leitura sem nada não mexe em nada. */
+      if (gone && algumValor) {
+        const naoTrazidos = Object.keys(marks).filter((k) => !trazidos.has(k));
+        const r = largarLidos(marks, now, alvosRef.current, { keys: naoTrazidos, vazios: VAZIOS });
+        for (const [k, v] of Object.entries(r.sets)) SETTERS[k](v);
+        Object.assign(now, r.sets);
+        marks = r.marks;
       }
       const parciaisIntactas = !!parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(now.splits);
       const zonasIntactas = !!zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(now.hrZones);
@@ -2912,10 +2917,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (gone && algumValor && zonasIntactas && !trazZonas) { setHrZones([]); zonasLidasRef.current = null; }
       let filled = 0;
       let kept = 0;
+      // A leitura preenche vazios, alvos e lidos (passam a lidos); um escrito nunca.
       for (const [readKey, formKey, fmt] of PREVIEW_FIELDS) {
         const v = read[readKey];
         if (!lidoValido(v)) continue;
-        if (abertos.has(formKey) || isOpenForRead(formKey, now[formKey]) || aindaNoAlvo(formKey, now[formKey])) { SETTERS[formKey](fmt(v)); filled += 1; nextFromRead[formKey] = fmt(v); }
+        if (abertoALeitura(marks, formKey, now[formKey])) { SETTERS[formKey](fmt(v)); marks = marcar(marks, formKey, 'lido', fmt(v)); filled += 1; }
         else kept += 1;
       }
       if (trazParciais && (!(now.splits || []).length || parciaisIntactas)) {
@@ -2930,32 +2936,21 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         setHrZones(lidas);
         filled += 1;
       }
+      const readExtra = {};
+      if (tipoLido && abertoALeitura(marks, 'runTrainingType', now.runTrainingType)) {
+        setRunTrainingType(tipoLido);
+        marks = marcar(marks, 'runTrainingType', 'lido', tipoLido);
+        readExtra.training_type = tipoLido;
+      }
+      if (horaLida && abertoALeitura(marks, 'runStartTime', now.runStartTime)) {
+        setRunStartTime(horaLida);
+        marks = marcar(marks, 'runStartTime', 'lido', horaLida);
+        readExtra.start_time = horaLida;
+      }
+      if (marks !== origensRef.current) setOrigens(marks);
       if (algumValor) {
-        setFromRead(nextFromRead);
         readPhotosRef.current = lidasAgora;
         readGoneRef.current = false;
-      }
-      /* O tipo de treino, a data e a hora, quando a leitura os trouxer: só os que o atleta não
-         escolheu (nem o plano, nem a prova). A analyze-run devolve-os no preview (Backend, 2026-11-30), qualquer um pode vir a null. */
-      const readExtra = {};
-      /* A hora e o tipo lidos seguem a regra dos outros campos (revisão do bloco A, print trocado, 3): os que
-         ninguém mudou estão abertos a esta leitura; com um print da leitura anterior saído, os que ela não
-         traz saem. */
-      const extras0 = readExtrasRef.current;
-      const horaLidaIntacta = !!extras0.start_time && runStartTime === extras0.start_time;
-      const tipoLidoIntacto = !!extras0.training_type && runTrainingType === extras0.training_type && !typeTouchedRef.current;
-      const nextExtras = {};
-      // Só no Design v2: com ele desligado, a leitura faz exatamente o que fazia.
-      if (v2 && typeof read.training_type === 'string' && runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
-        && runTrainingType !== WALK_TRAINING_TYPE && !typeTouchedRef.current && !planChoice && !cameFromHomePlan
-        && RUN_TRAINING_TYPES.some((t) => t.key === read.training_type)) {
-        setRunTrainingType(read.training_type);
-        readExtra.training_type = read.training_type;
-        nextExtras.training_type = read.training_type;
-        nextExtras.typeBefore = tipoLidoIntacto ? extras0.typeBefore : runTrainingType;
-      } else if (tipoLidoIntacto) {
-        if (gone && algumValor && extras0.typeBefore) setRunTrainingType(extras0.typeBefore);
-        else { nextExtras.training_type = extras0.training_type; nextExtras.typeBefore = extras0.typeBefore; }
       }
       /* A data lida (2026-11-30, v1 e v2): só uma data plausível (nunca no futuro, no máximo um ano
          para trás) e nunca a de uma prova marcada nem a de um registo a editar. Igual à do registo,
@@ -2965,25 +2960,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         && !raceId && !runIdToEdit ? read.date : null;
       if (readDate && readDate === runDate) readExtra.date = readDate;
       setReadDateAsk(readDate && readDate !== runDate ? readDate : null);
-      const readTime = normalizeStartTime(read.start_time);
-      if (v2 && readTime && (isBlankValue(runStartTime) || horaLidaIntacta)) {
-        setRunStartTime(readTime);
-        readExtra.start_time = readTime;
-        nextExtras.start_time = readTime;
-      } else if (horaLidaIntacta) {
-        if (gone && algumValor) setRunStartTime('');
-        else nextExtras.start_time = extras0.start_time;
-      }
-      if (algumValor || Object.keys(nextExtras).length) readExtrasRef.current = nextExtras;
       setReadOut({ ...read, training_type: readExtra.training_type || null, date: readExtra.date || null, start_time: readExtra.start_time || null });
       // O que só os prints sabem segue com o registo revisto.
       const details = Object.fromEntries(READ_ONLY_KEYS.filter((k) => read[k] !== null && read[k] !== undefined).map((k) => [k, read[k]]));
       setReadState({ count: runPhotos.length, details });
       setPrintQuestions(readQuestions(data));
       setPrintAnswers({});
-      // Lidos e revistos: o que fica nos campos é dele (um alvo confirmado pela
-      // leitura, ou que os prints não trouxeram, grava-se como está).
-      planValuesRef.current = {};
       setRunSourceApp(read.source_app || null);
       setReadNote(filled > 0
         ? { text: `Li ${filled === 1 ? '1 valor' : `${filled} valores`}. ${filled === 1 ? 'Revê-o' : 'Revê-os'} e carrega em «${isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`}».${kept > 0 ? (kept === 1 ? ' O que já tinhas escrito ficou.' : ` Os ${kept} que já tinhas escrito ficaram.`) : ''}`, tone: 'ok' }
@@ -3049,7 +3031,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /** O que o atleta escreveu, sem os alvos do plano por mexer. */
   const typedFormFields = () => {
     const form = liveForm.current;
-    const own = (key) => (isOpenForRead(key, form[key]) ? '' : form[key]);
+    /* Um alvo por confirmar não vai como escrito enquanto os prints estiverem por ler (a leitura do servidor
+       ganha-lhe); lidos os prints, grava-se o que está no ecrã, incluindo um alvo que eles não trouxeram. */
+    const lidos = !!readState && readState.count === runPhotos.length;
+    const own = (key) => (origemDe(origensRef.current, key, form[key]) === 'alvo' && !lidos ? '' : form[key]);
     return typedFrom({
       ...form, runDistance: own('runDistance'), runDuration: own('runDuration'),
       elevationGain: own('elevationGain'), officialTime: own('officialTime'),
@@ -3114,16 +3099,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const pre = planRunPrefill(item);
     completingPlanItemRef.current = item;
     setRunKind('treino');
-    setRunTrainingType(pre.trainingType);
     setRunName((name) => (isDefaultRunName(name) || isDefaultWalkName(name) || !name.trim() ? pre.name : name));
-    // Os alvos entram só nos campos vazios, e ficam marcados como do plano.
-    const now = liveForm.current;
-    const nextPlan = {};
-    if (pre.distance && isBlankValue(now.runDistance)) { setRunDistance(pre.distance); nextPlan.runDistance = pre.distance; }
-    if (pre.duration && isBlankValue(now.runDuration)) { setRunDuration(pre.duration); nextPlan.runDuration = pre.duration; }
-    if (pre.elevation && isBlankValue(now.elevationGain)) { setElevationGain(pre.elevation); nextPlan.elevationGain = pre.elevation; }
-    planValuesRef.current = nextPlan;
-    planTargetsRef.current = { ...nextPlan };
+    // Os alvos do treino escolhido: entram nos campos vazios e nos que ainda tinham outro alvo; os lidos e os escritos ficam.
+    aplicarAlvos({ runDistance: pre.distance || '', runDuration: pre.duration || '', elevationGain: pre.elevation || '', runTrainingType: pre.trainingType || TIPO_OMISSAO });
     setPlanChoice({ id: item.id, mode: 'plano' });
     setIsFormDirty(true);
   };
@@ -3137,13 +3115,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const doPlano = planRunName(completingPlanItemRef.current);
       setRunName((n) => (n === doPlano ? defaultNameFor(runDate) : n));
       completingPlanItemRef.current = null;
-      // O que o plano pôs e ninguém mexeu sai com ele.
-      const now = liveForm.current;
-      for (const [key, value] of Object.entries(planValuesRef.current)) {
-        if (value && String(now[key]) === value && SETTERS[key]) SETTERS[key]('');
-      }
-      planValuesRef.current = {};
-      planTargetsRef.current = {};
+      // O que o plano pôs e ninguém mexeu sai com ele (os campos alvo ficam vazios; o tipo volta ao de omissão).
+      aplicarAlvos({ runDistance: '', runDuration: '', elevationGain: '', runTrainingType: TIPO_OMISSAO });
     }
     setPlanChoice(null);
   };
@@ -4106,7 +4079,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                   <FieldSelect
                     id="rr-tipo-de-treino"
                     value={runTrainingType}
-                    onChange={e => { typeTouchedRef.current = true; setRunTrainingType(e.target.value); setIsFormDirty(true); }}
+                    onChange={e => { setRunTrainingType(e.target.value); setIsFormDirty(true); }}
                   >
                     <optgroup label="Corrida solta">
                       <option value="continuo">Corrida contínua</option>
