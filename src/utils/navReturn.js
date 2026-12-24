@@ -40,22 +40,39 @@ const soltarDepoisDosFrames = (pedido) => {
 /* Repõe o scroll e põe o foco no botão de origem. O ecrã pode vir de um chunk que ainda carrega, e o
    Layout leva o ecrã novo ao topo durante dois frames: espera-se por isso, e tenta-se até o botão
    aparecer (no máximo ~1 s). Por temporizador, não por frames: numa página em segundo plano os frames
-   param, e o regresso ficava por fazer. */
+   param, e o regresso ficava por fazer.
+   O scroll repõe-se logo depois desses dois frames, sem esperar pelo botão (revisão do bloco B, C): um
+   registo aberto pelo «+» tem como origem uma linha do menu que já não existe, e o scroll só chegava ao
+   fim da procura, ~1 s depois, a saltar se ele já tinha rolado. E rolar ou tocar a meio cancela o resto. */
+const INTERACAO = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 export function applyReturn(ret) {
   if (!ret || typeof window === 'undefined') return;
   const pedido = ++pedidos;
   aRegressar = Date.now() + 1500;
   let vezes = 0;
-  const passo = () => {
-    if (pedido !== pedidos) return;
-    vezes += 1;
-    const el = findControl(ret.origin);
-    if (vezes < 3 || (!el && vezes < 25)) { setTimeout(passo, 40); return; }
+  const largar = () => INTERACAO.forEach((t) => window.removeEventListener(t, ele, true));
+  function ele() {
+    largar();
+    if (pedido === pedidos) { pedidos += 1; aRegressar = 0; }
+  }
+  INTERACAO.forEach((t) => window.addEventListener(t, ele, { capture: true, passive: true }));
+  const porScroll = () => {
+    if (!ret.scroll) return;
+    try { window.scrollTo({ top: ret.scroll.win, left: 0, behavior: 'instant' }); } catch { /* jsdom */ }
     const main = document.querySelector('main');
-    if (ret.scroll) {
-      try { window.scrollTo({ top: ret.scroll.win, left: 0, behavior: 'instant' }); } catch { /* jsdom */ }
-      if (main) main.scrollTop = ret.scroll.main || 0;
-    }
+    if (main) main.scrollTop = ret.scroll.main || 0;
+  };
+  const passo = () => {
+    if (pedido !== pedidos) { largar(); return; }
+    vezes += 1;
+    if (vezes < 3) { setTimeout(passo, 40); return; }
+    const el = findControl(ret.origin);
+    if (vezes === 3) porScroll();
+    if (!el && vezes < 25) { setTimeout(passo, 40); return; }
+    largar();
+    const main = document.querySelector('main');
+    // Outra vez no fim: o ecrã pode ter crescido entretanto (um chunk, os dados). Sem interação pelo meio.
+    if (vezes > 3) porScroll();
     if (el && typeof el.focus === 'function') {
       el.focus({ preventScroll: true });
       keepFocusInView(main);
