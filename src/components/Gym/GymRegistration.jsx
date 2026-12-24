@@ -780,10 +780,12 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
          era [] — gravava-se [esta] por cima das 16 e a Carol dizia «O primeiro treino de ginásio». */
       const sessionWithSets = await persistSessionStartTime(analysed);
       setGymSessions(upsertById(useAppStore.getState().gymSessions, sessionWithSets));
-      requestId.renew();
       await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
-      finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      await finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+         a nova tentativa leva o mesmo pedido, e o servidor devolve o treino já gravado em vez de gravar outro. */
+      requestId.renew();
     }
   };
 
@@ -791,7 +793,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (!photos.length || isAnalyzing) return;
     setErrorMsg('');
-    analysis.run(analyzePhotosTask);
+    analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
   };
 
   // Um valor impossível (uma carga com um zero a mais) não se grava: diz-se qual é, abre-se o
@@ -897,7 +899,6 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       }
       const sessionWithSets = await persistSessionStartTime(analysed);
       setGymSessions(upsertById(useAppStore.getState().gymSessions, sessionWithSets));
-      requestId.renew();
 
       // Se esta sessão vem do plano (ou bate com um treino de ginásio
       // pendente nesse dia), marca o item como concluído — a data usada é a
@@ -906,8 +907,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
 
-      finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      await finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
+      requestId.renew(); // só com tudo fechado: como na leitura dos prints
     } catch (err) {
+      savedLock.unlock(); // rebentou depois de gravado: «Tentar de novo» e o aviso de saída voltam (o mesmo pedido)
       // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
       if (err?.silent) return;
       console.error(err);
@@ -971,8 +974,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       savedSession = await persistSessionStartTime(savedSession);
 
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
-      finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
+      await finishCreateAndGoToCalendar(savedSession, needsReanalysis ? 'Treino reanalisado pela Carol' : 'Treino atualizado');
     } catch (err) {
+      savedLock.unlock(); // a editar, a nova tentativa atualiza o mesmo treino
       console.error(err);
       reportSaveFailure('gym', err, { step: 'edit' });
       quotaHit.note(err);

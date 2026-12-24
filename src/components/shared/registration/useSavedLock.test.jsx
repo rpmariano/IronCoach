@@ -52,3 +52,21 @@ describe('useSavedLock no RegistrationShell', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+/* Acertos do «Guardar e sair», 1: uma tarefa de guardar que rebenta depois de trancar abre a trava. */
+describe('useSavedLock.releaseOnFail', () => {
+  let api;
+  const Espia = () => { api = useSavedLock(); return null; };
+  it('a tarefa rebenta depois de trancar: a trava abre e o erro segue', async () => {
+    render(<Espia />);
+    const tarefa = api.releaseOnFail(async () => { api.lock(); throw new Error('x'); });
+    await act(async () => { await expect(tarefa()).rejects.toThrow('x'); });
+    expect(api.isLocked()).toBe(false);
+  });
+  it('o caminho contrário: a tarefa corre bem e a trava fica', async () => {
+    render(<Espia />);
+    const tarefa = api.releaseOnFail(async () => { api.lock(); return 1; });
+    await act(async () => { await expect(tarefa()).resolves.toBe(1); });
+    expect(api.isLocked()).toBe(true);
+  });
+});

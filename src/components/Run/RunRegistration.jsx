@@ -840,6 +840,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose: closeOrAskEmptyRun, draftKey: draftStorageKey });
   const savedLock = useSavedLock();
+  /* Acertos do «Guardar e sair», 3: uma prova gravada com as memórias por guardar, a caminho de outro sítio. O
+     aviso de saída ficava por cima de «Memórias por guardar». Sai (sem perder o destino: o «Tentar de novo» que
+     corre bem leva-o lá) e a frase fica à vista. */
+  const memoriesWarnRef = useRef(null);
+  useEffect(() => {
+    if (!memoriesFailed || !exit.showUnsaved) return;
+    exit.hideUnsaved();
+    setTimeout(() => memoriesWarnRef.current?.scrollIntoView?.({ block: 'center' }), 0);
+  }, [memoriesFailed, exit]);
 
   // Ao gravar uma corrida NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da corrida — mesmo padrão de RunAgenda.jsx
@@ -2109,7 +2118,20 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      gravada quando isto corre: se a ligação ou as memórias falharem, não se
      desfaz nada — fica o aviso com "Tentar de novo" e o atleta não perde o
      registo por causa de uma foto. */
+  /* Acertos do «Guardar e sair»: uma exceção depois de a trava fechar prendia-o («Tentar de novo» nada; o ✕ e os
+     separadores sem aviso). Rebentou: a trava abre, e a corrida gravada volta a ser a deste ecrã (se o fecho já a
+     tinha esquecido), para a nova tentativa a atualizar em vez de criar outra. A editar, atualiza a mesma. */
   const finishSavedRun = async (savedRun, label, missing = []) => {
+    const manual = createdRunRef.current?.manual === true;
+    try {
+      await finishSavedRunSteps(savedRun, label, missing);
+    } catch (err) {
+      savedLock.unlock();
+      if (!runIdToEdit && savedRun?.id && !createdRunRef.current) adoptCreatedRun(savedRun, { manual });
+      throw err;
+    }
+  };
+  const finishSavedRunSteps = async (savedRun, label, missing = []) => {
     /* Gravada: trava já, antes da hora e da classificação (useSavedLock). Em modo prova só no fim, porque uma
        ligação ou memórias que falhem ainda se repetem sobre esta corrida. */
     if (!isRaceMode) savedLock.lock();
@@ -2170,12 +2192,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
 
   const retryRaceMemories = async () => {
+    if (savingMemories || isSubmitting) return; // um guardar a correr já as está a subir
     setSavingMemories(true);
     try {
       await persistRaceLinkAndMemories();
       setMemoriesFailed(false);
       finishRaceAndGoToHub();
     } catch (err) {
+      savedLock.unlock(); // o fecho rebentou depois de trancar: «Tentar de novo» volta
       console.error('Falha a guardar as memórias da prova (nova tentativa)', err);
       setMemoriesFailed(err?.noRetry ? { text: err.message, final: true } : true);
     } finally {
@@ -2564,6 +2588,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const latestSaveRef = useRef({});
   const handleSaveCorrida = async (forceBypassMissing = false, forceReanalyze = false) => {
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
+    if (savingMemories) return; // as memórias a subir pelo «Tentar de novo»: não as sobe outra vez
     const isBypass = forceBypassMissing === true;
     const isForceReanalyze = forceReanalyze === true;
     if (savingRef.current) return;
@@ -3150,7 +3175,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
        data, notas, tipo mudados) reanalisam; sem mudanças fecha como estava. */
   const handleAnalyze = () => {
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
-    if (savingRef.current || isSubmitting || analyzingRun || reading) return;
+    // As memórias a subir (o «Tentar de novo» delas): guardar agora subia-as outra vez (acertos do «Guardar e sair», 2).
+    if (savingRef.current || isSubmitting || analyzingRun || reading || savingMemories) return;
     if (needsRead) { handleReadRunPrints(); return; }
     const fresh = runPhotos.some((p) => p.base64);
     const created = createdRunRef.current;
@@ -3235,7 +3261,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     return 'Falta o tempo.';
   })();
   const handleSaveManualV2 = () => {
-    if (savingRef.current || isSubmitting || analyzingRun || reading) return;
+    if (savingRef.current || isSubmitting || analyzingRun || reading || savingMemories) return;
     if (v2Stage === 'shot') setManualOpenV2(true);
     // Já gravada e sem nada de novo: fecha, sem a voltar a analisar.
     const created = createdRunRef.current;
@@ -4026,6 +4052,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           />
 
           {memoriesFailed && (
+            <div ref={memoriesWarnRef}>
             <Warning
               title={memoriesOn ? 'Memórias por guardar' : 'Diploma por guardar'}
               className="mt-3"
@@ -4039,6 +4066,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 ? `A corrida ficou guardada. ${memoriesFailed.text} Troca a imagem e guarda outra vez.`
                 : `A corrida ficou guardada. O que não consegui foi guardar ${memoriesOn ? 'as memórias da prova' : 'o diploma'}. Podes tentar outra vez sem perder nada.`}
             </Warning>
+            </div>
           )}
         </section>
         </>)}
@@ -4892,7 +4920,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         if (reading) { exit.cancelLeave(); setErrorMsg('Espera que eu acabe de ler os prints.'); return; }
         handleAnalyze();
       }}
-      isSaving={isSubmitting || finishing || analyzingRun}
+      // Com as memórias a subir pelo «Tentar de novo» também (acertos do «Guardar e sair», 2): senão o «Guardar
+      // resultado» ao mesmo tempo subia o diploma, a medalha e as fotos outra vez.
+      isSaving={isSubmitting || finishing || analyzingRun || savingMemories}
       confirmation={confirmation}
       primaryAction={primaryAction}
       failure={failure}

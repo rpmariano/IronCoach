@@ -8,7 +8,9 @@ import { dispensarConfirmacao } from '../../test/recordConfirmation';
 
 // O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
 // e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+/* Acertos do «Guardar e sair», 1: `primeiro.falha` faz o fecho rebentar depois de gravado, uma vez por unidade. */
+const primeiro = vi.hoisted(() => ({ falha: 0 }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 
 // analyze-gym é a única coisa que estes testes exercitam de facto — tanto
 // a foto como o manual gravam a sessão e geram o comentário do Coach numa só
@@ -281,6 +283,37 @@ describe('ginásio: «Guardar e sair» grava uma vez só', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(deNovo).toBeNull();
     expect(gravacoes()).toBe(1);
+  });
+
+  /* Acertos do «Guardar e sair», 1: uma exceção depois de a trava fechar prendia-o. */
+  const pedidos = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.client_request_id && c[1]?.body?.mode !== 'preview').map((c) => c[1].body.client_request_id);
+  it('rebentou depois de gravado: «Tentar de novo» volta a enviar, com o mesmo pedido', async () => {
+    mocks.invoke.mockResolvedValue(__gravado);
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(__guardar());
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 }));
+    gravarAssimSeHouver();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+  it('rebentou depois de gravado: o ✕ volta a perguntar, e «Guardar e sair» envia o mesmo pedido', async () => {
+    mocks.invoke.mockResolvedValue(__gravado);
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(__guardar());
+    gravarAssimSeHouver();
+    await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    gravarAssimSeHouver();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    const ids = pedidos();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
   });
 
   it('a saída para outro separador chega ao destino depois de gravar', async () => {

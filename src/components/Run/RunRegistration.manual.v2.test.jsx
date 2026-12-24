@@ -13,7 +13,9 @@ import { todayISO } from '../../lib/utils';
    de saída sem «Gravar e sair» quando falta o essencial. A v1 não muda. Mocks do critica2. */
 vi.setConfig({ testTimeout: 15000 });
 
-vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+/* Acertos do «Guardar e sair», 1: `primeiro.falha` faz o fecho rebentar depois de gravado, uma vez por unidade. */
+const primeiro = vi.hoisted(() => ({ falha: 0 }));
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => { if (primeiro.falha > 0) { primeiro.falha -= 1; throw new Error('rebentou depois de gravar'); } return null; } }));
 vi.mock('@formulas/runRecord.ts', () => ({ runRecordMoment: () => null }));
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -809,6 +811,32 @@ describe('O registo à mão · «Guardar e sair» grava uma vez só', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(deNovo).toBeNull();
     expect(gravacoes()).toBe(1);
+  });
+
+  /* Acertos do «Guardar e sair», 1: uma exceção depois de a trava fechar prendia-o; a nova tentativa atualiza a
+     corrida gravada, nunca cria outra. */
+  const envios = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').map((c) => c[1].body);
+  it('rebentou depois de gravada: «Tentar de novo» atualiza a mesma corrida', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar corrida/ }).at(-1));
+    fireEvent.click(await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 }));
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    const [a, b] = envios();
+    expect(envios()).toHaveLength(2);
+    expect(a.run_id ?? null).toBeNull();
+    expect(b.run_id).toBe('run-m');
+  });
+  it('rebentou depois de gravada: o ✕ volta a perguntar, e «Guardar e sair» atualiza a mesma corrida', async () => {
+    primeiro.falha = 1;
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar corrida/ }).at(-1));
+    await screen.findByRole('button', { name: /Tentar (de novo|outra vez)/ }, { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation', {}, { timeout: 3000 });
+    expect(envios()).toHaveLength(2);
+    expect(envios()[1].run_id).toBe('run-m');
   });
 
   it('a saída para outro separador chega ao destino depois de gravar', async () => {

@@ -512,6 +512,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       if (profile?.id) await sameAccount(loadInitialData(profile.id));
       finishCreateAndGoToCalendar(savedAssessment, needsReanalysis ? 'Avaliação reanalisada pela Carol' : 'Avaliação atualizada');
     } catch (err) {
+      savedLock.unlock(); // a editar, a nova tentativa atualiza a mesma avaliação
       console.error(err);
       reportSaveFailure('body', err, { step: 'edit' });
       quotaHit.note(err);
@@ -685,8 +686,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
     const saved = await persistAssessmentTime(data.assessment);
     setBodyAssessments(upsertById(useAppStore.getState().bodyAssessments, saved));
-    requestId.renew();
     finishCreateAndGoToCalendar(saved, 'Avaliação registada');
+    /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+       a nova tentativa leva o mesmo pedido, e o servidor devolve a avaliação já gravada em vez de gravar outra. */
+    requestId.renew();
   };
 
   // Sem prints: os valores do formulário (mode manual) — a Carol comenta na mesma.
@@ -704,9 +707,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
 
       const saved = await persistAssessmentTime(data.assessment);
       setBodyAssessments(upsertById(useAppStore.getState().bodyAssessments, saved));
-      requestId.renew();
       finishCreateAndGoToCalendar(saved, 'Avaliação registada');
+      requestId.renew(); // só com tudo fechado: como na dos prints
     } catch (err) {
+      savedLock.unlock(); // rebentou depois de gravada: «Tentar de novo» e o aviso de saída voltam (o mesmo pedido)
       // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
       if (err?.silent) return;
       console.error(err);
@@ -730,7 +734,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (requireAssessmentTime()) return;
     if (blockImpossibleMetric()) return;
     setErrorMsg('');
-    if (photos.length) analysis.run(analyzePhotosTask);
+    if (photos.length) analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
     else saveFromFields();
   };
 

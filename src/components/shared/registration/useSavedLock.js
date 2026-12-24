@@ -13,5 +13,11 @@ export default function useSavedLock() {
   const unlock = useCallback(() => { ref.current = false; setSaved(false); }, []);
   /** Embrulha um guardar: depois de gravado, não faz nada. */
   const guard = useCallback((fn) => (...args) => (ref.current ? undefined : fn(...args)), []);
-  return useMemo(() => ({ saved, lock, unlock, guard, isLocked: () => ref.current }), [saved, lock, unlock, guard]);
+  /** Embrulha uma tarefa de guardar: se rebentar, a trava abre (revisão do bloco B, acertos do «Guardar e sair»).
+   *  Uma exceção depois de a trava fechar prendia-o: «Tentar de novo» não fazia nada, e o ✕ e os separadores
+   *  não abriam o aviso. Cada registo garante que a nova tentativa não grava outro (o mesmo pedido, ou o id). */
+  const releaseOnFail = useCallback((fn) => async (...args) => {
+    try { return await fn(...args); } catch (err) { unlock(); throw err; }
+  }, [unlock]);
+  return useMemo(() => ({ saved, lock, unlock, guard, releaseOnFail, isLocked: () => ref.current }), [saved, lock, unlock, guard, releaseOnFail]);
 }

@@ -707,7 +707,6 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       console.warn('Aviso: análise retornou 0 itens', data);
     }
     setMeals(upsertById(useAppStore.getState().meals, mealWithItems));
-    requestId.renew();
     // A refeição ensinou a despensa (fase A): as sugestões seguintes já a contam.
     useAppStore.getState().loadPantry?.();
     // dev-back 33fccf8a: as respostas que a Carol não conseguiu aplicar ao gravar (a reestimativa
@@ -717,6 +716,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       ...(data.pantry_added?.length ? { pantryAdded: data.pantry_added } : {}),
       ...(unapplied.length ? { unappliedQuestionIds: unapplied } : {}),
     });
+    /* Um pedido novo só com tudo fechado (acertos do «Guardar e sair»): se algo rebentar antes, a trava abre e
+       a nova tentativa leva o mesmo pedido, e o servidor devolve a refeição já gravada em vez de gravar outra. */
+    requestId.renew();
   };
 
   // ----------------------------------
@@ -990,9 +992,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
 
     const savedMeal = await persistMealTime(data.meal);
     setMeals(upsertById(useAppStore.getState().meals, savedMeal));
-    requestId.renew();
     useAppStore.getState().loadPantry?.();
     finishCreateAndGoToCalendar(savedMeal, 'Refeição registada');
+    requestId.renew(); // só com tudo fechado: como na das fotos
   };
 
   // Um só "Guardar refeição": com fotos vai tudo junto (fotos + alimentos
@@ -1061,7 +1063,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
-    analysis.run(photos.length ? analyzePhotosTask : finalizeManualTask);
+    analysis.run(savedLock.releaseOnFail(photos.length ? analyzePhotosTask : finalizeManualTask));
   };
 
   // ----------------------------------
@@ -1127,7 +1129,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     if (blockBadGrams()) return;
     setErrorMsg('');
-    analysis.run(saveEditTask);
+    analysis.run(savedLock.releaseOnFail(saveEditTask));
   };
 
   /* Ação primária do ecrã — vive na ActionBar fixa (ponto 2 do handoff), não

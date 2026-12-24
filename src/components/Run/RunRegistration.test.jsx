@@ -39,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   updates: [],
   uploads: [],
   uploadError: null,
+  // Uma promessa: o upload espera por ela (acertos do «Guardar e sair», 2: as memórias a subir).
+  uploadGate: null,
   // Prints a editar: as signed URLs podem falhar; o que sai do bucket regista-se.
   signError: null,
   removed: [],
@@ -66,7 +68,8 @@ vi.mock('../../lib/supabase', () => ({
       from: (bucket) => ({
         upload: (path, _blob, options) => {
           mocks.uploads.push({ bucket, path, contentType: options?.contentType });
-          return Promise.resolve({ data: { path }, error: mocks.uploadError });
+          const error = mocks.uploadError;
+          return (mocks.uploadGate || Promise.resolve()).then(() => ({ data: { path }, error }));
         },
         createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed/${path}` }, error: null }),
         createSignedUrls: (paths) => (mocks.signError
@@ -1844,6 +1847,7 @@ describe('RunRegistration — modo prova', () => {
     mocks.insertResult = null;
     mocks.uploads.length = 0;
     mocks.uploadError = null;
+    mocks.uploadGate = null;
     mocks.compressWait = null;
     onClose.mockClear();
     localStorage.clear();
@@ -2356,6 +2360,61 @@ describe('RunRegistration — modo prova', () => {
     // outra vez duplicava a corrida (revisão pré-deploy de 6e92d67).
     await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
     expect(localStorage.getItem('ironcoach:corrida-rascunho:nova')).toBeNull();
+  });
+
+  /* Acertos do «Guardar e sair», 2: com as memórias a subir pelo «Tentar de novo», «Guardar resultado» ao mesmo
+     tempo subia o diploma, a medalha e as fotos outra vez. */
+  it('com as memórias a subir pelo «Tentar de novo», «Guardar resultado» não as sobe outra vez', async () => {
+    entrarPeloPrefill();
+    mocks.uploadError = { message: 'rede' };
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }));
+    await screen.findByRole('button', { name: 'Tentar de novo' });
+    mocks.uploadError = null;
+    let solta;
+    mocks.uploadGate = new Promise((r) => { solta = r; });
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    const subidas = mocks.uploads.length;
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar resultado/ }).at(-1));
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(mocks.uploads.length).toBe(subidas);
+    await act(async () => { solta(); await new Promise((r) => setTimeout(r, 10)); });
+    await screen.findByTestId('record-confirmation');
+    expect(mocks.uploads.length).toBe(subidas);
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  /* Acertos do «Guardar e sair», 3: por «Guardar e sair», com as memórias a falhar, o aviso de saída ficava por
+     cima de «Memórias por guardar». */
+  it('por «Guardar e sair» para outro separador, com as memórias a falhar: vê-se «Memórias por guardar», e o «Tentar de novo» leva ao destino', async () => {
+    entrarPeloPrefill();
+    useAppStore.setState({ activeTab: 'corrida', navGuard: null });
+    mocks.uploadError = { message: 'rede' };
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '1:53:42' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } });
+    });
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    const prosseguir = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }).catch(() => null);
+    if (prosseguir) fireEvent.click(prosseguir);
+    await screen.findByText(/A corrida ficou guardada/);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull());
+    expect(screen.getByText('Memórias por guardar')).toBeInTheDocument();
+    mocks.uploadError = null;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await dispensarConfirmacao();
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
   });
 
   it('o bucket a recusar a imagem (tamanho/tipo): a frase, sem "Tentar de novo"', async () => {
