@@ -36,6 +36,9 @@ export function parseDistanceKm(raw) {
   if (unidade) {
     fator = unidade[1] === 'm' ? 0.001 : 1;
     s = s.slice(0, unidade.index).trim();
+    /* Em metros, o ponto antes de três algarismos é de milhar (20.ª crítica, bloco C): «1.500 m» dava
+       0,0015 km. A vírgula já passou a ponto em cima: «1,5 m» continua a ser 1,5 m. */
+    if (fator === 0.001 && /^\d{1,3}(\.\d{3})+$/.test(s) && !String(raw).includes(',')) s = s.replace(/\./g, '');
   }
   if (!s) return null;
   const n = Number(s);

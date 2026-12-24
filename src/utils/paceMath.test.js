@@ -49,6 +49,15 @@ describe('parseDistanceKm — a vírgula é o separador decimal em português', 
     expect(parseDistanceKm('-5')).toBeNull();
   });
 
+  // 20.ª crítica, bloco C: «1.500 m» dava «0,0015 km está fora do possível».
+  it('em metros, o ponto antes de três algarismos é de milhar; em km e com vírgula, decimal', () => {
+    expect(parseDistanceKm('1.500 m')).toBe(1.5);
+    expect(parseDistanceKm('10.000m')).toBe(10);
+    expect(parseDistanceKm('1,5 m')).toBe(0.0015);
+    expect(parseDistanceKm('1.500 km')).toBe(1.5);
+    expect(parseDistanceKm('1.5 m')).toBe(0.0015);
+  });
+
   // 19.ª crítica: a unidade escrita também se lê.
   it('aceita «10 km», «10km», «5000 m» e «5 000 m»', () => {
     expect(parseDistanceKm('10 km')).toBe(10);
