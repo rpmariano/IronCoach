@@ -16,7 +16,7 @@
    - `steps` e `mistake`: como se faz e o erro mais comum. Num isométrico ou
      num exercício de um lado de cada vez, o último passo diz como contar.
 
-   A procura é por igualdade, nunca por semelhança: antes nada do que a
+   A procura é por igualdade (com as palavras de ligação), nunca por semelhança: antes nada do que a
    explicação de outro exercício. Um nome que serve a dois exercícios
    («Remada», «Gémeos», «Abertura com elástico») fica de fora de propósito.
    Um nome largo que mesmo assim abre uma explicação está em WIDE_NAMES. */
@@ -290,7 +290,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'lunges',
     name: 'Lunges',
-    aliases: ['Lunge', 'Lunges à frente', 'Lunge à frente', 'Lunges sem carga', 'Lunges com halteres', 'Afundos', 'Afundos com halteres', 'Forward lunge'],
+    aliases: ['Lunge', 'Lunges à frente', 'Lunge à frente', 'Lunges para a frente', 'Lunges sem carga', 'Lunges com halteres', 'Afundos', 'Afundos com halteres', 'Forward lunge'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -318,7 +318,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'step-up',
     name: 'Step-up',
-    aliases: ['Step ups', 'Step-up sem carga', 'Step-up com halteres', 'Subida ao banco', 'Subidas ao banco', 'Subida à caixa', 'Subidas à caixa'],
+    aliases: ['Step ups', 'Step-up sem carga', 'Step-up com halteres', 'Subida ao banco', 'Subidas ao banco', 'Subida à caixa', 'Subidas à caixa', 'Subidas para o banco', 'Subidas para a caixa'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -359,7 +359,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'saltos-pes-juntos',
     name: 'Saltos a pés juntos',
-    aliases: ['Salto a pés juntos', 'Saltos de pés juntos'],
+    aliases: ['Salto a pés juntos', 'Saltos de pés juntos', 'Saltos com os pés juntos'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -373,7 +373,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'elevacao-gemeos',
     name: 'Elevação de gémeos',
-    aliases: ['Elevações de gémeos', 'Elevação de gémeos em pé', 'Gémeos em pé', 'Elevação de gémeos com halteres', 'Elevação de calcanhares', 'Calf raise', 'Standing calf raise'],
+    aliases: ['Elevações de gémeos', 'Elevação de gémeos em pé', 'Gémeos em pé', 'Elevação de gémeos com halteres', 'Elevação de calcanhares', 'Elevação na ponta dos pés', 'Elevação em pontas dos pés', 'Calf raise', 'Standing calf raise'],
     muscles: ['gemeos'],
     lado: 'costas',
     steps: [
@@ -413,7 +413,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'tibial-anterior',
     name: 'Tibial anterior',
-    aliases: ['Tibial', 'Elevação de pontas dos pés', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise'],
+    aliases: ['Tibial', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise'],
     muscles: ['gemeos'],
     lado: 'frente',
     trabalha: 'frente da perna',
@@ -707,7 +707,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'flexoes-joelhos',
     name: 'Flexões com joelhos apoiados',
-    aliases: ['Flexões de joelhos', 'Flexões com os joelhos no chão', 'Flexões nos joelhos', 'Knee push-up'],
+    aliases: ['Flexões com os joelhos no chão', 'Knee push-up'],
     muscles: ['peito', 'triceps', 'ombros', 'core'],
     lado: 'frente',
     steps: [
@@ -1080,11 +1080,19 @@ export const EXERCISE_GUIDE = [
   },
 ];
 
-/* Palavras que não mudam o exercício: «Tríceps na polia» e «Tríceps polia». */
-const FILLER = new Set(['a', 'as', 'o', 'os', 'ao', 'aos', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'num', 'numa', 'com', 'para', 'the']);
+/* As palavras de ligação, pelo que querem dizer: «na ponta dos pés» não é «das
+   pontas dos pés», e «salto da caixa» não é «salto à caixa». */
+const LINK = Object.create(null);
+for (const [kind, list] of Object.entries({ de: 'de do da dos das', em: 'em no na nos nas num numa', a: 'a ao aos as', com: 'com', para: 'para' })) {
+  for (const w of list.split(' ')) LINK[w] = kind;
+}
+const ARTICLES = new Set(['o', 'os', 'the']);
+/* Antes do aparelho, a palavra de ligação não muda nada: «na», «à» ou «com a
+   polia». A barra fica de fora: «elevações com barra» não são as da barra fixa. */
+const EQUIPMENT = new Set(['maquina', 'polia', 'corda', 'halter', 'elastico', 'banda', 'kettlebell']);
 
 /* «Búlgaro (cada perna)», «Prancha lateral por lado»: diz como contar. */
-const COUNT_SUFFIX = / (?:cada|por) (?:lado|perna|braco)$/;
+const COUNT_SUFFIX = / (?:cada|por) (lado|perna|braco)$/;
 
 function singular(word) {
   if (word.length <= 3 || word.endsWith('ss')) return word;
@@ -1094,24 +1102,38 @@ function singular(word) {
   return word.endsWith('s') ? word.slice(0, -1) : word;
 }
 
-/** As palavras do nome, sem maiúsculas, acentos, hífenes, parênteses nem palavras de ligação. */
-function words(name) {
-  if (typeof name !== 'string') return [];
-  return name
+/** O nome desmontado: as palavras (sem maiúsculas, acentos, hífenes nem
+ *  parênteses), a ligação antes de cada uma e o «cada perna» do fim. */
+function parse(name) {
+  let text = typeof name !== 'string' ? '' : name
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .replace(COUNT_SUFFIX, '')
-    .split(' ')
-    .filter((w) => w && !FILLER.has(w));
+    .trim();
+  const each = text.match(COUNT_SUFFIX)?.[1] ?? null;
+  text = text.replace(COUNT_SUFFIX, '');
+  const words = [];
+  const links = [];
+  let link = '';
+  for (const w of text.split(' ')) {
+    if (!w || ARTICLES.has(w)) continue;
+    if (LINK[w]) {
+      link ||= LINK[w]; // «para a frente»: conta o «para»
+      continue;
+    }
+    links.push(words.length && !EQUIPMENT.has(singular(w)) ? link : '');
+    words.push(w);
+    link = '';
+  }
+  return { text, each, words, links, key: words.map(singular).join(' ') };
 }
 
-/** A forma do nome por que se compara: as palavras dele, no singular. */
+/** As palavras do nome, no singular e sem as de ligação. Dois nomes com a mesma
+ *  forma podem ser exercícios diferentes: quem decide é findExerciseGuide. */
 export function normalizeExerciseName(name) {
-  return words(name).map(singular).join(' ');
+  return parse(name).key;
 }
 
 /* Os nomes que servem a mais de uma versão do exercício: abrem a explicação de
@@ -1128,18 +1150,60 @@ const WIDE_NAMES = [
 ];
 const WIDE_KEYS = new Set(WIDE_NAMES.map(normalizeExerciseName));
 /* «Remada com halteres» só difere de «Remada com halter» no plural. */
-const WIDE_WORDS = new Set(WIDE_NAMES.map((n) => words(n).join(' ')));
+const WIDE_WORDS = new Set(WIDE_NAMES.map((n) => parse(n).words.join(' ')));
 
-const BY_NAME = new Map();
+/* Sem a palavra de ligação, este nome tanto é de gémeos como do tibial. */
+const NEEDS_LINKS = new Set(['elevacao ponta pes']);
+/* «Elevações» são as da barra; «Elevação» sozinha pode ser qualquer uma. */
+const TOO_VAGUE = new Set(['elevacao']);
+
+/* «Rotação externa (cada perna)» não é a do ombro. O core serve aos dois. */
+const LEG = new Set(['coxas', 'gluteos', 'gemeos', 'core']);
+const ARM = new Set(['peito', 'costas', 'ombros', 'biceps', 'triceps', 'antebracos', 'core']);
+
+const BY_KEY = new Map();
 for (const g of EXERCISE_GUIDE) {
   const base = { ...g, trabalha: g.trabalha ?? null };
   // Dois objetos fixos por exercício: o mesmo nome devolve sempre o mesmo objeto.
-  const guide = { key: normalizeExerciseName(g.name), exact: { ...base, versao: null }, wide: { ...base, versao: g.name } };
+  const guide = {
+    key: normalizeExerciseName(g.name),
+    // Faz-se de um lado de cada vez: o último passo manda contar cada lado.
+    oneSided: /cada lado\.$/.test(g.steps.at(-1)),
+    limbs: { perna: g.muscles.some((m) => LEG.has(m)), braco: g.muscles.some((m) => ARM.has(m)), lado: true },
+    exact: { ...base, versao: null },
+    wide: { ...base, versao: g.name },
+  };
   for (const name of [g.name, ...g.aliases]) {
-    const key = normalizeExerciseName(name);
-    // O primeiro fica; o teste garante que nenhum nome serve a dois exercícios.
-    if (key && !BY_NAME.has(key)) BY_NAME.set(key, guide);
+    const { key, links } = parse(name);
+    if (!BY_KEY.has(key)) BY_KEY.set(key, []);
+    BY_KEY.get(key).push({ links, guide });
   }
+}
+
+/* As mesmas palavras, com as mesmas ligações. Quem escreve sem elas («Tríceps
+   polia», «Press ombros») também encontra; trocadas por outras, não. */
+function lookup({ key, words, links }) {
+  if (TOO_VAGUE.has(words.join(' '))) return null;
+  const strict = NEEDS_LINKS.has(key);
+  const sameLink = (asked, own, word) => asked === own
+    || (asked === '' && !strict)
+    || (asked === 'de' && own === '')
+    || (word === 'barra' && own === 'com'); // «supino na barra» é com barra
+  const found = (BY_KEY.get(key) ?? [])
+    .filter((e) => links.every((l, i) => sameLink(l, e.links[i], words[i])))
+    .map((e) => e.guide);
+  return new Set(found).size === 1 ? found[0] : null;
+}
+
+/* «Peso morto (cada perna)»: só serve uma explicação que seja de um lado de cada
+   vez. Se a deste nome não é, procura-se a versão a uma perna (ou a um braço). */
+function lookupEach(asked) {
+  const fits = (guide) => !!guide?.oneSided && guide.limbs[asked.each];
+  const same = lookup(asked);
+  if (fits(same)) return { guide: same, asked };
+  const one = parse(`${asked.text} a ${asked.each === 'braco' ? 'um braco' : 'uma perna'}`);
+  const guide = lookup(one);
+  return { guide: fits(guide) ? guide : null, asked: one };
 }
 
 /** A explicação do exercício com este nome, ou null: o exercício do catálogo,
@@ -1147,9 +1211,9 @@ for (const g of EXERCISE_GUIDE) {
  *  explicado quando o nome pedido serve a mais de uma versão («Supino» →
  *  «Supino com barra»); nos outros é null. */
 export function findExerciseGuide(name) {
-  const key = normalizeExerciseName(name);
-  const guide = BY_NAME.get(key);
+  const parsed = parse(name);
+  const { guide, asked } = parsed.each ? lookupEach(parsed) : { guide: lookup(parsed), asked: parsed };
   if (!guide) return null;
-  const wide = WIDE_WORDS.has(words(name).join(' ')) || (key !== guide.key && WIDE_KEYS.has(key));
+  const wide = WIDE_WORDS.has(asked.words.join(' ')) || (asked.key !== guide.key && WIDE_KEYS.has(asked.key));
   return wide ? guide.wide : guide.exact;
 }

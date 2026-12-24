@@ -240,7 +240,7 @@ Músculos: coxas, glúteos (imagem de frente). Também abre com: Agachamento bú
 
 **Erro mais comum:** Dar um passo curto e deixar o joelho da frente cair para dentro.
 
-Músculos: coxas, glúteos (imagem de frente). Também abre com: Lunge, Lunges à frente, Lunge à frente, Lunges sem carga, Lunges com halteres, Afundos, Afundos com halteres, Forward lunge. [Fonte](https://health.clevelandclinic.org/lunges-muscles-worked)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Lunge, Lunges à frente, Lunge à frente, Lunges para a frente, Lunges sem carga, Lunges com halteres, Afundos, Afundos com halteres, Forward lunge. [Fonte](https://health.clevelandclinic.org/lunges-muscles-worked)
 
 ### Lunges para trás
 
@@ -262,7 +262,7 @@ Músculos: coxas, glúteos (imagem de frente). Também abre com: Lunge para trá
 
 **Erro mais comum:** Dar impulso com o pé que está no chão, em vez de subir com a perna de cima.
 
-Músculos: coxas, glúteos (imagem de frente). Também abre com: Step ups, Step-up sem carga, Step-up com halteres, Subida ao banco, Subidas ao banco, Subida à caixa, Subidas à caixa. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/28/step-up/)
+Músculos: coxas, glúteos (imagem de frente). Também abre com: Step ups, Step-up sem carga, Step-up com halteres, Subida ao banco, Subidas ao banco, Subida à caixa, Subidas à caixa, Subidas para o banco, Subidas para a caixa. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/28/step-up/)
 
 ### Saltos à caixa
 
@@ -294,7 +294,7 @@ Músculos: coxas, gémeos, core (imagem de frente). Também abre com: Skipping a
 
 **Erro mais comum:** Aterrar com as pernas esticadas ou com um pé antes do outro.
 
-Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Salto a pés juntos, Saltos de pés juntos. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/177/forward-linear-jumps/)
+Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Salto a pés juntos, Saltos de pés juntos, Saltos com os pés juntos. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/177/forward-linear-jumps/)
 
 ### Elevação de gémeos
 
@@ -304,7 +304,7 @@ Músculos: coxas, glúteos, gémeos (imagem de frente). Também abre com: Salto 
 
 **Erro mais comum:** Fazer repetições curtas e rápidas, sem subir nem descer até ao fim.
 
-Músculos: gémeos (imagem de costas). Também abre com: Elevações de gémeos, Elevação de gémeos em pé, Gémeos em pé, Elevação de gémeos com halteres, Elevação de calcanhares, Calf raise, Standing calf raise. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/)
+Músculos: gémeos (imagem de costas). Também abre com: Elevações de gémeos, Elevação de gémeos em pé, Gémeos em pé, Elevação de gémeos com halteres, Elevação de calcanhares, Elevação na ponta dos pés, Elevação em pontas dos pés, Calf raise, Standing calf raise. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/)
 
 ### Gémeos na máquina
 
@@ -334,7 +334,7 @@ Trabalha: sóleo. Músculos: gémeos (imagem de costas). Também abre com: Sóle
 
 **Erro mais comum:** Dobrar os joelhos ou deixar cair as pontas dos pés de repente.
 
-Trabalha: frente da perna. Músculos: gémeos (imagem de frente). Também abre com: Tibial, Elevação de pontas dos pés, Elevação do tibial anterior, Tibial anterior na parede, Tibialis raise. [Fonte](https://www.hss.edu/health-library/move-better/anterior-chain-exercises)
+Trabalha: frente da perna. Músculos: gémeos (imagem de frente). Também abre com: Tibial, Elevação do tibial anterior, Tibial anterior na parede, Tibialis raise. [Fonte](https://www.hss.edu/health-library/move-better/anterior-chain-exercises)
 
 ### Wall sit
 
@@ -567,7 +567,7 @@ Músculos: peito, tríceps, ombros, core (imagem de frente). Também abre com: F
 
 **Erro mais comum:** Dobrar a anca e descer só com a cabeça e os ombros.
 
-Músculos: peito, tríceps, ombros, core (imagem de frente). Também abre com: Flexões de joelhos, Flexões com os joelhos no chão, Flexões nos joelhos, Knee push-up. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/13/bent-knee-push-up/)
+Músculos: peito, tríceps, ombros, core (imagem de frente). Também abre com: Flexões com os joelhos no chão, Knee push-up. [Fonte](https://www.acefitness.org/resources/everyone/exercise-library/13/bent-knee-push-up/)
 
 ### Remada sentada
 

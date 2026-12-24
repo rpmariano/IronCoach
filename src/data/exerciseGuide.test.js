@@ -167,6 +167,53 @@ describe('findExerciseGuide', () => {
     expect([idOf('Pallof press'), idOf('Pallof hold')]).toEqual(['pallof-press', 'pallof-hold']);
   });
 
+  it('a palavra de ligação decide: as mesmas palavras não chegam', () => {
+    const cases = {
+      // Em cima das pontas dos pés trabalham os gémeos; levantar as pontas é o tibial.
+      'Elevação na ponta dos pés': 'elevacao-gemeos', 'Elevação em pontas dos pés': 'elevacao-gemeos', 'Elevações nas pontas dos pés': 'elevacao-gemeos',
+      'Elevação de pontas dos pés': null, 'Elevação das pontas dos pés': null, 'Elevação pontas pés': null, 'Elevação ponta dos pés': null,
+      'Elevação dos calcanhares': 'elevacao-gemeos', 'Elevação nos calcanhares': null,
+      // Dobrar o joelho não é a flexão de braços.
+      'Flexão do joelho': null, 'Flexão de joelho': null, 'Flexão de joelhos': null, 'Flexões de joelhos': null, 'Flexão joelho': null, 'Flexões nos joelhos': null,
+      'Flexões com os joelhos no chão': 'flexoes-joelhos',
+      // Subir não é descer.
+      'Salto à caixa': 'saltos-caixa', 'Saltos para a caixa': 'saltos-caixa', 'Salto da caixa': null, 'Saltos de caixa': null,
+      'Subida à caixa': 'step-up', 'Subidas para o banco': 'step-up', 'Subida da caixa': null, 'Subida do banco': null,
+      'Lunges para a frente': 'lunges', 'Lunges para trás': 'lunges-atras',
+      'Bicicleta de ar': 'air-bike', 'Bicicleta no ar': null,
+      'Elevações na barra': 'elevacoes-barra', 'Elevações com barra': null, 'Elevação com barra': null, 'Elevações': 'elevacoes-barra', 'Elevação': null,
+      'Elevação de pernas na barra': 'elevacao-pernas-suspensao', 'Elevação de pernas com barra': null,
+      // Onde não muda o exercício, ou falta, continua a abrir.
+      'Tríceps polia': 'triceps-polia', 'Tríceps à polia': 'triceps-polia', 'Tríceps na corda': 'triceps-polia', 'Press ombros': 'press-ombros',
+      'Supino na barra': 'supino-barra', 'Curl bíceps halteres': 'curl-biceps', 'Leg press em máquina': 'leg-press', 'Prancha de Copenhaga': 'copenhagen-plank',
+    };
+    for (const [n, id] of Object.entries(cases)) expect(idOf(n), n).toBe(id);
+  });
+
+  it('«cada perna» e «cada lado» só abrem o que se faz de um lado de cada vez', () => {
+    const cases = {
+      'Prancha (cada lado)': null, 'Prancha de cada lado': null, 'Prancha lateral (cada lado)': 'prancha-lateral',
+      'Peso morto (cada perna)': 'peso-morto-uma-perna', 'Peso morto (cada lado)': 'peso-morto-uma-perna', 'Peso morto romeno (cada perna)': 'peso-morto-uma-perna',
+      'Peso morto a uma perna (cada perna)': 'peso-morto-uma-perna',
+      'Ponte (cada perna)': 'ponte-gluteos-uma-perna', 'Ponte de glúteos por perna': 'ponte-gluteos-uma-perna',
+      'Remada (cada braço)': 'remada-halter', 'Remada com halter (cada braço)': 'remada-halter',
+      'Agachamento (cada perna)': null, 'Leg press (cada perna)': null, 'Hip thrust (cada perna)': null, 'Elevação de gémeos (cada perna)': null,
+      'Curl de bíceps (cada braço)': null, 'Flexões (cada lado)': null,
+      // A perna não é o ombro, nem o braço a perna.
+      'Rotação externa com elástico (cada lado)': 'rotacao-externa-elastico', 'Rotação externa com elástico (cada perna)': null, 'Búlgaro (cada braço)': null,
+    };
+    for (const [n, id] of Object.entries(cases)) expect(idOf(n), n).toBe(id);
+    const perSide = /cada lado\.$/;
+    for (const g of EXERCISE_GUIDE) {
+      for (const n of [g.name, ...g.aliases]) {
+        for (const s of ['(cada lado)', '(cada perna)', 'por lado', '(cada braço)']) {
+          const found = findExerciseGuide(`${n} ${s}`);
+          if (found) expect(found.steps.at(-1), `${n} ${s}`).toMatch(perSide);
+        }
+      }
+    }
+  });
+
   it('maiúsculas, acentos, plurais, hífenes, parênteses e «cada lado» não contam', () => {
     for (const n of ['LEG PRESS', 'leg  press', 'Leg-press', 'Leg Press (Machine)', ' leg press. ']) expect(idOf(n), n).toBe('leg-press');
     for (const n of ['gluteos ponte', 'ponte glúteos', 'Pontes de Glúteos']) expect(idOf(n), n).toBe(n.startsWith('gluteos') ? null : 'ponte-gluteos');
