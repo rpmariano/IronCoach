@@ -112,7 +112,8 @@ export function upsertById(list, row) {
 
 /** A pergunta «É o mesmo registo?» (saveResend.js). Aprovadas pelo Rui (2026-12-24). */
 export const SAME_RECORD_TITLE = 'É o mesmo registo?';
-export const sameRecordText = (tipo, data) => `A primeira tentativa ficou guardada: ${tipo}, ${data}.`;
+/* Sem a data na resposta do servidor, corta-se só essa parte (coordenador, 2026-12-24). */
+export const sameRecordText = (tipo, data) => (data ? `A primeira tentativa ficou guardada: ${tipo}, ${data}.` : `A primeira tentativa ficou guardada: ${tipo}.`);
 export const SAME_RECORD_FIX = 'Corrigir esse';
 export const SAME_RECORD_APART = 'Guardar à parte';
 

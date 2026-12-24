@@ -38,3 +38,11 @@ describe('clientRequestId (idempotência das gravações)', () => {
     expect(readErrorText({ serverText: 'Amanhã continuo.', status: 429 })).toBe('Amanhã continuo.');
   });
 });
+
+describe('«É o mesmo registo?»: o texto', () => {
+  it('com a data, a frase inteira; sem ela, só o tipo (corta-se essa parte, sem frase nova)', async () => {
+    const { sameRecordText } = await import('./clientRequestId');
+    expect(sameRecordText('avaliação', '20 de dezembro')).toBe('A primeira tentativa ficou guardada: avaliação, 20 de dezembro.');
+    expect(sameRecordText('avaliação', null)).toBe('A primeira tentativa ficou guardada: avaliação.');
+  });
+});
