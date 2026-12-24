@@ -60,7 +60,10 @@ export function CalendarMonthV2({
           /* Um treino do plano que passou sem registo (8.ª crítica, P2): o círculo oco na cor do tipo,
              o mesmo estado da faixa do Início (dayStatus). Segue o filtro, como as outras marcas. */
           const doPlano = planByDay?.get(dayStr);
-          const estadoPlano = doPlano && !races.length
+          /* O dia de uma prova cancelada: ela já não se desenha (20.ª crítica, bloco C), e o item do plano
+             desse dia também não fica por registar nem planeado, como quando ela ainda tapava o dia. */
+          const diaCancelado = canceladas.some((r) => typeof r?.date === 'string' && r.date.slice(0, 10) === dayStr);
+          const estadoPlano = doPlano && !races.length && !diaCancelado
             ? dayStatus(dayStr, { today: todayStr, items: doPlano, raceEvents: canceladas, runs: allRuns || runsByDay.get(dayStr) || [], gym: allGym || gymByDay.get(dayStr) || [] }) : null;
           const passa = (k) => TYPE_COLOR[k] && (filter.type === CALENDAR_ALL || filter.type === k);
           // Num dia parcial, o que falta leva a marca dele ao lado do que se fez (9.ª crítica, P2).

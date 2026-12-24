@@ -72,7 +72,8 @@ export function groupRaces({ raceEvents = [], runs = [], profile = {}, today, cu
 }
 
 function groupRacesBase({ raceEvents = [], runs = [], profile = {}, today, agora = null } = {}) {
-  const valid = (raceEvents || []).filter((race) => race?.id && dayOf(race.date));
+  // Uma prova cancelada fica de fora, como no Início e no Calendário (20.ª crítica, bloco C).
+  const valid = (raceEvents || []).filter((race) => race?.id && dayOf(race.date) && race.status !== 'cancelada');
   /* Com o relógio (`agora`, 6.ª crítica, P1): a prova de hoje, depois da partida, já não é das
      próximas («hoje» sem «Registar»); fica nas por registar, com a ação, pela régua de raceMoment
      (a do Início e do hub). Sem relógio, a régua de sempre, ao dia. */

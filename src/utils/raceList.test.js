@@ -61,6 +61,14 @@ describe('groupRaces', () => {
     expect(groupRaces({ raceEvents: [{ name: 'x' }, race('ok', '2026-10-01'), { id: 'y' }, race('torta', '2026-13-45')], today: TODAY }).total).toBe(1);
     expect(groupRaces({ today: TODAY })).toEqual({ proximas: [], porRegistar: [], concluidas: [], total: 0 });
   });
+
+  // 20.ª crítica, bloco C: aparecia como prova normal, «hoje», com plano completo.
+  it('uma prova cancelada fica de fora, como no Início', () => {
+    const g = groupRaces({ raceEvents: [race('c', TODAY, { status: 'cancelada' }), race('ok', '2026-10-01'), race('velha', '2026-08-01', { status: 'cancelada' })], runs: [], today: TODAY });
+    expect(g.proximas.map((p) => p.race.id)).toEqual(['ok']);
+    expect(g.porRegistar).toEqual([]);
+    expect(g.total).toBe(1);
+  });
 });
 
 describe('contagem', () => {

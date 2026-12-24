@@ -58,6 +58,9 @@ export function isCalendarFilterActive(filter) {
 }
 
 export function raceMatchesStatus(race, raceStatus) {
+  /* Uma prova cancelada não está por realizar nem concluída: fica de fora, como no Início (20.ª crítica,
+     bloco C). Contava em «por realizar», com o losango e a fase da Carol no Calendário. */
+  if (race?.status === 'cancelada') return false;
   if (raceStatus === 'concluida') return race?.status === 'concluida';
   if (raceStatus === 'por_realizar') return race?.status !== 'concluida';
   return true;
