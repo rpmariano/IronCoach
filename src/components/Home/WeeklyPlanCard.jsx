@@ -391,8 +391,8 @@ export function PlanDayCard({
 
                 {(item.notes || item.kind !== 'descanso') && (
                   <div className="wpc-info-box">
-                    {/* Os exercícios do treino de ginásio (prescription.blocks): nome, séries × reps
-                        e objetivo — o que o atleta tem de fazer, não só a nota geral. */}
+                    {/* Os exercícios do treino de ginásio (prescription.blocks): nome e séries × reps, o que o
+                        atleta tem de fazer, não só a nota geral; o objetivo está no «?» («Como se faz»). */}
                     {item.kind === 'ginasio' && prescriptionExercises(item.prescription).length > 0 && (
                       <div style={{ marginBottom: '12px' }}>
                         <PrescriptionExercises prescription={item.prescription} testid="wpc-exercicios" />

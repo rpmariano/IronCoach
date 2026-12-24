@@ -657,8 +657,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                   {type === 'cardio'
                     ? <CardioRow ex={ex} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />
                     : <StrengthSets ex={ex} last={last} setProblem={setProblem} onExercise={(next) => replace(ex.key, next)} />}
-                  {/* #124 (v2): a afinação, o objetivo e o «Cumpriste?» depois das séries; vazios, num «Detalhes». */}
-                  {/* No cardio não há afinação: sem «Detalhes» (o objetivo está no «Como se faz»). */}
+                  {/* #124 (v2): a afinação da máquina depois das séries; vazia, num «Detalhes». O objetivo e o
+                      «Cumpriste?» vivem no «Como se faz» (2026-12-23). No cardio não há afinação: sem «Detalhes». */}
                   {type !== 'forca' ? null : showDetails ? (
                     <div className="v2-exed-details space-y-2.5">{detailFields}</div>
                   ) : (

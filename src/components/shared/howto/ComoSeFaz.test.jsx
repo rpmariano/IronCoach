@@ -204,3 +204,17 @@ describe('Como se faz: os passos para quem ouve', () => {
     expect(lista.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 });
+
+/* Revisão do «Como se faz», 7: o corpo com scroll cortava o contorno do foco do «Escrever» e do campo do
+   objetivo, encostados à direita. */
+describe('Como se faz: o contorno do foco', () => {
+  it('o corpo da persiana tem 4 px de folga, devolvidos pela margem', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/v2-partilhadas.css'), 'utf8');
+    expect(css).toMatch(/\.v2-sh-body \{ margin-inline: -4px; padding-inline: 4px; \}/);
+    render(<ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
+    expect(screen.getByTestId('howto-sheet').querySelector('.overflow-y-auto')).toHaveClass('v2-sh-body');
+  });
+});

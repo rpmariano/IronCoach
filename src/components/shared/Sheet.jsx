@@ -275,7 +275,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
             <X size={16} />
           </button>
         </div>
-        <div ref={bodyRef} className="data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
+        <div ref={bodyRef} className="v2-sh-body data-form overflow-y-auto no-scrollbar mt-1 min-h-0"><OwnForm>{children}</OwnForm></div>
         {footer && <div className="v2-sh-foot shrink-0">{footer}</div>}
       </div>
     </>
@@ -315,7 +315,7 @@ export function Dialog({ title, tone = 'coach', onClose, children, actions, head
             </button>
           </div>
         )}
-        <div className="data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5"><OwnForm>{children}</OwnForm></div>
+        <div className="v2-sh-body data-form overflow-y-auto no-scrollbar min-h-0 flex flex-col gap-3.5"><OwnForm>{children}</OwnForm></div>
         {actions && <div className="flex gap-2 mt-1">{actions}</div>}
       </div>
     </>
