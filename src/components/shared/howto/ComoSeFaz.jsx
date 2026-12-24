@@ -131,8 +131,11 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
             <div className="v2-howto-blk">
               {/* Um nome que serve a mais de uma versão diz qual é a explicada (`versao`). */}
               <h3>{guide.versao ? `Como se faz: ${guide.versao}` : 'Como se faz'}</h3>
-              <ol className="v2-howto-steps">
-                {(guide.steps || []).map((p, i) => <li key={i}><i aria-hidden="true">{i + 1}</i><span>{p}</span></li>)}
+              {/* Uma lista numerada para quem ouve (revisão do «Como se faz», 6): com list-style: none o
+                  Safari tira a semântica de lista, e o número estava escondido. role="list" devolve-a e o
+                  número lê-se com o passo («1. Fica de pé…»). */}
+              <ol className="v2-howto-steps" role="list">
+                {(guide.steps || []).map((p, i) => <li key={i}><i>{i + 1}<span className="sr-only">.</span></i><span>{p}</span></li>)}
               </ol>
               {guide.mistake && <p className="v2-howto-err"><b>Erro mais comum:</b> {guide.mistake}</p>}
             </div>

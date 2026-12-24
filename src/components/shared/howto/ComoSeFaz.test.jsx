@@ -190,3 +190,17 @@ describe('Como se faz sem a imagem', () => {
     expect(f.querySelector('img')).toBeNull();
   });
 });
+
+/* Revisão do «Como se faz», 6: os passos anunciam-se como lista numerada (o número estava escondido e,
+   com list-style: none, o Safari tira a semântica de lista). */
+describe('Como se faz: os passos para quem ouve', () => {
+  it('uma lista com os passos, cada um com o seu número', () => {
+    render(<ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
+    const lista = within(screen.getByTestId('howto-sheet')).getByRole('list');
+    expect(lista).toHaveAttribute('role', 'list');
+    const passos = within(lista).getAllByRole('listitem').map((li) => li.textContent);
+    expect(passos).toEqual(PMR.steps.map((p, i) => `${i + 1}.${p}`));
+    expect(lista.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+});
