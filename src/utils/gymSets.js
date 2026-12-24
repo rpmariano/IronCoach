@@ -522,11 +522,14 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
     else nextFromRead[k] = fromRead[k];
   }
   if (!algumValor) Object.assign(nextFromRead, fromRead || {});
-  /* Por lugares (revisão do bloco A, print trocado, 2.ª ronda): cada exercício lido tem o seu (o nome lido e a
-     ordem entre os lidos desse nome), e a leitura nova compara lugar com lugar. Num lugar que ele mudou fica o
-     dele e o novo desse lugar não entra; num lugar intacto, o novo substitui-o no mesmo sítio da lista; um lugar
-     que a leitura nova não traz fica, a não ser que o print dele tenha saído (`gone`). Os escritos de raiz e os
-     do plano com o mesmo nome seguem a regra de antes: cada um conta como um dos que chegam. */
+  /* Por lugares (revisão do bloco A, print trocado, 2.ª ronda): cada exercício lido tem o seu (o nome lido, a
+     assinatura de quando foi lido e a ordem entre os lidos desse nome). Num lugar que ele mudou fica o dele e o
+     novo desse lugar não entra; num lugar intacto, o novo substitui-o no mesmo sítio da lista; um lugar que a
+     leitura nova não traz fica, a não ser que o print dele tenha saído (`gone`) e ninguém lhe tenha mexido.
+     Como se casa (3.ª ronda, 2): primeiro pelo valor lido (a assinatura de quando foi lido, também nos que ele
+     mudou depois); o que sobrar, pela ordem, e só sem print saído: com um print saído, o novo que sobra entra.
+     Os escritos de raiz e os do plano com o mesmo nome seguem a regra de antes: cada um conta como um dos que
+     chegam. */
   const porNome = (list) => {
     const m = new Map();
     for (const e of list) { const k = foodKey(e.name); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
@@ -534,27 +537,43 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
   };
   const lugares = algumValor ? lugaresLidos(form0.exercises, readExercises) : new Map();
   const intacto = (e) => lugares.get(e.key)?.sig === exerciseSignature(e);
-  const porLugar = new Map();
-  for (const e of form0.exercises) { const l = lugares.get(e.key); if (l) porLugar.set(`${l.name}#${l.ord}`, e); }
+  const lugaresPorNome = new Map();
+  for (const e of form0.exercises) {
+    const l = lugares.get(e.key);
+    if (!l) continue;
+    if (!lugaresPorNome.has(l.name)) lugaresPorNome.set(l.name, []);
+    lugaresPorNome.get(l.name).push({ e, l });
+  }
+  for (const lista of lugaresPorNome.values()) lista.sort((x, y) => x.l.ord - y.l.ord);
   const escritosPorNome = porNome(form0.exercises.filter((e) => !lugares.has(e.key)));
   const substituir = new Map();
   const cobertos = new Set();
   const incoming = [];
   const novasMarcas = {};
+  // A marca nova dos lugares que ficam: a ordem desta leitura (os que ela não trouxe vão para o fim).
+  const remarcar = new Map();
   for (const [k, novos] of porNome(previewExercises)) {
     let escritos = (escritosPorNome.get(k) || []).length;
+    const livres = [...(lugaresPorNome.get(k) || [])];
+    const casar = (n, ord, p) => {
+      livres.splice(livres.indexOf(p), 1);
+      cobertos.add(p.e.key);
+      if (intacto(p.e)) { substituir.set(p.e.key, n); novasMarcas[n.key] = { sig: exerciseSignature(n), name: k, ord }; }
+      else remarcar.set(p.e.key, { ...p.l, ord });
+    };
+    const semPar = [];
     novos.forEach((n, ord) => {
-      const marca = { sig: exerciseSignature(n), name: k, ord };
-      const atual = porLugar.get(`${k}#${ord}`);
-      if (atual) {
-        cobertos.add(atual.key);
-        if (intacto(atual)) { substituir.set(atual.key, n); novasMarcas[n.key] = marca; }
-        return;
-      }
-      if (escritos > 0) { escritos -= 1; return; }
-      incoming.push(n);
-      novasMarcas[n.key] = marca;
+      const sig = exerciseSignature(n);
+      const p = livres.find((x) => x.l.sig === sig);
+      if (p) casar(n, ord, p); else semPar.push([n, ord]);
     });
+    for (const [n, ord] of semPar) {
+      if (!gone && livres.length) { casar(n, ord, livres[0]); continue; }
+      if (escritos > 0) { escritos -= 1; continue; }
+      incoming.push(n);
+      novasMarcas[n.key] = { sig: exerciseSignature(n), name: k, ord };
+    }
+    livres.forEach((p, i) => remarcar.set(p.e.key, { ...p.l, ord: novos.length + i }));
   }
   const largar = new Set(gone ? form0.exercises.filter((e) => intacto(e) && !cobertos.has(e.key)).map((e) => e.key) : []);
   form.exercises = form0.exercises.filter((e) => !largar.has(e.key)).map((e) => substituir.get(e.key) || e);
@@ -576,7 +595,7 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
   const nextReadExercises = algumValor ? {} : { ...(readExercises || {}) };
   for (const e of kept) {
     if (novasMarcas[e.key]) nextReadExercises[e.key] = novasMarcas[e.key];
-    else if (lugares.has(e.key)) nextReadExercises[e.key] = lugares.get(e.key);
+    else if (lugares.has(e.key)) nextReadExercises[e.key] = remarcar.get(e.key) || lugares.get(e.key);
   }
   for (const e of incoming) nextReadExercises[e.key] = novasMarcas[e.key];
   const entraram = incoming.length + substituir.size;

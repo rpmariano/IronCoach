@@ -451,8 +451,38 @@ describe('mergePreview: lido ou escrito', () => {
       expect(pesos(l2)).toEqual(['11', '5']);
       const c = reler(b, l2, [P(9)]);
       expect(pesos(c.patch.exercises || l2)).toEqual(['11', '5']);
+      // Com o print saído (3.ª ronda, 2), o novo que sobra não casa pela ordem: entra; o 5 intacto que não veio sai.
       const d = reler(b, l2, [P(9)], { gone: true });
-      expect(pesos(d.patch.exercises || l2)).toEqual(['11']);
+      expect(pesos(d.patch.exercises || l2)).toEqual(['11', '9']);
+    });
+    /* Revisão do print trocado, 3.ª ronda, 2: dois blocos com o mesmo nome casam primeiro pelo valor lido (a
+       assinatura de quando foi lido, também nos que ele mudou depois), e o resto pela ordem, sem print saído. */
+    it.each([
+      ['10,5, relê só o 5', [10, 5], null, null, [5], false, ['10', '5']],
+      ['10,5 com o 5 a 6, sai o print do 10, relê o 5', [10, 5], 1, 6, [5], true, ['6']],
+      ['10,5 com o 10 a 11, sai o print do 10, relê o 5', [10, 5], 0, 11, [5], true, ['11', '5']],
+      ['10 lido e mudado para 11, junta um print com o 5, sai o primeiro, relê o 5', [10], 0, 11, [5], true, ['11', '5']],
+    ])('pelo valor lido: %s', (_n, primeira, i, kg, segunda, gone, fica) => {
+      const a = mergePreview(forma(), pv({ exercises: primeira.map(P) }));
+      const lista = i === null ? a.patch.exercises : mexe(a.patch.exercises, i, kg);
+      const b = reler(a, lista, segunda.map(P), { gone });
+      expect(pesos(b.patch.exercises || lista)).toEqual(fica);
+    });
+    it('o caminho contrário: sem print saído, o que sobra casa pela ordem (10,5 com o 10 a 11, relê 9: 11 e 5)', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10), P(5)] }));
+      const lista = mexe(a.patch.exercises, 0, 11);
+      const b = reler(a, lista, [P(9)]);
+      expect(pesos(b.patch.exercises || lista)).toEqual(['11', '5']);
+    });
+    it('as marcas que ficam não repetem a ordem das novas (uma terceira leitura casa bem)', () => {
+      const a = mergePreview(forma(), pv({ exercises: [P(10), P(5)] }));
+      const lista = mexe(a.patch.exercises, 0, 11);
+      const b = reler(a, lista, [P(5)], { gone: true });
+      const l2 = b.patch.exercises || lista;
+      const ords = Object.values(b.readExercises).map((m) => `${m.name}#${m.ord}`);
+      expect(new Set(ords).size).toBe(ords.length);
+      const c = reler(b, l2, [P(5)]);
+      expect(pesos(c.patch.exercises || l2)).toEqual(['11', '5']);
     });
     it('um escrito de raiz com o mesmo nome segue a regra de antes: conta como um dos que chegam', () => {
       const meu = { ...mergePreview(forma(), pv({ exercises: [P(20)] })).patch.exercises[0] };
