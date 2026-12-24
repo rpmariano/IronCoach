@@ -105,6 +105,20 @@ describe('«Marcar prova» diz que retomou um rascunho', () => {
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); });
     await waitFor(() => expect(campo('ra-nome-da-prova')).toHaveValue('Corrida do Tejo'));
   });
+  /* Revisão do bloco A, 4: o «Anular» repunha o texto e as fotos, mas não o pedido (o id e os envios): o
+     registo que já estava no servidor ia outra vez, a dobrar. */
+  it('«Começar de novo» e «Anular»: o pedido volta com o rascunho', async () => {
+    guarda();
+    const pedido = JSON.stringify({ id: 'id-antigo', sums: ['s1'], recordId: 'r1' });
+    localStorage.setItem(`${CHAVE}:pedido`, pedido);
+    abre();
+    await act(async () => { fireEvent.click(within(screen.getByTestId('draft-resumed')).getByRole('button', { name: 'Começar de novo' })); });
+    await waitFor(() => expect(screen.queryByTestId('draft-resumed')).toBeNull());
+    expect(localStorage.getItem(`${CHAVE}:pedido`)).toBeNull();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); });
+    await waitFor(() => expect(campo('ra-nome-da-prova')).toHaveValue('Corrida do Tejo'));
+    expect(localStorage.getItem(`${CHAVE}:pedido`)).toBe(pedido);
+  });
   it('reabrir não o torna de hoje', async () => {
     const guardado = () => JSON.parse(localStorage.getItem(CHAVE));
     const espera = () => act(() => new Promise((r) => { setTimeout(r, 900); })); // mais do que o atraso de guardar

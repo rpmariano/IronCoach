@@ -6,6 +6,7 @@ import { clearPersistedFormDraft } from '../../../utils/formDraftPersistence';
 import { useToast } from '../ToastProvider';
 import { showUndoToast } from '../undoToast';
 import { draftMediaStore } from '../../../utils/draftMediaPersistence';
+import { requestStorageKey } from '../../../utils/clientRequestId';
 
 /* Um rascunho retomado diz-se (13.ª crítica, P1): sem aviso, os números de outro dia pareciam ser os
    deste registo. «Começar de novo» apaga-o e reabre o mesmo formulário em branco, com o treino ou a
@@ -50,7 +51,10 @@ export function withDraftRestart(Form) {
     const reopen = () => { if (mountedRef.current) { useAppStore.setState(prefillsRef.current); setRound((n) => n + 1); } };
     const restart = async (key) => {
       let text = null;
-      try { text = localStorage.getItem(key); } catch { /* sem storage */ }
+      /* E o pedido (revisão do bloco A, 4): o «Anular» repunha o texto e as fotos sem o id e os envios, e o
+         registo que já estava no servidor ia outra vez, a dobrar. */
+      let pedido = null;
+      try { text = localStorage.getItem(key); pedido = localStorage.getItem(requestStorageKey(key)); } catch { /* sem storage */ }
       const media = (await Promise.resolve(draftMediaStore.entriesFor(key)).catch(() => [])) || [];
       clearPersistedFormDraft(key);
       try { for (const k of VIEW_KEYS) localStorage.removeItem(`${key}:${k}`); } catch { /* sem storage */ }
@@ -58,6 +62,7 @@ export function withDraftRestart(Form) {
       if (showToast && (text || media.length)) {
         showUndoToast(showToast, 'Rascunho apagado.', async () => {
           if (text) localStorage.setItem(key, text);
+          if (pedido) localStorage.setItem(requestStorageKey(key), pedido);
           await Promise.all(media.map(([k, v]) => draftMediaStore.save(k, v)));
           reopen();
           return true;
