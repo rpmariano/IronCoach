@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
-import { hasMeal, mealIntoDay, placeMeals, splitMeals } from '../utils/planMeals';
+import { MEAL_ONLY_CATEGORY } from '@formulas/mealSuggestions.ts';
+import { hasMeal, keepInDay, mealIntoDay, MEALS_PLAN_SUMMARY, mealSeen, placeMeals, splitMeals } from '../utils/planMeals';
 
 /* As escritas de quando refeições e treino se encontram (respondToPlan, no index.js). Cada passo
    pode repetir-se: uma falha a meio acaba-se a aceitar outra vez, e dois aparelhos ao mesmo tempo
@@ -17,12 +18,44 @@ const plans = () => supabase.from('coach_plans');
 /** Uma escrita de cada vez, e nenhuma depois de a conta mudar. */
 const writer = (still) => async (query, what) => still() && ok(await query(), what);
 
-/** Escreve as refeições em `target`, ou passa o item da refeição para o plano `hostId`. */
+/** Um id (uuid) que sai sempre igual dos mesmos dois: repetir um aceite, ou aceitar em dois
+ *  aparelhos, encontra o que já se criou em vez de criar outro. */
+export function idFrom(a, b) {
+  const lanes = [0x9e3779b9, 0x243f6a88, 0xb7e15162, 0x6a09e667].map((seed) => {
+    let h = seed;
+    for (const ch of `${a}:${b}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193 + (seed & 0xfffe));
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0).toString(16).padStart(8, '0');
+  }).join('');
+  // Versão 8 («feito à medida») e a variante da norma.
+  return `${lanes.slice(0, 8)}-${lanes.slice(8, 12)}-8${lanes.slice(13, 16)}-a${lanes.slice(17, 20)}-${lanes.slice(20)}`;
+}
+const createOnce = { onConflict: 'id', ignoreDuplicates: true };
+
+/** A refeição `item`, que estava num treino que sai, num item só dela. */
+const mealOnlyCopy = (item, planId, userId, proposalId) => ({
+  id: idFrom(item.id, proposalId), plan_id: planId, user_id: userId, planned_date: day(item.planned_date), kind: 'descanso', status: 'pendente',
+  categories: [MEAL_ONLY_CATEGORY], meal_suggestion: item.meal_suggestion ?? null, meal_macros: item.meal_macros ?? null, created_at: item.created_at,
+});
+
+/** Um plano só de refeições para `days`, com o que `fill` lá puser. Só fica aceite já com os itens:
+ *  um plano aceite vazio não se distinguia de um de treino. */
+async function newMealsPlan(write, id, userId, days, fill) {
+  const row = { id, user_id: userId, status: 'recusado', race_id: null, period_start: days[0], period_end: days.at(-1), summary: MEALS_PLAN_SUMMARY };
+  return await write(() => plans().upsert(row, createOnce), 'creating a meals plan')
+    && await fill()
+    && write(() => plans().update({ status: 'aceite', accepted_at: new Date().toISOString() }).eq('id', id), 'accepting the meals plan');
+}
+
+const clearMeals = (write, ids) => write(() => items().update({ meal_suggestion: null, meal_macros: null }).in('id', ids), 'clearing older meals of the day');
+
+/** Escreve as refeições em `target`, ou passa o item da refeição para o plano `hostId`. As antigas do
+ *  dia só se limpam com as novas já escritas: ao contrário, uma falha pelo meio perdia as que ficam. */
 async function writeMeal(write, { target, meal, clear }, item, hostId, fromId) {
-  if (clear.length && !await write(() => items().update({ meal_suggestion: null, meal_macros: null }).in('id', clear), 'clearing older meals of the day')) return false;
-  return target
-    ? write(() => items().update(meal).eq('id', target.id), 'writing meals into the day')
-    : write(() => items().update({ ...meal, plan_id: hostId }).eq('id', item.id).eq('plan_id', fromId), 'moving meal item');
+  if ((target || clear.length) && !await write(() => items().update(meal).eq('id', (target || item).id), 'writing meals into the day')) return false;
+  if (clear.length && !await clearMeals(write, clear)) return false;
+  return target ? true : write(() => items().update({ ...meal, plan_id: hostId }).eq('id', item.id).eq('plan_id', fromId), 'moving meal item');
 }
 
 /**
@@ -75,19 +108,68 @@ export async function acceptMeals(proposal, accepted, begin, still) {
 }
 
 /**
- * Um plano de treino passa a cobrir [start, end]: as refeições já aceites desses dias entram nele,
- * nos dias em que ele não traz refeição. As de fora ficam no plano delas, encurtado.
- * @param hosts os planos onde estão os dias dele; as refeições sem item do dia passam para o primeiro.
+ * As refeições dos dias que a proposta `planId` substitui nos planos `sources`, a partir de `from`:
+ * antes de esses itens saírem, passam para os dias dela, por tipo de refeição (as que ela traz
+ * ganham). Um dia em que ela não tem nada recebe um item só da refeição.
+ * @param last o último dia que se substitui (null: até ao fim).
+ * @param end o último dia da proposta (null: sem limite), e `reach` até onde o plano dela estica;
+ *   as refeições de depois ficam num plano só delas.
  * @returns {Promise<boolean>}
  */
-export async function absorbMeals(hosts, start, end, mealsPlans, still) {
+export async function carryMeals({ sources, planId, from, last = null, end = null, reach, userId, still }) {
+  const write = writer(still);
+  const inRange = items().select(DAY_ITEM).in('plan_id', [...sources, planId]).gte('planned_date', from);
+  const read = await (last ? inRange.lte('planned_date', last) : inRange);
+  if (!ok(read, 'reading the meals of the replaced days')) return false;
+  // Um treino feito fica sempre, com a refeição dele, esteja ainda no plano antigo ou já na proposta.
+  const done = (i) => i.status === 'concluido';
+  const old = (read.data || []).filter((i) => i.plan_id !== planId || done(i));
+  const mine = (read.data || []).filter((i) => i.plan_id === planId && !done(i));
+  const days = [...new Set(old.filter(hasMeal).map((i) => day(i.planned_date)))].sort();
+  const until = end && days.at(-1) > end ? await reach(end) : end;
+  if (end && !until) return false;
+  const later = [];
+  for (const d of days) {
+    const at = (i) => day(i.planned_date) === d;
+    const seen = mealSeen(old.filter(at), d);
+    if (!seen) continue;
+    if (until && d > until) { later.push(seen); continue; }
+    const own = mine.filter(at);
+    const fresh = mealSeen(own, d);
+    if (!fresh && done(seen)) continue;
+    const stay = old.filter((i) => at(i) && done(i));
+    const into = fresh ? keepInDay([...own, ...stay], d, seen, fresh) : mealIntoDay([...own, ...stay], d, seen);
+    if (!into) continue;
+    if (into.target) {
+      if (!await writeMeal(write, into)) return false;
+    } else {
+      const copy = mealOnlyCopy({ ...seen, ...into.meal }, planId, userId, planId);
+      if (!await write(() => items().upsert(copy, createOnce), 'keeping a meal of a replaced training')) return false;
+      if (into.clear.length && !await clearMeals(write, into.clear)) return false;
+    }
+  }
+  if (!later.length) return true;
+  const copies = later.map((i) => mealOnlyCopy(i, idFrom(sources[0], planId), userId, planId));
+  return newMealsPlan(write, copies[0].plan_id, userId, copies.map((i) => i.planned_date),
+    () => write(() => items().upsert(copies, createOnce), 'keeping the meals after the new plan'));
+}
+
+/**
+ * Um plano de treino passa a cobrir [start, end]: as refeições já aceites desses dias entram nele,
+ * por tipo de refeição (as que ele traz ganham). As de fora ficam no plano delas, encurtado; com
+ * dias dos dois lados, as de depois passam para outro plano só de refeições.
+ * @param hosts os planos onde estão os dias dele, a proposta primeiro: é ela que recebe as refeições
+ *   dos dias sem item.
+ * @returns {Promise<boolean>}
+ */
+export async function absorbMeals(hosts, start, end, mealsPlans, userId, still) {
   const write = writer(still);
   for (const plan of mealsPlans) {
-    const read = await items().select(DAY_ITEM).eq('plan_id', plan.id);
+    const laterId = idFrom(plan.id, hosts[0]);
+    // As de depois podem já ter passado, num aceite que falhou a meio.
+    const read = await items().select(DAY_ITEM).in('plan_id', [plan.id, laterId]);
     if (!ok(read, 'reading accepted meals')) return false;
     const { inside, before, after } = splitMeals(read.data || [], start, end);
-    // Dos dois lados do plano novo: as de trás passam para ele, para o que sobra não o atravessar.
-    const crossing = before.length && after.length ? before : [];
     const dates = [...new Set(inside.map((i) => day(i.planned_date)))];
     let there = [];
     if (dates.length) {
@@ -98,14 +180,16 @@ export async function absorbMeals(hosts, start, end, mealsPlans, still) {
     const gone = [];
     for (const item of inside) {
       const dayItems = there.filter((i) => day(i.planned_date) === day(item.planned_date));
-      if (dayItems.some(hasMeal)) { gone.push(item.id); continue; }
-      const into = mealIntoDay(dayItems, day(item.planned_date), item);
+      const into = keepInDay(dayItems, day(item.planned_date), item);
+      if (!into) { gone.push(item.id); continue; }
       if (!await writeMeal(write, into, item, hosts[0], plan.id)) return false;
       if (into.target) { Object.assign(into.target, into.meal); gone.push(item.id); } else there.push({ ...item, plan_id: hosts[0] });
     }
-    if (crossing.length && !await write(() => items().update({ plan_id: hosts[0] }).in('id', crossing.map((i) => i.id)).eq('plan_id', plan.id), 'moving earlier meals')) return false;
+    const daysOf = (list) => list.map((i) => day(i.planned_date)).sort();
+    if (before.length && after.length && !await newMealsPlan(write, laterId, userId, daysOf(after),
+      () => write(() => items().update({ plan_id: laterId }).in('id', after.map((i) => i.id)).eq('plan_id', plan.id), 'moving the later meals'))) return false;
 
-    const rest = (crossing.length ? after : [...before, ...after]).map((i) => day(i.planned_date)).sort();
+    const rest = daysOf(before.length ? before : after);
     if (!rest.length) {
       if (!await write(() => plans().delete().eq('id', plan.id), 'deleting the emptied meals plan')) return false;
       continue;

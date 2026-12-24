@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { mealsForDay } from '../utils/homeModels';
+import { idFrom } from './planMealsFlow';
 
 /* respondToPlan — a mesma proposta respondida mais do que uma vez. Em produção,
    aceitar, fechar a folha a meio e aceitar outra vez apagava os treinos novos: o
@@ -27,6 +29,11 @@ function builder(table) {
     const all = rowsOf(table);
     const hit = all.filter(matches);
     if (q.op !== 'select') db.log.push({ ...call, n: hit.length });
+    if (q.op === 'upsert') {
+      const novas = [q.data].flat().filter((r) => !all.some((x) => x.id === r.id));
+      if (table === 'coach_plan_items' && novas.some((r) => !db.plans.some((p) => p.id === r.plan_id))) return { data: null, error: { code: '23503', message: 'plan_id' } };
+      all.push(...structuredClone(novas));
+    }
     if (q.op === 'update') hit.forEach((r) => Object.assign(r, q.data));
     if (q.op === 'delete') {
       const gone = new Set(hit);
@@ -58,6 +65,7 @@ function builder(table) {
     select: (cols = '') => { q.embed = String(cols).includes('coach_plan_items('); if (q.op !== 'select') q.returning = true; return chain; },
     update: (data) => { q.op = 'update'; q.data = data; return chain; },
     delete: () => { q.op = 'delete'; return chain; },
+    upsert: (data, opts) => { if (!opts?.ignoreDuplicates) throw new Error('upsert'); q.op = 'upsert'; q.data = data; return chain; },
     order: () => chain,
     eq: (c, v) => where((r) => r[c] === v),
     neq: (c, v) => where((r) => r[c] !== v),
@@ -546,12 +554,14 @@ describe('refeições e treino no mesmo plano', () => {
     expect(de('m5').plan_id).toBe('T');
   });
 
-  it('treino sobre refeições dos dois lados: as de antes passam para ele, as de depois ficam no plano delas', async () => {
+  it('treino sobre refeições dos dois lados: as de antes ficam no plano delas, as de depois noutro, e o treino não recua', async () => {
     CENARIOS['treino sobre refeições dos dois lados'].monta();
     expect(await responde('treino sobre refeições dos dois lados')).toEqual([true]);
-    expect(aceites()).toEqual([['M', '2026-12-24', '2026-12-24', null], ['T', '2026-12-14', '2026-12-20', 'r1']]);
-    expect(de('m0').plan_id).toBe('T');
-    expect(de('m6').plan_id).toBe('M');
+    const depois = idFrom('M', 'T');
+    expect(aceites()).toEqual([['M', '2026-12-12', '2026-12-12', null], ['T', '2026-12-14', '2026-12-20', 'r1'], [depois, '2026-12-24', '2026-12-24', null]]);
+    expect(de('m0').plan_id).toBe('M');
+    expect(de('m6').plan_id).toBe(depois);
+    expect(db.plans.at(-1).summary).toBe('Sugestões alimentares do Coach');
   });
 
   it.each(['ajuste do treino que chega às refeições', 'bloco novo por cima de treino e de refeições'])('%s: as refeições entram, e não ficam dois planos no mesmo dia', async (nome) => {
@@ -929,4 +939,242 @@ describe('sem plano por baixo, planos cobertos, partes e provas', () => {
     // Foi perguntar o que ficou, em vez de esticar até à prova um plano que já não existe.
     expect(db.sent.slice(antes).some((c) => c.table === 'race_events')).toBe(false);
   });
+});
+
+/* Aceitar uma coisa nunca apaga outra que ele já tinha aceite, a não ser a que ela substitui: um
+   treino substitui os treinos desses dias, e uma refeição a do mesmo tipo no mesmo dia. */
+describe('nada do que já estava aceite se perde', () => {
+  const NOMES = { 'pequeno-almoco': 'Pequeno-almoço', almoco: 'Almoço', jantar: 'Jantar', ceia: 'Ceia' };
+  const TIPOS = Object.keys(NOMES);
+  const come = (texto, tipos, { kcal = null, soTexto = false } = {}) => ({
+    meal_suggestion: tipos.map((t) => `${NOMES[t]}: ${texto}`).join('\n'),
+    meal_macros: soTexto ? null : { items: tipos.map((tipo) => ({ tipo, texto })), kcal, protein_g: null, carbs_g: null, fat_g: null },
+  });
+  const item = (id, p, d, over) => treino(id, p, d, { categories: null, meal_suggestion: null, meal_macros: null, created_at: '2026-12-10T00:00:00Z', ...over });
+  const refeicao = (id, p, d, comida) => item(id, p, d, { kind: 'descanso', categories: ['so-refeicoes'], ...comida });
+  const RESUMO = 'Sugestões alimentares do Coach';
+  const POR_RESPONDER = { status: 'proposto', accepted_at: null };
+  const mais = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const doDia = (d) => db.items.filter((i) => i.planned_date === d && db.plans.some((p) => p.id === i.plan_id && p.status === 'aceite' && p.period_start <= d && p.period_end >= d));
+  /** O que o atleta lê num dia: { tipo: texto }. */
+  const vejo = (d) => Object.fromEntries((mealsForDay(doDia(d))?.meals || []).map((m) => [m.tipo, m.texto]));
+  const poe = (plans, items, races = []) => { db.plans = plans; db.items = items; db.races = races; };
+  const T = (over) => plano('T', { period_start: '2026-12-14', period_end: '2026-12-20', race_id: null, ...over });
+  const M = (over) => plano('M', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-16', race_id: null, summary: RESUMO, ...over });
+  const responde = async (id, accept = true) => ate((await aparelho()).motivo(accept, id));
+
+  it.each([
+    ['almoço e jantar com totais', come('novo', ['almoco', 'jantar'], { kcal: 2000 }), { 'pequeno-almoco': 'velho', almoco: 'novo', jantar: 'novo', ceia: 'velho' }],
+    ['só texto', come('novo', ['jantar'], { soTexto: true }), { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'novo', ceia: 'velho' }],
+    ['um texto sem nomes', { meal_suggestion: 'Come leve o dia todo', meal_macros: null }, { null: 'Come leve o dia todo' }],
+  ])('refeições novas num dia que já as tinha — %s', async (_n, nova, esperado) => {
+    poe([T(), M()], [item('t1', 'T', '2026-12-15', come('velho', TIPOS, { kcal: 2400 })), refeicao('m1', 'M', '2026-12-15', nova), refeicao('m2', 'M', '2026-12-16', nova)]);
+    expect(await responde('M')).toEqual([{ ok: true, reason: 'aceite' }]);
+    expect(vejo('2026-12-15')).toEqual(esperado);
+    // Os totais eram do dia antigo, ou só do que é novo: nenhum serve para a mistura.
+    expect(mealsForDay(doDia('2026-12-15')).kcal).toBeNull();
+  });
+
+  it('refeições primeiro ou ajuste do treino primeiro: o dia fica igual', async () => {
+    const fins = [];
+    for (const ordem of [['M', 'X'], ['X', 'M']]) {
+      poe([T(), M({ period_end: '2026-12-17' }), plano('X', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-18', race_id: null, supersedes_plan_id: 'T' })],
+        [item('t1', 'T', '2026-12-15'), item('t2', 'T', '2026-12-16'), item('x1', 'X', '2026-12-15'), item('x2', 'X', '2026-12-18', come('do ajuste', ['almoco'])),
+          refeicao('m1', 'M', '2026-12-15', come('sopa', ['jantar'])), refeicao('m2', 'M', '2026-12-16', come('peixe', ['jantar'])), refeicao('m3', 'M', '2026-12-17', come('massa', ['jantar']))]);
+      for (const id of ordem) expect(await responde(id)).toEqual([{ ok: true, reason: 'aceite' }]);
+      expect(porFazer().filter((id) => /^[tx]/.test(id))).toEqual(['x1', 'x2']);
+      fins.push(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'].map(vejo));
+    }
+    expect(fins[0]).toEqual([{ jantar: 'sopa' }, { jantar: 'peixe' }, { jantar: 'massa' }, { almoco: 'do ajuste' }]);
+    expect(fins[1]).toEqual(fins[0]);
+  });
+
+  it('bloco novo: as refeições dos treinos antigos entram nele, e as de depois da prova dele ficam num plano só delas', async () => {
+    poe([T({ race_id: 'r1' }), plano('X', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-16', race_id: 'r2' })],
+      [item('t1', 'T', '2026-12-15', come('sopa', ['almoco', 'jantar'])), item('t2', 'T', '2026-12-16', come('peixe', ['jantar'])), item('t3', 'T', '2026-12-17', come('arroz', ['jantar'])), item('t4', 'T', '2026-12-20', come('massa', ['jantar'])),
+        item('x1', 'X', '2026-12-15', come('nova', ['jantar']))], [{ id: 'r2', user_id: 'u1', date: '2026-12-17' }]);
+    expect(await responde('X')).toEqual([{ ok: true, reason: 'aceite' }]);
+    expect(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-20'].map(vejo)).toEqual([{ almoco: 'sopa', jantar: 'nova' }, { jantar: 'peixe' }, { jantar: 'arroz' }, { jantar: 'massa' }]);
+    expect(porFazer().filter((id) => /^[tx]/.test(id))).toEqual(['x1']);
+    expect(db.plans.map((p) => [p.id, p.status, p.period_start, p.period_end])).toEqual([
+      ['T', 'aceite', '2026-12-14', '2026-12-14'], ['X', 'aceite', '2026-12-15', '2026-12-17'], [idFrom('T', 'X'), 'aceite', '2026-12-20', '2026-12-20'],
+    ]);
+  });
+
+  it.each([['com um treino vivo no dia', true], ['só com o cancelado', false]])('refeições antigas num treino cancelado, %s: a app lê as novas, e uma falha pelo meio não perde as que ficam', async (_n, vivo) => {
+    // k: a escrita que falha; -1, nenhuma.
+    for (const modo of ['antes', 'depois']) for (let k = -1; k < 6; k += 1) {
+      poe([T(), M()], [...(vivo ? [item('t1', 'T', '2026-12-15')] : []), item('t2', 'T', '2026-12-15', { status: 'cancelado', created_at: '2026-12-11T00:00:00Z', ...come('velho', ['almoco', 'jantar']) }),
+        refeicao('m1', 'M', '2026-12-15', come('novo', ['jantar'])), refeicao('m2', 'M', '2026-12-16', come('novo', ['jantar']))]);
+      let i = -1;
+      db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
+      await responde('M');
+      db.fail = null;
+      if (db.plans.some((p) => p.id === 'M')) expect(await responde('M')).toEqual([{ ok: true, reason: 'aceite' }]);
+      expect(vejo('2026-12-15'), `escrita ${k}, ${modo}`).toEqual({ almoco: 'velho', jantar: 'novo' });
+      expect(db.items.find((x) => x.id === 't2')).toMatchObject({ meal_suggestion: null, meal_macros: null });
+    }
+  });
+
+  it('o ajuste traz um jantar só em texto, e o treino feito desse dia tem um em lista: vê-se o novo', async () => {
+    poe([T(), plano('X', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-15', race_id: null })],
+      [item('t1', 'T', '2026-12-15', { status: 'concluido', actual_date: '2026-12-15', ...come('velho', ['jantar']) }), item('t2', 'T', '2026-12-15', { kind: 'ginasio' }), item('x1', 'X', '2026-12-15', { kind: 'ginasio', created_at: '2026-12-12T00:00:00Z', ...come('novo', ['jantar'], { soTexto: true }) })]);
+    expect(await responde('X')).toEqual([{ ok: true, reason: 'aceite' }]);
+    expect(vejo('2026-12-15')).toEqual({ jantar: 'novo' });
+  });
+
+  it('o plano das refeições de depois nunca fica aceite sem elas, falhe o que falhar', async () => {
+    for (let k = 0; k < 8; k += 1) {
+      poe([plano('R', { period_start: '2026-12-13', period_end: '2026-12-22', race_id: null, summary: RESUMO }), T(POR_RESPONDER)],
+        [refeicao('r1', 'R', '2026-12-13', come('sopa', ['jantar'])), refeicao('r2', 'R', '2026-12-22', come('peixe', ['jantar'])), item('t1', 'T', '2026-12-14')]);
+      let i = -1;
+      db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? 'antes' : null; };
+      await responde('T');
+      db.fail = null;
+      expect(db.plans.filter((p) => p.status === 'aceite' && !db.items.some((x) => x.plan_id === p.id)), `escrita ${k}`).toEqual([]);
+    }
+  });
+
+  it('outro aparelho acabou o ajuste mesmo antes de se guardar uma refeição: diz que já estava aceite', async () => {
+    poe([T(), plano('X', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-17', race_id: null })],
+      [item('t1', 'T', '2026-12-16', come('sopa', ['jantar'])), item('x1', 'X', '2026-12-15'), item('x2', 'X', '2026-12-17')]);
+    db.late = (c) => {
+      if (c.op !== 'upsert') return 0;
+      db.plans = db.plans.filter((p) => p.id !== 'X');
+      db.items = db.items.filter((i) => i.id !== 't1').map((i) => ({ ...i, plan_id: 'T' }));
+      return 0;
+    };
+    expect(await responde('X')).toEqual([{ ok: true, reason: 'aceite', already: true }]);
+    expect(porFazer()).toEqual(['x1', 'x2']);
+  });
+
+  it('uma proposta só de refeições nunca recusa um plano com treino que apareceu entretanto', async () => {
+    for (let atraso = 0; atraso <= MS * 14; atraso += MS / 4) {
+      for (const [primeira, segunda] of [['T', 'M'], ['M', 'T']]) {
+        poe([T(POR_RESPONDER), M({ period_start: '2026-12-14', period_end: '2026-12-20' })],
+          [item('t1', 'T', '2026-12-15'), item('t2', 'T', '2026-12-18'), refeicao('m1', 'M', '2026-12-14', come('sopa', ['jantar'])), refeicao('m2', 'M', '2026-12-20', come('peixe', ['jantar']))]);
+        const [a, b] = [await aparelho(), await aparelho()];
+        const p1 = a.responde(true, primeira);
+        await avanca(atraso + 1);
+        expect(await ate(p1, b.responde(true, segunda)), `${primeira} aos ${atraso}`).toEqual([true, true]);
+        expect(porFazer(), `${primeira} aos ${atraso}`).toEqual(expect.arrayContaining(['t1', 't2']));
+      }
+    }
+  });
+
+  it('um bloco novo que falhou logo depois de passar os treinos feitos: à segunda, os repetidos cancelam-se', async () => {
+    for (const modo of ['antes', 'depois']) {
+      CASOS['bloco novo']();
+      db.items.push(treino('n-ginasio', 'novo', '2026-12-14', { kind: 'ginasio' }));
+      const a = await aparelho();
+      db.fail = (c) => (c.table === 'coach_plan_items' && c.data?.status === 'cancelado' ? modo : null);
+      expect(await ate(a.motivo(true))).toEqual([{ ok: false, reason: 'a_meio' }]);
+      if (modo === 'antes') expect(db.items.find((i) => i.id === 'n-ginasio').status).toBe('pendente');
+      db.fail = null;
+      expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }]);
+      expect(db.items.find((i) => i.id === 'n-ginasio').status).toBe('cancelado');
+      esperaAceite();
+    }
+  });
+
+  it('o id do que se cria é um uuid, sempre o mesmo e nunca repetido', () => {
+    const uuid = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
+    const ids = new Set();
+    for (let i = 0; i < 200; i += 1) for (let j = 0; j < 50; j += 1) ids.add(idFrom(uuid(i), uuid(j)));
+    expect(ids.size).toBe(10000);
+    expect([...ids].every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(id))).toBe(true);
+    expect(idFrom(uuid(1), uuid(2))).toBe(idFrom(uuid(1), uuid(2)));
+  });
+
+  /** Planos aceites, sem se sobreporem, e uma proposta. Só depende da semente. */
+  function acaso(semente) {
+    let s = semente * 7919 + 13;
+    const r = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; };
+    const comida = (texto) => come(texto, TIPOS.filter((_, i) => i === r(4) || r(2)).concat(TIPOS[2]).filter((t, i, l) => l.indexOf(t) === i), { kcal: r(2) ? 2000 : null, soTexto: r(4) === 0 });
+    const plans = []; const items = []; const races = [];
+    let d = mais('2026-12-10', r(3));
+    for (let k = 0, n = r(4); k < n; k += 1) {
+      const fim = mais(d, 1 + r(6)); const refeicoes = r(2) === 0; const id = `A${k}`;
+      const prova = !refeicoes && r(2) === 0 ? `r${k}` : null;
+      if (prova) races.push({ id: prova, user_id: 'u1', date: fim });
+      plans.push(plano(id, { period_start: d, period_end: fim, race_id: prova, summary: refeicoes ? RESUMO : id }));
+      for (let x = d, i = 0; x <= fim; x = mais(x, 1), i += 1) {
+        if (i > 0 && r(4) === 0) continue;
+        const nome = `${id}-${i}`;
+        items.push(refeicoes ? refeicao(nome, id, x, comida(nome)) : item(nome, id, x, { kind: r(3) ? 'corrida' : 'ginasio', ...(r(2) ? comida(nome) : {}), ...(r(5) ? {} : { status: 'concluido', actual_date: x }) }));
+      }
+      d = mais(fim, 1 + r(3));
+    }
+    const inicio = mais('2026-12-10', r(14)); const fim = mais(inicio, 1 + r(8)); const refeicoes = r(3) === 0;
+    const prova = !refeicoes && r(3) === 0 ? 'rP' : null;
+    if (prova) races.push({ id: prova, user_id: 'u1', date: mais(fim, r(3)) });
+    plans.push(plano('P', { ...POR_RESPONDER, period_start: inicio, period_end: fim, race_id: prova, summary: refeicoes ? RESUMO : 'novo' }));
+    for (let x = inicio, i = 0; x <= fim; x = mais(x, 1), i += 1) {
+      if (i > 0 && x !== fim && r(2)) continue;
+      items.push(refeicoes ? refeicao(`P-${i}`, 'P', x, { ...comida(`P-${i}`), created_at: '2026-12-12T00:00:00Z' }) : item(`P-${i}`, 'P', x, { created_at: '2026-12-12T00:00:00Z', ...(r(3) ? {} : comida(`P-${i}`)) }));
+    }
+    return { plans, items, races, refeicoes };
+  }
+  const DIAS = Array.from({ length: 50 }, (_, i) => mais('2026-12-08', i));
+  const monta = (c) => poe(structuredClone(c.plans), structuredClone(c.items), structuredClone(c.races));
+  const retrato = () => JSON.stringify({ ...estado(), itens: [...db.items].sort((a, b) => a.id.localeCompare(b.id)), planos: [...estado().planos].sort((a, b) => a.id.localeCompare(b.id)) });
+
+  /** O que se perdeu ou ficou mal, por palavras. */
+  function falhas(c, antes) {
+    const out = [];
+    const trazidas = (d) => Object.fromEntries((mealsForDay(c.items.filter((i) => i.plan_id === 'P' && i.planned_date === d))?.meals || []).map((m) => [m.tipo, m.texto]));
+    DIAS.forEach((d, i) => {
+      const esperado = { ...antes[i], ...trazidas(d) };
+      if (JSON.stringify(Object.entries(vejo(d)).sort()) !== JSON.stringify(Object.entries(esperado).sort())) out.push(`${d}: refeições ${JSON.stringify(vejo(d))}, e não ${JSON.stringify(esperado)}`);
+      // Os totais só se mostram com as refeições de onde vieram.
+      const modelo = mealsForDay(doDia(d));
+      if (modelo?.kcal && new Set(modelo.meals.map((m) => m.texto)).size > 1) out.push(`${d}: totais de um dia que já não é esse`);
+    });
+    const agora = (id) => db.items.find((i) => i.id === id);
+    // Feito depois do fim da proposta não acontece: ela acaba sempre de hoje para a frente.
+    for (const t of c.items.filter((i) => i.status === 'concluido' && i.planned_date <= c.plans.at(-1).period_end)) if (agora(t.id)?.status !== 'concluido' || !doDia(t.planned_date).includes(agora(t.id))) out.push(`treino feito ${t.id} já não se vê`);
+    if (c.refeicoes) {
+      for (const t of c.items.filter((i) => i.kind !== 'descanso')) if (['plan_id', 'status', 'kind', 'planned_date'].some((k) => agora(t.id)?.[k] !== t[k])) out.push(`treino ${t.id} mudou`);
+    } else {
+      for (const t of c.items.filter((i) => i.plan_id === 'P')) {
+        const feito = c.items.some((i) => i.status === 'concluido' && i.planned_date === t.planned_date && i.kind === t.kind);
+        if (!feito && !doDia(t.planned_date).some((i) => i.id === t.id && i.status === 'pendente')) out.push(`treino novo ${t.id} perdido`);
+      }
+    }
+    return out;
+  }
+  // Um segundo plano com treino por baixo da proposta, ou entre o fim dela e a prova: só o primeiro
+  // dá lugar a ela, e os outros ficam sobrepostos (por resolver: specs/planos-seguidos-por-corrigir.md).
+  const outroPorBaixo = (c) => {
+    const p = c.plans.at(-1); const ate = c.races.find((r) => r.id === p.race_id)?.date || p.period_end;
+    const com = (fim) => c.plans.filter((a) => a.id !== 'P' && a.summary !== RESUMO && a.period_start <= fim && a.period_end >= p.period_start).length;
+    return !c.refeicoes && com(ate) > Math.min(1, com(p.period_end));
+  };
+
+  it('ao acaso: aceitar, falhar em cada escrita e repetir', async () => {
+    const mal = []; let n = 0; const tudo = Number(process.env.ACASO) || 160;
+    for (let semente = 1; semente <= tudo; semente += 1) {
+      const c = acaso(semente);
+      if (outroPorBaixo(c)) continue;
+      n += 1; monta(c); db.log = [];
+      const antes = DIAS.map(vejo);
+      const [r] = await responde('P');
+      const erros = [...(r?.ok ? [] : [JSON.stringify(r)]), ...(sobrepostos() ? ['planos sobrepostos'] : []), ...falhas(c, antes)];
+      if (erros.length) mal.push(`semente ${semente}: ${erros.slice(0, 3).join(' | ')}`);
+      if (n > tudo / 8) continue;
+      const fim = retrato(); const escritas = db.log.length;
+      for (const modo of ['antes', 'depois']) for (let k = 0; k < escritas; k += 1) {
+        monta(c); let i = -1;
+        const a = await aparelho();
+        db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
+        await ate(a.motivo(true, 'P'));
+        db.fail = null;
+        const b = db.plans.some((p) => p.id === 'P') ? await aparelho() : a;
+        const [r2] = await ate(b.motivo(true, 'P'));
+        if (!r2?.ok || retrato() !== fim) mal.push(`semente ${semente}, escrita ${k} (${modo}): ${JSON.stringify(r2)} ${falhas(c, antes).slice(0, 2).join(' | ')}`);
+      }
+    }
+    expect(mal).toEqual([]);
+    expect(n).toBeGreaterThan(tudo / 2);
+  }, 120000);
 });

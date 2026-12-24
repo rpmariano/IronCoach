@@ -32,6 +32,7 @@ function builder(table) {
         if (op === 'gte') return i[c] >= v;
         if (op === 'lte') return i[c] <= v;
         if (op === 'neq') return i[c] !== v;
+        if (op === 'in') return v.includes(i[c]);
         return i[c] === v;
       }));
       return { data: rows, error: null };

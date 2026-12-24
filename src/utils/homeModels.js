@@ -263,7 +263,8 @@ const TIPO_BY_LABEL = {
   jantar: 'jantar',
   ceia: 'ceia',
 };
-const MEAL_SPLIT = /(Pequeno-almoço|Lanche da manhã|Lanche da tarde|Lanche pré-treino|Lanche pós-treino|Lanche|Almoço|Jantar|Ceia):\s*/gi;
+/** Onde começa cada refeição, num texto corrido. */
+export const MEAL_SPLIT = /(Pequeno-almoço|Lanche da manhã|Lanche da tarde|Lanche pré-treino|Lanche pós-treino|Lanche|Almoço|Jantar|Ceia):\s*/gi;
 
 /** Divide o texto corrido de uma sugestão pelos nomes das refeições. */
 export function parseMealSuggestion(text) {

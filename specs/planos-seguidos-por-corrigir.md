@@ -21,6 +21,7 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 4 | Volume no servidor | O mesmo «abaixo» falso, com um plano só | Provado |
 | 5 | As três `analyze-*` | Só leem um plano | Lido |
 | 6 | Resposta à proposta na base | Fecha de vez as janelas entre pedidos | Proposta à parte |
+| 7 | Uma proposta por cima de dois planos de treino | Ficam dois planos aceites nos mesmos dias | Provado |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -137,10 +138,29 @@ O que o modelo lê muda, mas nenhuma fala da Carol é escrita à mão: não prec
 Ver `resposta-a-proposta-na-base.md`. Com ela, uma proposta deixa de poder ficar aceite a meio, e o
 ponto 1 fica só para as que já existirem.
 
+## 7. Uma proposta por cima de dois planos de treino
+
+**Onde.** `src/store/index.js`, `applyPlanAnswer`: a procura do plano por baixo da proposta
+(`overlappingAll`) escolhe um só, e só olha para o período da proposta.
+
+**Cenários**
+
+- Há dois planos de treino seguidos, e a proposta apanha o fim de um e o princípio do outro. O
+  primeiro dá lugar a ela, e o segundo fica aceite por cima dos mesmos dias.
+- A proposta é a primeira parte de um plano até uma prova mais longe, e há outro plano de treino
+  entre o fim dela e a prova. Ao aceitar, ela estica até à prova, por cima dele.
+
+Nenhum treino se perde. O Início, o resumo e as análises é que leem só um dos dois. É raro: precisa de
+dois planos de treino aceites para a frente.
+
+**Correção proposta.** Procurar até ao dia da prova, e tratar cada plano com treino por baixo, um a um,
+pela mesma regra de hoje (ajuste ou bloco novo). Os cenários ao acaso de
+`respondToPlan.parallel.test.js` já saltam estes casos (`outroPorBaixo`): basta tirar o salto.
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
 3. **Ponto 5.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
-5. **Ponto 6.**
+5. **Pontos 6 e 7.**

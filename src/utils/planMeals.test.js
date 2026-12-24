@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeSingleMeal, MEAL_ONLY_CATEGORY } from '@formulas/mealSuggestions.ts';
-import { isMealsPlan, mergeDayMeal, mealIntoDay, placeMeals, splitMeals } from './planMeals';
+import { isMealsPlan, MEALS_PLAN_SUMMARY, mergeDayMeal, mealIntoDay, placeMeals, splitMeals } from './planMeals';
 import { dayTitle, dayStatus, mealsForDay, pendingSession } from './homeModels';
 
 const refeicao = (planned_date, over = {}) => ({ id: `m-${planned_date}`, planned_date, kind: 'descanso', status: 'pendente', categories: [MEAL_ONLY_CATEGORY], created_at: '2026-12-12', ...over });
@@ -15,6 +15,7 @@ describe('isMealsPlan', () => {
     expect(isMealsPlan({ coach_plan_items: [refeicao('2026-12-14'), { kind: 'descanso' }] })).toBe(false);
     expect(isMealsPlan({ coach_plan_items: [refeicao('2026-12-14'), { kind: 'corrida' }] })).toBe(false);
     expect(isMealsPlan({ coach_plan_items: [] })).toBe(false);
+    expect(isMealsPlan({ coach_plan_items: [], summary: MEALS_PLAN_SUMMARY })).toBe(true);
     expect(isMealsPlan(null)).toBe(false);
   });
 });
@@ -22,12 +23,34 @@ describe('isMealsPlan', () => {
 describe('mergeDayMeal', () => {
   const jantar = mergeSingleMeal(null, 'jantar', 'peixe');
 
-  it('um jantar troca só o jantar; um dia inteiro troca o dia', () => {
+  it('troca só as refeições que a proposta traz, e o resto do dia fica', () => {
     const atual = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'massa' }], kcal: 1900 } };
     expect(mergeDayMeal(atual, jantar).meal_macros.items).toEqual([{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'peixe' }]);
-    expect(mergeDayMeal(atual, diaInteiro('sopa'))).toEqual(diaInteiro('sopa'));
-    // Um dia só com texto: a lista antiga não pode ficar, que era ela que a app mostrava.
-    expect(mergeDayMeal(atual, { meal_suggestion: 'Almoço: sopa', meal_macros: null })).toEqual({ meal_suggestion: 'Almoço: sopa', meal_macros: null });
+    // Um dia com totais, ou só texto: a lista e o texto dizem o mesmo, e os totais já não servem.
+    const misto = { meal_suggestion: 'Almoço: sopa\nJantar: massa', meal_macros: { items: [{ tipo: 'almoco', texto: 'sopa' }, { tipo: 'jantar', texto: 'massa' }], kcal: null, protein_g: null, carbs_g: null, fat_g: null } };
+    expect(mergeDayMeal(atual, diaInteiro('sopa'))).toEqual(misto);
+    expect(mergeDayMeal(atual, { meal_suggestion: 'Almoço: sopa', meal_macros: null })).toEqual(misto);
+    expect(mergeDayMeal({ meal_suggestion: '- **Almoço:** arroz\n- **Jantar:** massa', meal_macros: null }, diaInteiro('sopa'))).toEqual(misto);
+  });
+
+  it('os totais são os do dia que fica', () => {
+    const atual = { meal_suggestion: 'Almoço: arroz\nCeia: chá', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'ceia', texto: 'chá' }], kcal: 1900 } };
+    // Nenhuma das antigas sobra: os da proposta.
+    expect(mergeDayMeal({ meal_suggestion: 'Almoço: arroz', meal_macros: null }, diaInteiro('sopa'))).toEqual(diaInteiro('sopa'));
+    // A mesma refeição outra vez: nada muda, e os totais ficam.
+    expect(mergeDayMeal(atual, diaInteiro('arroz'))).toEqual(atual);
+  });
+
+  it('só troca o dia inteiro quando não se sabe de que refeição se trata', () => {
+    const atual = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }], kcal: 1900 } };
+    const semNome = { meal_suggestion: 'Come leve o dia todo', meal_macros: null };
+    expect(mergeDayMeal(atual, semNome)).toEqual(semNome);
+    const tipoNovo = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'brunch', texto: 'ovos' }], kcal: null } };
+    expect(mergeDayMeal(atual, tipoNovo)).toEqual(tipoNovo);
+    const dois = { meal_suggestion: 'Almoço: sopa\nJantar: peixe', meal_macros: null };
+    expect(mergeDayMeal(semNome, dois)).toEqual(dois);
+    // Uma refeição só por cima de um texto sem nomes: o texto fica, para a Carol o ler.
+    expect(mergeDayMeal(semNome, jantar)).toEqual({ meal_suggestion: 'Come leve o dia todo\nJantar: peixe', meal_macros: null });
   });
 
   it('num dia sem refeições entra tal e qual', () => {

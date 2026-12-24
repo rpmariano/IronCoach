@@ -51,6 +51,12 @@ describe('o aviso da adesão ao plano', () => {
   });
 
   // A proposta tem 5 dias, o plano começa há 4 e foi aceite hoje: nenhum desses treinos é uma falta.
+  it('juntar refeições ao plano não apaga as faltas; ajustar o treino sim', () => {
+    const refeicao = item('2026-12-20', { kind: 'descanso', categories: ['so-refeicoes'], created_at: '2026-12-12T10:00:00Z' });
+    expect(aviso({ coachPlanItems: [...TRES, refeicao] })?.value).toBe(3);
+    expect(aviso({ coachPlanItems: [...TRES, item('2026-12-20', { created_at: '2026-12-12T10:00:00Z' })] })).toBeUndefined();
+  });
+
   it('um plano aceite hoje não traz faltas dos dias em que ainda era proposta, nem na adesão nem no ajuste', () => {
     const coachPlanItems = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'].map((d) => item(d, { created_at: '2026-12-08T10:00:00Z' }));
     const com = (accepted_at) => ({ coachPlans: [plano('aceite', { accepted_at })], coachPlanItems });

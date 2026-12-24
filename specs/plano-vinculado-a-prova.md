@@ -211,18 +211,33 @@ aceite:
   (`closeOldBlock`), os treinos dele a partir desse dia cancelam-se, e o
   novo é aceite como plano próprio. Se o antigo nem chegou a começar antes
   do novo, sai como `recusado`.
+- **Aceitar uma coisa nunca apaga outra já aceite, a não ser a que ela
+  substitui** (2026-12-24): um treino substitui os treinos desses dias, e uma
+  refeição a do mesmo tipo no mesmo dia.
 - **Refeições e treino juntam-se, nunca se substituem** (2026-12-24;
   `src/utils/planMeals.js`). Um plano só de refeições (`save_meal_suggestions`:
   todos os itens com a marca «só refeições») não abre nem fecha um bloco, e
   fica sempre um só plano aceite por período:
   - *Refeições sobre um plano aceite:* nenhum treino se apaga nem se cancela.
     Em cada dia que a proposta traz, a refeição entra no item que o dia já
-    tem; um jantar só troca o jantar. Um dia sem item recebe o da refeição.
+    tem. Um dia sem item recebe o da refeição. Se entretanto apareceu um plano
+    por baixo (aceite noutro aparelho), a aceitação recomeça: uma proposta só
+    de refeições nunca recusa um plano com treino.
+  - *Por tipo de refeição* (`mergeDayMeal`): só se trocam as que a proposta
+    traz, seja um jantar ou o dia inteiro, em lista ou em texto. O dia só troca
+    todo quando não se sabe de que refeição se trata: a proposta não lhe dá
+    nome, ou traz várias para um dia que só tem um texto sem nomes. Os totais
+    ficam só quando são os do dia que se vê; numa mistura não há totais.
   - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
-    dele. As refeições já aceites ficam nos dias em que ele não traz nenhuma.
-  - *Limites:* sem prova, o plano estica só até aos dias precisos. Com prova,
-    o fim não mexe: as refeições de depois dela ficam num plano só delas, a
-    seguir.
+    dele, e as refeições já aceites passam para os dias dele, também por tipo;
+    no mesmo tipo ganha a que ele traz. Vale para as de um plano só delas e
+    para as dos treinos que ele substitui, num ajuste ou num bloco novo. Um dia
+    em que ele não tem nada recebe um item só da refeição. O dia fica igual,
+    aceite ele primeiro o treino ou as refeições.
+  - *Limites:* com refeições por cima, um plano sem prova estica só até aos
+    dias precisos; com prova, o fim não mexe. Um treino por cima de refeições
+    nunca recua o início. As de antes ficam no plano delas, encurtado; as de
+    depois ficam num plano só delas, a seguir.
 - **Uma resposta de cada vez** (2026-12-24): no mesmo aparelho, a mesma
   resposta partilha o pedido que já corre, e a contrária espera por ele. Entre
   aparelhos, a app confirma na base que a proposta está por responder antes de
@@ -234,7 +249,8 @@ aceite:
   `proposto`. Se o aceite falhar a meio, a recusa não segue: deixava o atleta
   sem os treinos antigos e sem os novos. `answerPlan` devolve `{ ok, reason }`,
   com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
-  `a_meio`; `respondToPlan` devolve só o `ok`. A proposta para fazer isto numa
+  `a_meio`, e `already: true` quando o plano já estava aceite por outro pedido;
+  `respondToPlan` devolve só o `ok`. A proposta para fazer isto numa
   transação está em `resposta-a-proposta-na-base.md`.
 - **Os treinos já feitos não se perdem.** Antes de fechar (ou recusar) o
   bloco antigo, os itens `concluido` dele a partir do primeiro dia do novo
