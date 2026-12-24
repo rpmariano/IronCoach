@@ -25,6 +25,7 @@ html.design-v2[data-ui-theme="claro"] { --howto-ink: #ffffff; }
 .v2-howto-half { position: relative; width: 116px; height: 132px; border-radius: var(--v2-radius); overflow: hidden; background: #0b1120; }
 .v2-howto-half img { position: absolute; top: 0; height: 100%; width: auto; max-width: none; }
 .v2-howto-half.is-frente img { left: 0; }
+.v2-howto-half.is-fail { margin: 0; display: grid; place-items: center; padding: 10px; background: none; border: 1px dashed var(--text-4); color: var(--v2-ink2); font-size: 13.5px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 .v2-howto-half.is-costas img { right: 0; transform: translateX(3px); }
 .v2-howto-goal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-howto-goal-h h3 { margin: 0; }

@@ -47,13 +47,18 @@ export const HowToButton = forwardRef(function HowToButton({ name, onClick }, re
 const trabalhaText = (guide) => (guide.trabalha ? guide.trabalha.charAt(0).toUpperCase() + guide.trabalha.slice(1) : musclesText(guide.muscles));
 
 function Anatomia({ guide }) {
+  // Uma camada que não carrega (sem rede, ou um ficheiro em falta) mostra a descrição em vez de um
+  // retângulo escuro vazio (revisão do «Como se faz», 5).
+  const [falhou, setFalhou] = useState(false);
   const lado = guide.lado === 'costas' ? 'costas' : 'frente';
   // «cardio» não é uma camada: troca a base pela do cardio e junta o coração (como na CarolMuscleAnatomy).
   const cardio = (guide.muscles || []).includes('cardio');
   const camadas = [cardio ? 'cardio' : 'base', ...(guide.muscles || []).filter((m) => m !== 'cardio'), ...(cardio ? ['cardio_coracao'] : [])];
+  const descricao = `A Carol com ${trabalhaText(guide).toLowerCase()} em destaque`;
+  if (falhou) return <p className="v2-howto-half is-fail" data-testid="howto-anatomia-falhou">{descricao}</p>;
   return (
-    <div className={`v2-howto-half is-${lado}`} role="img" aria-label={`A Carol com ${trabalhaText(guide).toLowerCase()} em destaque`}>
-      {camadas.map((c) => <img key={c} src={`${SRC}anatomia_${c}.webp`} alt="" loading="lazy" decoding="async" />)}
+    <div className={`v2-howto-half is-${lado}`} role="img" aria-label={descricao}>
+      {camadas.map((c) => <img key={c} src={`${SRC}anatomia_${c}.webp`} alt="" loading="lazy" decoding="async" onError={() => setFalhou(true)} />)}
     </div>
   );
 }

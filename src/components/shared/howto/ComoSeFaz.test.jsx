@@ -176,3 +176,17 @@ describe('Como se faz com o texto a 200%', () => {
     expect(css).toMatch(/\.v2-howto-side \{ display: grid; grid-template-columns: 116px minmax\(0, 1fr\);/);
   });
 });
+
+/* Revisão do «Como se faz», 5: uma imagem que não carrega deixava um retângulo escuro vazio. */
+describe('Como se faz sem a imagem', () => {
+  it('uma camada que falha mostra a descrição; com as camadas, a imagem', () => {
+    render(<ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
+    const f = screen.getByTestId('howto-sheet');
+    expect(within(f).getByRole('img', { name: 'A Carol com coxas e glúteos em destaque' })).toBeInTheDocument();
+    expect(within(f).queryByTestId('howto-anatomia-falhou')).toBeNull();
+    fireEvent.error(f.querySelectorAll('img')[1]);
+    expect(within(f).getByTestId('howto-anatomia-falhou')).toHaveTextContent('A Carol com coxas e glúteos em destaque');
+    expect(f.querySelector('img')).toBeNull();
+  });
+});
