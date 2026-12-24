@@ -241,3 +241,56 @@ describe('revisão de 58a521d7: sem pergunta, nunca substitui (ginásio)', () =>
     });
   }
 });
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar. Depois de gravar, o aviso «Tens alterações por guardar»
+   ficava por cima de «Treino registado», com os botões ativos, e outro toque mandava um pedido com id novo. */
+describe('ginásio: «Guardar e sair» grava uma vez só', () => {
+  const gravacoes = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.client_request_id && c[1]?.body?.mode !== 'preview').length;
+  const preencher = () => {
+    __montar();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+  };
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, gymSessions: [], activeTab: 'ginasio', navGuard: null }); });
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    mocks.invoke.mockResolvedValue(__gravado);
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    gravarAssimSeHouver();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    mocks.invoke.mockResolvedValue(__gravado);
+    preencher();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    gravarAssimSeHouver();
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    fireEvent.click(__guardar());
+    gravarAssimSeHouver();
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    mocks.invoke.mockResolvedValue(__gravado);
+    preencher();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    gravarAssimSeHouver();
+    await dispensarConfirmacao({ timeout: 3000 });
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
+  });
+});

@@ -30,6 +30,7 @@ import CarolInterventionActions from '../shared/CarolInterventionActions';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
@@ -243,6 +244,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   /* Só fotos já são alterações (19.ª crítica, P1): o ✕ fechava sem aviso e perdia-as. */
   const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   // Ao gravar uma refeição NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da refeição — mesmo padrão de RunAgenda.jsx
@@ -259,6 +261,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // `extras`: o que mais o ecrã do resultado mostra — pantryAdded, os
   // produtos que entraram já na despensa por um rótulo (bug #48, fase C).
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Refeição registada', extras = {}) => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     // O primeiro registo deste tipo: a Carol diz o que ele quer dizer
     // (utils/firstRecord.js). Só ao criar — editar a única corrida não é "a primeira".
@@ -1031,6 +1034,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     return true;
   };
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing || reading) return;
     if (blockPendingItem()) return;
     if (!canAnalyze) return;
@@ -1097,6 +1101,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
 
   const handleSaveEdit = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing) return;
     if (blockPendingItem()) return;
     const semNome = manualItems.find((it) => !String(it.name ?? '').trim());
@@ -1298,6 +1303,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   return (
     <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
+      savedLock={savedLock}
       leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
       icon={Camera}

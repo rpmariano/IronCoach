@@ -24,6 +24,7 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import RegistrationShell, { REG_ERROR_ID, focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { FieldInput, FieldTextarea } from '../shared/registration/Field';
 import { bodyMetricProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
@@ -279,12 +280,14 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     || date !== initialRef.current.date || assessmentTime !== initialRef.current.assessmentTime;
   const dirtyForReal = isFormDirty && changedForReal;
   const exit = useRegistrationExit({ isDirty: dirtyForReal, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   /* Ao gravar, o check do "Registo confirmado" corre PRIMEIRO e só depois o
      ecrã fecha e leva ao Calendário no dia da avaliação. Se isto veio de
      "Gravar e sair" a caminho de outro separador, respeita esse destino —
      por isso a saída pendente é lida ANTES de exit.close() a consumir. */
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Avaliação registada') => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     /* A analyze-body pode ter mexido no perfil (o peso de uma pesagem recente,
        a intervenção a propor objetivos): relê-se sem await — é a confirmação
@@ -468,6 +471,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
      ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
   const latestSaveRef = useRef({});
   const handleSaveEdit = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving) return;
     if (requireAssessmentTime() || blockImpossibleMetric()) return;
     setIsSaving(true);
@@ -712,6 +716,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // #106: com prints por ler, o primeiro passo é lê-los; o «Analisar» vem depois.
   const needsRead = !isEditing && printsNeedRead({ photosCount: photos.length, readCount: readState?.count ?? null, attemptedCount: readAttempt });
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isAnalyzing || isSaving || reading) return;
     if (needsRead) { handleRead(); return; }
     if (nothingToSave) return; // o botão está inativo e diz o que falta
@@ -812,6 +817,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   latestSaveRef.current = { handleSaveEdit, saveFromFields };
   return (
     <RegistrationShell
+      savedLock={savedLock}
       leaveMissing={nothingToSave ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent={ACCENT}
       icon={ScanLine}

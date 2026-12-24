@@ -2100,3 +2100,56 @@ describe('MealRegistration — «Guardar e sair» com fotos por ler', () => {
     await waitFor(() => expect(screen.queryByText('Primeiro leio as fotos. Depois revês e guardas.')).toBeNull());
   });
 });
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar (o aviso ficava por cima da confirmação, com os botões
+   ativos). */
+describe('MealRegistration — «Guardar e sair» grava uma vez só', () => {
+  const addItem = (name, grams) => {
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: name } });
+    if (grams != null) fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: String(grams) } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+  };
+  const gravacoes = () => mocks.invoke.mock.calls.length;
+  beforeEach(() => {
+    localStorage.clear(); mocks.invoke.mockReset(); mocks.preview.mockReset();
+    useAppStore.setState({ profile: PROFILE, meals: [], activeTab: 'nutricao', navGuard: null });
+    mocks.invoke.mockResolvedValue({ data: { meal: { id: 'meal-1' } }, error: null });
+  });
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    const barra = screen.queryAllByRole('button', { name: /Guardar refeição/ }).at(-1);
+    if (barra) fireEvent.click(barra);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    render(<MealRegistration onClose={vi.fn()} />);
+    addItem('Arroz', 100);
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await dispensarConfirmacao({ timeout: 3000 });
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
+  });
+});

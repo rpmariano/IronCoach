@@ -1036,3 +1036,54 @@ describe('BodyRegistration — tirar um print já lido', () => {
     expect(body.images).toEqual(['AAA']);
   });
 });
+
+/* Revisão do bloco A: «Guardar e sair» gravava a dobrar (o aviso ficava por cima da confirmação, com os botões
+   ativos). */
+describe('BodyRegistration — «Guardar e sair» grava uma vez só', () => {
+  const gravacoes = () => mocks.invoke.mock.calls.filter((c) => c[1]?.body?.mode !== 'preview').length;
+  const preencher = () => {
+    render(<BodyRegistration onClose={vi.fn()} />);
+    abrirFormulario();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+  };
+  beforeEach(() => {
+    localStorage.clear(); mocks.invoke.mockReset();
+    useAppStore.setState({ profile: PROFILE, bodyAssessments: [], activeTab: 'corpo', navGuard: null });
+    mocks.invoke.mockResolvedValue({ data: { assessment: { id: 'assess-1' } }, error: null });
+  });
+
+  it('dois toques seguidos em «Guardar e sair»: um só pedido', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    const b = await screen.findByRole('button', { name: 'Guardar e sair' });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('gravado, o aviso sai; com a confirmação à vista, nenhum guardar volta a enviar', async () => {
+    preencher();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await screen.findByTestId('record-confirmation-close', {}, { timeout: 3000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    const deNovo = screen.queryByRole('button', { name: 'Guardar e sair' });
+    if (deNovo) fireEvent.click(deNovo);
+    const barra = screen.queryAllByRole('button', { name: /Guardar avaliação/ }).at(-1);
+    if (barra) fireEvent.click(barra);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(deNovo).toBeNull();
+    expect(gravacoes()).toBe(1);
+  });
+
+  it('a saída para outro separador chega ao destino depois de gravar', async () => {
+    preencher();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await dispensarConfirmacao({ timeout: 3000 });
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('perfil'));
+    expect(gravacoes()).toBe(1);
+  });
+});

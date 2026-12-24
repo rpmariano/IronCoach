@@ -53,6 +53,7 @@ import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { isRacePlanItem, planItemTitle, planItemWithDay } from '../../utils/homeModels';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import PhotoReadSection from '../shared/registration/PhotoReadSection';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
@@ -839,6 +840,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     }
   };
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose: closeOrAskEmptyRun, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   // Ao gravar uma corrida NOVA (foto ou manual), vai sempre para o
   // Calendário, aberto no dia da corrida — mesmo padrão de RunAgenda.jsx
@@ -858,6 +860,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const firstMomentShownRef = useRef(false);
   const addMoreToSavedRun = (run, missing) => {
     setConfirmation(null);
+    // «Juntar mais dados» continua a atualizar a mesma corrida: a trava de gravado abre (adoptCreatedRun faz o resto).
+    savedLock.unlock();
     // A corrida gravada passa a ser a deste ecrã: o que se juntar atualiza-a, nunca cria outra.
     adoptCreatedRun(run, { manual: true });
     // Gravada: o que está no ecrã é a corrida. Sair sem mexer não pergunta por alterações (19.ª crítica, P2).
@@ -868,6 +872,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
 
   const finishCreateAndGoToCalendar = (createdRecord, label = 'Corrida registada', missing = []) => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     // Fechada: deixa de ser a corrida deste ecrã. Antes de apagar o rascunho, e antes da confirmação.
     forgetCreatedRun();
     const hadPendingNav = exit.hasPendingNav();
@@ -2036,6 +2041,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      destino é o HUB, não o Calendário — é lá que estão o tempo final ao lado
      do objetivo, o balanço da Carol e a galeria das memórias. */
   const finishRaceAndGoToHub = () => {
+    savedLock.lock();
     const hadPendingNav = exit.hasPendingNav();
     // Ligada e com as memórias: a corrida deixa de estar "por fechar".
     forgetCreatedRun();
@@ -2066,6 +2072,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      desfaz nada — fica o aviso com "Tentar de novo" e o atleta não perde o
      registo por causa de uma foto. */
   const finishSavedRun = async (savedRun, label, missing = []) => {
+    /* Gravada: trava já, antes da hora e da classificação (useSavedLock). Em modo prova só no fim, porque uma
+       ligação ou memórias que falhem ainda se repetem sobre esta corrida. */
+    if (!isRaceMode) savedLock.lock();
     /* A hora é a primeira coisa a assentar, porque é comum aos quatro
        caminhos. Se falhar não se desfaz nada nem se bloqueia o fecho: é um
        campo opcional, e perder a corrida inteira por causa dele seria pior
@@ -2517,6 +2526,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
   const latestSaveRef = useRef({});
   const handleSaveCorrida = async (forceBypassMissing = false, forceReanalyze = false) => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     const isBypass = forceBypassMissing === true;
     const isForceReanalyze = forceReanalyze === true;
     if (savingRef.current) return;
@@ -3083,6 +3093,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
        métricas mudadas no formulário gravam-se por ele; prints novos (ou
        data, notas, tipo mudados) reanalisam; sem mudanças fecha como estava. */
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (savingRef.current || isSubmitting || analyzingRun || reading) return;
     if (needsRead) { handleReadRunPrints(); return; }
     const fresh = runPhotos.some((p) => p.base64);
@@ -4813,6 +4824,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // aí o shell é só a moldura (bare), porque a prova tem o seu desenho.
     <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
+      savedLock={savedLock}
       bare={isRaceMode}
       containerClassName={isRaceMode ? 'w-full max-w-lg mx-auto' : 'w-full max-w-lg mx-auto space-y-4 fade-in'}
       cardClassName="mb-10"

@@ -59,6 +59,9 @@ export default function RegistrationShell({
   /* O limite do dia (429) bateu ao guardar (20.ª crítica, P2): o aviso de saída troca «Guardar e sair», que
      voltava a falhar, por «Sair e guardar o rascunho». */
   quota = false,
+  /* A trava de depois de gravado (useSavedLock): gravado, o aviso de saída fecha-se sem perder o destino, e
+     nenhum guardar volta a enviar (revisão do bloco A: «Guardar e sair» gravava a dobrar). */
+  savedLock = null,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
@@ -70,12 +73,23 @@ export default function RegistrationShell({
   /* «Gravar e sair» que não gravou: o aviso de saída sai, senão tapava o erro da barra. Só depois de
      se tentar gravar (com um erro já à vista, o X continua a abrir o aviso). */
   const [leaveTry, setLeaveTry] = useState(false);
+  // Um «Guardar e sair» a caminho: um segundo toque antes do primeiro render não envia outra vez.
+  const leavingRef = useRef(false);
+  const travado = () => !!savedLock?.isLocked();
   useEffect(() => {
     if (!leaveTry || isSaving) return;
     const falhou = !!(error?.message || failure);
     if (falhou && exit.showUnsaved) exit.cancelLeave();
-    if (falhou || !exit.showUnsaved) setLeaveTry(false);
+    if (falhou || !exit.showUnsaved) { setLeaveTry(false); leavingRef.current = false; }
   }, [leaveTry, isSaving, error?.message, failure, exit]);
+  /* Gravado: o aviso sai já, com hideUnsaved (o cancelLeave apagava o destino da saída, que a confirmação
+     ainda vai cumprir). Ficava por cima de «Treino registado», com os botões outra vez ativos. */
+  const savedNow = !!savedLock?.saved;
+  useEffect(() => {
+    if (!savedNow) { leavingRef.current = false; return; }
+    if (exit.showUnsaved) exit.hideUnsaved();
+    setLeaveTry(false);
+  }, [savedNow, exit]);
   const errorField = error?.field || null;
   const errorId = error?.fieldErrorId || REG_ERROR_ID;
   const errorMessage = error?.fieldErrorId ? null : error?.message || null;
@@ -143,7 +157,13 @@ export default function RegistrationShell({
       <UnsavedChangesModal
         isOpen={exit.showUnsaved}
         isSaving={isSaving}
-        onSaveAndLeave={onSaveAndLeave ? () => { if (blockBadField()) { exit.cancelLeave(); return; } setLeaveTry(true); onSaveAndLeave(); } : undefined}
+        onSaveAndLeave={onSaveAndLeave ? () => {
+          if (travado() || leavingRef.current) return;
+          if (blockBadField()) { exit.cancelLeave(); return; }
+          leavingRef.current = true;
+          setLeaveTry(true);
+          onSaveAndLeave();
+        } : undefined}
         onDiscardAndLeave={exit.close}
         onKeepDraftAndLeave={quota ? () => exit.close({ keepDraft: true }) : null}
         onCancel={exit.cancelLeave}
@@ -159,7 +179,7 @@ export default function RegistrationShell({
       <ActionBar className={actionBarClassName || undefined}>
         {/* `data-bar-aside`: um botão da barra que não guarda (o «Usar 50:12» do tempo oficial, 20.ª crítica) não
             passa pelo travão: é ele que corrige o campo. */}
-        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button:not([data-bar-aside])') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
+        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button:not([data-bar-aside])') && (travado() || blockBadField())) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
             <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} summary={error.summary} quiet={!!errorField} />
@@ -173,7 +193,7 @@ export default function RegistrationShell({
       </BarErrorContext.Provider>
 
       {overlays}
-      <SameRecordQuestion onDismiss={() => { setLeaveTry(false); if (exit.showUnsaved) exit.cancelLeave(); }} />
+      <SameRecordQuestion onDismiss={() => { setLeaveTry(false); leavingRef.current = false; if (exit.showUnsaved) exit.cancelLeave(); }} />
     </div>
     </RevealContext.Provider>
     </UnreadableContext.Provider>

@@ -32,6 +32,7 @@ import { fieldsSummary } from '../../utils/fieldsSummary';
 import { gymValueProblem, gymValueProblems, gymIsEmpty, heartRateOrderProblem, recordDateProblem, recordTimeProblem } from '../../utils/plausibleValues';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import useRegistrationExit from '../shared/registration/useRegistrationExit';
+import useSavedLock from '../shared/registration/useSavedLock';
 import { todayISO } from '../../lib/utils';
 import { planItemWithDay } from '../../utils/homeModels';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey, planItemDraftKey } from '../../utils/formDraftPersistence';
@@ -209,6 +210,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
   const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  const savedLock = useSavedLock();
 
   // Ao gravar um treino NOVO (foto ou manual), vai sempre para o
   // Calendário, aberto no dia do treino — mesmo padrão de RunAgenda.jsx
@@ -225,6 +227,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [saved, setSaved] = useState(false);
 
   const finishCreateAndGoToCalendar = async (createdRecord, label = 'Treino registado') => {
+    savedLock.lock(); // gravado: o aviso de saída fecha-se e nada volta a enviar
     const hadPendingNav = exit.hasPendingNav();
     setSaved(true);
     // Gravado: o rascunho apaga-se JÁ, não só ao dispensar a confirmação —
@@ -764,6 +767,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   };
 
   const handleAnalyzePhotos = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (!photos.length || isAnalyzing) return;
     setErrorMsg('');
     analysis.run(analyzePhotosTask);
@@ -844,6 +848,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
      ficava presa ao formulário desse momento, e uma escolha por botão ou uma remoção depois dela perdia-se. */
   const latestSaveRef = useRef({});
   const handleSaveManual = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving) return;
     setIsSaving(true);
     setErrorMsg('');
@@ -902,6 +907,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   //   • Só a data/nome mudaram → update direto, sem chamada ao Gemini.
   // ----------------------------------
   const handleSaveEdit = async () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving || blockImpossibleValue()) return;
     setIsSaving(true);
     setErrorMsg('');
@@ -976,6 +982,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const emptySet = (st) => [st.reps, st.weight, st.durationMin, st.distance, st.laps].every((v) => v === '' || v == null);
   const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done && emptySet(st)));
   const handleAnalyze = () => {
+    if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (needsRead) { handleRead(); return; }
     if (blockImpossibleValue()) return;
     if (nothingToSave) return; // um treino vazio não segue para o servidor
@@ -1190,6 +1197,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   return (
     <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
+      savedLock={savedLock}
       accent="var(--gym)"
       icon={Dumbbell}
       title={isEditing ? 'Editar treino' : 'Novo treino'}
