@@ -117,6 +117,34 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     expect(await screen.findByText(/Ficaram os teus/)).toBeInTheDocument();
   });
 
+  /* Revisão do bloco A, 7: dois prints lidos, um tirado: a nota dizia «carrega em «Guardar avaliação»» com o
+     botão à espera da nova leitura. */
+  it('dois prints lidos e um tirado: a nota da leitura sai; o «Anular» devolve-a', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido(80.1));
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
+    await selectPhoto({ ler: false });
+    await juntarPrint(2);
+    await ler(1);
+    expect(screen.getByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await waitFor(() => expect(screen.queryByText(/carrega em «Guardar avaliação»/)).toBeNull());
+    expect(peso()).toBe('80,1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    expect(await screen.findByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
+  });
+  it('o caminho contrário: tirar um print por ler deixa a nota', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido(80.1));
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
+    await selectPhoto({ ler: false });
+    await ler(1);
+    await juntarPrint(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByText(/carrega em «Guardar avaliação»/)).toBeInTheDocument();
+  });
+
   it('tirar o print a meio da leitura: a leitura ultrapassada é ignorada', async () => {
     let fim;
     mocks.invoke.mockImplementationOnce(() => new Promise((r) => { fim = r; }));

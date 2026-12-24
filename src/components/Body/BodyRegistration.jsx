@@ -577,7 +577,9 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     }
     // Revisão da 20.ª, ponto 6: os prints lidos que ficam pedem nova leitura (os valores ficam, à espera dela).
     setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
-    if (foiLido && lidosQueFicam) readGoneRef.current = true;
+    /* E a nota da leitura sai (revisão do bloco A, 7): dizia «carrega em «Guardar avaliação»» com o botão à
+       espera da nova leitura. O «Anular» devolve-a. */
+    if (foiLido && lidosQueFicam) { readGoneRef.current = true; setReadNote(null); }
     if (foiLido && readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
     if (ultimoLido) { setFromRead({}); readPhotosRef.current = null; setReadNote(null); readGoneRef.current = false; }
     if (!restantes.length) setReadNote(null);
