@@ -213,6 +213,11 @@ aceite:
   do novo, sai como `recusado`.
 - **Planos só de refeições** (`save_meal_suggestions`, dias de `descanso`)
   nunca abrem nem fecham um bloco: fundem, como antes.
+- **Uma resposta de cada vez** (2026-12-24): no mesmo aparelho, a mesma
+  resposta partilha o pedido que já corre, e a contrária espera por ele. Entre
+  aparelhos, a app confirma na base que a proposta está por responder antes de
+  escrever, e nunca apaga nem cancela os treinos da própria proposta. Se outro
+  aparelho a recusar depois de o bloco antigo começar a fechar, vale o aceite.
 - **Os treinos já feitos não se perdem.** Antes de fechar (ou recusar) o
   bloco antigo, os itens `concluido` dele a partir do primeiro dia do novo
   passam para o plano novo, que é o que cobre esses dias; um item pendente do

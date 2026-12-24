@@ -64,7 +64,9 @@ vi.mock('../lib/supabase', () => ({
 const { useAppStore } = await import('./index');
 
 const treino = [{ kind: 'corrida' }];
-const plano = (over) => ({ status: 'aceite', period_start: '2026-09-01', period_end: '2026-10-04', summary: null, supersedes_plan_id: null, race_id: null, coach_plan_items: treino, ...over });
+// As propostas estão por responder; os outros são planos aceites.
+const PROPOSTAS = ['p-novo', 'p-parte', 'p-parte2', 'p-livre'];
+const plano = (over) => ({ status: PROPOSTAS.includes(over.id) ? 'proposto' : 'aceite', period_start: '2026-09-01', period_end: '2026-10-04', summary: null, supersedes_plan_id: null, race_id: null, coach_plan_items: treino, ...over });
 
 beforeEach(() => {
   writes.length = 0;
