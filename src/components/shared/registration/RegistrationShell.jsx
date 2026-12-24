@@ -31,6 +31,11 @@ import '../../../styles/v2-registo-partilhado.css';
 export const REG_ERROR_ID = 'reg-save-error';
 // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): o aviso de saída com o limite do dia.
 export const QUOTA_LEAVE_TEXT = 'Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.';
+/* Aprovado (revisão do bloco B, dados e registos, 2): o limite da hora, ou um limite sem âmbito. O do dia dizia
+   «para amanhã», o que aqui é falso. */
+export const QUOTA_HOUR_LEAVE_TEXT = 'Agora já não dá para guardar. Se saíres, o que escreveste fica no rascunho.';
+/** A frase do aviso de saída para o limite: «para amanhã» só no do dia. */
+export const quotaLeaveText = (quota) => (quota === 'day' ? QUOTA_LEAVE_TEXT : QUOTA_HOUR_LEAVE_TEXT);
 
 export { focusMissingField };
 
@@ -57,7 +62,7 @@ export default function RegistrationShell({
   // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
   failure = null,
   /* O limite do dia (429) bateu ao guardar (20.ª crítica, P2): o aviso de saída troca «Guardar e sair», que
-     voltava a falhar, por «Sair e guardar o rascunho». */
+     voltava a falhar, por «Sair e guardar o rascunho». false, ou o âmbito: 'day' | 'hour' | true (a frase muda). */
   quota = false,
   /* A trava de depois de gravado (useSavedLock): gravado, o aviso de saída fecha-se sem perder o destino, e
      nenhum guardar volta a enviar (revisão do bloco A: «Guardar e sair» gravava a dobrar). */
@@ -170,7 +175,7 @@ export default function RegistrationShell({
         /* Um campo por corrigir: gravar não ia dar, por isso nem «Guardar e sair» (16.ª crítica, P2); diz-se
            o que há para corrigir, com a frase da barra. */
         missing={quota ? null : (exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
-        message={quota ? QUOTA_LEAVE_TEXT : undefined}
+        message={quota ? quotaLeaveText(quota) : undefined}
       />
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}

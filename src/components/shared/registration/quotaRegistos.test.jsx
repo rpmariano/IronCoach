@@ -25,6 +25,7 @@ const mem = new Map(); draftMediaStore.load = async (k) => mem.get(k); draftMedi
 import Gym from '../../Gym/GymRegistration';
 import Body from '../../Body/BodyRegistration';
 import Run from '../../Run/RunRegistration';
+import Meal from '../../Nutrition/MealRegistration';
 import { leaveQuota } from '../../../utils/useQuotaHit';
 const manual = () => { const b = btn('Preencher à mão'); if (b) fireEvent.click(b); };
 
@@ -90,7 +91,7 @@ it('ginásio: o limite na leitura dos prints também oferece o rascunho, e uma l
   await sleep(50);
   d = await dialogo();
   expect(d.manter).toBe(false);
-  expect(d.guardar).toBe(true);
+  expect(d.texto).not.toContain('rascunho');
 });
 
 it('leaveQuota: a da análise sem a recusa final, ou a de fora dela', () => {
@@ -99,4 +100,39 @@ it('leaveQuota: a da análise sem a recusa final, ou a de fora dela', () => {
   expect(leaveQuota('day', false)).toBe('day');
   expect(leaveQuota(false, 'hour')).toBe('hour');
   expect(leaveQuota('final', true)).toBe(true);
+});
+
+/* Revisão do bloco B, dados e registos, 2: o limite da HORA dizia «Hoje já não dá… para amanhã». */
+const HORA = 'Agora já não dá para guardar. Se saíres, o que escreveste fica no rascunho.';
+const DIA = 'Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.';
+it.each([['ginásio', gymManual], ['avaliação', bodyManual], ['corrida', runManual]])('%s com o limite da hora: o aviso de saída não diz «para amanhã»', async (_n, abrir) => {
+  await abrir(Q429('hour'));
+  await screen.findByText(/daqui a 12 minutos/);
+  const d = await dialogo();
+  expect(d.manter).toBe(true);
+  expect(d.texto).toContain(HORA);
+  expect(d.texto).not.toContain('para amanhã');
+});
+it('o caminho contrário: com o limite do dia, diz «para amanhã»', async () => {
+  await bodyManual(Q429('day'));
+  await screen.findByText(/Amanhã continuo/);
+  expect((await dialogo()).texto).toContain(DIA);
+});
+
+const OK_MEAL = { data: { items: [{ name: 'Tosta mista', grams: 120, kcal_100g: 260, protein_100g: 10, carbs_100g: 30, fat_100g: 10 }], questions: [], facts: [], readable: true }, error: null };
+const lerMeal = async () => { const n = mocks.preview.mock.calls.length; fireEvent.click(btn(/Ler e preencher|Ler outra vez|Tentar outra vez/)); await waitFor(() => expect(mocks.preview.mock.calls.length).toBe(n + 1)); await sleep(50); };
+it('refeição: o limite da hora na leitura dá a frase da hora; uma leitura com êxito depois tira-o', async () => {
+  mocks.preview.mockResolvedValueOnce(Q429('hour')).mockResolvedValue(OK_MEAL);
+  render(<T><Meal onClose={vi.fn()} /></T>); await foto('Foto da refeição 1');
+  await lerMeal();
+  let d = await dialogo();
+  expect(d.manter).toBe(true);
+  expect(d.texto).toContain(HORA);
+  fireEvent.click(screen.getAllByRole('button', { name: /Continuar|Voltar|Cancelar/ })[0]);
+  await sleep(50);
+  await lerMeal();
+  expect(screen.getByLabelText('Gramas de Tosta mista')).toBeTruthy();
+  d = await dialogo();
+  expect(d.manter).toBe(false);
+  expect(d.texto).not.toContain('rascunho');
 });

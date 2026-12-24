@@ -20,6 +20,7 @@ import '../../styles/v2-components.css';
 import '../../styles/v2-mealreg.css';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
+import { leaveQuota } from '../../utils/useQuotaHit';
 import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDraft, dayDraftKey } from '../../utils/formDraftPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import { suggestedMealTime } from '../../utils/dayOrder';
@@ -169,6 +170,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readState, setReadState] = useState(null); // { count, written, items, facts } | null
   const [readAttempt, setReadAttempt] = useState(null); // { count, written } | null
   // A leitura bateu na quota (429): guardar dava o mesmo, e a barra não promete «A análise vem logo a seguir».
+  // false, ou o âmbito ('day' | 'hour' | true), para a frase do aviso de saída. Limpa-se ao começar uma leitura.
   const [readQuota, setReadQuota] = useState(false);
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
@@ -544,6 +546,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
+    setReadQuota(false);
     setReading(true);
     const seq = ++readSeqRef.current;
     const count = photos.length;
@@ -595,7 +598,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
-      if (isQuotaError(err)) setReadQuota(true);
+      if (isQuotaError(err)) setReadQuota(err.quotaScope || true);
       // Reler que falha mantém a leitura, as correções e as respostas (revisão da 19.ª, médio 11).
       if (antes) {
         setReadNote({ tone: 'warn', text: `${err.message || 'Não consegui ler as fotos agora.'} Fica a leitura de antes.` });
@@ -1310,7 +1313,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       title={isEditing ? 'Editar Refeição' : 'Nova Refeição'}
       exit={exit}
       // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
-      quota={(!!analysis.quota && analysis.quota !== 'final') || readQuota}
+      quota={leaveQuota(analysis.quota, readQuota)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={isAnalyzing}
       onSaveAndLeave={() => {
