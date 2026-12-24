@@ -67,7 +67,7 @@ function builder(table) {
     update: (data) => { q.op = 'update'; q.data = data; return chain; },
     delete: () => { q.op = 'delete'; return chain; },
     upsert: (data, opts) => { if (!opts?.ignoreDuplicates) throw new Error('upsert'); q.op = 'upsert'; q.data = data; return chain; },
-    order: () => chain,
+    order: () => chain, range: () => chain, limit: () => chain,
     eq: (c, v) => where((r) => r[c] === v),
     neq: (c, v) => where((r) => r[c] !== v),
     gte: (c, v) => where((r) => r[c] >= v),
@@ -408,6 +408,172 @@ describe('um pedido que falha a meio e se repete', () => {
   });
 });
 
+describe('planAnswering: o que está a correr, para o ecrã', () => {
+  const vejo = (a) => a.store.getState().planAnswering;
+
+  it('põe-se com o toque e tira-se com a resposta, já com o plano relido; o segundo toque não lhe mexe', async () => {
+    montar();
+    const a = await aparelho();
+    expect(vejo(a)).toEqual({});
+    const mudou = [];
+    a.store.subscribe((s, antes) => { if (s.planAnswering !== antes.planAnswering) mudou.push([s.planAnswering, s.coachPlans.some((p) => p.status === 'proposto')]); });
+    const p1 = a.motivo(true);
+    expect(vejo(a)).toEqual({ novo: true });
+    await avanca(MS * 3);
+    const p2 = a.motivo(true);
+    await ate(p1, p2);
+    expect(mudou).toEqual([[{ novo: true }, true], [{}, false]]);
+  });
+
+  it('recusar é false, e a contrária que espera toma o lugar quando chega a vez dela', async () => {
+    montar();
+    const a = await aparelho();
+    db.fail = ({ op }) => (op === 'update' ? 'antes' : null);
+    const mudou = [];
+    a.store.subscribe((s, antes) => { if (s.planAnswering !== antes.planAnswering) mudou.push(s.planAnswering); });
+    const p1 = a.motivo(true);
+    p1.then(() => { db.fail = null; });
+    await ate(p1, a.motivo(false));
+    expect(mudou).toEqual([{ novo: true }, {}, { novo: false }, {}]);
+  });
+
+  it('duas propostas ao mesmo tempo, uma que falha com exceção: cada uma tira só a sua', async () => {
+    montar();
+    db.plans.push(plano('outra', { status: 'proposto', accepted_at: null, race_id: null, period_start: '2027-03-01', period_end: '2027-03-07' }));
+    db.items.push(treino('o1', 'outra', '2027-03-02'));
+    const a = await aparelho();
+    db.throwOn = ({ op }) => op === 'update';
+    const p1 = a.motivo(true);
+    const p2 = a.motivo(false, 'outra');
+    expect(vejo(a)).toEqual({ novo: true, outra: false });
+    p1.catch(() => { db.throwOn = null; expect(vejo(a)).toEqual({ outra: false }); });
+    const [e1, r2] = await ate(p1, p2);
+    expect(e1).toBeInstanceOf(Error);
+    expect(r2).toEqual({ ok: true, reason: 'recusada' });
+    expect(vejo(a)).toEqual({});
+  });
+
+  it('sair da conta limpa-o e solta a proposta; o pedido antigo não escreve mais nada, mesmo que ela volte a entrar', async () => {
+    montar();
+    const a = await aparelho();
+    const p1 = a.motivo(true);
+    await avanca(MS * 4.1);
+    a.store.getState().setSession(null);
+    expect(vejo(a)).toEqual({});
+    const escritas = db.log.length;
+    a.store.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' } });
+    expect((await ate(p1))[0].ok).toBe(false);
+    expect(db.log.length - escritas).toBeLessThanOrEqual(1); // a que já ia a caminho
+    expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }]);
+    esperaAceite();
+    expect(vejo(a)).toEqual({});
+  });
+});
+
+describe('outra conta entra sem a primeira ter saído', () => {
+  it('ao carregar os dados dela, o que corria acaba, e o que ela começou fica', async () => {
+    montar();
+    const a = await aparelho();
+    a.store.getState().loadInitialData('u1').catch(() => {});
+    a.store.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' } });
+    const p1 = a.motivo(true);
+    await avanca(MS);
+    db.auth = 'u2';
+    db.plans.push(plano('de-b', { user_id: 'u2', status: 'proposto', race_id: null }));
+    a.store.setState({ session: { user: { id: 'u2' } }, profile: { id: 'u2' } });
+    a.motivo(false, 'de-b');
+    expect(a.store.getState().planAnswering).toEqual({ novo: true, 'de-b': false });
+    a.store.getState().loadInitialData('u2').catch(() => {});
+    expect(a.store.getState().planAnswering).toEqual({ 'de-b': false });
+    expect(await p1).toMatchObject({ ok: false });
+  });
+});
+
+describe('um pedido que nunca responde (o limite dos 60 s)', () => {
+  const DEPOIS = 90000;
+  it.each(Object.entries(CASOS))('em que pedido prender, a resposta chega aos 60 s, a trava sai, e o atrasado não estraga nada — %s', async (_n, monta) => {
+    monta();
+    const conta = await aparelho();
+    await ate(conta.responde(true));
+    const pedidos = db.sent.length;
+    const motivos = new Set();
+    for (let k = 0; k < pedidos; k += 1) {
+      monta();
+      const a = await aparelho();
+      // O pedido k só chega à base aos 90 s: muito depois do limite.
+      let n = -1;
+      db.late = () => { n += 1; return n === k ? DEPOIS : 0; };
+      let r = null;
+      a.motivo(true).then((x) => { r = x; });
+      const repetido = a.motivo(true);
+      const marcaAntes = () => !!db.plans.find((p) => p.id === 'novo' && p.status === 'proposto')?.accepted_at;
+      await avanca(59900);
+      expect(r, `pedido ${k}, antes do limite`).toBeNull();
+      expect(a.store.getState().planAnswering).toEqual({ novo: true });
+      const marcada = marcaAntes();
+      await avanca(200);
+      motivos.add(r.reason);
+      try {
+        if (r.ok) esperaAceite();
+        else expect(r).toEqual({ ok: false, reason: marcada ? 'a_meio' : 'falhou' });
+        expect(await repetido).toEqual({ ...r, shared: true });
+        expect(a.store.getState().planAnswering).toEqual({});
+        db.late = null;
+        // Metade das vezes repete antes de o atrasado chegar, metade depois.
+        if (k % 2) await avanca(DEPOIS);
+        expect((await ate(a.motivo(true)))[0].ok).toBe(true);
+        if (!(k % 2)) await avanca(DEPOIS);
+        esperaAceite();
+        expect(a.store.getState().planAnswering).toEqual({});
+      } catch (e) { e.message = `pedido ${k}: ${e.message}`; throw e; }
+    }
+    expect([...motivos].sort()).toEqual(['a_meio', 'aceite', 'falhou']);
+  }, 60000);
+
+  it('depois do limite, o pedido preso não continua sozinho: a proposta fica como se disse', async () => {
+    montar();
+    const a = await aparelho();
+    let ja = false;
+    db.late = (c) => { if (ja || c.op !== 'select') return 0; ja = true; return DEPOIS; };
+    const p = a.motivo(true);
+    await avanca(61000);
+    expect(await p).toEqual({ ok: false, reason: 'falhou' });
+    await avanca(DEPOIS * 2);
+    expect(db.log).toEqual([]);
+    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
+  });
+
+  it('uma recusa presa também acaba, e outra proposta que esperava por ela segue', async () => {
+    montar();
+    db.plans.push(plano('outra', { status: 'proposto', accepted_at: null, race_id: null, period_start: '2027-03-01', period_end: '2027-03-07' }));
+    db.items.push(treino('o1', 'outra', '2027-03-02'));
+    const a = await aparelho();
+    let ja = false;
+    db.late = () => { if (ja) return 0; ja = true; return DEPOIS; };
+    const p1 = a.motivo(false);
+    const p2 = a.motivo(true, 'outra');
+    await avanca(60100);
+    expect(await p1).toEqual({ ok: false, reason: 'falhou' });
+    expect(a.store.getState().planAnswering).toEqual({ outra: true });
+    expect(await ate(p2)).toEqual([{ ok: true, reason: 'aceite' }]);
+  });
+
+  it('com o telemóvel bloqueado os temporizadores param: o toque seguinte acaba o que já passou do limite', async () => {
+    montar();
+    const a = await aparelho();
+    db.late = () => DEPOIS * 10;
+    const p1 = a.motivo(true);
+    vi.setSystemTime(Date.now() + 120000); // o relógio andou, os temporizadores não
+    db.late = null;
+    const p2 = a.motivo(true);
+    expect(await p1).toEqual({ ok: false, reason: 'falhou' });
+    // O que acabou não leva a trava do que começou no mesmo instante.
+    await avanca(MS);
+    expect(a.store.getState().planAnswering).toEqual({ novo: true });
+    expect(await ate(p2)).toEqual([{ ok: true, reason: 'aceite' }]);
+  });
+});
+
 describe('troca de conta a meio', () => {
   it('não apaga nada depois da troca, e a trava sai: de volta à conta, aceita-se bem', async () => {
     for (let atraso = 0; atraso <= MS * 14; atraso += MS / 2) {
@@ -701,13 +867,24 @@ describe('o motivo da resposta (answerPlan)', () => {
   it('a contrária que esperou ouve o que ficou', async () => {
     montar();
     const a = await aparelho();
-    expect(await ate(a.motivo(true), a.motivo(false))).toEqual([{ ok: true, reason: 'aceite' }, { ok: false, reason: 'aceite', already: true }]);
+    expect(await ate(a.motivo(true), a.motivo(false))).toEqual([{ ok: true, reason: 'aceite' }, { ok: false, reason: 'aceite', already: true, shared: true }]);
   });
 
-  it('dois toques seguidos partilham o mesmo aceite: nenhum diz que já estava', async () => {
+  it('dois toques seguidos partilham o mesmo aceite: só o segundo sabe que a resposta é de outro pedido', async () => {
     montar();
     const a = await aparelho();
-    expect(await ate(a.motivo(true), a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }, { ok: true, reason: 'aceite' }]);
+    expect(await ate(a.motivo(true), a.motivo(true), a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }, { ok: true, reason: 'aceite', shared: true }, { ok: true, reason: 'aceite', shared: true }]);
+    montar();
+    expect(await ate(a.motivo(false), a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }, { ok: true, reason: 'recusada', shared: true }]);
+  });
+
+  it('a contrária que esperou por uma que falhou responde por si: não é partilhada', async () => {
+    montar();
+    const a = await aparelho();
+    db.fail = ({ op }) => (op === 'update' ? 'antes' : null);
+    const p1 = a.motivo(true);
+    p1.then(() => { db.fail = null; });
+    expect(await ate(p1, a.motivo(false))).toEqual([{ ok: false, reason: 'falhou' }, { ok: true, reason: 'recusada' }]);
   });
 
   it('falhou sem mexer em nada: a proposta continua à espera, e recusar segue', async () => {

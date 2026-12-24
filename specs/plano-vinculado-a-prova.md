@@ -255,7 +255,11 @@ aceite:
   sem os treinos antigos e sem os novos. `answerPlan` devolve `{ ok, reason }`,
   com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
   `a_meio`, e `already: true` quando o plano já estava aceite por outro pedido;
-  `respondToPlan` devolve só o `ok`. A proposta para fazer isto numa
+  `respondToPlan` devolve só o `ok`. Com `shared: true`, a resposta é a de outro
+  pedido do mesmo aparelho, que já corria: só esse, que não traz a marca, diz à
+  Carol o que ele decidiu. O que está a correr lê-se em `planAnswering`
+  (`{ [planId]: true | false }`, aceitar ou recusar). Um pedido sem resposta
+  acaba aos 60 s, com `falhou` ou `a_meio`, e não escreve mais nada. A proposta para fazer isto numa
   transação está em `resposta-a-proposta-na-base.md`.
 - **Os treinos já feitos não se perdem.** Antes de fechar (ou recusar) o
   bloco antigo, os itens `concluido` dele a partir do primeiro dia do novo
