@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { saveNewRecord, KEPT_OLD_TEXT, NO_ANSWER_TEXT } from './saveResend';
 import { saveError } from './saveFailure';
+import { useAppStore } from '../store';
 
 vi.mock('../lib/supabase', () => ({ invokeEdgeFunctionWithTimeout: vi.fn() }));
 
@@ -344,5 +345,46 @@ describe('«É o mesmo registo?»', () => {
     await s.saveNewRecord('analyze-body', { body: { ...b, weight_kg: 79 } }, 1000, inv);
     expect(inv.mock.calls[1][1].body.resend).toBe(true);
     expect(asker).not.toHaveBeenCalled();
+  });
+});
+
+/* Revisão do bloco A, 6: a conta muda entre dois pedidos do mesmo guardar; o seguinte ia com a sessão da outra. */
+describe('saveNewRecord — a conta muda a meio', () => {
+  const conta = (id) => useAppStore.setState({ session: { user: { id } }, profile: { id } });
+  it('o reenvio não sai se a conta mudou depois da primeira resposta; pára sem frase', async () => {
+    conta('u-a');
+    const id = novoId();
+    const body = { client_request_id: id, mode: 'manual', metrics: { weight_kg: 70 } };
+    const invoke = vi.fn().mockResolvedValueOnce(rede);
+    await saveNewRecord('analyze-body', { body }, 1000, invoke);
+    invoke.mockImplementationOnce(async () => { conta('u-b'); return ok({ assessment: { id: 'a1' }, replayed: true }); })
+      .mockResolvedValue(ok({ assessment: { id: 'a1' } }));
+    const err = await saveNewRecord('analyze-body', { body: { ...body, metrics: { weight_kg: 71 } } }, 1000, invoke).catch((e) => e);
+    expect(err?.silent).toBe(true);
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+  it('o 409 que repete também pára', async () => {
+    vi.useFakeTimers();
+    try {
+      conta('u-a');
+      const invoke = vi.fn().mockImplementationOnce(async () => { conta('u-b'); return { data: null, error: 'x', status: 409, serverRetry: true }; })
+        .mockResolvedValue(ok({ assessment: { id: 'a1' } }));
+      const p = saveNewRecord('analyze-body', { body: { client_request_id: novoId(), mode: 'manual' } }, 1000, invoke).catch((e) => e);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect((await p)?.silent).toBe(true);
+      expect(invoke).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+  it('o caminho contrário: com a mesma conta, o reenvio sai', async () => {
+    conta('u-a');
+    const id = novoId();
+    const body = { client_request_id: id, mode: 'manual', metrics: { weight_kg: 70 } };
+    const invoke = vi.fn().mockResolvedValueOnce(rede);
+    await saveNewRecord('analyze-body', { body }, 1000, invoke);
+    invoke.mockResolvedValueOnce(ok({ assessment: { id: 'a1' }, replayed: true })).mockResolvedValue(ok({ assessment: { id: 'a1' } }));
+    const res = await saveNewRecord('analyze-body', { body: { ...body, metrics: { weight_kg: 71 } } }, 1000, invoke);
+    expect(res.data.assessment.id).toBe('a1');
+    expect(invoke).toHaveBeenCalledTimes(3);
+    expect(invoke.mock.calls[2][1].body.resend).toBe(true);
   });
 });

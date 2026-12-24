@@ -3,6 +3,8 @@ import { draftKeyOfRequest, readRequestState, writeRequestState, isReopenedReque
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { isWalk } from '@formulas/runKinds.ts';
+import { useAppStore } from '../store';
+import { accountGuard } from './accountId';
 
 /* «Tentar de novo» com valores mudados (20.ª crítica, P1 5b; contrato do Backend, dev-back 5289b67b).
    Um registo novo leva um client_request_id, o mesmo em todas as tentativas. Se a primeira gravou e a
@@ -98,6 +100,12 @@ export class SameRecordCancelled extends Error {
   constructor() { super('same-record-cancelled'); this.silent = true; }
 }
 export const isSilentCancel = (err) => !!err?.silent;
+/* Revisão do bloco A, 6: entre dois pedidos do mesmo guardar (o 409 que repete, o reenvio, o 404 que manda
+   de novo) a conta pode mudar neste telemóvel. O pedido seguinte iria com a sessão da outra pessoa e
+   gravava lá o registo desta. Antes de cada pedido depois do primeiro confirma-se a conta; mudou, pára aqui. */
+export class AccountChangedCancel extends Error {
+  constructor() { super('account-changed'); this.silent = true; }
+}
 const TIPOS = {
   'analyze-run': (d) => (d?.run && isWalk(d.run) ? 'caminhada' : 'corrida'),
   'analyze-gym': () => 'treino de ginásio',
@@ -132,11 +140,18 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   ultimo.set(id, vez);
   while (ultimo.size > MAX_IDS) ultimo.delete(ultimo.keys().next().value);
   const maisRecente = () => ultimo.get(id) === vez;
+  const mesmaConta = accountGuard(() => useAppStore.getState?.());
+  let primeiro = true;
+  const enviar = (o) => {
+    if (!primeiro && !mesmaConta()) return Promise.reject(new AccountChangedCancel());
+    primeiro = false;
+    return invoke(fnName, o, timeoutMs);
+  };
 
-  let res = await invoke(fnName, { body }, timeoutMs);
+  let res = await enviar({ body });
   for (let i = 0; i < 3 && res?.status === 409 && res?.serverRetry; i += 1) {
     await espera(1500);
-    res = await invoke(fnName, { body }, timeoutMs);
+    res = await enviar({ body });
   }
   const spec = RESEND[fnName];
   const data = res?.data;
@@ -152,6 +167,7 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   // Um rascunho reaberto: o que está gravado pode ser outro registo. Pergunta-se antes de o substituir.
   if (isReopenedRequest(id) && !respondidos.has(id) && perguntador) {
     const escolha = await perguntador(sameRecordInfo(fnName, data));
+    if (!mesmaConta()) throw new AccountChangedCancel();
     if (escolha === 'apart') {
       const novo = swapRequestId(id);
       return saveNewRecord(fnName, { ...options, body: { ...body, client_request_id: novo } }, timeoutMs, invoke);
@@ -164,12 +180,12 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   while (emCurso.has(recordId)) await emCurso.get(recordId).catch(() => {});
   const reenvio = { body: { ...body, resend: true, [spec.idKey]: recordId } };
   const pedido = (async () => {
-    let x = await invoke(fnName, reenvio, timeoutMs);
+    let x = await enviar(reenvio);
     // 409 { retry: true }: nada gravou; repete-se, mas só enquanto este for o reenvio mais recente.
     for (let i = 0; i < 3 && x?.status === 409 && x?.serverRetry && maisRecente(); i += 1) {
       await espera(1500);
       if (!maisRecente()) break;
-      x = await invoke(fnName, reenvio, timeoutMs);
+      x = await enviar(reenvio);
     }
     return x;
   })();
@@ -177,7 +193,7 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   let r;
   try { r = await pedido; } finally { if (emCurso.get(recordId) === pedido) emCurso.delete(recordId); }
 
-  if (r?.status === 404) return invoke(fnName, { body }, timeoutMs);
+  if (r?.status === 404) return enviar({ body });
   // Ainda «repete» depois das tentativas (ou já há um reenvio mais novo): não se sabe com que valores ficou.
   if (r?.status === 409 && r?.serverRetry) {
     return { data: null, error: NO_ANSWER_TEXT, serverText: NO_ANSWER_TEXT, keptOld: true, unknownOutcome: true, recordId, status: null };
