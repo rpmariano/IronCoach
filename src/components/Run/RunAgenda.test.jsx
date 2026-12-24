@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useAppStore } from '../../store';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
@@ -1311,6 +1311,20 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
   });
 
+  // Revisão do bloco B, A: «Guardar e sair» a caminho de outro separador fecha sem repor o regresso.
+  it('«Guardar e sair» a caminho de outro separador: fecha como saída para lá (navigating)', async () => {
+    useAppStore.setState({ setNavGuard: useAppStore.getInitialState().setNavGuard });
+    const onClose = vi.fn();
+    render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
+    await waitFor(() => expect(typeof useAppStore.getState().navGuard).toBe('function'));
+    act(() => { useAppStore.getState().navGuard('evolucao'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onClose.mock.calls[0][0]).toEqual({ navigating: true });
+  });
+
   // 20.ª crítica, P2: o ✕ de «Marcar a próxima prova», aberta no hub, ia para a lista e não para o hub.
   it('prova nova aberta no hub («Marcar a próxima prova»): o ✕ volta ao hub de onde se partiu', () => {
     const real = useAppStore.getInitialState();
@@ -1323,6 +1337,28 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(useAppStore.getState()).toMatchObject({ editingRaceId: 'race-1', openCreationMode: 'race', runRegistrationReturn: null });
+  });
+
+  /* Revisão do bloco B, A: a sair para outro separador, o regresso ao hub também se repunha; o «voltar» abria o
+     hub antigo por cima da Evolução, e nas provas ficava no hub em vez da lista. */
+  it('prova nova aberta no hub, sair para outro separador com «Sair sem guardar»: não volta ao hub', async () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      setNavGuard: real.setNavGuard, editingRaceId: 'race-1', openCreationMode: 'race',
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.change(document.getElementById('ra-nome-da-prova'), { target: { value: 'Corrida de Natal' } });
+    await waitFor(() => expect(typeof useAppStore.getState().navGuard).toBe('function'));
+    act(() => { useAppStore.getState().navGuard('evolucao'); });
+    // O hub reaberto pelo meio ficava no histórico (o «voltar» abria-o por cima da Evolução).
+    const hubs = [];
+    const largar = useAppStore.subscribe((st) => { if (st.editingRaceId === 'race-1') hubs.push(st.activeTab); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    largar();
+    expect(hubs).toEqual([]);
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: null, runRegistrationReturn: null });
   });
 
   it('prova nova aberta sem hub por baixo: o ✕ fecha tudo', () => {

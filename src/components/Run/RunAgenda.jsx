@@ -689,7 +689,10 @@ function RunAgenda({ onClose, onRestart = null }) {
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   usePersistedFormDraft(draftStorageKey, draft, { isDirty: isDirty && !detailsLocked && !confirmation });
 
-  const handleCloseForm = () => {
+  /* `navigating`: sai para outro separador (o separador tocado, «Sair sem guardar» ou «Guardar e sair» com
+     destino). Aí o regresso ao hub não se repõe (revisão do bloco B, A): o «voltar» abria o hub antigo por
+     cima do separador novo, e no separador das provas ficava no hub em vez da lista. */
+  const handleCloseForm = ({ navigating = false } = {}) => {
     // Funil único por onde passa toda a saída "intencional" desta sessão
     // de edição/criação (gravar, descartar, eliminar) — limpa o rascunho
     // persistido, senão a próxima vez que se cria/edita esta mesma prova
@@ -697,10 +700,10 @@ function RunAgenda({ onClose, onRestart = null }) {
     clearPersistedFormDraft(draftStorageKey);
     /* O regresso ao hub de onde se abriu («Marcar a próxima prova», 20.ª crítica, P2): setEditingRaceId
        apagava-o, e o ✕ ia para a lista em vez de voltar ao hub. */
-    const regresso = useAppStore.getState().runRegistrationReturn;
+    const regresso = navigating ? null : useAppStore.getState().runRegistrationReturn;
     useAppStore.getState().setEditingRaceId(null);
     if (regresso) useAppStore.setState({ runRegistrationReturn: regresso });
-    if (onClose) onClose();
+    if (onClose) onClose(navigating ? { navigating: true } : undefined);
     rescueFocusSoon(); // o botão que tinha o foco saiu com o formulário (12.ª crítica, P2)
   };
 
@@ -730,7 +733,7 @@ function RunAgenda({ onClose, onRestart = null }) {
 
   useEffect(() => {
     if (activeTab !== initialTab && isFormOpen) {
-      handleCloseForm();
+      handleCloseForm({ navigating: true });
     }
   }, [activeTab, initialTab, isFormOpen]);
 
@@ -1208,7 +1211,7 @@ function RunAgenda({ onClose, onRestart = null }) {
          check de 900 ms pelo meio só atrasava (e este ecrã desmontava com
          ele, deixando o rascunho por limpar). Nesse caso fecha-se direto. */
       if (leavePrompt?.target) {
-        handleCloseForm();
+        handleCloseForm({ navigating: true });
         return true;
       }
       /* «Guardar e sair» pelo «Voltar» ou pelo ✕ (20.ª crítica, P2): guardava e ficava no hub, com o foco
@@ -1302,7 +1305,7 @@ function RunAgenda({ onClose, onRestart = null }) {
 
   const discardAndLeave = () => {
     const pending = leavePrompt;
-    handleCloseForm();
+    handleCloseForm({ navigating: !!pending?.target });
     setLeavePrompt(null);
     setNavGuard(null);
     if (pending?.target) useAppStore.getState().setActiveTab(pending.target);
