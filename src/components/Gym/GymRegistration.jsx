@@ -493,6 +493,25 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     }
   };
 
+  /* O que veio da leitura e ninguém mudou sai (revisão do bloco A, 2). A duração volta ao alvo do plano, se
+     havia um, em vez de ficar vazia (revisão do bloco A, print trocado, extra). */
+  const planDurationTarget = () => {
+    // chosenPlanItem vem mais abaixo, no mesmo render: isto só corre num toque, já com ele definido.
+    const alvo = chosenPlanItem?.target_duration_min;
+    return alvo ? String(alvo) : '';
+  };
+  const largarLidos = () => {
+    const form = formRef.current;
+    const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, durationStr: setDurationStr, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+    for (const k of untouchedReadFields(form, fromRead)) {
+      if (k === 'durationStr') { const alvo = planDurationTarget(); setDurationStr(alvo); setDurationAuto(!!alvo); }
+      else setters[k](READ_FIELD_EMPTY[k]);
+    }
+    const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
+    if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
+    setFromRead({}); setReadExercises({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+  };
+
   /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os campos e os exercícios que vieram da
      leitura e ninguém mudou saem com ele; o que ele escreveu ou mexeu fica. Com outros lidos a ficar, esperam
      pela nova leitura. Uma leitura a meio fica ultrapassada. */
@@ -507,12 +526,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     readSeqRef.current += 1;
     if (reading) setReading(false);
     if (foiLido && !lidosQueFicam) {
-      const form = formRef.current;
-      const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, durationStr: setDurationStr, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
-      for (const k of untouchedReadFields(form, fromRead)) { setters[k](READ_FIELD_EMPTY[k]); if (k === 'durationStr') setDurationAuto(false); }
-      const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
-      if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
-      setFromRead({}); setReadExercises({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+      largarLidos();
     } else if (foiLido) {
       readGoneRef.current = true;
       if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
@@ -609,7 +623,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (patch.categories) setCategories(patch.categories);
       if (patch.classTypes) setClassTypes(patch.classTypes);
       if (patch.name !== undefined) setName(patch.name);
-      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationAuto(patch.durationStr !== ''); }
+      if (patch.durationStr !== undefined) {
+        // Um lido que sai sem substituto volta ao alvo do plano, se havia um (revisão do bloco A, print trocado, extra).
+        const dur = patch.durationStr === '' ? planDurationTarget() : patch.durationStr;
+        setDurationStr(dur); setDurationAuto(dur !== '');
+      }
       if (patch.calories !== undefined) setCalories(patch.calories);
       if (patch.avgHr !== undefined) setAvgHr(patch.avgHr);
       if (patch.maxHr !== undefined) setMaxHr(patch.maxHr);
@@ -1037,10 +1055,19 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
             onManual={!isEditing && photos.length
               ? () => {
                 // Os prints saem com «Anular» (19.ª crítica, A3-6): saíam sem volta.
-                const antes = { photos, reviewedPhotos };
+                /* E o que só veio deles também (revisão do bloco A, print trocado, extra): o exercício e a FC
+                   desse print ficavam. O «Anular» devolve tudo. */
+                const f = formRef.current;
+                const antes = { photos, reviewedPhotos, form: f, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote };
+                readSeqRef.current += 1;
+                largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
                 showUndoToast(showToast, antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
                   setPhotos(antes.photos); setReviewedPhotos(antes.reviewedPhotos);
+                  const a = antes.form;
+                  setCategories(a.categories); setClassTypes(a.classTypes); setName(a.name); setDurationStr(a.durationStr); setDurationAuto(a.durationAuto);
+                  setCalories(a.calories); setAvgHr(a.avgHr); setMaxHr(a.maxHr); setExertion(a.exertion); setExercises(a.exercises);
+                  setFromRead(antes.fromRead); setReadExercises(antes.readExercises); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote);
                   return true;
                 });
               }

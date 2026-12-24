@@ -1947,6 +1947,61 @@ describe('GymRegistration — o print trocado', () => {
     expect(screen.queryByText(/já tens esses exercícios/)).toBeNull();
   });
 
+  /* Revisão do bloco A, print trocado, extra: tirar o print errado que tinha substituído a duração do plano
+     deixava-a vazia; volta ao alvo. */
+  it('tirar o print que substituiu a duração do plano: a duração volta ao alvo', async () => {
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    useAppStore.setState({ planItemPrefill: { id: 'it-dur', kind: 'ginasio', planned_date: hojeISO, target_duration_min: 50, prescription: null } });
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { duration_seconds: 3600 }));
+    render(<GymRegistration onClose={vi.fn()} />);
+    const dur = () => document.querySelector('input[id^="gr-duracao"]')?.value;
+    await juntar(1);
+    await ler(1);
+    expect(dur()).not.toBe('50');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(dur()).toBe('50'));
+    useAppStore.setState({ planItemPrefill: null });
+  });
+
+  /* Revisão do bloco A, print trocado, extra: «Seguir sem os prints» tirava os prints e deixava o exercício e a
+     FC que só tinham vindo deles. O «Anular» devolve tudo. */
+  it('«Seguir sem os prints» tira também o exercício e a FC lidos; o «Anular» devolve-os', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    const fc = () => document.getElementById('gr-fc-media-bpm')?.value ?? '';
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    expect(nomes()).toEqual(['Remada']);
+    expect(fc()).toBe('160');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(fc()).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(nomes()).toEqual(['Remada']));
+    expect(fc()).toBe('160');
+  });
+
+  it('o caminho contrário: «Seguir sem os prints» deixa o que ele escreveu', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 }))
+      .mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    escreverDuracao();
+    fireEvent.change(document.getElementById('gr-fc-media-bpm'), { target: { value: '158' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    expect(document.getElementById('gr-fc-media-bpm').value).toBe('158');
+  });
+
   it('o caminho contrário: o exercício que ele mexeu fica ao tirar o print', async () => {
     mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)]));
     render(<GymRegistration onClose={vi.fn()} />);
