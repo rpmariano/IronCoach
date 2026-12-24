@@ -348,6 +348,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // no Início (ver Home.jsx e specs/plano-de-treino.md §5.2). Consumido uma
   // única vez no mount seguinte; guardado num ref para o handler de gravação
   // saber a que item ligar o registo, sem precisar de o repetir no estado.
+  // A última gravação foi um «Guardar à parte»: o treino do plano não se tira ao primeiro registo (revisão de 58a521d7, 5).
+  const savedApartRef = useRef(false);
   const completingPlanItemRef = useRef(
     !runIdToEdit ? useAppStore.getState().planItemPrefill : null
   );
@@ -1933,7 +1935,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!item) return;
     try {
       // Um treino livre que riscou o do dia (decisão 3): completion_source 'auto'.
-      await sameAccount(store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null, source: 'auto' }));
+      await sameAccount(store.completePlanItem(item.id, { actualDate: runDate, runId: savedRun?.id || null, source: 'auto', onlyIfFree: savedApartRef.current }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -1948,7 +1950,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const completePlanItemForRun = (savedRun) => (
     completingPlanItemRef.current
       // Escolhido ("Registar sessão" no Início ou "Usar o plano" no banner): 'plano'.
-      ? useAppStore.getState().completePlanItem(completingPlanItemRef.current.id, { actualDate: runDate, runId: savedRun.id, source: 'plano' })
+      ? useAppStore.getState().completePlanItem(completingPlanItemRef.current.id, { actualDate: runDate, runId: savedRun.id, source: 'plano', onlyIfFree: savedApartRef.current })
       : completeMatchingPlanItem(savedRun)
   );
 
@@ -2353,6 +2355,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (data?.error) throw saveRefusal(data.error);
 
       const createdRun = data.run;
+      savedApartRef.current = !!saveRes.apart;
       // Gravada: a próxima gravação é sobre ela (run_id); um registo novo terá outro id.
       requestId.renew();
       const extractedDetails = applyExtractedRun(createdRun);
@@ -2715,6 +2718,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (data?.error) throw saveRefusal(data.error);
 
       newlySavedRun = data.run;
+      savedApartRef.current = !!saveRes.apart;
       if (!created) requestId.renew();
       /* Gravada: passa a ser a corrida deste ecrã, e vai JÁ para o rascunho. Se a app fechar antes de
          o resto responder, reabrir retoma esta em vez de gravar outra. Esquece-se no fim

@@ -1449,7 +1449,10 @@ export const useAppStore = create((set, get) => ({
   // `source` (registo unificado, F3): 'plano' = o atleta escolheu o treino do
   // plano ("Usar o plano" ou "Registar sessão"); 'auto' = um treino livre que
   // riscou o item do dia (decisão 3). Sem `source`, a coluna não muda.
-  completePlanItem: async (itemId, { actualDate, runId = null, sessionId = null, source = undefined }) => {
+  /* `onlyIfFree`: só se o item ainda não estiver ligado a outro registo (revisão de 58a521d7, 5: «Guardar à
+     parte» tirava a ligação ao primeiro). A condição vai na base de dados: o store pode não saber da ligação
+     (a resposta do primeiro registo perdeu-se, e o servidor ligou-o). */
+  completePlanItem: async (itemId, { actualDate, runId = null, sessionId = null, source = undefined, onlyIfFree = false }) => {
     const updates = {
       status: 'concluido',
       actual_date: actualDate,
@@ -1457,8 +1460,11 @@ export const useAppStore = create((set, get) => ({
       completed_session_id: sessionId,
       ...(source ? { completion_source: source } : {}),
     };
-    const { error } = await supabase.from('coach_plan_items').update(updates).eq('id', itemId);
+    let query = supabase.from('coach_plan_items').update(updates).eq('id', itemId);
+    if (onlyIfFree) query = query.is('completed_run_id', null).is('completed_session_id', null).select('id');
+    const { data, error } = await query;
     if (error) { console.error('Error completing plan item:', error); return false; }
+    if (onlyIfFree && (!Array.isArray(data) || data.length === 0)) return false;
     set((state) => ({
       coachPlanItems: state.coachPlanItems.map(i => i.id === itemId ? { ...i, ...updates } : i),
     }));

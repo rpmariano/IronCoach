@@ -175,3 +175,69 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» (ginásio)', () => {
     expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
   });
 });
+
+/* Revisão de 58a521d7 (bloqueava): os casos em que o registo anterior ainda era substituído sem pergunta. */
+describe('revisão de 58a521d7: sem pergunta, nunca substitui (ginásio)', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); mocks.updates.length = 0; useAppStore.setState({ profile: PROFILE, gymSessions: [], exerciseLocker: [], planItemPrefill: null, coachPlans: [], coachPlanItems: [] }); });
+
+  it('1. com print, a meio da análise, «Sair sem guardar» fica bloqueado', async () => {
+    __montar();
+    await selectPhoto();
+    escreverDuracao();
+    let solta;
+    mocks.invoke.mockImplementationOnce(() => new Promise((r) => { solta = r; }));
+    await __clicarGuardar();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    expect(await screen.findByRole('button', { name: 'Sair sem guardar' })).toBeDisabled();
+    await act(async () => { solta(__rede); });
+  });
+
+  it('sair do ecrã com a pergunta aberta: nada mais se envia', async () => {
+    mocks.invoke.mockResolvedValueOnce(__rede);
+    const r1 = __montar();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    await __clicarGuardar();
+    await act(async () => { await new Promise((r) => setTimeout(r, 750)); });
+    r1.unmount();
+    const r2 = __montar();
+    await waitFor(() => expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('10'));
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    const antes = mocks.invoke.mock.calls.length;
+    mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValue(__gravado);
+    await __clicarGuardar();
+    await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
+    r2.unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    expect(mocks.invoke).toHaveBeenCalledTimes(antes + 1);
+  });
+
+  it('4. «Guardar e sair» e fechar a pergunta: o aviso de saída fecha-se também', async () => {
+    await __reabrirComTentativaGravada();
+    mocks.invoke.mockResolvedValueOnce(__replayed);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    gravarAssimSeHouver();
+    await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('same-record-question')).toBeNull());
+    // O aviso fecha com a animação (400 ms).
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    expect(screen.queryByRole('button', { name: 'Sair sem guardar' })).toBeNull();
+  });
+
+  for (const [escolha, livre] of [['Guardar à parte', true], ['Corrigir esse', false]]) {
+    it(`5. «${escolha}»: o treino do plano liga-se ${livre ? 'só se estiver livre' : 'como antes'}`, async () => {
+      const completePlanItem = vi.fn().mockResolvedValue(true);
+      useAppStore.setState({ completePlanItem, coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [{ id: 'i1', plan_id: 'p1', kind: 'ginasio', planned_date: todayISO(), status: 'pendente' }] });
+      await __reabrirComTentativaGravada();
+      mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce(__gravado);
+      await __clicarGuardar();
+      fireEvent.click(within(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).getByRole('button', { name: escolha }));
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalled());
+      expect(completePlanItem.mock.calls[0][1]).toMatchObject({ onlyIfFree: livre });
+    });
+  }
+});

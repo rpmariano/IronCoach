@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 /* cancelPlanItem (o «Tirar a rodagem do dia da prova» do Início, 7.ª crítica): só conta como feito
    quando o servidor devolve a linha mudada. Um update que a RLS filtra não dá erro, dá 0 linhas; aí
    o item fica como estava e a ação falha (o Início diz-o num toast e o aviso fica). */
-const mocks = { rows: [], error: null, updates: [], eqs: [] };
+const mocks = { rows: [], error: null, updates: [], eqs: [], iss: [] };
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: () => {
@@ -11,6 +11,7 @@ vi.mock('../lib/supabase', () => ({
         update: (values) => { mocks.updates.push(values); return q; },
         eq: (k, v) => { mocks.eqs.push([k, v]); return q; },
         select: () => q,
+        is: (k, v) => { mocks.iss.push([k, v]); return q; },
         then: (resolve, reject) => Promise.resolve({ data: mocks.error ? null : mocks.rows, error: mocks.error }).then(resolve, reject),
       };
       return q;
@@ -23,7 +24,7 @@ const { useAppStore } = await import('./index');
 const ITEM = { id: 'i18', plan_id: 'p1', kind: 'corrida', status: 'pendente' };
 
 beforeEach(() => {
-  mocks.rows = []; mocks.error = null; mocks.updates = []; mocks.eqs = [];
+  mocks.rows = []; mocks.error = null; mocks.updates = []; mocks.eqs = []; mocks.iss = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
   useAppStore.setState({ coachPlanItems: [ITEM] });
 });
@@ -98,5 +99,27 @@ describe('undoEasePlanItem', () => {
     mocks.rows = [];
     expect(await useAppStore.getState().undoEasePlanItem('i18', ANTES)).toBe('mudou');
     expect(useAppStore.getState().coachPlanItems[0]).toMatchObject({ training_type: 'ativacao' });
+  });
+});
+
+/* Revisão de 58a521d7, 5: «Guardar à parte» tirava o treino do plano ao primeiro registo. Com `onlyIfFree` a
+   condição vai na base de dados (o item sem registo ligado); sem linha de volta, o item fica como estava. */
+describe('completePlanItem com onlyIfFree', () => {
+  it('só liga se o item estiver livre; já ligado (0 linhas), fica como estava', async () => {
+    useAppStore.setState({ coachPlanItems: [{ ...ITEM, status: 'concluido', completed_session_id: 's1' }] });
+    mocks.rows = [];
+    expect(await useAppStore.getState().completePlanItem('i18', { actualDate: '2026-12-24', sessionId: 's2', onlyIfFree: true })).toBe(false);
+    expect(useAppStore.getState().coachPlanItems[0].completed_session_id).toBe('s1');
+    mocks.rows = [{ id: 'i18' }];
+    useAppStore.setState({ coachPlanItems: [ITEM] });
+    expect(await useAppStore.getState().completePlanItem('i18', { actualDate: '2026-12-24', sessionId: 's2', onlyIfFree: true })).toBe(true);
+    expect(useAppStore.getState().coachPlanItems[0].completed_session_id).toBe('s2');
+    expect(mocks.iss).toEqual([['completed_run_id', null], ['completed_session_id', null], ['completed_run_id', null], ['completed_session_id', null]]);
+  });
+  it('o caminho contrário: sem onlyIfFree, liga como antes, sem condição', async () => {
+    mocks.iss = [];
+    expect(await useAppStore.getState().completePlanItem('i18', { actualDate: '2026-12-24', sessionId: 's2' })).toBe(true);
+    expect(mocks.iss).toEqual([]);
+    expect(useAppStore.getState().coachPlanItems[0].completed_session_id).toBe('s2');
   });
 });

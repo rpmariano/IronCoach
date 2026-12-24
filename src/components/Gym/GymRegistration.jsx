@@ -647,10 +647,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
      ('plano'); sem escolha, é o treino pendente desse dia ('auto': um treino
      livre que o risca — decisão 3 do registo unificado). Só ginásio: uma
      corrida planeada no mesmo dia continua pendente — o tipo tem de bater. */
-  const completePlanItemForSession = async (savedSession) => {
+  // `onlyIfFree`: um «Guardar à parte» não tira o treino do plano ao primeiro registo (revisão de 58a521d7, 5).
+  const completePlanItemForSession = async (savedSession, { onlyIfFree = false } = {}) => {
     if (!linkedPlanItem) return;
     try {
-      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource }));
+      await sameAccount(useAppStore.getState().completePlanItem(linkedPlanItem.id, { actualDate: date, sessionId: savedSession?.id || null, source: planSource, onlyIfFree }));
     } catch (err) {
       console.warn('Item do plano não marcado como concluído', err);
     }
@@ -738,7 +739,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       const sessionWithSets = await persistSessionStartTime(analysed);
       setGymSessions(upsertById(useAppStore.getState().gymSessions, sessionWithSets));
       requestId.renew();
-      await completePlanItemForSession(sessionWithSets);
+      await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
       finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
     }
@@ -858,7 +859,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       // pendente nesse dia), marca o item como concluído — a data usada é a
       // do formulário, que pode ter sido alterada face ao planned_date (ver
       // specs/plano-de-treino.md §4-§5.2).
-      await completePlanItemForSession(sessionWithSets);
+      await completePlanItemForSession(sessionWithSets, { onlyIfFree: !!saveRes.apart });
       useAppStore.getState().loadExerciseLocker?.();
 
       finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
@@ -1172,7 +1173,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
-      isSaving={isSaving}
+      // A meio da análise também (revisão de 58a521d7, 1): «Sair sem guardar» ficava ativo, como nos outros três não.
+      isSaving={isSaving || isAnalyzing}
       confirmation={confirmation}
       primaryAction={primaryAction}
       failure={failure}

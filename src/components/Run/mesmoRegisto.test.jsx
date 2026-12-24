@@ -133,3 +133,21 @@ describe('revisão do bloco A, 1: «É o mesmo registo?» (corrida)', () => {
     expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
   });
 });
+
+/* Revisão de 58a521d7, 5: «Guardar à parte» não tira o treino do plano ao primeiro registo; só o liga se
+   estiver livre (a condição vai na base de dados). «Corrigir esse» liga como antes. */
+describe('revisão de 58a521d7, 5: o treino do plano e o «Guardar à parte» (corrida)', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], shoes: [], runRacePrefill: null }); });
+  for (const [escolha, livre] of [['Guardar à parte', true], ['Corrigir esse', false]]) {
+    it(`«${escolha}»: ${livre ? 'só se estiver livre' : 'como antes'}`, async () => {
+      const completePlanItem = vi.fn().mockResolvedValue(true);
+      useAppStore.setState({ completePlanItem, coachPlans: [{ id: 'p1', status: 'aceite' }], coachPlanItems: [{ id: 'i1', plan_id: 'p1', kind: 'corrida', training_type: 'continuo', planned_date: todayISO(), status: 'pendente' }] });
+      await __reabrirComTentativaGravada();
+      mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce({ data: { run: { ...__gravado.data.run, id: livre ? 'r2' : 'r1', date: todayISO() } }, error: null });
+      await __clicarGuardar();
+      fireEvent.click(within(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).getByRole('button', { name: escolha }));
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalled(), { timeout: 4000 });
+      expect(completePlanItem.mock.calls[0][1]).toMatchObject({ onlyIfFree: livre });
+    });
+  }
+});

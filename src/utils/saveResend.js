@@ -1,5 +1,5 @@
 import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
-import { draftKeyOfRequest, readRequestState, writeRequestState, isReopenedRequest, swapRequestId } from './clientRequestId';
+import { draftKeyOfRequest, readRequestState, writeRequestState, isReopenedRequest, swapRequestId, isAnsweredRequest, markAnsweredRequest } from './clientRequestId';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { isWalk } from '@formulas/runKinds.ts';
@@ -87,14 +87,15 @@ const SEM_RESPOSTA = new Set([502, 503, 504, 546]);
 
 /* «É o mesmo registo?» (revisão do bloco A, 1). Quem pergunta é o diálogo montado no registo aberto
    (SameRecordQuestion): recebe { tipo, data } e responde 'fix', 'apart' ou null (fechou). Sem ninguém a
-   ouvir (testes antigos, chamadas fora de um registo), segue como antes. */
+   ouvir (o registo saiu a meio do guardar, por exemplo), conta como fechar: não se grava nada (revisão de
+   58a521d7, 1). */
 let perguntador = null;
 export function setSameRecordAsker(fn) {
   perguntador = fn;
   return () => { if (perguntador === fn) perguntador = null; };
 }
-// Respondida uma vez («Corrigir esse»), não se volta a perguntar por esse id.
-const respondidos = new Set();
+/* Respondida uma vez («Corrigir esse»), não se volta a perguntar por esse id enquanto o formulário estiver
+   aberto: ao reabrir o rascunho, esquece-se (clientRequestId.js; revisão de 58a521d7, 2). */
 /** Fechou a pergunta: nada se grava, e o rascunho e o pedido ficam. Quem apanha o erro não mostra nada. */
 export class SameRecordCancelled extends Error {
   constructor() { super('same-record-cancelled'); this.silent = true; }
@@ -164,16 +165,22 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   const recordId = spec.idOf(data);
   if (!recordId) return res;
 
-  // Um rascunho reaberto: o que está gravado pode ser outro registo. Pergunta-se antes de o substituir.
-  if (isReopenedRequest(id) && !respondidos.has(id) && perguntador) {
+  /* Um rascunho reaberto: o que está gravado pode ser outro registo. Pergunta-se antes de o substituir. Com os
+     corpos iguais (só faltam as séries ou os alimentos na resposta) é o mesmo registo: reenvia-se sem
+     perguntar (revisão de 58a521d7, 3). Sem ninguém a quem perguntar, não se grava (ponto 1). */
+  if (isReopenedRequest(id) && !iguais && !isAnsweredRequest(id)) {
+    if (!perguntador) throw new SameRecordCancelled();
     const escolha = await perguntador(sameRecordInfo(fnName, data));
     if (!mesmaConta()) throw new AccountChangedCancel();
     if (escolha === 'apart') {
       const novo = swapRequestId(id);
-      return saveNewRecord(fnName, { ...options, body: { ...body, client_request_id: novo } }, timeoutMs, invoke);
+      const r = await saveNewRecord(fnName, { ...options, body: { ...body, client_request_id: novo } }, timeoutMs, invoke);
+      /* `apart`: o registo é outro, ao lado do primeiro. Quem liga o treino do plano não o tira ao primeiro
+         (revisão de 58a521d7, 5). */
+      return r && typeof r === 'object' ? { ...r, apart: true, apartFrom: recordId } : r;
     }
     if (escolha !== 'fix') throw new SameRecordCancelled();
-    respondidos.add(id);
+    markAnsweredRequest(id);
   }
 
   // Nunca dois reenvios em paralelo (podiam duplicar séries ou alimentos).

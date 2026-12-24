@@ -225,6 +225,8 @@ describe('o pedido no rascunho', () => {
     vi.resetModules();
     const m2 = await import('./clientRequestId');
     const s2 = await import('./saveResend');
+    // Reaberto com valores mudados: pergunta-se (revisão de 58a521d7, 1: sem quem pergunte, não grava).
+    const largar = s2.setSameRecordAsker(vi.fn().mockResolvedValue('fix'));
     const h2 = renderHook(() => m2.useClientRequestId(KEY));
     expect(h2.result.current.get()).toBe(id);
     const inv2 = vi.fn().mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true })).mockResolvedValueOnce(ok({ run: { id: 'r1', distance_km: 11 } }));
@@ -232,6 +234,7 @@ describe('o pedido no rascunho', () => {
     expect(inv2.mock.calls[1][1].body).toEqual({ ...body, distance_km: 11, resend: true, run_id: 'r1' });
     expect(res.data.run.distance_km).toBe(11);
     expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).recordId).toBe('r1');
+    largar();
   });
 
   it('o caminho contrário: renew() e o rascunho apagado levam o pedido; sem rascunho, um id novo', async () => {
@@ -345,6 +348,96 @@ describe('«É o mesmo registo?»', () => {
     await s.saveNewRecord('analyze-body', { body: { ...b, weight_kg: 79 } }, 1000, inv);
     expect(inv.mock.calls[1][1].body.resend).toBe(true);
     expect(asker).not.toHaveBeenCalled();
+  });
+});
+
+/* Revisão de 58a521d7: os casos em que o registo anterior ainda era substituído sem pergunta. */
+describe('«É o mesmo registo?» — sem pergunta, nunca substitui', () => {
+  const KEY = 'ironcoach:u:user-1:ginasio-rascunho:nova';
+  beforeEach(() => { localStorage.clear(); });
+  async function reaberto(extra = {}) {
+    vi.resetModules();
+    const m = await import('./clientRequestId');
+    const s = await import('./saveResend');
+    localStorage.setItem(KEY, JSON.stringify({ name: 'x' }));
+    const h1 = renderHook(() => m.useClientRequestId(KEY));
+    const id = h1.result.current.get();
+    const body = { client_request_id: id, mode: 'manual', date: '2026-12-20', name: 'Pernas', ...extra };
+    await s.saveNewRecord('analyze-gym', { body }, 1000, vi.fn().mockResolvedValueOnce(rede));
+    h1.unmount();
+    const h2 = renderHook(() => m.useClientRequestId(KEY));
+    expect(h2.result.current.get()).toBe(id);
+    return { m, s, h2, id, body };
+  }
+  const replayed = (sets = [{ id: 1 }]) => ok({ session: { id: 's1', date: '2026-12-20' }, sets, replayed: true });
+
+  // 1. O registo saiu a meio do guardar (a pergunta desmontou): ninguém pergunta, e o reenvio substituía.
+  it('1. reaberto, corpo diferente e ninguém a quem perguntar: não grava nada', async () => {
+    const { s, body } = await reaberto();
+    const inv = vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValue(ok({ session: { id: 's1' } }));
+    await expect(s.saveNewRecord('analyze-gym', { body: { ...body, name: 'Costas' } }, 1000, inv)).rejects.toMatchObject({ silent: true });
+    expect(inv).toHaveBeenCalledTimes(1);
+  });
+
+  // 2. «Corrigir esse» valia para sempre nesse id: reaberto o rascunho sem recarregar, substituía sem perguntar.
+  it('2. «Corrigir esse» vale só para o formulário aberto: reaberto, pergunta outra vez', async () => {
+    const { m, s, h2, body } = await reaberto();
+    const asker = vi.fn().mockResolvedValue('fix');
+    s.setSameRecordAsker(asker);
+    await s.saveNewRecord('analyze-gym', { body: { ...body, name: 'Costas' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce({ data: null, error: 'Por hoje já chega.', serverText: 'Por hoje já chega.', isQuota: true, status: 429 }));
+    expect(asker).toHaveBeenCalledTimes(1);
+    // O mesmo formulário: não volta a perguntar.
+    await s.saveNewRecord('analyze-gym', { body: { ...body, name: 'Ombros' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce(ok({ session: { id: 's1' }, sets: [{ id: 1 }] })));
+    expect(asker).toHaveBeenCalledTimes(1);
+    // Sai com o rascunho e reabre, sem recarregar: pergunta.
+    h2.unmount();
+    const h3 = renderHook(() => m.useClientRequestId(KEY));
+    asker.mockResolvedValue(null);
+    await expect(s.saveNewRecord('analyze-gym', { body: { ...body, client_request_id: h3.result.current.get(), name: 'Bíceps' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()))).rejects.toMatchObject({ silent: true });
+    expect(asker).toHaveBeenCalledTimes(2);
+    s.setSameRecordAsker(null);
+  });
+
+  // 3. Corpo igual e o servidor devolve o treino sem séries: é o mesmo registo; reenvia sem perguntar.
+  it('3. corpo igual, resposta sem séries: reenvia sem perguntar', async () => {
+    const { s, body } = await reaberto({ sets: [{ exercise_name: 'Prensa', reps: 10 }] });
+    const asker = vi.fn().mockResolvedValue('apart');
+    const largar = s.setSameRecordAsker(asker);
+    const inv = vi.fn().mockResolvedValueOnce(replayed([])).mockResolvedValueOnce(ok({ session: { id: 's1' }, sets: [{ id: 1 }] }));
+    await s.saveNewRecord('analyze-gym', { body: { ...body } }, 1000, inv);
+    expect(asker).not.toHaveBeenCalled();
+    expect(inv.mock.calls[1][1].body).toMatchObject({ resend: true, session_id: 's1', client_request_id: body.client_request_id });
+    largar();
+  });
+
+  // 5. «Guardar à parte» diz que é outro registo (quem liga o plano não o tira ao primeiro).
+  it('5. «Guardar à parte» devolve apart, com o registo de onde se partiu; «Corrigir esse» não', async () => {
+    const { s, body } = await reaberto();
+    const largar = s.setSameRecordAsker(vi.fn().mockResolvedValue('apart'));
+    const res = await s.saveNewRecord('analyze-gym', { body: { ...body, name: 'Costas' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce(ok({ session: { id: 's2' }, sets: [{ id: 2 }] })));
+    expect(res).toMatchObject({ apart: true, apartFrom: 's1' });
+    largar();
+    const r2 = await reaberto();
+    const l2 = r2.s.setSameRecordAsker(vi.fn().mockResolvedValue('fix'));
+    const res2 = await r2.s.saveNewRecord('analyze-gym', { body: { ...r2.body, name: 'Costas' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce(ok({ session: { id: 's1' }, sets: [{ id: 1 }] })));
+    expect(res2.apart).toBeUndefined();
+    l2();
+  });
+
+  // Trocar de conta com um rascunho reaberto: o rascunho é da conta; a outra começa com um id novo, sem pergunta.
+  it('trocar de conta com um rascunho reaberto: a outra conta não o herda', async () => {
+    const { m, id } = await reaberto();
+    const outra = 'ironcoach:u:user-2:ginasio-rascunho:nova';
+    const h = renderHook(() => m.useClientRequestId(outra));
+    const id2 = h.result.current.get();
+    expect(id2).not.toBe(id);
+    expect(m.isReopenedRequest(id2)).toBe(false);
+    expect(JSON.parse(localStorage.getItem(`${outra}:pedido`))).toEqual({ id: id2, sums: [], recordId: null });
   });
 });
 

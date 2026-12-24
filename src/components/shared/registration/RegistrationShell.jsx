@@ -173,7 +173,7 @@ export default function RegistrationShell({
       </BarErrorContext.Provider>
 
       {overlays}
-      <SameRecordQuestion />
+      <SameRecordQuestion onDismiss={() => { setLeaveTry(false); if (exit.showUnsaved) exit.cancelLeave(); }} />
     </div>
     </RevealContext.Provider>
     </UnreadableContext.Provider>

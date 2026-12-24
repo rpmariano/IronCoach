@@ -54,6 +54,11 @@ export const draftKeyOfRequest = (id) => draftOfId.get(id) || null;
    antes, só para estes ids. */
 const reabertos = new Set();
 export const isReopenedRequest = (id) => reabertos.has(id);
+/* «Corrigir esse» vale só para o formulário aberto (revisão de 58a521d7, 2): reaberto o rascunho (fechar e
+   voltar, sem recarregar), pergunta-se outra vez. */
+const respondidos = new Set();
+export const isAnsweredRequest = (id) => respondidos.has(id);
+export const markAnsweredRequest = (id) => { respondidos.add(id); };
 // «Guardar à parte»: o id antigo passa a outro, novo; o formulário passa a usar o novo no get() seguinte.
 const trocados = new Map();
 export function swapRequestId(oldId) {
@@ -61,6 +66,7 @@ export function swapRequestId(oldId) {
   const novo = newClientRequestId();
   draftOfId.delete(oldId);
   reabertos.delete(oldId);
+  respondidos.delete(oldId);
   trocados.set(oldId, novo);
   if (key) {
     draftOfId.set(novo, key);
@@ -88,6 +94,7 @@ export function useClientRequestId(draftKey = null) {
       ref.current = saved?.id || newClientRequestId();
       // Reaberto com envios já feitos: o servidor pode ter um registo com este id.
       if (saved?.id && Array.isArray(saved.sums) && saved.sums.length > 0) reabertos.add(saved.id);
+      if (saved?.id) respondidos.delete(saved.id);
       if (key) {
         draftOfId.set(ref.current, key);
         if (!saved) writeRequestState(key, { id: ref.current, sums: [], recordId: null });

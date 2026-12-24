@@ -10,7 +10,9 @@ import '../../../styles/v2-folhas.css';
    aviso. O saveResend pergunta por aqui: «Corrigir esse» reenvia por cima do guardado (como antes); «Guardar
    à parte» grava com um id novo, sem resend. Fechar não grava nada: o rascunho e o pedido ficam. O diálogo
    de confirmação da app (PremiumModal, variante dialog, os botões das folhas). */
-export default function SameRecordQuestion() {
+/* `onDismiss`: fechou sem responder. Vindo do «Guardar e sair», o aviso de saída fica aberto por baixo; quem
+   monta fecha-o (revisão de 58a521d7, 4). */
+export default function SameRecordQuestion({ onDismiss = null }) {
   const [pergunta, setPergunta] = useState(null);
   const resolverRef = useRef(null);
   useEffect(() => {
@@ -30,6 +32,7 @@ export default function SameRecordQuestion() {
     resolverRef.current = null;
     setPergunta(null);
     resolve?.(r);
+    if (r == null) onDismiss?.();
   };
   return (
     <PremiumModal

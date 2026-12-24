@@ -39,7 +39,8 @@ export function UnsavedChangesModal({
 
         <div className="v2-fol-actions">
           {onKeepDraftAndLeave && (
-            <button type="button" onClick={onKeepDraftAndLeave} className="v2-fol-btn">
+            // A meio da gravação, não (revisão de 58a521d7, 1): a refeição com o limite do dia saía a meio.
+            <button type="button" onClick={onKeepDraftAndLeave} className="v2-fol-btn" disabled={isSaving}>
               Sair e guardar o rascunho
             </button>
           )}
