@@ -1666,6 +1666,43 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
   });
 
+  // 20.ª crítica, P2 7: juntar outra foto depois de ler e corrigir apagava tudo sem «Anular».
+  it('juntar uma foto depois de ler tem «Anular»: sai a foto, voltam a leitura e as correções', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    expect(screen.queryByLabelText('Gramas de Tosta mista')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+    expect(screen.queryByAltText('Foto da refeição 2')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
+  });
+
+  // A regra do ponto 7: depois de reler com a foto nova, «Anular» tira a foto mas não repõe a leitura antiga.
+  it('juntar uma foto e reler: «Anular» tira a foto e pede nova leitura, sem a leitura antiga', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW_OK);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    await readPhotos();
+    fireEvent.click(anular);
+    await waitFor(() => expect(screen.queryByAltText('Foto da refeição 2')).toBeNull());
+    expect(screen.queryByLabelText('Gramas de Tosta mista')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
+  });
+
   it('tirar um alimento lido: as perguntas sobre ele saem, o foco vai para o «Tirar» seguinte e há «Anular»', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     const { ToastProvider } = await import('../shared/ToastProvider');

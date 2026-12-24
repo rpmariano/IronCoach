@@ -435,12 +435,18 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       return;
     }
     let failed = 0;
+    /* Juntar uma foto depois de ler deita fora a leitura, as correções e as respostas: com «Anular»
+       (20.ª crítica, P2), como tirar uma foto e reler. */
+    const antes = readState ? { readState, readNote, readAttempt, readQs, readAnswers } : null;
+    const juntadas = [];
     // O 7.º não se descarta em silêncio (18.ª crítica, P2).
     if (files.length > remaining) setErrorMsg(printsLeftOut(files.length - remaining, MAX_PHOTOS, 'fotos'));
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        const foto = { dataUrl, base64 };
+        juntadas.push(foto);
+        setPhotos(prev => [...prev, foto]);
         forgetRead();
       } catch (err) {
         failed += 1;
@@ -449,6 +455,22 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     // Uma foto que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
+    if (antes && juntadas.length) {
+      const seqDepois = readSeqRef.current;
+      // POR APROVAR (20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
+      avisoComAnular(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
+        setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
+        /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
+           sem a foto, pede-se nova leitura. */
+        if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
+        setReadState(antes.readState);
+        setReadNote(antes.readNote);
+        setReadAttempt(antes.readAttempt);
+        setReadQs(antes.readQs);
+        setReadAnswers(antes.readAnswers);
+        return true;
+      });
+    }
   };
 
   // Tirar uma foto leva o que se leu: com «Anular», como «Remover todas» (17.ª crítica, P2).
