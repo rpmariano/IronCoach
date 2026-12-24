@@ -340,6 +340,19 @@ export default function Calendar({ header = null }) {
 
   const firstWeekday = (startOfMonth(currentDate).getDay() + 6) % 7;
   const selectedDayStr = format(selectedDate, 'yyyy-MM-dd');
+  /* Tocar num dia leva a lista dele à vista (20.ª crítica, bloco C): a 390×844 o detalhe começava por baixo
+     dos filtros e da legenda, tapado pela faixa da Carol. Só quando o título do dia está na metade de baixo
+     do ecrã: com ele à vista, a grelha não salta. */
+  const escolherDia = (d) => {
+    setSelectedDate(d);
+    setTimeout(() => {
+      const el = raceListRef.current;
+      if (!el || typeof window === 'undefined') return;
+      if (el.getBoundingClientRect().top <= window.innerHeight * 0.55) return;
+      const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      el.scrollIntoView?.({ block: 'start', behavior: reduzido ? 'auto' : 'smooth' });
+    }, 0);
+  };
 
   const selectedRaces = racesByDay.get(selectedDayStr) || [];
   // Bug #117: a corrida que registou uma prova deste dia vai no cartão da prova, não à parte.
@@ -386,7 +399,7 @@ export default function Calendar({ header = null }) {
           daysInMonth={daysInMonth}
           firstWeekday={firstWeekday}
           selectedDate={selectedDate}
-          onSelect={setSelectedDate}
+          onSelect={escolherDia}
           racesByDay={racesByDay}
           runsByDay={runsByDay}
           allRuns={runs}
