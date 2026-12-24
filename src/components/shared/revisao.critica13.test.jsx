@@ -48,7 +48,8 @@ const CORRIDAS = [3, 8, 14].map((d) => ({ id: `r${d}`, kind: 'treino', date: add
 const abre = (state = {}) => { useAppStore.setState(state); return monta(<RunAgenda onClose={() => {}} />); };
 
 describe('«Sugere-me um tempo» acompanha a prova', () => {
-  const sugere = () => fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
+  // A distância começa vazia (20.ª crítica, P2): 10 km, como antes.
+  const sugere = () => { if (!campo('ra-distancia').value) escreve('ra-distancia', '10'); fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' })); };
   const tempo = () => campo('ra-objetivo-tempo-total').value;
   const segundos = (t) => t.split(':').reduce((a, n) => a * 60 + Number(n), 0);
 
@@ -155,6 +156,7 @@ describe('depois de guardar', () => {
     escreve('ra-nome-da-prova', 'Prova Teste');
     escreve('ra-data', addDaysISO(todayISO(), 60));
     escreve('ra-local', 'Porto');
+    escreve('ra-distancia', '10');
     fireEvent.change(campo('ra-nivel-para-esta-prova'), { target: { value: 'medio' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sugere-me um tempo' }));
   };
