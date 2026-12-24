@@ -1897,6 +1897,18 @@ describe('RunRegistration — modo prova', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/Tempo oficial/i)));
   });
 
+  /* Revisão do bloco B, pequenos: com um tempo oficial que não se lê, «Usar 50:12» escrevia por cima dele. */
+  it('com um tempo oficial que não se lê, não oferece «Usar» o pessoal por cima dele', async () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:12' } });
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/i), { target: { value: '50:1x' } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByRole('button', { name: 'Usar 50:12' })).toBeNull();
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    expect(screen.getByLabelText(/Tempo oficial/i)).toHaveValue('50:1x');
+  });
+
   it('não grava sem tempo oficial', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);

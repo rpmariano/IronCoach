@@ -3257,8 +3257,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      pessoal, o botão ficava ativo com «A análise vem logo a seguir.» e só ao guardar vinha «Indica o tempo
      oficial da prova.». Com o tempo pessoal escrito ou lido, oferece-o: «Usar 50:12». */
   const personalSecs = parseDurationToSeconds(runDuration);
+  /* Só com o campo vazio (revisão do bloco B, pequenos): com um tempo que não se lê («50:1x»), «Usar 50:12»
+     escrevia por cima do que ele escreveu; aí fala o aviso do próprio campo. */
   const officialMissing = isRaceMode && !runIdToEdit && !needsRead && !isSubmitting
-    && !parseDurationToSeconds(officialTime) && !!personalSecs;
+    && !String(officialTime || '').trim() && !!personalSecs;
   const useMissingOfficial = () => {
     setOfficialTime(formatDuration(personalSecs));
     setIsFormDirty(true);
