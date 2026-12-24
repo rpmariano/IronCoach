@@ -35,6 +35,7 @@ import { todayISO } from '../../lib/utils';
 import MissingMetricsBottomSheet from './MissingMetricsBottomSheet';
 import ConfirmDeleteModal from '../shared/ConfirmDeleteModal';
 import { useToast } from '../shared/ToastProvider';
+import { showUndoToast } from '../shared/undoToast';
 import { ecrasQueSePerdem } from '../../../supabase/functions/_shared/sourceApps.ts';
 import PremiumModal from '../shared/PremiumModal';
 import { firstRecordMoment } from '../../utils/firstRecord';
@@ -1518,6 +1519,50 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     clearStaleMissingMetrics();
   };
 
+  /* Os valores lidos que ninguém mudou voltam ao alvo em vigor, se houver, ou a vazios (a hora e o tipo também);
+     as parciais e as zonas lidas intactas saem; a pergunta «Foi a …?» sobre a data também. Devolve o que saiu e
+     com que valor ficou, para o «Anular» do «Seguir sem os prints». */
+  const largarOsLidos = () => {
+    const agora = valoresAgora();
+    const { marks, sets } = largarLidos(origensRef.current, agora, alvosRef.current, { vazios: VAZIOS });
+    for (const [k, v] of Object.entries(sets)) SETTERS[k](v);
+    setOrigens(marks);
+    let parciais = null; let zonas = null;
+    if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { parciais = { lista: agora.splits, sig: parciaisLidasRef.current }; setSplits([]); parciaisLidasRef.current = null; }
+    if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { zonas = { lista: agora.hrZones, sig: zonasLidasRef.current }; setHrZones([]); zonasLidasRef.current = null; }
+    readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+    setReadDateAsk(null);
+    return { sets, parciais, zonas };
+  };
+  /* «Seguir sem os prints» (revisão do print trocado, 3.ª ronda, 4): os prints novos saem, e o que só veio deles
+     também, como no ginásio. O «Anular» devolve só o que saiu e continua como ficou: o que ele escreveu
+     entretanto fica. */
+  const seguirSemOsPrints = () => {
+    const novos = runPhotos.filter((p) => p.base64);
+    const antes = { fotos: runPhotos, origens: origensRef.current, valores: valoresAgora(), readState, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk };
+    readSeqRef.current += 1;
+    if (reading) setReading(false);
+    const levados = largarOsLidos();
+    analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); setIsFormDirty(true);
+    if (!novos.length || !toast?.showToast) return;
+    showUndoToast(toast?.showToast, novos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
+      setRunPhotos((agora) => antes.fotos.filter((p) => p.base64 || agora.includes(p)).concat(agora.filter((p) => !antes.fotos.includes(p))));
+      const agora = valoresAgora();
+      let marks = origensRef.current;
+      for (const [k, ficou] of Object.entries(levados.sets)) {
+        if (String(agora[k] ?? '') !== String(ficou ?? '')) continue; // mexeu nele entretanto: fica o dele
+        SETTERS[k](antes.valores[k]);
+        if (antes.origens[k]) marks = { ...marks, [k]: antes.origens[k] };
+      }
+      setOrigens(marks);
+      if (levados.parciais && !(agora.splits || []).length) { setSplits(levados.parciais.lista); parciaisLidasRef.current = levados.parciais.sig; }
+      if (levados.zonas && !(agora.hrZones || []).length) { setHrZones(levados.zonas.lista); zonasLidasRef.current = levados.zonas.sig; }
+      setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone;
+      setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
+      return true;
+    });
+  };
+
   const removePhoto = (index) => {
     /* Tirar um print lido (revisão do bloco A, 2): os valores que vieram da leitura e ninguém mudou saem com ele,
        mesmo com outros prints lidos a ficar (revisão do print trocado, 3.ª ronda, 3: esperavam pela nova leitura,
@@ -1530,18 +1575,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
     readSeqRef.current += 1;
     if (reading) setReading(false);
-    if (foiLido) {
-      const agora = valoresAgora();
-      // Os lidos voltam ao alvo em vigor, se houver, ou a vazios (a hora e o tipo também).
-      const { marks, sets } = largarLidos(origensRef.current, agora, alvosRef.current, { vazios: VAZIOS });
-      for (const [k, v] of Object.entries(sets)) SETTERS[k](v);
-      setOrigens(marks);
-      if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { setSplits([]); parciaisLidasRef.current = null; }
-      if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { setHrZones([]); zonasLidasRef.current = null; }
-      readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
-      // A pergunta «Foi a …?» sobre a data dele também sai.
-      setReadDateAsk(null);
-    }
+    if (foiLido) largarOsLidos();
     if (!restantes.length) setReadNote(null);
     setRunPhotos(prev => prev.filter((_, i) => i !== index));
     /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
@@ -3315,7 +3349,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             quota={analysis.quota}
             keptOld={analysis.keptOld}
           onManual={showToggle && runPhotos.some((p) => p.base64) && !createdRunRef.current
-            ? () => { analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); }
+            ? seguirSemOsPrints
             : undefined}
           manualLabel="Seguir sem os prints"
         >

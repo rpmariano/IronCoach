@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import RunRegistration from './RunRegistration';
 import { setDesignV2 } from '../../utils/designV2';
 import { todayISO } from '../../lib/utils';
+import { ToastProvider } from '../shared/ToastProvider';
 
 /* Mocks do critica2. */
 vi.setConfig({ testTimeout: 15000 });
@@ -494,5 +495,45 @@ describe('corrida: a origem de cada campo', () => {
     abreTudo();
     expect(hora() ?? '').toBe('');
     expect(dist()).toBe('10');
+  });
+});
+
+/* Revisão do print trocado, 3.ª ronda, 4: «Seguir sem os prints» na corrida tirava os prints e deixava o que só
+   veio deles. Larga os lidos, como no ginásio, com o mesmo «Anular». */
+describe('corrida: «Seguir sem os prints»', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const seguir = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
+    const b = await screen.findByRole('button', { name: 'Seguir sem os prints' });
+    fireEvent.click(b);
+    await T(30);
+  };
+  it('os valores lidos saem com os prints, e o «Anular» devolve-os', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, duration_seconds: 6000, avg_heart_rate_bpm: 160 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('21,1');
+    await seguir();
+    expect(screen.queryByAltText('Print 1')).toBeNull();
+    expect(dist()).toBe('');
+    expect(fc() ?? '').toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await T(30);
+    expect(screen.getByAltText('Print 1')).toBeInTheDocument();
+    expect(dist()).toBe('21,1');
+    expect(fc()).toBe('160');
+  });
+  it('o caminho contrário: a distância que ele escreveu fica, e o «Anular» não lha tira', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, duration_seconds: 6000, avg_heart_rate_bpm: 160 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntar(1);
+    await ler(1);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '21' } });
+    await seguir();
+    expect(dist()).toBe('21');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
+    await T(30);
+    expect(dist()).toBe('21');
   });
 });
