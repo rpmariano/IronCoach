@@ -11,7 +11,7 @@ import { useAppStore } from '../../store';
 import { addDaysISO } from '../../lib/utils';
 import { planGapCandidate, isPlanGapInFlight } from '../../utils/planGap';
 import { wasProactiveSent } from '../../utils/coachProactive';
-import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, planRaceAhead } from './WeeklyPlanCard';
+import { buildPlanDays, computeAcceptedWindow, hasCurrentAcceptedPlan, isMealsOnlyPlan, planRaceAhead } from './WeeklyPlanCard';
 import { liveItems, trainingItems, planItemTitle, isRacePlanItem, MEAL_LABEL_BY_TIPO } from '../../utils/homeModels';
 import { prescriptionExercises } from '../../utils/prescriptionView';
 import { mealNutrients } from '../../utils/nutrition';
@@ -710,12 +710,16 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
   // Só conta como plano o que ainda tem treino de hoje em diante: um plano que vai até à prova
   // com os treinos acabados é «o plano acabou», com o pedido da semana seguinte (2026-12-07).
   const temPlano = hasCurrentAcceptedPlan(coachPlans, coachPlanItems, today);
+  /* A linha «O plano» vai com a janela do plano aceite (computeAcceptedWindow), que conta também o de refeições:
+     só com ele, o ecrã mostra as refeições de cada dia e a linha saía do Início (revisão da navegação, 2). */
+  const temJanela = !!computeAcceptedWindow(coachPlans, coachPlanItems, today);
   // A prova do plano (race_id) quando a há e ainda vem aí; senão, a próxima (a do herói).
   const provaDoPlano = planRaceAhead(coachPlans, raceEvents, today, race && raceDateISO > today ? race : null);
   const provaDoPlanoISO = provaDoPlano?.date?.slice(0, 10) || null;
   const semPlano = temPlano ? null : noPlanCopy({
     pendingCount: propostas,
-    hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite'),
+    // Só um plano de treino conta como «o último plano»: o de refeições não (revisão da navegação, 2).
+    hadPlan: (coachPlans || []).some((p) => p?.status === 'aceite' && !isMealsOnlyPlan(p, coachPlanItems)),
     raceToday: raceOfDay(raceEvents, today),
     nextRace: provaDoPlano && provaDoPlanoISO > today ? { name: provaDoPlano.name, days: diasEntre(today, provaDoPlanoISO) } : null,
   });
@@ -1049,7 +1053,7 @@ export default function HomeV2({ today, gauges, notices, onOpenRace, onRegisterR
       {/* A entrada para o ecrã «O plano» (o plano acordado inteiro, dia a dia). Era o onOpenPlano
           do cartão do dia no Início v1, que saiu (52262e45): sem ela o ecrã não tinha caminho.
           Só com plano aceite em curso; sem plano, o cartão de cima já diz o que fazer. */}
-      {temPlano && (
+      {(temPlano || temJanela) && (
         <button type="button" className="v2-row is-solo v2-home-plano" data-testid="home-v2-plano" onClick={() => useAppStore.getState().setOpenCreationMode('plano')}>
           <CalendarDays aria-hidden="true" />
           <span className="v2-row-m">

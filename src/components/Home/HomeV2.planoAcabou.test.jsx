@@ -157,6 +157,34 @@ describe('Início v2 — um plano só de refeições (revisão do bloco B, Weekl
     await screen.findByTestId('home-v2', {}, { timeout: 15000 });
     expect(screen.getByTestId('home-v2-no-plan-cta')).toBeInTheDocument();
   });
+
+  /* Revisão da navegação, 2: a quem só aceitou planos de refeições, o «Hoje» dizia «O último plano acabou»
+     (nunca teve plano de treino), e a linha «O plano» saía do Início (o ecrã mostra as refeições). */
+  it('não diz «O último plano acabou», e a linha «O plano» fica', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' }],
+      coachPlanItems: [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato', status: 'pendente' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.queryByText('O último plano acabou')).toBeNull();
+    expect(screen.getByTestId('home-v2-plano')).toHaveTextContent('O plano');
+  });
+
+  it('o caminho contrário: com um plano de treino que acabou, diz «O último plano acabou»', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pv', status: 'aceite', period_start: '2026-11-23', period_end: '2026-11-29' }],
+      coachPlanItems: [{ id: 't1', plan_id: 'pv', planned_date: '2026-11-25', kind: 'corrida', training_type: 'continuo', status: 'concluido' }],
+      // Uma corrida já registada: sem registos, o Início é o do primeiro dia.
+      runs: [{ id: 'run-1', date: '2026-11-25', distance_km: 8, duration_seconds: 2880, kind: 'treino' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.getByText('O último plano acabou')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-v2-plano')).toBeNull();
+  });
 });
 
 describe('Início v2 — o plano acabou antes da prova', () => {

@@ -117,6 +117,9 @@ function isPlanCurrent(plan, items, today) {
   return planTrainingEnd(plan, items) >= today || hasRecentOverdueTraining(plan, items, today);
 }
 
+/** Um plano só de refeições: os treinos dele são todos «Sem treino planeado» (revisão da navegação, 2). */
+export const isMealsOnlyPlan = (plan, items = []) => planTrainingEnd(plan, items) === '';
+
 /** Há um plano aceite em curso? (isPlanCurrent) */
 export function hasCurrentAcceptedPlan(plans = [], items = [], today = todayISO()) {
   return (plans || []).some((p) => p?.status === 'aceite' && isPlanCurrent(p, items, today));
