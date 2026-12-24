@@ -175,8 +175,21 @@ function useDialogFocus(panelRef, requestClose) {
   }, [panelRef, requestClose, opener]);
 }
 
+/* A camada de quem a abriu (revisão do «Como se faz», 1; bloqueava): o «?» de um exercício na proposta
+   do plano (PremiumModal, z 100) abria a persiana em z 70, por baixo; via-se só a proposta, e tocar no
+   fundo fechava a proposta. Aberta de dentro de uma camada marcada com `data-layer`, sobe acima dela. */
+function useLayerAbove() {
+  const [layer] = useState(() => {
+    const at = typeof document !== 'undefined' ? document.activeElement : null;
+    const n = Number(at?.closest?.('[data-layer]')?.getAttribute('data-layer'));
+    return Number.isFinite(n) && n >= 70 ? n : 0;
+  });
+  return layer ? { scrim: { zIndex: layer + 1 }, panel: { zIndex: layer + 2 }, attr: layer + 2 } : { scrim: null, panel: null, attr: undefined };
+}
+
 /* `footer`: fica fixo em baixo, fora do corpo com scroll («Ver vídeos» do «Como se faz»). */
 export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, maxHeight = '80dvh', testId, footer = null }) {
+  const layer = useLayerAbove();
   const { visible, requestClose } = useEnterExit(onClose, CLOSE_MS);
   const panelRef = useRef(null);
   useDialogFocus(panelRef, requestClose);
@@ -234,7 +247,7 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         onClick={requestClose}
         aria-hidden="true"
         className="v2-sh-scrim is-sheet fixed inset-0 z-[60]"
-        style={{ opacity: visible ? 1 : 0 }}
+        style={{ opacity: visible ? 1 : 0, ...layer.scrim }}
       />
       <div
         ref={panelRef}
@@ -243,8 +256,10 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
         tabIndex={-1}
         aria-labelledby={title ? titleId : eyebrow ? eyebrowId : undefined}
         data-testid={testId}
+        data-layer={layer.attr}
         className="v2-sh-sheet fixed left-1/2 bottom-0 z-[70] w-full max-w-md flex flex-col"
         style={{
+          ...layer.panel,
           maxHeight,
           transform: `translate(-50%, ${visible ? dragY : '100%'}${visible ? 'px' : ''})`,
           transition: dragging ? 'none' : `transform ${visible ? 'var(--dur-sheet-open)' : 'var(--dur-sheet-close)'} var(--ease-out)`,

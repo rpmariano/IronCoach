@@ -199,7 +199,7 @@ export default function PremiumModal({
   // meio da página, com a maior parte por baixo da dobra e sem forma de lhe
   // chegar por scroll.
   return createPortal(
-    <div className={`fixed inset-0 z-[100] flex ${isDialog ? 'items-center justify-center p-4' : 'flex-col justify-end'}`}>
+    <div data-layer="100" className={`fixed inset-0 z-[100] flex ${isDialog ? 'items-center justify-center p-4' : 'flex-col justify-end'}`}>
       {/* Backdrop */}
       <div 
         className={`fixed inset-0 bg-[var(--bg-scrim)] transition-all duration-400 ease-in-out ${overlayAnimation}`}

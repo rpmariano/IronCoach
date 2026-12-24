@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import ComoSeFaz, { musclesText, videosUrl } from './ComoSeFaz';
 
 /* «Como se faz» (pedido do Rui, 2026-12-23). O catálogo (src/data/exerciseGuide.js) é do Backend e ainda
@@ -101,5 +101,43 @@ describe('Como se faz', () => {
     expect(musclesText(['core'])).toBe('Core');
     expect(musclesText(['peito', 'ombros', 'triceps'])).toBe('Peito, ombros e tríceps');
     expect(videosUrl('Leg Press 45°')).toBe('https://www.youtube.com/results?search_query=como%20fazer%20leg%20press%2045%C2%B0');
+  });
+});
+
+/* Revisão do «Como se faz», 1 (bloqueava): o «?» dentro da proposta do plano (PremiumModal, z 100) abria a
+   persiana em z 70, por baixo; tocar no fundo fechava a proposta. */
+describe('Como se faz dentro de um PremiumModal', () => {
+  it('a persiana fica por cima; o fundo e o Escape fecham só a persiana; o foco volta ao «?»', async () => {
+    const { default: PremiumModal } = await import('../PremiumModal');
+    const onClose = vi.fn();
+    render(
+      <PremiumModal isOpen onClose={onClose} title="Proposta" testId="proposta">
+        <ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />
+      </PremiumModal>,
+    );
+    const q = screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' });
+    q.focus();
+    fireEvent.click(q);
+    const f = screen.getByTestId('howto-sheet');
+    expect(Number(f.style.zIndex)).toBeGreaterThan(100);
+    const scrim = document.querySelector('.v2-sh-scrim.is-sheet');
+    expect(Number(scrim.style.zIndex)).toBeGreaterThan(100);
+    expect(Number(scrim.style.zIndex)).toBeLessThan(Number(f.style.zIndex));
+    fireEvent.click(scrim);
+    await fechada();
+    expect(screen.getByTestId('proposta')).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(q));
+    fireEvent.click(q);
+    screen.getByTestId('howto-sheet');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await fechada();
+    expect(screen.getByTestId('proposta')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('o caminho contrário: fora de um modal, a persiana fica na camada de sempre', () => {
+    render(<ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
+    expect(screen.getByTestId('howto-sheet').style.zIndex).toBe('');
   });
 });
