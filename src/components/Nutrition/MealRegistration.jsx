@@ -388,7 +388,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     numberTexts: draftTexts.texts,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation });
+  /* Só com fotos também (revisão do bloco B, dados e registos, 4): o rascunho ficava sem data, hora e tipo, e no
+     dia seguinte a refeição caía no dia errado. Não marca isFormDirty: o ecrã das fotos fica como está. */
+  }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation });
 
   /* Desde 2026-09-28 a hora vai no próprio pedido à analyze-meal, que a
      grava com a refeição — para a Carol a ler na análise (antes gravava-se

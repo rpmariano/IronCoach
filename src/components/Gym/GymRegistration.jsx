@@ -418,7 +418,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     readGone: readGoneRef.current,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  }, { isDirty: isFormDirty && !confirmation && !saved });
+  // Só com prints também: sem isto o rascunho ficava sem data e hora (revisão do bloco B, dados e registos, 4).
+  }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation && !saved });
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar
