@@ -48,12 +48,17 @@ const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
  *  séries com valores diferentes dão o intervalo; cardio dá «20 min · 2 km». '' sem nada. */
 export function exerciseSummary(ex) {
   if (exerciseType(ex) === 'cardio') {
-    const s = ex.sets[0];
-    if (!s) return '';
+    if (!ex.sets.length) return '';
     const unit = distanceUnitOf(ex);
-    const dur = numOr(s.durationMin) ?? numOr(s.plan?.durationMin);
-    const dist = numOr(s.distance) ?? numOr(s.plan?.distance);
-    const laps = numOr(s.laps) ?? numOr(s.plan?.laps);
+    /* Com várias linhas, a soma de todas (revisão do bloco B, pequenos): mostrava só a primeira. Cada linha conta
+       com o que tem escrito, ou com o alvo do plano. */
+    const soma = (k) => {
+      const v = ex.sets.map((s) => numOr(s[k]) ?? numOr(s.plan?.[k])).filter((x) => x != null);
+      return v.length ? v.reduce((a, b) => a + b, 0) : null;
+    };
+    const dur = soma('durationMin');
+    const dist = soma('distance');
+    const laps = soma('laps');
     return [dur ? `${fmtNum(dur)} min` : null, dist ? `${fmtNum(dist)} ${unit === 'm' ? 'm' : 'km'}` : null, laps ? `${fmtNum(laps)} voltas` : null].filter(Boolean).join(' · ');
   }
   const range = (vals) => {

@@ -88,6 +88,12 @@ describe('ExerciseEditor', () => {
     expect(exerciseSummary(newExercise({ name: 'C', type: 'cardio', sets: [{ ...newSet(), durationMin: '20', distance: '2' }] }))).toBe('20 min · 2 km');
   });
 
+  // Revisão do bloco B, pequenos: o cardio com várias linhas mostrava só a primeira.
+  it('exerciseSummary: cardio com várias linhas soma-as (o escrito, ou o alvo do plano)', () => {
+    expect(exerciseSummary(newExercise({ name: 'D', type: 'cardio', sets: [{ ...newSet(), durationMin: '20', distance: '2' }, { ...newSet(), durationMin: '10', distance: '1,5' }] }))).toBe('30 min · 3,5 km');
+    expect(exerciseSummary(newExercise({ name: 'E', type: 'cardio', sets: [{ ...newSet(), durationMin: '20' }, { ...newSet(), plan: { durationMin: '5' } }] }))).toBe('25 min');
+  });
+
   it('#92: «Adicionar exercício» abre o novo e põe o foco no nome dele, à vista', () => {
     vi.useFakeTimers();
     const rolar = vi.fn();
