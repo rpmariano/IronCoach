@@ -212,15 +212,17 @@ export default function PlanoScreen({ onClose }) {
      ser reconciliada aqui. */
   /* De volta de um registo (20.ª crítica, P2): as semanas que estavam abertas e o «Registar» de onde se
      saiu; o ecrã não rola para hoje. */
+  /* Só no regresso de um registo (`back` preenchido, revisão do bloco B, B): aplicado sempre, a 2.ª abertura
+     do dia já não rolava para hoje (bug #90) e um «back» por consumir levava o foco a um «Registar» antigo.
+     Consome-se uma vez, à entrada; o store limpa-se também ao mudar de separador e de conta. */
   const [volta] = useState(() => {
     const s = usePlanoScreenStore.getState().saved;
-    return s?.today === today ? s : null;
+    return s?.today === today && s?.back ? s : null;
   });
+  useEffect(() => { usePlanoScreenStore.getState().reset(); }, []);
   const [openWeeks, setOpenWeeks] = useState(() => new Set(volta?.openWeeks || []));
-  const initialisedRef = useRef(!!volta);
-  useEffect(() => {
-    if (initialisedRef.current) usePlanoScreenStore.getState().save({ today, openWeeks: [...openWeeks], back: null });
-  }, [openWeeks, today]);
+  const initialisedRef = useRef(false);
+  const voltaPorAplicarRef = useRef(!!volta);
   const registarDe = (testId, abrir) => {
     usePlanoScreenStore.getState().save({ today, openWeeks: [...openWeeks], back: testId });
     abrir();
@@ -238,6 +240,19 @@ export default function PlanoScreen({ onClose }) {
   }, [volta]);
   useEffect(() => {
     if (initialisedRef.current || weeks.length === 0) return;
+    /* As semanas lembradas que já não existem (um plano trocado) saem; sem nenhuma que fique, abre como
+       sempre, com hoje à vista. */
+    if (voltaPorAplicarRef.current) {
+      voltaPorAplicarRef.current = false;
+      const existem = new Set(weeks.map((w) => w.start));
+      const ficam = [...openWeeks].filter((s) => existem.has(s));
+      if (ficam.length) {
+        initialisedRef.current = true;
+        if (ficam.length !== openWeeks.size) setOpenWeeks(new Set(ficam));
+        return;
+      }
+      jaRolouRef.current = false;
+    }
     initialisedRef.current = true;
     // Sem semana em curso (plano só no futuro), abre a primeira: um ecrã
     // inteiramente fechado não diz nada a quem acabou de entrar.
