@@ -90,6 +90,19 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     expect(hasCurrentAcceptedPlan([p], items, HOJE)).toBe(false);
   });
 
+  /* Revisão do bloco B (WeeklyPlanCard:93): um plano só de refeições caía no period_end e contava como plano
+     de treino em curso; o «Hoje» não dizia «Sem plano acordado». */
+  it('um plano só de refeições não é um plano de treino em curso', () => {
+    const refeicoes = { id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' };
+    const itens = [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }];
+    expect(planTrainingEnd(refeicoes, itens)).toBe('');
+    expect(hasCurrentAcceptedPlan([refeicoes], itens, HOJE)).toBe(false);
+    // As refeições continuam na janela do plano (a semana e O plano mostram-nas).
+    expect(computeAcceptedWindow([refeicoes], itens, HOJE)).toEqual({ start: HOJE, days: 7 });
+    // Sem itens nenhuns, como antes: vale o period_end.
+    expect(hasCurrentAcceptedPlan([refeicoes], [], HOJE)).toBe(true);
+  });
+
   it('os itens só de refeição não contam para o fim do plano', () => {
     const [p] = PLANO_ATE_A_PROVA.coachPlans;
     const refeicoes = [{ id: 'm', plan_id: 'p1', planned_date: '2026-12-20', kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }];
@@ -130,6 +143,19 @@ describe('O fim do plano é o do treino, não o da prova', () => {
     });
     expect(noPlanCopy({ hadPlan: true, nextRace: { name: 'X', days: 1 } }).body).toMatch(/^Falta 1 dia para a prova/);
     expect(noPlanCopy({ hadPlan: true })).toMatchObject({ title: 'O último plano acabou' });
+  });
+});
+
+describe('Início v2 — um plano só de refeições (revisão do bloco B, WeeklyPlanCard:93)', () => {
+  it('o «Hoje» não o trata como plano de treino', async () => {
+    act(() => setDesignV2(true));
+    useAppStore.setState({
+      coachPlans: [{ id: 'pr', status: 'aceite', period_start: HOJE, period_end: '2026-12-13' }],
+      coachPlanItems: [{ id: 'm1', plan_id: 'pr', planned_date: HOJE, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato', status: 'pendente' }],
+    });
+    render(<ToastProvider><Home /></ToastProvider>);
+    await screen.findByTestId('home-v2', {}, { timeout: 15000 });
+    expect(screen.getByTestId('home-v2-no-plan-cta')).toBeInTheDocument();
   });
 });
 
