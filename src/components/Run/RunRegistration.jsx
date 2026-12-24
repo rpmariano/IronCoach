@@ -16,6 +16,7 @@ import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
+import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import SectionLabel from '../shared/SectionLabel';
 import GlassCard from '../shared/GlassCard';
 import Warning, { WarningAction } from '../shared/Warning';
@@ -625,6 +626,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      registo manual (handleSaveCorrida) é uma gravação, não uma leitura de
      print, e fica com o `errorMsg` de sempre. */
   const analysis = useAnalysis({ kind: 'run' });
+  // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
+  const quotaHit = useQuotaHit();
   const analyzingRun = analysis.isAnalyzing;
   /* Formulário único (registo unificado, decisões 2 e 6): já não há
      "Foto | Manual". Os prints são opcionais e os campos estão sempre à
@@ -2761,6 +2764,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       if (err?.silent) return;
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveCorrida(forceBypassMissing, forceReanalyze) });
@@ -2973,8 +2977,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
           ? { text: 'Já tinhas escrito esses valores. Ficaram os teus.', tone: 'ok' }
           : { text: `Não consegui ler valores nestes prints. Confirma que são do resumo da ${nomeReg} e estão nítidos, ou escreve-os abaixo.`, tone: 'warn' });
       setIsFormDirty(true);
+      quotaHit.clear();
     } catch (err) {
       if (seq !== readSeqRef.current) return;
+      quotaHit.note(err);
       setPrintQuestions([]); setPrintAnswers({});
       setReadOut(null);
       setReadDateAsk(null);
@@ -4807,7 +4813,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       titleNote={cameFromHomePlan && planItem ? planItemWithDay(planItem) : null}
       exit={exit}
       // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
-      quota={!!analysis.quota && analysis.quota !== 'final'}
+      quota={leaveQuota(analysis.quota, quotaHit.hit)}
       stickyHeader={v2 && !isRaceMode}
       leaveMissing={leaveMissingV2}
       onBlocked={showTimeProblems}

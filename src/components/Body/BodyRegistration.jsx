@@ -10,6 +10,7 @@ import { compressImage } from '../../lib/image';
 import SaveRecordButton from '../shared/registration/SaveRecordButton';
 import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import useAnalysis from '../../utils/useAnalysis';
+import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import { ChevronDown, ScanLine, ImagePlus } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { bodyGoalMoment } from '../../utils/bodyGoal';
@@ -220,6 +221,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [photos, setPhotos] = useState([]); // [{ dataUrl, base64 }]
   // A espera e a falha da análise com prints (src/utils/useAnalysis.js).
   const analysis = useAnalysis({ kind: 'body' });
+  // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
+  const quotaHit = useQuotaHit();
   const isAnalyzing = analysis.isAnalyzing;
   /* "Ler os prints": `readState` guarda quantos prints havia quando a leitura
      correu e as etiquetas que a Renpho dava. Se ao gravar os prints são os
@@ -511,6 +514,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     } catch (err) {
       console.error(err);
       reportSaveFailure('body', err, { step: 'edit' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
@@ -639,9 +643,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       setPrintQuestions(readQuestions(data));
       setPrintAnswers({});
       setReadNote(bodyReadNote(merged));
+      quotaHit.clear();
       setIsFormDirty(true);
     } catch (err) {
       if (seq !== readSeqRef.current) return;
+      quotaHit.note(err);
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ text: err.message || READ_FALLBACK_TEXT, tone: 'warn', retry: !!err.retry });
     } finally {
@@ -705,6 +711,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       if (err?.silent) return;
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.saveFromFields() });
@@ -824,7 +831,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
       // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
-      quota={!!analysis.quota && analysis.quota !== 'final'}
+      quota={leaveQuota(analysis.quota, quotaHit.hit)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {

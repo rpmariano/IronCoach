@@ -14,6 +14,7 @@ import { AnalysisSkeleton, AnalysisFailure } from '../shared/AnalysisState';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
 import useAnalysis from '../../utils/useAnalysis';
+import useQuotaHit, { leaveQuota } from '../../utils/useQuotaHit';
 import { Dumbbell, Users } from 'lucide-react';
 import { firstRecordMoment } from '../../utils/firstRecord';
 import { isFirstInHistory } from '../../utils/firstRecordHistory';
@@ -150,6 +151,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
      são gravações, não análises de imagem, e não há alternativa manual para
      onde cair. */
   const analysis = useAnalysis({ kind: 'gym' });
+  // O limite (429) a guardar à mão, a editar ou a ler os prints: o aviso de saída oferece o rascunho.
+  const quotaHit = useQuotaHit();
   const isAnalyzing = analysis.isAnalyzing;
   /* Ler os prints e/ou as observações para o formulário, sem gravar (F2,
      Opção A). `reviewedPhotos` guarda quantos prints havia quando a leitura
@@ -654,9 +657,11 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       setPrintQuestions(fromPhotos ? readQuestions(data) : []); // só as de prints: uma leitura das notas não pergunta
       setPrintAnswers({});
       setReadNote({ tone: readable ? 'ok' : 'warn', text: readSummary(result, fromPhotos ? 'foto' : 'notas') });
+      quotaHit.clear();
     } catch (err) {
       if (seq !== readSeqRef.current) return;
       console.error(err);
+      quotaHit.note(err);
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ tone: 'warn', text: err.message || READ_FALLBACK_TEXT, retry: !!err.retry });
     } finally {
@@ -903,6 +908,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (err?.silent) return;
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveManual() });
@@ -965,6 +971,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     } catch (err) {
       console.error(err);
       reportSaveFailure('gym', err, { step: 'edit' });
+      quotaHit.note(err);
       const message = saveFailureMessage(err, 'Não consegui guardar as alterações agora. Tenta de novo.');
       setErrorMsg(message);
       setFailedSave(isNoRetryError(err) ? null : { message, retry: () => latestSaveRef.current.handleSaveEdit() });
@@ -1231,7 +1238,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       titleNote={planItem ? planItemWithDay(planItem) : null}
       exit={exit}
       // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
-      quota={!!analysis.quota && analysis.quota !== 'final'}
+      quota={leaveQuota(analysis.quota, quotaHit.hit)}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}
