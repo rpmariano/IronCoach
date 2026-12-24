@@ -1134,8 +1134,12 @@ describe('nada do que já estava aceite se perde', () => {
   const POR_RESPONDER = { status: 'proposto', accepted_at: null };
   const mais = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const doDia = (d) => db.items.filter((i) => i.planned_date === d && db.plans.some((p) => p.id === i.plan_id && p.status === 'aceite' && p.period_start <= d && p.period_end >= d));
-  /** O que o atleta lê num dia: { tipo: texto }. */
-  const vejo = (d) => Object.fromEntries((mealsForDay(doDia(d))?.meals || []).map((m) => [m.tipo, m.texto]));
+  /** O que há para ler num dia: { tipo: texto }, com o texto livre em `livre`. */
+  const leio = (items) => {
+    const m = mealsForDay(items);
+    return Object.fromEntries([...(m?.meals || []).map((x) => [x.tipo || 'livre', x.texto]), ...(m?.textoLivre ? [['livre', m.textoLivre]] : [])]);
+  };
+  const vejo = (d) => leio(doDia(d));
   const poe = (plans, items, races = []) => { db.plans = plans; db.items = items; db.races = races; };
   const T = (over) => plano('T', { period_start: '2026-12-14', period_end: '2026-12-20', race_id: null, ...over });
   const M = (over) => plano('M', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-16', race_id: null, summary: RESUMO, ...over });
@@ -1144,7 +1148,7 @@ describe('nada do que já estava aceite se perde', () => {
   it.each([
     ['almoço e jantar com totais', come('novo', ['almoco', 'jantar'], { kcal: 2000 }), { 'pequeno-almoco': 'velho', almoco: 'novo', jantar: 'novo', ceia: 'velho' }],
     ['só texto', come('novo', ['jantar'], { soTexto: true }), { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'novo', ceia: 'velho' }],
-    ['um texto sem nomes', { meal_suggestion: 'Come leve o dia todo', meal_macros: null }, { null: 'Come leve o dia todo' }],
+    ['um texto sem nomes', { meal_suggestion: 'Come leve o dia todo', meal_macros: null }, { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'velho', ceia: 'velho', livre: 'Come leve o dia todo' }],
   ])('refeições novas num dia que já as tinha — %s', async (_n, nova, esperado) => {
     poe([T(), M()], [item('t1', 'T', '2026-12-15', come('velho', TIPOS, { kcal: 2400 })), refeicao('m1', 'M', '2026-12-15', nova), refeicao('m2', 'M', '2026-12-16', nova)]);
     expect(await responde('M')).toEqual([{ ok: true, reason: 'aceite' }]);
@@ -1312,7 +1316,12 @@ describe('nada do que já estava aceite se perde', () => {
   function acaso(semente) {
     let s = semente * 7919 + 13;
     const r = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; };
-    const comida = (texto) => come(texto, TIPOS.filter((_, i) => i === r(4) || r(2)).concat(TIPOS[2]).filter((t, i, l) => l.indexOf(t) === i), { kcal: r(2) ? 2000 : null, soTexto: r(4) === 0 });
+    // Um dia em cada quatro traz texto livre: sozinho, antes das refeições, ou gravado por cima de uma lista.
+    const comida = (texto) => {
+      const dia = refeicoesDe(texto); const livre = `Livre ${texto.replace('-', '/')}`;
+      return [{ meal_suggestion: livre, meal_macros: null }, { meal_suggestion: `${livre}\n${dia.meal_suggestion}`, meal_macros: null }, { ...dia, meal_suggestion: dia.meal_macros ? livre : dia.meal_suggestion }][r(12)] || dia;
+    };
+    const refeicoesDe = (texto) => come(texto, TIPOS.filter((_, i) => i === r(4) || r(2)).concat(TIPOS[2]).filter((t, i, l) => l.indexOf(t) === i), { kcal: r(2) ? 2000 : null, soTexto: r(4) === 0 });
     const plans = []; const items = []; const races = [];
     let d = mais('2026-12-10', r(3));
     for (let k = 0, n = r(4); k < n; k += 1) {
@@ -1344,7 +1353,8 @@ describe('nada do que já estava aceite se perde', () => {
   /** O que se perdeu ou ficou mal, por palavras. */
   function falhas(c, antes) {
     const out = [];
-    const trazidas = (d) => Object.fromEntries((mealsForDay(c.items.filter((i) => i.plan_id === 'P' && i.planned_date === d))?.meals || []).map((m) => [m.tipo, m.texto]));
+    const trazidas = (d) => leio(c.items.filter((i) => i.plan_id === 'P' && i.planned_date === d));
+    if (db.items.some((i) => i.meal_macros?.kept)) out.push('ficou a marca das refeições guardadas');
     DIAS.forEach((d, i) => {
       const esperado = { ...antes[i], ...trazidas(d) };
       if (JSON.stringify(Object.entries(vejo(d)).sort()) !== JSON.stringify(Object.entries(esperado).sort())) out.push(`${d}: refeições ${JSON.stringify(vejo(d))}, e não ${JSON.stringify(esperado)}`);

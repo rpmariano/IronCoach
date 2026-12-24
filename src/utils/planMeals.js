@@ -1,5 +1,5 @@
 import { isMealOnlyItem, mealTextFromItems, MEAL_TYPE_ORDER } from '@formulas/mealSuggestions.ts';
-import { MEAL_SPLIT, parseMealSuggestion } from './homeModels';
+import { freeMealText, parseMealSuggestion } from './homeModels';
 
 /* As refeições de um plano só de refeições (save_meal_suggestions) dentro de um plano de treino —
    specs/plano-vinculado-a-prova.md §4.6. Fica sempre um só plano aceite por período: as refeições
@@ -29,36 +29,46 @@ function mealItemOf(items) {
   return newest.find((i) => i.meal_macros?.items?.length) || newest.find((i) => i.meal_suggestion) || null;
 }
 
-/** As refeições de uma sugestão, por tipo, e o texto solto antes da primeira (`head`). */
+/** As refeições de uma sugestão, por tipo (`rows`), e o texto livre (`head`), onde entram também as
+ *  de um tipo que a app não conhece. `intro`: o texto apresenta a lista, e sai com ela. */
 function mealRows(from) {
   const list = from?.meal_macros?.items;
-  if (Array.isArray(list) && list.length) return { rows: list, head: '', listed: true };
-  const text = String(from?.meal_suggestion ?? '').replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '').trim();
-  const rows = parseMealSuggestion(text).filter((r) => r.tipo).map(({ tipo, texto }) => ({ tipo, texto }));
-  return { rows, head: (rows.length ? text.slice(0, text.search(MEAL_SPLIT)) : text).trim(), listed: false };
+  const listed = Array.isArray(list) && list.length > 0;
+  const named = parseMealSuggestion(String(from?.meal_suggestion ?? '').replace(/^\s*[-•*]\s+/gm, '')).filter((r) => r.tipo);
+  const all = listed ? list : named.map(({ tipo, texto }) => ({ tipo, texto }));
+  const known = (r) => MEAL_TYPE_ORDER.includes(r.tipo);
+  const unknown = all.filter((r) => !known(r));
+  return {
+    rows: all.filter(known), listed,
+    head: [freeMealText(from), ...unknown.map((r) => mealTextFromItems([r]))].filter(Boolean).join('\n'),
+    intro: listed && named.length > 0 && !unknown.length,
+  };
 }
 
-/** As refeições do dia (`current`) com outras por cima (`incoming`), por tipo de refeição: só se
- *  trocam as que as novas trazem. O dia inteiro só troca quando não dá para saber de que refeição se
- *  trata: as novas sem nome, ou várias por cima de um texto sem nomes. Os totais são os do dia que
- *  fica: os das novas se não sobrar nenhuma das antigas, os que lá estavam se nada mudar, e nenhuns
- *  numa mistura. Repetir dá o mesmo: um aceite que falhou a meio acaba-se a aceitar outra vez. */
+/** As refeições do dia (`current`) com outras por cima (`incoming`): só se trocam as do mesmo tipo.
+ *  O texto livre conta como mais um tipo: junta-se às refeições, nunca as apaga, e só outro texto
+ *  livre o troca. Os totais são os do dia que fica: os das novas se não sobrar nada do antigo, os que
+ *  lá estavam se nada mudar, e nenhuns numa mistura. Repetir dá o mesmo: um aceite que falhou a meio
+ *  acaba-se a aceitar outra vez. */
 export function mergeDayMeal(current, incoming) {
-  const whole = { meal_suggestion: incoming?.meal_suggestion ?? null, meal_macros: incoming?.meal_macros ?? null };
-  const next = mealRows(incoming);
-  if (!hasMeal(current) || !next.rows.length || next.rows.some((r) => !MEAL_TYPE_ORDER.includes(r.tipo))) return whole;
+  const as = (i) => ({ meal_suggestion: i?.meal_suggestion ?? null, meal_macros: i?.meal_macros ?? null });
   const now = mealRows(current);
+  const next = mealRows(incoming);
+  if (!now.rows.length && !now.head) return as(hasMeal(incoming) ? incoming : current);
+  if (!next.rows.length && !next.head) return as(current);
   const kept = now.rows.filter((r) => !next.rows.some((n) => n.tipo === r.tipo));
+  const oldText = now.intro && !kept.length ? '' : now.head;
+  if (!kept.length && (next.head || !oldText)) return as(incoming);
   const there = (n) => (now.listed
     ? now.rows.some((r) => r.tipo === n.tipo && r.texto === n.texto)
     : `\n${current.meal_suggestion}\n`.includes(`\n${mealTextFromItems([n])}\n`));
-  if ((kept.length || now.head) && next.rows.every(there)) return { meal_suggestion: current.meal_suggestion ?? null, meal_macros: current.meal_macros ?? null };
-  if (!kept.length && (now.rows.length || next.rows.length > 1)) return whole;
+  if (next.rows.every(there) && (!next.head || next.head === now.head)) return as(current);
   const items = [...kept, ...next.rows].sort((a, b) => MEAL_TYPE_ORDER.indexOf(a.tipo) - MEAL_TYPE_ORDER.indexOf(b.tipo));
+  const head = next.head || oldText;
   return {
-    meal_suggestion: [...new Set([now.head, next.head, mealTextFromItems(items)])].filter(Boolean).join('\n'),
-    // Com texto solto fica só o texto: a lista não o levava, e a próxima troca apagava-o.
-    meal_macros: now.head ? null : { items, kcal: null, protein_g: null, carbs_g: null, fat_g: null },
+    meal_suggestion: [head, mealTextFromItems(items)].filter(Boolean).join('\n'),
+    // Com texto livre fica só o texto: com a lista, a próxima troca (mergeSingleMeal) apagava-o.
+    meal_macros: head ? null : { items, kcal: null, protein_g: null, carbs_g: null, fat_g: null },
   };
 }
 
@@ -85,7 +95,7 @@ export function mealIntoDay(dayItems, date, incoming) {
 }
 
 /* Um aceite que falhou a meio pode já ter posto na proposta refeições que o atleta tinha. As que ela
-   só guarda ficam em `meal_macros.kept` (os tipos; 'texto' para um texto sem nomes) e cedem às do
+   só guarda ficam em `meal_macros.kept` (os tipos; 'texto' para o texto livre) e cedem às do
    plano de onde vieram, que podem ter mudado entretanto. As que ela traz ganham. */
 const typesOf = (meal) => { const { rows, head } = mealRows(meal); return [...rows.map((r) => r.tipo), ...(head ? ['texto'] : [])]; };
 /** Os tipos de refeição que a proposta traz em `target`; um item só de refeições é sempre guardado. */
@@ -95,14 +105,19 @@ function overKept(target, old) {
   const own = ownTypes(target);
   if (own.length === typesOf(target).length) return mergeDayMeal(old, target);
   const now = mergeDayMeal(target, old);
-  const items = mealRows(target).rows.filter((r) => own.includes(r.tipo));
-  return items.length ? mergeDayMeal(now, { meal_macros: { items } }) : now;
+  if (!own.length) return now;
+  const { rows, head } = mealRows(target);
+  const items = rows.filter((r) => own.includes(r.tipo));
+  const text = own.includes('texto') ? head : '';
+  return mergeDayMeal(now, { meal_suggestion: [text, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: text ? null : { items } });
 }
 function withKept(meal, own) {
   const kept = typesOf(meal).filter((t) => !own.includes(t));
-  if (!kept.length) return meal;
-  const { rows, head } = mealRows(meal);
-  return { ...meal, meal_macros: { kcal: null, protein_g: null, carbs_g: null, fat_g: null, ...meal.meal_macros, items: head ? [] : rows, kept } };
+  return kept.length ? { ...meal, meal_macros: { ...meal.meal_macros, kept } } : meal;
+}
+/** `meal_macros` sem a marca, que só serve até o aceite acabar: como estava antes de a ter. */
+export function withoutKept({ kept: _kept, ...macros }) {
+  return Object.keys(macros).length ? macros : null;
 }
 
 /** Ao contrário: `old` são refeições que o atleta já tinha, e o treino novo (`proposalId`) cobre esse

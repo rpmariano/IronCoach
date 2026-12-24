@@ -224,10 +224,16 @@ aceite:
     por baixo (aceite noutro aparelho), a aceitação recomeça: uma proposta só
     de refeições nunca recusa um plano com treino.
   - *Por tipo de refeição* (`mergeDayMeal`): só se trocam as que a proposta
-    traz, seja um jantar ou o dia inteiro, em lista ou em texto. O dia só troca
-    todo quando não se sabe de que refeição se trata: a proposta não lhe dá
-    nome, ou traz várias para um dia que só tem um texto sem nomes. Os totais
+    traz, seja um jantar ou o dia inteiro, em lista ou em texto. Os totais
     ficam só quando são os do dia que se vê; numa mistura não há totais.
+  - *Texto livre* («Reforça hidratos ao longo do dia»): nunca apaga refeições,
+    e fica guardado com elas, venha antes ou depois. Só outro texto livre o
+    troca. Fica em `meal_suggestion`, antes da primeira refeição com nome, com
+    `meal_macros` a null: com a lista, a próxima troca de uma refeição
+    (`mergeSingleMeal`) apagava-o. `mealsForDay` dá-o em `textoLivre`. Uma
+    refeição de um tipo que a app não conhece segue a mesma regra. Exceção: a
+    frase que apresenta uma lista sai com ela, quando todas as refeições dela
+    trocam.
   - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
     dele, e as refeições já aceites passam para os dias dele, também por tipo;
     no mesmo tipo ganha a que ele traz. Vale para as de um plano só delas e
@@ -238,7 +244,8 @@ aceite:
     enquanto o aceite espera por outra tentativa): fica, no lugar da antiga. A
     proposta marca em `meal_macros.kept` os tipos que só guardou do plano
     anterior, e esses cedem ao que lá estiver na tentativa seguinte. Se o
-    treino novo já traz esse tipo de refeição, ganha a dele.
+    treino novo já traz esse tipo de refeição, ganha a dele. A marca sai
+    antes de o aceite acabar, e um dia sem `meal_macros` volta a não o ter.
   - *Limites:* com refeições por cima, um plano sem prova estica só até aos
     dias precisos; com prova, o fim não mexe. Um treino por cima de refeições
     nunca recua o início. As de antes ficam no plano delas, encurtado; as de

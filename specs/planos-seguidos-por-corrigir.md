@@ -25,6 +25,8 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 8 | A secção «PRIMEIRO PLANO» da coach-chat | Falta a quem só teve refeições aceites | Lido |
 | 9 | Reposição das propostas, na coach-chat | Uma proposta que ele recusou volta a estar por decidir | Lido, na revisão |
 | 10 | A mesma reposição, se falhar | As outras propostas ficam recusadas sem ninguém o dizer | Lido, na revisão |
+| 11 | Duas propostas aceites ao mesmo tempo, em dois aparelhos | Refeições que deixam de se ver | Lido, na revisão |
+| 12 | `analyze-meal`, a sugestão do dia | Pode comparar com a de um treino cancelado | Lido |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -196,12 +198,34 @@ duas coisas seguidas a correr mal.
 **Correção proposta.** A do ponto 9. Sem ela, tentar a reposição outra vez e, se falhar, a Carol dizer
 que as outras propostas se perderam (frase nova: precisa da aprovação do Rui).
 
+## 11. Duas propostas ao mesmo tempo, em dois aparelhos
+
+**Onde.** `src/store/planMealsFlow.js`: `writeMeal`, e quem lê o dia antes de o escrever
+(`acceptMeals`, `carryMeals`, `absorbMeals`).
+
+**Cenário.** Num aparelho aceita-se um treino, e no outro umas refeições para os mesmos dias, com menos
+de meio segundo de diferença. Cada um lê o dia antes de o outro escrever, e a última escrita tapa a
+primeira. No mesmo aparelho não acontece: uma proposta espera pela outra.
+
+**Correção proposta.** A transação do ponto 6, que bloqueia os planos do atleta enquanto responde.
+
+## 12. A análise da refeição pode ler a sugestão de um treino cancelado
+
+**Onde.** `supabase/functions/analyze-meal/index.ts:1443-1452`: a consulta às `meal_macros` do dia não
+filtra os itens cancelados, e fica com a primeira linha que tenha totais.
+
+**Cenário.** O treino do dia foi cancelado e trocado por outro. A refeição que o atleta registou
+compara-se com os totais antigos, e não com os que ele vê.
+
+**Correção proposta.** Tirar os cancelados e escolher como a app (`mealsForDay`): a mais recente. Fazer
+com o ponto 5, que mexe na mesma função.
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
-3. **Ponto 5.**
+3. **Pontos 5 e 12.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
 5. **Ponto 8.** Pequeno, e só na coach-chat.
-6. **Pontos 6, 9 e 10**, na mesma migration.
+6. **Pontos 6, 9, 10 e 11**, na mesma migration.
 7. **Ponto 7.**

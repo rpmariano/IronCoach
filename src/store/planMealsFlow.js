@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { MEAL_ONLY_CATEGORY } from '@formulas/mealSuggestions.ts';
-import { hasMeal, keepInDay, mealIntoDay, MEALS_PLAN_SUMMARY, mealSeen, placeMeals, splitMeals } from '../utils/planMeals';
+import { hasMeal, keepInDay, mealIntoDay, MEALS_PLAN_SUMMARY, mealSeen, placeMeals, splitMeals, withoutKept } from '../utils/planMeals';
 
 /* As escritas de quando refeições e treino se encontram (respondToPlan, no index.js). Cada passo
    pode repetir-se: uma falha a meio acaba-se a aceitar outra vez, e dois aparelhos ao mesmo tempo
@@ -152,6 +152,18 @@ export async function carryMeals({ sources, planId, from, last = null, end = nul
   const copies = later.map((i) => mealOnlyCopy(i, idFrom(sources[0], planId), userId, planId));
   return newMealsPlan(write, copies[0].plan_id, userId, copies.map((i) => i.planned_date),
     () => write(() => items().upsert(copies, createOnce), 'keeping the meals after the new plan'));
+}
+
+/** O aceite está a acabar: a marca das refeições que a proposta só guardava (planMeals.js) sai dos
+ *  itens de `planId`. @returns {Promise<boolean>} */
+export async function dropKept(planId, still) {
+  const write = writer(still);
+  const read = await items().select('id, meal_macros').eq('plan_id', planId);
+  if (!ok(read, 'reading the kept meals')) return false;
+  for (const i of (read.data || []).filter((x) => x.meal_macros?.kept)) {
+    if (!await write(() => items().update({ meal_macros: withoutKept(i.meal_macros) }).eq('id', i.id), 'cleaning the kept meals')) return false;
+  }
+  return true;
 }
 
 /**

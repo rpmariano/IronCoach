@@ -3,7 +3,7 @@ import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
 import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
-import { absorbMeals, acceptMeals, carryMeals } from './planMealsFlow';
+import { absorbMeals, acceptMeals, carryMeals, dropKept } from './planMealsFlow';
 import { quotaNotice } from '../utils/quotaNotice';
 import { clearAllDrafts, purgeUnscopedDrafts } from '../utils/draftScope';
 import { todayISO, lisbonTodayISO, addDaysISO } from '../lib/utils';
@@ -1539,6 +1539,7 @@ export const useAppStore = create((set, get) => ({
       }
       const haltMeals = await takeInMeals([planId], newPlan.period_start, newPlan.period_end);
       if (haltMeals) return haltMeals;
+      if (!await dropKept(planId, still)) return failed();
       /* Sem exigir 'proposto': o bloco antigo já fechou. Se outro aparelho a recusou
          nestes segundos, ficar pela recusa deixava o atleta sem plano nenhum. Nenhuma
          linha é outra coisa: outro aparelho já fundiu a proposta e apagou-a. */
@@ -1658,6 +1659,7 @@ export const useAppStore = create((set, get) => ({
           .update({ plan_id: targetPlanId })
           .eq('plan_id', planId);
         if (moveErr) { console.error('Error moving proposal items:', moveErr); return failed(); }
+        if (!await dropKept(targetPlanId, still)) return failed();
 
         // Antes de apagar a proposta: é por ela que um pedido repetido sabe o que falta.
         if (!still()) return failed();
@@ -1703,6 +1705,7 @@ export const useAppStore = create((set, get) => ({
       }
       const haltMeals = isMealsPlan(newPlan) ? null : await takeInMeals([planId], newPlan.period_start, newPlan.period_end);
       if (haltMeals) return haltMeals;
+      if (!isMealsPlan(newPlan) && !await dropKept(planId, still)) return failed();
 
       const { data: accepted, error: updateErr } = await supabase
         .from('coach_plans')

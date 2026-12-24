@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeSingleMeal, MEAL_ONLY_CATEGORY } from '@formulas/mealSuggestions.ts';
-import { isMealsPlan, MEALS_PLAN_SUMMARY, mergeDayMeal, mealIntoDay, placeMeals, splitMeals } from './planMeals';
+import { isMealsPlan, keepInDay, MEALS_PLAN_SUMMARY, mergeDayMeal, mealIntoDay, placeMeals, splitMeals, withoutKept } from './planMeals';
 import { dayTitle, dayStatus, mealsForDay, pendingSession } from './homeModels';
 
 const refeicao = (planned_date, over = {}) => ({ id: `m-${planned_date}`, planned_date, kind: 'descanso', status: 'pendente', categories: [MEAL_ONLY_CATEGORY], created_at: '2026-12-12', ...over });
@@ -24,7 +24,7 @@ describe('mergeDayMeal', () => {
   const jantar = mergeSingleMeal(null, 'jantar', 'peixe');
 
   it('troca só as refeições que a proposta traz, e o resto do dia fica', () => {
-    const atual = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'massa' }], kcal: 1900 } };
+    const atual = { meal_suggestion: 'Almoço: arroz\nJantar: massa', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'massa' }], kcal: 1900 } };
     expect(mergeDayMeal(atual, jantar).meal_macros.items).toEqual([{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'peixe' }]);
     // Um dia com totais, ou só texto: a lista e o texto dizem o mesmo, e os totais já não servem.
     const misto = { meal_suggestion: 'Almoço: sopa\nJantar: massa', meal_macros: { items: [{ tipo: 'almoco', texto: 'sopa' }, { tipo: 'jantar', texto: 'massa' }], kcal: null, protein_g: null, carbs_g: null, fat_g: null } };
@@ -41,16 +41,72 @@ describe('mergeDayMeal', () => {
     expect(mergeDayMeal(atual, diaInteiro('arroz'))).toEqual(atual);
   });
 
-  it('só troca o dia inteiro quando não se sabe de que refeição se trata', () => {
-    const atual = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }], kcal: 1900 } };
-    const semNome = { meal_suggestion: 'Come leve o dia todo', meal_macros: null };
-    expect(mergeDayMeal(atual, semNome)).toEqual(semNome);
-    const tipoNovo = { meal_suggestion: 'x', meal_macros: { items: [{ tipo: 'brunch', texto: 'ovos' }], kcal: null } };
-    expect(mergeDayMeal(atual, tipoNovo)).toEqual(tipoNovo);
-    const dois = { meal_suggestion: 'Almoço: sopa\nJantar: peixe', meal_macros: null };
-    expect(mergeDayMeal(semNome, dois)).toEqual(dois);
-    // Uma refeição só por cima de um texto sem nomes: o texto fica, para a Carol o ler.
-    expect(mergeDayMeal(semNome, jantar)).toEqual({ meal_suggestion: 'Come leve o dia todo\nJantar: peixe', meal_macros: null });
+  const livre = (texto) => ({ meal_suggestion: texto, meal_macros: null });
+  const dia = { meal_suggestion: 'Almoço: arroz\nJantar: massa', meal_macros: { items: [{ tipo: 'almoco', texto: 'arroz' }, { tipo: 'jantar', texto: 'massa' }], kcal: 1900 } };
+
+  it('o texto livre junta-se às refeições nas duas ordens, e só outro texto livre o troca', () => {
+    const juntos = livre('Reforça hidratos\nAlmoço: arroz\nJantar: massa');
+    expect(mergeDayMeal(dia, livre('Reforça hidratos'))).toEqual(juntos);
+    expect(mergeDayMeal(livre('Reforça hidratos'), dia)).toEqual(juntos);
+    expect(mergeDayMeal(juntos, livre('Bebe mais água'))).toEqual(livre('Bebe mais água\nAlmoço: arroz\nJantar: massa'));
+    expect(mergeDayMeal(juntos, jantar)).toEqual(livre('Reforça hidratos\nAlmoço: arroz\nJantar: peixe'));
+    expect(mergeDayMeal(livre('Reforça hidratos'), livre('Bebe mais água'))).toEqual(livre('Bebe mais água'));
+    // Repetir não muda nada.
+    for (const nova of [livre('Reforça hidratos'), dia]) expect(mergeDayMeal(juntos, nova)).toEqual(juntos);
+    // A Carol troca depois uma refeição (mergeSingleMeal): o texto livre fica.
+    expect(mergeSingleMeal(juntos, 'jantar', 'peixe').meal_suggestion).toBe('Reforça hidratos\nAlmoço: arroz\nJantar: peixe');
+  });
+
+  it('gravado por cima de uma lista, ou a apresentá-la: o texto livre fica com as refeições que ficam', () => {
+    const porCima = { ...dia, meal_suggestion: 'Só ajusta o tempero' };
+    expect(mergeDayMeal(porCima, jantar)).toEqual(livre('Só ajusta o tempero\nAlmoço: arroz\nJantar: peixe'));
+    const outro = { meal_suggestion: 'Almoço: sopa\nJantar: ovos', meal_macros: { items: [{ tipo: 'almoco', texto: 'sopa' }, { tipo: 'jantar', texto: 'ovos' }], kcal: 1500 } };
+    const comIntro = { ...dia, meal_suggestion: `Dia de carga.\n${dia.meal_suggestion}` };
+    expect(mergeDayMeal(comIntro, jantar)).toEqual(livre('Dia de carga.\nAlmoço: arroz\nJantar: peixe'));
+    // A lista trocou toda: a apresentação dela sai com ela, e ficam os totais da nova.
+    expect(mergeDayMeal(comIntro, outro)).toEqual(outro);
+    // Um texto que só repete a lista não é texto livre.
+    expect(mergeDayMeal({ ...dia, meal_suggestion: 'arroz ao almoço, massa ao jantar' }, jantar).meal_suggestion).toBe('Almoço: arroz\nJantar: peixe');
+  });
+
+  it('um tipo de refeição desconhecido segue a regra do texto livre', () => {
+    const brunch = { meal_suggestion: 'brunch: ovos', meal_macros: { items: [{ tipo: 'brunch', texto: 'ovos' }], kcal: null } };
+    expect(mergeDayMeal(dia, brunch)).toEqual(livre('brunch: ovos\nAlmoço: arroz\nJantar: massa'));
+    expect(mergeDayMeal(brunch, dia)).toEqual(livre('brunch: ovos\nAlmoço: arroz\nJantar: massa'));
+  });
+
+  it('sem refeições nem texto, o que lá está fica', () => {
+    expect(mergeDayMeal(dia, livre(null))).toEqual(dia);
+    expect(mergeDayMeal(livre(null), dia)).toEqual(dia);
+  });
+
+  it('a marca das refeições guardadas não muda o que se lê, e sem ela o dia fica como estava', () => {
+    const D = '2026-12-14';
+    const treino = corrida(D, { plan_id: 'P' });
+    for (const [old, macros] of [[livre('Reforça hidratos'), null], [livre('Almoço: arroz\nJantar: massa'), null], [dia, dia.meal_macros]]) {
+      const { meal } = keepInDay([treino], D, refeicao(D, old), 'P');
+      expect(meal.meal_macros.kept.length).toBeGreaterThan(0);
+      expect(mealsForDay([{ ...treino, ...meal }]).meals).toEqual(mealsForDay([refeicao(D, old)]).meals);
+      expect(withoutKept(meal.meal_macros)).toEqual(macros);
+    }
+  });
+
+  it('numa segunda tentativa, o texto livre e as refeições que o treino traz continuam a ganhar', () => {
+    const D = '2026-12-14';
+    const treino = corrida(D, { plan_id: 'P', ...livre('Texto do treino\nCeia: chá') });
+    const uma = { ...treino, ...keepInDay([treino], D, refeicao(D, livre('Texto antigo\nJantar: massa\nCeia: leite')), 'P').meal };
+    expect(uma.meal_suggestion).toBe('Texto do treino\nJantar: massa\nCeia: chá');
+    // Entretanto a Carol trocou o jantar no plano antigo.
+    const duas = keepInDay([uma], D, refeicao(D, livre('Texto antigo\nJantar: peixe\nCeia: leite')), 'P').meal;
+    expect(duas.meal_suggestion).toBe('Texto do treino\nJantar: peixe\nCeia: chá');
+  });
+
+  it('mealsForDay dá o texto livre à parte quando o dia também tem refeições', () => {
+    const D = '2026-12-14';
+    expect(mealsForDay([refeicao(D, livre('Reforça hidratos\nJantar: massa'))])).toMatchObject({ meals: [{ tipo: 'jantar', texto: 'massa' }], textoLivre: 'Reforça hidratos' });
+    expect(mealsForDay([refeicao(D, { ...dia, meal_suggestion: 'Só ajusta o tempero' })]).textoLivre).toBe('Só ajusta o tempero');
+    expect(mealsForDay([refeicao(D, livre('Reforça hidratos'))])).toMatchObject({ meals: [{ tipo: null, texto: 'Reforça hidratos' }], textoLivre: null });
+    expect(mealsForDay([refeicao(D, dia)]).textoLivre).toBeNull();
   });
 
   it('num dia sem refeições entra tal e qual', () => {
