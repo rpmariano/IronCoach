@@ -41,16 +41,24 @@ export const dayNumber = (iso) => Math.round(Date.parse(`${String(iso).slice(0, 
 
 const OPTIONS_CACHE = new Map();
 /** Opções de linha com eixo x temporal de `start` a `end` (ISO), estáveis por intervalo. */
-export function timeAxisOptions(start, end) {
-  const key = `${start}|${end}|${chartGrid()}`; // o tema muda a grelha: opções novas
+/* `yRange` [min, max]: a escala vertical vai exatamente de um ao outro, os mesmos valores dos rótulos ao lado
+   (20.ª crítica, P2: com o «grace» e os limites redondos do Chart.js, a escala real era 74,0–75,6 e os rótulos
+   diziam 74,2–75,0; o ponto de 74,4 aparecia a meio). A margem de cima e de baixo, para a linha e os pontos
+   não ficarem cortados, é do desenho (layout.padding), e não da escala. */
+export function timeAxisOptions(start, end, yRange = null) {
+  const fixed = Array.isArray(yRange) && Number.isFinite(yRange[0]) && Number.isFinite(yRange[1]) && yRange[1] > yRange[0];
+  const key = `${start}|${end}|${chartGrid()}|${fixed ? yRange.join(',') : ''}`; // o tema muda a grelha: opções novas
   let o = OPTIONS_CACHE.get(key);
   if (o) return o;
   o = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    ...(fixed ? { layout: { padding: { top: 8, bottom: 8 } } } : {}),
     scales: {
-      y: { beginAtZero: false, grace: '5%', grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
+      y: fixed
+        ? { min: yRange[0], max: yRange[1], grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } }
+        : { beginAtZero: false, grace: '5%', grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } },
       x: {
         type: 'linear',
         min: start ? dayNumber(start) : undefined,
@@ -139,7 +147,7 @@ export function BodyMetricChart({ metric, row, period, prevName, todayISO, end, 
       height={n ? 192 : 0}
       footer={footer}
     >
-      {n ? <Line data={data} options={timeAxisOptions(period.start, end || period.end)} updateMode="period" /> : null}
+      {n ? <Line data={data} options={timeAxisOptions(period.start, end || period.end, vals.length > 1 ? [Math.min(...vals), Math.max(...vals)] : null)} updateMode="period" /> : null}
     </ChartFrame>
   );
 }
@@ -227,6 +235,10 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
   }, [line, points, ewma, estimate, pink, dots]);
 
   const raw = points.map((p) => p.weight);
+  // A escala e os rótulos: tudo o que se desenha, os pontos e a linha (a média móvel pode vir de antes do período).
+  const plotted = [...raw, ...data.datasets[0].data.map((p) => p.y)].filter(Number.isFinite);
+  const yLo = plotted.length ? Math.min(...plotted) : null;
+  const yHi = plotted.length ? Math.max(...plotted) : null;
   const latest = weight?.latest;
   const delta = weightRateDelta(weight, { isCurrent: period.isCurrent });
 
@@ -262,13 +274,13 @@ export function WeightTrendChart({ weight, period, todayISO, end, toToday = fals
       delta={delta || undefined}
       footer={sufficient ? undefined : weightRuleText(estimate)}
       valueAxis={raw.length > 1
-        ? { min: `${fmtNumber(Math.min(...raw), 1)} kg`, max: `${fmtNumber(Math.max(...raw), 1)} kg` }
+        ? { min: `${fmtNumber(yLo, 1)} kg`, max: `${fmtNumber(yHi, 1)} kg` }
         : undefined}
       axis={raw.length ? { min: fmtDayShort(period.start, todayISO), max: fmtDayShort(end || period.end, todayISO) } : undefined}
       legend={legend}
       height={192}
     >
-      <Line data={data} options={timeAxisOptions(period.start, end || period.end)} updateMode="period" />
+      <Line data={data} options={timeAxisOptions(period.start, end || period.end, raw.length > 1 ? [yLo, yHi] : null)} updateMode="period" />
     </ChartFrame>
   );
 }

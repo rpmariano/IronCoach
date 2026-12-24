@@ -24,6 +24,15 @@ describe('VolumeLoadChart — movimento', () => {
   beforeEach(() => { barProps.length = 0; });
   afterEach(() => { delete window.matchMedia; });
 
+  // 20.ª crítica, P2: o topo da escala era arredondado para cima, e não o máximo do rótulo.
+  it('a escala vai de 0 ao máximo, o valor do rótulo de cima', () => {
+    mockMatchMedia(true);
+    render(<VolumeLoadChart weeklyData={weekly} />);
+    const y = barProps.at(-1).options.scales.y;
+    expect([y.min, y.max]).toEqual([0, 5000]);
+    expect(screen.getByTestId('chart-frame-value-axis').querySelectorAll('span')[0].textContent).toMatch(/^5\s000 kg$/);
+  });
+
   it('com reduced-motion a animação é false', () => {
     mockMatchMedia(true);
     render(<VolumeLoadChart weeklyData={weekly} />);

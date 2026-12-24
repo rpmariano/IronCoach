@@ -19,6 +19,16 @@ const frameValue = () => within(screen.getByTestId('chart-frame')).getByTestId('
 
 beforeEach(() => { h.calls.length = 0; });
 
+// 20.ª crítica, P2: o topo da escala da carga era arredondado para cima, e não o máximo do rótulo.
+describe('a escala da carga', () => {
+  it('vai de 0 à semana mais carregada, o valor do rótulo de cima', () => {
+    render(<ACWRChart acwr={kpi()} weeklyData={[semana({ acuteLoad: 23 }), semana({ weekLabel: '28 set', acuteLoad: 41 })]} />);
+    const load = h.calls.at(-1).options.scales.load;
+    expect([load.min, load.max]).toEqual([0, 41]);
+    expect(screen.getByTestId('chart-frame-value-axis').querySelectorAll('span')[0]).toHaveTextContent('41 km');
+  });
+});
+
 describe('R1 — o número grande é o do KPI', () => {
   it('o método fica fechado atrás de «Como se conta» (12.ª crítica)', () => {
     render(<ACWRChart acwr={kpi()} weeklyData={[semana()]} />);

@@ -167,14 +167,17 @@ export default function VolumeLoadChart({ weeklyData = [], hint, ready, classNam
     scales: {
       // No v2, o eixo das datas curtas (utils/chartAxisV2.js); na v1, sem eixo, como sempre.
       x: { grid: { display: false }, ticks: v2DateTicks() || { display: false }, border: { display: false } },
+      /* De 0 ao máximo, os valores dos rótulos ao lado (20.ª crítica, P2): o Chart.js arredondava o topo para
+         cima, e a barra mais alta ficava abaixo do rótulo dela. */
       y: {
         grid: { color: chartGrid() },
         beginAtZero: true,
+        ...(maxVal > 0 ? { min: 0, max: maxVal } : {}),
         ticks: { display: false },
         border: { display: false },
       }
     }
-  }), [reduced, n, avg4w, weeklyData, uiTheme]);
+  }), [reduced, n, avg4w, weeklyData, uiTheme, maxVal]);
 
   const delta = weekDelta
     ? {
