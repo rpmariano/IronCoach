@@ -77,7 +77,6 @@ function restoreGymScroll(draftKey) {
 function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRestart = null }) {
   const { profile, gymSessions, setGymSessions, loadInitialData, setNavGuard } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este treino novo.
-  const requestId = useClientRequestId();
   const { showToast } = useToast();
 
   
@@ -109,6 +108,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     () => (openedDay && !planItem?.id ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, planItem?.id)),
     [freeDraftKey, openedDay, planItem?.id],
   );
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
 
   // Comum aos dois caminhos
   const [date, setDate] = useState(planItem?.planned_date || dateIso || todayISO());
@@ -949,6 +950,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
             onManual={!isEditing && photos.length
               ? () => {
                 // Os prints saem com «Anular» (19.ª crítica, A3-6): saíam sem volta.

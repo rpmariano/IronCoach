@@ -68,7 +68,7 @@ const selectPhoto = async ({ ler = true } = {}) => {
 
 describe('revisão da 19.ª: a avaliação corporal', () => {
   beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
-  it('a leitura vale para os que ficam (grava revisto, sem reler) e há «Anular»', async () => {
+  it('tirar um print lido tem «Anular», e anula sem erro', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke
       .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })

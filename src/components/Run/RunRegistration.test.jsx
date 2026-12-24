@@ -2074,6 +2074,62 @@ describe('RunRegistration — modo prova', () => {
     expect(detalhes).toMatchObject({ age_group_position: 226, gun_time_seconds: 3111, official_splits: [{ km: 5, seconds: 1515 }] });
   });
 
+  /* Revisão da 20.ª, ponto 1: guardar a meio da leitura do diploma gravava sem ela (sem o tempo oficial). */
+  it('guardar a meio da leitura do diploma: espera por ela e grava o tempo oficial', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    let fim; const espera = new Promise((r) => { fim = r; });
+    mocks.invoke.mockImplementation((fn) => fn === 'analyze-diploma'
+      ? espera.then(() => ({ data: { reading: { athlete_name: 'RUI MARIANO', chip_time_seconds: 3087, gun_time_seconds: 3111, position: 1668, age_group: null, age_group_position: 226, gender_position: null, participants: null, bib_number: null, splits: [] } }, error: null }))
+      : Promise.resolve({ data: { run: { id: 'run-race-1' } }, error: null }));
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '52:10' } });
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } });
+    });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    expect(mocks.invoke.mock.calls.filter(([fn]) => fn !== 'analyze-diploma')).toHaveLength(0);
+    await act(async () => { fim(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(mocks.invoke.mock.calls.filter(([fn]) => fn !== 'analyze-diploma')).toHaveLength(1));
+    const { body } = mocks.invoke.mock.calls.find(([fn]) => fn !== 'analyze-diploma')[1];
+    expect(body.official_time_seconds).toBe(3087);
+  });
+
+  /* Contrato do reenvio (Backend): `runs.details` é substituído por inteiro. O que a app grava nele depois
+     do registo (o resultado da prova) tem de voltar a gravar-se a seguir à resposta do reenvio. */
+  it('reenvio: o resultado da prova volta a runs.details a seguir à resposta', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    const corridas = [];
+    mocks.invoke.mockImplementation((fn, o) => {
+      if (fn !== 'analyze-run') return Promise.resolve({ data: null, error: null });
+      corridas.push(o.body);
+      if (corridas.length === 1) return Promise.resolve({ data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null });
+      if (corridas.length === 2) return Promise.resolve({ data: { run: { id: 'run-race-1', details: { position: 900 } }, replayed: true }, error: null });
+      return Promise.resolve({ data: { run: { id: 'run-race-1', details: { source_app: null } } }, error: null });
+    });
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '51:27' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '51:40' } });
+    fireEvent.change(screen.getByLabelText('Posição geral (opcional)'), { target: { value: '900' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) await act(async () => { fireEvent.click(prosseguir); });
+    await waitFor(() => expect(corridas).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText('Posição geral (opcional)'), { target: { value: '850' } });
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Guardar resultado|Tentar de novo/ }).at(-1)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const p2 = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (p2) await act(async () => { fireEvent.click(p2); });
+    await waitFor(() => expect(corridas).toHaveLength(3));
+    expect(corridas[2]).toMatchObject({ resend: true, run_id: 'run-race-1' });
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'runs' && u.payload.details)).toBe(true));
+    const det = mocks.updates.filter((u) => u.table === 'runs' && u.payload.details).at(-1).payload.details;
+    expect(det).toMatchObject({ official_time_seconds: 3087, position: 850 });
+  });
+
   it('ao gravar, liga a corrida à prova, conclui a prova e sobe as memórias', async () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);

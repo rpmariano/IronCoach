@@ -1,4 +1,5 @@
 import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
+import { draftKeyOfRequest, readRequestState, writeRequestState } from './clientRequestId';
 
 /* «Tentar de novo» com valores mudados (20.ª crítica, P1 5b; contrato do Backend, dev-back 5289b67b).
    Um registo novo leva um client_request_id, o mesmo em todas as tentativas. Se a primeira gravou e a
@@ -9,9 +10,14 @@ import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
    · algum diferente, ou mandaram-se séries ou alimentos e a resposta veio sem nenhum: reenvia-se o
      MESMO corpo de um registo novo, com o id e `resend: true`; o servidor substitui o registo inteiro.
    Compara-se corpo com corpo (o servidor completa e arredonda o registo). Nunca dois reenvios em
-   paralelo. Um 404 no reenvio (o registo já não existe): manda-se como registo novo. Qualquer outra
-   falha: o registo ficou com os valores de antes, e diz-se isso; «Tentar de novo» volta a reenviar
-   (repetir é seguro: substitui outra vez). Um 409 { retry: true } só no pedido com o id: repete-se. */
+   paralelo. Um 404 no reenvio (o registo já não existe): manda-se como registo novo. Um erro respondido
+   pelo servidor: o registo ficou com os valores de antes (KEPT_OLD_TEXT). Sem resposta (timeout, rede):
+   não se sabe se gravou (NO_ANSWER_TEXT). A quota, a sessão e o tamanho (429, 401, 413) dizem-se como
+   são, sem «Tentar de novo» sem fim (revisão da 20.ª, ponto 4). Em todos, `keptOld`: o registo existe, e
+   «Tentar de novo» volta a reenviar (repetir é seguro: substitui outra vez). Um 409 { retry: true } só
+   no pedido com o id: repete-se.
+   Os resumos e o id do registo ficam no rascunho do formulário (clientRequestId.js, revisão da 20.ª,
+   ponto 3): recarregar a meio não cria outro registo. Sem rascunho, em memória. */
 
 const RESEND = {
   'analyze-run': { idKey: 'run_id', idOf: (d) => d?.run?.id },
@@ -28,13 +34,28 @@ const RESEND = {
   'analyze-body': { idKey: 'assessment_id', idOf: (d) => d?.assessment?.id },
 };
 
-/** A frase quando o registo ficou como estava (o reenvio falhou). */
-export const KEPT_OLD_TEXT = 'Ficou guardado, mas com os valores da primeira tentativa. Tenta de novo para guardar os de agora.';
+// As frases (em clientRequestId.js, sem dependências, para o AnalysisFailure as reconhecer).
+import { KEPT_OLD_TEXT, NO_ANSWER_TEXT } from './clientRequestId';
+export { KEPT_OLD_TEXT, NO_ANSWER_TEXT };
 
-// Os resumos dos corpos enviados, por client_request_id (os ids são únicos; guardam-se os últimos).
-const enviados = new Map();
+// Sem rascunho (ou sem storage): os resumos em memória, por client_request_id (guardam-se os últimos).
+const memoria = new Map();
 const MAX_IDS = 30;
 const emCurso = new Map();
+
+function lerEstado(id) {
+  const s = readRequestState(draftKeyOfRequest(id));
+  if (s?.id === id) return { id, sums: Array.isArray(s.sums) ? s.sums : [], recordId: s.recordId || null };
+  return memoria.get(id) || { id, sums: [], recordId: null };
+}
+function gravarEstado(s) {
+  memoria.delete(s.id);
+  memoria.set(s.id, s);
+  while (memoria.size > MAX_IDS) memoria.delete(memoria.keys().next().value);
+  const key = draftKeyOfRequest(s.id);
+  // Só no rascunho deste id (um renew() entretanto já o largou).
+  if (key && readRequestState(key)?.id === s.id) writeRequestState(key, s);
+}
 
 function resumo(body) {
   const { client_request_id: _id, ...resto } = body || {};
@@ -46,13 +67,12 @@ function resumo(body) {
 }
 
 function registar(id, r) {
-  const lista = enviados.get(id) || [];
-  lista.push(r);
-  enviados.delete(id);
-  enviados.set(id, lista);
-  while (enviados.size > MAX_IDS) enviados.delete(enviados.keys().next().value);
-  return lista;
+  const s = lerEstado(id);
+  const sums = [...s.sums, r].slice(-20);
+  gravarEstado({ ...s, sums });
+  return sums;
 }
+const SEM_REPETIR = new Set([401, 413, 429]);
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -72,6 +92,7 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   }
   const spec = RESEND[fnName];
   const data = res?.data;
+  if (!res?.error && spec?.idOf(data)) gravarEstado({ ...lerEstado(id), recordId: spec.idOf(data) });
   if (res?.error || !data?.replayed || !spec) return res;
 
   const iguais = lista.every((r) => r === meu);
@@ -88,10 +109,15 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   try { r = await pedido; } finally { if (emCurso.get(recordId) === pedido) emCurso.delete(recordId); }
 
   if (r?.status === 404) return invoke(fnName, { body }, timeoutMs);
+  // A quota, a sessão, o tamanho: a resposta como veio (a frase e o «sem repetir» de sempre).
+  if (r?.error && (r?.isQuota || SEM_REPETIR.has(Number(r?.status)))) return { ...r, keptOld: true, recordId };
+  if (r?.error && (r?.isNetwork || r?.isTimeout)) {
+    return { data: null, error: NO_ANSWER_TEXT, serverText: NO_ANSWER_TEXT, keptOld: true, unknownOutcome: true, recordId, status: null };
+  }
   if (r?.error || r?.data?.error) {
-    return { data: null, error: KEPT_OLD_TEXT, serverText: KEPT_OLD_TEXT, keptOld: true, status: null };
+    return { data: null, error: KEPT_OLD_TEXT, serverText: KEPT_OLD_TEXT, keptOld: true, recordId, status: null };
   }
   // O registo tem agora este corpo: uma repetição igual já não precisa de reenvio.
-  enviados.set(id, [meu]);
+  gravarEstado({ ...lerEstado(id), sums: [meu], recordId });
   return r;
 }

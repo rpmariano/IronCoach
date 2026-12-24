@@ -949,14 +949,16 @@ describe('BodyRegistration — «Guardar e sair» com prints por ler', () => {
 });
 
 // 19.ª crítica, P2: tirar um print já lido obrigava a reler, sem «Anular», com os valores lidos à vista.
+// Revisão da 20.ª, ponto 6: com outro print lido que fica, volta a pedir nova leitura (os valores ficam).
 describe('BodyRegistration — tirar um print já lido', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
     useAppStore.setState({ profile: PROFILE, bodyAssessments: [] });
   });
-  it('a leitura vale para os que ficam (grava revisto, sem reler) e há «Anular»', async () => {
+  it('os que ficam pedem nova leitura; «Anular» repõe a leitura; relido, grava revisto', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke
+      .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })
       .mockResolvedValueOnce({ data: { preview: { metrics: { weight_kg: 79.2 }, classifications: null } }, error: null })
       .mockResolvedValueOnce({ data: { assessment: { id: 'assess-9' } }, error: null });
     render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
@@ -973,9 +975,13 @@ describe('BodyRegistration — tirar um print já lido', () => {
     expect(await screen.findByAltText('Print 2')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
     setHora();
-    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/i }));
+    expect(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
-    const [, { body }] = mocks.invoke.mock.calls[1];
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1)).toBeEnabled());
+    fireEvent.click(screen.getAllByRole('button', { name: /Guardar avaliação/i }).at(-1));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const [, { body }] = mocks.invoke.mock.calls[2];
     expect(body.reviewed).toBe(true);
     expect(body.images).toEqual(['AAA']);
   });

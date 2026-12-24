@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { clearDraftMedia } from './draftMediaPersistence';
+import { clearRequestState } from './clientRequestId';
 
 // Faz um rascunho de formulário sobreviver a um recarregamento da página —
 // comum em Android quando a app volta a primeiro plano depois de ter
@@ -182,6 +183,8 @@ export function clearPersistedFormDraft(key) {
   // As fotos do mesmo rascunho vivem à parte, em IndexedDB
   // (draftMediaPersistence.js) — vão juntas.
   clearDraftMedia(key);
+  // E o pedido dele (o id e os resumos do reenvio, clientRequestId.js).
+  clearRequestState(key);
   try {
     localStorage.removeItem(key);
   } catch (_) {

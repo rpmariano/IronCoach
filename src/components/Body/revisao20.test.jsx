@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, onTestFinished } from 'vitest';
 import { useAppStore } from '../../store';
 import BodyRegistration from './BodyRegistration';
 import { dispensarConfirmacao } from '../../test/recordConfirmation';
@@ -155,8 +155,10 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     await waitFor(() => expect(guardar()).toBeDisabled());
   });
 
-  it('o caminho contrário: com outro print lido que fica, o valor e a leitura ficam', async () => {
-    mocks.invoke.mockResolvedValueOnce(lido(80.1));
+  /* Revisão da 20.ª, ponto 6 (muda a decisão da 19.ª): com outro print lido que fica, o valor fica à vista
+     mas os prints pedem nova leitura; nela, o lido que ela não trouxer sai (podia ser do print tirado). */
+  it('com outro print lido que fica: o valor fica, por reler; relido sem ele, sai', async () => {
+    mocks.invoke.mockResolvedValueOnce(lidos({ weight_kg: 80.1, body_fat_pct: 15 })).mockResolvedValueOnce(lidos({ body_fat_pct: 16 }));
     render(<BodyRegistration onClose={vi.fn()} />);
     await selectPhoto({ ler: false });
     await juntarPrint(2);
@@ -164,6 +166,137 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
     expect(peso()).toBe('80,1');
     setHora();
+    expect(guardar()).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Ler e preencher/ })).toBeInTheDocument();
+    await ler(2);
+    expect(peso()).toBe('');
+    expect(campo('body_fat_pct')).toBe('16');
     expect(guardar()).toBeEnabled();
+  });
+});
+
+const campo = (k) => document.getElementById(`br-${k}`)?.value ?? null;
+const lidos = (m) => ({ data: { preview: { metrics: m, classifications: null } }, error: null });
+
+/* Revisão da 20.ª, ponto 2: reler com uma resposta vazia, ou sem um campo, apagava valores bons, sem
+   «Anular». */
+describe('revisão da 20.ª: reler não apaga o que a leitura não trouxe', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
+
+  it('uma leitura sem nenhum valor não mexe em nada', async () => {
+    mocks.invoke.mockResolvedValueOnce(lidos({ weight_kg: 70.4, body_fat_pct: 15 })).mockResolvedValueOnce(lidos({}));
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    await ler(1);
+    await juntarPrint(2);
+    await ler(2);
+    expect(peso()).toBe('70,4');
+    expect(campo('body_fat_pct')).toBe('15');
+    expect(screen.getByText(/Não consegui ler valores nestes prints/)).toBeInTheDocument();
+  });
+
+  it('uma leitura sem um campo deixa o lido dele; o que ela traz substitui', async () => {
+    mocks.invoke.mockResolvedValueOnce(lidos({ weight_kg: 70.4, body_fat_pct: 15 })).mockResolvedValueOnce(lidos({ body_fat_pct: 14 }));
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    await ler(1);
+    await juntarPrint(2);
+    await ler(2);
+    expect(peso()).toBe('70,4');
+    expect(campo('body_fat_pct')).toBe('14');
+  });
+
+  it('reaberto do rascunho: juntar B e tirar A larga os valores de A', async () => {
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const mem = new Map();
+    const spies = [
+      vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => mem.get(k)),
+      vi.spyOn(draftMediaStore, 'save').mockImplementation(async (k, v) => { mem.set(k, v); }),
+      vi.spyOn(draftMediaStore, 'remove').mockImplementation(async (k) => { mem.delete(k); }),
+    ];
+    onTestFinished(() => spies.forEach((s) => s.mockRestore()));
+    mocks.invoke.mockResolvedValueOnce(lidos({ weight_kg: 80.1 }));
+    const r = render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    await ler(1);
+    await act(async () => { await new Promise((x) => setTimeout(x, 900)); });
+    r.unmount();
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await screen.findByAltText('Print 1');
+    await waitFor(() => expect(peso()).toBe('80,1'));
+    await juntarPrint(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(peso()).toBe(''));
+  });
+});
+
+/* Revisão da 20.ª, ponto 3: depois de um reenvio falhado, recarregar e guardar criava um segundo
+   registo (o id vivia só em memória). Agora vem do rascunho, e os resumos com ele. */
+describe('revisão da 20.ª: o pedido sobrevive a recarregar', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, bodyAssessments: [] }); });
+  const memoriaDasFotos = async () => {
+    const { draftMediaStore } = await import('../../utils/draftMediaPersistence');
+    const mem = new Map();
+    const spies = [
+      vi.spyOn(draftMediaStore, 'load').mockImplementation(async (k) => mem.get(k)),
+      vi.spyOn(draftMediaStore, 'save').mockImplementation(async (k, v) => { mem.set(k, v); }),
+      vi.spyOn(draftMediaStore, 'remove').mockImplementation(async (k) => { mem.delete(k); }),
+    ];
+    onTestFinished(() => spies.forEach((s) => s.mockRestore()));
+  };
+
+  it('reenvio falhado, recarregar e guardar: o mesmo id, e reenvia em vez de criar outro', async () => {
+    const pedidos = [];
+    mocks.invoke.mockImplementation((fn, o) => {
+      pedidos.push(o.body);
+      if (pedidos.length === 1) return Promise.resolve({ data: null, error: 'x', isNetwork: true, status: null });
+      if (pedidos.length === 2) return Promise.resolve({ data: { assessment: { id: 'a1', date: '2026-12-23', weight_kg: 70 }, replayed: true }, error: null });
+      if (pedidos.length === 3) return Promise.resolve({ data: null, error: 'x', isNetwork: true, status: null });
+      return new Promise(() => {});
+    });
+    const r = render(<BodyRegistration onClose={vi.fn()} />);
+    abrirFormulario(); setHora();
+    fireEvent.change(document.getElementById('br-weight_kg'), { target: { value: '70' } });
+    await act(async () => { fireEvent.click(guardar()); await new Promise((x) => setTimeout(x, 50)); });
+    fireEvent.change(document.getElementById('br-weight_kg'), { target: { value: '71' } });
+    await act(async () => { fireEvent.click(guardar()); await new Promise((x) => setTimeout(x, 50)); });
+    expect(pedidos[2]).toMatchObject({ resend: true, assessment_id: 'a1' });
+    expect(await screen.findByText('Não sei se os valores de agora ficaram guardados. Tenta de novo: não ficas com o registo a dobrar.')).toBeInTheDocument();
+    await act(async () => { await new Promise((x) => setTimeout(x, 900)); });
+    r.unmount();
+
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await waitFor(() => expect(peso()).toBe('71'));
+    await act(async () => { fireEvent.click(guardar()); await new Promise((x) => setTimeout(x, 50)); });
+    expect(pedidos).toHaveLength(4);
+    expect(pedidos[3].client_request_id).toBe(pedidos[0].client_request_id);
+  });
+
+  it('com prints: as fotos voltam do IndexedDB e o resumo é o mesmo (sem reenvio)', async () => {
+    await memoriaDasFotos();
+    const pedidos = [];
+    mocks.invoke.mockImplementation((fn, o) => {
+      if (o.body.mode === 'preview') return Promise.resolve(lido(70));
+      pedidos.push(o.body);
+      if (pedidos.length === 1) return Promise.resolve({ data: null, error: 'x', isNetwork: true, status: null });
+      return Promise.resolve({ data: { assessment: { id: 'a1', date: '2026-12-23', weight_kg: 70 }, replayed: true }, error: null });
+    });
+    const r = render(<BodyRegistration onClose={vi.fn()} />);
+    await selectPhoto({ ler: false });
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ }));
+    await waitFor(() => expect(peso()).toBe('70'));
+    setHora();
+    await act(async () => { fireEvent.click(guardar()); await new Promise((x) => setTimeout(x, 50)); });
+    expect(pedidos).toHaveLength(1);
+    await act(async () => { await new Promise((x) => setTimeout(x, 900)); });
+    r.unmount();
+
+    render(<BodyRegistration onClose={vi.fn()} />);
+    await screen.findByAltText('Print 1');
+    await waitFor(() => expect(peso()).toBe('70'));
+    await act(async () => { fireEvent.click(guardar()); await new Promise((x) => setTimeout(x, 100)); });
+    expect(pedidos).toHaveLength(2);
+    expect(pedidos[1].client_request_id).toBe(pedidos[0].client_request_id);
+    expect(pedidos.some((b) => b.resend)).toBe(false);
   });
 });

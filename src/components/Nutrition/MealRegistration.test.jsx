@@ -1089,6 +1089,21 @@ describe('MealRegistration — a despensa ao escrever', () => {
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
   });
 
+  // Revisão da 20.ª: «Cancelar» a variante deixava o foco no botão que saiu; vai para o campo do alimento.
+  it('cancelar a variante leva o foco ao campo do alimento', () => {
+    const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
+    const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };
+    useAppStore.setState({ pantryFoods: [...FOODS, coxa, com] });
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'coxa' } });
+    fireEvent.click(screen.getByRole('option', { name: /Coxa de frango/ }));
+    const cancelar = within(screen.getByTestId('meal-variant-pick')).getByRole('button', { name: 'Cancelar' });
+    cancelar.focus();
+    fireEvent.click(cancelar);
+    expect(screen.queryByTestId('meal-variant-pick')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
+  });
+
   it('bug #87: cancelar a pergunta da variante não junta nada; as gramas escritas valem para a variante', () => {
     const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
     const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };

@@ -96,7 +96,6 @@ function getDefaultMealType() {
 function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRestart = null }) {
   const { profile, meals, setMeals, loadInitialData, setNavGuard, coachPlans, coachPlanItems, session, pantryFoods: storedPantry, mealTemplates: storedTemplates, foodRules: storedRules, pantryLoaded, pantryUserId, loadPantry } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
-  const requestId = useClientRequestId();
   // A despensa (bugs #48/#52, fase C): sugestões ao escrever e os habituais
   // desta refeição. Um alimento da despensa já não é analisado.
   // A que está em memória pode ser de outra conta (sessão trocada sem recarregar).
@@ -120,6 +119,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
   const [openedDay] = useState(mealIdToEdit ? null : dateIso);
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -1139,6 +1140,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     <AnalysisFailure
             detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
             onManual={!isEditing && photos.length > 0
               ? () => { analysis.reset(); itemNameRef.current?.focus(); }
               : undefined}
@@ -1451,7 +1453,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
                       {v.variant_label}<span className="mealreg-chip-sub"> · {Math.round(Number(v.calories_per_100g) || 0)} kcal/100 g</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => { setVariantQueue((q) => q.slice(1)); setFoodError(''); }} className="v2-act">Cancelar</button>
+                  {/* Cancelar leva o foco ao campo do alimento (revisão da 20.ª): ficava no botão que saiu. */}
+                  <button type="button" onClick={() => { setVariantQueue((q) => q.slice(1)); setFoodError(''); itemNameRef.current?.focus(); }} className="v2-act">Cancelar</button>
                 </div>
               </div>
             )}

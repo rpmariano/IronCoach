@@ -1,5 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import { saveNewRecord, KEPT_OLD_TEXT } from './saveResend';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { saveNewRecord, KEPT_OLD_TEXT, NO_ANSWER_TEXT } from './saveResend';
+import { saveError } from './saveFailure';
 
 vi.mock('../lib/supabase', () => ({ invokeEdgeFunctionWithTimeout: vi.fn() }));
 
@@ -72,6 +74,39 @@ describe('saveNewRecord', () => {
     expect(invoke.mock.calls.at(-1)[1].body.client_request_id).toBe(id);
   });
 
+  /* Revisão da 20.ª, ponto 4: sem resposta ao reenvio não se sabe se gravou; a quota, a sessão e o tamanho
+     não são «Tenta de novo» sem fim. */
+  it('o reenvio sem resposta (rede ou timeout): «Não sei se…», com o registo antigo existente', async () => {
+    for (const falha of [rede, { data: null, error: 'demorou', isTimeout: true, status: null }]) {
+      const id = novoId();
+      const invoke = vi.fn().mockResolvedValueOnce(rede).mockResolvedValueOnce(ok({ assessment: { id: 'a1' }, replayed: true })).mockResolvedValueOnce(falha);
+      const body = { client_request_id: id, mode: 'manual', metrics: { weight_kg: 70 } };
+      await saveNewRecord('analyze-body', { body }, 1000, invoke);
+      const res = await saveNewRecord('analyze-body', { body: { ...body, metrics: { weight_kg: 71 } } }, 1000, invoke);
+      expect(res).toMatchObject({ keptOld: true, unknownOutcome: true, error: NO_ANSWER_TEXT });
+      expect(saveError(res).message).toBe(NO_ANSWER_TEXT);
+    }
+  });
+
+  it('a quota, a sessão e o tamanho no reenvio: a resposta como veio, sem repetir, e o registo existe', async () => {
+    const casos = [
+      [{ data: null, error: 'Por hoje já chega.', isQuota: true, quotaScope: 'day', serverText: 'Por hoje já chega.', status: 429 }, (e) => { expect(e.quota).toBe(true); expect(e.noRetry).toBe(true); }],
+      [{ data: null, error: 'Imagem grande.', serverText: 'Imagem grande.', status: 413 }, (e) => expect(e.noRetry).toBe(true)],
+      [{ data: null, error: 'Sessão expirada.', serverText: 'Sessão expirada.', status: 401 }, (e) => expect(e.message).toBe('Sessão expirada.')],
+    ];
+    for (const [resposta, confere] of casos) {
+      const id = novoId();
+      const invoke = vi.fn().mockResolvedValueOnce(rede).mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true })).mockResolvedValueOnce(resposta);
+      const body = { client_request_id: id, mode: 'manual', distance_km: 10 };
+      await saveNewRecord('analyze-run', { body }, 1000, invoke);
+      const res = await saveNewRecord('analyze-run', { body: { ...body, distance_km: 11 } }, 1000, invoke);
+      expect(res).toMatchObject({ ...resposta, keptOld: true });
+      const e = saveError(res);
+      expect(e.keptOld).toBe(true);
+      confere(e);
+    }
+  });
+
   it('409 { retry: true }: repete o pedido com o id', async () => {
     vi.useFakeTimers();
     const invoke = vi.fn()
@@ -81,5 +116,64 @@ describe('saveNewRecord', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect((await p).data.run.id).toBe('r9');
     vi.useRealTimers();
+  });
+});
+
+/* Revisão da 20.ª, ponto 3: o id e os resumos só viviam em memória; depois de um reenvio falhado,
+   recarregar e guardar criava um segundo registo. Agora vivem no rascunho. */
+describe('o pedido no rascunho', () => {
+  const KEY = 'ironcoach:u:user-1:corrida-rascunho:nova';
+  beforeEach(() => { localStorage.clear(); });
+
+  it('recarregar a meio: o mesmo id, e os resumos de antes fazem o reenvio', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ distance: '10' }));
+    const m1 = await import('./clientRequestId');
+    const h1 = renderHook(() => m1.useClientRequestId(KEY));
+    const id = h1.result.current.get();
+    const body = { client_request_id: id, mode: 'manual', distance_km: 10 };
+    const inv1 = vi.fn().mockResolvedValueOnce(rede);
+    await saveNewRecord('analyze-run', { body }, 1000, inv1);
+    h1.unmount();
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`))).toMatchObject({ id, sums: [expect.any(String)] });
+
+    // Recarregar: os módulos de novo, sem nada em memória.
+    vi.resetModules();
+    const m2 = await import('./clientRequestId');
+    const s2 = await import('./saveResend');
+    const h2 = renderHook(() => m2.useClientRequestId(KEY));
+    expect(h2.result.current.get()).toBe(id);
+    const inv2 = vi.fn().mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true })).mockResolvedValueOnce(ok({ run: { id: 'r1', distance_km: 11 } }));
+    const res = await s2.saveNewRecord('analyze-run', { body: { ...body, distance_km: 11 } }, 1000, inv2);
+    expect(inv2.mock.calls[1][1].body).toEqual({ ...body, distance_km: 11, resend: true, run_id: 'r1' });
+    expect(res.data.run.distance_km).toBe(11);
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).recordId).toBe('r1');
+  });
+
+  it('o caminho contrário: renew() e o rascunho apagado levam o pedido; sem rascunho, um id novo', async () => {
+    const { useClientRequestId } = await import('./clientRequestId');
+    const { clearPersistedFormDraft } = await import('./formDraftPersistence');
+    localStorage.setItem(KEY, '{}');
+    const h = renderHook(() => useClientRequestId(KEY));
+    const id = h.result.current.get();
+    h.result.current.renew();
+    expect(localStorage.getItem(`${KEY}:pedido`)).toBeNull();
+    expect(h.result.current.get()).not.toBe(id);
+    clearPersistedFormDraft(KEY);
+    expect(localStorage.getItem(`${KEY}:pedido`)).toBeNull();
+    // Um pedido que ficou sem o rascunho dele não passa o id antigo a um registo novo.
+    localStorage.setItem(`${KEY}:pedido`, JSON.stringify({ id: 'velho', sums: ['x'], recordId: 'r0' }));
+    const h2 = renderHook(() => useClientRequestId(KEY));
+    const novo = h2.result.current.get();
+    expect(novo).not.toBe('velho');
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`))).toEqual({ id: novo, sums: [], recordId: null });
+  });
+
+  it('rascunho antigo, sem pedido: como hoje (um id novo, guardado)', async () => {
+    const { useClientRequestId } = await import('./clientRequestId');
+    localStorage.setItem(KEY, JSON.stringify({ distance: '10' }));
+    const h = renderHook(() => useClientRequestId(KEY));
+    const id = h.result.current.get();
+    expect(id).toMatch(/[0-9a-f-]{36}/);
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).id).toBe(id);
   });
 });

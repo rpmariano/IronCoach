@@ -107,18 +107,26 @@ export function readUntouched(metrics, fromRead) {
     .map(([k]) => k);
 }
 
+const lidoValido = (v) => typeof v === 'number' && Number.isFinite(v);
+
 /** O lido nos prints entra nos campos vazios e nos que vieram da leitura anterior sem ninguém lhes mexer
  *  (reler substitui os lidos; 20.ª crítica, P1 7). O que ele escreveu ganha, e só esses contam como
- *  «ficaram os teus». Devolve também `fromRead`, os campos que esta leitura preencheu. */
-export function mergeBodyPreview(metrics, previewMetrics, previousFromRead = null) {
+ *  «ficaram os teus». Devolve também `fromRead`, os campos que vêm de uma leitura.
+ *  Revisão da 20.ª, ponto 2: uma leitura sem nenhum valor não mexe em nada; um lido intacto só muda se a
+ *  leitura nova trouxer valor para ele, ou se um print da leitura de onde veio já saiu (`sourceGone`). */
+export function mergeBodyPreview(metrics, previewMetrics, previousFromRead = null, { sourceGone = false } = {}) {
+  const trazidos = BODY_METRICS.filter((m) => lidoValido(previewMetrics?.[m.key]));
+  if (!trazidos.length) return { metrics: { ...metrics }, filled: 0, kept: 0, fromRead: { ...(previousFromRead || {}) } };
   const next = { ...metrics };
-  for (const k of readUntouched(metrics, previousFromRead)) next[k] = '';
+  const fromRead = {};
+  for (const k of readUntouched(metrics, previousFromRead)) {
+    if (lidoValido(previewMetrics?.[k]) || sourceGone) next[k] = '';
+    else fromRead[k] = previousFromRead[k];
+  }
   let filled = 0;
   let kept = 0;
-  const fromRead = {};
-  for (const m of BODY_METRICS) {
-    const v = previewMetrics?.[m.key];
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+  for (const m of trazidos) {
+    const v = previewMetrics[m.key];
     if (isBlank(next[m.key])) { next[m.key] = String(v); filled += 1; fromRead[m.key] = v; }
     else if (Number(next[m.key]) !== v) kept += 1;
   }
@@ -173,7 +181,6 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   const { showToast } = useToast();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
-  const requestId = useClientRequestId();
 
   const isEditing = !!assessmentIdToEdit;
 
@@ -186,6 +193,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   // Aberta num dia escolhido (Calendário), o rascunho é desse dia: o livre, de outro dia, fica como está.
   const [openedDay] = useState(assessmentIdToEdit ? null : dateIso);
   const draftStorageKey = useMemo(() => (openedDay ? dayDraftKey(freeDraftKey, openedDay) : freeDraftKey), [freeDraftKey, openedDay]);
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação.
   const restoredForKeyRef = useRef(null);
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
@@ -231,6 +240,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const readPhotosRef = useRef(null);
   const readSeqRef = useRef(0);
   const readGenRef = useRef(0);
+  /* Revisão da 20.ª, ponto 6: saiu um print da leitura e ficam outros; eles pedem nova leitura, e nessa os
+     lidos intactos que ela não trouxer saem (não se sabe de que print vinham). */
+  const readGoneRef = useRef(false);
+  // Os índices dos prints lidos, do rascunho, à espera de as fotos voltarem do IndexedDB.
+  const pendingReadIdxRef = useRef(null);
 
   const [metrics, setMetrics] = useState({});
   // As métricas de agora, para a leitura (que demora) se juntar ao que ele
@@ -350,14 +364,25 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (persisted.metricTexts) { setMetricTexts(persisted.metricTexts); setRestoreSeq((n) => n + 1); }
     if (persisted.readState) setReadState(persisted.readState);
     if (persisted.fromRead) setFromRead(persisted.fromRead);
+    if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
+    if (persisted.readGone) readGoneRef.current = true;
     setIsFormDirty(true);
   }, [assessmentIdToEdit, draftStorageKey]);
 
   // O rascunho (com debounce) enquanto houver alterações por gravar; as fotos
   // à parte, em IndexedDB (draftMediaPersistence.js). Com a confirmação à
   // vista o registo está gravado: não volta a guardar-se.
-  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState, fromRead }, { isDirty: dirtyForReal && !confirmation });
-  usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => { setPhotos(v); setIsFormDirty(true); });
+  /* Os prints lidos vão no rascunho pela posição (revisão da 20.ª, menor): reaberto, sem eles, tirar o print
+     lido não largava os valores dele. */
+  const readIdx = readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null;
+  usePersistedFormDraft(draftStorageKey, { date, assessmentTime, notes, metrics, metricTexts, readState, fromRead, readIdx, readGone: readGoneRef.current }, { isDirty: dirtyForReal && !confirmation });
+  usePersistedDraftMedia(assessmentIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => {
+    if (pendingReadIdxRef.current && Array.isArray(v)) {
+      readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
+      pendingReadIdxRef.current = null;
+    }
+    setPhotos(v); setIsFormDirty(true);
+  });
 
   // A hora é obrigatória: sem ela a Carol não sabe em que condições foi a pesagem.
   const requireAssessmentTime = () => {
@@ -519,10 +544,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   /* Tirar um print já lido (19.ª crítica, P2): a leitura deixava de valer e obrigava a reler, com os valores
      dela à vista. Os valores ficam (são os do formulário), a leitura vale para os prints que ficam, e há
      «Anular». Sem prints, a leitura sai. */
-  /* Tirar um print lido. Com outros prints lidos, a leitura vale para os que ficam (19.ª crítica, P2: não se
-     sabe de qual veio cada valor, e reler substitui os lidos). Sem nenhum, os valores que vieram da leitura
-     e ninguém mudou saem com ele; os escritos ficam (20.ª crítica, P1 7). Uma leitura a meio fica
-     ultrapassada. «Anular» repõe o print, e os valores e a leitura de antes; se entretanto houve leitura
+  /* Tirar um print lido. Com outros prints lidos, eles pedem nova leitura (revisão da 20.ª, ponto 6: na
+     19.ª a leitura valia para os que ficavam, e os valores do print errado ficavam sem aviso); nela, os
+     lidos intactos que ela não trouxer saem. Sem nenhum, os valores que vieram da leitura e ninguém mudou
+     saem com ele; os escritos ficam (20.ª crítica, P1 7). Uma leitura a meio fica ultrapassada. «Anular» repõe o print, e os valores e a leitura de antes; se entretanto houve leitura
      nova, repõe só o print, por ler. */
   const removePhoto = (idx) => {
     const removido = photos[idx];
@@ -536,7 +561,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const largar = ultimoLido ? readUntouched(metrics, fromRead) : [];
     const antes = {
       readState, readAttempt, printQuestions, printAnswers, readNote, fromRead,
-      readPhotos: readPhotosRef.current, gen: readGenRef.current,
+      readPhotos: readPhotosRef.current, gen: readGenRef.current, gone: readGoneRef.current,
       valores: Object.fromEntries(largar.map((k) => [k, metrics[k]])),
     };
     readSeqRef.current += 1;
@@ -546,13 +571,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       setMetrics((m) => { const n = { ...m }; for (const k of largar) n[k] = ''; return n; });
       setMetricTexts((prev) => { const n = { ...prev }; for (const k of largar) delete n[k]; return n; });
     }
-    if (lida && lidosQueFicam && restantes.length) {
-      setReadState({ ...readState, count: restantes.length });
-    } else {
-      setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
-    }
+    // Revisão da 20.ª, ponto 6: os prints lidos que ficam pedem nova leitura (os valores ficam, à espera dela).
+    setReadState(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+    if (foiLido && lidosQueFicam) readGoneRef.current = true;
     if (foiLido && readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
-    if (ultimoLido) { setFromRead({}); readPhotosRef.current = null; setReadNote(null); }
+    if (ultimoLido) { setFromRead({}); readPhotosRef.current = null; setReadNote(null); readGoneRef.current = false; }
     if (!restantes.length) setReadNote(null);
     setIsFormDirty(true);
     /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
@@ -562,7 +585,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       if (readGenRef.current !== antes.gen) return true; // leitura nova: o print volta por ler
       setReadState(antes.readState); setReadAttempt(antes.readAttempt);
       setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
-      setFromRead(antes.fromRead); readPhotosRef.current = antes.readPhotos;
+      setFromRead(antes.fromRead); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.gone;
       setMetrics((m) => { const n = { ...m }; for (const [k, v] of Object.entries(antes.valores)) if (isBlank(n[k])) n[k] = v; return n; });
       return true;
     });
@@ -590,10 +613,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
       const preview = data?.preview || {};
-      const merged = mergeBodyPreview(metricsRef.current, preview.metrics, fromReadRef.current);
+      const merged = mergeBodyPreview(metricsRef.current, preview.metrics, fromReadRef.current, { sourceGone: readGoneRef.current });
       setMetrics(merged.metrics);
       setFromRead(merged.fromRead);
       readPhotosRef.current = lidas;
+      readGoneRef.current = false;
       readGenRef.current += 1;
       /* O texto por ler de um campo que a leitura preencheu sai, e o campo mostra o valor lido (revisão da
          19.ª, médio 10: «abc» ficava no texto e travava o guardar). */
@@ -728,6 +752,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     <AnalysisFailure
           detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
           onManual={() => analysis.reset()}
           manualLabel="Rever os valores"
         >

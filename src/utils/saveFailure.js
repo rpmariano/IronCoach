@@ -25,6 +25,8 @@ export function saveError(res) {
   if (res?.isQuota) { err.quota = true; err.quotaScope = res.quotaScope ?? null; }
   // A imagem demasiado grande (413, analyze-*): repetir com a mesma imagem dava o mesmo.
   if (res?.isQuota || res?.status === 413) err.noRetry = true;
+  // O registo já existe (um reenvio que falhou, saveResend): quem mostra não diz «ainda não ficou».
+  if (res?.keptOld) err.keptOld = true;
   return markLogged(err);
 }
 

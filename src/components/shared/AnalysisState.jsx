@@ -1,4 +1,4 @@
-import { SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT } from '../../utils/clientRequestId';
+import { SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT, KEPT_OLD_TEXT, NO_ANSWER_TEXT, QUOTA_KEPT_OLD_TEXT } from '../../utils/clientRequestId';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LogoLoader from './LogoLoader';
@@ -240,12 +240,13 @@ export function AnalysisSkeleton({
  *   children     o que fazer, dito por quem monta
  *   detail       a mensagem da Edge Function: distingue «tenta outra vez» de «isto não se resolve sozinho»
  *   onManual     alternativa manual (rótulo: manualLabel)
+ *   keptOld      o registo já existe (um reenvio que falhou): a quota não diz «ainda não ficou»
  *   quota        false | true | 'hour' | 'day' | 'final' — a quota (429) ou uma recusa final: a frase é a
  *                do servidor, sem causa técnica. «Por hoje chega» só no limite diário.
  */
 export const QUOTA_KEPT_TEXT = 'Ainda não ficou guardado. O que escreveste fica aqui.';
 
-export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false }) {
+export function AnalysisFailure({ title, children, detail, onManual, manualLabel = 'Seguir sem os prints', quota = false, keptOld = false }) {
   const cause = quota === 'final' ? 'final' : quota ? 'quota' : classifyAnalysisFailure(detail);
   const causa = quota
     ? { title: quota === 'day' ? 'Por hoje chega' : quota === 'final' ? 'Não consegui usar esta imagem' : 'Uma pausa', lead: null }
@@ -259,7 +260,8 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
      («As fotos ficaram guardadas.») ficava a dizer que guardou e que não guardou. */
   /* A ligação que falhou ao guardar já diz tudo (19.ª crítica, A3-6): por cima, «A ligação falhou… podes
      seguir sem os prints» e, por baixo, «Pode já ter ficado guardado», duas coisas na mesma caixa. */
-  if (!quota && (/^Não consegui guardar/.test(String(detail || '')) || detail === SAVE_NETWORK_TEXT || detail === SAVE_RETRY_SAFE_TEXT)) {
+  // O reenvio que falhou (saveResend) também diz tudo sozinho (revisão da 20.ª).
+  if (!quota && (/^Não consegui guardar/.test(String(detail || '')) || [SAVE_NETWORK_TEXT, SAVE_RETRY_SAFE_TEXT, KEPT_OLD_TEXT, NO_ANSWER_TEXT].includes(detail))) {
     return (
       <div ref={ref} tabIndex={-1} role="alert" data-testid="analysis-failure" data-cause="save" className="v2-fail">
         <p>{detail}</p>
@@ -276,7 +278,7 @@ export function AnalysisFailure({ title, children, detail, onManual, manualLabel
         {!repeteTitulo && <><b>{title || causa.title}.</b>{' '}</>}
         {quota ? (detail || null) : <>{causa.lead && <>{causa.lead} </>}{children}</>}
       </p>
-      {quota && quota !== 'final' && <p data-testid="analysis-failure-kept" className="v2-fail-why">{QUOTA_KEPT_TEXT}</p>}
+      {quota && quota !== 'final' && <p data-testid="analysis-failure-kept" className="v2-fail-why">{keptOld ? QUOTA_KEPT_OLD_TEXT : QUOTA_KEPT_TEXT}</p>}
       {detail && !quota && <p data-testid="analysis-failure-detail" className="v2-fail-why">{detail}</p>}
       {onManual && <button type="button" className="v2-btn is-quiet is-sm is-auto mt-0" onClick={onManual}>{manualLabel}</button>}
     </div>

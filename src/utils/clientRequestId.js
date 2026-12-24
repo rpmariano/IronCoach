@@ -20,14 +20,62 @@ export function newClientRequestId() {
   });
 }
 
-/** O id do formulário: `get()` devolve sempre o mesmo até `renew()`. */
-export function useClientRequestId() {
+/** Onde fica o pedido de um rascunho: o id, os resumos dos corpos enviados com ele e o id do registo
+ *  já gravado (revisão da 20.ª, ponto 3). Ao lado da chave do rascunho, e apaga-se com ele
+ *  (clearPersistedFormDraft). Só em memória, recarregar a meio de um reenvio falhado criava outro registo. */
+export const requestStorageKey = (draftKey) => (draftKey ? `${draftKey}:pedido` : null);
+
+export function readRequestState(draftKey) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(k) || 'null');
+    return s && typeof s.id === 'string' ? s : null;
+  } catch { return null; }
+}
+export function writeRequestState(draftKey, state) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return;
+  try { localStorage.setItem(k, JSON.stringify(state)); } catch { /* sem storage: fica em memória */ }
+}
+export function clearRequestState(draftKey) {
+  const k = requestStorageKey(draftKey);
+  if (!k) return;
+  try { localStorage.removeItem(k); } catch { /* sem storage */ }
+}
+
+// O rascunho de cada id em uso, para o saveResend guardar lá os resumos.
+const draftOfId = new Map();
+export const draftKeyOfRequest = (id) => draftOfId.get(id) || null;
+
+/** O id do formulário: `get()` devolve sempre o mesmo até `renew()`. Com `draftKey`, o id vem do
+ *  rascunho (reaberto depois de recarregar, é o mesmo) e fica lá. Rascunhos antigos sem ele: um novo. */
+export function useClientRequestId(draftKey = null) {
   const ref = useRef(null);
+  const keyRef = useRef(draftKey);
+  keyRef.current = draftKey;
   const get = useCallback(() => {
-    if (!ref.current) ref.current = newClientRequestId();
+    if (!ref.current) {
+      const key = keyRef.current;
+      /* Só com o rascunho dele: um pedido que ficou sem rascunho daria o id de um registo antigo a um
+         registo novo, e o reenvio gravava por cima dele. */
+      let temRascunho = false;
+      try { temRascunho = !!key && localStorage.getItem(key) != null; } catch { /* sem storage */ }
+      if (!temRascunho) clearRequestState(key);
+      const saved = temRascunho ? readRequestState(key) : null;
+      ref.current = saved?.id || newClientRequestId();
+      if (key) {
+        draftOfId.set(ref.current, key);
+        if (!saved) writeRequestState(key, { id: ref.current, sums: [], recordId: null });
+      }
+    }
     return ref.current;
   }, []);
-  const renew = useCallback(() => { ref.current = newClientRequestId(); }, []);
+  const renew = useCallback(() => {
+    if (ref.current) draftOfId.delete(ref.current);
+    clearRequestState(keyRef.current);
+    ref.current = null;
+  }, []);
   return { get, renew };
 }
 
@@ -37,6 +85,15 @@ export function upsertById(list, row) {
   if (!row?.id) return [row, ...(list || [])];
   return [row, ...(list || []).filter((r) => r?.id !== row.id)];
 }
+
+/** O reenvio (saveResend.js) com erro respondido pelo servidor: o registo ficou como estava. Aprovada
+ *  pelo Rui (2026-12-23). */
+export const KEPT_OLD_TEXT = 'Ficou guardado, mas com os valores da primeira tentativa. Tenta de novo para guardar os de agora.';
+/** O reenvio sem resposta (timeout ou rede): pode ter gravado. Aprovada pelo Rui (2026-12-23); só é
+ *  verdade com o id e os resumos no rascunho, também depois de recarregar. */
+export const NO_ANSWER_TEXT = 'Não sei se os valores de agora ficaram guardados. Tenta de novo: não ficas com o registo a dobrar.';
+/** A quota depois de um reenvio: o registo existe, com os valores de antes. POR APROVAR. */
+export const QUOTA_KEPT_OLD_TEXT = 'Ficou guardado com os valores da primeira tentativa. O que escreveste agora fica aqui.';
 
 /** A mensagem de uma gravação que falhou: num timeout ou numa falha de rede o registo pode já ter
  *  ficado gravado no servidor — e tentar outra vez já não o repete. */

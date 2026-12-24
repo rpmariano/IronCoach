@@ -35,6 +35,8 @@ export default function useAnalysis({ kind = null } = {}) {
   // A quota (429): a frase da Carol fica em `error`, e não há «Tentar de novo». false, ou o
   // limite batido — 'day' | 'hour' | true (sem o campo) — para o título do aviso.
   const [quota, setQuota] = useState(false);
+  // O reenvio falhou com o registo já gravado (saveResend, `keptOld`): a quota não diz «ainda não ficou».
+  const [keptOld, setKeptOld] = useState(false);
   // A última tarefa corrida, para o "Tentar de novo" a repetir tal e qual.
   const lastTaskRef = useRef(null);
 
@@ -44,6 +46,7 @@ export default function useAnalysis({ kind = null } = {}) {
     setStatus('analyzing');
     setError(null);
     setQuota(false);
+    setKeptOld(false);
     try {
       const result = await task();
       setStatus('idle');
@@ -57,6 +60,7 @@ export default function useAnalysis({ kind = null } = {}) {
       setError(err?.message || '');
       // 'final': outra recusa sem volta (a imagem demasiado grande) — sem «Tentar de novo» também.
       setQuota(isQuotaError(err) ? (err.quotaScope || true) : (isNoRetryError(err) ? 'final' : false));
+      setKeptOld(!!err?.keptOld);
       setStatus('error');
       return undefined;
     }
@@ -71,12 +75,14 @@ export default function useAnalysis({ kind = null } = {}) {
     setStatus('idle');
     setError(null);
     setQuota(false);
+    setKeptOld(false);
   }, []);
 
   return {
     status,
     error,
     quota,
+    keptOld,
     run,
     retry,
     reset,

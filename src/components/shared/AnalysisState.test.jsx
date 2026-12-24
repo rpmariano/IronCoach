@@ -430,3 +430,26 @@ describe('AnalysisSkeleton — legível nos três temas', () => {
     }
   });
 });
+
+/* Revisão da 20.ª: as frases do reenvio (saveResend) dizem tudo sozinhas; apareciam por baixo de «Não
+   consegui analisar». A quota depois de um reenvio não diz «Ainda não ficou guardado» (o registo existe). */
+describe('AnalysisFailure: o reenvio que falhou', () => {
+  it('KEPT_OLD_TEXT e NO_ANSWER_TEXT sozinhas', async () => {
+    const { KEPT_OLD_TEXT, NO_ANSWER_TEXT } = await import('../../utils/clientRequestId');
+    for (const t of [KEPT_OLD_TEXT, NO_ANSWER_TEXT]) {
+      const { unmount } = render(<AnalysisFailure detail={t}>Podes tentar de novo.</AnalysisFailure>);
+      const f = screen.getByTestId('analysis-failure');
+      expect(f).toHaveAttribute('data-cause', 'save');
+      expect(f.textContent).toBe(t);
+      unmount();
+    }
+  });
+  it('a quota com o registo já gravado: a frase dele, não «Ainda não ficou guardado»', async () => {
+    const { QUOTA_KEPT_OLD_TEXT } = await import('../../utils/clientRequestId');
+    const { unmount } = render(<AnalysisFailure quota="day" keptOld detail="Por hoje já chega." />);
+    expect(screen.getByTestId('analysis-failure-kept')).toHaveTextContent(QUOTA_KEPT_OLD_TEXT);
+    unmount();
+    render(<AnalysisFailure quota="day" detail="Por hoje já chega." />);
+    expect(screen.getByTestId('analysis-failure-kept')).toHaveTextContent('Ainda não ficou guardado.');
+  });
+});

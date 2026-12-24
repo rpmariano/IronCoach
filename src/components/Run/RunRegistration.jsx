@@ -337,7 +337,6 @@ const parciaisAssinatura = (parciais) => JSON.stringify((parciais || []).map((s)
 function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestart = null }) {
   const { profile, runs, setRuns, setNavGuard, shoes, raceEvents, coachPlans, coachPlanItems } = useAppStore();
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
-  const requestId = useClientRequestId();
 
   
 
@@ -444,6 +443,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       : openedDay && !openedPlanItemId ? dayDraftKey(freeDraftKey, openedDay) : planItemDraftKey(freeDraftKey, openedPlanItemId)),
     [freeDraftKey, openedDay, openedPlanItemId, openedRaceId],
   );
+  // O id do pedido vive no rascunho (revisão da 20.ª, ponto 3): recarregar não cria outro registo.
+  const requestId = useClientRequestId(draftStorageKey);
   // Só tenta restaurar UMA VEZ por sessão de edição/criação — sem isto, o
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
@@ -549,6 +550,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Memórias, mesmo por baixo do diploma; "Aplicar" preenche os campos de
   // "O resultado".
   const diplomaReading = useDiplomaReading();
+  const diplomaPromiseRef = useRef(null);
   const [completedRaceType, setCompletedRaceType] = useState(
     raceTypeFromRaceEvent(initialRace) || planItem?.race_type || '10k'
   );
@@ -1524,8 +1526,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
          guardar o registo, por isso continua a poder corrigir qualquer campo
          antes disso. Um PDF não se lê (o hook ignora-o). */
       if (isRaceMode) {
-        const reading = await sameAccount(diplomaReading.ask(memory));
-        if (reading) applyDiplomaReading(reading);
+        // Guardar a meio da leitura espera por ela (revisão da 20.ª, ponto 1).
+        const p = sameAccount(diplomaReading.ask(memory)).then((reading) => {
+          if (diplomaPromiseRef.current !== p) return;
+          diplomaPromiseRef.current = null;
+          if (reading) applyDiplomaReading(reading);
+        }, () => { if (diplomaPromiseRef.current === p) diplomaPromiseRef.current = null; });
+        diplomaPromiseRef.current = p;
+        await p;
       }
     }
   };
@@ -2395,6 +2403,19 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const isBypass = forceBypassMissing === true;
     const isForceReanalyze = forceReanalyze === true;
     if (savingRef.current) return;
+    /* Revisão da 20.ª, ponto 1: guardar a meio da leitura do diploma perdia-a (o tempo oficial ficava de
+       fora). Espera por ela, em «A guardar…», e guarda com os campos já preenchidos por ela. */
+    if (diplomaPromiseRef.current) {
+      savingRef.current = true;
+      setIsSubmitting(true);
+      try { await diplomaPromiseRef.current; } catch { /* falhada: guarda-se sem ela */ }
+      // Um render para os campos da leitura chegarem ao guardar de agora.
+      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 0));
+      savingRef.current = false;
+      setIsSubmitting(false);
+      return latestSaveRef.current.handleSaveCorrida(forceBypassMissing, forceReanalyze);
+    }
 
     if (!runName.trim()) {
       failValidation(`Preenche o nome da ${nomeReg}.`);
@@ -3097,6 +3118,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     <AnalysisFailure
           detail={analysis.error}
             quota={analysis.quota}
+            keptOld={analysis.keptOld}
           onManual={showToggle && runPhotos.some((p) => p.base64) && !createdRunRef.current
             ? () => { analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); }
             : undefined}
@@ -3727,7 +3749,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             onDiplomaFile={handleDiplomaFile}
             onMedalFile={handleMedalFile}
             onPhotoFiles={handleRacePhotoFiles}
-            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); setIsFormDirty(true); }}
+            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); diplomaPromiseRef.current = null; setIsFormDirty(true); }}
             onRemoveMedal={() => { setMedal(null); setIsFormDirty(true); }}
             onRemovePhoto={(i) => { setRacePhotos(prev => prev.filter((_, idx) => idx !== i)); setIsFormDirty(true); }}
             error={memoryError}
