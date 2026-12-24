@@ -187,7 +187,9 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
     if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = numberTextProblem('metros', draft.elevation_gain_m);
     else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
     // Com limite por km (20.ª crítica, P2), a mesma regra do arranque (plausibleValues.js).
-    else if (distance > 0 && raceClimbPerKmProblem(elevation, distance)) errors.elevation = raceClimbPerKmProblem(elevation, distance);
+    // Uma prova já gravada com a subida e a distância em que ninguém mexeu não trava (revisão do bloco B, pequenos).
+    else if (distance > 0 && raceClimbPerKmProblem(elevation, distance)
+      && !(Number(saved?.elevation_gain_m) === elevation && Number(saved?.distance_km) === distance)) errors.elevation = raceClimbPerKmProblem(elevation, distance);
   }
   const time = draft.target_time?.trim();
   const pace = draft.target_pace?.trim();

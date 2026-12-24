@@ -292,6 +292,29 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     expect(screen.getByTestId('ra-erro-name')).toBeInTheDocument();
   });
 
+  /* Revisão do bloco B, pequenos: a subida por km já gravada travava guardar uma prova em que ele só mudava outra
+     coisa. */
+  describe('a subida por km de uma prova já gravada', () => {
+    const TRAIL = { ...EXISTING_RACE, race_type: 'trail', distance_km: 5, elevation_gain_m: 6000 };
+    const guardar = () => fireEvent.click(screen.getAllByRole('button', { name: /^Guardar (prova|alterações)$/i }).at(-1));
+    it('mudar só o nome não trava pela subida', () => {
+      useAppStore.setState({ raceEvents: [TRAIL], editingRaceId: 'race-1' });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Trilho do Tejo' } });
+      guardar();
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
+    });
+    it('o caminho contrário: mudar a subida para outra acima do limite trava', () => {
+      useAppStore.setState({ raceEvents: [TRAIL], editingRaceId: 'race-1' });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(document.getElementById('ra-desnivel-subida-m') || screen.getByLabelText(/Subida/i), { target: { value: '7000' } });
+      guardar();
+      expect(screen.getByTestId('ra-erro-elevation')).toBeInTheDocument();
+    });
+  });
+
   // 16.ª crítica, P3: a mesma frase da corrida.
   it('objetivo «99:99:99»: os minutos e os segundos vão até 59', () => {
     renderAgenda();
