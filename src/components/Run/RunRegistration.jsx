@@ -2876,6 +2876,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // A hora e o tipo de agora (uma leitura usa o valor de quando acaba, não o de quando se carregou em «Ler»).
   const extrasAgoraRef = useRef({});
   extrasAgoraRef.current = { runStartTime, runTrainingType };
+  /* O plano e o tipo de registo de agora, para a leitura que chega depois (achado do teste ao acaso): mudar de
+     treino do plano com a leitura a correr fazia o tipo lido seguir o plano de quando ela foi pedida. */
+  const escolhaAgoraRef = useRef({});
+  escolhaAgoraRef.current = { planChoice, runKind };
   liveForm.current = {
     runDistance, runDuration, officialTime, position, elevationGain, elevationLoss, cadence, maxCadence, calories,
     vo2Max, avgHeartRate, maxHeartRate, sweatLossMl, totalSteps, maxPace, aerobicThreshold, anaerobicThreshold,
@@ -2957,8 +2961,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
          2026-11-30; qualquer um pode vir a null): campos como os outros, só no Design v2 (com ele desligado a
          leitura faz o que fazia). O tipo nunca quando o plano ou o «Registar sessão» o deram. */
       const readTime = normalizeStartTime(read.start_time);
-      const tipoLido = v2 && typeof read.training_type === 'string' && runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
-        && now.runTrainingType !== WALK_TRAINING_TYPE && !planChoice && !cameFromHomePlan
+      const escolha = escolhaAgoraRef.current;
+      const tipoLido = v2 && typeof read.training_type === 'string' && escolha.runKind === 'treino' && read.training_type !== WALK_TRAINING_TYPE
+        && now.runTrainingType !== WALK_TRAINING_TYPE && !escolha.planChoice && !cameFromHomePlan
         && RUN_TRAINING_TYPES.some((t) => t.key === read.training_type) ? read.training_type : null;
       const horaLida = v2 && readTime ? readTime : null;
       if (tipoLido) trazidos.add('runTrainingType');

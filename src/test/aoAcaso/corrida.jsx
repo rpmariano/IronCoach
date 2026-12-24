@@ -1,0 +1,332 @@
+/* Registo de corrida ao acaso (revisão do print trocado, 3.ª ronda): sequências de toques geradas de uma semente fixa,
+   comparadas, passo a passo, com um modelo escrito da regra e não do código. Partiu da sonda do revisor (rev20p).
+
+   A regra, como está no modelo:
+   - cada campo tem uma origem: vazio, alvo (do plano ou da prova), lido (de um print) ou escrito (por ele);
+   - o que ele escreveu fica sempre; a leitura substitui os lidos, os alvos e os vazios;
+   - tirar um print lido larga logo todos os lidos (voltam ao alvo ou a vazios), mesmo com outros prints a ficar, que
+     passam a estar por ler;
+   - trocar de treino do plano ou de prova muda os alvos e os vazios, nunca os lidos nem os escritos; os alvos da prova
+     substituem todos os do treino (a duração fica vazia) e o treino deixa de estar ligado;
+   - «Seguir sem os prints» larga os lidos, e o «Anular» devolve os prints e o que saiu e continua igual;
+   - recarregar guarda tudo; o que se guarda é o que está no ecrã, e nunca um valor de um print que já saiu. */
+import React from 'react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { useAppStore } from '../../store';
+import RunRegistration from '../../components/Run/RunRegistration';
+import { ToastProvider } from '../../components/shared/ToastProvider';
+import { setDesignV2 } from '../../utils/designV2';
+import { todayISO } from '../../lib/utils';
+import { draftMediaStore } from '../../utils/draftMediaPersistence';
+import { formatDuration } from '../../utils/run';
+
+export const media = new Map();
+draftMediaStore.load = async (k) => media.get(k);
+draftMediaStore.save = async (k, v) => { media.set(k, v); };
+draftMediaStore.remove = async (k) => { media.delete(k); };
+draftMediaStore.entriesFor = async (k) => [...media.entries()].filter(([x]) => x.startsWith(k + '::'));
+draftMediaStore.removeAllFor = async (k) => { for (const x of [...media.keys()]) if (x.startsWith(k + '::')) media.delete(x); };
+draftMediaStore.clearAll = async () => media.clear();
+
+const T = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
+const HOJE = todayISO();
+const IT = {
+  A: { id: 'itA', plan_id: 'p1', planned_date: HOJE, kind: 'corrida', training_type: 'longo', status: 'pendente', title: 'Longo', target_distance_km: 15, target_duration: 5400, elevation_gain_m: 120 },
+  B: { id: 'itB', plan_id: 'p1', planned_date: HOJE, kind: 'corrida', training_type: 'recuperacao', status: 'pendente', title: 'Leve', target_distance_km: 8 },
+};
+const PR = {
+  A: { id: 'ra', name: 'Meia A', date: HOJE, distance_km: 21.1, elevation_gain_m: 200, start_time: '00:09:00', race_type: 'estrada', race_priority: 'a', target_time: '1:52:00', status: 'agendada' },
+  B: { id: 'rb', name: 'Dez B', date: HOJE, distance_km: 10, race_type: 'estrada', race_priority: 'a', target_time: '0:50:00', status: 'agendada' },
+};
+const alvoPlano = (i) => ({ dist: String(i.target_distance_km), dur: i.target_duration ? formatDuration(i.target_duration) : '', dplus: i.elevation_gain_m ? String(i.elevation_gain_m) : '', tipo: i.training_type, hora: '' });
+const alvoProva = (r) => ({ dist: String(r.distance_km), dur: '', dplus: r.elevation_gain_m ? String(r.elevation_gain_m) : '', hora: r.start_time ? r.start_time.slice(0, 5) : '', tipo: '' });
+const SEM = { dist: '', dur: '', dplus: '', hora: '', tipo: 'continuo' };
+export const IDS = { dist: ['rr-distancia'], dur: ['rr-duracao'], dplus: ['rr-desnivel-subida-m'], fc: ['rr-fc-media-bpm'], hora: ['rr-hora-da-corrida', 'rr-hora-da-prova'], tipo: ['rr-tipo-de-treino'], of: ['rr-tempo-oficial'], pos: ['rr-posicao'] };
+const RK = { dist: 'distance_km', dur: 'duration_seconds', dplus: 'elevation_gain_m', fc: 'avg_heart_rate_bpm', of: 'official_time_seconds', pos: 'position', hora: 'start_time', tipo: 'training_type' };
+const el = (f) => IDS[f].map((i) => document.getElementById(i)).find(Boolean) || null;
+const nrm = (v) => String(v ?? '').replace(',', '.');
+export const ver = (f) => { const e = el(f); return e ? nrm(e.value) : null; };
+const fmtRead = (f, v) => (f === 'dur' || f === 'of' ? formatDuration(v) : String(v));
+const btn = (re) => screen.queryAllByRole('button', { name: re, hidden: true }).find((b) => !b.disabled) || null;
+const abre = () => { const b = btn(/^Preencher à mão$/); if (b) fireEvent.click(b); document.querySelectorAll('details').forEach((d) => { d.open = true; }); };
+
+/* op: { t: tipo, ... }. Devolve null se tudo certo, ou a primeira falha. O modelo (m) é escrito da regra. */
+export async function corre(mocks, cenario, ops, { log = null } = {}) {
+  cleanup(); media.clear(); localStorage.clear(); act(() => setDesignV2(true));
+  mocks.updates.length = 0; mocks.invoke.mockReset();
+  let pend = null; let modoFalha = false; const envios = [];
+  mocks.invoke.mockImplementation((fn, o) => {
+    if (fn === 'analyze-diploma') return Promise.resolve({ data: { reading: mocks.diploma }, error: null });
+    if (o.body.mode === 'preview') return new Promise((res) => { pend = res; });
+    envios.push(o.body);
+    if (modoFalha) return Promise.resolve({ data: null, error: 'x', status: 500 });
+    return Promise.resolve({ data: { run: { id: 'r1', date: o.body.date, kind: o.body.kind, name: o.body.name, training_type: o.body.training_type, distance_km: 10, duration_seconds: 3000, details: {}, photo_paths: [] } }, error: null });
+  });
+  const prefill = {};
+  if (cenario === 'inicio') prefill.planItemPrefill = IT.A;
+  if (cenario === 'hub') prefill.runRacePrefill = { raceId: 'ra' };
+  const base = { profile: { id: 'user-1' }, runs: [], shoes: [], raceEvents: [PR.A, PR.B], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }], coachPlanItems: [IT.A, IT.B], runRacePrefill: null, planItemPrefill: null, navGuard: null };
+  const monta = () => { useAppStore.setState({ ...base, ...prefill }); return render(<ToastProvider><RunRegistration onClose={() => {}} /></ToastProvider>); };
+  let r = monta(); await T(5); abre(); await T(0); abre();
+
+  const prova0 = cenario === 'hub' ? 'A' : null;
+  const alvos0 = () => (cenario === 'inicio' ? { ...alvoPlano(IT.A) } : cenario === 'hub' ? { ...alvoProva(PR.A) } : { ...SEM });
+  const novo = () => {
+    const a = alvos0(); const c = {};
+    for (const f of Object.keys(IDS)) c[f] = a[f] ? { v: a[f], o: 'alvo', p: null } : { v: '', o: 'vazio', p: null };
+    return { alvos: a, c, fotos: [], lidos: null, saiu: false, prova: prova0, kind: prova0 ? 'prova' : 'treino', plano: null, livre: false, leitura: null, tentou: false, lida: false };
+  };
+  let m = novo(); let sujo = false; let prints = 0; let anula = null;
+  const larga = (keys) => { for (const f of keys) { if (m.c[f].o !== 'lido') continue; const a = m.alvos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null }; } };
+  const troca = (n) => {
+    const novos = { dist: '', dur: '', dplus: '', hora: '', tipo: '', ...n };
+    for (const f of ['dist', 'dur', 'dplus', 'hora', 'tipo']) {
+      const o = m.c[f].o; if (o !== 'alvo' && o !== 'vazio') continue;
+      const a = novos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null };
+    }
+    m.alvos = novos;
+  };
+  const visiveis = () => Object.keys(IDS).filter((f) => { if (f === 'tipo') return m.kind === 'treino'; if (f === 'of' || f === 'pos') return m.kind === 'prova'; return true; });
+  const compara = (op) => {
+    abre();
+    for (const f of visiveis()) {
+      const s = ver(f);
+      if (s === null) return `${op}: campo ${f} não está no ecrã`;
+      if (s !== nrm(m.c[f].v)) return `${op}: ${f} no ecrã «${s}», pela regra «${nrm(m.c[f].v)}» (${m.c[f].o})`;
+    }
+    return null;
+  };
+  const fotosNoEcra = () => screen.queryAllByRole('button', { name: /^Remover print \d+$/ }).length;
+
+  for (const op of ops) {
+    const nome = JSON.stringify(op);
+    abre();
+    if (op.t === 'escreve' || op.t === 'mesmo') {
+      const e = el(op.f); if (!e || !visiveis().includes(op.f)) continue;
+      const alvo = op.t === 'mesmo' ? m.c[op.f].v : op.v;
+      if (op.t === 'mesmo') {
+        if (!alvo) continue;
+        const outro = { tipo: 'fartlek', hora: '01:01', dur: '9:59', of: '9:59' }[op.f] || '7';
+        fireEvent.change(e, { target: { value: outro } }); await T(0);
+      }
+      const e2 = el(op.f); if (nrm(e2.value) !== nrm(alvo)) fireEvent.change(e2, { target: { value: alvo } });
+      await T(0);
+      const igual = op.t === 'escreve' && nrm(m.c[op.f].v) === nrm(alvo); // o browser não dá evento: não mexeu
+      if (!igual) m.c[op.f] = alvo === '' ? { v: '', o: 'vazio', p: null } : { v: alvo, o: 'escrito', p: null };
+      sujo = true;
+    }
+    if (op.t === 'junta') {
+      if (m.fotos.length >= 4) continue;
+      prints += 1; const pid = prints; const n = m.fotos.length;
+      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File([`p${pid}`], `p${pid}.jpg`, { type: 'image/jpeg' })] } });
+      await T(5); if (fotosNoEcra() !== n + 1) return `${nome}: print não entrou (${fotosNoEcra()})`;
+      m.fotos.push({ pid, c: op.c }); m.lida = false; m.tentou = false; sujo = true;
+    }
+    if (op.t === 'tira') {
+      if (!m.fotos.length) continue;
+      const i = op.i % m.fotos.length; const f = m.fotos[i];
+      fireEvent.click(screen.getByRole('button', { name: `Remover print ${i + 1}` })); await T(5);
+      m.fotos.splice(i, 1); m.lida = false; m.tentou = false; m.leitura = null; pend = null; sujo = true;
+      // Regra (print trocado, 3.ª ronda, 3): tirar um print lido larga logo todos os lidos; os que ficam passam a estar por ler.
+      if (m.lidos && m.lidos.includes(f.pid)) { larga(Object.keys(IDS)); m.lidos = null; m.saiu = false; }
+    }
+    if (op.t === 'ler') {
+      if (!m.fotos.length || m.leitura) continue;
+      const b = btn(/Ler e preencher|Ler os prints|Reler|Ler outra vez|Ler de novo|Tentar outra vez/); if (!b) continue;
+      fireEvent.click(b); await T(0); if (!pend) return `${nome}: não pediu a leitura`;
+      m.leitura = { fotos: m.fotos.map((x) => ({ ...x })), op };
+    }
+    if (op.t === 'fim' || (op.t === 'ler' && op.ja)) {
+      if (!m.leitura || !pend) continue;
+      const L = m.leitura; const res = pend; pend = null; m.leitura = null;
+      const so = {};
+      if (!L.op.vazia) for (const ph of L.fotos) for (const [f, v] of Object.entries(ph.c)) if (!(L.op.menos || []).includes(f)) so[f] = { v, p: ph.pid };
+      if (L.op.erro) {
+        await act(async () => { res({ data: null, error: 'x', status: 500 }); await new Promise((q) => setTimeout(q, 5)); });
+        m.tentou = L.fotos.length === m.fotos.length; m.lida = false;
+      } else {
+        const preview = Object.fromEntries(Object.entries(so).map(([f, x]) => [RK[f], x.v]));
+        await act(async () => { res({ data: { preview }, error: null }); await new Promise((q) => setTimeout(q, 5)); });
+        const efetivos = Object.keys(so).filter((f) => !(f === 'tipo' && (m.kind !== 'treino' || m.plano || m.livre || cenario === 'inicio')));
+        if (efetivos.length) {
+          if (m.saiu) larga(Object.keys(IDS).filter((f) => !efetivos.includes(f)));
+          for (const f of efetivos) if (m.c[f].o !== 'escrito') m.c[f] = { v: fmtRead(f, so[f].v), o: 'lido', p: so[f].p };
+          m.lidos = L.fotos.map((x) => x.pid); m.saiu = false;
+        }
+        m.lida = L.fotos.length === m.fotos.length; m.tentou = m.lida; sujo = true;
+      }
+    }
+    if (op.t === 'plano') {
+      if (m.kind !== 'treino' || cenario === 'inicio' || cenario === 'hub') continue;
+      if (m.plano || m.livre) {
+        const b = btn(/^Mudar$/); if (!b) return `${nome}: sem Mudar`;
+        fireEvent.click(b); await T(0); if (m.plano) troca(SEM); m.plano = null; m.livre = false;
+        const c = compara('Mudar'); if (c) return c;
+      }
+      if (op.q === 'livre') { const b = btn(/^Treino livre$/); if (!b) continue; fireEvent.click(b); await T(0); m.livre = true; }
+      else if (op.q) {
+        const b = screen.queryAllByRole('button', { name: /^Usar o plano: / })[op.q === 'A' ? 0 : 1]; if (!b) return `${nome}: sem botão do plano`;
+        fireEvent.click(b); await T(0); troca(alvoPlano(IT[op.q])); m.plano = op.q; sujo = true;
+      }
+    }
+    if (op.t === 'prova') {
+      if (cenario === 'hub' || cenario === 'inicio') continue;
+      if (m.prova) {
+        const b = btn(/^Trocar de prova$/); if (!b) continue;
+        fireEvent.click(b); await T(0); troca({}); m.prova = null; const c = compara('Trocar'); if (c) return c;
+      }
+      if (m.kind !== 'prova') { const b = btn(/^Prova$/); if (!b) return 'sem chip Prova'; fireEvent.click(b); await T(0); m.kind = 'prova'; }
+      if (op.q) {
+        const s = document.getElementById('rr-qual-prova'); if (!s) return `${nome}: sem Qual prova`;
+        // Regra (3.ª ronda, 5): os alvos da prova substituem todos os do treino; o treino do plano deixa de estar ligado.
+        fireEvent.change(s, { target: { value: PR[op.q].id } }); await T(0); troca(alvoProva(PR[op.q])); m.prova = op.q; m.plano = null;
+      }
+      sujo = true;
+    }
+    if (op.t === 'treino') {
+      if (cenario !== 'livre' || m.kind === 'treino') continue;
+      if (m.prova) { fireEvent.click(btn(/^Trocar de prova$/)); await T(0); troca({}); m.prova = null; }
+      const b = btn(/^Treino$/); if (!b) return 'sem chip Treino';
+      fireEvent.click(b); await T(0); m.kind = 'treino'; troca(m.plano ? alvoPlano(IT[m.plano]) : SEM);
+    }
+    if (op.t === 'recarrega') {
+      if (!sujo) continue;
+      await T(620); window.dispatchEvent(new Event('pagehide')); r.unmount(); m.leitura = null; pend = null; anula = null;
+      r = monta(); await T(10); abre(); await T(0);
+      if (fotosNoEcra() !== m.fotos.length) return `${nome}: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
+      m.tentou = false;
+    }
+    if (op.t === 'novo') {
+      const b = btn(/^Começar de novo$/); if (!b) continue;
+      await T(620); const antes = JSON.parse(JSON.stringify(m)); fireEvent.click(b); await T(15); abre(); m = novo(); pend = null; anula = null;
+      const c = compara('Começar de novo'); if (c) return c;
+      if (fotosNoEcra()) return 'Começar de novo: ficaram prints';
+      if (op.anula) {
+        const a = btn(/^Anular$/); if (!a) return 'sem Anular';
+        fireEvent.click(a); await T(20); abre(); await T(0); m = antes; m.leitura = null; m.tentou = false; sujo = true;
+        if (fotosNoEcra() !== m.fotos.length) return `Anular: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
+      }
+    }
+    if (op.t === 'segue') {
+      if (m.leitura || !m.fotos.length) continue;
+      const g = btn(/^Guardar (corrida|resultado)$/); if (!g) continue;
+      modoFalha = true; fireEvent.click(g); await T(30); modoFalha = false;
+      const s = btn(/Seguir sem os prints/); if (!s) continue;
+      const antes = JSON.parse(JSON.stringify(m));
+      fireEvent.click(s); await T(10);
+      const eram = Object.fromEntries(Object.keys(IDS).map((f) => [f, m.c[f].o]));
+      larga(Object.keys(IDS));
+      const foi = Object.keys(IDS).filter((f) => eram[f] === 'lido').map((f) => [f, m.c[f].v]);
+      m.fotos = []; m.lidos = null; m.saiu = false; m.lida = false; sujo = true;
+      anula = { antes, foi };
+    }
+    if (op.t === 'anula') {
+      if (!anula) continue;
+      const a = btn(/^Anular$/); if (!a) { anula = null; continue; }
+      fireEvent.click(a); await T(10); const A = anula; anula = null;
+      // Volta só o que saiu e continua como ficou; os prints voltam.
+      for (const [f, v] of A.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito' && m.c[f].o !== 'lido') m.c[f] = { ...A.antes.c[f] };
+      m.fotos = [...A.antes.fotos, ...m.fotos]; m.lidos = A.antes.lidos; m.lida = A.antes.lida; m.tentou = A.antes.tentou; m.leitura = null;
+      if (fotosNoEcra() !== m.fotos.length) return `Anular: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
+    }
+    if (op.t === 'diploma') {
+      if (!m.prova) continue;
+      mocks.diploma = { chip_time_seconds: op.of, position: op.pos };
+      const inp = document.querySelector('input[type=file][accept*="pdf"]'); if (!inp) continue;
+      fireEvent.change(inp, { target: { files: [new File(['d'], 'd.jpg', { type: 'image/jpeg' })] } }); await T(160);
+      m.c.of = { v: formatDuration(op.of), o: 'escrito', p: null };
+      if (op.pos) m.c.pos = { v: String(op.pos), o: 'escrito', p: null };
+      sujo = true;
+    }
+    if (op.t === 'guarda') {
+      if (m.leitura) continue;
+      const c0 = compara('antes de guardar'); if (c0) return c0;
+      const ecra = Object.fromEntries(visiveis().map((f) => [f, ver(f)]));
+      if (m.kind === 'prova' && !ecra.of) continue;
+      if (!ecra.dist || (m.kind === 'treino' && !ecra.dur)) continue;
+      const g = btn(/^(Guardar (corrida|resultado)|Tentar de novo)$/);
+      if (!g) { if (m.fotos.length && !m.lida && !m.tentou) return null; return `guarda: sem botão (${[...document.querySelectorAll('button')].map((b) => b.textContent).filter((x) => /Guardar|Tentar/.test(x))}) lida ${m.lida}`; }
+      const n = envios.length; mocks.updates.length = 0; fireEvent.click(g); await T(60);
+      const e = envios[n]; if (!e) return `guarda: não enviou (${[...document.querySelectorAll('[role=alert]')].map((x) => x.textContent.slice(0, 90))})`;
+      const typed = e.typed || (e.mode === 'manual' ? e : {});
+      const seg = (s) => s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0) || null;
+      const esp = { dist: Number(ecra.dist) || null, dur: ecra.dur ? seg(ecra.dur) : null, dplus: Number(ecra.dplus) || null, fc: Number(ecra.fc) || null, of: ecra.of ? seg(ecra.of) : null, pos: Number(ecra.pos) || null };
+      for (const f of Object.keys(esp)) {
+        if (!visiveis().includes(f)) continue;
+        const env = typed[RK[f]] ?? null;
+        if (env !== esp[f]) return `guarda: ${f} no ecrã ${esp[f]} (${m.c[f].o}), no pedido ${env} [${e.mode || (e.reviewed ? 'prints revistos' : 'prints por ler')}]`;
+        const p = m.c[f].p;
+        if (p && !m.fotos.some((x) => x.pid === p)) return `guarda: ${f} ${env} veio de um print que já saiu [${e.mode || (e.reviewed ? 'prints revistos' : 'prints por ler')}]`;
+      }
+      if (m.kind === 'treino' && e.training_type !== ecra.tipo) return `guarda: tipo ${e.training_type} em vez de ${ecra.tipo}`;
+      const hr = mocks.updates.filter(([t, p]) => t === 'runs' && 'start_time' in p).at(-1);
+      if (!screen.queryByRole('dialog') && (hr ? String(hr[1].start_time || '').slice(0, 5) : '') !== ecra.hora) return `guarda: hora ${hr && hr[1].start_time} em vez de ${ecra.hora}`;
+      if (log) log(`GUARDOU ${JSON.stringify(Object.fromEntries(Object.entries(typed).filter(([k, v]) => v !== null && Object.values(RK).includes(k))))} hora ${hr && hr[1].start_time}`);
+      return null;
+    }
+    if (log) log(`${nome} | ${Object.keys(IDS).map((f) => `${f}=${ver(f)}(${m.c[f].o})`).join(' ')}`);
+    const c = compara(nome); if (c) return c;
+  }
+  return null;
+}
+
+export function rnd(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const VAL = {
+  dist: (R) => String(Math.round((9 + R() * 15) * 10) / 10), dur: (R) => formatDuration(3700 + Math.floor(R() * 2500)), dplus: (R) => String(10 + Math.floor(R() * 400)), fc: (R) => String(110 + Math.floor(R() * 60)),
+  hora: (R) => `00:${10 + Math.floor(R() * 49)}`, tipo: (R) => ['tempo', 'subidas', 'longo', 'continuo', 'trail'][Math.floor(R() * 5)], of: (R) => formatDuration(3700 + Math.floor(R() * 2500)), pos: (R) => String(1 + Math.floor(R() * 900)),
+};
+const LID = { dist: (R) => Math.round((9 + R() * 15) * 10) / 10, dur: (R) => 3700 + Math.floor(R() * 2500), dplus: (R) => 10 + Math.floor(R() * 400), fc: (R) => 110 + Math.floor(R() * 60), hora: VAL.hora, tipo: VAL.tipo, of: (R) => 3700 + Math.floor(R() * 2500), pos: (R) => 1 + Math.floor(R() * 900) };
+export function gera(R, cenario, n, { sem = [] } = {}) {
+  const F = ['dist', 'dur', 'dplus', 'fc', 'hora', 'tipo', ...(cenario === 'hub' || cenario === 'provas' ? ['of', 'pos'] : [])];
+  const pick = (a) => a[Math.floor(R() * a.length)];
+  const cont = () => { const c = {}; for (const f of F) if (R() < 0.55) c[f] = LID[f](R); return c; };
+  const pesos = [['escreve', 4], ['apaga', 1], ['mesmo', 1.5], ['junta', 4], ['tira', 3], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 0.8], ['anula', 1],
+    ...(cenario === 'planos' ? [['plano', 3]] : cenario === 'provas' ? [['prova', 3]] : cenario === 'livre' ? [['plano', 1.5], ['prova', 1.5], ['treino', 1]] : []),
+    ...(cenario === 'hub' ? [['diploma', 1.5]] : [])].filter(([t]) => !sem.includes(t));
+  const tot = pesos.reduce((a, b) => a + b[1], 0); const out = [];
+  if (cenario === 'provas') out.push({ t: 'prova', q: 'A' });
+  if (cenario === 'planos') out.push({ t: 'plano', q: 'A' });
+  for (let i = 0; i < n; i++) {
+    let x = R() * tot; const t = pesos.find(([, w]) => (x -= w) < 0)[0]; const f = pick(F);
+    if (t === 'escreve') out.push({ t, f, v: VAL[f](R) });
+    else if (t === 'apaga') { if (f !== 'tipo') out.push({ t: 'escreve', f, v: '' }); }
+    else if (t === 'mesmo') out.push({ t, f });
+    else if (t === 'junta') out.push({ t, c: cont() });
+    else if (t === 'tira') out.push({ t, i: Math.floor(R() * 4) });
+    else if (t === 'ler') { const o = { t, ja: R() < 0.7 }; if (R() < 0.35) o.menos = F.filter(() => R() < 0.4); if (!sem.includes('vazia') && R() < 0.06) o.vazia = true; if (!sem.includes('erro') && R() < 0.06) o.erro = true; out.push(o); }
+    else if (t === 'plano') out.push({ t, q: pick(['A', 'B', 'livre', null]) });
+    else if (t === 'prova') out.push({ t, q: pick(['A', 'B', null]) });
+    else if (t === 'novo') out.push({ t, anula: R() < 0.5 });
+    else if (t === 'diploma') out.push({ t, of: LID.of(R), pos: R() < 0.6 ? LID.pos(R) : null });
+    else out.push({ t });
+  }
+  out.push({ t: 'fim' }, { t: 'ler', ja: true }, { t: 'guarda' });
+  return out;
+}
+export const tipoDe = (s) => s && s.replace(/^\{.*?\}: /, '').replace(/«[^»]*»/g, '«»').replace(/\d+([.:]\d+)*/g, 'N').slice(0, 70);
+export async function encolhe(corre1, ops, falha) {
+  let cur = ops; let mudou = true; let ult = falha; const alvo = tipoDe(falha);
+  while (mudou) {
+    mudou = false;
+    for (let i = cur.length - 1; i >= 0; i--) {
+      const t = cur.filter((_, j) => j !== i); const f = await corre1(t).catch(() => null);
+      if (f && tipoDe(f) === alvo) { cur = t; ult = f; mudou = true; }
+    }
+  }
+  for (let i = 0; i < cur.length; i++) {
+    for (const campo of ['c', 'ex']) {
+      if (!cur[i][campo]) continue;
+      const chaves = Array.isArray(cur[i][campo]) ? cur[i][campo].map((_, k) => k).reverse() : Object.keys(cur[i][campo]);
+      for (const k of chaves) {
+        const c = Array.isArray(cur[i][campo]) ? cur[i][campo].filter((_, j) => j !== k) : { ...cur[i][campo] };
+        if (!Array.isArray(c)) delete c[k];
+        const t = cur.map((o, j) => (j === i ? { ...o, [campo]: c } : o)); const f = await corre1(t).catch(() => null);
+        if (f && tipoDe(f) === alvo) { cur = t; ult = f; }
+      }
+    }
+  }
+  return { ops: cur, falha: ult };
+}
