@@ -164,3 +164,15 @@ describe('Como se faz num subcaminho', () => {
     }
   });
 });
+
+/* Revisão do «Como se faz», 4: com o texto a 200%, a coluna ao lado da imagem ficava com ~30 px. */
+describe('Como se faz com o texto a 200%', () => {
+  it('abaixo de 260 px de largura útil, a imagem vai para cima; acima, fica ao lado', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/v2-como-se-faz.css'), 'utf8');
+    expect(css).toMatch(/\.v2-howto \{ container: howto \/ inline-size; \}/);
+    expect(css).toMatch(/@container howto \(max-width: 259px\) \{\s*\.v2-howto-side \{ grid-template-columns: minmax\(0, 1fr\);/);
+    expect(css).toMatch(/\.v2-howto-side \{ display: grid; grid-template-columns: 116px minmax\(0, 1fr\);/);
+  });
+});
