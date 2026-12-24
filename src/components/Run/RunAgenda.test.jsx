@@ -1297,6 +1297,20 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // 20.ª crítica, P2: «Guardar e sair» guardava e ficava no hub, com «Prova guardada» por cima.
+  it('"Voltar" → «Guardar e sair» guarda e sai do hub, e diz que ficou guardada', async () => {
+    const onClose = vi.fn();
+    render(<ToastProvider><RunAgenda onClose={onClose} /></ToastProvider>);
+    abrirDetalhes();
+    fireEvent.change(screen.getByPlaceholderText('Logística, nutrição planeada...'), { target: { value: 'Levar géis.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(useAppStore.getState().editingRaceId).toBeNull();
+    expect(await screen.findByText('Prova guardada')).toBeInTheDocument();
+    expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
+  });
+
   /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
   it('"Voltar" com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', () => {
     render(<ToastProvider><RunAgenda onClose={vi.fn()} /></ToastProvider>);

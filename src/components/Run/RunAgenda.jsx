@@ -1207,6 +1207,14 @@ function RunAgenda({ onClose, onRestart = null }) {
         handleCloseForm();
         return true;
       }
+      /* «Guardar e sair» pelo «Voltar» ou pelo ✕ (20.ª crítica, P2): guardava e ficava no hub, com o foco
+         fora de «Prova guardada». Sai, como «Sair sem guardar», e diz que ficou guardada. */
+      if (leavePrompt) {
+        setLeavePrompt(null);
+        handleCloseForm();
+        showToast('Prova guardada', { haptic: 'success' });
+        return true;
+      }
       // Gravada: o rascunho apaga-se JÁ, não só ao dispensar a confirmação
       // (revisão pré-deploy de 5ce5f31). E o prefill do arranque também sai:
       // o efeito de carregamento volta a correr (setRaceEvents) e repunha o
