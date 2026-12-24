@@ -21,9 +21,11 @@
   all: unset; box-sizing: border-box; cursor: pointer; min-height: 64px;
   display: grid; justify-items: center; align-content: center; gap: 4px; padding: 6px 0; border-radius: 6px; min-width: 0;
 }
-.v2-week-track .v2-week-d.is-today { background: var(--v2-rule); }
-.v2-week-track .v2-week-d:hover { background: var(--v2-rule); }
-.v2-week-track .v2-week-d.is-selected { box-shadow: none; outline: 2px solid var(--v2-ink); outline-offset: -2px; }
+/* «Hoje» é o contorno e «escolhido» o fundo, como no Calendário (20.ª crítica, P2): estavam trocados, e o
+   «Abrir este dia no calendário» levava de um ao outro com o dia errado à vista. */
+.v2-week-track .v2-week-d.is-today { box-shadow: inset 0 0 0 1px var(--v2-ink2); }
+.v2-week-track .v2-week-d:hover { background: color-mix(in srgb, var(--v2-rule) 55%, transparent); }
+.v2-week-track .v2-week-d.is-selected { background: var(--v2-rule); }
 .v2-week-track .v2-week-d.is-selected .v2-week-n, .v2-week-track .v2-week-d.is-selected .v2-week-l { color: var(--v2-ink); }
 .v2-week-track .v2-week-d:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: -2px; }
 /* Os pontos (Opção C, 2026-12-07): 12 px na cor do tipo; um dia feito é um círculo cheio nessa cor
