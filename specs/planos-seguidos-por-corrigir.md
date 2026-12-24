@@ -23,7 +23,8 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 6 | Resposta à proposta na base | Fecha de vez as janelas entre pedidos | Proposta à parte |
 | 7 | Uma proposta por cima de dois planos de treino | Ficam dois planos aceites nos mesmos dias | Provado |
 | 8 | A secção «PRIMEIRO PLANO» da coach-chat | Falta a quem só teve refeições aceites | Lido |
-| 9 | O prompt ainda manda para a Home | A Carol pode indicar o ecrã errado | Lido |
+| 9 | Reposição das propostas, na coach-chat | Uma proposta que ele recusou volta a estar por decidir | Lido, na revisão |
+| 10 | A mesma reposição, se falhar | As outras propostas ficam recusadas sem ninguém o dizer | Lido, na revisão |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -171,15 +172,29 @@ regras de quem já teve plano, e pode perguntar-lhe o que não correu bem no ant
 **Correção proposta.** Contar só os planos aceites que não são só de refeições (`isMealsOnlyPlan`), e
 olhar para os treinos por fazer (`trainingItems`) em vez de todos os itens (`activeItems`).
 
-## 9. O prompt ainda diz que o plano se aceita na Home
+## 9. A coach-chat pode repor uma proposta que ele acabou de recusar
 
-**Onde.** `supabase/functions/coach-chat/index.ts`, três frases da doutrina: «para o atleta
-aceitar na Home», «aceita-a no ecrã Home» e «está na Home à espera de aceitação».
+**Onde.** `supabase/functions/coach-chat/index.ts`, `refusePendingPlans`: a Carol recusa as propostas
+que a nova substitui e, se uma delas afinal começou a ser aceite, repõe as outras.
 
-**Cenário.** O resultado da `propose_training_plan` diz o contrário: decide-se no Coach. A Carol lê as
-duas coisas.
+**Cenário.** Há duas propostas por decidir. No mesmo segundo, o atleta começa a aceitar uma e recusa a
+outra noutro aparelho. A Carol já tinha recusado essa outra: a app diz «Plano recusado» sem escrever
+nada, e a reposição volta a pô-la `proposto`. Ele só tem de a recusar outra vez.
 
-**Correção proposta.** Trocar só o sítio nas três frases, como já se fez nas das refeições.
+**Correção proposta.** Recusar as propostas na base, numa só função: ou todas, ou nenhuma se alguma já
+estiver a ser aceite. Assim não há nada a repor. Cabe na mesma migration do ponto 6, e resolve também o
+ponto 10.
+
+## 10. Se a reposição falhar, as outras propostas ficam recusadas
+
+**Onde.** A mesma função, no `backErr`: a falha só vai para o registo do servidor.
+
+**Cenário.** A recusa apanha uma proposta que começou a ser aceite, e a reposição das outras falha a
+seguir. As partes seguintes do plano ficam `recusado`, e a Carol diz «Nada foi gravado». São precisas
+duas coisas seguidas a correr mal.
+
+**Correção proposta.** A do ponto 9. Sem ela, tentar a reposição outra vez e, se falhar, a Carol dizer
+que as outras propostas se perderam (frase nova: precisa da aprovação do Rui).
 
 ## Ordem sugerida
 
@@ -187,5 +202,6 @@ duas coisas.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
 3. **Ponto 5.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
-5. **Pontos 8 e 9.** Pequenos, e só na coach-chat.
-6. **Pontos 6 e 7.**
+5. **Ponto 8.** Pequeno, e só na coach-chat.
+6. **Pontos 6, 9 e 10**, na mesma migration.
+7. **Ponto 7.**
