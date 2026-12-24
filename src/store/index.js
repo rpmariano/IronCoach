@@ -1147,7 +1147,8 @@ export const useAppStore = create((set, get) => ({
   respondToPlan: (planId, accept) => get().answerPlan(planId, accept).then((answer) => answer.ok),
 
   /* A mesma resposta, com o motivo: { ok, reason }. `ok` é o booleano da respondToPlan (ficou
-     como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. */
+     como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. Com
+     `already: true`, o plano já estava aceite: não foi este pedido que o aceitou. */
   answerPlan: (planId, accept) => {
     const running = planAnswers.get(planId);
     // Um pedido pendurado (sem resposta e sem erro) não prende a proposta para sempre.
@@ -1155,7 +1156,10 @@ export const useAppStore = create((set, get) => ({
       if (running.accept === accept) return running.promise;
       const still = accountGuard(get);
       return running.promise.catch(() => null).then((answer) => {
-        if (answer?.ok || !still()) return { ok: false, reason: answer?.reason ?? PLAN_ANSWER.FALHOU };
+        if (answer?.ok || !still()) {
+          const reason = answer?.reason ?? PLAN_ANSWER.FALHOU;
+          return { ok: false, reason, ...(reason === PLAN_ANSWER.ACEITE ? { already: true } : {}) };
+        }
         return get().answerPlan(planId, accept);
       });
     }
@@ -1208,7 +1212,9 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return failed();
       if (plan?.status === 'proposto') return { ok: false, reason: PLAN_ANSWER.A_MEIO };
       const accepted = !plan || plan.status === 'aceite';
-      return { ok: accepted === accept, reason: accepted ? PLAN_ANSWER.ACEITE : PLAN_ANSWER.RECUSADA };
+      return accepted
+        ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true }
+        : { ok: !accept, reason: PLAN_ANSWER.RECUSADA };
     };
     /* Antes de escrever: a proposta ainda está por responder, e ainda tem os treinos
        que vão mudar de plano? Devolve null se sim; senão, o que há a responder. */

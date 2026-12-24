@@ -677,8 +677,9 @@ describe('o motivo da resposta (answerPlan)', () => {
     montar();
     let a = await aparelho();
     expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }]);
-    expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }]);
-    expect(await ate(a.motivo(false))).toEqual([{ ok: false, reason: 'aceite' }]);
+    // Já estava aceite: a mesma resposta, com a marca que o distingue de um aceite feito agora.
+    expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite', already: true }]);
+    expect(await ate(a.motivo(false))).toEqual([{ ok: false, reason: 'aceite', already: true }]);
     montar();
     a = await aparelho();
     expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
@@ -689,7 +690,13 @@ describe('o motivo da resposta (answerPlan)', () => {
   it('a contrária que esperou ouve o que ficou', async () => {
     montar();
     const a = await aparelho();
-    expect(await ate(a.motivo(true), a.motivo(false))).toEqual([{ ok: true, reason: 'aceite' }, { ok: false, reason: 'aceite' }]);
+    expect(await ate(a.motivo(true), a.motivo(false))).toEqual([{ ok: true, reason: 'aceite' }, { ok: false, reason: 'aceite', already: true }]);
+  });
+
+  it('dois toques seguidos partilham o mesmo aceite: nenhum diz que já estava', async () => {
+    montar();
+    const a = await aparelho();
+    expect(await ate(a.motivo(true), a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }, { ok: true, reason: 'aceite' }]);
   });
 
   it('falhou sem mexer em nada: a proposta continua à espera, e recusar segue', async () => {
@@ -707,7 +714,7 @@ describe('o motivo da resposta (answerPlan)', () => {
     const [a, b] = [await aparelho(), await aparelho()];
     await ate(b.responde(true));
     db.items = db.items.filter((i) => !NOVOS.includes(i.id));
-    expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite' }]);
+    expect(await ate(a.motivo(true))).toEqual([{ ok: true, reason: 'aceite', already: true }]);
   });
 
   it('trocada por outra proposta da Carol: já não está ativa', async () => {
@@ -786,7 +793,10 @@ describe('sem plano por baixo, planos cobertos, partes e provas', () => {
       const [a, b] = [await aparelho(), await aparelho()];
       const p1 = a.motivo(true);
       await avanca(atraso + 1);
-      expect(await ate(p1, b.motivo(true)), `${atraso}`).toEqual([{ ok: true, reason: 'aceite' }, { ok: true, reason: 'aceite' }]);
+      const respostas = await ate(p1, b.motivo(true));
+      respostas.forEach((r) => expect(r, `${atraso}`).toMatchObject({ ok: true, reason: 'aceite' }));
+      // Um dos dois aceitou-a mesmo; ao outro, quando já a encontrou aceite, diz-se isso.
+      expect(respostas.some((r) => !r.already), `${atraso}`).toBe(true);
       expect(db.plans.map((p) => [p.id, p.status])).toEqual([['novo', 'aceite']]);
       expect(porFazer()).toEqual(NOVOS);
     }
@@ -915,7 +925,7 @@ describe('sem plano por baixo, planos cobertos, partes e provas', () => {
     a.store.setState({ reloadCoachPlans: reler });
     const antes = db.sent.length;
     const [r] = await ate(a.motivo(true));
-    expect(r).toEqual({ ok: true, reason: 'aceite' });
+    expect(r).toEqual({ ok: true, reason: 'aceite', already: true });
     // Foi perguntar o que ficou, em vez de esticar até à prova um plano que já não existe.
     expect(db.sent.slice(antes).some((c) => c.table === 'race_events')).toBe(false);
   });
