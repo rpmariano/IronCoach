@@ -54,3 +54,34 @@ describe('os rótulos do eixo são a escala do gráfico', () => {
     expect(y.min).toBeUndefined();
   });
 });
+
+/* Revisão do bloco B, E: com min/max fixos, o Chart.js cortava os pontos dos extremos a meio; e com tudo igual
+   o eixo dizia o mesmo valor em cima e em baixo. */
+describe('os pontos dos extremos e os valores iguais', () => {
+  it('peso e métrica: os pontos do mínimo e do máximo passam até à margem (clip em cima e em baixo)', () => {
+    lineProps.length = 0;
+    const points = [{ date: '2026-12-01', weight: 74.4 }, { date: '2026-12-15', weight: 74.2 }];
+    render(<WeightTrendChart weight={{ sufficient: true, points, line: [], latest: points[1], trend: {} }} period={{ start: '2026-12-01', end: '2026-12-31' }} todayISO="2026-12-22" />);
+    const clipPeso = lineProps.at(-1).options.datasets.line.clip;
+    expect(clipPeso).toMatchObject({ top: 8, bottom: 8 });
+    expect(lineProps.at(-1).options.layout.padding).toMatchObject({ top: 8, bottom: 8 });
+    const row = { series: [{ date: '2026-12-01', value: 18.3 }, { date: '2026-12-15', value: 18.9 }] };
+    render(<BodyMetricChart metric={BODY_METRICS[0]} row={row} period={{ start: '2026-12-02', end: '2026-12-30' }} todayISO="2026-12-22" />);
+    expect(lineProps.at(-1).options.datasets.line.clip).toMatchObject({ top: 8, bottom: 8, left: 0, right: 0 });
+  });
+
+  it('com uma leitura só, o recorte é o do Chart.js (sem limites fixos)', () => {
+    lineProps.length = 0;
+    const row = { series: [{ date: '2026-12-01', value: 74.3 }] };
+    render(<BodyMetricChart metric={BODY_METRICS[0]} row={row} period={{ start: '2026-12-01', end: '2026-12-31' }} todayISO="2026-12-22" />);
+    expect(lineProps.at(-1).options.datasets).toBeUndefined();
+  });
+
+  it('todas as leituras iguais: um só rótulo no eixo', () => {
+    const row = { series: [{ date: '2026-12-01', value: 74.3 }, { date: '2026-12-15', value: 74.3 }] };
+    render(<BodyMetricChart metric={BODY_METRICS[0]} row={row} period={{ start: '2026-12-01', end: '2026-12-31' }} todayISO="2026-12-22" />);
+    const spans = screen.getByTestId('chart-frame-value-axis').querySelectorAll('span');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].textContent).toMatch(/74,3/);
+  });
+});

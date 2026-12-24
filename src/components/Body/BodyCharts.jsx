@@ -54,7 +54,13 @@ export function timeAxisOptions(start, end, yRange = null) {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: false }, tooltip: { enabled: false } },
-    ...(fixed ? { layout: { padding: { top: 8, bottom: 8 } } } : {}),
+    /* E a margem chega aos pontos (revisão do bloco B, E): com min/max fixos, o Chart.js corta os datasets à
+       área do gráfico, e um ponto no mínimo ou no máximo ficava cortado a meio. Em cima e em baixo deixa-os
+       passar até à margem; dos lados fica como estava (a média móvel pode vir de antes do período). */
+    ...(fixed ? {
+      layout: { padding: { top: 8, bottom: 8 } },
+      datasets: { line: { clip: { top: 8, bottom: 8, left: start ? 0 : 8, right: end ? 0 : 8 } } },
+    } : {}),
     scales: {
       y: fixed
         ? { min: yRange[0], max: yRange[1], grid: { color: chartGrid() }, ticks: { display: false }, border: { display: false } }
