@@ -445,8 +445,11 @@ export function exercisesFromPreview(preview, planBlocks = []) {
 const READ_FIELDS = ['categories', 'classTypes', 'name', 'durationStr', 'calories', 'avgHr', 'maxHr', 'exertion'];
 const sameValue = (a, b) => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a ?? []) === JSON.stringify(b ?? []) : String(a ?? '') === String(b ?? ''));
 const filledValue = (v) => (Array.isArray(v) ? v.length > 0 : !blank(v) && v !== 0);
-/** A assinatura de um exercício: muda quando ele mexe no nome, no tipo ou nas séries. */
-export const exerciseSignature = (e) => JSON.stringify([e.name, e.type, (e.sets || []).map((s) => [s.reps ?? '', s.weight ?? '', s.durationMin ?? '', s.distance ?? '', s.laps ?? ''])]);
+/** A assinatura de um exercício: muda quando ele mexe em qualquer coisa dele (revisão do bloco A, print trocado,
+ *  1: só olhava para o nome, o tipo e as séries, e o objetivo escrito no «Como se faz» saía na leitura seguinte).
+ *  Tudo menos as chaves; um campo vazio (null, undefined, '') conta como ausente. */
+const signaturePart = (o, skip) => Object.keys(o || {}).filter((k) => !skip.includes(k) && o[k] != null && o[k] !== '').sort().map((k) => [k, o[k]]);
+export const exerciseSignature = (e) => JSON.stringify([signaturePart(e, ['key', 'sets']), (e.sets || []).map((s) => signaturePart(s, ['key']))]);
 /** Os campos lidos que ninguém mudou. */
 export function untouchedReadFields(form, fromRead) {
   return Object.entries(fromRead || {}).filter(([k, v]) => READ_FIELDS.includes(k) && filledValue(form?.[k]) && sameValue(form[k], v)).map(([k]) => k);
@@ -493,8 +496,25 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
   }
   if (!algumValor) Object.assign(nextFromRead, fromRead || {});
   const lidos = new Set(algumValor ? untouchedReadExercises(form0.exercises, readExercises) : []);
-  const tragoNomes = new Set(previewExercises.map((e) => foodKey(e.name)));
-  const largar = new Set([...lidos].filter((key) => gone || tragoNomes.has(foodKey(form0.exercises.find((e) => e.key === key)?.name))));
+  /* Por blocos, e não só por nomes (revisão do bloco A, print trocado, 2): com dois do mesmo nome, corrigir o
+     primeiro e reler fazia sair o segundo, que não voltava. Um lido intacto sai só quando o print saiu (`gone`)
+     ou quando a leitura traz um que o substitui. Cada escrito desse nome ocupa um dos blocos lidos. */
+  const porNome = (list) => {
+    const m = new Map();
+    for (const e of list) { const k = foodKey(e.name); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
+    return m;
+  };
+  const largar = new Set(gone ? lidos : []);
+  const restam = form0.exercises.filter((e) => !largar.has(e.key));
+  const escritosPorNome = porNome(restam.filter((e) => !lidos.has(e.key)));
+  const lidosPorNome = porNome(restam.filter((e) => lidos.has(e.key)));
+  const incoming = [];
+  for (const [k, novos] of porNome(previewExercises)) {
+    const vagos = novos.slice((escritosPorNome.get(k) || []).length);
+    const meusLidos = lidosPorNome.get(k) || [];
+    meusLidos.slice(Math.max(0, meusLidos.length - vagos.length)).forEach((e) => largar.add(e.key));
+    incoming.push(...vagos);
+  }
   form.exercises = form0.exercises.filter((e) => !largar.has(e.key));
 
   if (!form.categories.length && preview.categories?.length) { patch.categories = preview.categories; nextFromRead.categories = preview.categories; }
@@ -507,8 +527,6 @@ export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, r
   if (blank(form.maxHr) && m.max_hr) { patch.maxHr = String(m.max_hr); nextFromRead.maxHr = patch.maxHr; metrics++; }
   if ((form.exertion === '' || form.exertion == null || form.exertion === 0) && m.exertion) { patch.exertion = m.exertion; nextFromRead.exertion = m.exertion; metrics++; }
 
-  const have = new Set(form.exercises.map(e => foodKey(e.name)));
-  const incoming = previewExercises.filter(e => !have.has(foodKey(e.name)));
   // Uma linha em branco que o atleta deixou aberta não é um exercício: sai.
   const kept = form.exercises.filter(e => (e.name || '').trim() || e.sets.some(s => !blank(s.reps) || !blank(s.weight) || !blank(s.durationMin) || !blank(s.distance) || !blank(s.laps)));
   if (incoming.length || kept.length !== form0.exercises.length) patch.exercises = [...kept, ...incoming];
