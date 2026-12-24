@@ -439,34 +439,84 @@ export function exercisesFromPreview(preview, planBlocks = []) {
   });
 }
 
+/* Lido ou escrito (revisão do bloco A, 2; a regra da avaliação). `fromRead` é `{ campo: valor lido }` dos
+   campos que uma leitura preencheu; `readExercises` é `{ key: assinatura }` dos exercícios que vieram de uma
+   leitura. Um lido que ninguém mudou desde então está aberto à leitura seguinte; o escrito nunca se perde. */
+const READ_FIELDS = ['categories', 'classTypes', 'name', 'durationStr', 'calories', 'avgHr', 'maxHr', 'exertion'];
+const sameValue = (a, b) => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a ?? []) === JSON.stringify(b ?? []) : String(a ?? '') === String(b ?? ''));
+const filledValue = (v) => (Array.isArray(v) ? v.length > 0 : !blank(v) && v !== 0);
+/** A assinatura de um exercício: muda quando ele mexe no nome, no tipo ou nas séries. */
+export const exerciseSignature = (e) => JSON.stringify([e.name, e.type, (e.sets || []).map((s) => [s.reps ?? '', s.weight ?? '', s.durationMin ?? '', s.distance ?? '', s.laps ?? ''])]);
+/** Os campos lidos que ninguém mudou. */
+export function untouchedReadFields(form, fromRead) {
+  return Object.entries(fromRead || {}).filter(([k, v]) => READ_FIELDS.includes(k) && filledValue(form?.[k]) && sameValue(form[k], v)).map(([k]) => k);
+}
+/** As chaves dos exercícios lidos que ninguém mudou. */
+export function untouchedReadExercises(exercises, readExercises) {
+  const marks = readExercises || {};
+  return (exercises || []).filter((e) => marks[e.key] && marks[e.key] === exerciseSignature(e)).map((e) => e.key);
+}
+/** O valor vazio de cada campo lido, para o largar. */
+export const READ_FIELD_EMPTY = { categories: [], classTypes: [], name: '', durationStr: '', calories: '', avgHr: '', maxHr: '', exertion: '' };
+
 /** O que a leitura acrescenta ao formulário — só o que o atleta ainda não
  *  escreveu. "O que ele escreveu ganha ao que ela leu": grupos, nome e
  *  métricas só entram se estiverem vazios; os exercícios juntam-se, sem repetir
  *  um nome que já lá esteja. Devolve o que mudar e uma contagem para a frase.
  *  Bug #127: a duração que o atleta não escreveu (form.durationAuto: veio
  *  do plano ou de outra leitura) é substituída pela do print. */
-export function mergePreview(form, preview, planBlocks = []) {
+export function mergePreview(form0, preview, planBlocks = [], { fromRead = {}, readExercises = {}, gone = false } = {}) {
   const patch = {};
   let metrics = 0;
-  if (!form.categories.length && preview.categories?.length) patch.categories = preview.categories;
-  if (form.kind === 'aula' && !form.classTypes.length && preview.class_types?.length) patch.classTypes = preview.class_types;
-  if (!form.name.trim() && preview.session_name) patch.name = preview.session_name;
-
   const m = preview.metrics || {};
   const readDuration = m.duration_seconds ? formatDurationInput(m.duration_seconds) : '';
-  if (readDuration && readDuration !== form.durationStr && (blank(form.durationStr) || form.durationAuto)) { patch.durationStr = readDuration; metrics++; }
-  if (blank(form.calories) && m.calories_kcal != null) { patch.calories = String(m.calories_kcal); metrics++; }
-  if (blank(form.avgHr) && m.avg_hr) { patch.avgHr = String(m.avg_hr); metrics++; }
-  if (blank(form.maxHr) && m.max_hr) { patch.maxHr = String(m.max_hr); metrics++; }
-  if ((form.exertion === '' || form.exertion == null || form.exertion === 0) && m.exertion) { patch.exertion = m.exertion; metrics++; }
+  const previewExercises = exercisesFromPreview(preview, planBlocks);
+  /* Revisão do bloco A, 2: o que esta leitura traz, campo a campo. Um lido intacto que ela traz fica aberto
+     (como vazio); um que não traz fica, a não ser que um print da leitura de onde veio já tenha saído
+     (`gone`). Uma leitura sem nada não mexe em nada. */
+  const brought = {
+    categories: !!preview.categories?.length,
+    classTypes: form0.kind === 'aula' && !!preview.class_types?.length,
+    name: !!preview.session_name,
+    durationStr: !!readDuration,
+    calories: m.calories_kcal != null,
+    avgHr: !!m.avg_hr,
+    maxHr: !!m.max_hr,
+    exertion: !!m.exertion,
+  };
+  const algumValor = Object.values(brought).some(Boolean) || previewExercises.length > 0;
+  const nextFromRead = {};
+  const form = { ...form0 };
+  for (const k of algumValor ? untouchedReadFields(form0, fromRead) : []) {
+    if (brought[k] || gone) { form[k] = READ_FIELD_EMPTY[k]; if (!brought[k]) patch[k] = READ_FIELD_EMPTY[k]; }
+    else nextFromRead[k] = fromRead[k];
+  }
+  if (!algumValor) Object.assign(nextFromRead, fromRead || {});
+  const lidos = new Set(algumValor ? untouchedReadExercises(form0.exercises, readExercises) : []);
+  const tragoNomes = new Set(previewExercises.map((e) => foodKey(e.name)));
+  const largar = new Set([...lidos].filter((key) => gone || tragoNomes.has(foodKey(form0.exercises.find((e) => e.key === key)?.name))));
+  form.exercises = form0.exercises.filter((e) => !largar.has(e.key));
+
+  if (!form.categories.length && preview.categories?.length) { patch.categories = preview.categories; nextFromRead.categories = preview.categories; }
+  if (form.kind === 'aula' && !form.classTypes.length && preview.class_types?.length) { patch.classTypes = preview.class_types; nextFromRead.classTypes = preview.class_types; }
+  if (!form.name.trim() && preview.session_name) { patch.name = preview.session_name; nextFromRead.name = preview.session_name; }
+
+  if (readDuration && readDuration !== form.durationStr && (blank(form.durationStr) || form.durationAuto)) { patch.durationStr = readDuration; nextFromRead.durationStr = readDuration; metrics++; }
+  if (blank(form.calories) && m.calories_kcal != null) { patch.calories = String(m.calories_kcal); nextFromRead.calories = patch.calories; metrics++; }
+  if (blank(form.avgHr) && m.avg_hr) { patch.avgHr = String(m.avg_hr); nextFromRead.avgHr = patch.avgHr; metrics++; }
+  if (blank(form.maxHr) && m.max_hr) { patch.maxHr = String(m.max_hr); nextFromRead.maxHr = patch.maxHr; metrics++; }
+  if ((form.exertion === '' || form.exertion == null || form.exertion === 0) && m.exertion) { patch.exertion = m.exertion; nextFromRead.exertion = m.exertion; metrics++; }
 
   const have = new Set(form.exercises.map(e => foodKey(e.name)));
-  const incoming = exercisesFromPreview(preview, planBlocks).filter(e => !have.has(foodKey(e.name)));
+  const incoming = previewExercises.filter(e => !have.has(foodKey(e.name)));
   // Uma linha em branco que o atleta deixou aberta não é um exercício: sai.
   const kept = form.exercises.filter(e => (e.name || '').trim() || e.sets.some(s => !blank(s.reps) || !blank(s.weight) || !blank(s.durationMin) || !blank(s.distance) || !blank(s.laps)));
-  if (incoming.length || kept.length !== form.exercises.length) patch.exercises = [...kept, ...incoming];
+  if (incoming.length || kept.length !== form0.exercises.length) patch.exercises = [...kept, ...incoming];
+  const nextReadExercises = {};
+  for (const e of kept) if (lidos.has(e.key)) nextReadExercises[e.key] = readExercises[e.key];
+  for (const e of incoming) nextReadExercises[e.key] = exerciseSignature(e);
 
-  return { patch, exercises: incoming.length, metrics, skipped: (preview.exercises || []).length - incoming.length };
+  return { patch, exercises: incoming.length, metrics, skipped: (preview.exercises || []).length - incoming.length, fromRead: nextFromRead, readExercises: nextReadExercises, algumValor };
 }
 
 /** A frase para o atleta, na voz da Carol, depois de uma leitura. */

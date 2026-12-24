@@ -1915,3 +1915,47 @@ describe('GymRegistration — client_request_id (idempotência)', () => {
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty('client_request_id');
   });
 });
+
+/* Revisão do bloco A, 2 (já existia em master): lia um print errado, tirava-o, lia o certo e ficavam os
+   exercícios e os valores dos dois. */
+describe('GymRegistration — o print trocado', () => {
+  const pv = (exercises, metrics = {}) => ({ data: { preview: { session_name: null, categories: [], class_types: [], metrics, exercises }, readable: true }, error: null });
+  const ex = (name, reps) => ({ name, type: 'forca', plan_block_index: null, sets: [{ reps, weight: 40, duration_seconds: null, distance_km: null, laps: null }] });
+  const juntar = async (n) => {
+    await fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File([`p${n}`], `p${n}.jpg`, { type: 'image/jpeg' })] } });
+    await screen.findByAltText(`Print ${n}`);
+  };
+  const ler = async (vezes) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(vezes));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  };
+  const nomes = () => [...document.querySelectorAll('input[id^="gs-name-"]')].map((i) => i.value);
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, gymSessions: [] }); });
+
+  it('tirar o print errado larga os exercícios dele; o certo entra sozinho', async () => {
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)], { avg_hr: 160 })).mockResolvedValueOnce(pv([ex('Prensa', 10)]));
+    render(<GymRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    expect(nomes()).toEqual(['Remada']);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await waitFor(() => expect(nomes()).toEqual([]));
+    await juntar(1);
+    await ler(2);
+    expect(nomes()).toEqual(['Prensa']);
+    expect(screen.queryByText(/já tens esses exercícios/)).toBeNull();
+  });
+
+  it('o caminho contrário: o exercício que ele mexeu fica ao tirar o print', async () => {
+    mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)]));
+    render(<GymRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(nomes()).toEqual(['Remada']);
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('9');
+  });
+});

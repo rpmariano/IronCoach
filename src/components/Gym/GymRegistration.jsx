@@ -25,7 +25,7 @@ import { DraftResumedNote, withDraftRestart } from '../shared/registration/Draft
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { MUSCLE_GROUPS, muscleGroupLabel } from '../../utils/exerciseLocker';
 import { findPendingPlanItems, describePlanItem, exercisesFromPrescription, appendExercises } from '../../utils/planPrefill';
-import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor } from '../../utils/gymSets';
+import { parseDurationInput, formatDurationInput, flattenExercises, buildExercisesMeta, exercisesFromSession, lockerIndex, mergePreview, readSummary, completePlanSets, hasUnconfirmedPlanSets, markAllDone, lockerEntryFor, untouchedReadFields, untouchedReadExercises, READ_FIELD_EMPTY } from '../../utils/gymSets';
 import RegistrationShell, { focusMissingField } from '../shared/registration/RegistrationShell';
 import { describeDuration } from '../../utils/run';
 import { fieldsSummary } from '../../utils/fieldsSummary';
@@ -156,6 +156,16 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState(null);
   const [reviewedPhotos, setReviewedPhotos] = useState(null);
+  /* Lido ou escrito (revisão do bloco A, 2; a regra da avaliação): lia um print errado, tirava-o, lia o certo
+     e ficavam os valores e os exercícios dos dois. `fromRead` (campos) e `readExercises` (exercícios) dizem
+     o que veio de uma leitura; `readPhotosRef`, os prints que ela leu; `readGoneRef`, saiu um deles e ficaram
+     outros; `readSeqRef` ignora uma leitura ultrapassada por um print tirado. */
+  const [fromRead, setFromRead] = useState({});
+  const [readExercises, setReadExercises] = useState({});
+  const readPhotosRef = useRef(null);
+  const pendingReadIdxRef = useRef(null);
+  const readGoneRef = useRef(false);
+  const readSeqRef = useRef(0);
   // #106: quantos prints havia na última tentativa de leitura (correu bem ou não).
   const [readAttempt, setReadAttempt] = useState(null);
   /* #106: as perguntas da Carol sobre o que leu nos prints (no máximo 3) e as respostas; seguem
@@ -363,6 +373,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
     if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
     if (persisted.readNote) setReadNote(persisted.readNote);
+    if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
+    if (persisted.readExercises && typeof persisted.readExercises === 'object') setReadExercises(persisted.readExercises);
+    if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
+    if (persisted.readGone) readGoneRef.current = true;
     setIsFormDirty(true);
     restoreGymScroll(draftStorageKey);
   }, [sessionIdToEdit, draftStorageKey]);
@@ -392,6 +406,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
     numberTexts: draftTexts.texts,
     printQuestions, printAnswers, readNote,
+    // De onde veio cada campo e exercício, e que prints foram lidos (pela posição) (revisão do bloco A, 2).
+    fromRead, readExercises,
+    readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null,
+    readGone: readGoneRef.current,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation && !saved });
@@ -401,7 +419,13 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
      (relatado 2026-09-13). Só num registo novo: a editar, as fotos já
      gravadas voltam do servidor. Restaurá-las marca o formulário como
      alterado, para o aviso de saída as proteger. */
-  usePersistedDraftMedia(sessionIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => { setPhotos(v); setIsFormDirty(true); });
+  usePersistedDraftMedia(sessionIdToEdit ? null : draftStorageKey, 'photos', photos, (v) => {
+    if (pendingReadIdxRef.current && Array.isArray(v)) {
+      readPhotosRef.current = pendingReadIdxRef.current.map((i) => v[i]).filter(Boolean);
+      pendingReadIdxRef.current = null;
+    }
+    setPhotos(v); setIsFormDirty(true);
+  });
 
   // Só regenera a análise se os dados analíticos mudaram; mudar apenas a data
   // ou o nome não justifica uma chamada ao Gemini.
@@ -469,7 +493,33 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     }
   };
 
-  const removePhoto = (idx) => { setPhotos(prev => prev.filter((_, i) => i !== idx)); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({}); };
+  /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os campos e os exercícios que vieram da
+     leitura e ninguém mudou saem com ele; o que ele escreveu ou mexeu fica. Com outros lidos a ficar, esperam
+     pela nova leitura. Uma leitura a meio fica ultrapassada. */
+  const removePhoto = (idx) => {
+    const removido = photos[idx];
+    const restantes = photos.filter((_, i) => i !== idx);
+    const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
+    const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
+    const lidosQueFicam = readPhotosRef.current
+      ? readPhotosRef.current.filter((p) => p !== removido && restantes.includes(p)).length
+      : (lida ? restantes.length : 0);
+    readSeqRef.current += 1;
+    if (reading) setReading(false);
+    if (foiLido && !lidosQueFicam) {
+      const form = formRef.current;
+      const setters = { categories: setCategories, classTypes: setClassTypes, name: setName, durationStr: setDurationStr, calories: setCalories, avgHr: setAvgHr, maxHr: setMaxHr, exertion: setExertion };
+      for (const k of untouchedReadFields(form, fromRead)) { setters[k](READ_FIELD_EMPTY[k]); if (k === 'durationStr') setDurationAuto(false); }
+      const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
+      if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
+      setFromRead({}); setReadExercises({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+    } else if (foiLido) {
+      readGoneRef.current = true;
+      if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
+    }
+    if (!restantes.length) setReadNote(null);
+    setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
+  };
 
   /* O plano do dia (F3): os treinos pendentes do tipo, nos planos aceites.
      Vindo do botão "Registar sessão" já está ligado, sem banner. */
@@ -526,6 +576,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const handleRead = async () => {
     if (reading || isSaving || isAnalyzing) return;
     const fromPhotos = photos.length > 0;
+    const seq = ++readSeqRef.current;
+    const lidasAgora = [...photos];
     setReading(true);
     setReadNote(null);
     try {
@@ -539,18 +591,25 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           plan_blocks: planBlocks.map(b => ({ name: b.name, type: b.type })),
         },
       }, ANALYZE_TIMEOUT_MS));
+      if (seq !== readSeqRef.current) return; // ultrapassada: um print saiu entretanto
       const { data, error, isQuota, quotaScope, status } = res;
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
 
-      const result = mergePreview(formRef.current, data.preview, planBlocks);
+      const result = mergePreview(formRef.current, data.preview, planBlocks, { fromRead, readExercises, gone: readGoneRef.current });
       const { patch } = result;
+      if (result.algumValor) {
+        setFromRead(result.fromRead);
+        setReadExercises(result.readExercises);
+        readPhotosRef.current = fromPhotos ? lidasAgora : readPhotosRef.current;
+        readGoneRef.current = false;
+      }
       if (patch.categories) setCategories(patch.categories);
       if (patch.classTypes) setClassTypes(patch.classTypes);
       if (patch.name !== undefined) setName(patch.name);
-      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationAuto(true); }
+      if (patch.durationStr !== undefined) { setDurationStr(patch.durationStr); setDurationAuto(patch.durationStr !== ''); }
       if (patch.calories !== undefined) setCalories(patch.calories);
       if (patch.avgHr !== undefined) setAvgHr(patch.avgHr);
       if (patch.maxHr !== undefined) setMaxHr(patch.maxHr);
@@ -563,12 +622,15 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       setPrintAnswers({});
       setReadNote({ tone: readable ? 'ok' : 'warn', text: readSummary(result, fromPhotos ? 'foto' : 'notas') });
     } catch (err) {
+      if (seq !== readSeqRef.current) return;
       console.error(err);
       setPrintQuestions([]); setPrintAnswers({});
       setReadNote({ tone: 'warn', text: err.message || READ_FALLBACK_TEXT, retry: !!err.retry });
     } finally {
-      setReadAttempt(photos.length);
-      setReading(false);
+      if (seq === readSeqRef.current) {
+        setReadAttempt(photos.length);
+        setReading(false);
+      }
     }
   };
   // #106: com prints por ler, o primeiro passo é lê-los; o «Analisar» vem depois.
