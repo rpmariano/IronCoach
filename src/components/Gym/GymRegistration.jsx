@@ -379,6 +379,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (Array.isArray(persisted.printQuestions)) setPrintQuestions(persisted.printQuestions);
     if (persisted.printAnswers && typeof persisted.printAnswers === 'object') setPrintAnswers(persisted.printAnswers);
     if (persisted.readNote) setReadNote(persisted.readNote);
+    if (Number.isInteger(persisted.reviewedPhotos)) setReviewedPhotos(persisted.reviewedPhotos);
+    if (Number.isInteger(persisted.readAttempt)) setReadAttempt(persisted.readAttempt);
     if (persisted.fromRead && typeof persisted.fromRead === 'object') setFromRead(persisted.fromRead);
     if (persisted.readExercises && typeof persisted.readExercises === 'object') setReadExercises(persisted.readExercises);
     if (Array.isArray(persisted.readIdx)) pendingReadIdxRef.current = persisted.readIdx;
@@ -412,6 +414,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
     numberTexts: draftTexts.texts,
     printQuestions, printAnswers, readNote,
+    /* Quantos prints a leitura viu e quantos tentou (revisão do bloco B, dados e registos, 6): sem eles, depois de
+       recarregar os prints pediam nova leitura e as respostas repostas à Carol não serviam. Como a Avaliação. */
+    reviewedPhotos, readAttempt,
     // De onde veio cada campo e exercício, e que prints foram lidos (pela posição) (revisão do bloco A, 2).
     fromRead, readExercises,
     readIdx: readPhotosRef.current ? readPhotosRef.current.map((p) => photos.indexOf(p)).filter((i) => i >= 0) : null,
