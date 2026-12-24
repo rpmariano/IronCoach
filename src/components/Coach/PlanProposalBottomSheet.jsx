@@ -291,7 +291,8 @@ export function PlanProposalBottomSheet({
                   <>
                     <Check size={18} aria-hidden="true" />
                     {partInfo && !partInfo.last
-                      ? `Aceitar e ver próximos ${partInfo.nextDays || PLAN_PART_DAYS} dias`
+                      // Singular aprovado pelo Rui (2026-12-24): «Aceitar e ver o próximo dia».
+                      ? ((partInfo.nextDays || PLAN_PART_DAYS) === 1 ? 'Aceitar e ver o próximo dia' : `Aceitar e ver próximos ${partInfo.nextDays || PLAN_PART_DAYS} dias`)
                       : 'Aceitar plano'}
                   </>
                 )}

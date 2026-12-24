@@ -267,8 +267,9 @@ function pillarsOf(view, v2 = false) {
       nDelta = {
         direction: dir.direction,
         better: 'up',
-        text: `${dir.direction === 'flat' ? 'igual' : 'face'} ${n.delta.label}: ${prevText} dias no objetivo`,
-        spoken: `${dir.direction === 'flat' ? 'Igual' : dir.direction === 'up' ? 'Subiu' : 'Desceu'} face ${n.delta.label}, que teve ${prevText} dias com as calorias no objetivo`,
+        // Singular aprovado pelo Rui (2026-12-24): «1 de 1 dia no objetivo».
+        text: `${dir.direction === 'flat' ? 'igual' : 'face'} ${n.delta.label}: ${prevText} ${plural(n.delta.prev.n, 'dia', 'dias')} no objetivo`,
+        spoken: `${dir.direction === 'flat' ? 'Igual' : dir.direction === 'up' ? 'Subiu' : 'Desceu'} face ${n.delta.label}, que teve ${prevText} ${plural(n.delta.prev.n, 'dia', 'dias')} com as calorias no objetivo`,
       };
     }
     if (v2 && kpi !== '—' && isCurrent) lines.unshift(WITHOUT_TODAY);

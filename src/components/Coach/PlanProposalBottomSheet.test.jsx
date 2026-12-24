@@ -73,6 +73,15 @@ describe('PlanProposalBottomSheet', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  // Singular aprovado pelo Rui (2026-12-24): a parte seguinte com um só dia.
+  it('a parte seguinte com um só dia: «Aceitar e ver o próximo dia»; com mais, «próximos N dias»', () => {
+    const { unmount } = render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} partInfo={{ index: 0, total: 2, last: false, nextDays: 1 }} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aceitar e ver o próximo dia' })).toBeInTheDocument();
+    unmount();
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} partInfo={{ index: 0, total: 2, last: false, nextDays: 3 }} onRespondPlan={() => {}} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aceitar e ver próximos 3 dias' })).toBeInTheDocument();
+  });
+
   it('renderiza proposta de plano com botão de aceitar plano', () => {
     render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={() => {}} onClose={() => {}} />);
     expect(screen.getByText('Nova proposta de plano')).toBeInTheDocument();
