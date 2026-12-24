@@ -1,5 +1,4 @@
-import { isMealOnlyItem, mealTextFromItems, MEAL_TYPE_ORDER } from '@formulas/mealSuggestions.ts';
-import { freeMealText, parseMealSuggestion } from './homeModels';
+import { isMealOnlyItem, mealRows, mealTextFromItems, mergeDayMeal } from '@formulas/mealSuggestions.ts';
 
 /* As refeições de um plano só de refeições (save_meal_suggestions) dentro de um plano de treino —
    specs/plano-vinculado-a-prova.md §4.6. Fica sempre um só plano aceite por período: as refeições
@@ -27,49 +26,6 @@ export const hasMeal = (i) => !!(i?.meal_suggestion || i?.meal_macros);
 function mealItemOf(items) {
   const newest = items.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
   return newest.find((i) => i.meal_macros?.items?.length) || newest.find((i) => i.meal_suggestion) || null;
-}
-
-/** As refeições de uma sugestão, por tipo (`rows`), e o texto livre (`head`), onde entram também as
- *  de um tipo que a app não conhece. `intro`: o texto apresenta a lista, e sai com ela. */
-function mealRows(from) {
-  const list = from?.meal_macros?.items;
-  const listed = Array.isArray(list) && list.length > 0;
-  const named = parseMealSuggestion(String(from?.meal_suggestion ?? '').replace(/^\s*[-•*]\s+/gm, '')).filter((r) => r.tipo);
-  const all = listed ? list : named.map(({ tipo, texto }) => ({ tipo, texto }));
-  const known = (r) => MEAL_TYPE_ORDER.includes(r.tipo);
-  const unknown = all.filter((r) => !known(r));
-  return {
-    rows: all.filter(known), listed,
-    head: [freeMealText(from), ...unknown.map((r) => mealTextFromItems([r]))].filter(Boolean).join('\n'),
-    intro: listed && named.length > 0 && !unknown.length,
-  };
-}
-
-/** As refeições do dia (`current`) com outras por cima (`incoming`): só se trocam as do mesmo tipo.
- *  O texto livre conta como mais um tipo: junta-se às refeições, nunca as apaga, e só outro texto
- *  livre o troca. Os totais são os do dia que fica: os das novas se não sobrar nada do antigo, os que
- *  lá estavam se nada mudar, e nenhuns numa mistura. Repetir dá o mesmo: um aceite que falhou a meio
- *  acaba-se a aceitar outra vez. */
-export function mergeDayMeal(current, incoming) {
-  const as = (i) => ({ meal_suggestion: i?.meal_suggestion ?? null, meal_macros: i?.meal_macros ?? null });
-  const now = mealRows(current);
-  const next = mealRows(incoming);
-  if (!now.rows.length && !now.head) return as(hasMeal(incoming) ? incoming : current);
-  if (!next.rows.length && !next.head) return as(current);
-  const kept = now.rows.filter((r) => !next.rows.some((n) => n.tipo === r.tipo));
-  const oldText = now.intro && !kept.length ? '' : now.head;
-  if (!kept.length && (next.head || !oldText)) return as(incoming);
-  const there = (n) => (now.listed
-    ? now.rows.some((r) => r.tipo === n.tipo && r.texto === n.texto)
-    : `\n${current.meal_suggestion}\n`.includes(`\n${mealTextFromItems([n])}\n`));
-  if (next.rows.every(there) && (!next.head || next.head === now.head)) return as(current);
-  const items = [...kept, ...next.rows].sort((a, b) => MEAL_TYPE_ORDER.indexOf(a.tipo) - MEAL_TYPE_ORDER.indexOf(b.tipo));
-  const head = next.head || oldText;
-  return {
-    meal_suggestion: [head, mealTextFromItems(items)].filter(Boolean).join('\n'),
-    // Com texto livre fica só o texto: com a lista, a próxima troca (mergeSingleMeal) apagava-o.
-    meal_macros: head ? null : { items, kcal: null, protein_g: null, carbs_g: null, fat_g: null },
-  };
 }
 
 /** Um treino feito noutro dia aparece no dia em que foi feito, e a refeição não vai com ele. */
@@ -109,7 +65,7 @@ function overKept(target, old) {
   const { rows, head } = mealRows(target);
   const items = rows.filter((r) => own.includes(r.tipo));
   const text = own.includes('texto') ? head : '';
-  return mergeDayMeal(now, { meal_suggestion: [text, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: text ? null : { items } });
+  return mergeDayMeal(now, { meal_suggestion: [text, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: items.length ? { items, livre: !!text } : null });
 }
 function withKept(meal, own) {
   const kept = typesOf(meal).filter((t) => !own.includes(t));

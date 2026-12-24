@@ -12,6 +12,7 @@
 // isso acontece na app.
 
 import { assertEquals, assert } from "jsr:@std/assert@1";
+import golden from "../_shared/formulas/mealMerge.golden.json" with { type: "json" };
 import { halfAcceptedError, isMealsOnlyPlan, readProposal, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
 
@@ -407,8 +408,8 @@ Deno.test("PERCURSO E3: repetir sem meal_items preserva os macros já gravados (
   });
 
   const after = db.coach_plan_items.find((i) => i.planned_date === plus(2));
-  assertEquals(after!.meal_suggestion, "Só ajusta o tempero, mantém o resto.");
-  assertEquals(after!.meal_macros, before!.meal_macros, "meal_macros não pode ser apagado por uma chamada sem meal_items");
+  assertEquals(after!.meal_suggestion, "Só ajusta o tempero, mantém o resto.\nAlmoço: 150g de carne de aves cozida com 100g de vegetais.\nJantar: 150g de peixe grelhado com 100g de arroz.");
+  assertEquals(after!.meal_macros, { ...before!.meal_macros, livre: true }, "meal_macros não pode ser apagado por uma chamada sem meal_items");
 });
 
 // ─── PERCURSO F: o contexto que o Coach vê a seguir ──────────────────────
@@ -658,6 +659,60 @@ Deno.test("PERCURSO J5: sem plano, mais de um dia cria um plano PROPOSTO só de 
   assertEquals(db.coach_plans[0].status, "proposto");
   assertEquals(db.coach_plan_items.length, 3);
   assert(db.coach_plan_items.every((i) => isMealOnlyItem(i)));
+});
+
+/** Um plano aceite em que o dia plus(2) já tem `meal`. */
+async function comDia(meal: Row) {
+  const { sb, db } = createFakeDb();
+  await runProposeTrainingPlan(sb, USER, trainingPlan());
+  accept(db, db.coach_plans[0].id);
+  const dia = db.coach_plan_items.find((i) => i.planned_date === plus(2))!;
+  Object.assign(dia, structuredClone(meal));
+  const grava = (...suggestions: Row[]) => runSaveMealSuggestions(sb, USER, { athlete_confirmed: true, suggestions: suggestions.map((s) => ({ date: plus(2), ...s })) });
+  const vejo = () => { const d = db.coach_plan_items.find((i) => i.planned_date === plus(2))!; return { meal_suggestion: d.meal_suggestion, meal_macros: d.meal_macros }; };
+  return { db, grava, vejo };
+}
+const DOIS = { meal_suggestion: "Almoço: arroz\nJantar: massa", meal_macros: { items: [{ tipo: "almoco", texto: "arroz" }, { tipo: "jantar", texto: "massa" }], kcal: 1900, protein_g: 120, carbs_g: 200, fat_g: 60 } };
+
+for (const c of golden.cases.filter((x) => x.carol)) {
+  Deno.test(`PERCURSO J6: a coach-chat grava o mesmo que a app — ${c.name}`, async () => {
+    const { grava, vejo } = await comDia(c.current);
+    const uma = c.incoming.meal_macros?.items[0];
+    await grava(uma ? { meal_type: uma.tipo, meal: uma.texto } : { meal: c.incoming.meal_suggestion });
+    assertEquals(vejo(), c.expected);
+  });
+}
+
+Deno.test("PERCURSO J7: o resultado diz se as refeições se mantiveram", async () => {
+  const a = await comDia(DOIS);
+  const res = await a.grava({ meal: "Reforça hidratos." });
+  assert(res.includes(`(${plus(2)}: Almoço, Jantar), que não mudaram. Não digas que o dia foi substituído.`), res);
+  // Sem refeições por baixo, ou com nomes, não há nada a manter.
+  for (const [antes, meal] of [[{ meal_suggestion: "Bebe água.", meal_macros: null }, "Reforça hidratos."], [DOIS, "Almoço: sopa."]] as [Row, string][]) {
+    const b = await comDia(antes);
+    assert(!(await b.grava({ meal })).includes("não mudaram"));
+  }
+});
+
+Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refeição que não traz", async () => {
+  const livre = { meal_suggestion: `Bebe água.\n${DOIS.meal_suggestion}`, meal_macros: { ...DOIS.meal_macros, livre: true } };
+  const a = await comDia(livre);
+  await a.grava({ meal: "Almoço: sopa." });
+  assertEquals(a.vejo(), { meal_suggestion: "Almoço: sopa.", meal_macros: null }, "a lista antiga não pode ficar: a app mostrava-a em vez desta");
+  // Nomeadas só na lista, com totais que não servem: é na mesma um dia inteiro, e não texto livre.
+  const b = await comDia(livre);
+  await b.grava({ meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
+  assertEquals(b.vejo(), { meal_suggestion: "Peixe ao almoço e sopa ao jantar.", meal_macros: null });
+});
+
+Deno.test("PERCURSO J9: dois pedidos para o mesmo dia ficam os dois", async () => {
+  const a = await comDia(DOIS);
+  await a.grava({ meal_type: "almoco", meal: "sopa" }, { meal_type: "jantar", meal: "peixe" }, { meal: "Bebe água." });
+  assertEquals(a.vejo().meal_suggestion, "Bebe água.\nAlmoço: sopa\nJantar: peixe");
+  // Num dia do plano sem nada marcado nasce um item, e não dois.
+  await a.grava({ date: plus(1), meal_type: "almoco", meal: "sopa" }, { date: plus(1), meal_type: "jantar", meal: "peixe" });
+  const novos = a.db.coach_plan_items.filter((i) => i.planned_date === plus(1));
+  assertEquals(novos.map((i) => i.meal_suggestion), ["Almoço: sopa\nJantar: peixe"]);
 });
 
 // ─── PERCURSO K: a Carol e uma proposta aceite a meio ────────────────────

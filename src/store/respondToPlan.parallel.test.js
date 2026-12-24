@@ -1148,13 +1148,13 @@ describe('nada do que já estava aceite se perde', () => {
   it.each([
     ['almoço e jantar com totais', come('novo', ['almoco', 'jantar'], { kcal: 2000 }), { 'pequeno-almoco': 'velho', almoco: 'novo', jantar: 'novo', ceia: 'velho' }],
     ['só texto', come('novo', ['jantar'], { soTexto: true }), { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'novo', ceia: 'velho' }],
-    ['um texto sem nomes', { meal_suggestion: 'Come leve o dia todo', meal_macros: null }, { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'velho', ceia: 'velho', livre: 'Come leve o dia todo' }],
-  ])('refeições novas num dia que já as tinha — %s', async (_n, nova, esperado) => {
+    ['um texto sem nomes', { meal_suggestion: 'Come leve o dia todo', meal_macros: null }, { 'pequeno-almoco': 'velho', almoco: 'velho', jantar: 'velho', ceia: 'velho', livre: 'Come leve o dia todo' }, 2400],
+  ])('refeições novas num dia que já as tinha — %s', async (_n, nova, esperado, kcal = null) => {
     poe([T(), M()], [item('t1', 'T', '2026-12-15', come('velho', TIPOS, { kcal: 2400 })), refeicao('m1', 'M', '2026-12-15', nova), refeicao('m2', 'M', '2026-12-16', nova)]);
     expect(await responde('M')).toEqual([{ ok: true, reason: 'aceite' }]);
     expect(vejo('2026-12-15')).toEqual(esperado);
-    // Os totais eram do dia antigo, ou só do que é novo: nenhum serve para a mistura.
-    expect(mealsForDay(doDia('2026-12-15')).kcal).toBeNull();
+    // Os totais eram do dia antigo, ou só do que é novo: nenhum serve para a mistura. O texto livre não muda as refeições.
+    expect(mealsForDay(doDia('2026-12-15')).kcal).toBe(kcal);
   });
 
   it('refeições primeiro ou ajuste do treino primeiro: o dia fica igual', async () => {
@@ -1408,5 +1408,5 @@ describe('nada do que já estava aceite se perde', () => {
     }
     expect(mal).toEqual([]);
     expect(n).toBeGreaterThan(tudo / 2);
-  }, 120000);
+  }, process.env.ACASO ? 900000 : 120000);
 });

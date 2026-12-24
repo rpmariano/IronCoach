@@ -7,7 +7,7 @@ import { muscleGroupLabel } from './exerciseLocker';
 import { mealNutrients } from './nutrition';
 import { lisbonTodayISO } from '../lib/utils';
 import { dayLabel } from './dayLabel';
-import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL } from '@formulas/mealSuggestions.ts';
+import { freeMealText, isMealOnlyItem, MEAL_ONLY_DAY_LABEL, MEAL_SPLIT, tipoOfLabel } from '@formulas/mealSuggestions.ts';
 import { isWalkPlanItem, walkIntensity } from '@formulas/runKinds.ts';
 
 // ─── Datas ──────────────────────────────────────────────────────────────────
@@ -252,20 +252,6 @@ export const MEAL_LABEL_BY_TIPO = {
   ceia: 'Ceia',
 };
 
-const TIPO_BY_LABEL = {
-  'pequeno-almoço': 'pequeno-almoco',
-  'lanche da manhã': 'lanche-manha',
-  'lanche pré-treino': 'lanche-manha',
-  almoço: 'almoco',
-  'lanche da tarde': 'lanche',
-  'lanche pós-treino': 'lanche',
-  lanche: 'lanche',
-  jantar: 'jantar',
-  ceia: 'ceia',
-};
-/** Onde começa cada refeição, num texto corrido. */
-export const MEAL_SPLIT = /(Pequeno-almoço|Lanche da manhã|Lanche da tarde|Lanche pré-treino|Lanche pós-treino|Lanche|Almoço|Jantar|Ceia):\s*/gi;
-
 /** Divide o texto corrido de uma sugestão pelos nomes das refeições. */
 export function parseMealSuggestion(text) {
   if (!text || typeof text !== 'string') return [];
@@ -278,20 +264,10 @@ export function parseMealSuggestion(text) {
   if (matches.length === 0) return [{ tipo: null, label: 'Sugestão', texto: clean.trim() }];
   matches.forEach((mt, i) => {
     const texto = clean.slice(mt.end, i + 1 < matches.length ? matches[i + 1].start : undefined).trim().replace(/[\n\r]+/g, ' ');
-    const tipo = TIPO_BY_LABEL[mt.label.toLowerCase()] || null;
+    const tipo = tipoOfLabel(mt.label);
     parts.push({ tipo, label: tipo ? MEAL_LABEL_BY_TIPO[tipo] : mt.label, texto });
   });
   return parts.filter((p) => p.texto);
-}
-
-/** O texto livre de uma sugestão («Reforça hidratos ao longo do dia»): o que vem em `meal_suggestion`
- *  antes da primeira refeição com nome, ou o texto todo se não nomeia nenhuma. Um texto que só repete
- *  a lista de refeições não conta. */
-export function freeMealText(item) {
-  const text = String(item?.meal_suggestion ?? '').replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '').trim();
-  const at = text.search(MEAL_SPLIT);
-  if (at >= 0) return text.slice(0, at).trim();
-  return (item?.meal_macros?.items || []).some((r) => r?.texto && text.includes(r.texto)) ? '' : text;
 }
 
 /** As refeições sugeridas de um dia do plano: estruturadas (meal_macros)

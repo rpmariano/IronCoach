@@ -27,6 +27,7 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 10 | A mesma reposição, se falhar | As outras propostas ficam recusadas sem ninguém o dizer | Lido, na revisão |
 | 11 | Duas propostas aceites ao mesmo tempo, em dois aparelhos | Refeições que deixam de se ver | Lido, na revisão |
 | 12 | `analyze-meal`, a sugestão do dia | Pode comparar com a de um treino cancelado | Lido |
+| 13 | A Carol grava num dia com dois itens | Pode gravar no item que a app não lê | Lido |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -220,11 +221,23 @@ compara-se com os totais antigos, e não com os que ele vê.
 **Correção proposta.** Tirar os cancelados e escolher como a app (`mealsForDay`): a mais recente. Fazer
 com o ponto 5, que mexe na mesma função.
 
+## 13. Num dia com dois itens, a Carol pode gravar no que a app não lê
+
+**Onde.** `supabase/functions/coach-chat/index.ts`, `planForDate` dentro de `runSaveMealSuggestions`: lê
+um item do dia sem ordem e sem tirar os cancelados. A app lê as refeições do mais recente que as tenha
+(`mealsForDay`).
+
+**Cenário.** O dia tem corrida e ginásio, e as refeições estão na corrida. A Carol grava o jantar no
+ginásio: a lista de lá passa a ser a mais recente, e o almoço deixa de se ver. Ou fica o contrário, e o
+jantar novo não aparece.
+
+**Correção proposta.** Escolher o item como a app (`mealIntoDay`), com essa conta em `_shared`.
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
-3. **Pontos 5 e 12.**
+3. **Pontos 5, 12 e 13.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
 5. **Ponto 8.** Pequeno, e só na coach-chat.
 6. **Pontos 6, 9, 10 e 11**, na mesma migration.

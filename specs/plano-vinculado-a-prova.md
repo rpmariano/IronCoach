@@ -228,12 +228,17 @@ aceite:
     ficam só quando são os do dia que se vê; numa mistura não há totais.
   - *Texto livre* («Reforça hidratos ao longo do dia»): nunca apaga refeições,
     e fica guardado com elas, venha antes ou depois. Só outro texto livre o
-    troca. Fica em `meal_suggestion`, antes da primeira refeição com nome, com
-    `meal_macros` a null: com a lista, a próxima troca de uma refeição
-    (`mergeSingleMeal`) apagava-o. `mealsForDay` dá-o em `textoLivre`. Uma
-    refeição de um tipo que a app não conhece segue a mesma regra. Exceção: a
-    frase que apresenta uma lista sai com ela, quando todas as refeições dela
-    trocam.
+    troca. Fica em `meal_suggestion`, antes da primeira refeição com nome; a
+    lista e os totais de `meal_macros` ficam como estavam, com `livre: true`.
+    `mealsForDay` dá-o em `textoLivre`. Uma refeição de um tipo que a app não
+    conhece segue a mesma regra. Exceção: a frase que apresenta uma lista (sem
+    a marca `livre`) sai com ela, quando um dia novo troca todas as refeições.
+  - *A Carol a gravar num plano aceite* segue a mesma regra, com o mesmo código
+    (`_shared/formulas/mealSuggestions.ts`) e os mesmos casos de teste
+    (`mealMerge.golden.json`). Só texto livre junta-se às refeições, e o
+    resultado diz-lhe quais ficaram. Uma refeição nunca apaga o texto livre. Um
+    dia inteiro com refeições com nome, confirmado, substitui o dia todo: é
+    assim que se tira uma refeição.
   - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
     dele, e as refeições já aceites passam para os dias dele, também por tipo;
     no mesmo tipo ganha a que ele traz. Vale para as de um plano só delas e
