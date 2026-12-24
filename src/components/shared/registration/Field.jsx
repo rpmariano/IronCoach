@@ -193,6 +193,31 @@ export function useDraftTexts() {
   return { value, texts, restore, clear };
 }
 
+/* As linhas de uma lista que se removem (as parciais, as zonas de FC): uma chave por linha, e não pelo índice
+   (revisão do bloco B, dados e registos, 5). Pelo índice, remover a 1.ª de duas deixava o campo da 2.ª com o texto
+   da 1.ª, e a linha nova abria com o texto da que saiu. A chave segue o objeto da linha (editar muda-o no sítio;
+   uma leitura ou o rascunho trazem objetos novos, e as linhas montam de novo). */
+export function useRowKeys() {
+  const ref = useRef({ map: new WeakMap(), n: 0 });
+  return useCallback((row) => {
+    if (!row || typeof row !== 'object') return String(row);
+    const { map } = ref.current;
+    if (!map.has(row)) { ref.current.n += 1; map.set(row, `l${ref.current.n}`); }
+    return map.get(row);
+  }, []);
+}
+
+/** O texto por ler das linhas a seguir à removida sobe uma linha com elas, porque o id é pelo índice
+ *  (`prefixes`: os ids sem o índice, ex. 'rr-parcial-km-'); a última fica sem texto. */
+export function shiftDraftTexts(draftTexts, prefixes, removed, length) {
+  const set = draftTexts?.value?.set;
+  if (!set) return;
+  for (const p of prefixes) {
+    for (let j = removed; j < length - 1; j += 1) set(`${p}${j}`, draftTexts.texts[`${p}${j + 1}`] ?? null);
+    set(`${p}${length - 1}`, null);
+  }
+}
+
 /** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 /** `unit`: a unidade do campo («km»); outra escrita no campo não se lê (revisão do 16.º lote, B1). */

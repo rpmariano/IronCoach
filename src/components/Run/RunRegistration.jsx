@@ -62,7 +62,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts, useRowKeys, shiftDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -457,6 +457,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const restoredForKeyRef = useRef(null);
   // O texto dos números que não se leem, para o rascunho (Field.jsx, DraftTextsContext).
   const draftTexts = useDraftTexts();
+  // A chave de cada parcial e zona de FC (useRowKeys): pelo índice, remover uma linha trocava os textos.
+  const rowKey = useRowKeys();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // --- RUNS STATE ---
@@ -4661,7 +4663,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 <p className="text-[11px] text-[var(--text-3)]">Sem zonas ainda: usa «Adicionar zona» para cada uma que o relógio mostrar.</p>
               ) : (
                 hrZones.map((z, idx) => (
-                  <FieldRow key={idx} ids={[`rr-zona-min-${idx}`]} className="flex items-center gap-1.5">{(report) => (<>
+                  <FieldRow key={rowKey(z)} ids={[`rr-zona-min-${idx}`]} className="flex items-center gap-1.5">{(report) => (<>
                     <FieldSelect 
                       id={`rr-zona-z-${idx}`}
                       aria-label={`Zona de FC na linha ${idx + 1}`}
@@ -4683,6 +4685,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                       onClick={(e) => {
                         const grupo = e.currentTarget.closest('[role="group"]');
                         setHrZones(hrZones.filter((_, i) => i !== idx)); setIsFormDirty(true);
+                        shiftDraftTexts(draftTexts, ['rr-zona-min-'], idx, hrZones.length);
                         focusAfterRemove({ scope: grupo, prefix: 'Remover zona ', index: idx, fallback: () => grupo?.querySelector('button') });
                       }} 
                       type="button" 
@@ -4757,13 +4760,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             {splits.length === 0 ? (
               <p className="text-[11px] text-[var(--text-3)]">{v2 ? 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.' : 'Sem parciais ainda: usa «Adicionar parcial» para cada volta que o relógio mostrar.'}</p>
             ) : splits.map((s, i) => (
-              <FieldRow key={i} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
+              <FieldRow key={rowKey(s)} ids={[`rr-parcial-km-${i}`, `rr-parcial-tempo-${i}`]} className="flex gap-1 items-center">{(report) => (<>
                 <span className="text-[11px] text-[var(--text-3)] w-3">{i+1}.</span>
                 <FieldInput id={`rr-parcial-km-${i}`} onProblem={report(`rr-parcial-km-${i}`)} number="decimal" placeholder="km" aria-label={`Distância da parcial ${i + 1} (km)`} problem={valueProblem('split_km', s.distance_km, parcialGravada(s)?.distance_km) || (kmIgual(s) ? null : splitOverRunProblem({ splitKm: s.distance_km, runKm: runDistance }) || (i === ultimaParcialComKm ? splitsSumProblem({ splits, runKm: runDistance }) : null))} value={s.distance_km} onChange={e => { const newSplits = [...splits]; newSplits[i].distance_km = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="w-20! shrink-0" />
                 <FieldInput id={`rr-parcial-tempo-${i}`} onProblem={report(`rr-parcial-tempo-${i}`)} type="text" placeholder="Tempo" aria-label={`Tempo da parcial ${i + 1}`} problem={splitTimeProblem(s.minutes, parcialGravada(s)?.minutes) || (tempoIgual(s) && kmIgual(s) ? null : splitOverTimeProblem({ splitText: s.minutes, runSeconds: parseDurationToSeconds(runDuration) }) || splitPaceProblem({ splitText: s.minutes, splitKm: s.distance_km }) || (i === ultimaParcialComTempo && !parciaisLidas ? parciaisSomaProblema : null))} value={s.minutes} onChange={e => { const newSplits = [...splits]; newSplits[i].minutes = e.target.value; setSplits(newSplits); setIsFormDirty(true); }} className="flex-1 min-w-0" />
                 <button onClick={(e) => {
                   const grupo = e.currentTarget.closest('[role="group"]');
                   setSplits(splits.filter((_, idx) => idx !== i)); setIsFormDirty(true);
+                  shiftDraftTexts(draftTexts, ['rr-parcial-km-', 'rr-parcial-tempo-'], i, splits.length);
                   focusAfterRemove({ scope: grupo, prefix: 'Remover parcial ', index: i, fallback: () => grupo?.querySelector('button') });
                 }} type="button"
                   aria-label={`Remover parcial ${i + 1}`}
