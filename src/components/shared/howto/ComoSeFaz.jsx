@@ -14,6 +14,10 @@ import '../../../styles/v2-como-se-faz.css';
    O botão é a cores (a exceção à regra dos botões neutros, pedida pelo Rui): `--howto-bg`, uma só
    variável em v2-como-se-faz.css. */
 
+/* Pelo BASE_URL, como a CarolMuscleAnatomy (revisão do «Como se faz», 2; bloqueava): no GitHub Pages a app
+   vive num subcaminho, e «/carol-anatomia/» dava 404 (a Carol não aparecia). */
+const SRC = `${import.meta.env.BASE_URL || '/'}carol-anatomia/`;
+
 // Os nomes das camadas de public/carol-anatomia, como se dizem.
 const MUSCULOS = {
   antebracos: 'antebraços', biceps: 'bíceps', cardio: 'coração e pulmões', core: 'core', costas: 'costas',
@@ -49,7 +53,7 @@ function Anatomia({ guide }) {
   const camadas = [cardio ? 'cardio' : 'base', ...(guide.muscles || []).filter((m) => m !== 'cardio'), ...(cardio ? ['cardio_coracao'] : [])];
   return (
     <div className={`v2-howto-half is-${lado}`} role="img" aria-label={`A Carol com ${trabalhaText(guide).toLowerCase()} em destaque`}>
-      {camadas.map((c) => <img key={c} src={`/carol-anatomia/anatomia_${c}.webp`} alt="" loading="lazy" decoding="async" />)}
+      {camadas.map((c) => <img key={c} src={`${SRC}anatomia_${c}.webp`} alt="" loading="lazy" decoding="async" />)}
     </div>
   );
 }

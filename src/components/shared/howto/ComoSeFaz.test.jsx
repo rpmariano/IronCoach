@@ -41,7 +41,9 @@ describe('Como se faz', () => {
     expect(within(f).getAllByRole('listitem')).toHaveLength(4);
     expect(f).toHaveTextContent('Erro mais comum: arredondar as costas para descer mais.');
     expect(within(f).getByRole('img', { name: 'A Carol com coxas e glúteos em destaque' })).toHaveClass('is-costas');
-    expect([...f.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual(['/carol-anatomia/anatomia_base.webp', '/carol-anatomia/anatomia_coxas.webp', '/carol-anatomia/anatomia_gluteos.webp']);
+    // Pelo BASE_URL da app (num subcaminho, como no GitHub Pages, um caminho fixo dava 404).
+    const base = `${import.meta.env.BASE_URL || '/'}carol-anatomia/`;
+    expect([...f.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([`${base}anatomia_base.webp`, `${base}anatomia_coxas.webp`, `${base}anatomia_gluteos.webp`]);
     expect(within(f).getByTestId('howto-videos')).toHaveAttribute('target', '_blank');
   });
 
@@ -139,5 +141,24 @@ describe('Como se faz dentro de um PremiumModal', () => {
     render(<ComoSeFaz name="Peso morto romeno" findGuide={findGuide} />);
     fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
     expect(screen.getByTestId('howto-sheet').style.zIndex).toBe('');
+  });
+});
+
+/* Revisão do «Como se faz», 2 (bloqueava): com a app num subcaminho (GitHub Pages), «/carol-anatomia/» dava 404. */
+describe('Como se faz num subcaminho', () => {
+  it('as camadas vêm de baixo do BASE_URL', async () => {
+    vi.stubEnv('BASE_URL', '/IronCoach/');
+    vi.resetModules();
+    try {
+      const { default: Comp } = await import('./ComoSeFaz');
+      render(<Comp name="Peso morto romeno" findGuide={findGuide} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' }));
+      const srcs = [...screen.getByTestId('howto-sheet').querySelectorAll('img')].map((i) => i.getAttribute('src'));
+      expect(srcs[0]).toBe('/IronCoach/carol-anatomia/anatomia_base.webp');
+      expect(srcs.every((s) => s.startsWith('/IronCoach/carol-anatomia/'))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
