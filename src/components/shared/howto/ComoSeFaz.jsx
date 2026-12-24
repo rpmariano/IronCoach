@@ -38,11 +38,17 @@ export const HowToButton = forwardRef(function HowToButton({ name, onClick }, re
   );
 });
 
+/** O que se escreve em «Trabalha»: o texto do catálogo, quando os nomes das camadas enganam (o tibial
+ *  acende a camada dos gémeos); senão, os nomes das camadas. */
+const trabalhaText = (guide) => (guide.trabalha ? guide.trabalha.charAt(0).toUpperCase() + guide.trabalha.slice(1) : musclesText(guide.muscles));
+
 function Anatomia({ guide }) {
   const lado = guide.lado === 'costas' ? 'costas' : 'frente';
-  const camadas = ['base', ...(guide.musculos || [])];
+  // «cardio» não é uma camada: troca a base pela do cardio e junta o coração (como na CarolMuscleAnatomy).
+  const cardio = (guide.muscles || []).includes('cardio');
+  const camadas = [cardio ? 'cardio' : 'base', ...(guide.muscles || []).filter((m) => m !== 'cardio'), ...(cardio ? ['cardio_coracao'] : [])];
   return (
-    <div className={`v2-howto-half is-${lado}`} role="img" aria-label={`A Carol com ${musclesText(guide.musculos).toLowerCase()} em destaque`}>
+    <div className={`v2-howto-half is-${lado}`} role="img" aria-label={`A Carol com ${trabalhaText(guide).toLowerCase()} em destaque`}>
       {camadas.map((c) => <img key={c} src={`/carol-anatomia/anatomia_${c}.webp`} alt="" loading="lazy" decoding="async" />)}
     </div>
   );
@@ -107,15 +113,16 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
               <Anatomia guide={guide} />
               <div className="min-w-0">
                 {objetivo}
-                {guide.musculos?.length > 0 && <p className="v2-howto-cap">Trabalha: <b>{musclesText(guide.musculos)}</b></p>}
+                {trabalhaText(guide) && <p className="v2-howto-cap">Trabalha: <b>{trabalhaText(guide)}</b></p>}
               </div>
             </div>
             <div className="v2-howto-blk">
-              <h3>Como se faz</h3>
+              {/* Um nome que serve a mais de uma versão diz qual é a explicada (`versao`). */}
+              <h3>{guide.versao ? `Como se faz: ${guide.versao}` : 'Como se faz'}</h3>
               <ol className="v2-howto-steps">
-                {(guide.passos || []).map((p, i) => <li key={i}><i aria-hidden="true">{i + 1}</i><span>{p}</span></li>)}
+                {(guide.steps || []).map((p, i) => <li key={i}><i aria-hidden="true">{i + 1}</i><span>{p}</span></li>)}
               </ol>
-              {guide.erro && <p className="v2-howto-err"><b>Erro mais comum:</b> {guide.erro}</p>}
+              {guide.mistake && <p className="v2-howto-err"><b>Erro mais comum:</b> {guide.mistake}</p>}
             </div>
             {cumpriste && <div className="v2-howto-blk">{cumpriste}</div>}
           </>

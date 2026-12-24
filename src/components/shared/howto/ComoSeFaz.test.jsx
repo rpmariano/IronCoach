@@ -5,10 +5,14 @@ import ComoSeFaz, { musclesText, videosUrl } from './ComoSeFaz';
 
 /* «Como se faz» (pedido do Rui, 2026-12-23). O catálogo (src/data/exerciseGuide.js) é do Backend e ainda
    não chegou: aqui, um exemplo pelo mesmo contrato. */
-const PMR = { nome: 'Peso morto romeno', musculos: ['coxas', 'gluteos'], lado: 'costas',
-  passos: ['De pé, pés à largura das ancas.', 'Leva as ancas para trás.', 'Desce os pesos junto às pernas.', 'Sobe a empurrar as ancas.'],
-  erro: 'arredondar as costas para descer mais.' };
-const findGuide = (n) => (n === 'Peso morto romeno' ? PMR : null);
+// A forma final do catálogo (dev-back 4add9860).
+const PMR = { id: 'pmr', name: 'Peso morto romeno', aliases: [], muscles: ['coxas', 'gluteos'], lado: 'costas', trabalha: null, versao: null,
+  steps: ['De pé, pés à largura das ancas.', 'Leva as ancas para trás.', 'Desce os pesos junto às pernas.', 'Sobe a empurrar as ancas.'],
+  mistake: 'arredondar as costas para descer mais.' };
+const TIBIAL = { id: 't', name: 'Tibial anterior', aliases: [], muscles: ['gemeos'], lado: 'frente', trabalha: 'frente da perna', versao: null, steps: ['a', 'b', 'c'], mistake: 'x' };
+const SUPINO = { ...PMR, id: 's', name: 'Supino com barra', muscles: ['peito', 'triceps'], lado: 'frente', versao: 'Supino com barra' };
+const BIKE = { ...PMR, id: 'b', name: 'Bicicleta', muscles: ['cardio', 'coxas'], lado: 'frente' };
+const findGuide = (n) => ({ 'Peso morto romeno': PMR, 'Tibial anterior': TIBIAL, Supino: SUPINO, Bicicleta: BIKE })[n] || null;
 
 function Registo({ inicial = { goal: 'Descida em 3 s', goalMet: null } }) {
   const [ex, setEx] = useState(inicial);
@@ -72,6 +76,25 @@ describe('Como se faz', () => {
     expect(f).toHaveTextContent('Sem pressa na volta');
     expect(f.querySelector('img')).toBeNull();
     expect(within(f).queryByRole('listitem')).toBeNull();
+  });
+
+  it('trabalha manda sobre os nomes das camadas; versao diz qual é a explicada; cardio troca a base', () => {
+    const abre = (nome) => {
+      const r = render(<ComoSeFaz name={nome} findGuide={findGuide} />);
+      fireEvent.click(screen.getByRole('button', { name: `Como se faz: ${nome}` }));
+      return [screen.getByTestId('howto-sheet'), r.unmount];
+    };
+    let [f, fim] = abre('Tibial anterior');
+    expect(f).toHaveTextContent('Trabalha: Frente da perna');
+    expect(f.querySelector('img[src$="anatomia_gemeos.webp"]')).not.toBeNull();
+    expect(within(f).getByRole('heading', { name: 'Como se faz' })).toBeInTheDocument();
+    fim();
+    [f, fim] = abre('Supino');
+    expect(within(f).getByRole('heading', { name: 'Como se faz: Supino com barra' })).toBeInTheDocument();
+    fim();
+    [f] = abre('Bicicleta');
+    expect([...f.querySelectorAll('img')].map((i) => i.getAttribute('src').split('/').pop())).toEqual(['anatomia_cardio.webp', 'anatomia_coxas.webp', 'anatomia_cardio_coracao.webp']);
+    expect(f).toHaveTextContent('Trabalha: Coração e pulmões e coxas');
   });
 
   it('as peças: os nomes dos músculos e a pesquisa só com o nome', () => {
