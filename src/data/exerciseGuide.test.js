@@ -110,19 +110,21 @@ describe('findExerciseGuide', () => {
 
   it('um nome que serve a mais de uma versão diz qual é a explicada', () => {
     const wide = {
-      'Supino com barra': ['Supino', 'supinos', 'Supino reto', 'Supino plano', 'Bench press'],
+      'Supino com barra': ['Supino', 'supinos', 'Supino reto', 'Supino plano', 'Supino horizontal', 'Bench press', 'Flat bench press'],
       'Chest press': ['Press de peito'],
       'Fundos nas paralelas': ['Fundos', 'Dips', 'Triceps dip'],
-      'Remada com halter': ['Remada com halteres', 'REMADA (halteres)', 'Remada unilateral', 'Remada a um braço', 'Dumbbell row', 'Single arm row'],
-      'Puxada à frente': ['Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta'],
+      'Remada com halter': ['Remada com halteres', 'REMADA (halteres)', 'Remada unilateral', 'Remada a um braço', 'Dumbbell row', 'Single arm row',
+        'Remada com um braço', 'Remo com halteres', 'Remo unilateral', 'Remo a um braço', 'Remo com um braço', 'One arm row'],
+      'Cadeira flexora': ['Leg curl'],
+      'Puxada à frente': ['Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta', 'Pulldown'],
       'Elevações na barra': ['Elevações'],
       'Rotação externa com elástico': ['Rotação externa do ombro', 'Rotadores do ombro'],
-      Agachamento: ['Agachamento com halteres'],
+      Agachamento: ['Agachamento com halteres', 'Dumbbell squat'],
       'Ponte de glúteos': ['Ponte'],
       'Hip thrust': ['Hip thrust na máquina', 'Hip Thrust (Machine)'],
-      'Nórdico assistido': ['Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl'],
+      'Nórdico assistido': ['Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl', 'Nordic hamstring', 'Flexão nórdica'],
       'Kettlebell swing': ['Swing'],
-      'Pallof press': ['Pallof'],
+      'Pallof press': ['Pallof', 'Pallof com elástico', 'Pallof na polia'],
       'Alongamento dos flexores da anca': ['Flexores da anca'],
       'Mobilidade do tornozelo': ['Tornozelo'],
     };
@@ -137,7 +139,7 @@ describe('findExerciseGuide', () => {
     for (const g of EXERCISE_GUIDE) {
       for (const n of [g.name, ...g.aliases]) if (!known.has(n) && n !== 'Hip thrust (Machine)') expect(findExerciseGuide(n).versao, n).toBeNull();
     }
-    for (const n of ['Remada com halter', 'Supino com barra', 'Supino com halteres', 'Hip thrust', 'Fundos nas paralelas']) {
+    for (const n of ['Remada com halter', 'Remo com halter', 'Supino com barra', 'Supino com halteres', 'Hip thrust', 'Fundos nas paralelas']) {
       expect(findExerciseGuide(n).versao, n).toBeNull();
     }
     // O mesmo nome devolve sempre o mesmo objeto, com os mesmos campos nos dois casos.
@@ -228,10 +230,24 @@ describe('findExerciseGuide', () => {
   it('antes nada do que a explicação de outro: nomes parecidos, vagos ou de fora dão null', () => {
     for (const n of [
       'Peso morto sumo', 'Prancha com peso', 'Prancha RKC', 'Plank walk', 'Remada', 'Remada isométrica', 'Remada alta', 'Supino inclinado', 'Supino declinado',
-      'Gémeos', 'Bíceps', 'Tríceps', 'Pernas', 'Extensões', 'Leg curl', 'Agachamento isométrico', 'Agachamento com pausa isométrica', 'Agachamento frontal',
+      'Gémeos', 'Bíceps', 'Tríceps', 'Pernas', 'Extensões', 'Mesa flexora', 'Leg curl deitado', 'Lying leg curl', 'Flexão de pernas', 'Remo na máquina', 'Elevação com elástico', 'Agachamento isométrico', 'Agachamento com pausa isométrica', 'Agachamento frontal',
       'Copenhagen adductor raise', 'Hollow body rocks', 'Bird dog hold', 'Superman hold', 'Flexão isométrica', 'Press militar', 'Abertura com elástico',
       'Elevação frontal', 'Fundos no banco', 'Press', 'Piscina', 'Pilates', '', '   ', '()', null, undefined, 42, {},
     ]) expect(findExerciseGuide(n), String(n)).toBeNull();
+  });
+
+  it('os nomes correntes abrem o exercício certo', () => {
+    const cases = {
+      'Remo com halter': 'remada-halter', 'Remo unilateral': 'remada-halter', 'Remo a um braço': 'remada-halter', 'Remo (cada braço)': 'remada-halter',
+      'Remo sentado': 'remada-sentada', 'Remo baixo': 'remada-sentada', 'Remo na polia baixa': 'remada-sentada',
+      Remo: 'remo-ergometro', 'Máquina de remo': 'remo-ergometro', 'Remo ergómetro': 'remo-ergometro',
+      'Leg curl': 'cadeira-flexora', 'Leg curl (cada perna)': null, 'Press de pernas': 'leg-press', 'Avanços': 'lunges', 'Avanços para trás': 'lunges-atras',
+      'Gémeos de pé': 'elevacao-gemeos', 'Gémeos de pé na máquina': 'gemeos-maquina', 'Gémeos sentado na máquina': 'soleo-sentado',
+      'Puxada frontal': 'puxada-frente', 'Pushdown': 'triceps-polia', 'Elevação de pernas suspenso': 'elevacao-pernas-suspensao',
+      // O plural de «-up» em qualquer nome.
+      'Step-ups sem carga': 'step-up', 'Step-ups com halteres': 'step-up', 'Knee push-ups': 'flexoes-joelhos', 'Assisted pull-ups': 'elevacoes-assistidas',
+    };
+    for (const [n, id] of Object.entries(cases)) expect(idOf(n), n).toBe(id);
   });
 
   it('cobre os exercícios que a Carol prescreve (prompt da coach-chat)', () => {
@@ -244,6 +260,7 @@ describe('findExerciseGuide', () => {
       'Farmer walk', 'Suspensão na barra', 'Rotação externa com elástico', 'Y-T-W', '90/90', 'Flexores da anca', 'Abertura da anca com elástico',
       'Mobilidade do tornozelo', 'Wall sit', 'Dead hang', 'Bird dog', 'Mountain climbers', 'Adutora', 'Hip thrust na máquina', 'Step-ups',
       'Búlgaro sem carga', 'Peso morto a uma perna sem carga', 'Bicicleta', 'Remo', 'Passadeira', 'Elíptica', 'Air bike', 'Trenó',
+      'Step-ups sem carga', 'Step-ups sem carga nas mãos', 'Lunges sem carga nas mãos',
     ]) expect(findExerciseGuide(n), n).not.toBeNull();
   });
 });
