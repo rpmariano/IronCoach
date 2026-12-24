@@ -162,6 +162,24 @@ describe('weekDone — a semana da prova', () => {
     expectCarolVoice(frase);
   });
 
+  /* Revisão do bloco B (weekDone.js:93): um plano só de refeições aceite a partir de domingo juntava-se ao bloco
+     (computeAcceptedWindow), a semana passava a acabar no domingo, e a da prova nunca se dava por cumprida. Só
+     os planos de treino contam. */
+  it('prova no sábado e um plano só de refeições a partir de domingo: no dia da prova, cumprida', () => {
+    const refeicoes = { id: 'mr', status: 'aceite', period_start: '2026-09-27', period_end: '2026-10-03' };
+    const comida = ['2026-09-27', '2026-09-28'].map((d, n) => ({ id: `m${n}`, plan_id: 'mr', planned_date: d, kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz', status: 'pendente' }));
+    const d = weekDone({ plans: [bloco, refeicoes], planItems: [...semana('concluido'), ...comida], today: '2026-09-26' });
+    expect(d).toMatchObject({ week: 2, count: 2, prova: 'fim' });
+    // Com a prova por fazer, nada (o caminho de sempre).
+    expect(weekDone({ plans: [bloco, refeicoes], planItems: [...semana('pendente'), ...comida], today: '2026-09-26' })).toBeNull();
+  });
+
+  it('um plano seguinte de treino continua a contar: a semana fecha só quando ele a escreve', () => {
+    const seguinte = { id: 'tr', status: 'aceite', period_start: '2026-09-27', period_end: '2026-10-03' };
+    const treinoSeguinte = { id: 't1', plan_id: 'tr', planned_date: '2026-09-29', kind: 'corrida', status: 'pendente' };
+    expect(weekDone({ plans: [bloco, seguinte], planItems: [...semana('concluido'), treinoSeguinte], today: '2026-09-26' })).toBeNull();
+  });
+
   it('a prova com um só treino na semana chega; a prova sozinha, não', () => {
     const [a, , r] = semana('concluido');
     expect(weekDone({ plans: [bloco], planItems: [a, r], today: '2026-09-26' })).toMatchObject({ count: 1, prova: 'fim' });
