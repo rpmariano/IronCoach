@@ -250,7 +250,7 @@ function pillarsOf(view, v2 = false) {
         lines.push(`${n.daysWithoutGoal} ${plural(n.daysWithoutGoal, 'dia', 'dias')} sem objetivo definido ficam de fora`);
       }
       if (n.ea) {
-        // POR APROVAR (20.ª crítica, bloco C): «EA» é jargão; o nome por extenso, como na Nutrição.
+        // 20.ª crítica, bloco C: «EA» é jargão; o nome por extenso, como na Nutrição (aprovada pelo Rui, 2026-12-24).
         lines.push(`Disponibilidade energética: ${dec(n.ea.average, 1).replace(/,0$/, '')} kcal/kg (${EA_ORIGIN[n.ea.source] || EA_ORIGIN.omissao})`);
         if (n.ea.weightFallback && n.ea.hasRuns) lines.push('Gasto da corrida calculado com 70 kg (sem peso registado)');
       }
