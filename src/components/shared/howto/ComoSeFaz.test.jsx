@@ -66,6 +66,26 @@ describe('Como se faz', () => {
     expect(JSON.parse(screen.getByTestId('estado').textContent)).toEqual({ goal: 'Descida em 4 s', goalMet: true });
   });
 
+  // Revisão da persiana: a pergunta vinha no fim, longe do objetivo; o «?» não ficava com o foco ao abrir.
+  it('«Cumpriste?» vem logo a seguir ao objetivo, antes dos passos', () => {
+    render(<Registo />);
+    abrir();
+    const f = screen.getByTestId('howto-sheet');
+    const pergunta = within(f).getByRole('group', { name: 'Cumpriste o objetivo?' });
+    const passos = within(f).getByRole('list');
+    expect(pergunta.compareDocumentPosition(passos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pergunta.compareDocumentPosition(within(f).getByText('Descida em 3 s')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('o «?» fica com o foco ao abrir (no Safari tocar não o foca)', () => {
+    render(<Registo />);
+    const q = screen.getByRole('button', { name: 'Como se faz: Peso morto romeno' });
+    const foco = vi.spyOn(q, 'focus');
+    abrir();
+    expect(foco).toHaveBeenCalled();
+    expect(screen.getByTestId('howto-sheet')).toBeInTheDocument();
+  });
+
   it('o objetivo que se mede pelos números não pergunta «Cumpriste?»', () => {
     render(<Registo inicial={{ goal: 'chegar às 12 reps', goalMet: null }} />);
     abrir();

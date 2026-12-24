@@ -128,6 +128,8 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
                 {trabalhaText(guide) && <p className="v2-howto-cap">Trabalha: <b>{trabalhaText(guide)}</b></p>}
               </div>
             </div>
+            {/* A pergunta logo a seguir ao objetivo, antes dos passos (revisão da persiana): no fim ficava longe dele. */}
+            {cumpriste}
             <div className="v2-howto-blk">
               {/* Um nome que serve a mais de uma versão diz qual é a explicada (`versao`). */}
               <h3>{guide.versao ? `Como se faz: ${guide.versao}` : 'Como se faz'}</h3>
@@ -139,7 +141,6 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
               </ol>
               {guide.mistake && <p className="v2-howto-err"><b>Erro mais comum:</b> {guide.mistake}</p>}
             </div>
-            {cumpriste && <div className="v2-howto-blk">{cumpriste}</div>}
           </>
         ) : (
           <>
@@ -166,7 +167,8 @@ export default function ComoSeFaz(props) {
   const fechar = () => { setOpen(false); setTimeout(() => btnRef.current?.focus({ preventScroll: true }), 0); };
   return (
     <>
-      <HowToButton ref={btnRef} name={name} onClick={() => setOpen(true)} />
+      {/* O «?» fica com o foco antes de abrir (revisão da persiana): no Safari tocar num botão não o foca. */}
+      <HowToButton ref={btnRef} name={name} onClick={() => { btnRef.current?.focus({ preventScroll: true }); setOpen(true); }} />
       {open && <HowToSheet {...props} name={name} onClose={fechar} />}
     </>
   );

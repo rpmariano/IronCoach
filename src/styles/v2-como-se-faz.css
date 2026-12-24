@@ -25,7 +25,7 @@ html.design-v2[data-ui-theme="claro"] { --howto-ink: #ffffff; }
 .v2-howto-half { position: relative; width: 116px; height: 132px; border-radius: var(--v2-radius); overflow: hidden; background: #0b1120; }
 .v2-howto-half img { position: absolute; top: 0; height: 100%; width: auto; max-width: none; }
 .v2-howto-half.is-frente img { left: 0; }
-.v2-howto-half.is-fail { margin: 0; display: grid; place-items: center; padding: 10px; background: none; border: 1px dashed var(--text-4); color: var(--v2-ink2); font-size: 13.5px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.v2-howto-half.is-fail { height: auto; min-height: 132px; overflow: visible; margin: 0; display: grid; place-items: center; padding: 10px; background: none; border: 1px dashed var(--text-4); color: var(--v2-ink2); font-size: 13.5px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 .v2-howto-half.is-costas img { right: 0; transform: translateX(3px); }
 .v2-howto-goal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .v2-howto-goal-h h3 { margin: 0; }
@@ -40,7 +40,7 @@ html.design-v2[data-ui-theme="claro"] { --howto-ink: #ffffff; }
 .v2-howto-err { margin: 14px 0 0; font-size: 15px; line-height: 1.42; }
 .v2-howto-err b { color: var(--warn); font-weight: 700; }
 .v2-howto-none { margin: 0; font-size: 15.5px; line-height: 1.45; }
-.v2-howto-met { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.v2-howto-met { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .v2-howto-met span { flex: 1; min-width: 0; font-size: 14px; color: var(--v2-ink2); }
 .v2-howto-met button { min-width: 56px; min-height: 44px; border-radius: 12px; border: 1px solid var(--text-4); background: none; color: var(--v2-ink); font-size: 14px; font-weight: 700; cursor: pointer; }
 .v2-howto-met button[aria-pressed="true"] { background: color-mix(in srgb, var(--gym) 18%, transparent); border-color: var(--gym); }
