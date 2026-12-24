@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { useAppStore } from './index';
 import { accountIdOf } from '../utils/accountId';
 
 /* As semanas abertas n'O plano e o «Registar» de onde se saiu (20.ª crítica, P2): viviam no ecrã, e
@@ -12,10 +11,18 @@ export const usePlanoScreenStore = create((set) => ({
 }));
 
 /* Revisão do bloco B, B: o que se lembrou é do regresso de um registo a O plano. Mudar de separador ou de conta
-   esquece-o (o store não se limpava ao mudar de conta). */
-let antes = null;
-useAppStore.subscribe((st) => {
-  const agora = `${st.activeTab}|${accountIdOf(st) || ''}`;
-  if (antes !== null && agora !== antes && usePlanoScreenStore.getState().saved) usePlanoScreenStore.getState().reset();
-  antes = agora;
-});
+   esquece-o (o store não se limpava ao mudar de conta). O store da app chega de fora (PlanoScreen): importá-lo
+   aqui carregava-o no setupTests, antes dos mocks de cada teste. */
+const vigiados = new WeakSet();
+export function forgetOnTabOrAccountChange(appStore) {
+  if (!appStore?.subscribe || vigiados.has(appStore)) return;
+  vigiados.add(appStore);
+  const chave = (st) => `${st?.activeTab}|${accountIdOf(st) || ''}`;
+  let antes = chave(appStore.getState());
+  appStore.subscribe((st) => {
+    const agora = chave(st);
+    if (agora === antes) return;
+    antes = agora;
+    if (usePlanoScreenStore.getState().saved) usePlanoScreenStore.getState().reset();
+  });
+}

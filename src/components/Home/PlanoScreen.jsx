@@ -14,7 +14,7 @@ import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
 import { dayOfRaceFixLabel, detectPlanDivergence } from '../../utils/planDivergence';
 import usePlanFix from './usePlanFix';
-import { usePlanoScreenStore } from '../../store/planoScreenStore';
+import { usePlanoScreenStore, forgetOnTabOrAccountChange } from '../../store/planoScreenStore';
 import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
@@ -160,6 +160,8 @@ function Stat({ value, suffix, label, testId }) {
     </div>
   );
 }
+
+forgetOnTabOrAccountChange(useAppStore);
 
 export default function PlanoScreen({ onClose }) {
   const { coachPlans, coachPlanItems, raceEvents, runs, gymSessions, setActiveTab } = useAppStore();
