@@ -243,6 +243,32 @@ describe('RunRegistration — Guardar corrida (analyze-run)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  /* 20.ª crítica, P2: «10,5,» ou «4l0» davam '' e voltavam vazios depois de recarregar. */
+  describe('o rascunho guarda os números que não se leem', () => {
+    const KEY = 'ironcoach:corrida-rascunho:nova';
+    beforeEach(() => { localStorage.removeItem(KEY); });
+
+    it('escritos, vão para o rascunho como texto; corrigidos, saem', async () => {
+      render(<RunRegistration onClose={onClose} />);
+      const dist = document.getElementById('rr-distancia');
+      fireEvent.change(dist, { target: { value: '10,5,' } });
+      fireEvent.change(document.getElementById('rr-calorias-kcal'), { target: { value: '450' } });
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({ 'rr-distancia': '10,5,' }), { timeout: 2000 });
+      // O caminho contrário: corrigido, o texto sai do rascunho.
+      fireEvent.change(dist, { target: { value: '10,5' } });
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({}), { timeout: 2000 });
+      expect(JSON.parse(localStorage.getItem(KEY)).runDistance).toBe('10.5');
+    });
+
+    it('recarregado, voltam como estavam escritos; os que se leem, como sempre', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ runDistance: '', calories: '', avgHeartRate: '150', numberTexts: { 'rr-distancia': '10,5,', 'rr-calorias-kcal': '4l0' } }));
+      render(<RunRegistration onClose={onClose} />);
+      await waitFor(() => expect(document.getElementById('rr-distancia')).toHaveValue('10,5,'));
+      expect(document.getElementById('rr-calorias-kcal')).toHaveValue('4l0');
+      expect(document.getElementById('rr-fc-media-bpm')).toHaveValue('150');
+    });
+  });
+
   /* Relatado 2026-09-24: a primeira análise GRAVA a corrida antes de o aviso
      das métricas em falta aparecer. "Mais prints" só fechava o aviso, e a
      análise seguinte criava uma segunda corrida igual. */

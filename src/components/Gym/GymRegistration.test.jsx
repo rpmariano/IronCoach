@@ -1362,6 +1362,27 @@ describe('GymRegistration — pré-preenchimento pelo plano (F3)', () => {
   });
 });
 
+/* 20.ª crítica, P2: o peso «6o» dava '' e voltava vazio depois de recarregar. */
+describe('GymRegistration — o rascunho guarda os números que não se leem', () => {
+  const KEY = 'ironcoach:u:user-1:treino-rascunho:nova';
+  const onClose = vi.fn();
+  beforeEach(() => { localStorage.removeItem(KEY); useAppStore.setState({ session: { user: { id: 'user-1' } }, profile: PROFILE, gymSessions: [], exerciseLocker: [] }); });
+  afterEach(() => { localStorage.removeItem(KEY); useAppStore.setState({ session: null }); });
+
+  it('o peso «6o» volta como estava escrito depois de recarregar; o que se lê, como sempre', async () => {
+    const { unmount } = render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Supino' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(/^Peso da série 1 \(kg\),/), { target: { value: '6o' } });
+    await waitFor(() => expect(Object.values(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts || {})).toEqual(['6o']), { timeout: 2000 });
+    unmount();
+    render(<GymRegistration onClose={onClose} />);
+    await waitFor(() => expect(screen.getByLabelText(/^Peso da série 1 \(kg\),/)).toHaveValue('6o'));
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('12');
+  });
+});
+
 /* Revisão da 9.ª crítica: «Registar» num treino do plano abre ESSE treino, e guardar leva ao Calendário. */
 describe('GymRegistration — «Registar» a partir do plano', () => {
   const hojeISO = todayISO();

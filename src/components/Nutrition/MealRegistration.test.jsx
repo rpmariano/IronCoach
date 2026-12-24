@@ -1001,6 +1001,24 @@ describe('MealRegistration — espera e erro da análise (ponto 7)', () => {
   });
 });
 
+/* 20.ª crítica, P2 (o mesmo defeito da corrida e do ginásio): as gramas «15o» voltavam vazias. */
+describe('MealRegistration — o rascunho guarda as gramas que não se leem', () => {
+  const KEY = 'ironcoach:refeicao-rascunho:nova';
+  beforeEach(() => { localStorage.removeItem(KEY); });
+  afterEach(() => { localStorage.removeItem(KEY); });
+
+  it('«15o» por juntar volta como estava escrito; o nome, como sempre', async () => {
+    const { unmount } = render(<MealRegistration onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '15o' } });
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) || '{}').numberTexts).toEqual({ 'mr-gramas-novo': '15o' }), { timeout: 2000 });
+    unmount();
+    render(<MealRegistration onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Gramas do alimento a adicionar (opcional)')).toHaveValue('15o'));
+    expect(screen.getByPlaceholderText(/peito de frango grelhado/)).toHaveValue('Arroz');
+  });
+});
+
 /* Bugs #48/#52 (fase C): a despensa no registo — sugestões enquanto se
    escreve, os habituais desta refeição, e um alimento conhecido não é
    analisado (mockup "Despensa e perguntas da Carol", ecrã 4). */

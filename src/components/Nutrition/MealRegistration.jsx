@@ -33,7 +33,7 @@ import useRegistrationExit from '../shared/registration/useRegistrationExit';
 import { DraftResumedNote, withDraftRestart } from '../shared/registration/DraftResumed';
 import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import { mealSuggestionsFor } from '../../utils/planPrefill';
-import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText } from '../shared/registration/Field';
+import { FieldInput, FieldTextarea, WithFieldError, caretToEnd, isUnreadableNumber, unreadableText, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, } from '../../utils/clientRequestId';
 import { saveError, saveFailureMessage, saveRefusal, isNoRetryError, isQuotaError } from '../../utils/saveFailure';
 import { readErrorText } from '../../utils/clientRequestId';
@@ -125,6 +125,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  // O texto das gramas que não se leem, para o rascunho (Field.jsx, DraftTextsContext; 20.ª crítica, P2).
+  const draftTexts = useDraftTexts();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Comum aos dois caminhos
@@ -306,6 +308,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
     restoredForKeyRef.current = draftStorageKey;
+    if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
 
     const canonicalItems = (meal.meal_items || []).map((it, i) => ({
       key: it.id || `${Date.now()}-${i}`,
@@ -344,6 +347,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     const persisted = restorePersistedFormDraft(draftStorageKey);
     if (!persisted) return;
     setResumed({ savedAt: persisted.savedAt });
+    if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
     if (persisted.date) setDate(persisted.date);
     if (persisted.mealTime !== undefined) { setMealTime(persisted.mealTime); mealTimeTouchedRef.current = true; }
     if (persisted.mealType) setMealType(persisted.mealType);
@@ -368,6 +372,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   usePersistedFormDraft(draftStorageKey, {
     date, mealTime, mealType, notes, manualItems, itemName, itemGrams, planChoice,
     readState, readQs, readAnswers, readNote, readAttempt,
+    numberTexts: draftTexts.texts,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation });
@@ -1249,6 +1254,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   ) : null;
 
   return (
+    <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
       leaveMissing={emptyEdit || (!isEditing && !canAnalyze) ? `Para guardar: ${EMPTY_TEXT.charAt(0).toLowerCase()}${EMPTY_TEXT.slice(1)}` : null}
       accent="var(--mod-nutricao-to)"
@@ -1414,6 +1420,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
               />
               <FieldInput
                 ref={itemGramsRef}
+                id="mr-gramas-novo"
                 number="carga"
                 unit="g"
                 aria-label="Gramas do alimento a adicionar (opcional)"
@@ -1679,6 +1686,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
           />
         )}
     </RegistrationShell>
+    </DraftTextsContext.Provider>
   );
 }
 

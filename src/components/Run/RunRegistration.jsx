@@ -59,7 +59,7 @@ import PlanPrefillBanner from '../shared/registration/PlanPrefillBanner';
 import RegistrationSection from '../shared/registration/RegistrationSection';
 import { findPendingPlanItems } from '../../utils/planPrefill';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow } from '../shared/registration/Field';
+import { FieldInput, FieldSelect, FieldTextarea, WithFieldError, FieldRow, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -449,6 +449,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  // O texto dos números que não se leem, para o rascunho (Field.jsx, DraftTextsContext).
+  const draftTexts = useDraftTexts();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // --- RUNS STATE ---
@@ -1089,6 +1091,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
         restoredForKeyRef.current = draftStorageKey;
         if (persisted) setResumed({ savedAt: persisted.savedAt });
+        if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
 
         const d = r.details || {};
         const saved = runFormValues(r);
@@ -1254,6 +1257,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     setResumed({ savedAt: persisted.savedAt });
     // Design v2: um rascunho reaberto volta ao formulário inteiro (o que já lá estava fica à vista).
     setManualOpenV2(true);
+    // Os números que não se liam voltam como estavam escritos (20.ª crítica, P2).
+    if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
     if (persisted.readState) setReadState(persisted.readState);
     if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
     if (persisted.planChoice) {
@@ -1372,6 +1377,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     splitsRead: parciaisLidasRef.current,
     officialTime, position, completedRaceType,
     bibNumber, ageGroup, ageGroupPosition, genderPosition, participants, gunTimeSeconds, officialSplits,
+    // O texto dos números que não se leem («10,5,»), por id do campo (20.ª crítica, P2).
+    numberTexts: draftTexts.texts,
   };
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
@@ -4606,6 +4613,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
     // No modo prova o módulo é a prova, e o âmbar é dela — o anel acompanha:
     // aí o shell é só a moldura (bare), porque a prova tem o seu desenho.
+    <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
       bare={isRaceMode}
       containerClassName={isRaceMode ? 'w-full max-w-lg mx-auto' : 'w-full max-w-lg mx-auto space-y-4 fade-in'}
@@ -4728,6 +4736,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     >
       {isRaceMode ? renderProvaForm() : renderCorridaForm()}
     </RegistrationShell>
+    </DraftTextsContext.Provider>
   );
 }
 

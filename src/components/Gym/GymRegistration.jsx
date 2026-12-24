@@ -38,7 +38,7 @@ import { usePersistedFormDraft, restorePersistedFormDraft, clearPersistedFormDra
 import { usePersistedDraftMedia } from '../../utils/draftMediaPersistence';
 import { normalizeStartTime, startTimeInputValue } from '../../utils/startTime';
 import CarolInterventionActions from '../shared/CarolInterventionActions';
-import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf } from '../shared/registration/Field';
+import { FieldErrorText, FieldInput, FieldTextarea, fieldErrorIdOf, DraftTextsContext, useDraftTexts } from '../shared/registration/Field';
 import { useClientRequestId, upsertById, readErrorText, READ_FALLBACK_TEXT } from '../../utils/clientRequestId';
 import { saveError, saveRefusal, reportSaveFailure, saveFailureMessage, isNoRetryError } from '../../utils/saveFailure';
 import { printsNeedRead, AwaitingReadAction, BlockedAction, NOTHING_CHANGED_TEXT } from '../shared/registration/printsGate';
@@ -92,6 +92,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // efeito de carregamento reporia o rascunho guardado por cima de
   // alterações mais recentes ainda não persistidas.
   const restoredForKeyRef = useRef(null);
+  // O texto dos números que não se leem, para o rascunho (Field.jsx, DraftTextsContext).
+  const draftTexts = useDraftTexts();
   const [resumed, setResumed] = useState(null); // o rascunho que voltou: { savedAt }
 
   // Item do plano que esta sessão vai concluir, se veio do botão "Concluir"
@@ -282,6 +284,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     const persisted = alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey);
     restoredForKeyRef.current = draftStorageKey;
+    if (persisted?.numberTexts) draftTexts.restore(persisted.numberTexts);
 
     const canonicalExercises = exercisesFromSession(session);
     setDate(persisted?.date ?? (session.date || todayISO()));
@@ -350,6 +353,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (persisted.exertion !== undefined) setExertion(persisted.exertion);
     if (persisted.exercises) setExercises(persisted.exercises);
     if (persisted.planChoice !== undefined) setPlanChoice(persisted.planChoice);
+    // Os números que não se liam voltam como estavam escritos (20.ª crítica, P2).
+    if (persisted.numberTexts) draftTexts.restore(persisted.numberTexts);
     setIsFormDirty(true);
     restoreGymScroll(draftStorageKey);
   }, [sessionIdToEdit, draftStorageKey]);
@@ -377,6 +382,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   usePersistedFormDraft(draftStorageKey, {
     date, startTime, kind, categories, classTypes, customCategory, name, notes, planChoice,
     durationStr, durationAuto, calories, avgHr, maxHr, exertion, exercises,
+    numberTexts: draftTexts.texts,
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   }, { isDirty: isFormDirty && !confirmation && !saved });
@@ -1078,6 +1084,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
   latestSaveRef.current = { handleSaveManual, handleSaveEdit };
   return (
+    <DraftTextsContext.Provider value={draftTexts.value}>
     <RegistrationShell
       accent="var(--gym)"
       icon={Dumbbell}
@@ -1322,6 +1329,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
         )}
       </div>
     </RegistrationShell>
+    </DraftTextsContext.Provider>
   );
 }
 

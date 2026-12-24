@@ -1,4 +1,4 @@
-import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { scrollBehavior } from '../../../utils/scrollBehavior';
 import { numberFromText, numberTextProblem, textFromNumber, unitFromLabel, writtenUnit } from '../../../utils/numberText';
 import { fieldsSummary, labelInSentence } from '../../../utils/fieldsSummary';
@@ -171,10 +171,29 @@ export function useBadFieldGuard() {
   };
 }
 
+/* O texto dos números que não se leem, por id do campo, para o rascunho (20.ª crítica, P2): «10,5,» ou
+   «6o» davam '' e voltavam vazios depois de recarregar. O registo guarda `texts` no rascunho e, ao
+   repô-lo, chama `restore`: cada campo sem valor volta a mostrar o seu texto. */
+export const DraftTextsContext = createContext(null);
+export function useDraftTexts() {
+  const [texts, setTexts] = useState({});
+  const [seq, setSeq] = useState(0);
+  const set = useCallback((id, t) => setTexts((prev) => {
+    if ((prev[id] ?? null) === t) return prev;
+    const n = { ...prev };
+    if (t == null) delete n[id]; else n[id] = t;
+    return n;
+  }), []);
+  const restore = useCallback((obj) => { setTexts(obj && typeof obj === 'object' ? obj : {}); setSeq((s) => s + 1); }, []);
+  const clear = useCallback(() => setTexts({}), []);
+  const value = useMemo(() => ({ texts, seq, set }), [texts, seq, set]);
+  return { value, texts, restore, clear };
+}
+
 /** Um campo de número em texto (`number`: 'decimal', 'metros' para os inteiros com milhares, ou 'carga' para os quilos e as gramas): vê-se o que se escreveu, com vírgula, e o
  *  `onChange` recebe o número com ponto, ou '' se não se lê, como num <input type="number">. Sem `number`, nada. */
 /** `unit`: a unidade do campo («km»); outra escrita no campo não se lê (revisão do 16.º lote, B1). */
-export function useNumberText(number, value, onChange, initialText = null, unit = null) {
+export function useNumberText(number, value, onChange, initialText = null, unit = null, draft = null) {
   // `initialText`: o texto escrito, vindo de um rascunho (16.ª crítica, P2): «7a» ou «72,5kg» não é um número
   // e voltava vazio.
   /* E com uma unidade de outro campo («16 kg» na gordura %, 17.ª crítica, P2): a unidade da etiqueta só se
@@ -194,6 +213,14 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
   const same = !number || (fromDraftRef.current && !unit && !!writtenUnit(text) && outer === '') || (mine ? outer !== '' && Number(mine) === Number(outer) : outer === '');
   // O valor mudou por fora (a leitura dos prints, o rascunho): mostra-se esse.
   useEffect(() => { if (!same) setText(textFromNumber(value, number)); }, [same, value, number]);
+  // O rascunho reposto depois de montar (DraftTextsContext): o campo sem valor mostra o texto que tinha.
+  const seqRef = useRef(draft?.seq);
+  useEffect(() => {
+    if (draft?.seq === seqRef.current) return;
+    seqRef.current = draft?.seq;
+    const t = draft?.text;
+    if (t && (value === null || value === undefined || value === '')) { fromDraftRef.current = true; setText(t); }
+  }, [draft?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!number) return null;
   return {
     type: 'text',
@@ -204,7 +231,9 @@ export function useNumberText(number, value, onChange, initialText = null, unit 
     onChange: (e) => {
       fromDraftRef.current = false;
       setText(e.target.value);
-      const target = { id: e.target.id, value: numberFromText(number, e.target.value, unit) ?? '', text: e.target.value };
+      const lido = numberFromText(number, e.target.value, unit);
+      draft?.onText?.(lido === null && e.target.value.trim() !== '' ? e.target.value : null);
+      const target = { id: e.target.id, value: lido ?? '', text: e.target.value };
       onChange?.({ target, currentTarget: target });
     },
   };
@@ -225,7 +254,10 @@ export const FieldInput = forwardRef(function FieldInput({ className = '', onFoc
     setLabelUnit(unitFromLabel(text));
   });
   const setRefs = (el) => { elRef.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
-  const numberProps = useNumberText(number, props.value, props.onChange, initialText, fixedUnit || labelUnit);
+  const draftTexts = useContext(DraftTextsContext);
+  const fieldId = props.id;
+  const draft = draftTexts && fieldId ? { seq: draftTexts.seq, text: draftTexts.texts[fieldId], onText: (t) => draftTexts.set(fieldId, t) } : null;
+  const numberProps = useNumberText(number, props.value, props.onChange, initialText ?? draft?.text ?? null, fixedUnit || labelUnit, draft);
   const uid = useId();
   const ctx = useContext(FieldErrorContext);
   const fromShell = useFieldError(props);
