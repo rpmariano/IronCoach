@@ -1450,8 +1450,9 @@ export const useAppStore = create((set, get) => ({
   // plano ("Usar o plano" ou "Registar sessão"); 'auto' = um treino livre que
   // riscou o item do dia (decisão 3). Sem `source`, a coluna não muda.
   /* `onlyIfFree`: só se o item ainda não estiver ligado a outro registo (revisão de 58a521d7, 5: «Guardar à
-     parte» tirava a ligação ao primeiro). A condição vai na base de dados: o store pode não saber da ligação
-     (a resposta do primeiro registo perdeu-se, e o servidor ligou-o). */
+     parte» tirava a ligação ao primeiro). A condição vai na base de dados: o store pode não ter a ligação (feita
+     noutro aparelho, ou antes de recarregar). Quem liga o treino ao registo é sempre o cliente, aqui, depois de
+     gravar: as analyze-* não o fazem. */
   completePlanItem: async (itemId, { actualDate, runId = null, sessionId = null, source = undefined, onlyIfFree = false }) => {
     const updates = {
       status: 'concluido',

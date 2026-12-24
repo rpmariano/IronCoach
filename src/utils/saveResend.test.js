@@ -421,12 +421,37 @@ describe('«É o mesmo registo?» — sem pergunta, nunca substitui', () => {
       vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce(ok({ session: { id: 's2' }, sets: [{ id: 2 }] })));
     expect(res).toMatchObject({ apart: true, apartFrom: 's1' });
     largar();
+    // Gravado, o registo faz renew() e o :pedido sai (com a marca do à parte).
+    localStorage.clear();
     const r2 = await reaberto();
     const l2 = r2.s.setSameRecordAsker(vi.fn().mockResolvedValue('fix'));
     const res2 = await r2.s.saveNewRecord('analyze-gym', { body: { ...r2.body, name: 'Costas' } }, 1000,
       vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce(ok({ session: { id: 's1' }, sets: [{ id: 1 }] })));
     expect(res2.apart).toBeUndefined();
     l2();
+  });
+
+  /* Revisão do bloco A: um «Guardar à parte» que falhava por rede e se repetia («Tentar de novo», com o id novo)
+     perdia a marca apart. Fica no :pedido. */
+  it('«Guardar à parte» que falha por rede: a repetição continua à parte', async () => {
+    const { s, h2, body } = await reaberto();
+    const largar = s.setSameRecordAsker(vi.fn().mockResolvedValue('apart'));
+    const falhou = await s.saveNewRecord('analyze-gym', { body: { ...body, name: 'Costas' } }, 1000,
+      vi.fn().mockResolvedValueOnce(replayed()).mockResolvedValueOnce({ data: null, error: 'rede', isNetwork: true, status: null }));
+    expect(falhou.error).toBeTruthy();
+    const novoId = h2.result.current.get();
+    expect(novoId).not.toBe(body.client_request_id);
+    const res = await s.saveNewRecord('analyze-gym', { body: { ...body, client_request_id: novoId, name: 'Costas' } }, 1000,
+      vi.fn().mockResolvedValueOnce(ok({ session: { id: 's2' }, sets: [{ id: 2 }] })));
+    expect(res).toMatchObject({ apart: true, apartFrom: 's1' });
+    largar();
+  });
+
+  it('o caminho contrário: um registo novo sem «Guardar à parte» não sai como apart', async () => {
+    const { s, body } = await reaberto();
+    const res = await s.saveNewRecord('analyze-gym', { body: { ...body } }, 1000,
+      vi.fn().mockResolvedValueOnce(ok({ session: { id: 's3' }, sets: [{ id: 3 }] })));
+    expect(res.apart).toBeUndefined();
   });
 
   // Trocar de conta com um rascunho reaberto: o rascunho é da conta; a outra começa com um id novo, sem pergunta.

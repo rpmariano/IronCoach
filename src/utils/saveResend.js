@@ -54,7 +54,7 @@ const ultimo = new Map();
 
 function lerEstado(id) {
   const s = readRequestState(draftKeyOfRequest(id));
-  if (s?.id === id) return { id, sums: Array.isArray(s.sums) ? s.sums : [], recordId: s.recordId || null };
+  if (s?.id === id) return { id, sums: Array.isArray(s.sums) ? s.sums : [], recordId: s.recordId || null, ...(s.apartFrom ? { apartFrom: s.apartFrom } : {}) };
   return memoria.get(id) || { id, sums: [], recordId: null };
 }
 function gravarEstado(s) {
@@ -131,6 +131,15 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Grava um registo novo (com client_request_id) e trata o `replayed`; a assinatura do invoke. Sem
  *  client_request_id (as edições), é o invoke de sempre. */
 export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = invokeEdgeFunctionWithTimeout) {
+  const id = options?.body?.client_request_id;
+  const r = await gravarRegistoNovo(fnName, options, timeoutMs, invoke);
+  /* A marca do «Guardar à parte» vive no :pedido (revisão do bloco A): um à parte que falhava por rede e se
+     repetia («Tentar de novo», com o id novo) perdia-a, e ligar o treino do plano tirava-o ao primeiro. */
+  const apartFrom = id ? lerEstado(id)?.apartFrom : null;
+  return apartFrom && r && typeof r === 'object' && !r.apart ? { ...r, apart: true, apartFrom } : r;
+}
+
+async function gravarRegistoNovo(fnName, options, timeoutMs, invoke) {
   const body = options?.body;
   const id = body?.client_request_id;
   if (!id) return invoke(fnName, options, timeoutMs);
@@ -174,6 +183,7 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
     if (!mesmaConta()) throw new AccountChangedCancel();
     if (escolha === 'apart') {
       const novo = swapRequestId(id);
+      gravarEstado({ ...lerEstado(novo), apartFrom: recordId });
       const r = await saveNewRecord(fnName, { ...options, body: { ...body, client_request_id: novo } }, timeoutMs, invoke);
       /* `apart`: o registo é outro, ao lado do primeiro. Quem liga o treino do plano não o tira ao primeiro
          (revisão de 58a521d7, 5). */
