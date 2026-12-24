@@ -223,7 +223,7 @@ Deno.test("o handler: preview antes da idempotência, reviewed depois dela, e o 
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   const iPreview = src.indexOf('if (body.mode === "preview")');
   const iIdem = src.indexOf("const alreadySaved = !body.meal_id");
-  const iReviewed = src.indexOf("if (body.reviewed === true && !body.mode && !body.meal_id)");
+  const iReviewed = src.indexOf("if (body.reviewed === true && !body.mode && (!body.meal_id || saved))");
   const iDirect = src.indexOf("// ── Modo normal: nova refeição a partir de fotos");
   assert(iPreview > 0 && iPreview < iIdem && iIdem < iReviewed && iReviewed < iDirect);
   assertStringIncludes(src, "({ items, usage, facts, questions } = await readMealPhotos(");

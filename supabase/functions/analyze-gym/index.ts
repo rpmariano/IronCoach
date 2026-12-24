@@ -58,6 +58,7 @@ import {
 import { addUsage, emptyUsage, type GeminiUsage, usageFromGemini } from "../_shared/geminiUsage.ts";
 import { withUsageRecording } from "../_shared/usageRecorder.ts";
 import { findByClientRequestId, insertOnce, parseClientRequestId, settleReplay, STILL_SAVING_MESSAGE } from "../_shared/idempotency.ts";
+import { isResend, loadSaved, removeReplacedFiles, replaceSaved, saveFailure, stillRecorded } from "../_shared/resend.ts";
 import { parseAnsweredQuestions, parseRecordQuestions, RECORD_QUESTIONS_SCHEMA, recordAnswersSection, recordQuestionsRule } from "../_shared/recordQuestions.ts";
 import { ACTIVITY_PERIODS_PROMPT, ACTIVITY_PERIODS_SCHEMA, durationBreakdown, sessionDurationSeconds } from "../_shared/formulas/sessionDuration.ts";
 import { isIsometricExercise } from "../_shared/formulas/isometric.ts";
@@ -1057,6 +1058,12 @@ async function attachGymCoachNotes(
     answers?: string;
     // O treino do plano a que o registo corresponde e as metas por exercício (F4b).
     planLink?: PlanLink; meta?: ReturnType<typeof parseExercisesMeta>;
+    // Registo novo: o comentário só entra se ainda não houver nenhum — um
+    // reenvio (_shared/resend.ts) pode ter substituído a sessão entretanto.
+    fresh?: boolean;
+    // Registo novo ou reenvio: as séries que ele gravou. O comentário só entra
+    // se a sessão ainda for essa.
+    recorded?: { id: string }[];
   },
   geminiKey: string,
   deadline = Number.POSITIVE_INFINITY,
@@ -1168,9 +1175,11 @@ async function attachGymCoachNotes(
       plan,
     );
     usage = result.usage ?? null;
+    if (ctx.recorded && !await stillRecorded(sb, "workout_sessions", session, { table: "workout_session_sets", fk: "session_id", ids: ctx.recorded.map((r) => r.id) })) return usage;
 
     if (result.text) {
-      await sb.from("workout_sessions").update({ coach_notes: result.text }).eq("id", session.id);
+      const write = sb.from("workout_sessions").update({ coach_notes: result.text }).eq("id", session.id);
+      await (ctx.fresh ? write.is("coach_notes", null) : write);
       session.coach_notes = result.text;
     }
     
@@ -1366,7 +1375,17 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
     const alreadyReply = alreadySaved ? await settled(alreadySaved) : null;
     if (alreadyReply) return alreadyReply;
     // Não era um reenvio resolvido: daqui para baixo há Gemini.
+    const resend = isResend(body, "session_id");
     if (!geminiQuota.ok) return jsonResponse(geminiQuotaBody(geminiQuota), 429);
+
+    // «Tentar de novo» com valores mudados, por cima do que a primeira tentativa
+    // gravou (_shared/resend.ts): segue o caminho do registo novo e substitui.
+    const loaded = resend ? await loadSaved(sb, "workout_sessions", userId, body.session_id, { child: { table: "workout_session_sets", fk: "session_id" }, waitForNotes: true, notFound: "Sessão não encontrada" }) : null;
+    if (loaded && "error" in loaded) return jsonResponse({ error: loaded.error }, loaded.status);
+    const saved = loaded?.saved ?? null;
+
+    // Os nomes de antes, para o Armário acertar os recordes (updateExerciseLocker).
+    const previousNames = (saved?.children ?? []).map((r) => r.exercise_name).filter(Boolean);
 
     if (body.mode === "manual") {
       if (!isRealDateISO(body.date ?? "")) {
@@ -1399,7 +1418,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
       // repescar os prints guardados; aqui a fonte são os campos editados.
       // As séries chegam já achatadas do cliente (flattenExercises), com a
       // mesma forma que flattenSets produz no caminho de fotos.
-      if (typeof body.session_id === "string" && body.session_id) {
+      if (!saved && typeof body.session_id === "string" && body.session_id) {
         const sessionId = body.session_id;
         const { data: existing, error: fetchError } = await sb
           .from("workout_sessions")
@@ -1484,7 +1503,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
 
       const { categories, usage: inferUsage } = await resolveCategories();
       const finalName = nameFor(categories);
-      const { data: session, existing: savedMeanwhile, error: sessionError } = await insertOnce(sb, "workout_sessions", userId, {
+      const row = {
         user_id: userId,
         date: body.date,
         name: finalName,
@@ -1499,15 +1518,21 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
         status: "concluido",
         notes: rawNotes,
         exercises_meta: newMeta,
-      }, clientRequestId);
+      };
+      const replaced = saved
+        ? await replaceSaved(sb, "workout_sessions", userId, saved, { ...row, coach_notes: null }, { table: "workout_session_sets", fk: "session_id", rows: newSets })
+        : null;
+      const { data: session, existing: savedMeanwhile, error: sessionError } = replaced
+        ? { existing: undefined, ...replaced }
+        : await insertOnce(sb, "workout_sessions", userId, row, clientRequestId);
       // Outra tentativa do mesmo formulário gravou entretanto: é essa.
       if (savedMeanwhile) return await replay(savedMeanwhile);
-      if (sessionError) return jsonResponse({ error: `Falha a gravar sessão: ${sessionError.message}` }, 500);
+      if (sessionError) return jsonResponse(...saveFailure(sessionError, "Falha a gravar sessão"));
 
       // Séries falhadas desfazem a sessão — uma sessão sem as séries que o
       // atleta escreveu seria um registo diferente do que ele fez.
-      let savedNewSets: unknown[] = [];
-      if (newSets.length) {
+      let savedNewSets: unknown[] = replaced?.children ?? [];
+      if (!replaced && newSets.length) {
         const { data, error: setsError } = await sb.from("workout_session_sets")
           .insert(newSets.map((r) => ({ ...r, session_id: session.id, user_id: userId })))
           .select();
@@ -1516,14 +1541,16 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
           return jsonResponse({ error: `Falha a gravar séries: ${setsError.message}` }, 500);
         }
         savedNewSets = data ?? [];
-        await updateExerciseLocker(sb, {
-          userId, sessionDate: body.date, sessionCategories: categories, sets: newSets, meta: newMeta, increment: true,
-        });
       }
+      await removeReplacedFiles(sb, "gym-photos", saved);
+      // Um reenvio é a mesma sessão: não conta mais uma execução.
+      await updateExerciseLocker(sb, {
+        userId, sessionDate: body.date, sessionCategories: categories, sets: newSets, meta: newMeta, increment: !saved, previousNames,
+      });
 
       const coachUsage = await attachGymCoachNotes(sb, userId, session, {
         date: body.date, kind, categories, classTypes, metrics: userMetrics, notes: rawNotes, sets: newSets,
-        planLink: parsePlanLink(body), meta: newMeta,
+        planLink: parsePlanLink(body), meta: newMeta, fresh: !saved, recorded: savedNewSets as { id: string }[],
         answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
       }, geminiKey, coachDeadline);
 
@@ -1531,7 +1558,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
     }
 
     // ── Modo reanálise por foto: session_id presente sem mode manual ───
-    if (typeof body.session_id === "string" && body.session_id && body.mode !== "manual") {
+    if (!saved && typeof body.session_id === "string" && body.session_id && body.mode !== "manual") {
       const sessionId = body.session_id;
       const { data: existing, error: fetchError } = await sb
         .from("workout_sessions")
@@ -1706,7 +1733,7 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
     const finalName = userName ?? (analysis.sessionName || null) ??
       ((kind === "aula" ? mergedClassTypes : mergedCategories).join(" e ") || null) ??
       (kind === "aula" ? "Aula" : "Treino");
-    const { data: session, existing: savedMeanwhile, error: sessionError } = await insertOnce(sb, "workout_sessions", userId, {
+    const row = {
       user_id: userId,
       date,
       name: finalName,
@@ -1718,7 +1745,16 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
       status: "concluido",
       notes: rawNotes,
       exercises_meta: parseExercisesMeta(body.exercises_meta),
-    }, clientRequestId);
+    };
+    // As séries que o atleta escreveu ganham às que a Carol leu nos prints, no
+    // mesmo exercício; os exercícios só lidos acrescentam-se (mergeTypedWithRead).
+    const setRows = mergeTypedWithRead(parseManualSets(body.sets), flattenSets(analysis.exercises));
+    const replaced = saved
+      ? await replaceSaved(sb, "workout_sessions", userId, saved, { ...row, coach_notes: null }, { table: "workout_session_sets", fk: "session_id", rows: setRows })
+      : null;
+    const { data: session, existing: savedMeanwhile, error: sessionError } = replaced
+      ? { existing: undefined, ...replaced }
+      : await insertOnce(sb, "workout_sessions", userId, row, clientRequestId);
     // Outra tentativa do mesmo formulário gravou entretanto: é essa, e os
     // prints desta tentativa saem (seriam órfãos).
     if (savedMeanwhile) {
@@ -1726,34 +1762,32 @@ Deno.serve(withUsageRecording("analyze-gym", async (req) => {
       return await replay(savedMeanwhile);
     }
     if (sessionError) {
-      await sb.storage.from("gym-photos").remove(photoPaths);
-      return jsonResponse({ error: `Falha a gravar sessão: ${sessionError.message}` }, 500);
+      if (!sessionError.keepFiles) await sb.storage.from("gym-photos").remove(photoPaths);
+      return jsonResponse(...saveFailure(sessionError, "Falha a gravar sessão"));
     }
 
-    // As séries que o atleta escreveu ganham às que a Carol leu nos prints, no
-    // mesmo exercício; os exercícios só lidos acrescentam-se (mergeTypedWithRead).
-    const typedSets = parseManualSets(body.sets);
-    const setRows = mergeTypedWithRead(typedSets, flattenSets(analysis.exercises))
-      .map((row) => ({ ...row, session_id: session.id, user_id: userId }));
-    let savedSets: unknown[] = [];
-    if (setRows.length) {
-      const { data, error: setsError } = await sb.from("workout_session_sets").insert(setRows).select();
+    let savedSets: unknown[] = replaced?.children ?? [];
+    if (!replaced && setRows.length) {
+      const { data, error: setsError } = await sb.from("workout_session_sets")
+        .insert(setRows.map((r) => ({ ...r, session_id: session.id, user_id: userId }))).select();
       if (setsError) {
         await sb.from("workout_sessions").delete().eq("id", session.id);
         await sb.storage.from("gym-photos").remove(photoPaths);
         return jsonResponse({ error: `Falha a gravar séries: ${setsError.message}` }, 500);
       }
       savedSets = data ?? [];
-      await updateExerciseLocker(sb, {
-        userId, sessionDate: date, sessionCategories: mergedCategories, sets: setRows,
-        meta: parseExercisesMeta(body.exercises_meta), increment: true,
-      });
     }
+    await removeReplacedFiles(sb, "gym-photos", saved);
+    // Um reenvio é a mesma sessão: não conta mais uma execução.
+    await updateExerciseLocker(sb, {
+      userId, sessionDate: date, sessionCategories: mergedCategories, sets: setRows,
+      meta: parseExercisesMeta(body.exercises_meta), increment: !saved, previousNames,
+    });
 
     // 4. Comentário do Coach (best-effort — ver attachGymCoachNotes)
     const coachUsage = await attachGymCoachNotes(sb, userId, session, {
       date, kind, categories: mergedCategories, classTypes: mergedClassTypes, metrics: mergeMetrics(analysis.metrics), notes: rawNotes,
-      sets: setRows, planLink: parsePlanLink(body), meta: parseExercisesMeta(body.exercises_meta),
+      sets: setRows, planLink: parsePlanLink(body), meta: parseExercisesMeta(body.exercises_meta), fresh: !saved, recorded: savedSets as { id: string }[],
       answers: recordAnswersSection(parseAnsweredQuestions(body.carol_questions)),
     }, geminiKey, coachDeadline);
 
