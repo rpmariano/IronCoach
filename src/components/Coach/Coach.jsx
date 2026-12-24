@@ -1041,6 +1041,21 @@ export default function Coach() {
     }
   };
 
+  /* O pedido da resposta em curso (revisão do bloco B, D): vivia na folha, e fechá-la a meio e reabri-la perdia
+     a trava; o 2.º «Aceitar plano» repetia o pedido, e «Aceitei o plano.» ia duas vezes à Carol. Aqui
+     sobrevive à folha: reaberta, mostra «A guardar…» até acabar. `{ kind: 'plan' | 'goal', accept }`. */
+  const [respondBusy, setRespondBusy] = useState(null);
+  const respondBusyRef = useRef(null);
+  const respondOnce = async (kind, accept, fn) => {
+    if (respondBusyRef.current) return;
+    respondBusyRef.current = { kind, accept };
+    setRespondBusy(respondBusyRef.current);
+    try { await fn(); } finally {
+      respondBusyRef.current = null;
+      if (mountedRef.current) setRespondBusy(null);
+    }
+  };
+
   const handleRespondGoal = async (proposalId, accept) => {
     const ok = await sameAccount(respondToGoalProposal(proposalId, accept));
     // Falhou: diz-se, e a folha fica aberta com a proposta (A5-1 ajustado: fechava, e o aviso dizia «continua aqui»).
@@ -2222,7 +2237,8 @@ export default function Coach() {
         <PlanProposalBottomSheet
           plan={activeProposalSheetPlan}
           items={coachPlanItems}
-          onRespondPlan={handleRespond}
+          onRespondPlan={(planId, accept) => respondOnce('plan', accept, () => handleRespond(planId, accept))}
+          busy={respondBusy}
           partInfo={(() => {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
             if (!mine || !activeProposalSheetPlan) return null;
@@ -2233,7 +2249,7 @@ export default function Coach() {
           })()}
           goalProposal={activeGoalProposal}
           profile={profile}
-          onRespondGoal={handleRespondGoal}
+          onRespondGoal={(proposalId, accept) => respondOnce('goal', accept, () => handleRespondGoal(proposalId, accept))}
           onClose={handleCloseProposalsSheet}
           raceEvents={raceEvents}
           bodyAssessments={bodyAssessments}

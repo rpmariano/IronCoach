@@ -46,15 +46,23 @@ export function PlanProposalBottomSheet({
      proposta é uma parte (Coach.jsx). Nada se aplica até à última parte
      ser aceite: aceitar uma que não é a última pede já a seguinte. */
   partInfo = null,
+  /* O pedido em curso, vindo de quem monta a folha (revisão do bloco B, D): o Coach guarda-o, para que
+     fechar a folha a meio e reabri-la não perca a trava (o 2.º «Aceitar plano» repetia o pedido).
+     `undefined`: a folha guarda-o ela própria. */
+  busy: busyFromParent,
 }) {
   /* Responder espera pelo pedido (20.ª crítica, P2): «Aceitar plano» ficava igual durante a resposta, e um
      segundo toque enviava outro pedido. O botão tocado diz «A guardar…», e os dois da secção ficam
      travados até acabar. `busy`: { kind: 'plan' | 'goal', accept }. */
-  const [busy, setBusy] = useState(null);
+  const [ownBusy, setBusy] = useState(null);
+  const controlled = busyFromParent !== undefined;
+  const busy = controlled ? busyFromParent : ownBusy;
   const busyRef = useRef(null);
   const mountedRef = useRef(true);
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  // De volta a true ao montar: com o StrictMode, o desmontar de ensaio deixava-o preso em false.
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const respond = async (kind, accept, fn) => {
+    if (controlled) { if (!busy) fn(); return; }
     if (busyRef.current) return;
     busyRef.current = { kind, accept };
     setBusy(busyRef.current);
@@ -63,8 +71,10 @@ export function PlanProposalBottomSheet({
       if (mountedRef.current) setBusy(null);
     }
   };
+  /* Os quatro travados, à vista (revisão do bloco B, D): com plano e objetivos na mesma folha, só os dois da
+     secção tocada o mostravam, e os outros dois também não respondiam. */
   const busyProps = (kind, accept) => ({
-    'aria-disabled': busy?.kind === kind ? true : undefined,
+    'aria-disabled': busy ? true : undefined,
     'aria-busy': busy?.kind === kind && busy.accept === accept ? true : undefined,
   });
   const saying = (kind, accept, label) => (busy?.kind === kind && busy.accept === accept ? 'A guardar…' : label);

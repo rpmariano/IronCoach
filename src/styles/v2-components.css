@@ -160,7 +160,7 @@
 .v2-btn.is-quiet.is-pick[aria-pressed="true"]:not(:disabled):is(:hover, :active) { background: var(--pick-bg); border-color: var(--pick-bd); color: var(--v2-ink); font-weight: 700; }
 .v2-btn:disabled, .v2-fol-btn:disabled, .v2-cup-btn:disabled, .v2-adm-btn:disabled { opacity: .5; cursor: default; }
 /* Enquanto espera, o botão guarda o foco (aria-disabled): desativado de verdade, o foco caía no body. */
-.v2-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.v2-btn[aria-disabled="true"], .v2-fol-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
 .v2-btn:focus-visible, .v2-fol-btn:focus-visible, .v2-cup-btn:focus-visible, .v2-adm-btn:focus-visible { outline: 2px solid var(--v2-focus); outline-offset: 2px; }
 
 .v2-splits { margin-top: 12px; background: var(--v2-panel); border-radius: var(--v2-radius); padding: 6px 14px; }

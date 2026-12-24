@@ -143,6 +143,48 @@ describe('repro pssmartins 25/10', () => {
     expect(invokeEdgeFunctionWithTimeout).not.toHaveBeenCalled();
   });
 
+  /* Revisão do bloco B, D: a trava vivia na folha. Com plano e objetivos, só dois dos quatro botões a mostravam;
+     e fechar a folha a meio e reabri-la perdia-a: o 2.º «Aceitar plano» repetia o pedido. */
+  describe('a resposta em curso sobrevive à folha', () => {
+    const semConversa = () => supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+      ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }));
+    const GOAL = { id: 'g1', status: 'pendente', goals: { goals_target_date: null, calorie_target: 2400 }, rationale: 'Mais energia nos longos.' };
+
+    it('com plano e objetivos, os quatro botões mostram-se travados', async () => {
+      semConversa();
+      let fim;
+      useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], coachGoalProposals: [GOAL],
+        respondToPlan: vi.fn(() => new Promise((r) => { fim = r; })) });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Propostas por rever [(]2[)]/ })); });
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+      for (const nome of ['A guardar…', 'Recusar plano', 'Aceitar objetivos', 'Recusar objetivos']) {
+        expect(screen.getByRole('button', { name: nome })).toHaveAttribute('aria-disabled', 'true');
+      }
+      await act(async () => { fim(false); });
+    });
+
+    it('fechar a meio e reabrir: diz «A guardar…» e um 2.º toque não repete o pedido', async () => {
+      semConversa();
+      let fim;
+      const respondToPlan = vi.fn(() => new Promise((r) => { fim = r; }));
+      useAppStore.setState({ coachPlans: [PLAN], coachPlanItems: ITENS, coachMessages: [], respondToPlan });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Proposta de plano por rever [(]1[)]/ })); });
+      const aGuardar = await screen.findByRole('button', { name: 'A guardar…' });
+      expect(aGuardar).toHaveAttribute('aria-busy', 'true');
+      await act(async () => { fireEvent.click(aGuardar); });
+      expect(respondToPlan).toHaveBeenCalledTimes(1);
+      await act(async () => { fim(false); });
+      expect(await screen.findByRole('button', { name: 'Aceitar plano' })).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('a sondagem desiste (lock livre) e a resposta chega depois: a leitura tardia mostra-a e abre «Parte 1 de 5»', async () => {
     invokeEdgeFunctionWithTimeout.mockResolvedValue({ data: null, error: 'timeout', isTimeout: true });
     let rowReady = false;

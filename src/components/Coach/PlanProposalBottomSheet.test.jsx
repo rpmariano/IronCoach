@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import PlanProposalBottomSheet from './PlanProposalBottomSheet';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('PlanProposalBottomSheet', () => {
   const mockPlan = {
@@ -53,6 +55,30 @@ describe('PlanProposalBottomSheet', () => {
     soltar();
     expect(await screen.findByRole('button', { name: /Aceitar plano/ })).not.toHaveAttribute('aria-busy');
     expect(screen.getByRole('button', { name: 'Recusar plano' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  // Revisão do bloco B, D: com o StrictMode, o desmontar de ensaio deixava a folha a julgar-se desmontada.
+  it('com o StrictMode, acabado o pedido, o botão volta', async () => {
+    let soltar;
+    const onRespondPlan = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<React.StrictMode><PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} /></React.StrictMode>);
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar plano/ }));
+    await screen.findByRole('button', { name: 'A guardar…' });
+    soltar();
+    expect(await screen.findByRole('button', { name: /Aceitar plano/ })).not.toHaveAttribute('aria-busy');
+  });
+
+  // Revisão do bloco B, D: travados mas iguais aos outros: o .v2-fol-btn não tinha estilo para aria-disabled.
+  it('os botões da folha travados (aria-disabled) veem-se travados', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/v2-components.css'), 'utf8');
+    expect(css).toMatch(/\.v2-fol-btn\[aria-disabled="true"\][^{]*\{ opacity: \.5;/);
+  });
+
+  it('com o pedido vindo de fora (busy), mostra «A guardar…» e não chama de novo', () => {
+    const onRespondPlan = vi.fn();
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} busy={{ kind: 'plan', accept: true }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'A guardar…' }));
+    expect(onRespondPlan).not.toHaveBeenCalled();
   });
 
   it('nos objetivos, o mesmo: «Recusar objetivos» diz «A guardar…» e não repete', async () => {
