@@ -45,6 +45,8 @@ describe('Como se faz', () => {
     const base = `${import.meta.env.BASE_URL || '/'}carol-anatomia/`;
     expect([...f.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([`${base}anatomia_base.webp`, `${base}anatomia_coxas.webp`, `${base}anatomia_gluteos.webp`]);
     expect(within(f).getByTestId('howto-videos')).toHaveAttribute('target', '_blank');
+    // Até 92% da altura (revisão, 3): a 80%, a 320 × 844, o objetivo, os passos e o erro não cabiam.
+    expect(f.getAttribute('style')).toMatch(/max-height: 92dvh/);
   });
 
   it('«Alterar» e «Cumpriste?» escrevem no exercício; fechar (✕ ou Escape) não perde nada e o foco volta ao «?»', async () => {

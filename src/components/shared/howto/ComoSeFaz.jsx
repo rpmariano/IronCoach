@@ -103,6 +103,9 @@ export function HowToSheet({ name, target = '', goal = '', goalMet = null, edita
     <Sheet
       testId="howto-sheet"
       onClose={onClose}
+      /* Até 92% da altura (revisão do «Como se faz», 3): a 80% o objetivo, os passos e o erro não cabiam
+         num ecrã de 390 × 844 e o «Ver vídeos» ficava longe do que se estava a ler. */
+      maxHeight="92dvh"
       title={<span className="v2-howto-title">{name}{target ? <small className="v2-num">{target}</small> : null}</span>}
       footer={(
         <a className="v2-howto-vid" href={videosUrl(name)} target="_blank" rel="noopener noreferrer" data-testid="howto-videos">
