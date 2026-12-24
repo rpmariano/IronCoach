@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { useAppStore } from '../../store';
 import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { ToastProvider } from '../shared/ToastProvider';
@@ -140,6 +140,23 @@ describe('ShoeCabinet', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
     await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
     expect(updateShoe).not.toHaveBeenCalled();
+  });
+
+  // 20.ª crítica, P2: a falha era um aviso que tapava «Cancelar» e «Guardar», com o foco no body.
+  it('a falha ao guardar diz-se dentro da folha, com o foco no «Guardar»; ao repetir com êxito, sai', async () => {
+    seed({ shoes: [] });
+    addShoe.mockResolvedValueOnce(false);
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    const folha = screen.getByRole('dialog');
+    expect(await within(folha).findByTestId('save-error-text')).toHaveTextContent('Não consegui guardar as sapatilhas. Tenta novamente.');
+    await waitFor(() => expect(document.activeElement).toBe(within(folha).getByRole('button', { name: 'Guardar' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(addShoe).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('save-error-text')).toBeNull());
   });
 
   it('recusa gravar sem marca e modelo', async () => {
