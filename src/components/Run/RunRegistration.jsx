@@ -1368,6 +1368,12 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.officialSplits) setOfficialSplits(persisted.officialSplits);
     if (persisted.completedRaceType) setCompletedRaceType(persisted.completedRaceType);
     if (persisted.raceId !== undefined) setRaceId(persisted.raceId);
+    /* A prova escolhida aqui (revisão do print trocado, 3.ª ronda, 6): sem isto, depois de recarregar o «Trocar de
+       prova» desaparecia, e o nome que a prova trouxe ficava ao trocar. */
+    if (persisted.racePickedHere === true && persisted.raceId) {
+      setRacePickedHere(true);
+      if (typeof persisted.raceBroughtName === 'string') trazidoDaProvaRef.current = { name: persisted.raceBroughtName };
+    }
     if (persisted.createdRun?.id) {
       // A corrida já estava gravada: tudo o que se fizer a seguir é sobre
       // ela. Os prints dela voltam do servidor; até lá mantêm-se todos.
@@ -1418,7 +1424,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // E as métricas do formulário quando ela ficou gravada (createdFormSigRef):
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
-    raceId,
+    raceId, racePickedHere, raceBroughtName: trazidoDaProvaRef.current.name,
     readState, planChoice, origens, alvos: alvosRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
     runDistance, runDuration, runEffortRpe, runNotes,
     elevationGain, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate,

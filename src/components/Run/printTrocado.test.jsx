@@ -537,3 +537,48 @@ describe('corrida: «Seguir sem os prints»', () => {
     expect(dist()).toBe('21');
   });
 });
+
+/* Revisão do print trocado, 3.ª ronda, 6: a prova escolhida aqui vai no rascunho; o «Trocar de prova» desaparecia ao
+   recarregar. */
+describe('corrida: a prova escolhida aqui, depois de recarregar', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const provas = () => {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+    return [
+      { id: 'race-1', name: 'Meia de Lisboa', date: hoje, distance_km: 21.1, race_type: 'estrada', status: 'agendada' },
+      { id: 'race-2', name: 'Dez de Belém', date: hoje, distance_km: 10, race_type: 'estrada', status: 'agendada' },
+    ];
+  };
+  it('o «Trocar de prova» continua, e trocar leva o nome que a prova trouxe', async () => {
+    useAppStore.setState({ raceEvents: provas() });
+    const r = render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-1' } });
+    expect(screen.getByTestId('rr-trocar-prova')).toBeInTheDocument();
+    await T(750);
+    r.unmount();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(100);
+    fireEvent.click(screen.getByTestId('rr-trocar-prova'));
+    fireEvent.change(screen.getByLabelText('Qual prova?'), { target: { value: 'race-2' } });
+    expect(dist()).toBe('10');
+    expect(screen.queryByDisplayValue('Meia de Lisboa')).toBeNull();
+  });
+  it('o caminho contrário: a prova vinda do hub não ganha o «Trocar de prova» ao recarregar', async () => {
+    useAppStore.setState({ raceEvents: provas(), runRacePrefill: { raceId: 'race-1' } });
+    const r = render(<RunRegistration onClose={vi.fn()} />);
+    await T(20);
+    const m = screen.queryByTestId('v2-reg-manual');
+    if (m) fireEvent.click(m);
+    fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '1:50:00' } });
+    expect(screen.queryByTestId('rr-trocar-prova')).toBeNull();
+    await T(750);
+    r.unmount();
+    useAppStore.setState({ runRacePrefill: { raceId: 'race-1' } });
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(100);
+    expect(document.getElementById('rr-tempo-oficial').value).toBe('1:50:00');
+    expect(screen.queryByTestId('rr-trocar-prova')).toBeNull();
+  });
+});
