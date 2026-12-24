@@ -189,6 +189,41 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(useAppStore.getState().activeTab).toBe('ginasio');
   });
 
+  // 20.ª crítica, P2: uma nota da Memória escrita e por guardar perdia-se ao ir para o Início.
+  it('uma nota da Memória por guardar trava a saída; «Guardar e sair» guarda-a e sai', async () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    let permitido;
+    act(() => { permitido = useAppStore.getState().setActiveTab('hub'); });
+    expect(permitido).toBe(false);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(useAppStore.getState().activeTab).toBe('hub'));
+    expect(addCoachNote).toHaveBeenCalledWith(expect.objectContaining({ note: 'Corro sempre de manhã' }));
+    expect(mocks.updates).toHaveLength(0);
+  });
+
+  it('a nota da Memória: «Sair sem guardar» sai sem a guardar; sem nada escrito, sai sem perguntar', () => {
+    const addCoachNote = vi.fn().mockResolvedValue(true);
+    useAppStore.setState({ coachNotes: [], reloadCoachNotes: vi.fn(), addCoachNote });
+    render(<Perfil />);
+    fireEvent.click(screen.getByTestId('cm-add'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Nota da memória' })[0], { target: { value: 'Corro sempre de manhã' } });
+    act(() => { useAppStore.getState().setActiveTab('hub'); });
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(useAppStore.getState().activeTab).toBe('hub');
+    expect(addCoachNote).not.toHaveBeenCalled();
+    act(() => { useAppStore.getState().setActiveTab('perfil'); });
+    // Aberto mas vazio: não há nada a perder.
+    fireEvent.click(screen.getByTestId('cm-add'));
+    let permitido;
+    act(() => { permitido = useAppStore.getState().setActiveTab('hub'); });
+    expect(permitido).toBe(true);
+  });
+
   it('sair sem gravar reverte os campos para os valores do perfil', () => {
     render(<Perfil />);
     abrirMetas();

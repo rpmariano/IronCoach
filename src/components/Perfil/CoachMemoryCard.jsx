@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Brain, Plus, Trash2, Pencil, Check, Loader2, MessageCircle, HelpCircle } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { accountIdOf } from '../../utils/accountId';
@@ -72,7 +72,7 @@ function categoryLabel(key) {
   return NOTE_CATEGORIES.find(c => c.key === key)?.label || key;
 }
 
-export default function CoachMemoryCard() {
+export default function CoachMemoryCard({ onPendingChange = null } = {}) {
   const v2 = useDesignV2();
   const { coachNotes, reloadCoachNotes, addCoachNote, updateCoachNote, deleteCoachNote,
           setCoachIntent, setActiveTab } = useAppStore();
@@ -96,12 +96,13 @@ export default function CoachMemoryCard() {
 
   const handleAdd = async () => {
     const text = draftNote.trim();
-    if (!text || busy) return;
+    if (!text || busy) return false;
     setBusy(true);
     const ok = await addCoachNote({ category: draftCat, note: text });
     setBusy(false);
     if (ok) { showToast('Guardado na memória da Carol', { haptic: 'success' }); resetAdd(); }
     else showToast('Não foi possível guardar', 'error');
+    return !!ok;
   };
 
   /* Fechar a edição (19.ª crítica, P2): o campo saía e o foco caía no body. Volta ao «Editar» da nota. */
@@ -112,13 +113,32 @@ export default function CoachMemoryCard() {
 
   const handleSaveEdit = async (id) => {
     const text = editText.trim();
-    if (!text || busy) return;
+    if (!text || busy) return false;
     setBusy(true);
     const ok = await updateCoachNote(id, { note: text });
     setBusy(false);
     if (ok) { showToast('Nota atualizada', { haptic: 'success' }); closeEdit(id); }
     else showToast('Não foi possível atualizar', 'error');
+    return !!ok;
   };
+
+  /* Uma nota escrita e por guardar (20.ª crítica, P2): perdia-se ao ir para o Início. O Perfil pergunta,
+     com o mesmo aviso das alterações por guardar, e «Guardar e sair» guarda-a. */
+  const editedNote = editingId != null ? (coachNotes || []).find((n) => n.id === editingId) : null;
+  const addPending = adding && !!draftNote.trim();
+  const editPending = !!editedNote && !!editText.trim() && editText.trim() !== String(editedNote.note || '').trim();
+  const hasPending = addPending || editPending;
+  const pendingRef = useRef(null);
+  pendingRef.current = {
+    save: async () => (addPending ? await handleAdd() : true) && (editPending ? await handleSaveEdit(editingId) : true),
+    discard: () => { resetAdd(); setEditingId(null); },
+  };
+  /* useLayoutEffect, não useEffect: o aviso ao Perfil entra no mesmo desenho da tecla. Com useEffect o
+     Perfil redesenhava-se a seguir, e a tecla seguinte, escrita depressa, perdia-se («Corro» dava «Crro»). */
+  useLayoutEffect(() => {
+    onPendingChange?.(hasPending ? { save: () => pendingRef.current.save(), discard: () => pendingRef.current.discard() } : null);
+  }, [hasPending]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onPendingChange?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leva a conversa para o Coach já focada nesta nota. O atleta não
   // reescreve o que a Carol registou — explica-lhe o que está errado e é

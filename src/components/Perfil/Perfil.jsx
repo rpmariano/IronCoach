@@ -218,6 +218,9 @@ export default function Perfil() {
   // Destino pendente quando se tenta sair com alterações por gravar.
   // { kind: 'tab' | 'nav' | 'signout', target: string | null }
   const [leavePrompt, setLeavePrompt] = useState(null);
+  // Uma nota da Memória escrita e por guardar ({ save, discard }, do CoachMemoryCard; 20.ª crítica, P2).
+  const [memoryPending, setMemoryPending] = useState(null);
+  const leaveDirty = isDirty || !!memoryPending;
 
   /* Só os campos que o utilizador mexeu vão para o UPDATE. Mandar a linha
      inteira faria o Perfil escrever por cima de campos que o servidor também
@@ -311,7 +314,7 @@ export default function Perfil() {
 
   // Trava a navegação para fora do Perfil enquanto houver alterações por gravar.
   useEffect(() => {
-    if (!isDirty) {
+    if (!leaveDirty) {
       setNavGuard(null);
       return;
     }
@@ -320,15 +323,15 @@ export default function Perfil() {
       return false;
     });
     return () => setNavGuard(null);
-  }, [isDirty, setNavGuard]);
+  }, [leaveDirty, setNavGuard]);
 
   // Fechar/recarregar o separador do browser também avisa.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!leaveDirty) return;
     const handler = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [isDirty]);
+  }, [leaveDirty]);
 
   const updateDraft = (key, value) => {
     setDraft(prev => ({ ...prev, [key]: value }));
@@ -575,6 +578,8 @@ export default function Perfil() {
 
   const discardAndLeave = () => {
     const pending = leavePrompt;
+    memoryPending?.discard();
+    setMemoryPending(null);
     dirtyKeys.current.clear();
     setDraft(profile || {});
     resetPlaceSearch();
@@ -586,8 +591,10 @@ export default function Perfil() {
 
   const saveAndLeave = async () => {
     const pending = leavePrompt;
-    const saved = await handleSave();
+    const saved = isDirty ? await handleSave() : true;
     if (!saved) return; // mantém o aviso aberto para o utilizador decidir
+    if (memoryPending && !(await memoryPending.save())) return;
+    setMemoryPending(null);
     isDirtyRef.current = false; // ver comentário junto de isDirtyRef, acima
     setLeavePrompt(null);
     goToPendingTarget(pending);
@@ -601,7 +608,7 @@ export default function Perfil() {
   const signingOutRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const handleSignOut = async () => {
-    if (isDirty) {
+    if (leaveDirty) {
       setLeavePrompt({ kind: 'signout', target: null });
       return;
     }
@@ -1530,7 +1537,7 @@ export default function Perfil() {
             )}
           </div>
 
-          <CoachMemoryCard />
+          <CoachMemoryCard onPendingChange={setMemoryPending} />
 
           <AssistantAccessCard />
 

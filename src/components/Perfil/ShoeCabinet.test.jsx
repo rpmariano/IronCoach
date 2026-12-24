@@ -109,6 +109,39 @@ describe('ShoeCabinet', () => {
     }));
   });
 
+  // 20.ª crítica, P2: o Escape e o ✕ fechavam o par por guardar, sem aviso.
+  it('com o par por guardar, o Escape pergunta; «Continuar» fica, «Guardar e sair» guarda', async () => {
+    seed({ shoes: [] });
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nike'), { target: { value: 'Asics' } });
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Novablast 4' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await screen.findByText('Tens alterações por guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(screen.queryByText('Tens alterações por guardar')).toBeNull());
+    expect(screen.getByPlaceholderText('Nike')).toHaveValue('Asics');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar e sair' }));
+    await waitFor(() => expect(addShoe).toHaveBeenCalledWith(expect.objectContaining({ brand: 'Asics', model: 'Novablast 4' })));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+  });
+
+  it('sem nada mudado, o Escape fecha sem perguntar; «Sair sem guardar» fecha sem guardar', async () => {
+    renderCabinet();
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar/ }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+    expect(screen.queryByText('Tens alterações por guardar')).toBeNull();
+    // A editar: mudar e sair sem guardar.
+    fireEvent.click(screen.getByRole('button', { name: /Editar/ }));
+    fireEvent.change(screen.getByPlaceholderText('Pegasus 40'), { target: { value: 'Pegasus 41' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair sem guardar' }));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Nike')).toBeNull());
+    expect(updateShoe).not.toHaveBeenCalled();
+  });
+
   it('recusa gravar sem marca e modelo', async () => {
     seed({ shoes: [] });
     renderCabinet();

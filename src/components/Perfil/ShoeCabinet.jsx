@@ -5,6 +5,7 @@ import { invokeEdgeFunctionWithTimeout } from '../../lib/supabase';
 import { useToast } from '../shared/ToastProvider';
 import { showUndoToast } from '../shared/undoToast';
 import PremiumModal from '../shared/PremiumModal';
+import UnsavedChangesModal from '../shared/UnsavedChangesModal';
 import { accountIdOf } from '../../utils/accountId';
 import {
   wearStatus, shoeLabel, WEAR_LEVEL_LABELS, REFERENCE_WEIGHT_KG,
@@ -84,6 +85,8 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const { showToast } = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
+  const [openedForm, setOpenedForm] = useState(emptyForm);
+  const [askLeave, setAskLeave] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -109,6 +112,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const openNew = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setOpenedForm(emptyForm);
     setTried(false);
     setFormOpen(true);
   };
@@ -118,7 +122,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
   const openEdit = (shoe) => {
     const [y, m] = (shoe.started_on || '').split('-');
     setEditingId(shoe.id);
-    setForm({
+    const aberto = {
       brand: shoe.brand || '',
       model: shoe.model || '',
       startMonth: m ? String(Number(m)) : String(new Date().getMonth() + 1),
@@ -128,16 +132,28 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       lifespan_source: shoe.lifespan_source || null,
       lifespan_notes: shoe.lifespan_notes || '',
       shoe_category: shoe.shoe_category || '',
-    });
+    };
+    setForm(aberto);
+    setOpenedForm(aberto);
     setFormOpen(true);
   };
 
   const closeForm = () => {
     if (saving || askingCarol) return;
+    setAskLeave(false);
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);
     setTried(false);
+  };
+
+  /* O ✕ e o Escape com o par por guardar perguntam (20.ª crítica, P2): fechavam e perdia-se tudo, sem aviso.
+     «Cancelar» é escolher sair, e sai. */
+  const formDirty = formOpen && JSON.stringify(form) !== JSON.stringify(openedForm);
+  const requestClose = () => {
+    if (saving || askingCarol) return;
+    if (formDirty) { setAskLeave(true); return; }
+    closeForm();
   };
 
   const handleAskCarol = async () => {
@@ -321,7 +337,7 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
       {/* ── Formulário (novo / editar) ─────────────────────────────────── */}
       <PremiumModal
         isOpen={formOpen}
-        onClose={closeForm}
+        onClose={requestClose}
         title={editingId ? 'Editar sapatilhas' : 'Novas sapatilhas'}
         subtitle={editingId ? shoeLabel(form) : 'Adicionar um par ao armário'}
         icon={Footprints}
@@ -435,6 +451,13 @@ const ShoeCabinet = forwardRef(function ShoeCabinet(props, ref) {
           </div>
         </div>
       </PremiumModal>
+      <UnsavedChangesModal
+        isOpen={askLeave}
+        isSaving={saving}
+        onSaveAndLeave={() => { setAskLeave(false); handleSave(); }}
+        onDiscardAndLeave={closeForm}
+        onCancel={() => setAskLeave(false)}
+      />
     </section>
   );
 });
