@@ -1881,6 +1881,20 @@ describe('RunRegistration — modo prova', () => {
     expect(body.typed?.distance_km ?? null).toBeNull();
   });
 
+  // 20.ª crítica, P2: o tempo oficial em falta só se dizia ao guardar.
+  it('com o tempo pessoal e sem o oficial, a barra diz logo que falta e oferece «Usar» o pessoal', async () => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={onClose} />);
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:12' } });
+    expect(await screen.findByTestId('rr-official-missing')).toHaveTextContent('Falta o tempo oficial.');
+    expect(screen.queryByTestId('reg-analysis-note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar 50:12' }));
+    expect(screen.getByLabelText(/Tempo oficial/i)).toHaveValue('50:12');
+    expect(screen.queryByTestId('rr-official-missing')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/Tempo oficial/i)));
+  });
+
   it('não grava sem tempo oficial', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={onClose} />);

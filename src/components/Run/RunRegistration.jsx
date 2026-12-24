@@ -3041,6 +3041,18 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // Sem quota: com ela, repetir agora não resolve, e o aviso já o diz.
   const analysisFailed = analysis.hasFailed && !analysis.quota;
   const saveLabel = isRaceMode ? 'Guardar resultado' : `Guardar ${nomeReg}`;
+  /* O tempo oficial em falta diz-se logo, e não só ao guardar (20.ª crítica, P2): a leitura enche o tempo
+     pessoal, o botão ficava ativo com «A análise vem logo a seguir.» e só ao guardar vinha «Indica o tempo
+     oficial da prova.». Com o tempo pessoal escrito ou lido, oferece-o: «Usar 50:12». */
+  const personalSecs = parseDurationToSeconds(runDuration);
+  const officialMissing = isRaceMode && !runIdToEdit && !needsRead && !isSubmitting
+    && !parseDurationToSeconds(officialTime) && !!personalSecs;
+  const useMissingOfficial = () => {
+    setOfficialTime(formatDuration(personalSecs));
+    setIsFormDirty(true);
+    // O botão sai: o foco vai ao campo, que mostra o tempo que ficou.
+    setTimeout(() => document.getElementById('rr-tempo-oficial')?.focus({ preventScroll: false }), 0);
+  };
   const primaryActionBase = runIdToEdit && !isFormDirty && !isSubmitting && !analysisFailed && !needsReanalysis ? (
     <BlockedAction label="Guardar alterações" reason={NOTHING_CHANGED_TEXT} />
   ) : runIdToEdit ? (
@@ -3065,6 +3077,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       busy={isSubmitting || finishing}
       retry={analysisFailed}
       label={saveLabel}
+      note={!officialMissing}
     />
   ) : (
     // Uma só ação: com prints a Carol lê-os; sem eles, conta pelos campos.
@@ -3075,14 +3088,27 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       busy={isSubmitting || finishing || analyzingRun}
       retry={analysisFailed}
       label={saveLabel}
+      note={!officialMissing}
       aria-describedby={shotWithoutPhotoV2 ? 'v2-reg-shot-hint' : undefined}
     />
   );
   /* Design v2: na ActionBar o --mod-prova passa a neutro; o «Registar a prova» é a ação da prova e
      fica âmbar (o invólucro é display: contents, só serve para o CSS lhe acertar). */
-  const primaryActionRace = v2 && isRaceMode && !runIdToEdit
+  const primaryActionGo = v2 && isRaceMode && !runIdToEdit
     ? <div className="v2-runreg-go" data-testid="v2-runreg-go">{primaryActionBase}</div>
     : primaryActionBase;
+  // Fora do invólucro âmbar: é a frase da barra, não o botão da prova.
+  const primaryActionRace = officialMissing ? (
+    <div className="w-full flex flex-col gap-1.5">
+      <p role="status" data-testid="rr-official-missing" className="text-[13px] leading-snug text-center text-[var(--v2-ink2)]">
+        Falta o tempo oficial.
+      </p>
+      <button type="button" className="v2-link" style={{ marginTop: 0 }} data-testid="rr-official-use" data-bar-aside onClick={useMissingOfficial}>
+        Usar {formatDuration(personalSecs)}
+      </button>
+      {primaryActionGo}
+    </div>
+  ) : primaryActionGo;
   /* A corrida já está gravada e ele está a juntar o que falta: di-lo por cima do botão. Antes era um
      botão flutuante, por cima do formulário, a reabrir a folha das métricas. */
   const primaryAction = pendingCreatedRun && !showMissingMetricsSheet ? (

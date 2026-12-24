@@ -156,7 +156,9 @@ export default function RegistrationShell({
 
       <BarErrorContext.Provider value={!!(error?.message || error?.field || failure)}>
       <ActionBar className={actionBarClassName || undefined}>
-        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
+        {/* `data-bar-aside`: um botão da barra que não guarda (o «Usar 50:12» do tempo oficial, 20.ª crítica) não
+            passa pelo travão: é ele que corrige o campo. */}
+        <div className="contents" onClickCapture={(e) => { if (e.target.closest?.('button:not([data-bar-aside])') && blockBadField()) { e.preventDefault(); e.stopPropagation(); } }}>
         {error?.message ? (
           <div ref={barRef} tabIndex={-1} className="w-full flex flex-col gap-2.5 outline-none">
             <SaveErrorLine id={REG_ERROR_ID} className="" message={error.message} summary={error.summary} quiet={!!errorField} />
