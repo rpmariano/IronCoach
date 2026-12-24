@@ -14,8 +14,10 @@ import { draftKeyOfRequest, readRequestState, writeRequestState } from './client
    pelo servidor: o registo ficou com os valores de antes (KEPT_OLD_TEXT). Sem resposta (timeout, rede):
    não se sabe se gravou (NO_ANSWER_TEXT). A quota, a sessão e o tamanho (429, 401, 413) dizem-se como
    são, sem «Tentar de novo» sem fim (revisão da 20.ª, ponto 4). Em todos, `keptOld`: o registo existe, e
-   «Tentar de novo» volta a reenviar (repetir é seguro: substitui outra vez). Um 409 { retry: true } só
-   no pedido com o id: repete-se.
+   «Tentar de novo» volta a reenviar (repetir é seguro: substitui outra vez). Um 409 { retry: true } (nada
+   ficou gravado) repete-se, no pedido com o id e no reenvio (dev-back 6e6c0509); o reenvio só se repete
+   enquanto for o mais recente deste id: repetir um antigo depois de um mais novo gravar punha outra vez os
+   valores velhos. Sem resposta depois das tentativas: NO_ANSWER_TEXT.
    Os resumos e o id do registo ficam no rascunho do formulário (clientRequestId.js, revisão da 20.ª,
    ponto 3): recarregar a meio não cria outro registo. Sem rascunho, em memória. */
 
@@ -42,6 +44,8 @@ export { KEPT_OLD_TEXT, NO_ANSWER_TEXT };
 const memoria = new Map();
 const MAX_IDS = 30;
 const emCurso = new Map();
+// O pedido mais recente de cada client_request_id (um número que cresce a cada saveNewRecord).
+const ultimo = new Map();
 
 function lerEstado(id) {
   const s = readRequestState(draftKeyOfRequest(id));
@@ -84,6 +88,11 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   if (!id) return invoke(fnName, options, timeoutMs);
   const meu = resumo(body);
   const lista = registar(id, meu);
+  const vez = (ultimo.get(id) || 0) + 1;
+  ultimo.delete(id);
+  ultimo.set(id, vez);
+  while (ultimo.size > MAX_IDS) ultimo.delete(ultimo.keys().next().value);
+  const maisRecente = () => ultimo.get(id) === vez;
 
   let res = await invoke(fnName, { body }, timeoutMs);
   for (let i = 0; i < 3 && res?.status === 409 && res?.serverRetry; i += 1) {
@@ -103,12 +112,26 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
 
   // Nunca dois reenvios em paralelo (podiam duplicar séries ou alimentos).
   while (emCurso.has(recordId)) await emCurso.get(recordId).catch(() => {});
-  const pedido = invoke(fnName, { body: { ...body, resend: true, [spec.idKey]: recordId } }, timeoutMs);
+  const reenvio = { body: { ...body, resend: true, [spec.idKey]: recordId } };
+  const pedido = (async () => {
+    let x = await invoke(fnName, reenvio, timeoutMs);
+    // 409 { retry: true }: nada gravou; repete-se, mas só enquanto este for o reenvio mais recente.
+    for (let i = 0; i < 3 && x?.status === 409 && x?.serverRetry && maisRecente(); i += 1) {
+      await espera(1500);
+      if (!maisRecente()) break;
+      x = await invoke(fnName, reenvio, timeoutMs);
+    }
+    return x;
+  })();
   emCurso.set(recordId, pedido);
   let r;
   try { r = await pedido; } finally { if (emCurso.get(recordId) === pedido) emCurso.delete(recordId); }
 
   if (r?.status === 404) return invoke(fnName, { body }, timeoutMs);
+  // Ainda «repete» depois das tentativas (ou já há um reenvio mais novo): não se sabe com que valores ficou.
+  if (r?.status === 409 && r?.serverRetry) {
+    return { data: null, error: NO_ANSWER_TEXT, serverText: NO_ANSWER_TEXT, keptOld: true, unknownOutcome: true, recordId, status: null };
+  }
   // A quota, a sessão, o tamanho: a resposta como veio (a frase e o «sem repetir» de sempre).
   if (r?.error && (r?.isQuota || SEM_REPETIR.has(Number(r?.status)))) return { ...r, keptOld: true, recordId };
   if (r?.error && (r?.isNetwork || r?.isTimeout)) {

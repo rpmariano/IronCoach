@@ -170,7 +170,7 @@ export const FRASES = {
      hoje já passou» (20.ª crítica, P1 9). Aprovada pelo Rui (2026-12-23). Só com o plano km a km à vista
      (o hub) ou a um toque (o Início); com a prova registada, nunca. */
   provaSemHora: 'Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço. Se ainda vais correr, o plano está aqui.',
-  // Sem plano km a km (revisão da 20.ª): sem contar horas a partir de uma partida que não se conhece. POR APROVAR.
+  // Sem plano km a km (revisão da 20.ª): sem contar horas a partir de uma partida que não se conhece (aprovado pelo Rui, 2026-12-24).
   provaSemHoraSemPlano: 'Não marcaste a hora desta prova. Se já correste, regista-a e fazemos o balanço.',
   provaFeita: (k) => `Vi os ${k} km da prova de hoje. Quero fazer o balanço contigo.`,
   provaFeitaSemCorrida: 'A prova de hoje já passou. Conta-me como correu.',

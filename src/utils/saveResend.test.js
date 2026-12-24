@@ -117,6 +117,65 @@ describe('saveNewRecord', () => {
     expect((await p).data.run.id).toBe('r9');
     vi.useRealTimers();
   });
+
+  // Contrato 6e6c0509: o reenvio também pode responder 409 { retry: true }; caía em KEPT_OLD_TEXT.
+  it('409 { retry: true } no reenvio: repete o mesmo reenvio, sem o mostrar como falha', async () => {
+    vi.useFakeTimers();
+    const id = novoId();
+    const r409 = { data: null, error: 'Esta gravação ainda não ficou feita. Tenta outra vez.', status: 409, serverRetry: true };
+    const invoke = vi.fn()
+      .mockResolvedValueOnce(rede)
+      .mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true }))
+      .mockResolvedValueOnce(r409)
+      .mockResolvedValueOnce(ok({ run: { id: 'r1', distance_km: 11 } }));
+    const body = { client_request_id: id, mode: 'manual', distance_km: 10 };
+    await saveNewRecord('analyze-run', { body }, 1000, invoke);
+    const p = saveNewRecord('analyze-run', { body: { ...body, distance_km: 11 } }, 1000, invoke);
+    await vi.advanceTimersByTimeAsync(2000);
+    const res = await p;
+    expect(res.error).toBeFalsy();
+    expect(res.data.run.distance_km).toBe(11);
+    expect(invoke.mock.calls[3][1].body).toMatchObject({ resend: true, run_id: 'r1', distance_km: 11 });
+    vi.useRealTimers();
+  });
+
+  it('409 { retry: true } no reenvio sempre: ao fim das tentativas, NO_ANSWER_TEXT', async () => {
+    vi.useFakeTimers();
+    const id = novoId();
+    const r409 = { data: null, error: 'x', status: 409, serverRetry: true };
+    const invoke = vi.fn().mockResolvedValueOnce(rede).mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true })).mockResolvedValue(r409);
+    const body = { client_request_id: id, mode: 'manual', distance_km: 10 };
+    await saveNewRecord('analyze-run', { body }, 1000, invoke);
+    const p = saveNewRecord('analyze-run', { body: { ...body, distance_km: 11 } }, 1000, invoke);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(await p).toMatchObject({ error: NO_ANSWER_TEXT, keptOld: true });
+    // 1 + 1 + o reenvio e 3 repetições.
+    expect(invoke).toHaveBeenCalledTimes(6);
+    vi.useRealTimers();
+  });
+
+  it('um reenvio antigo não se repete depois de começar um mais novo', async () => {
+    vi.useFakeTimers();
+    const id = novoId();
+    const r409 = { data: null, error: 'x', status: 409, serverRetry: true };
+    const body = { client_request_id: id, mode: 'manual', distance_km: 10 };
+    const invoke = vi.fn()
+      .mockResolvedValueOnce(rede)
+      .mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true }))   // o antigo: replayed
+      .mockResolvedValueOnce(r409)                                         // o reenvio antigo: 409
+      .mockResolvedValueOnce(ok({ run: { id: 'r1' }, replayed: true }))   // o novo: replayed
+      .mockResolvedValueOnce(ok({ run: { id: 'r1', distance_km: 12 } })); // o reenvio novo
+    await saveNewRecord('analyze-run', { body }, 1000, invoke);
+    const antigo = saveNewRecord('analyze-run', { body: { ...body, distance_km: 11 } }, 1000, invoke);
+    await vi.advanceTimersByTimeAsync(0);
+    const novo = saveNewRecord('analyze-run', { body: { ...body, distance_km: 12 } }, 1000, invoke);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await novo).data.run.distance_km).toBe(12);
+    await antigo;
+    const reenviados = invoke.mock.calls.filter((c) => c[1].body.resend).map((c) => c[1].body.distance_km);
+    expect(reenviados).toEqual([11, 12]);
+    vi.useRealTimers();
+  });
 });
 
 /* Revisão da 20.ª, ponto 3: o id e os resumos só viviam em memória; depois de um reenvio falhado,

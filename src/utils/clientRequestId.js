@@ -92,8 +92,8 @@ export const KEPT_OLD_TEXT = 'Ficou guardado, mas com os valores da primeira ten
 /** O reenvio sem resposta (timeout ou rede): pode ter gravado. Aprovada pelo Rui (2026-12-23); só é
  *  verdade com o id e os resumos no rascunho, também depois de recarregar. */
 export const NO_ANSWER_TEXT = 'Não sei se os valores de agora ficaram guardados. Tenta de novo: não ficas com o registo a dobrar.';
-/** A quota depois de um reenvio: o registo existe, com os valores de antes. POR APROVAR. */
-export const QUOTA_KEPT_OLD_TEXT = 'Ficou guardado com os valores da primeira tentativa. O que escreveste agora fica aqui.';
+/** A quota depois de um reenvio: o registo existe, com os valores de antes (aprovado pelo Rui, 2026-12-24). */
+export const QUOTA_KEPT_OLD_TEXT = 'Ficou guardado com os valores da primeira tentativa. O que escreveste agora continua aqui, por guardar.';
 
 /** A mensagem de uma gravação que falhou: num timeout ou numa falha de rede o registo pode já ter
  *  ficado gravado no servidor — e tentar outra vez já não o repete. */
