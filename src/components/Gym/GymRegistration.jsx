@@ -888,7 +888,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   /* #105: exercícios por terminar (alguma série sem ✓) → pergunta antes de gravar. Sem prints:
      com prints, as séries vêm da leitura. As séries do plano por confirmar têm o seu próprio aviso. */
   const [confirmUnfinished, setConfirmUnfinished] = useState(false);
-  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done));
+  /* Só as séries vazias (20.ª crítica, P2): quem regista depois do treino escreve as repetições e o peso sem tocar
+     no ✓, e via o aviso sempre. Uma série com valores grava-se com ou sem ✓ (flattenExercises). */
+  const emptySet = (st) => [st.reps, st.weight, st.durationMin, st.distance, st.laps].every((v) => v === '' || v == null);
+  const unfinishedExercises = exercises.filter(ex => (ex.name || '').trim() && ex.sets.some(st => !st.done && emptySet(st)));
   const handleAnalyze = () => {
     if (needsRead) { handleRead(); return; }
     if (blockImpossibleValue()) return;

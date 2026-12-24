@@ -1656,6 +1656,8 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
     fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
     fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    // Por terminar é uma série vazia (20.ª crítica, P2): a segunda fica por preencher.
+    fireEvent.click(screen.getByTestId('exed-add-set'));
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     expect(screen.getByTestId('gr-unfinished-dialog')).toHaveTextContent('Prensa');
     fireEvent.click(screen.getByRole('button', { name: /Cancelar e continuar/ }));
@@ -1663,6 +1665,17 @@ describe('GymRegistration — bugs de 2026-10-29/31', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar assim' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+  });
+
+  // 20.ª crítica, P2: quem regista depois do treino escreve os valores sem tocar no ✓ e via sempre o aviso.
+  it('#105: séries com valores, sem ✓, gravam sem perguntar', async () => {
+    render(<GymRegistration onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+    fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+    fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/i }));
+    expect(screen.queryByTestId('gr-unfinished-dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
   });
 
