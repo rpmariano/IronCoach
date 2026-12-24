@@ -80,6 +80,8 @@ function registar(id, r) {
   return sums;
 }
 const SEM_REPETIR = new Set([401, 413, 429]);
+// Respostas do caminho (gateway, função que não arrancou): sem texto do servidor, não se sabe o que gravou.
+const SEM_RESPOSTA = new Set([502, 503, 504, 546]);
 
 /* «É o mesmo registo?» (revisão do bloco A, 1). Quem pergunta é o diálogo montado no registo aberto
    (SameRecordQuestion): recebe { tipo, data } e responde 'fix', 'apart' ou null (fechou). Sem ninguém a
@@ -182,7 +184,10 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   }
   // A quota, a sessão, o tamanho: a resposta como veio (a frase e o «sem repetir» de sempre).
   if (r?.error && (r?.isQuota || SEM_REPETIR.has(Number(r?.status)))) return { ...r, keptOld: true, recordId };
-  if (r?.error && (r?.isNetwork || r?.isTimeout)) {
+  /* Um 502, 503, 504 ou 546 sem texto do servidor (revisão do bloco A, 5) vem do caminho, não da função: o
+     reenvio pode ter gravado ou não. Dizer que ficou com os valores de antes podia ser falso. */
+  const semResposta = r?.error && !r?.serverText && SEM_RESPOSTA.has(Number(r?.status));
+  if (r?.error && (r?.isNetwork || r?.isTimeout || semResposta)) {
     return { data: null, error: NO_ANSWER_TEXT, serverText: NO_ANSWER_TEXT, keptOld: true, unknownOutcome: true, recordId, status: null };
   }
   if (r?.error || r?.data?.error) {

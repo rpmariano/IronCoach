@@ -88,6 +88,31 @@ describe('saveNewRecord', () => {
     }
   });
 
+  /* Revisão do bloco A, 5: um 502/503/504/546 sem texto do servidor vem do caminho; dizer que ficou com os
+     valores de antes podia ser falso. */
+  it('o reenvio com 502, 503, 504 ou 546 sem texto do servidor: «Não sei se…»', async () => {
+    for (const status of [502, 503, 504, 546]) {
+      const id = novoId();
+      const invoke = vi.fn().mockResolvedValueOnce(rede).mockResolvedValueOnce(ok({ assessment: { id: 'a1' }, replayed: true }))
+        .mockResolvedValueOnce({ data: null, error: 'Edge Function returned a non-2xx status code', serverText: null, status });
+      const body = { client_request_id: id, mode: 'manual', metrics: { weight_kg: 70 } };
+      await saveNewRecord('analyze-body', { body }, 1000, invoke);
+      const res = await saveNewRecord('analyze-body', { body: { ...body, metrics: { weight_kg: 71 } } }, 1000, invoke);
+      expect(res).toMatchObject({ keptOld: true, unknownOutcome: true, error: NO_ANSWER_TEXT });
+    }
+  });
+  it('o caminho contrário: o mesmo status com texto do servidor, ou um 500, fica com os valores de antes', async () => {
+    for (const falha of [{ data: null, error: 'Falhou a gravar.', serverText: 'Falhou a gravar.', status: 503 }, { data: null, error: 'x', status: 500 }]) {
+      const id = novoId();
+      const invoke = vi.fn().mockResolvedValueOnce(rede).mockResolvedValueOnce(ok({ assessment: { id: 'a1' }, replayed: true })).mockResolvedValueOnce(falha);
+      const body = { client_request_id: id, mode: 'manual', metrics: { weight_kg: 70 } };
+      await saveNewRecord('analyze-body', { body }, 1000, invoke);
+      const res = await saveNewRecord('analyze-body', { body: { ...body, metrics: { weight_kg: 71 } } }, 1000, invoke);
+      expect(res).toMatchObject({ keptOld: true, error: KEPT_OLD_TEXT });
+      expect(res.unknownOutcome).toBeUndefined();
+    }
+  });
+
   it('a quota, a sessão e o tamanho no reenvio: a resposta como veio, sem repetir, e o registo existe', async () => {
     const casos = [
       [{ data: null, error: 'Por hoje já chega.', isQuota: true, quotaScope: 'day', serverText: 'Por hoje já chega.', status: 429 }, (e) => { expect(e.quota).toBe(true); expect(e.noRetry).toBe(true); }],
