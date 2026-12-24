@@ -204,9 +204,10 @@ que as outras propostas se perderam (frase nova: precisa da aprovação do Rui).
 **Onde.** `src/store/planMealsFlow.js`: `writeMeal`, e quem lê o dia antes de o escrever
 (`acceptMeals`, `carryMeals`, `absorbMeals`).
 
-**Cenário.** Num aparelho aceita-se um treino, e no outro umas refeições para os mesmos dias, com menos
-de meio segundo de diferença. Cada um lê o dia antes de o outro escrever, e a última escrita tapa a
-primeira. No mesmo aparelho não acontece: uma proposta espera pela outra.
+**Cenário.** Num aparelho aceita-se um treino, e no outro umas refeições para os mesmos dias, quase ao
+mesmo tempo. Cada um lê o dia antes de o outro escrever, e a última escrita tapa a primeira. A janela é
+o tempo entre ler e gravar: cerca de meio segundo com boa rede, e até cerca de 5 s com rede lenta. No
+mesmo aparelho não acontece: uma proposta espera pela outra.
 
 **Correção proposta.** A transação do ponto 6, que bloqueia os planos do atleta enquanto responde.
 
