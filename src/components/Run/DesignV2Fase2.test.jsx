@@ -147,6 +147,18 @@ describe('Depois da prova v2', () => {
     expect(screen.getByTestId('race-done-v2-main').textContent).not.toMatch(/—/);
   });
 
+  // 20.ª crítica, bloco C: só dizia «Concluída»; a linha do hub antes da prova.
+  it('diz a data, o local, a distância e o tipo, como antes da prova', async () => {
+    act(() => setDesignV2(true));
+    render(<RaceHubView race={{ ...RACE, location: 'Lisboa' }} runs={[RUN]} profile={{ experience_level: 'medio' }} />);
+    await screen.findByTestId('race-done-v2-main');
+    const meta = screen.getByTestId('race-hub-meta');
+    expect(screen.getByTestId('race-hub-date').textContent).not.toBe('');
+    expect(meta).toHaveTextContent('Lisboa');
+    expect(meta).toHaveTextContent('21,1 km');
+    expect(meta).toHaveTextContent(/estrada/i);
+  });
+
   it('a Carol numa linha que expande; «E agora?» e o «Editar o registo» discreto', async () => {
     act(() => setDesignV2(true));
     const openRaceRun = vi.fn();

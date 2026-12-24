@@ -388,7 +388,7 @@ export function doneSentence(breakdown) {
 
 export function RaceDoneV2({
   race, finalSeconds, runDistanceKm = null, breakdown, details, carolText, onEditRun, onRegister, onNext, onTalk,
-  markCompleted, extras, sections, sheets, framed = false,
+  markCompleted, extras, sections, sheets, framed = false, dateLine = null, meta = null,
 }) {
   const [aberto, setAberto] = useState(false);
   /* «Oficial» só quando o tempo é o da organização (details.official_time_seconds); sem ele é a
@@ -426,6 +426,8 @@ export function RaceDoneV2({
           {/* Um estado de cada vez (P2 da 2.ª crítica): «Concluída» só com o tempo, ou marcada à mão;
               por registar, o estado é o número grande, em baixo. */}
           {(finalSeconds > 0 || race?.status === 'concluida') && <p className="v2-sub" data-testid="race-done-v2-state">Concluída</p>}
+          {/* A linha do hub antes da prova (20.ª crítica, bloco C): só dizia «Concluída». */}
+          {dateLine && <p className="v2-sub" data-testid="race-hub-meta"><span data-testid="race-hub-date">{dateLine}</span>{meta ? `, ${meta}` : ''}</p>}
         </header>
 
         {finalSeconds > 0 ? (
