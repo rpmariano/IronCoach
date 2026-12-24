@@ -56,7 +56,7 @@ export default function RegistrationShell({
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
-  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInputCapture, onBlurCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField: guard, unreadable, tries, onInput, onBlurCapture } = useBadFieldGuard();
   const blockBadField = () => { const bad = guard(); if (bad) onBlocked?.(); return bad; };
   const error = badField || formError;
   // v2 (lote 3): a cor do módulo pelo token do tema (as --mod-*-to antigas não mudam com o tema).
@@ -98,7 +98,7 @@ export default function RegistrationShell({
     <RevealContext.Provider value={tries}>
     {/* --focus-ring: anel de teclado na cor do módulo (handoff, "Fidelity").
         `.reg-form`: os campos viram poços e as etiquetas sobem (globals.css). */}
-    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInputCapture={onInputCapture} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onClickCapture={onClickCapture} onChangeCapture={clearOnChange} onInput={onInput} onBlurCapture={onBlurCapture} className={`reg-form ${containerClassName}`.trim()} style={{ '--focus-ring': acc, paddingBottom: error?.message || failure ? `calc(${ACTION_BAR_SCROLL_PAD} + ${failure ? 160 : 96}px)` : ACTION_BAR_SCROLL_PAD }}>
       {bare ? children : (
       // Sem cartão à volta (solução B): os blocos (RegistrationSection) são os
       // cartões, e um cartão dentro de outro voltava a fundir as zonas.

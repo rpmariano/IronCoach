@@ -227,7 +227,7 @@ export default function Perfil() {
      altera — water_last_activity_at (cron dos lembretes e registo de água) e
      water_reminder_muted_date — com valores que o rascunho tinha em cache. */
   const dirtyKeys = useRef(new Set());
-  const { rootRef, badField, blockBadField, tries, onInputCapture } = useBadFieldGuard();
+  const { rootRef, badField, blockBadField, tries, onInput } = useBadFieldGuard();
 
   // Separadores também se deslizam, como um carrossel (mesmo mecanismo do
   // Dashboard — ver esse ficheiro). Trocar de sub-tab a deslizar passa pela
@@ -715,7 +715,7 @@ export default function Perfil() {
     // separadores e do "Guardar alterações".
     <FieldErrorContext.Provider value={badField}>
     <RevealContext.Provider value={tries}>
-    <div ref={rootRef} onInputCapture={onInputCapture} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
+    <div ref={rootRef} onInput={onInput} data-screen="perfil" className={`data-form ${GAP} tab-enter-fade`} style={{ '--focus-ring': v2 ? 'var(--coach)' : 'var(--mod-prova)', paddingBottom: ACTION_BAR_SCROLL_PAD }}>
       {/* Subnav — SubNav.jsx (ponto 4 do handoff): minhoca a 320ms na cor do
           separador ativo, ícone + rótulo nos quatro. */}
       {v2 ? (

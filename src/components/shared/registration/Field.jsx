@@ -166,7 +166,10 @@ export function useBadFieldGuard() {
   return {
     rootRef, badField, blockBadField, unreadable, tries,
     // A cada tecla (14.ª crítica, P2): sem sair do campo, a barra dizia «Falta a distância» com «10-5» escrito.
-    onInputCapture: () => { recheck(); findUnreadable(); },
+    /* Na fase de bolha, depois do onChange do campo (20.ª crítica, P2): na captura, o estado mudava num lote à
+       parte, o ecrã redesenhava o campo com o texto de antes, e o onChange já lia esse: «2 400» dava «2 00»
+       (a tecla que passa de legível a ilegível perdia-se). Viu-se no Perfil, que desenha os campos ele mesmo. */
+    onInput: () => { recheck(); findUnreadable(); },
     onBlurCapture: findUnreadable,
   };
 }

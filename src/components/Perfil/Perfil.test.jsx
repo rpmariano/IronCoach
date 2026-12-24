@@ -179,6 +179,26 @@ describe('Perfil — rascunho vs recarregamento do perfil', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Tens alterações por guardar');
   });
 
+  // 20.ª crítica, P2: «2 400» dava «2 00»: a tecla que passa o texto de legível a ilegível perdia-se.
+  /* No browser, entre o ouvinte de captura e o de bolha do React, correm os microtasks, e o React desenha
+     o que ficou por desenhar. O jsdom não o faz (o dispatchEvent vem do próprio JS): aqui, um ouvinte no
+     campo, entre os dois, faz esse desenho com flushSync. */
+  it('escrever «2 400» tecla a tecla nas calorias não perde teclas', async () => {
+    const { flushSync } = await import('react-dom');
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(<Perfil />);
+    abrirMetas();
+    const campo = document.getElementById('perfil-calorias');
+    campo.addEventListener('input', () => flushSync(() => {}));
+    await user.clear(campo);
+    await user.type(campo, '2 400');
+    expect(campo).toHaveValue('2 400');
+    // E ao apagar: «2 4» é ilegível, «2 » volta a ler-se.
+    await user.type(campo, '{Backspace}{Backspace}{Backspace}1');
+    expect(campo).toHaveValue('2 1');
+  });
+
   it('deixa navegar sem alterações pendentes', () => {
     render(<Perfil />);
     abrirMetas();
