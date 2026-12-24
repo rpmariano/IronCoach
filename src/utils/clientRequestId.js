@@ -48,6 +48,27 @@ export function clearRequestState(draftKey) {
 const draftOfId = new Map();
 export const draftKeyOfRequest = (id) => draftOfId.get(id) || null;
 
+/* «É o mesmo registo?» (revisão do bloco A, 1): um id que veio de um rascunho reaberto (recarregar, ou fechar
+   e reabrir o registo) com envios já feitos pode ter um registo gravado no servidor que ele já não vê. Um
+   registo novo escrito por cima desse rascunho seria reenviado e substituía o antigo. O saveResend pergunta
+   antes, só para estes ids. */
+const reabertos = new Set();
+export const isReopenedRequest = (id) => reabertos.has(id);
+// «Guardar à parte»: o id antigo passa a outro, novo; o formulário passa a usar o novo no get() seguinte.
+const trocados = new Map();
+export function swapRequestId(oldId) {
+  const key = draftOfId.get(oldId) || null;
+  const novo = newClientRequestId();
+  draftOfId.delete(oldId);
+  reabertos.delete(oldId);
+  trocados.set(oldId, novo);
+  if (key) {
+    draftOfId.set(novo, key);
+    writeRequestState(key, { id: novo, sums: [], recordId: null });
+  }
+  return novo;
+}
+
 /** O id do formulário: `get()` devolve sempre o mesmo até `renew()`. Com `draftKey`, o id vem do
  *  rascunho (reaberto depois de recarregar, é o mesmo) e fica lá. Rascunhos antigos sem ele: um novo. */
 export function useClientRequestId(draftKey = null) {
@@ -55,6 +76,7 @@ export function useClientRequestId(draftKey = null) {
   const keyRef = useRef(draftKey);
   keyRef.current = draftKey;
   const get = useCallback(() => {
+    while (ref.current && trocados.has(ref.current)) ref.current = trocados.get(ref.current);
     if (!ref.current) {
       const key = keyRef.current;
       /* Só com o rascunho dele: um pedido que ficou sem rascunho daria o id de um registo antigo a um
@@ -64,6 +86,8 @@ export function useClientRequestId(draftKey = null) {
       if (!temRascunho) clearRequestState(key);
       const saved = temRascunho ? readRequestState(key) : null;
       ref.current = saved?.id || newClientRequestId();
+      // Reaberto com envios já feitos: o servidor pode ter um registo com este id.
+      if (saved?.id && Array.isArray(saved.sums) && saved.sums.length > 0) reabertos.add(saved.id);
       if (key) {
         draftOfId.set(ref.current, key);
         if (!saved) writeRequestState(key, { id: ref.current, sums: [], recordId: null });
@@ -72,7 +96,7 @@ export function useClientRequestId(draftKey = null) {
     return ref.current;
   }, []);
   const renew = useCallback(() => {
-    if (ref.current) draftOfId.delete(ref.current);
+    if (ref.current) { draftOfId.delete(ref.current); reabertos.delete(ref.current); }
     clearRequestState(keyRef.current);
     ref.current = null;
   }, []);
@@ -85,6 +109,12 @@ export function upsertById(list, row) {
   if (!row?.id) return [row, ...(list || [])];
   return [row, ...(list || []).filter((r) => r?.id !== row.id)];
 }
+
+/** A pergunta «É o mesmo registo?» (saveResend.js). Aprovadas pelo Rui (2026-12-24). */
+export const SAME_RECORD_TITLE = 'É o mesmo registo?';
+export const sameRecordText = (tipo, data) => `A primeira tentativa ficou guardada: ${tipo}, ${data}.`;
+export const SAME_RECORD_FIX = 'Corrigir esse';
+export const SAME_RECORD_APART = 'Guardar à parte';
 
 /** O reenvio (saveResend.js) com erro respondido pelo servidor: o registo ficou como estava. Aprovada
  *  pelo Rui (2026-12-23). */

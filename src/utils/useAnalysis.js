@@ -52,6 +52,8 @@ export default function useAnalysis({ kind = null } = {}) {
       setStatus('idle');
       return result;
     } catch (err) {
+      // Fechou «É o mesmo registo?» (saveResend): nada se gravou e nada há a dizer.
+      if (err?.silent) { setStatus('idle'); return undefined; }
       // console.error mantém-se: o relatório de bug (ReportIssueButton)
       // apanha a consola, e a mensagem técnica é o que permite perceber
       // depois se foi timeout, 401 ou resposta inválida.

@@ -2666,6 +2666,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
 
       await finishSavedRun(newlySavedRun, `${NomeReg} registada`, created ? [] : missing);
     } catch (err) {
+      // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
+      if (err?.silent) return;
       console.error(err);
       reportSaveFailure('run', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar a corrida agora. Tenta de novo. Não fica repetida.');

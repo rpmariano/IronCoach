@@ -1,0 +1,177 @@
+import React from 'react';
+import { render as rtlRender, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest';
+import { useAppStore } from '../../store';
+import GymRegistration from './GymRegistration';
+import { todayISO } from '../../lib/utils';
+import { dispensarConfirmacao } from '../../test/recordConfirmation';
+
+// O momento do primeiro registo (3 s de leitura) testa-se em utils/firstRecord
+// e em RecordConfirmation; aqui o registo de todos os dias sai como sempre.
+vi.mock('../../utils/firstRecord', () => ({ firstRecordMoment: () => null }));
+
+// analyze-gym é a única coisa que estes testes exercitam de facto — tanto
+// a foto como o manual gravam a sessão e geram o comentário do Coach numa só
+// chamada à Edge Function. Editar passa pelo Gemini quando os dados
+// analíticos mudam (séries, métricas, categorias, tipo ou observações);
+// mudar só a data/nome é update direto de workout_sessions.
+// `updates`/`updatePlanItem`: o store's completePlanItem escreve em
+// coach_plan_items (Regista sem vir do botão "Registar sessão" — pedido
+// 2026-09-14) — mesmo padrão de rastreio do RunRegistration.test.jsx.
+const mocks = vi.hoisted(() => ({ locker: [], invoke: vi.fn(), updateSession: vi.fn(), deleteSets: vi.fn(), insertSets: vi.fn(), updates: [], updatePlanItem: vi.fn() }));
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: (table) => {
+      if (table === 'workout_sessions') {
+        return { update: (payload) => ({ eq: (col, val) => mocks.updateSession(payload, val) }) };
+      }
+      if (table === 'workout_session_sets') {
+        return {
+          delete: () => ({ eq: (col, val) => mocks.deleteSets(val) }),
+          insert: (rows) => mocks.insertSets(rows),
+        };
+      }
+      if (table === 'athlete_exercises') {
+        const chain = { select: () => chain, eq: () => chain, order: () => chain, limit: () => Promise.resolve({ data: mocks.locker || [], error: null }) };
+        return chain;
+      }
+      if (table === 'coach_plan_items') {
+        return { update: (payload) => ({ eq: (col, val) => { mocks.updates.push({ table, payload, id: val }); return mocks.updatePlanItem(payload, val); } }) };
+      }
+      return {};
+    },
+  },
+  // #106: nos testes que não são sobre a leitura, selectPhoto passa o passo «Ler os prints»
+  // com uma leitura falhada (mocks.skipRead) — fora de mocks.invoke, para não mexer nas contagens.
+  invokeEdgeFunctionWithTimeout: (...args) => (mocks.skipRead && args[1]?.body?.mode === 'preview'
+    ? Promise.resolve({ data: null, error: 'leitura saltada no teste' })
+    : mocks.invoke(...args)),
+}));
+
+// Evita FileReader/Image/canvas do jsdom — a compressão em si já está fora
+// deste ficheiro, em src/lib/image.js.
+vi.mock('../../lib/image', () => ({
+  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+}));
+
+const PROFILE = { id: 'user-1' };
+
+/* #120: um treino novo começa só pelos prints (o passo do print). Estes testes são do formulário
+   inteiro: abrem-no logo com «Preencher à mão» (quando o botão está lá; com um rascunho, a editar
+   ou com o plano, o formulário já vem aberto). Os testes do passo do print estão em
+   GymRegistration.v2.test.jsx. */
+const render = (...args) => {
+  const r = rtlRender(...args);
+  const manual = screen.queryByRole('button', { name: 'Preencher à mão' });
+  if (manual) fireEvent.click(manual);
+  return r;
+};
+
+/* #106: com prints, o primeiro passo é «Ler e preencher». selectPhoto() passa-o (uma
+   leitura falhada abre o «Analisar» sem mudar o pedido); selectPhoto({ ler: false }) deixa-o por fazer,
+   para os testes da leitura. */
+const passarLeitura = async () => {
+  mocks.skipRead = true;
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Ler e preencher' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ler e preencher' })).not.toBeInTheDocument());
+  } finally {
+    mocks.skipRead = false;
+  }
+};
+const selectPhoto = async ({ ler = true } = {}) => {
+  const input = document.querySelector('input[type="file"]');
+  const file = new File(['conteudo'], 'treino.jpg', { type: 'image/jpeg' });
+  await fireEvent.change(input, { target: { files: [file] } });
+  await screen.findByAltText('Print 1');
+  if (ler) await passarLeitura();
+};
+
+// Ao gravar com séries do plano por confirmar aparece um aviso (revisão
+// pré-deploy, N2): nos testes que não são sobre ele, grava-se só o confirmado.
+// Um treino sem nada dentro já não segue para o servidor (8.ª crítica): o mínimo é uma métrica.
+const escreverDuracao = (value = '45') =>
+  fireEvent.change(document.getElementById('gr-duracao-ex-43m'), { target: { value } });
+const gravarSoConfirmadasSeHouver = () => {
+  const b = screen.queryByRole('button', { name: 'Guardar só as confirmadas' });
+  if (b) fireEvent.click(b);
+  gravarAssimSeHouver();
+};
+// #105: com exercícios por terminar, gravar pergunta primeiro.
+const gravarAssimSeHouver = () => {
+  const b = screen.queryByRole('button', { name: 'Guardar assim' });
+  if (b) fireEvent.click(b);
+};
+
+
+/* Revisão do bloco A, 1 (bloqueava): a 1.ª tentativa grava, a resposta perde-se, ele fecha e reabre o registo
+   (ou recarrega). O rascunho volta com o id antigo; ele escreve outro registo e guarda. O reenvio
+   substituía o primeiro. Agora pergunta «É o mesmo registo?». */
+const __rede = { data: null, error: 'Failed to send a request to the Edge Function', isNetwork: true, status: null };
+const __replayed = { data: { session: { id: 's1', date: '2026-12-20' }, sets: [{ id: 1 }], replayed: true }, error: null };
+const __gravado = { data: { session: { id: 's1', date: '2026-12-24' }, sets: [{ id: 2 }] }, error: null };
+const __guardar = () => screen.getAllByRole('button', { name: /Guardar treino/i }).at(-1);
+const __montar = () => render(<GymRegistration onClose={vi.fn()} />);
+const __clicarGuardar = async () => {
+  fireEvent.click(__guardar());
+  gravarAssimSeHouver();
+};
+
+async function __reabrirComTentativaGravada() {
+  mocks.invoke.mockResolvedValueOnce(__rede);
+  const r1 = __montar();
+  fireEvent.click(screen.getByRole('button', { name: /Adicionar exercício/ }));
+  fireEvent.change(screen.getByPlaceholderText('Nome do exercício'), { target: { value: 'Prensa' } });
+  fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '10' } });
+  await __clicarGuardar();
+  await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+  // O rascunho grava-se ao fim de 600 ms.
+  await act(async () => { await new Promise((r) => setTimeout(r, 750)); });
+  r1.unmount();
+  __montar();
+  await waitFor(() => expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('10'));
+  fireEvent.change(screen.getByLabelText(/^Repetições da série 1,/), { target: { value: '12' } });
+  const enviados = mocks.invoke.mock.calls.filter((c) => c[1]?.body?.client_request_id);
+  return { id: enviados[0][1].body.client_request_id, antes: mocks.invoke.mock.calls.length };
+}
+
+describe('revisão do bloco A, 1: «É o mesmo registo?» (ginásio)', () => {
+  beforeEach(() => { localStorage.clear(); mocks.invoke.mockReset(); useAppStore.setState({ profile: PROFILE, gymSessions: [], exerciseLocker: [], planItemPrefill: null }); });
+
+  it('«Corrigir esse»: a pergunta diz o que ficou guardado, e reenvia por cima', async () => {
+    const { id, antes } = await __reabrirComTentativaGravada();
+    mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce(__gravado);
+    await __clicarGuardar();
+    const q = await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
+    expect(screen.getByText('É o mesmo registo?')).toBeInTheDocument();
+    expect(q).toHaveTextContent('A primeira tentativa ficou guardada: treino de ginásio, 20 de dezembro.');
+    fireEvent.click(within(q).getByRole('button', { name: 'Corrigir esse' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(antes + 2));
+    expect(mocks.invoke.mock.calls[antes + 1][1].body).toMatchObject({ client_request_id: id, resend: true, session_id: 's1' });
+  });
+
+  it('«Guardar à parte»: um id novo, sem resend', async () => {
+    const { id, antes } = await __reabrirComTentativaGravada();
+    mocks.invoke.mockResolvedValueOnce(__replayed).mockResolvedValueOnce(__gravado);
+    await __clicarGuardar();
+    fireEvent.click(within(await screen.findByTestId('same-record-question', {}, { timeout: 4000 })).getByRole('button', { name: 'Guardar à parte' }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(antes + 2));
+    const b = mocks.invoke.mock.calls[antes + 1][1].body;
+    expect(b.client_request_id).not.toBe(id);
+    expect(b.resend).toBeUndefined();
+    expect(b.session_id).toBeUndefined();
+  });
+
+  it('fechar a pergunta: nada se grava, sem aviso de erro, e o rascunho e o pedido ficam', async () => {
+    const { antes } = await __reabrirComTentativaGravada();
+    mocks.invoke.mockResolvedValueOnce(__replayed);
+    await __clicarGuardar();
+    await screen.findByTestId('same-record-question', {}, { timeout: 4000 });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('same-record-question')).toBeNull());
+    expect(mocks.invoke).toHaveBeenCalledTimes(antes + 1);
+    expect(screen.queryByTestId('analysis-failure')).toBeNull();
+    expect(screen.getByLabelText(/^Repetições da série 1,/)).toHaveValue('12');
+    expect(Object.keys(localStorage).some((k) => k.endsWith(':pedido'))).toBe(true);
+  });
+});

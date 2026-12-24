@@ -236,3 +236,88 @@ describe('o pedido no rascunho', () => {
     expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).id).toBe(id);
   });
 });
+
+/* Revisão do bloco A, 1 (bloqueava): um rascunho reaberto com uma tentativa já gravada fazia um registo
+   NOVO substituir o antigo (a pesagem de 20/12 passou a 24/12). Pergunta-se: «Corrigir esse» reenvia por
+   cima; «Guardar à parte» grava com um id novo, sem resend; fechar não grava nada. */
+describe('«É o mesmo registo?»', () => {
+  const KEY = 'ironcoach:u:user-1:avaliacao-rascunho:nova';
+  beforeEach(() => { localStorage.clear(); });
+
+  // A 1.ª tentativa gravou e a resposta perdeu-se; o registo reabre (sem recarregar: novo get()).
+  async function reaberto() {
+    vi.resetModules();
+    const m = await import('./clientRequestId');
+    const s = await import('./saveResend');
+    localStorage.setItem(KEY, JSON.stringify({ weight: '80' }));
+    const h1 = renderHook(() => m.useClientRequestId(KEY));
+    const id = h1.result.current.get();
+    const body = { client_request_id: id, mode: 'manual', date: '2026-12-20', weight_kg: 80 };
+    await s.saveNewRecord('analyze-body', { body }, 1000, vi.fn().mockResolvedValueOnce(rede));
+    h1.unmount();
+    const h2 = renderHook(() => m.useClientRequestId(KEY));
+    expect(h2.result.current.get()).toBe(id);
+    return { m, s, h2, id, body };
+  }
+  const replayed = ok({ assessment: { id: 'a1', date: '2026-12-20' }, replayed: true });
+
+  it('corpo diferente: pergunta, com o tipo e o dia guardados; «Corrigir esse» reenvia por cima', async () => {
+    const { s, id, body } = await reaberto();
+    const asker = vi.fn().mockResolvedValue('fix');
+    s.setSameRecordAsker(asker);
+    const inv = vi.fn().mockResolvedValueOnce(replayed).mockResolvedValueOnce(ok({ assessment: { id: 'a1', date: '2026-12-24' } }));
+    const novo = { ...body, date: '2026-12-24', weight_kg: 79 };
+    await s.saveNewRecord('analyze-body', { body: novo }, 1000, inv);
+    expect(asker).toHaveBeenCalledWith({ tipo: 'avaliação', data: '20 de dezembro' });
+    expect(inv.mock.calls[1][1].body).toEqual({ ...novo, resend: true, assessment_id: 'a1' });
+    expect(id).toBe(novo.client_request_id);
+    // Respondida uma vez, não volta a perguntar neste formulário.
+    const inv2 = vi.fn().mockResolvedValueOnce(replayed).mockResolvedValueOnce(ok({ assessment: { id: 'a1' } }));
+    await s.saveNewRecord('analyze-body', { body: { ...novo, weight_kg: 78 } }, 1000, inv2);
+    expect(asker).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Guardar à parte»: um id novo, sem resend, e o formulário passa a usá-lo', async () => {
+    const { s, h2, id, body } = await reaberto();
+    s.setSameRecordAsker(vi.fn().mockResolvedValue('apart'));
+    const inv = vi.fn().mockResolvedValueOnce(replayed).mockResolvedValueOnce(ok({ assessment: { id: 'a2', date: '2026-12-24' } }));
+    const novo = { ...body, date: '2026-12-24', weight_kg: 79 };
+    const res = await s.saveNewRecord('analyze-body', { body: novo }, 1000, inv);
+    const segundo = inv.mock.calls[1][1].body;
+    expect(segundo.client_request_id).not.toBe(id);
+    expect(segundo.resend).toBeUndefined();
+    expect(segundo.assessment_id).toBeUndefined();
+    expect(res.data.assessment.id).toBe('a2');
+    expect(h2.result.current.get()).toBe(segundo.client_request_id);
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).id).toBe(segundo.client_request_id);
+  });
+
+  it('fechar a pergunta: nada mais se envia, e o rascunho e o pedido ficam', async () => {
+    const { s, id, body } = await reaberto();
+    s.setSameRecordAsker(vi.fn().mockResolvedValue(null));
+    const inv = vi.fn().mockResolvedValueOnce(replayed);
+    await expect(s.saveNewRecord('analyze-body', { body: { ...body, weight_kg: 79 } }, 1000, inv)).rejects.toMatchObject({ silent: true });
+    expect(inv).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem(`${KEY}:pedido`)).id).toBe(id);
+  });
+
+  it('o caminho contrário: corpo igual, ou o mesmo formulário sem reabrir, não pergunta', async () => {
+    const { s, body } = await reaberto();
+    const asker = vi.fn().mockResolvedValue('fix');
+    s.setSameRecordAsker(asker);
+    const res = await s.saveNewRecord('analyze-body', { body: { ...body } }, 1000, vi.fn().mockResolvedValueOnce(replayed));
+    expect(res.data.assessment.id).toBe('a1');
+    // Sem reabrir: a tentativa e o «Tentar de novo» no mesmo formulário reenviam como hoje.
+    localStorage.clear();
+    const m = await import('./clientRequestId');
+    localStorage.setItem(KEY, '{}');
+    const h = renderHook(() => m.useClientRequestId(KEY));
+    const b = { client_request_id: h.result.current.get(), mode: 'manual', weight_kg: 80 };
+    await s.saveNewRecord('analyze-body', { body: b }, 1000, vi.fn().mockResolvedValueOnce(rede));
+    const inv = vi.fn().mockResolvedValueOnce(replayed).mockResolvedValueOnce(ok({ assessment: { id: 'a1' } }));
+    await s.saveNewRecord('analyze-body', { body: { ...b, weight_kg: 79 } }, 1000, inv);
+    expect(inv.mock.calls[1][1].body.resend).toBe(true);
+    expect(asker).not.toHaveBeenCalled();
+  });
+});

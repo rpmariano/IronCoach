@@ -695,6 +695,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       requestId.renew();
       finishCreateAndGoToCalendar(saved, 'Avaliação registada');
     } catch (err) {
+      // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
+      if (err?.silent) return;
       console.error(err);
       reportSaveFailure('body', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar a avaliação agora. Tenta de novo. Não fica repetida.');

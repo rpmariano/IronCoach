@@ -801,6 +801,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
 
       finishCreateAndGoToCalendar(sessionWithSets, 'Treino registado');
     } catch (err) {
+      // Fechou «É o mesmo registo?»: nada se gravou, o rascunho e o pedido ficam; nada a dizer.
+      if (err?.silent) return;
       console.error(err);
       reportSaveFailure('gym', err, { step: 'manual' });
       const message = saveFailureMessage(err, 'Não consegui guardar o treino agora. Tenta de novo. Não fica repetido.');

@@ -1,5 +1,8 @@
 import { invokeEdgeFunctionWithTimeout } from '../lib/supabase';
-import { draftKeyOfRequest, readRequestState, writeRequestState } from './clientRequestId';
+import { draftKeyOfRequest, readRequestState, writeRequestState, isReopenedRequest, swapRequestId } from './clientRequestId';
+import { format, parseISO } from 'date-fns';
+import { pt } from 'date-fns/locale';
+import { isWalk } from '@formulas/runKinds.ts';
 
 /* «Tentar de novo» com valores mudados (20.ª crítica, P1 5b; contrato do Backend, dev-back 5289b67b).
    Um registo novo leva um client_request_id, o mesmo em todas as tentativas. Se a primeira gravou e a
@@ -78,6 +81,40 @@ function registar(id, r) {
 }
 const SEM_REPETIR = new Set([401, 413, 429]);
 
+/* «É o mesmo registo?» (revisão do bloco A, 1). Quem pergunta é o diálogo montado no registo aberto
+   (SameRecordQuestion): recebe { tipo, data } e responde 'fix', 'apart' ou null (fechou). Sem ninguém a
+   ouvir (testes antigos, chamadas fora de um registo), segue como antes. */
+let perguntador = null;
+export function setSameRecordAsker(fn) {
+  perguntador = fn;
+  return () => { if (perguntador === fn) perguntador = null; };
+}
+// Respondida uma vez («Corrigir esse»), não se volta a perguntar por esse id.
+const respondidos = new Set();
+/** Fechou a pergunta: nada se grava, e o rascunho e o pedido ficam. Quem apanha o erro não mostra nada. */
+export class SameRecordCancelled extends Error {
+  constructor() { super('same-record-cancelled'); this.silent = true; }
+}
+export const isSilentCancel = (err) => !!err?.silent;
+const TIPOS = {
+  'analyze-run': (d) => (d?.run && isWalk(d.run) ? 'caminhada' : 'corrida'),
+  'analyze-gym': () => 'treino de ginásio',
+  'analyze-meal': () => 'refeição',
+  'analyze-body': () => 'avaliação',
+};
+const DATAS = {
+  'analyze-run': (d) => d?.run?.date,
+  'analyze-gym': (d) => d?.session?.date,
+  'analyze-meal': (d) => d?.meal?.date,
+  'analyze-body': (d) => d?.assessment?.date,
+};
+function sameRecordInfo(fnName, data) {
+  const dia = DATAS[fnName]?.(data);
+  let quando = null;
+  try { quando = dia ? format(parseISO(String(dia).slice(0, 10)), "d 'de' MMMM", { locale: pt }) : null; } catch { quando = null; }
+  return { tipo: TIPOS[fnName]?.(data) || 'registo', data: quando };
+}
+
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Grava um registo novo (com client_request_id) e trata o `replayed`; a assinatura do invoke. Sem
@@ -109,6 +146,17 @@ export async function saveNewRecord(fnName, options = {}, timeoutMs, invoke = in
   if (iguais && !semFilhos) return res;
   const recordId = spec.idOf(data);
   if (!recordId) return res;
+
+  // Um rascunho reaberto: o que está gravado pode ser outro registo. Pergunta-se antes de o substituir.
+  if (isReopenedRequest(id) && !respondidos.has(id) && perguntador) {
+    const escolha = await perguntador(sameRecordInfo(fnName, data));
+    if (escolha === 'apart') {
+      const novo = swapRequestId(id);
+      return saveNewRecord(fnName, { ...options, body: { ...body, client_request_id: novo } }, timeoutMs, invoke);
+    }
+    if (escolha !== 'fix') throw new SameRecordCancelled();
+    respondidos.add(id);
+  }
 
   // Nunca dois reenvios em paralelo (podiam duplicar séries ou alimentos).
   while (emCurso.has(recordId)) await emCurso.get(recordId).catch(() => {});

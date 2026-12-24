@@ -7,6 +7,7 @@ import RecordConfirmation from '../RecordConfirmation';
 import SaveRecordButton, { BarErrorContext } from './SaveRecordButton';
 import ActionBar, { ACTION_BAR_SCROLL_PAD } from '../ActionBar';
 import SaveErrorLine from '../SaveErrorLine';
+import SameRecordQuestion from './SameRecordQuestion';
 import { v2Accent } from './v2Accent';
 import { FieldErrorContext, RevealContext, UnreadableContext, badFieldIn, focusMissingField, useBadFieldGuard } from './Field';
 import '../../../styles/v2-registo-partilhado.css';
@@ -172,6 +173,7 @@ export default function RegistrationShell({
       </BarErrorContext.Provider>
 
       {overlays}
+      <SameRecordQuestion />
     </div>
     </RevealContext.Provider>
     </UnreadableContext.Provider>
