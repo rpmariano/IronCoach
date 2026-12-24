@@ -9,6 +9,23 @@ import { snapshotForLeave, applyReturn, markReturning, cancelReturn } from './na
    Uma entrada morta salta-se: o «voltar» segue até uma viva. */
 const CARGA = Math.random().toString(36).slice(2);
 const sessoesMortas = new Set();
+/** Repõe o scroll `y` durante uns frames (o browser repõe o da entrada depois do popstate); para se ele tocar,
+ *  rolar ou carregar numa tecla. */
+export function reporScroll(y) {
+  if (!(y > 0) || typeof window === 'undefined') return;
+  let parado = false;
+  const parar = () => { parado = true; };
+  const eventos = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
+  eventos.forEach((e) => window.addEventListener(e, parar, { passive: true, capture: true }));
+  const fim = Date.now() + 400;
+  const passo = () => {
+    if (parado || Date.now() > fim) { eventos.forEach((e) => window.removeEventListener(e, parar, { capture: true })); return; }
+    if (Math.abs((window.scrollY || 0) - y) > 1) window.scrollTo(0, y);
+    window.requestAnimationFrame(passo);
+  };
+  passo();
+}
+
 export const navState = (extra = {}) => ({ ironcoachNav: true, carga: CARGA, ...extra });
 /** As entradas do arranque desta sessão ficaram órfãs (saiu-se sem as desfazer): saltam-se. */
 export const markEntriesDead = (sessao) => { if (sessao) sessoesMortas.add(sessao); };
@@ -98,7 +115,13 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
     if (spareRef.current > 0) { spareRef.current -= 1; return; }
     window.history.pushState(navState(), '');
   };
+  /* O scroll de quando a primeira camada abriu (revisão da navegação, F): o «voltar» que a fecha levava o
+     ecrã ao topo (o browser repõe o scroll da entrada), e o ✕ não. `abertasRef`: quantas estão abertas. */
+  const abertasRef = useRef(0);
+  const scrollAntesRef = useRef(0);
   useEffect(() => onCloseStackChange((abertas) => {
+    if (abertas > 0 && abertasRef.current === 0) scrollAntesRef.current = window.scrollY || 0;
+    abertasRef.current = abertas;
     if (abertas > 0 && !guardRef.current && wasReadyRef.current && stackRef.current.length <= 1) {
       guardRef.current = true;
       pushEntry();
@@ -211,7 +234,10 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
       // O «voltar» gastou a entrada de sobra: era a do topo.
       const eraSobra = spareRef.current > 0;
       if (eraSobra) spareRef.current -= 1;
+      // Era a única camada aberta (sai da pilha só depois da animação): o ecrã fica onde estava (um frame no topo aceita-se).
+      const ultimaCamada = abertasRef.current === 1;
       if (closeTopOverlay()) {
+        if (ultimaCamada) reporScroll(scrollAntesRef.current);
         // A entrada era só da folha (guardRef): consumida, fica como estava antes de ela abrir.
         if (guardRef.current) { guardRef.current = false; return; }
         window.history.pushState(navState(), '');

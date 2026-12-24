@@ -45,6 +45,52 @@ describe('useAppNavigationHistory', () => {
     expect(window.history.back).not.toHaveBeenCalled();
   });
 
+  /* Revisão da navegação, F: o «voltar» que fecha o menu «+» (ou a folha da água) com o Início a meio levava o
+     ecrã ao topo; o ✕ não. O scroll de quando a camada abriu repõe-se; para se ele tocar ou rolar. */
+  describe('o scroll ao fechar a camada pelo «voltar»', () => {
+    let y; let raf;
+    beforeEach(() => {
+      y = 500; raf = [];
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+      vi.spyOn(window, 'scrollTo').mockImplementation((_x, ny) => { y = ny; });
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => { raf.push(fn); return raf.length; });
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+    const frames = (n) => { for (let i = 0; i < n && raf.length; i += 1) raf.shift()(); };
+
+    it('a última camada fechada pelo «voltar»: o ecrã volta aos 500 px', () => {
+      setup();
+      const folha = renderHook(() => useEscapeClose(() => {}));
+      act(() => { firePopState(); });
+      y = 0; // o browser repôs o scroll da entrada
+      frames(3);
+      expect(y).toBe(500);
+      folha.unmount();
+    });
+
+    it('o caminho contrário: se ele tocar no ecrã, o scroll fica onde ele o pôs', () => {
+      setup();
+      const folha = renderHook(() => useEscapeClose(() => {}));
+      act(() => { firePopState(); });
+      window.dispatchEvent(new Event('touchstart'));
+      y = 120;
+      frames(3);
+      expect(y).toBe(120);
+      folha.unmount();
+    });
+
+    it('com duas camadas, fechar a de cima não mexe no scroll', () => {
+      setup();
+      const a = renderHook(() => useEscapeClose(() => {}));
+      const b = renderHook(() => useEscapeClose(() => {}));
+      act(() => { firePopState(); });
+      y = 0;
+      frames(3);
+      expect(y).toBe(0);
+      b.unmount(); a.unmount();
+    });
+  });
+
   /* 15.ª crítica, P1: o «+» numa sessão nova saía da app. A folha fechava, o history.back() da entrada
      dela cruzava com o pushState do registo que a escolha abria, e o «back» tirava a do registo. Uma
      escolha que abre um ecrã nunca recua o histórico: a entrada da folha passa a ser a do ecrã. */
