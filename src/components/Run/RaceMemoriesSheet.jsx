@@ -168,7 +168,8 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       setPendingReading(null);
       /* Guardar confirma (20.ª crítica, P2): o ecrã fechava sem uma palavra. Aprovado pelo Rui (2026-12-24): «Diploma guardado.»
          e «Memórias guardadas.». */
-      showToast(diplomaOnly ? 'Diploma guardado.' : 'Memórias guardadas.', { haptic: 'success' });
+      // Sem diploma (tirou-o), não há diploma guardado: «Memórias guardadas.» (revisão do bloco B, pequenos).
+      showToast(diplomaOnly && diploma ? 'Diploma guardado.' : 'Memórias guardadas.', { haptic: 'success' });
       onClose?.();
     } catch (err) {
       console.error('Falha a guardar as memórias da prova', err);

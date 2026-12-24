@@ -359,6 +359,19 @@ describe('RaceMemoriesSheet — guardar confirma', () => {
     expect(await screen.findByText(frase)).toBeInTheDocument();
   });
 
+  /* Revisão do bloco B, pequenos: tirar o diploma guardado e guardar dizia «Diploma guardado.». */
+  it('diplomaOnly, tirar o diploma que lá estava e guardar: «Memórias guardadas.», não «Diploma guardado.»', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const onClose = vi.fn();
+    const race = { ...RACE, diploma_path: 'user-1/race-1/diploma.jpg' };
+    render(<ToastProvider><RaceMemoriesSheet race={race} userId="user-1" diplomaOnly onSaved={vi.fn()} onClose={onClose} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remover o diploma' }));
+    fireEvent.click(screen.getByTestId('race-memories-save'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Memórias guardadas.')).toBeInTheDocument();
+    expect(screen.queryByText('Diploma guardado.')).toBeNull();
+  });
+
   it('se falhar, não confirma', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.uploadError = { message: 'rede' };
