@@ -1186,7 +1186,7 @@ const SAVE_MEALS_TOOL = {
     "não cria planos por causa de refeições.\n" +
     "4) SEM plano e MAIS DE UM DIA: antes de gravares, pergunta-lhe se quer juntar treinos a esses dias. Se " +
     "quiser, usa propose_training_plan (com meal_suggestion por dia) em vez desta. Se não quiser, chama esta: " +
-    "fica um plano PROPOSTO só de refeições, que ele aceita ou recusa no Início.",
+    "fica um plano PROPOSTO só de refeições, que ele aceita ou recusa aqui no Coach.",
   parameters: {
     type: "OBJECT",
     properties: {
@@ -5750,7 +5750,7 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
       (singles.length ? ` Só a refeição pedida (${singles.join(", ")}) — as outras refeições desses dias ficaram como estavam. Diz-lhe isso.` : ""));
   }
   if (proposedDays.length) {
-    parts.push(`${MEAL_PLAN_PROPOSED_RESULT} para ${proposedDays.join(", ")}: o atleta aceita ou recusa no Início. ` +
+    parts.push(`${MEAL_PLAN_PROPOSED_RESULT} para ${proposedDays.join(", ")}: o atleta aceita ou recusa aqui no Coach. ` +
       "Não digas que ficou gravado no plano dele.");
   }
   if (outsideIgnored) {
@@ -6792,6 +6792,29 @@ export function isMealsOnlyPlan(plan: any): boolean {
   return Array.isArray(items) && items.length > 0 && items.every(isMealOnlyItem);
 }
 
+/** A proposta por decidir que vai no contexto, com os treinos por fazer. Havendo
+ *  uma aceite a meio (halfAcceptedError), é essa: é a que trava as outras. */
+// deno-lint-ignore no-explicit-any
+export async function readProposal(sb: any, userId: string): Promise<{ items: any[]; halfAccepted: any | null }> {
+  const { data: plans } = await sb
+    .from("coach_plans")
+    .select("id, period_start, period_end, accepted_at")
+    .eq("user_id", userId)
+    .eq("status", "proposto");
+  // deno-lint-ignore no-explicit-any
+  const halfAccepted = (plans || []).find((p: any) => p.accepted_at) ?? null;
+  const plan = halfAccepted ?? plans?.[0];
+  if (!plan) return { items: [], halfAccepted: null };
+  const { data: items } = await sb
+    .from("coach_plan_items")
+    .select("planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")
+    .eq("plan_id", plan.id)
+    .eq("status", "pendente")
+    .order("planned_date", { ascending: true })
+    .limit(20);
+  return { items: items || [], halfAccepted };
+}
+
 export function buildPlanContext(
   pendingItems: any[],
   activeItems: any[],
@@ -6812,6 +6835,9 @@ export function buildPlanContext(
      pela análise do treino — F4b): o mesmo facto que ela leu no comentário,
      incluindo um treino livre contado como o do plano. */
   recentExecution: string[] = [],
+  /* A proposta que ele começou a aceitar e ficou a meio (readProposal). Pode já
+     não ter treinos por fazer: passaram para o plano, e falta apagá-la. */
+  halfAccepted: { period_start?: string | null; period_end?: string | null } | null = null,
 ): string | null {
   const sections: string[] = [];
   const mealPlans = (activeMeta || []).filter(isMealsOnlyPlan);
@@ -6825,7 +6851,7 @@ export function buildPlanContext(
      primeiro plano como se fosse um ajuste a um anterior que nunca existiu
      (relatado pelo utilizador: "apesar de ser o primeiro plano, a conversa
      da Carol surge como se fosse uma alteração"). */
-  if (pendingItems.length === 0 && activeItems.length === 0 && !everHadPlan) {
+  if (pendingItems.length === 0 && activeItems.length === 0 && !everHadPlan && !halfAccepted) {
     sections.push(
       `PRIMEIRO PLANO — NUNCA HOUVE NENHUM: este atleta nunca teve um plano aceite. ` +
       `Se ele pedir um plano, é o primeiro da vida dele contigo: fala-lhe como um ARRANQUE, ` +
@@ -6839,13 +6865,20 @@ export function buildPlanContext(
   }
 
   // Plano PROPOSTO (aguarda aceitação do atleta)
-  if (pendingItems.length > 0) {
+  if (pendingItems.length > 0 || halfAccepted) {
     const lines = pendingItems.map((i) => {
       const atraso = i.kind !== "descanso" && i.planned_date < todayISO ? " — JÁ PASSOU" : "";
       const refeicao = i.meal_suggestion ? ` [sugestão alimentar: ${i.meal_suggestion}]` : "";
       return `  - ${i.planned_date}: ${describeItem(i)}${i.notes ? ` (${i.notes})` : ""}${refeicao}${atraso}`;
     });
-    sections.push(`PLANO PROPOSTO (aguarda aceitação do atleta — não propões outro sem ele decidir):\n${lines.join("\n")}`);
+    // Dito já aqui, e não só pelo erro da propose_training_plan: senão a Carol
+    // fazia-lhe as perguntas todas de um plano novo antes de o descobrir.
+    const head = halfAccepted
+      ? `PLANO PROPOSTO, ACEITE A MEIO (de ${String(halfAccepted.period_start ?? "?").slice(0, 10)} a ${String(halfAccepted.period_end ?? "?").slice(0, 10)}): ` +
+        `o atleta começou a aceitá-lo e a aceitação não chegou ao fim. Só pode acabar de o aceitar, aqui no Coach (tocar outra vez em aceitar); ` +
+        `recusar já não dá. Até lá não podes propor outro plano: se ele pedir um, ou mudanças a este, diz-lhe isto primeiro, antes de qualquer pergunta sobre o plano`
+      : `PLANO PROPOSTO (aguarda aceitação do atleta — não propões outro sem ele decidir)`;
+    sections.push(lines.length ? `${head}:\n${lines.join("\n")}` : `${head}.`);
   }
 
   // Plano ACEITE em curso (itens futuros ou de hoje ainda pendentes)
@@ -6880,7 +6913,8 @@ export function buildPlanContext(
     const lines = mealItems.map((i) => `  - ${i.planned_date}: ${i.meal_suggestion || "sem sugestão"}`);
     sections.push(
       `REFEIÇÕES ACEITES, SEM TREINO (${periods.join("; ")} — só sugestões alimentares: não contam como plano de treino ` +
-      `e não te impedem de propor treinos para esses dias):\n${lines.join("\n")}`,
+      `e não te impedem de propor treinos para esses dias; para a save_meal_suggestions, os dias deste período estão ` +
+      `DENTRO de um plano aceite):\n${lines.join("\n")}`,
     );
   }
 
@@ -9266,25 +9300,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     // ── Treinos do plano ────────────────────────────────────────────────
     // Plano PROPOSTO: existe um plano com status='proposto' e os seus itens.
     // O atleta ainda não aceitou — não devemos propor outro por cima.
-    const { data: proposedPlans } = await sb
-      .from("coach_plans")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("status", "proposto")
-      .limit(1);
-    const proposedPlanId = proposedPlans?.[0]?.id ?? null;
-    // deno-lint-ignore no-explicit-any
-    let proposedItems: any[] = [];
-    if (proposedPlanId) {
-      const { data } = await sb
-        .from("coach_plan_items")
-        .select("planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")
-        .eq("plan_id", proposedPlanId)
-        .eq("status", "pendente")
-        .order("planned_date", { ascending: true })
-        .limit(20);
-      proposedItems = data || [];
-    }
+    const { items: proposedItems, halfAccepted } = await readProposal(sb, userId);
 
     // Plano ACEITE em curso: microciclo que ainda tem dias futuros.
     // O modelo precisa de saber que existe para não propor outro sem sinal claro.
@@ -9350,7 +9366,7 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
       console.warn("coach-chat: execução dos treinos do plano não lida —", e instanceof Error ? e.message : e);
     }
 
-    const planContext = buildPlanContext(proposedItems, activePlanItems, todayISO, boundPlan, everHadPlan, activePlans || [], recentExecution);
+    const planContext = buildPlanContext(proposedItems, activePlanItems, todayISO, boundPlan, everHadPlan, activePlans || [], recentExecution, halfAccepted);
 
     // ── Bloco 7 — Hábitos alimentares reais + sugestões vs. registado ────
     // Uma janela mais larga do que a de 7 dias usada acima (nutritionSummary/
@@ -10151,9 +10167,9 @@ async function handleChat(req: Request, run: ChatRun): Promise<Response> {
     const replyAfterWritesWithoutText = async (): Promise<Response | null> => {
       if (!(planWasProposed || goalsWereUpdated || goalWasProposed || raceWasUpdated || interventionWasResolved || cupWasUpdated)) return null;
       const text = planWasProposed
-        ? "Deixei-te a proposta de plano no Início — abre-a e diz-me se te serve."
+        ? "Deixei-te a proposta de plano aqui no Coach — abre-a e diz-me se te serve."
         : goalWasProposed || goalsWereUpdated
-          ? "Deixei-te a proposta de objetivos no Início — vê se concordas."
+          ? "Deixei-te a proposta de objetivos aqui no Coach — vê se concordas."
           : raceWasUpdated
             ? "Atualizei a prova como combinámos."
             : cupWasUpdated

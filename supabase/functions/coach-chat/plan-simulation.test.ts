@@ -12,7 +12,7 @@
 // isso acontece na app.
 
 import { assertEquals, assert } from "jsr:@std/assert@1";
-import { halfAcceptedError, isMealsOnlyPlan, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
+import { halfAcceptedError, isMealsOnlyPlan, readProposal, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
 
 // ─── Supabase falso com estado ───────────────────────────────────────────
@@ -763,6 +763,49 @@ Deno.test("PERCURSO K5: sem conseguir ler ou recusar as propostas por decidir, n
   }
 });
 
+Deno.test("PERCURSO K6: ao repor as outras, a Carol só mexe nas que ela própria recusou", async () => {
+  // A «outra» é aceite noutro aparelho entre a recusa e a reposição: não volta a estar por decidir.
+  const { sb, db } = createFakeDb({
+    coach_plans: [half({ accepted_at: null }), half({ id: "outra", accepted_at: null, period_start: plus(7), period_end: plus(13) })],
+    coach_plan_items: [run("i1", "meio"), run("i2", "outra", 8)],
+  });
+  changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+  const from = sb.from;
+  sb.from = (table: string) => ({
+    ...from(table),
+    update: (p: Row) => {
+      if (table === "coach_plans" && p.status === "proposto") db.coach_plans[1].status = "aceite";
+      return from(table).update(p);
+    },
+  });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"], ["outra", "aceite"]]);
+});
+
+Deno.test("PERCURSO K7: o contexto diz que a aceitação ficou a meio, mesmo com outra proposta ao lado ou já sem treinos", async () => {
+  const outra = half({ id: "outra", accepted_at: null });
+  const itens = [run("i2", "outra", 2, { training_type: "longo" }), run("i1", "meio", 1, { training_type: "continuo" })];
+  const contexto = async (plans: Row[], items: Row[]) => {
+    const { items: pending, halfAccepted } = await readProposal(createFakeDb({ coach_plans: plans, coach_plan_items: items }).sb, USER);
+    return buildPlanContext(pending, [], today, null, false, [], [], halfAccepted);
+  };
+  const cabeca = `PLANO PROPOSTO, ACEITE A MEIO (de ${today} a ${plus(6)}): o atleta começou a aceitá-lo`;
+  const comTreinos = (await contexto([outra, half()], itens))!;
+  assert(comTreinos.startsWith(cabeca) && comTreinos.endsWith(`\n  - ${plus(1)}: continuo`), comTreinos);
+  assert(comTreinos.includes("aqui no Coach") && comTreinos.includes("recusar já não dá"));
+  const vazia = (await contexto([half()], []))!;
+  assert(vazia.startsWith(cabeca) && !vazia.includes("PRIMEIRO PLANO"), vazia);
+  // Por decidir, sem ninguém ter começado a aceitar: a secção de sempre.
+  assertEquals(await contexto([outra], itens), `PLANO PROPOSTO (aguarda aceitação do atleta — não propões outro sem ele decidir):\n  - ${plus(2)}: longo`);
+  assert((await contexto([], []))!.startsWith("PRIMEIRO PLANO"));
+});
+
+Deno.test("PERCURSO K8: a proposta de refeições decide-se no Coach, e não no Início", async () => {
+  const { sb } = createFakeDb();
+  const r = await runSaveMealSuggestions(sb, USER, { suggestions: [{ date: plus(1), meal: "Sopa" }, { date: plus(2), meal: "Peixe" }] });
+  assert(r.includes("aceita ou recusa aqui no Coach") && !r.includes("Início"), r);
+});
+
 // ─── PERCURSO L: um plano aceite só de refeições não é um plano de treino ──
 // Depois da prova só ficavam as refeições aceites, e a Carol lia «PLANO ACEITE
 // EM CURSO … NÃO propões plano novo».
@@ -780,7 +823,8 @@ Deno.test("PERCURSO L1: só com refeições aceites, a Carol não lê que há pl
   assertEquals(
     ctx,
     `REFEIÇÕES ACEITES, SEM TREINO (de ${today} a ${plus(7)} — só sugestões alimentares: não contam como plano de treino ` +
-      `e não te impedem de propor treinos para esses dias):\n  - ${plus(1)}: Sopa e peixe\n  - ${plus(2)}: Massa com atum`,
+      `e não te impedem de propor treinos para esses dias; para a save_meal_suggestions, os dias deste período estão ` +
+      `DENTRO de um plano aceite):\n  - ${plus(1)}: Sopa e peixe\n  - ${plus(2)}: Massa com atum`,
   );
 });
 
@@ -815,4 +859,5 @@ Deno.test("PERCURSO L4: o handler lê os itens dos planos e o plano de cada dia,
   assert(src.includes('.select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at, coach_plan_items(kind, categories)")'));
   assert(src.includes('.select("plan_id, planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")\n        .in("plan_id", activePlanIds)'));
   assert(src.includes("(activePlans || []).some((p: any) => !isMealsOnlyPlan(p)),\n    );"));
+  assert(src.includes("await readProposal(sb, userId);") && src.includes("activePlans || [], recentExecution, halfAccepted);"));
 });
