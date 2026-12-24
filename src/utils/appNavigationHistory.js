@@ -257,7 +257,13 @@ export function useAppNavigationHistory({ activeTab, setActiveTab, isCreatingOrE
         if (closeTopScreen() === 'stay') {
           stack.push(leaving);
           repor();
-        } else sobra();
+        } else {
+          sobra();
+          /* O lugar de baixo, como pelo ✕ (20.ª crítica, P2): o «voltar» que fechava um registo aberto pelo «+»
+             deixava o Início no topo; o ✕ repunha o scroll e o foco. */
+          const baixo = stack[stack.length - 1];
+          pendingRef.current = baixo?.ret ? { ret: baixo.ret, at: Date.now() } : null;
+        }
         return;
       }
 

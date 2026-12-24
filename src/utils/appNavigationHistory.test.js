@@ -383,6 +383,25 @@ describe('useAppNavigationHistory · o regresso ao ecrã de onde se saiu', () =>
     window.scrollY = 0;
   });
 
+  // 20.ª crítica, P2: pelo «voltar» do browser, o Início ficava no topo; pelo ✕ repunha o lugar.
+  it('fechar pelo «voltar» um registo aberto pelo «+» repõe o scroll e o foco, como o ✕', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    window.scrollY = 500;
+    const { rerender, closeTopScreen } = montar();
+    act(() => { botao.click(); });
+    rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: { mode: 'meal' } });
+    window.scrollY = 0;
+    botao.blur();
+    act(() => { firePopState(); });
+    expect(closeTopScreen).toHaveBeenCalled();
+    rerender({ activeTab: 'home', isCreatingOrEditing: false, ready: true, screen: null });
+    act(() => { raf(); });
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 500 }));
+    expect(document.activeElement).toBe(botao);
+    window.scrollY = 0;
+  });
+
   it('um registo não se reabre: o «voltar» desempilha-o (e com alterações por guardar, o aviso trava-o)', () => {
     const { rerender, setActiveTab, restoreScreen, closeTopScreen } = montar();
     rerender({ activeTab: 'home', isCreatingOrEditing: true, ready: true, screen: null });
