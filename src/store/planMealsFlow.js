@@ -138,7 +138,7 @@ export async function carryMeals({ sources, planId, from, last = null, end = nul
     const fresh = mealSeen(own, d);
     if (!fresh && done(seen)) continue;
     const stay = old.filter((i) => at(i) && done(i));
-    const into = fresh ? keepInDay([...own, ...stay], d, seen, fresh) : mealIntoDay([...own, ...stay], d, seen);
+    const into = keepInDay([...own, ...stay], d, seen, planId, fresh);
     if (!into) continue;
     if (into.target) {
       if (!await writeMeal(write, into)) return false;
@@ -179,8 +179,10 @@ export async function absorbMeals(hosts, start, end, mealsPlans, userId, still) 
     }
     const gone = [];
     for (const item of inside) {
-      const dayItems = there.filter((i) => day(i.planned_date) === day(item.planned_date));
-      const into = keepInDay(dayItems, day(item.planned_date), item);
+      const d = day(item.planned_date);
+      // Do dia passa o que o atleta lia.
+      const unread = mealSeen(inside.filter((i) => day(i.planned_date) === d), d) !== item;
+      const into = unread ? null : keepInDay(there.filter((i) => day(i.planned_date) === d), d, item, hosts[0]);
       if (!into) { gone.push(item.id); continue; }
       if (!await writeMeal(write, into, item, hosts[0], plan.id)) return false;
       if (into.target) { Object.assign(into.target, into.meal); gone.push(item.id); } else there.push({ ...item, plan_id: hosts[0] });

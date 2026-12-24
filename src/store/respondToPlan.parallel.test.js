@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { mergeSingleMeal } from '@formulas/mealSuggestions.ts';
 import { mealsForDay } from '../utils/homeModels';
 import { idFrom } from './planMealsFlow';
 
@@ -999,6 +1000,50 @@ describe('nada do que já estava aceite se perde', () => {
     expect(db.plans.map((p) => [p.id, p.status, p.period_start, p.period_end])).toEqual([
       ['T', 'aceite', '2026-12-14', '2026-12-14'], ['X', 'aceite', '2026-12-15', '2026-12-17'], [idFrom('T', 'X'), 'aceite', '2026-12-20', '2026-12-20'],
     ]);
+  });
+
+  // A Carol grava uma refeição num dia de um plano aceite (runSaveMealSuggestions): no primeiro item que
+  // o dia tenha, ou num item só dela.
+  const carolGrava = (d, texto) => {
+    const p = db.plans.find((x) => x.status === 'aceite' && x.period_start <= d && x.period_end >= d);
+    if (!p) return false;
+    const i = db.items.find((x) => x.plan_id === p.id && x.planned_date === d);
+    if (!i) db.items.push(refeicao(`carol-${d}`, p.id, d, { ...mergeSingleMeal(null, 'jantar', texto), created_at: '2026-12-14T12:00:00Z' }));
+    else Object.assign(i, mergeSingleMeal(i, 'jantar', texto));
+    return true;
+  };
+  const SEM_NOMES = { meal_suggestion: 'Come leve o dia todo', meal_macros: null };
+  it.each([
+    ['ajuste', 'r1', {}], ['bloco novo', 'r2', {}],
+    ['ajuste, com o almoço e o jantar dele num dos dias', 'r1', { x1: come('do treino', ['almoco']), x2: come('do treino', ['jantar']) }],
+    ['bloco novo, com o almoço e o jantar dele num dos dias', 'r2', { x1: come('do treino', ['almoco']), x2: come('do treino', ['jantar']) }],
+    ['ajuste, com as antigas só em texto', 'r1', { t1: come('velho', ['almoco', 'jantar'], { soTexto: true }), t3: SEM_NOMES }],
+    ['ajuste, com refeição num dia em que ele não traz nada', 'r1', { t2: come('velho', ['almoco', 'jantar']) }],
+    ['treino por cima de um plano só de refeições', null, { x1: come('do treino', ['almoco']) }],
+  ])('uma refeição gravada a meio de um aceite não se perde quando ele o acaba — %s', async (_n, race, over) => {
+    let gravadas = 0;
+    const soRefeicoes = !race;
+    for (const d of ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']) for (const modo of ['antes', 'depois']) for (let k = 0; k < 14; k += 1) {
+      const antigo = (id, dia, comida) => (soRefeicoes ? refeicao(id, 'T', dia, comida || come('velho', ['ceia'])) : item(id, 'T', dia, comida));
+      poe([T({ race_id: soRefeicoes ? null : 'r1', ...(soRefeicoes ? { summary: RESUMO } : {}) }), plano('X', { ...POR_RESPONDER, period_start: '2026-12-15', period_end: '2026-12-18', race_id: race })],
+        [antigo('t1', '2026-12-15', over.t1 || come('velho', ['almoco', 'jantar'])), antigo('t2', '2026-12-16', over.t2), antigo('t3', '2026-12-18', over.t3 || come('velho', ['jantar'])), antigo('t4', '2026-12-20'),
+          item('x1', 'X', '2026-12-15', over.x1), item('x2', 'X', '2026-12-18', over.x2)],
+        [{ id: 'r1', user_id: 'u1', date: '2026-12-20' }, { id: 'r2', user_id: 'u1', date: '2026-12-18' }]);
+      let i = -1;
+      db.fail = ({ op }) => { if (op === 'select') return null; i += 1; return i === k ? modo : null; };
+      const [r] = await responde('X');
+      db.fail = null;
+      if (r.reason !== 'a_meio' || !db.plans.some((p) => p.id === 'X' && p.status === 'proposto') || !carolGrava(d, 'da Carol')) continue;
+      gravadas += 1;
+      expect(await responde('X')).toEqual([{ ok: true, reason: 'aceite' }]);
+      const onde = `${d}, escrita ${k}, ${modo}`;
+      // Só o jantar que o próprio treino traz lhe passa à frente, e só até entrar no plano aceite.
+      if (d === '2026-12-18' && over.x2) expect(['da Carol', 'do treino'], onde).toContain(vejo(d).jantar);
+      else expect(vejo(d).jantar, onde).toBe('da Carol');
+      if (over.x1) expect(vejo('2026-12-15').almoco, onde).toBe('do treino');
+      if (over.x2 && d !== '2026-12-18') expect(vejo('2026-12-18').jantar, onde).toBe('do treino');
+    }
+    expect(gravadas).toBeGreaterThan(8);
   });
 
   it.each([['com um treino vivo no dia', true], ['só com o cancelado', false]])('refeições antigas num treino cancelado, %s: a app lê as novas, e uma falha pelo meio não perde as que ficam', async (_n, vivo) => {

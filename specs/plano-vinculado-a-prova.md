@@ -234,6 +234,11 @@ aceite:
     para as dos treinos que ele substitui, num ajuste ou num bloco novo. Um dia
     em que ele não tem nada recebe um item só da refeição. O dia fica igual,
     aceite ele primeiro o treino ou as refeições.
+  - *Uma refeição gravada a meio de um aceite* (a Carol grava no plano antigo
+    enquanto o aceite espera por outra tentativa): fica, no lugar da antiga. A
+    proposta marca em `meal_macros.kept` os tipos que só guardou do plano
+    anterior, e esses cedem ao que lá estiver na tentativa seguinte. Se o
+    treino novo já traz esse tipo de refeição, ganha a dele.
   - *Limites:* com refeições por cima, um plano sem prova estica só até aos
     dias precisos; com prova, o fim não mexe. Um treino por cima de refeições
     nunca recua o início. As de antes ficam no plano delas, encurtado; as de
