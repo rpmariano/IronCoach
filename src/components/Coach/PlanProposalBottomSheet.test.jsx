@@ -37,6 +37,37 @@ describe('PlanProposalBottomSheet', () => {
     expect(document.body.textContent).not.toMatch(/71\.5|2650/);
   });
 
+  // 20.ª crítica, P2: «Aceitar plano» ficava igual durante a resposta, e um segundo toque enviava outro pedido.
+  it('«Aceitar plano» diz «A guardar…» e só envia um pedido; acabado, volta', async () => {
+    let soltar;
+    const onRespondPlan = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<PlanProposalBottomSheet plan={mockPlan} items={mockItems} onRespondPlan={onRespondPlan} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar plano/ }));
+    const aGuardar = await screen.findByRole('button', { name: 'A guardar…' });
+    expect(aGuardar).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Recusar plano' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(aGuardar);
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar plano' }));
+    expect(onRespondPlan).toHaveBeenCalledTimes(1);
+    expect(onRespondPlan).toHaveBeenCalledWith('plan-1', true);
+    soltar();
+    expect(await screen.findByRole('button', { name: /Aceitar plano/ })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: 'Recusar plano' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('nos objetivos, o mesmo: «Recusar objetivos» diz «A guardar…» e não repete', async () => {
+    let soltar;
+    const onRespondGoal = vi.fn(() => new Promise((r) => { soltar = r; }));
+    render(<PlanProposalBottomSheet plan={null} items={[]} goalProposal={mockGoalProposal} profile={mockProfile} onRespondGoal={onRespondGoal} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar objetivos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'A guardar…' }));
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar objetivos/ }));
+    expect(onRespondGoal).toHaveBeenCalledTimes(1);
+    expect(onRespondGoal).toHaveBeenCalledWith('goal-1', false);
+    soltar();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Recusar objetivos' })).not.toHaveAttribute('aria-busy'));
+  });
+
   it('não renderiza nada se não houver nem plano nem proposta de objetivos', () => {
     const { container } = render(<PlanProposalBottomSheet plan={null} goalProposal={null} items={[]} onClose={() => {}} />);
     expect(container.firstChild).toBeNull();

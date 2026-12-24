@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, Check, Target } from 'lucide-react';
 import { buildPlanDays, diffDaysISO, PlanDayCard, DisclaimerNutricional, diaTemSugestao } from '../Home/WeeklyPlanCard';
 import { formatDayMonth, formatDayRange } from '../../utils/homeModels';
@@ -46,6 +46,28 @@ export function PlanProposalBottomSheet({
      ser aceite: aceitar uma que não é a última pede já a seguinte. */
   partInfo = null,
 }) {
+  /* Responder espera pelo pedido (20.ª crítica, P2): «Aceitar plano» ficava igual durante a resposta, e um
+     segundo toque enviava outro pedido. O botão tocado diz «A guardar…», e os dois da secção ficam
+     travados até acabar. `busy`: { kind: 'plan' | 'goal', accept }. */
+  const [busy, setBusy] = useState(null);
+  const busyRef = useRef(null);
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
+  const respond = async (kind, accept, fn) => {
+    if (busyRef.current) return;
+    busyRef.current = { kind, accept };
+    setBusy(busyRef.current);
+    try { await fn(); } finally {
+      busyRef.current = null;
+      if (mountedRef.current) setBusy(null);
+    }
+  };
+  const busyProps = (kind, accept) => ({
+    'aria-disabled': busy?.kind === kind ? true : undefined,
+    'aria-busy': busy?.kind === kind && busy.accept === accept ? true : undefined,
+  });
+  const saying = (kind, accept, label) => (busy?.kind === kind && busy.accept === accept ? 'A guardar…' : label);
+
   if (!plan && !goalProposal) return null;
 
   /* A data-alvo que vale depois de aceitar: a da proposta, ou a que o perfil
@@ -79,10 +101,10 @@ export function PlanProposalBottomSheet({
   );
 
   const handleRespondPlanAction = (accept) => {
-    if (plan && onRespondPlan) onRespondPlan(plan.id, accept);
+    if (plan && onRespondPlan) respond('plan', accept, () => onRespondPlan(plan.id, accept));
   };
   const handleRespondGoalAction = (accept) => {
-    if (goalProposal && onRespondGoal) onRespondGoal(goalProposal.id, accept);
+    if (goalProposal && onRespondGoal) respond('goal', accept, () => onRespondGoal(goalProposal.id, accept));
   };
 
   const both = !!plan && !!goalProposal;
@@ -193,11 +215,11 @@ export function PlanProposalBottomSheet({
             )}
 
             <div className="v2-fol-actions is-row">
-              <button type="button" className="v2-fol-btn is-coach" onClick={() => handleRespondGoalAction(true)}>
-                <Check size={18} aria-hidden="true" /> Aceitar objetivos
+              <button type="button" className="v2-fol-btn is-coach" {...busyProps('goal', true)} onClick={() => handleRespondGoalAction(true)}>
+                {busy?.kind === 'goal' && busy.accept ? 'A guardar…' : <><Check size={18} aria-hidden="true" /> Aceitar objetivos</>}
               </button>
-              <button type="button" className="v2-fol-btn is-quiet" onClick={() => handleRespondGoalAction(false)}>
-                Recusar objetivos
+              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('goal', false)} onClick={() => handleRespondGoalAction(false)}>
+                {saying('goal', false, 'Recusar objetivos')}
               </button>
             </div>
           </section>
@@ -262,14 +284,18 @@ export function PlanProposalBottomSheet({
             {/* "Aceitar plano" igual a "Aceitar objetivos" (2026-10-05,
                 convenção única dos botões da Carol). */}
             <div className="v2-fol-actions is-row">
-              <button type="button" className="v2-fol-btn is-coach" onClick={() => handleRespondPlanAction(true)}>
-                <Check size={18} aria-hidden="true" />
-                {partInfo && !partInfo.last
-                  ? `Aceitar e ver próximos ${partInfo.nextDays || PLAN_PART_DAYS} dias`
-                  : 'Aceitar plano'}
+              <button type="button" className="v2-fol-btn is-coach" {...busyProps('plan', true)} onClick={() => handleRespondPlanAction(true)}>
+                {busy?.kind === 'plan' && busy.accept ? 'A guardar…' : (
+                  <>
+                    <Check size={18} aria-hidden="true" />
+                    {partInfo && !partInfo.last
+                      ? `Aceitar e ver próximos ${partInfo.nextDays || PLAN_PART_DAYS} dias`
+                      : 'Aceitar plano'}
+                  </>
+                )}
               </button>
-              <button type="button" className="v2-fol-btn is-quiet" onClick={() => handleRespondPlanAction(false)}>
-                {partInfo ? 'Recusar todas as partes' : 'Recusar plano'}
+              <button type="button" className="v2-fol-btn is-quiet" {...busyProps('plan', false)} onClick={() => handleRespondPlanAction(false)}>
+                {saying('plan', false, partInfo ? 'Recusar todas as partes' : 'Recusar plano')}
               </button>
             </div>
           </section>
