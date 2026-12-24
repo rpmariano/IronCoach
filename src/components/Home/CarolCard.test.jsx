@@ -222,7 +222,7 @@ describe('CarolCard — o cartão da Carol no Início', () => {
 
       it('um plano de treino e, a seguir, um só de refeições: o treino de hoje continua', () => {
         relogio('12:00');
-        useAppStore.setState({ ...doisPlanos([{ kind: 'refeicao', meal_slot: 'almoco', title: 'Arroz de pato' }]) });
+        useAppStore.setState({ ...doisPlanos([{ kind: 'descanso', categories: ['so-refeicoes'], meal_suggestion: 'Arroz de pato' }]) });
         render(<CarolCard />);
         expect(FRASES.treinoHoje('uma rodagem longa de 16 km').some((f) => textoDoCartao().includes(f))).toBe(true);
       });
