@@ -575,8 +575,11 @@ function RunAgenda({ onClose, onRestart = null }) {
     if (localRaceEventsWriteRef.current === raceEvents) return;
     const alreadyRestored = restoredForKeyRef.current === draftStorageKey;
     // A data do rascunho não é um campo da prova: dentro dele, reabrir voltava a guardá-lo com a de hoje.
-    const { savedAt, ...stored } = (alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey)) || {};
+    const { savedAt, nivelChave, ...stored } = (alreadyRestored ? null : restorePersistedFormDraft(draftStorageKey)) || {};
     const persisted = Object.keys(stored).length ? stored : null;
+    /* A categoria a que o nível respondeu vai no rascunho (revisão do bloco B, dados e registos, 7): sem ela,
+       depois de recarregar o «Nível por confirmar» desaparecia numa prova a editar, e numa nova nunca chegava. */
+    const nivelDoRascunho = persisted && nivelChave !== undefined ? nivelChave : undefined;
     restoredForKeyRef.current = draftStorageKey;
 
     if (editingEventId) {
@@ -642,11 +645,11 @@ function RunAgenda({ onClose, onRestart = null }) {
         // que foi criada — trata-o como confirmado à partida. Só passa a
         // "por reconfirmar" (experienceLevelStale) se o próprio atleta
         // mudar tipo/distância/D+ nesta sessão de edição.
-        setExperienceLevelCategoryKey(
+        setExperienceLevelCategoryKey(nivelDoRascunho !== undefined && !locked ? nivelDoRascunho : (
           ev.experience_level
             ? raceLevelCategoryKey(ev.race_type, parseFormNumber(ev.distance_km), parseMeters(ev.elevation_gain_m))
             : null
-        );
+        ));
         setResumed(persisted && !locked ? { savedAt } : null);
         setIsDirty(!!persisted && !locked);
         /* Uma prova gravada com tempo: é o tempo que manda (19.ª crítica, P1). A null, mudar a distância (à
@@ -675,7 +678,7 @@ function RunAgenda({ onClose, onRestart = null }) {
       if (prefill && secs) lastEditedTargetRef.current ??= 'time';
       setDraft(persisted ? { ...partida, ...persisted } : partida);
       setResumed(persisted ? { savedAt } : null);
-      setExperienceLevelCategoryKey(null);
+      setExperienceLevelCategoryKey(nivelDoRascunho ?? null);
       // Vindo do arranque há mesmo alterações por gravar — o aviso de saída
       // vale tanto para elas como para as escritas à mão.
       setIsDirty(!!persisted || !!prefill);
@@ -687,7 +690,16 @@ function RunAgenda({ onClose, onRestart = null }) {
   // — sobrevive a um recarregamento da página (ver formDraftPersistence.js).
   // Com a confirmação à vista o registo está gravado: o rascunho já foi
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
-  usePersistedFormDraft(draftStorageKey, draft, { isDirty: isDirty && !detailsLocked && !confirmation });
+  usePersistedFormDraft(draftStorageKey, useMemo(() => ({ ...draft, nivelChave: experienceLevelCategoryKey }), [draft, experienceLevelCategoryKey]), { isDirty: isDirty && !detailsLocked && !confirmation });
+
+  /* O nível escolhido antes da distância (dados e registos, 7): a categoria a que responde fica fixa quando a
+     distância existe (e o D+, num trail), ao acabar de a escrever; antes ficava sem categoria e mudar a distância
+     depois nunca pedia para o confirmar. Enquanto escreve não: de 21 para 21,1 passava por «2». */
+  useEffect(() => {
+    if (writingDims || !draft.experience_level || experienceLevelCategoryKey) return;
+    const k = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m));
+    if (k) setExperienceLevelCategoryKey(k);
+  }, [writingDims, draft.experience_level, draft.race_type, draft.distance_km, draft.elevation_gain_m, experienceLevelCategoryKey]);
 
   /* `navigating`: sai para outro separador (o separador tocado, «Sair sem guardar» ou «Guardar e sair» com
      destino). Aí o regresso ao hub não se repõe (revisão do bloco B, A): o «voltar» abria o hub antigo por

@@ -499,6 +499,61 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
     });
 
+    /* Revisão do bloco B, dados e registos, 7: o nível escolhido antes da distância ficava sem categoria, e a
+       categoria não ia no rascunho. */
+    it('prova NOVA: o nível escolhido antes da distância fica dessa distância, e mudá-la de categoria pede para o confirmar', () => {
+      useAppStore.setState({ editingRaceId: null });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '21' } });
+      fireEvent.blur(distanceInput());
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
+      fireEvent.blur(distanceInput());
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+    });
+
+    it('prova NOVA: o «Nível por confirmar» continua depois de recarregar', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        useAppStore.setState({ editingRaceId: null });
+        const r = renderAgenda();
+        abrirDetalhes();
+        fireEvent.change(distanceInput(), { target: { value: '21' } });
+        fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+        fireEvent.focus(distanceInput());
+        fireEvent.change(distanceInput(), { target: { value: '10' } });
+        fireEvent.blur(distanceInput());
+        expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+        await act(async () => { vi.advanceTimersByTime(800); });
+        r.unmount();
+        renderAgenda();
+        abrirDetalhes();
+        expect(distanceInput().value).toBe('10');
+        expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('o caminho contrário: o nível escolhido depois da distância, recarregar sem mudar nada: nada a confirmar', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        useAppStore.setState({ editingRaceId: null });
+        const r = renderAgenda();
+        abrirDetalhes();
+        fireEvent.change(distanceInput(), { target: { value: '21' } });
+        fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+        await act(async () => { vi.advanceTimersByTime(800); });
+        r.unmount();
+        renderAgenda();
+        abrirDetalhes();
+        expect(comboboxes()[1].value).toBe('medio');
+        expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      } finally { vi.useRealTimers(); }
+    });
+
     // Revisão da Fase 0 (2026-09-26): com step="0.001", o atalho da meia
     // (21.0975) deixava o campo :invalid.
     it('o atalho "Meia Maratona" deixa o campo de distância válido', () => {
