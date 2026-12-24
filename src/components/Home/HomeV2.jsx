@@ -286,6 +286,15 @@ const HollowDiamond = ({ color, pending = false }) => (
   </svg>
 );
 
+/* A marca de um tipo na faixa, conforme o estado do dia: feito, por registar ou planeado. */
+function marcaDoTipo(kind, { feito, porRegistar, segundo = false }) {
+  const extra = segundo ? { 'data-testid': 'home-v2-week-second' } : {};
+  if (porRegistar && KIND_DOT[kind]) return <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_LINE[kind] }} {...extra} />;
+  if (feito && KIND_DOT[kind]) return <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }} {...extra}><Check size={11} strokeWidth={3.5} /></span>;
+  if (feito) return <Check size={14} strokeWidth={3} />;
+  return KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} {...extra} /> : <i className="v2-week-none" />;
+}
+
 function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canSelect }) {
   return (
     <ol
@@ -324,17 +333,16 @@ function WeekDays({ days, today, selected, onSelect, statusOf, label, live, canS
               onClick={live ? () => { if (canSelect()) { haptic('select'); onSelect(d.dateISO); } } : undefined}
             >
               <span className="v2-week-n">{DIAS_CURTOS[i]}</span>
-              <span className="v2-week-k" aria-hidden="true">
+              <span className={`v2-week-k${outros ? ' is-two' : ''}`} aria-hidden="true">
                 {/* Feito: o círculo cheio na cor do tipo, com o visto por dentro (o tipo não se perde). */}
                 {parcial ? <HalfDot done={kind} open={estado.open[0].kind} />
                   : kind === 'prova' && !feito ? <HollowDiamond color={KIND_DOT.prova} pending={porRegistar} />
-                  : porRegistar && KIND_DOT[kind] ? <i className="v2-week-hollow-dot" data-kind={kind} data-state="por-registar" style={{ borderColor: KIND_LINE[kind] }} />
-                  : feito && KIND_DOT[kind]
-                  ? <span className="v2-week-done" data-kind={kind} style={{ background: KIND_DOT[kind] }}><Check size={11} strokeWidth={3.5} /></span>
-                  : feito ? <Check size={14} strokeWidth={3} />
-                    : KIND_DOT[kind] ? <i className="v2-dot" data-state="planeado" style={{ background: KIND_DOT[kind], margin: 0 }} /> : <i className="v2-week-none" />}
+                  : marcaDoTipo(kind, { feito, porRegistar })}
+                {/* Dois treinos (20.ª crítica, P2): o segundo ponto, como no Calendário. O «+1» no texto não cabia
+                    na coluna (47,8 px em 47,7) e não se via. */}
+                {outros > 0 && marcaDoTipo(treinosDoDia[1].kind, { feito, porRegistar, segundo: true })}
               </span>
-              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}{outros > 0 && <span className="v2-week-more" data-testid="home-v2-week-more">{` +${outros}`}</span>}</span>
+              <span className="v2-week-l">{parcial ? `${estado.done} de ${estado.total}` : KIND_SHORT[kind]}</span>
             </button>
           </li>
         );

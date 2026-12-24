@@ -358,6 +358,8 @@ button.v2-sp:focus-visible { outline: 2px solid var(--v2-focus); outline-offset:
 .v2-week-n { font: 600 13px var(--v2-font); color: var(--v2-ink2); }
 .v2-week-d.is-today .v2-week-n { color: var(--v2-ink); }
 .v2-week-k { height: 16px; display: grid; place-items: center; color: var(--ok); }
+/* Dois treinos no dia (20.ª crítica): dois pontos lado a lado, como no Calendário. */
+.v2-week-k.is-two { grid-auto-flow: column; gap: 3px; justify-content: center; }
 .v2-week-none { display: block; width: 7px; height: 1px; background: var(--v2-ink2); opacity: .5; }
 .v2-week-l { font-size: 11px; color: var(--v2-ink2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-week-d.is-race .v2-week-n, .v2-week-d.is-race .v2-week-l { color: var(--race); }
