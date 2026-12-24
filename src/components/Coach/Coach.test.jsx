@@ -2763,6 +2763,25 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
       expect(bodies().some((b) => b.message === 'Recusei o plano.')).toBe(false);
     });
 
+    /* Revisão do bloco B, D (answerPlan): a 1.ª parte fica a meio sem nenhuma gravada: diz que só aceitar outra
+       vez o acaba, e nunca «Guardei 1 parte…»; com a 1.ª gravada e a 2.ª a falhar, «Guardei 1 parte…». */
+    it.each([
+      ['a 1.ª fica a meio', { p1: { ok: false, reason: 'a_meio' } }, 'O plano ficou a meio. Aceita outra vez para o acabar.', /Guardei/],
+      ['a 2.ª falha', { p1: { ok: true, reason: 'aceite' }, p2: { ok: false, reason: 'falhou' } }, /Guardei 1 parte do plano, mas falhou a seguinte/, /ficou a meio/],
+    ])('partes com a answerPlan, %s', async (_n, respostas, texto, nunca) => {
+      const answerPlan = vi.fn((id) => Promise.resolve(respostas[id] || { ok: true, reason: 'aceite' }));
+      useAppStore.setState({ coachPlans: PEND, coachPlanItems: ITENS, coachMessages: [modelo(C2)], answerPlan });
+      script(() => reply('ok', 'Boa.'));
+      renderCoach();
+      await abrir(2);
+      await clicar('Aceitar plano');
+      expect(await screen.findByText(texto)).toBeInTheDocument();
+      expect(screen.queryByText(nunca)).toBeNull();
+      expect(respondToPlan).not.toHaveBeenCalled();
+      expect(bodies().some((b) => b.message === 'Aceitei o plano.')).toBe(false);
+      useAppStore.setState({ answerPlan: undefined });
+    });
+
     // 19.ª crítica, P2: fixo a 140 px do fundo, o botão tapava 20 px do campo e do «Enviar».
     it('o botão da proposta fica no fluxo, por cima do campo, e não fixo por cima dele', async () => {
       useAppStore.setState({ coachPlans: [PEND[0]], coachPlanItems: ITENS, coachMessages: [] });

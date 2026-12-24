@@ -149,6 +149,13 @@ function pickWaitingMessage(firstName) {
 export const busyWaitingMessage = (n) =>
   `${n ? `${n}, ainda` : 'Ainda'} estou a acabar de te responder à mensagem anterior. Respondo a esta logo a seguir.`;
 
+const NADA_A_RESPONDER = Object.freeze({});
+/* Os avisos de uma resposta a uma proposta de plano que não ficou como ele pediu (revisão do bloco B, D). */
+const PLAN_ERRO_TEXT = 'Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.';
+const PLAN_JA_ACEITE_TEXT = 'Este plano já estava aceite.';
+const PLAN_INATIVA_TEXT = 'Esta proposta já não está ativa.';
+const PLAN_A_MEIO_TEXT = 'O plano ficou a meio. Aceita outra vez para o acabar.';
+
 export default function Coach() {
   // Design v2 (fase 2): só as peças de apresentação mudam (CoachV2Parts.jsx); desligado, o DOM é o de sempre.
   const v2 = useDesignV2();
@@ -178,6 +185,15 @@ export default function Coach() {
     setCoachIntent,
     runs, gymSessions, meals, bodyAssessments, raceEvents, insightStates, insightSnoozes, shoes, dailyCheckins
   } = useAppStore();
+  /* A resposta a uma proposta de plano, com o motivo (revisão do bloco B, D): o store diz o que ficou
+     ({ ok, reason: 'aceite' | 'recusada' | 'a_meio' | 'falhou', already?, shared? }) e, em `planAnswering`, que
+     respostas estão a correr. A trava vive lá: sobrevive a fechar a folha e a mudar de separador. Sem a
+     answerPlan (um store mais antigo), o booleano da respondToPlan. */
+  const planAnswering = useAppStore((st) => st.planAnswering) || NADA_A_RESPONDER;
+  const answerPlanFromStore = useAppStore((st) => st.answerPlan);
+  const answerPlan = (planId, accept) => (answerPlanFromStore
+    ? answerPlanFromStore(planId, accept)
+    : respondToPlan(planId, accept).then((ok) => ({ ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' })));
   const { showToast } = useToast();
   // Liga o halo do avatar (ponto 9, animação 7).
   const hasPendingTopic = useAppStore(selectCoachHasPendingTopic);
@@ -938,12 +954,14 @@ export default function Coach() {
     const ordered = [...chain.parts].sort((a, b) => a.part - b.part);
     const done = [];
     for (const { planId } of ordered) {
-      const ok = await sameAccount(respondToPlan(planId, accept));
-      if (!ok) {
+      const answer = await sameAccount(answerPlan(planId, accept));
+      // A resposta é a de um pedido que já corria: é esse que trata da cadeia, dos avisos e da Carol.
+      if (answer.shared) return { ok: false, done, shared: true };
+      if (!answer.ok) {
         // Fica na cadeia só o que falta; o que já se gravou fica registado para
         // a decisão seguinte não mentir sobre o estado do plano.
         setPlanChain({ ...chain, parts: chain.parts.filter((p) => !done.includes(p.planId)), applied: [...(chain.applied || []), ...(accept ? done : [])] });
-        return { ok: false, done };
+        return { ok: false, done, answer };
       }
       done.push(planId);
     }
@@ -956,6 +974,9 @@ export default function Coach() {
      a última: «Aceitar plano» e aplica-se a cadeia que existe. */
   const continuationFor = (plan) => {
     if (!plan) return null;
+    /* Um aceite desta parte começou e não acabou (accepted_at, ainda proposta): só aceitar outra vez o acaba.
+       «Aceitar plano», e aplica-se a cadeia que existe; «Aceitar e ver próximos 7 dias» só armava a seguinte. */
+    if (plan.status === 'proposto' && plan.accepted_at) return null;
     if (pendingContinuation && pendingContinuation.planId === plan.id) return pendingContinuation;
     const promised = findPromisedContinuation((coachMessages || []).filter((m) => m.role !== 'user'), plan);
     return promised ? { ...promised, planId: plan.id, armed: false } : null;
@@ -980,11 +1001,20 @@ export default function Coach() {
       const before = chain.applied || [];
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
       const r = await applyChain(accept);
+      if (r.shared) return;
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
+        const reason = r.answer?.reason;
+        // Já respondida noutro sítio: diz-se o que ficou, e a folha fecha-se (o efeito mais abaixo).
+        if (reason === 'aceite' || reason === 'recusada') {
+          showToast(reason === 'aceite' ? PLAN_JA_ACEITE_TEXT : PLAN_INATIVA_TEXT);
+          setActiveProposalSheetPlan(null);
+          return;
+        }
+        // «Guardei N partes…» só quando é verdade; uma parte a meio diz que só aceitar outra vez a acaba.
         showToast(gravadas > 0
           ? `Guardei ${gravadas} ${gravadas === 1 ? 'parte' : 'partes'} do plano, mas falhou a seguinte. A proposta continua aqui. Tenta outra vez.`
-          : 'Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+          : reason === 'a_meio' ? PLAN_A_MEIO_TEXT : PLAN_ERRO_TEXT, 'error');
         return;
       }
       setPlanChain(null);
@@ -1013,13 +1043,29 @@ export default function Coach() {
       if (accept || before.length === 0) handleSend(accept ? 'Aceitei o plano.' : 'Recusei o plano.');
       return;
     }
-    const ok = await sameAccount(respondToPlan(planId, accept));
+    const answer = await sameAccount(answerPlan(planId, accept));
+    /* A resposta de um pedido que já corria (a folha reaberta, ou outro separador): é esse que diz à Carol e
+       mostra o aviso. Aqui não se diz nada; a folha fecha-se quando a proposta deixar de estar por responder. */
+    if (answer.shared) return;
     /* Falhou (19.ª crítica, P1): a folha fechava sem uma palavra e o atleta julgava que tinha decidido.
-       O mesmo aviso dos objetivos, e a proposta fica aberta. */
-    if (!ok) {
-      showToast('Não consegui guardar a tua decisão. A proposta continua aqui. Tenta outra vez.', 'error');
+       O mesmo aviso dos objetivos, e a proposta fica aberta. A meio, também fica: só aceitar outra vez acaba. */
+    if (answer.reason === 'falhou' || answer.reason === 'a_meio') {
+      showToast(answer.reason === 'a_meio' ? PLAN_A_MEIO_TEXT : PLAN_ERRO_TEXT, 'error');
       return;
     }
+    // Já estava aceite (noutro aparelho, ou um pedido anterior): diz-se, sem «Aceitei o plano.» à Carol.
+    if (answer.already || (!accept && answer.reason === 'aceite')) {
+      showToast(PLAN_JA_ACEITE_TEXT);
+      setActiveProposalSheetPlan(null);
+      return;
+    }
+    // Aceitar uma proposta que já foi recusada.
+    if (!answer.ok) {
+      showToast(PLAN_INATIVA_TEXT);
+      setActiveProposalSheetPlan(null);
+      return;
+    }
+    const ok = true;
     if (ok && !accept) setPendingContinuation(null);
     if (ok && accept) {
       const st = useAppStore.getState();
@@ -1046,6 +1092,26 @@ export default function Coach() {
      sobrevive à folha: reaberta, mostra «A guardar…» até acabar. `{ kind: 'plan' | 'goal', accept }`. */
   const [respondBusy, setRespondBusy] = useState(null);
   const respondBusyRef = useRef(null);
+  /* A folha do plano lê do store se a resposta dela (ou, num plano em partes, a de qualquer parte) está a
+     correr: «A guardar…» e os botões travados, mesmo depois de mudar de separador. */
+  const sheetPlanIds = (() => {
+    const id = activeProposalSheetPlan?.id;
+    if (!id) return [];
+    const parts = planChain?.parts || [];
+    return parts.some((p) => p.planId === id) ? parts.map((p) => p.planId) : [id];
+  })();
+  const answeringNow = sheetPlanIds.map((id) => planAnswering[id]).find((v) => v !== undefined);
+  const sheetBusy = respondBusy || (answeringNow !== undefined ? { kind: 'plan', accept: answeringNow } : null);
+  /* A proposta da folha deixou de estar por responder (aqui, noutro separador ou noutro aparelho): a folha
+     fecha-se. Uma proposta aceite funde-se num plano e deixa de existir; conta só depois de a termos visto. */
+  const sheetPlanSeenRef = useRef(null);
+  useEffect(() => {
+    const plan = activeProposalSheetPlan;
+    if (!plan) return;
+    const now = (coachPlans || []).find((p) => p.id === plan.id);
+    if (now) sheetPlanSeenRef.current = plan.id;
+    if ((now && now.status !== 'proposto') || (!now && sheetPlanSeenRef.current === plan.id)) setActiveProposalSheetPlan(null);
+  }, [coachPlans, activeProposalSheetPlan]);
   const respondOnce = async (kind, accept, fn) => {
     if (respondBusyRef.current) return;
     respondBusyRef.current = { kind, accept };
@@ -2237,8 +2303,8 @@ export default function Coach() {
         <PlanProposalBottomSheet
           plan={activeProposalSheetPlan}
           items={coachPlanItems}
-          onRespondPlan={(planId, accept) => respondOnce('plan', accept, () => handleRespond(planId, accept))}
-          busy={respondBusy}
+          onRespondPlan={(planId, accept) => (sheetBusy ? undefined : respondOnce('plan', accept, () => handleRespond(planId, accept)))}
+          busy={sheetBusy}
           partInfo={(() => {
             const mine = planChain?.parts.find((p) => p.planId === activeProposalSheetPlan?.id);
             if (!mine || !activeProposalSheetPlan) return null;
