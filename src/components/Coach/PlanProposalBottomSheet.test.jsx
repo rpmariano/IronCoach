@@ -293,3 +293,21 @@ describe('PlanProposalBottomSheet — o aviso das refeições', () => {
     expect(screen.queryByText(/nutricionista/)).not.toBeInTheDocument();
   });
 });
+
+/* Revisão do «Como se faz», 8: «Plano de 1 dias» e «(1 dias)». */
+describe('PlanProposalBottomSheet — um dia no singular', () => {
+  const plano = (fim) => ({ id: 'p1', status: 'proposto', period_start: '2026-12-24', period_end: fim, summary: 'Teste' });
+  const item = { id: 'i1', plan_id: 'p1', kind: 'ginasio', planned_date: '2026-12-24', title: 'Pernas', status: 'planeado' };
+  it('um dia: «Plano de 1 dia» e «(1 dia)»', () => {
+    render(<PlanProposalBottomSheet plan={plano('2026-12-24')} items={[item]} onRespondPlan={() => {}} onClose={() => {}} />);
+    const sec = screen.getByTestId('plan-proposal-section');
+    expect(sec).toHaveTextContent(/Plano de 1 dia,/);
+    expect(sec).toHaveTextContent('Sessões e refeições planeadas (1 dia)');
+  });
+  it('o caminho contrário: sete dias no plural', () => {
+    render(<PlanProposalBottomSheet plan={plano('2026-12-30')} items={[item, { ...item, id: 'i2', planned_date: '2026-12-26' }]} onRespondPlan={() => {}} onClose={() => {}} />);
+    const sec = screen.getByTestId('plan-proposal-section');
+    expect(sec).toHaveTextContent(/Plano de 7 dias,/);
+    expect(sec).toHaveTextContent('Sessões e refeições planeadas (2 dias)');
+  });
+});

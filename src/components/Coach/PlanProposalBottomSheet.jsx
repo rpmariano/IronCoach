@@ -7,6 +7,7 @@ import { PLAN_PART_DAYS } from '../../utils/planContinuation';
 import PremiumModal from '../shared/PremiumModal';
 import { isWalkPlanItem } from '@formulas/runKinds.ts';
 import { formatTargetDate, goalHorizonSummary } from '../../utils/goalHorizon';
+import { plural } from '../../utils/premios';
 import '../../styles/v2-folhas.css';
 
 const GOAL_LABELS = {
@@ -234,7 +235,8 @@ export function PlanProposalBottomSheet({
                 <div>
                   {planItems?.length > 0 && (
                     <p>
-                      Plano de {diffDaysISO(plan.period_start, plan.period_end) + 1} dias
+                      {/* «Plano de 1 dia», no singular (revisão do «Como se faz», 8). */}
+                      Plano de {diffDaysISO(plan.period_start, plan.period_end) + 1} {plural(diffDaysISO(plan.period_start, plan.period_end) + 1, 'dia', 'dias')}
                       {raceTarget ? ` até ${raceTarget.name}` : ''}, com{' '}
                       {planCounts()}
                       {planDetailNote()}.
@@ -261,7 +263,7 @@ export function PlanProposalBottomSheet({
 
             <div className="v2-fol-days">
               <h3 className="v2-fol-h">
-                Sessões e refeições planeadas (<span className="v2-fol-num">{days.length}</span> dias)
+                Sessões e refeições planeadas (<span className="v2-fol-num">{days.length}</span> {plural(days.length, 'dia', 'dias')})
               </h3>
               {days.map(day => (
                 <PlanDayCard
