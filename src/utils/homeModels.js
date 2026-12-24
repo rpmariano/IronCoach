@@ -283,6 +283,16 @@ export function parseMealSuggestion(text) {
   return parts.filter((p) => p.texto);
 }
 
+/** O texto livre de uma sugestão («Reforça hidratos ao longo do dia»): o que vem em `meal_suggestion`
+ *  antes da primeira refeição com nome, ou o texto todo se não nomeia nenhuma. Um texto que só repete
+ *  a lista de refeições não conta. */
+export function freeMealText(item) {
+  const text = String(item?.meal_suggestion ?? '').replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '').trim();
+  const at = text.search(MEAL_SPLIT);
+  if (at >= 0) return text.slice(0, at).trim();
+  return (item?.meal_macros?.items || []).some((r) => r?.texto && text.includes(r.texto)) ? '' : text;
+}
+
 /** As refeições sugeridas de um dia do plano: estruturadas (meal_macros)
  *  quando existem, texto corrido dividido quando não. */
 export function mealsForDay(items = []) {
@@ -306,6 +316,8 @@ export function mealsForDay(items = []) {
   return {
     kcal: item.meal_macros?.kcal ? Math.round(item.meal_macros.kcal) : null,
     meals: structured,
+    // Só num dia que também tem refeições: sozinho, o texto livre já é a «Sugestão» de `meals`.
+    textoLivre: structured.some((m) => m.tipo) ? freeMealText(item) || null : null,
     racional,
   };
 }

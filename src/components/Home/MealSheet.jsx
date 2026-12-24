@@ -49,6 +49,17 @@ export default function MealSheet({ day, onClose }) {
                 </div>
               );
             })}
+            {/* O texto livre do dia («Reforça hidratos ao longo do dia», dev-back 9b18dc39): por baixo das
+                refeições, com o rótulo que o texto livre já tem quando vem sozinho. */}
+            {model.textoLivre && (
+              <div className="v2-plano-meal" data-testid="meal-sheet-livre">
+                <span className="v2-plano-meal-i" aria-hidden="true"><Utensils size={18} /></span>
+                <div className="v2-plano-meal-b">
+                  <div className="v2-plano-meal-l">Sugestão</div>
+                  <p className="v2-plano-meal-x">{model.textoLivre}</p>
+                </div>
+              </div>
+            )}
           </div>
           {model.racional && (
             <div className="v2-say v2-plano-meal-why">
