@@ -531,29 +531,25 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     }
     const largar = new Set(untouchedReadExercises(form.exercises, readExercises));
     if (largar.size) setExercises((prev) => prev.filter((e) => !largar.has(e.key)));
-    setFromRead({}); setReadExercises({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
+    /* Os exercícios lidos que ele mudou guardam o lugar (revisão do print trocado, 3.ª ronda, 2): a leitura seguinte
+       casa-os pelo valor lido e, como o print deles saiu (gone), não pela ordem. */
+    const ficam = Object.fromEntries(Object.entries(readExercises || {}).filter(([k]) => !largar.has(k) && form.exercises.some((e) => e.key === k)));
+    setFromRead({}); setReadExercises(ficam); readPhotosRef.current = null; readGoneRef.current = Object.keys(ficam).length > 0; setReadNote(null);
     return { campos, exercicios: largar };
   };
 
-  /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os campos e os exercícios que vieram da
-     leitura e ninguém mudou saem com ele; o que ele escreveu ou mexeu fica. Com outros lidos a ficar, esperam
-     pela nova leitura. Uma leitura a meio fica ultrapassada. */
+  /* Tirar um print lido (revisão do bloco A, 2): os campos e os exercícios que vieram da leitura e ninguém mudou
+     saem com ele, mesmo com outros lidos a ficar (revisão do print trocado, 3.ª ronda, 3); o que ele escreveu ou
+     mexeu fica. Uma leitura a meio fica ultrapassada. */
   const removePhoto = (idx) => {
     const removido = photos[idx];
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
-    const lidosQueFicam = readPhotosRef.current
-      ? readPhotosRef.current.filter((p) => p !== removido && restantes.includes(p)).length
-      : (lida ? restantes.length : 0);
     readSeqRef.current += 1;
     if (reading) setReading(false);
-    if (foiLido && !lidosQueFicam) {
-      largarLidos();
-    } else if (foiLido) {
-      readGoneRef.current = true;
-      if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
-    }
+    // Os lidos saem logo, mesmo com outros prints lidos a ficar, que passam a estar por ler (3.ª ronda, 3).
+    if (foiLido) largarLidos();
     if (!restantes.length) setReadNote(null);
     setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
   };

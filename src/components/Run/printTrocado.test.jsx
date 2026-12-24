@@ -84,7 +84,9 @@ describe('corrida: o print trocado', () => {
     expect(screen.queryByText(/Ficaram os teus|já tinhas escrito/)).toBeNull();
   });
 
-  it('dois lidos, sai um: os valores esperam pela nova leitura, que substitui os lidos intactos mesmo sem os trazer', async () => {
+  /* Revisão do print trocado, 3.ª ronda, 3: os valores esperavam pela nova leitura, e uma releitura que falhava ou
+     vinha vazia gravava o valor do print que saiu. Agora saem no momento em que se tira o print. */
+  it('dois lidos, sai um: os valores dele saem logo, e a nova leitura traz os seus', async () => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, avg_heart_rate_bpm: 160 })).mockResolvedValueOnce(lido({ distance_km: 10 }));
     render(<RunRegistration onClose={vi.fn()} />);
     await juntar(1);
@@ -92,10 +94,42 @@ describe('corrida: o print trocado', () => {
     await ler(1);
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await act(() => new Promise((r) => setTimeout(r, 50)));
-    expect(dist()).toBe('21,1');
+    expect(dist()).toBe('');
+    expect(fc() ?? '').toBe('');
     await ler(2);
     expect(dist()).toBe('10');
     expect(fc() ?? '').toBe('');
+  });
+
+  it.each([
+    ['falha', { data: null, error: 'x', status: 500 }],
+    ['vem vazia', { data: { preview: {} }, error: null }],
+  ])('dois lidos, sai um, e a releitura %s: o valor do print que saiu não volta', async (_n, res) => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, avg_heart_rate_bpm: 160 })).mockResolvedValueOnce(res);
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    await ler(2);
+    // Com a leitura falhada, o formulário pode estar fechado: abre-se para ver o valor.
+    const manual = screen.queryByTestId('v2-reg-manual') || screen.queryByRole('button', { name: /Preencher à mão|Escrever/ });
+    if (manual && !dist()) fireEvent.click(manual);
+    expect(dist()).toBe('');
+    expect(fc() ?? '').toBe('');
+  });
+
+  it('o caminho contrário: dois lidos, ele corrige a distância, sai um: a dele fica', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, avg_heart_rate_bpm: 160 }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '21' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dist()).toBe('21');
   });
 
   it('o caminho contrário: o que ele escreveu fica, sempre, e só isso conta como «ficou»', async () => {
@@ -289,7 +323,8 @@ describe('corrida: dois lidos, um tirado', () => {
     await T(60);
     expect(screen.queryByText(/carrega em «Guardar corrida»/)).toBeNull();
     expect(screen.getByRole('button', { name: /Ler e preencher|Ler os prints/ })).toBeInTheDocument();
-    expect(dist()).toBe('10');
+    // O valor do print que saiu sai com ele (3.ª ronda, 3).
+    expect(dist()).toBe('');
   });
 
   it('o caminho contrário: tirar um print por ler deixa a nota', async () => {

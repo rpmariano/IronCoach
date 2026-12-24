@@ -1519,19 +1519,18 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   };
 
   const removePhoto = (index) => {
-    /* Tirar um print lido (revisão do bloco A, 2): se era o último lido, os valores que vieram da leitura e
-       ninguém mudou saem com ele; os escritos ficam. Com outros lidos a ficar, os valores esperam pela nova
-       leitura, que os substitui. Uma leitura a meio fica ultrapassada. */
+    /* Tirar um print lido (revisão do bloco A, 2): os valores que vieram da leitura e ninguém mudou saem com ele,
+       mesmo com outros prints lidos a ficar (revisão do print trocado, 3.ª ronda, 3: esperavam pela nova leitura,
+       e uma releitura que falhava, vinha vazia, ou guardar sem reler gravava o valor do print que saiu). Voltam
+       ao alvo ou a vazios; os prints que ficam passam a estar por ler; os escritos ficam. Uma leitura a meio fica
+       ultrapassada. */
     const removido = runPhotos[index];
     const restantes = runPhotos.filter((_, i) => i !== index);
     const lida = readState && readState.count === runPhotos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
-    const lidosQueFicam = readPhotosRef.current
-      ? readPhotosRef.current.filter((p) => p !== removido && restantes.includes(p)).length
-      : (lida ? restantes.length : 0);
     readSeqRef.current += 1;
     if (reading) setReading(false);
-    if (foiLido && !lidosQueFicam) {
+    if (foiLido) {
       const agora = valoresAgora();
       // Os lidos voltam ao alvo em vigor, se houver, ou a vazios (a hora e o tipo também).
       const { marks, sets } = largarLidos(origensRef.current, agora, alvosRef.current, { vazios: VAZIOS });
@@ -1542,12 +1541,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
       // A pergunta «Foi a …?» sobre a data dele também sai.
       setReadDateAsk(null);
-    } else if (foiLido) {
-      readGoneRef.current = true;
-      /* A nota da leitura sai (revisão do bloco A, print trocado, 6; como cc932a4f na avaliação): dizia «carrega
-         em «Guardar corrida»» com o botão à espera da nova leitura. */
-      setReadNote(null);
-      if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
     }
     if (!restantes.length) setReadNote(null);
     setRunPhotos(prev => prev.filter((_, i) => i !== index));
