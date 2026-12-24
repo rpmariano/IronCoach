@@ -179,11 +179,15 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const avisoComAnular = (...args) => {
     const tirar = showUndoToast(showToast, ...args);
     if (typeof tirar === 'function') avisosDoRegisto.current.add(tirar);
+    return tirar;
   };
+  const relerAvisoRef = useRef(null);
   useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
   const photosInputRef = useRef(null);
   const forgetRead = () => {
     readSeqRef.current += 1;
+    if (typeof relerAvisoRef.current === 'function') relerAvisoRef.current();
+    relerAvisoRef.current = null;
     /* A leitura a meio fica ultrapassada e o seu fim já não conta (o `finally` só limpa a da sequência de
        agora): sem isto, tirar ou juntar uma foto a meio deixava o «Guardar» morto (20.ª crítica, P1 1). */
     setReading(false);
@@ -481,8 +485,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
+    const seqDepois = readSeqRef.current;
     avisoComAnular('Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
+      // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
+      if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -497,8 +504,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setPhotos([]);
     forgetRead();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
+    const seqDepois = readSeqRef.current;
     avisoComAnular(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
+      // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
+      if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -568,7 +578,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
         setReadNote({ tone: 'ok', text: mealReadNote(items.length, qs.length) });
         setIsFormDirty(true);
         if (antes) {
-          avisoComAnular('Li as fotos outra vez.', () => {
+          // As fotos mudaram depois de reler (a regra do ponto 7 da 20.ª): o aviso sai (forgetRead), porque a
+          // leitura de antes já não é destas fotos.
+          relerAvisoRef.current = avisoComAnular('Li as fotos outra vez.', () => {
             setReadState(antes.readState);
             setReadQs(antes.readQs);
             setReadAnswers(antes.readAnswers);
