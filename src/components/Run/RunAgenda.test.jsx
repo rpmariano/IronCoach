@@ -1311,6 +1311,32 @@ describe('RunAgenda — o hub é um ecrã, não um modal', () => {
     expect(screen.queryByTestId('record-confirmation-close')).toBeNull();
   });
 
+  // 20.ª crítica, P2: o ✕ de «Marcar a próxima prova», aberta no hub, ia para a lista e não para o hub.
+  it('prova nova aberta no hub («Marcar a próxima prova»): o ✕ volta ao hub de onde se partiu', () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      editingRaceId: 'race-1', openCreationMode: 'race',
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: 'race' });
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: 'race-1', openCreationMode: 'race', runRegistrationReturn: null });
+  });
+
+  it('prova nova aberta sem hub por baixo: o ✕ fecha tudo', () => {
+    const real = useAppStore.getInitialState();
+    useAppStore.setState({
+      setEditingRaceId: real.setEditingRaceId, closeCreationV2: real.closeCreationV2, openRegistrationV2: real.openRegistrationV2,
+      editingRaceId: null, openCreationMode: null, runRegistrationReturn: null,
+    });
+    useAppStore.getState().openRegistrationV2('race');
+    render(<ToastProvider><RunAgenda onClose={(opts) => useAppStore.getState().closeCreationV2(opts)} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(useAppStore.getState()).toMatchObject({ editingRaceId: null, openCreationMode: null });
+  });
+
   /* 16.ª crítica, P2: com um campo por corrigir, «Guardar e sair» não ia dar. */
   it('"Voltar" com um campo por corrigir: diz o que corrigir, sem «Guardar e sair»', () => {
     render(<ToastProvider><RunAgenda onClose={vi.fn()} /></ToastProvider>);

@@ -695,7 +695,11 @@ function RunAgenda({ onClose, onRestart = null }) {
     // persistido, senão a próxima vez que se cria/edita esta mesma prova
     // vinha com texto de uma sessão já terminada.
     clearPersistedFormDraft(draftStorageKey);
+    /* O regresso ao hub de onde se abriu («Marcar a próxima prova», 20.ª crítica, P2): setEditingRaceId
+       apagava-o, e o ✕ ia para a lista em vez de voltar ao hub. */
+    const regresso = useAppStore.getState().runRegistrationReturn;
     useAppStore.getState().setEditingRaceId(null);
+    if (regresso) useAppStore.setState({ runRegistrationReturn: regresso });
     if (onClose) onClose();
     rescueFocusSoon(); // o botão que tinha o foco saiu com o formulário (12.ª crítica, P2)
   };
