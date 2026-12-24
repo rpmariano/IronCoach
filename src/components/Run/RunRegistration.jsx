@@ -2832,9 +2832,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /** Os valores de agora, com a hora e o tipo. */
   const valoresAgora = () => ({ ...liveForm.current, ...extrasAgoraRef.current });
   // Ele mexeu num campo marcado: passa a escrito, e voltar ao valor de antes não lhe devolve a marca.
+  /* Só com as marcas e os valores do mesmo render (revisão do print trocado, 3.ª ronda, 1): a reposição do rascunho
+     muda as marcas no mesmo commit em que os campos ainda estão vazios, e podar aí apagava-as todas (um plano de
+     15 km recarregado deixava de ser alvo, e um print com 14,2 ficava de fora). Com marcas à espera do próximo
+     render, espera-se por ele. */
   useEffect(() => {
-    const p = podar(origensRef.current, valoresAgora());
-    if (p !== origensRef.current) setOrigens(p);
+    if (origensRef.current !== origens) return;
+    const p = podar(origens, valoresAgora());
+    if (p !== origens) setOrigens(p);
   });
   /* Os alvos novos (outro treino do plano, outra prova, nenhum): os campos alvo e os vazios passam para eles; os
      lidos e os escritos ficam. */

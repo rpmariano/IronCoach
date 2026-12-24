@@ -327,6 +327,46 @@ describe('corrida: a origem de cada campo', () => {
     expect(screen.getByText(/Já tinhas escrito esses valores\. Ficaram os teus\./)).toBeInTheDocument();
   });
 
+  /* Revisão do print trocado, 3.ª ronda, 1: recarregar apagava as origens (o efeito de podar corria com os campos
+     vazios do primeiro render). */
+  it('plano de 15 km escolhido no «Usar o plano», recarregar, print com 14,2: entra o 14,2', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 14.2 }));
+    useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }], coachPlanItems: [item(15)] });
+    const r = render(<RunRegistration onClose={vi.fn()} />);
+    await T(20);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano: /, hidden: true })[0]);
+    await T(20);
+    expect(dist()).toBe('15');
+    await T(750);
+    r.unmount();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(100);
+    expect(dist()).toBe('15');
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('14,2');
+    expect(screen.queryByText(/Já tinhas escrito/)).toBeNull();
+  });
+
+  it('o caminho contrário: o plano de 15 km, ele escreve 16, recarregar, print com 14,2: fica 16', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 14.2 }));
+    useAppStore.setState({ coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }], coachPlanItems: [item(15)] });
+    const r = render(<RunRegistration onClose={vi.fn()} />);
+    await T(20);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano: /, hidden: true })[0]);
+    await T(20);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '16' } });
+    await T(750);
+    r.unmount();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await T(100);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('16');
+  });
+
   it('b) prova de 21,1, print com 21,3, troca para a de 10 km e tira o print: 10, nunca 21,1', async () => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
     useAppStore.setState({ raceEvents: [
