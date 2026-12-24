@@ -273,3 +273,33 @@ describe('corrida do plano: os alvos e as leituras', () => {
     expect(dist()).toBe('15');
   });
 });
+
+/* Revisão do bloco A, print trocado, 6: dois prints lidos e um tirado; a nota mandava carregar em «Guardar
+   corrida» com o botão à espera da nova leitura. */
+describe('corrida: dois lidos, um tirado', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  it('a nota da leitura sai, e o botão pede a nova leitura', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await juntar(2);
+    await ler(1);
+    expect(screen.getByText(/carrega em «Guardar corrida»/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(60);
+    expect(screen.queryByText(/carrega em «Guardar corrida»/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Ler e preencher|Ler os prints/ })).toBeInTheDocument();
+    expect(dist()).toBe('10');
+  });
+
+  it('o caminho contrário: tirar um print por ler deixa a nota', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 }));
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    await juntar(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
+    await T(60);
+    expect(screen.getByText(/carrega em «Guardar corrida»/)).toBeInTheDocument();
+  });
+});

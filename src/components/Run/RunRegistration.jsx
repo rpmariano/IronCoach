@@ -1553,6 +1553,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       setReadDateAsk(null);
     } else if (foiLido) {
       readGoneRef.current = true;
+      /* A nota da leitura sai (revisão do bloco A, print trocado, 6; como cc932a4f na avaliação): dizia «carrega
+         em «Guardar corrida»» com o botão à espera da nova leitura. */
+      setReadNote(null);
       if (readPhotosRef.current) readPhotosRef.current = readPhotosRef.current.filter((p) => p !== removido);
     }
     if (!restantes.length) setReadNote(null);
