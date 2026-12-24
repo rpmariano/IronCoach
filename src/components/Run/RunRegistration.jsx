@@ -4633,6 +4633,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       title={walkWords ? (runIdToEdit ? 'Editar caminhada' : 'Nova caminhada') : (runIdToEdit ? 'Editar Corrida' : 'Nova Corrida')}
       titleNote={cameFromHomePlan && planItem ? planItemWithDay(planItem) : null}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={!!analysis.quota && analysis.quota !== 'final'}
       stickyHeader={v2 && !isRaceMode}
       leaveMissing={leaveMissingV2}
       onBlocked={showTimeProblems}

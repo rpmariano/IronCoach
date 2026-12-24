@@ -813,6 +813,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       icon={ScanLine}
       title={isEditing ? 'Editar avaliação' : 'Nova avaliação'}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={!!analysis.quota && analysis.quota !== 'final'}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis}
       onSaveAndLeave={isEditing ? handleSaveEdit : () => {

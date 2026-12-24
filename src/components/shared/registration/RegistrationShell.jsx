@@ -28,6 +28,8 @@ import '../../../styles/v2-registo-partilhado.css';
    `overlays`: o que mais flutua por cima do registo (o aviso das métricas em
    falta da Corrida, o diálogo dos dados incompletos). */
 export const REG_ERROR_ID = 'reg-save-error';
+// POR APROVAR (20.ª crítica, P2): o aviso de saída com o limite do dia.
+export const QUOTA_LEAVE_TEXT = 'Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.';
 
 export { focusMissingField };
 
@@ -53,6 +55,9 @@ export default function RegistrationShell({
   onBlocked = null,
   // A análise que falhou (<AnalysisFailure>): no mesmo sítio; o botão dela é o `primaryAction`.
   failure = null,
+  /* O limite do dia (429) bateu ao guardar (20.ª crítica, P2): o aviso de saída troca «Guardar e sair», que
+     voltava a falhar, por «Sair e guardar o rascunho». */
+  quota = false,
 }) {
   // Um campo errado (um número ilegível, um valor impossível) trava o guardar do mesmo modo nos quatro
   // registos: a frase no campo e na barra, e o foco nele (11.ª crítica, P2).
@@ -139,10 +144,12 @@ export default function RegistrationShell({
         isSaving={isSaving}
         onSaveAndLeave={onSaveAndLeave ? () => { if (blockBadField()) { exit.cancelLeave(); return; } setLeaveTry(true); onSaveAndLeave(); } : undefined}
         onDiscardAndLeave={exit.close}
+        onKeepDraftAndLeave={quota ? () => exit.close({ keepDraft: true }) : null}
         onCancel={exit.cancelLeave}
         /* Um campo por corrigir: gravar não ia dar, por isso nem «Guardar e sair» (16.ª crítica, P2); diz-se
            o que há para corrigir, com a frase da barra. */
-        missing={(exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
+        missing={quota ? null : (exit.showUnsaved ? badFieldIn(rootRef.current)?.leaveSummary : null) || leaveMissing || null}
+        message={quota ? QUOTA_LEAVE_TEXT : undefined}
       />
 
       {confirmation && <RecordConfirmation label={confirmation.label} tone={confirmation.tone} achievement={confirmation.achievement} first={confirmation.first} action={confirmation.action} onDone={confirmation.done} />}

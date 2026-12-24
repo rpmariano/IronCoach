@@ -1100,6 +1100,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       title={isEditing ? 'Editar treino' : 'Novo treino'}
       titleNote={planItem ? planItemWithDay(planItem) : null}
       exit={exit}
+      // O limite do dia (429): o aviso de saída deixa sair e guardar o rascunho (20.ª crítica, P2).
+      quota={!!analysis.quota && analysis.quota !== 'final'}
       status={<><DraftResumedNote resumed={resumed} onRestart={onRestart ? () => onRestart(draftStorageKey) : null} />{status}</>}
       busy={showAnalysis || reading}
       onSaveAndLeave={isEditing ? handleSaveEdit : handleAnalyze}

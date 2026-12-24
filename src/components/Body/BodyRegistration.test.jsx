@@ -86,6 +86,41 @@ describe('BodyRegistration — formulário único (registo unificado, decisão 1
     expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull();
   });
 
+  // 20.ª crítica, P2: com o limite do dia, o ✕ só dava «Guardar e sair» (voltava a falhar) ou «Sair sem guardar» (apagava).
+  it('na quota do dia, o ✕ oferece «Sair e guardar o rascunho», que sai e deixa o rascunho', async () => {
+    localStorage.clear();
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    const { unmount } = render(<BodyRegistration onClose={onClose} />);
+    await selectPhoto();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar avaliação/ }));
+    await screen.findByTestId('analysis-failure');
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar e sair' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair e guardar o rascunho' }));
+    expect(onClose).toHaveBeenCalled();
+    // A última alteração, ainda à espera do atraso de guardar, grava-se ao sair.
+    unmount();
+    const chave = Object.keys(localStorage).find((k) => k.endsWith('avaliacao-rascunho:nova'));
+    expect(JSON.parse(localStorage.getItem(chave)).metrics.weight_kg).toBe('78.6');
+  });
+
+  it('sem a quota, o aviso de saída é o de sempre', async () => {
+    localStorage.clear();
+    render(<BodyRegistration onClose={onClose} />);
+    abrirFormulario();
+    setHora();
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '78.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByRole('button', { name: 'Guardar e sair' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair e guardar o rascunho' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair sem guardar' }));
+    expect(Object.keys(localStorage).filter((k) => k.endsWith('avaliacao-rascunho:nova'))).toEqual([]);
+  });
+
   it('«Preencher à mão» junta os prints (opcionais) e os campos — já não há Foto | Manual', () => {
     render(<BodyRegistration onClose={onClose} />);
     abrirFormulario();

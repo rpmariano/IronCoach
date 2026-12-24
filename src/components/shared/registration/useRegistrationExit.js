@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../../store';
-import { clearPersistedFormDraft } from '../../../utils/formDraftPersistence';
+import { clearPersistedFormDraft, flushPendingFormDraft } from '../../../utils/formDraftPersistence';
 import { rescueFocusSoon } from '../../../utils/usefulFocus';
 
 /* Sair de um registo — a parte do RegistrationShell que tem estado
@@ -52,11 +52,13 @@ export default function useRegistrationExit({ isDirty, onClose, draftKey }) {
 
   /* `saved`: fecha-se porque se guardou (quem fecha decide se ainda repõe o ecrã de origem).
      `navigating`: já se mudou de separador (falar com a Carol), e o ecrã de origem tapava-o. */
-  const close = ({ saved = false, navigating = false } = {}) => {
+  /* `keepDraft`: sai sem apagar o rascunho («Sair e guardar o rascunho», com o limite do dia). */
+  const close = ({ saved = false, navigating = false, keepDraft = false } = {}) => {
     autoCloseRef.current = true;
     const target = pendingNavTarget.current;
     pendingNavTarget.current = null;
-    if (draftKey) {
+    if (draftKey && keepDraft) flushPendingFormDraft(draftKey);
+    if (draftKey && !keepDraft) {
       clearPersistedFormDraft(draftKey);
       // #125: o que se via do registo (o exercício aberto, o scroll) sai com o rascunho.
       try {
