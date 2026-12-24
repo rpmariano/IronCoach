@@ -1122,6 +1122,24 @@ describe('MealRegistration — a despensa ao escrever', () => {
     expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
   });
 
+  // 20.ª crítica, P2: gramas escritas sem nome perdiam-se ao guardar, sem aviso.
+  it('só gramas, sem nome, trava o guardar com o foco no nome; apagadas, guarda', async () => {
+    render(<MealRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByPlaceholderText(/peito de frango grelhado/), { target: { value: 'Arroz' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar alimento/i }));
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '150' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.getByTestId('meal-food-error')).toHaveTextContent('Escreve o nome do alimento.');
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/peito de frango grelhado/));
+    // O caminho contrário: sem as gramas soltas, guarda-se.
+    fireEvent.change(screen.getByLabelText('Gramas do alimento a adicionar (opcional)'), { target: { value: '' } });
+    mocks.invoke.mockResolvedValue({ data: null, error: 'falhou' });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar refeição/ }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+  });
+
   it('bug #87: cancelar a pergunta da variante não junta nada; as gramas escritas valem para a variante', () => {
     const coxa = { id: 'p', name: 'Coxa de frango', name_key: 'coxa de frango', times_seen: 8, portion_grams: 120, calories_per_100g: 216 };
     const com = { id: 'v1', parent_id: 'p', variant_label: 'com pele', name: 'Coxa de frango com pele', name_key: 'coxa de frango com pele', times_seen: 6, portion_grams: 120, calories_per_100g: 216 };

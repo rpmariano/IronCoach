@@ -974,6 +974,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   };
   /* Um alimento escrito e não juntado com o + (19.ª crítica, P1): ia-se em silêncio ao guardar. Trava,
      com a frase no campo. */
+  // As gramas escritas no campo de juntar (também as que não se leem, que dão '').
+  const pendingGrams = () => String(itemGramsRef.current?.value ?? itemGrams ?? '').trim() !== '';
   const blockPendingItem = () => {
     /* Uma variante por escolher (20.ª crítica, P1 11): o alimento ia-se em silêncio ao guardar. Trava como um
        alimento por juntar, com a frase junto da escolha e o foco na primeira opção. */
@@ -983,6 +985,12 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       return true;
     }
     const pendente = itemName.trim();
+    /* Só gramas, sem nome (20.ª crítica, P2): perdiam-se ao guardar, sem aviso. Trava, com o foco no nome. */
+    if (!pendente && pendingGrams()) {
+      setFoodError('Escreve o nome do alimento.');
+      itemNameRef.current?.focus();
+      return true;
+    }
     if (!pendente) return false;
     setFoodError(`Ainda não juntaste «${pendente}»: toca no + para o juntar, ou apaga o nome.`);
     itemNameRef.current?.focus();
@@ -1265,7 +1273,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       busy={isAnalyzing}
       onSaveAndLeave={() => {
         // Um alimento por juntar: fecha o diálogo e diz-se no campo (revisão da 19.ª, médio 12: ficava aberto, a tapar o erro).
-        if (itemName.trim() || variantPick) { exit.cancelLeave(); blockPendingItem(); return; }
+        if (itemName.trim() || variantPick || pendingGrams()) { exit.cancelLeave(); blockPendingItem(); return; }
         if (isEditing) { handleSaveEdit(); return; }
         // A ler, ou com fotos por ler, o diálogo ficava aberto, calado (19.ª crítica, P2).
         if (reading) { exit.cancelLeave(); setErrorMsg(MEAL_WAIT_READ_TEXT); return; }
