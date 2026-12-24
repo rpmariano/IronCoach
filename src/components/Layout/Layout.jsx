@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { isFocusLost } from '../../utils/usefulFocus';
 import { useEscapeClose } from '../shared/Sheet';
 import AccountDeletionBanner from './AccountDeletionBanner';
 import { useAppStore } from '../../store';
@@ -81,6 +82,7 @@ export default function Layout({ children }) {
   const canReportIssues = useAppStore((s) => !!(s.isAdmin || s.profile?.is_admin || s.profile?.bug_reviewer));
   const lastDashboardTab = useAppStore((s) => s.lastDashboardTab);
   const setWaterSheetOpen = useAppStore((s) => s.setWaterSheetOpen);
+  const waterSheetOpen = useAppStore((s) => s.waterSheetOpen);
   // A água tem interruptor (v1 lite): desligada, sai do FAB e a persiana não monta.
   const waterOn = useFeature('water');
   const editingRunId = useAppStore((s) => s.editingRunId);
@@ -100,6 +102,20 @@ export default function Layout({ children }) {
   const [fabOpen, setFabOpen] = useState(false);
   const fabRef = useRef(null);
   const fabBtnRef = useRef(null);
+  /* Fechar o registo (ou a folha da água) aberto pelo menu do «+» devolve o foco a quem abriu o menu: o «+»,
+     ou o «Registar neste dia» do Calendário (20.ª crítica, P3). A linha do menu já não existe, e o foco ia
+     para o título escondido «Início». Só se o foco se perdeu: uma confirmação aberta fica com ele. */
+  const fabReturnRef = useRef(null);
+  useEffect(() => {
+    if (openCreationMode || waterSheetOpen || !fabReturnRef.current) return undefined;
+    const back = fabReturnRef.current;
+    fabReturnRef.current = null;
+    const t = setTimeout(() => {
+      if (!isFocusLost()) return;
+      (back.isConnected ? back : fabBtnRef.current)?.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [openCreationMode, waterSheetOpen]);
   const mainRef = useRef(null);
   // O 🐞 e a aba da Carol recolhem-se ao deslizar para baixo (5.ª crítica, P2): não tapam a leitura.
   useFloatsTucked(v2, mainRef);
@@ -370,6 +386,7 @@ export default function Layout({ children }) {
         <FabSheetV2
           sheetRef={fabRef}
           returnFocusRef={fabBtnRef}
+          onPick={(opener) => { fabReturnRef.current = opener || fabBtnRef.current; }}
           title={sheetDay ? `Registar em ${format(parseISO(sheetDay), "d 'de' MMMM", { locale: pt })}` : 'Registar'}
           onClose={closeFab}
           items={[
@@ -641,7 +658,8 @@ function DashboardVBarBtn({ activeTab, setTab, lastDashboardTab, pillRef }) {
    linhas planas de 44 px e um ícone pequeno à esquerda; a cor do módulo só no ícone. A entrada é a
    do menu de sempre (.fab-item, de baixo para cima, desfasada), que já respeita o
    prefers-reduced-motion. O ✕ fecha; o «+» da barra também, como antes. */
-function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
+function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title, onPick }) {
+  const openerRef = useRef(null);
   /* O foco (revisão de 2026-11-25): ao abrir vai para a primeira linha; fica preso dentro da folha
      (aria-modal) enquanto está aberta; o Escape e o «voltar» do telemóvel fecham-na, pela pilha das
      outras folhas (Sheet.jsx); ao fechar volta ao «+». */
@@ -649,6 +667,7 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
   useEffect(() => {
     /* Quem a abriu (14.ª crítica, P3): o «Registar neste dia» do Calendário também, e não só o «+». */
     const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    openerRef.current = opener;
     const sheet = sheetRef?.current;
     const focusables = () => (sheet ? [...sheet.querySelectorAll('button:not([disabled])')] : []);
     focusables()[1]?.focus(); // [0] é o ✕; a primeira linha é a ação que se procura
@@ -716,7 +735,7 @@ function FabSheetV2({ items, onClose, sheetRef, returnFocusRef, title }) {
                 type="button"
                 className="v2-fab-row"
                 data-testid={`fab-v2-${it.key}`}
-                onClick={(e) => { e.stopPropagation(); onClose(); it.go(); }}
+                onClick={(e) => { e.stopPropagation(); onPick?.(openerRef.current); onClose(); it.go(); }}
               >
                 <span className="v2-fab-ic" style={{ color: it.color }} aria-hidden="true">{it.icon}</span>
                 <span>{it.label}</span>
