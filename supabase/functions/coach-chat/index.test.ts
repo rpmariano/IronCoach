@@ -1871,6 +1871,14 @@ Deno.test("esquema: preferência alimentar não desencadeia proposta de objetivo
   assertStringIncludes(sys, "NUNCA chames update_goals por causa de uma mudança de preferência alimentar");
 });
 
+Deno.test("nenhuma frase da coach-chat manda aceitar o plano na Home ou no Início", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replaceAll("\r\n", "\n");
+  for (const antes of ["aceitar na Home", "aceita-a no ecrã Home", "está na Home à espera", "recusa no Início", "proposta de plano no Início", "proposta de objetivos no Início"]) {
+    assertEquals(src.includes(antes), false, antes);
+  }
+  for (const agora of ["para o atleta aceitar aqui no Coach", "aceita-a aqui no Coach", "está aqui no Coach à espera de"]) assertStringIncludes(src, agora);
+});
+
 Deno.test("caso A manda rever a proposta no Coach, não no ecrã Home", () => {
   // O atleta está no Coach quando aceita os objetivos; a proposta de plano
   // abre ali mesmo. Mandá-lo ao Início é mandá-lo procurar noutro ecrã algo

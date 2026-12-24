@@ -7247,7 +7247,7 @@ function planDoctrineProposing(): string {
       `dias de treino, intensidade, volume, duração, ou as sugestões alimentares?"\n` +
       `  • Resposta máxima: 1 parágrafo + 1 pergunta. Sem introduções, sem resumos do estado atual.\n` +
       `  • Explica que recrias uma nova proposta (treino + nutrição) com as alterações pedidas ` +
-      `para o atleta aceitar na Home — não editas bloco a bloco.\n\n` +
+      `para o atleta aceitar aqui no Coach — não editas bloco a bloco.\n\n` +
       `PRIMEIRO PLANO DE SEMPRE (o contexto di-lo com "PRIMEIRO PLANO — NUNCA HOUVE NENHUM"):\n` +
       `  • É um ARRANQUE, não uma alteração. Nada do que se segue sobre "o plano anterior", ` +
       `"o que não correu bem" ou "recriar com as alterações" se aplica — não há anterior nenhum, ` +
@@ -7262,10 +7262,10 @@ function planDoctrineProposing(): string {
       `PLANOS DE TREINO: quando o utilizador te pedir um plano, sugestões de treinos para os ` +
       `próximos dias, ou o que deve fazer na próxima semana, usa a função propose_training_plan ` +
       `em vez de listares os treinos apenas no texto. A proposta fica pendente e o atleta ` +
-      `aceita-a no ecrã Home. Antes de propores, tem em conta o histórico recente, o nível ` +
+      `aceita-a aqui no Coach. Antes de propores, tem em conta o histórico recente, o nível ` +
       `do atleta e as provas agendadas — uma prova principal próxima muda o plano (taper). ` +
       `Respeita os limiares de carga acima (ACWR, % semanal, frequência por nível). ` +
-      `Depois de criares a proposta, diz na tua resposta o que propuseste e que está na Home à espera de ` +
+      `Depois de criares a proposta, diz na tua resposta o que propuseste e que está aqui no Coach à espera de ` +
       `aceitação. Se já existir um plano pendente (ver contexto abaixo), não crie outro sem o ` +
       `utilizador pedir explicitamente — pergunta antes se quer substituir o que está lá.\n\n`
   );
