@@ -26,7 +26,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'agachamento',
     name: 'Agachamento',
-    aliases: ['Agachamentos', 'Agachamento sem carga', 'Agachamento com halteres', 'Agachamento com peso do corpo', 'Squat', 'Bodyweight squat'],
+    aliases: ['Agachamentos', 'Agachamento sem carga', 'Agachamento com halteres', 'Agachamento com peso do corpo', 'Squat', 'Bodyweight squat', 'Agachamento sem peso', 'Agachamento com peso corporal', 'Air squat', 'Dumbbell squat'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -40,7 +40,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'agachamento-barra',
     name: 'Agachamento com barra',
-    aliases: ['Agachamento com barra atrás', 'Back squat', 'Barbell squat', 'Squat (Barbell)'],
+    aliases: ['Agachamento com barra atrás', 'Back squat', 'Barbell squat', 'Squat (Barbell)', 'Agachamento com barra nas costas', 'Barbell back squat'],
     muscles: ['coxas', 'gluteos', 'core'],
     lado: 'frente',
     steps: [
@@ -54,7 +54,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'agachamento-goblet',
     name: 'Agachamento goblet',
-    aliases: ['Goblet squat', 'Goblet'],
+    aliases: ['Goblet squat', 'Goblet', 'Agachamento goblet com halter', 'Agachamento goblet com kettlebell', 'Goblet squat com halter', 'Goblet squat com kettlebell'],
     muscles: ['coxas', 'gluteos', 'core'],
     lado: 'frente',
     steps: [
@@ -68,7 +68,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'agachamento-salto',
     name: 'Agachamento com salto',
-    aliases: ['Agachamentos com salto', 'Jump squat', 'Squat jump'],
+    aliases: ['Agachamentos com salto', 'Jump squat', 'Squat jump', 'Agachamento saltado'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -82,7 +82,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'leg-press',
     name: 'Leg press',
-    aliases: ['Prensa', 'Prensa de pernas', 'Prensa 45°', 'Leg press 45°', 'Leg press inclinada', 'Leg press horizontal', 'Leg Press (Machine)', 'Leg press na máquina'],
+    aliases: ['Prensa', 'Prensa de pernas', 'Prensa 45°', 'Leg press 45°', 'Leg press inclinada', 'Leg press horizontal', 'Leg Press (Machine)', 'Leg press na máquina', 'Leg press 45 graus', 'Leg press sentado', 'Prensa inclinada', 'Prensa horizontal', 'Prensa na máquina', 'Press de pernas', 'Seated leg press'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -96,7 +96,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'cadeira-extensora',
     name: 'Cadeira extensora',
-    aliases: ['Extensora', 'Extensões de pernas', 'Extensão de pernas', 'Extensões de perna', 'Extensão de pernas na máquina', 'Leg extension', 'Leg extension (Machine)'],
+    aliases: ['Extensora', 'Extensões de pernas', 'Extensão de pernas', 'Extensões de perna', 'Extensão de pernas na máquina', 'Leg extension', 'Leg extension (Machine)', 'Máquina extensora', 'Extensão de quadríceps na máquina'],
     muscles: ['coxas'],
     lado: 'frente',
     steps: [
@@ -110,7 +110,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'cadeira-flexora',
     name: 'Cadeira flexora',
-    aliases: ['Flexora sentado', 'Flexora sentada', 'Leg curl sentado', 'Seated leg curl', 'Seated leg curl (Machine)'],
+    aliases: ['Flexora sentado', 'Flexora sentada', 'Leg curl sentado', 'Seated leg curl', 'Seated leg curl (Machine)', 'Leg curl', 'Leg curl sentado na máquina', 'Flexão de pernas sentado', 'Curl de pernas sentado', 'Curl femoral sentado', 'Seated hamstring curl'],
     muscles: ['coxas'],
     lado: 'costas',
     steps: [
@@ -124,7 +124,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'peso-morto',
     name: 'Peso morto',
-    aliases: ['Peso morto com barra', 'Peso morto convencional', 'Deadlift', 'Deadlift (Barbell)'],
+    aliases: ['Peso morto com barra', 'Peso morto convencional', 'Deadlift', 'Deadlift (Barbell)', 'Peso morto tradicional', 'Conventional deadlift', 'Barbell deadlift'],
     muscles: ['coxas', 'gluteos', 'costas', 'antebracos'],
     lado: 'costas',
     steps: [
@@ -138,7 +138,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'peso-morto-romeno',
     name: 'Peso morto romeno',
-    aliases: ['Peso morto romeno com barra', 'Peso morto romeno com halteres', 'Romeno', 'Romanian deadlift', 'RDL'],
+    aliases: ['Peso morto romeno com barra', 'Peso morto romeno com halteres', 'Romeno', 'Romanian deadlift', 'RDL', 'Romanian deadlift (Barbell)', 'Romanian deadlift (Dumbbell)', 'Barbell Romanian deadlift', 'Dumbbell Romanian deadlift'],
     muscles: ['coxas', 'gluteos', 'costas'],
     lado: 'costas',
     steps: [
@@ -152,7 +152,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'peso-morto-uma-perna',
     name: 'Peso morto a uma perna',
-    aliases: ['Peso morto a uma perna sem carga', 'Peso morto a uma perna com halter', 'Peso morto a uma perna com halteres', 'Peso morto unilateral', 'Peso morto romeno a uma perna', 'Peso morto romeno unilateral', 'Single leg deadlift', 'Single leg Romanian deadlift'],
+    aliases: ['Peso morto a uma perna sem carga', 'Peso morto a uma perna com halter', 'Peso morto a uma perna com halteres', 'Peso morto unilateral', 'Peso morto romeno a uma perna', 'Peso morto romeno unilateral', 'Single leg deadlift', 'Single leg Romanian deadlift', 'Peso morto com uma perna', 'Peso morto a uma perna com kettlebell', 'Peso morto romeno a uma perna sem carga', 'Peso morto romeno a uma perna com halter', 'Single leg RDL'],
     muscles: ['coxas', 'gluteos', 'core'],
     lado: 'costas',
     steps: [
@@ -166,7 +166,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'ponte-gluteos',
     name: 'Ponte de glúteos',
-    aliases: ['Ponte', 'Ponte de glúteo', 'Glute bridge', 'Elevação da anca no chão'],
+    aliases: ['Ponte', 'Ponte de glúteo', 'Glute bridge', 'Elevação da anca no chão', 'Ponte de glúteos no chão', 'Ponte de glúteos sem carga'],
     muscles: ['gluteos', 'coxas', 'core'],
     lado: 'costas',
     steps: [
@@ -180,7 +180,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'ponte-gluteos-uma-perna',
     name: 'Ponte de glúteos a uma perna',
-    aliases: ['Ponte a uma perna', 'Ponte unilateral', 'Ponte de glúteos unilateral', 'Single leg glute bridge'],
+    aliases: ['Ponte a uma perna', 'Ponte unilateral', 'Ponte de glúteos unilateral', 'Single leg glute bridge', 'Ponte com uma perna', 'Ponte de glúteos com uma perna', 'Glute bridge a uma perna', 'Glute bridge unilateral', 'Single leg bridge'],
     muscles: ['gluteos', 'coxas', 'core'],
     lado: 'costas',
     steps: [
@@ -194,7 +194,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'hip-thrust',
     name: 'Hip thrust',
-    aliases: ['Hip thrust com barra', 'Hip thrust com halter', 'Hip thrust na máquina', 'Hip thrust sem carga', 'Elevação de anca no banco', 'Hip thrust (Barbell)', 'Hip thrust (Machine)'],
+    aliases: ['Hip thrust com barra', 'Hip thrust com halter', 'Hip thrust na máquina', 'Hip thrust sem carga', 'Elevação de anca no banco', 'Hip thrust (Barbell)', 'Hip thrust (Machine)', 'Hip thrust no banco', 'Barbell hip thrust'],
     muscles: ['gluteos', 'coxas'],
     lado: 'costas',
     steps: [
@@ -208,7 +208,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'nordico-assistido',
     name: 'Nórdico assistido',
-    aliases: ['Nórdico', 'Curl nórdico', 'Curl nórdico assistido', 'Nórdico com elástico', 'Nórdico assistido com elástico', 'Nordic curl', 'Nordic hamstring curl'],
+    aliases: ['Nórdico', 'Curl nórdico', 'Curl nórdico assistido', 'Nórdico com elástico', 'Nórdico assistido com elástico', 'Nordic curl', 'Nordic hamstring curl', 'Nordic curl assistido', 'Curl nórdico com elástico', 'Assisted Nordic curl', 'Nordic hamstring', 'Flexão nórdica'],
     muscles: ['coxas', 'gluteos'],
     lado: 'costas',
     steps: [
@@ -222,7 +222,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'abdutora',
     name: 'Abdutora',
-    aliases: ['Máquina abdutora', 'Cadeira abdutora', 'Abdutora na máquina', 'Abdução da anca na máquina', 'Abdutores na máquina', 'Hip abduction (Machine)'],
+    aliases: ['Máquina abdutora', 'Cadeira abdutora', 'Abdutora na máquina', 'Abdução da anca na máquina', 'Abdutores na máquina', 'Hip abduction (Machine)', 'Máquina de abdutores', 'Máquina de abdução', 'Cadeira de abdutores'],
     muscles: ['gluteos'],
     lado: 'costas',
     steps: [
@@ -235,7 +235,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'adutora',
     name: 'Adutora',
-    aliases: ['Máquina adutora', 'Cadeira adutora', 'Adutora na máquina', 'Adução da anca na máquina', 'Adutores na máquina', 'Hip adduction (Machine)'],
+    aliases: ['Máquina adutora', 'Cadeira adutora', 'Adutora na máquina', 'Adução da anca na máquina', 'Adutores na máquina', 'Hip adduction (Machine)', 'Máquina de adutores', 'Máquina de adução', 'Cadeira de adutores'],
     muscles: ['coxas'],
     lado: 'frente',
     steps: [
@@ -248,7 +248,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'passo-lateral-elastico',
     name: 'Passo lateral com elástico',
-    aliases: ['Passos laterais com elástico', 'Passo lateral com banda', 'Caminhada lateral com elástico', 'Lateral band walk'],
+    aliases: ['Passos laterais com elástico', 'Passo lateral com banda', 'Caminhada lateral com elástico', 'Lateral band walk', 'Caminhada lateral com banda', 'Passo lateral com mini band', 'Banded lateral walk'],
     muscles: ['gluteos', 'coxas'],
     lado: 'costas',
     steps: [
@@ -262,7 +262,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'clamshell',
     name: 'Clamshell',
-    aliases: ['Clamshells', 'Concha', 'Clam', 'Clamshell com elástico', 'Clamshell sem elástico'],
+    aliases: ['Clamshells', 'Concha', 'Clam', 'Clamshell com elástico', 'Clamshell sem elástico', 'Clamshell com banda', 'Concha com elástico'],
     muscles: ['gluteos'],
     lado: 'costas',
     steps: [
@@ -276,7 +276,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'bulgaro',
     name: 'Búlgaro',
-    aliases: ['Agachamento búlgaro', 'Búlgaro sem carga', 'Búlgaro com halteres', 'Agachamento búlgaro com halteres', 'Agachamento búlgaro sem carga', 'Bulgarian split squat'],
+    aliases: ['Agachamento búlgaro', 'Búlgaro sem carga', 'Búlgaro com halteres', 'Agachamento búlgaro com halteres', 'Agachamento búlgaro sem carga', 'Bulgarian split squat', 'Split squat búlgaro', 'Afundo búlgaro', 'Lunge búlgaro', 'Bulgarian squat', 'Bulgarian split squat (Dumbbell)'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -290,7 +290,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'lunges',
     name: 'Lunges',
-    aliases: ['Lunge', 'Lunges à frente', 'Lunge à frente', 'Lunges para a frente', 'Lunges sem carga', 'Lunges com halteres', 'Afundos', 'Afundos com halteres', 'Forward lunge'],
+    aliases: ['Lunge', 'Lunges à frente', 'Lunge à frente', 'Lunges para a frente', 'Lunges sem carga', 'Lunges com halteres', 'Afundos', 'Afundos com halteres', 'Forward lunge', 'Lunges sem carga nas mãos', 'Lunge frontal', 'Afundos à frente', 'Afundos sem carga', 'Avanços', 'Avanços com halteres', 'Dumbbell lunge'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -304,7 +304,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'lunges-atras',
     name: 'Lunges para trás',
-    aliases: ['Lunge para trás', 'Lunges atrás', 'Lunge invertido', 'Lunges invertidos', 'Afundos para trás', 'Lunges para trás com halteres', 'Reverse lunge'],
+    aliases: ['Lunge para trás', 'Lunges atrás', 'Lunge invertido', 'Lunges invertidos', 'Afundos para trás', 'Lunges para trás com halteres', 'Reverse lunge', 'Lunges para trás sem carga', 'Afundos atrás', 'Afundos invertidos', 'Avanços para trás'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -318,7 +318,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'step-up',
     name: 'Step-up',
-    aliases: ['Step ups', 'Step-up sem carga', 'Step-up com halteres', 'Subida ao banco', 'Subidas ao banco', 'Subida à caixa', 'Subidas à caixa', 'Subidas para o banco', 'Subidas para a caixa'],
+    aliases: ['Step ups', 'Step-up sem carga', 'Step-up com halteres', 'Subida ao banco', 'Subidas ao banco', 'Subida à caixa', 'Subidas à caixa', 'Subidas para o banco', 'Subidas para a caixa', 'Step-up sem carga nas mãos', 'Step-up no banco', 'Step-up na caixa', 'Subidas ao step', 'Dumbbell step-up'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -332,7 +332,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'saltos-caixa',
     name: 'Saltos à caixa',
-    aliases: ['Salto à caixa', 'Saltos à caixa baixa', 'Saltos para a caixa', 'Box jump', 'Box jumps'],
+    aliases: ['Salto à caixa', 'Saltos à caixa baixa', 'Saltos para a caixa', 'Box jump', 'Box jumps', 'Saltos para cima da caixa'],
     muscles: ['coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -346,7 +346,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'skipping',
     name: 'Skipping',
-    aliases: ['Skipping alto', 'Joelhos altos', 'High knees'],
+    aliases: ['Skipping alto', 'Joelhos altos', 'High knees', 'Corrida com joelhos altos'],
     muscles: ['coxas', 'gemeos', 'core'],
     lado: 'frente',
     steps: [
@@ -373,7 +373,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'elevacao-gemeos',
     name: 'Elevação de gémeos',
-    aliases: ['Elevações de gémeos', 'Elevação de gémeos em pé', 'Gémeos em pé', 'Elevação de gémeos com halteres', 'Elevação de calcanhares', 'Elevação na ponta dos pés', 'Elevação em pontas dos pés', 'Calf raise', 'Standing calf raise'],
+    aliases: ['Elevações de gémeos', 'Elevação de gémeos em pé', 'Gémeos em pé', 'Elevação de gémeos com halteres', 'Elevação de calcanhares', 'Elevação na ponta dos pés', 'Elevação em pontas dos pés', 'Calf raise', 'Standing calf raise', 'Gémeos de pé', 'Elevação de gémeos de pé', 'Elevação de gémeos sem carga', 'Standing calf raise (Dumbbell)'],
     muscles: ['gemeos'],
     lado: 'costas',
     steps: [
@@ -386,7 +386,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'gemeos-maquina',
     name: 'Gémeos na máquina',
-    aliases: ['Elevação de gémeos na máquina', 'Gémeos em pé na máquina', 'Standing calf raise (Machine)'],
+    aliases: ['Elevação de gémeos na máquina', 'Gémeos em pé na máquina', 'Standing calf raise (Machine)', 'Gémeos de pé na máquina', 'Elevação de gémeos em pé na máquina', 'Elevação de gémeos de pé na máquina'],
     muscles: ['gemeos'],
     lado: 'costas',
     steps: [
@@ -399,7 +399,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'soleo-sentado',
     name: 'Sóleo sentado',
-    aliases: ['Sóleo na máquina', 'Gémeos sentado', 'Gémeos sentados', 'Elevação de gémeos sentado', 'Elevação de sóleo sentado', 'Seated calf raise', 'Seated calf raise (Machine)'],
+    aliases: ['Sóleo na máquina', 'Gémeos sentado', 'Gémeos sentados', 'Elevação de gémeos sentado', 'Elevação de sóleo sentado', 'Seated calf raise', 'Seated calf raise (Machine)', 'Sóleo sentado na máquina', 'Gémeos sentado na máquina', 'Elevação de gémeos sentado na máquina', 'Elevação de calcanhares sentado', 'Calf raise sentado'],
     muscles: ['gemeos'],
     lado: 'costas',
     trabalha: 'sóleo',
@@ -413,7 +413,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'tibial-anterior',
     name: 'Tibial anterior',
-    aliases: ['Tibial', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise'],
+    aliases: ['Tibial', 'Elevação do tibial anterior', 'Tibial anterior na parede', 'Tibialis raise', 'Elevação do tibial', 'Tibial na parede', 'Tibialis anterior raise'],
     muscles: ['gemeos'],
     lado: 'frente',
     trabalha: 'frente da perna',
@@ -427,7 +427,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'wall-sit',
     name: 'Wall sit',
-    aliases: ['Cadeirinha', 'Agachamento na parede', 'Agachamento isométrico na parede', 'Cadeira na parede'],
+    aliases: ['Cadeirinha', 'Agachamento na parede', 'Agachamento isométrico na parede', 'Cadeira na parede', 'Cadeirinha na parede'],
     muscles: ['coxas', 'gluteos'],
     lado: 'frente',
     steps: [
@@ -441,7 +441,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'kettlebell-swing',
     name: 'Kettlebell swing',
-    aliases: ['Kettlebell swings', 'Swing com kettlebell', 'Swing', 'Balanço com kettlebell'],
+    aliases: ['Kettlebell swings', 'Swing com kettlebell', 'Swing', 'Balanço com kettlebell', 'KB swing', 'Kettlebell swing a duas mãos'],
     muscles: ['gluteos', 'coxas', 'core'],
     lado: 'costas',
     steps: [
@@ -470,7 +470,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'dead-bug',
     name: 'Dead bug',
-    aliases: ['Dead bugs', 'Deadbug'],
+    aliases: ['Dead bugs', 'Deadbug', 'Inseto morto'],
     muscles: ['core'],
     lado: 'frente',
     steps: [
@@ -498,7 +498,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'pallof-press',
     name: 'Pallof press',
-    aliases: ['Press Pallof', 'Pallof', 'Pallof press com elástico', 'Pallof press na polia'],
+    aliases: ['Press Pallof', 'Pallof', 'Pallof press com elástico', 'Pallof press na polia', 'Press Pallof com elástico', 'Press Pallof na polia', 'Pallof press com banda', 'Pallof press (Cable)', 'Pallof com elástico', 'Pallof na polia'],
     muscles: ['core'],
     lado: 'frente',
     steps: [
@@ -512,7 +512,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'pallof-hold',
     name: 'Pallof hold',
-    aliases: ['Pallof isométrico', 'Pallof press isométrico', 'Pallof hold com elástico'],
+    aliases: ['Pallof isométrico', 'Pallof press isométrico', 'Pallof hold com elástico', 'Pallof hold na polia'],
     muscles: ['core'],
     lado: 'frente',
     steps: [
@@ -526,7 +526,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'prancha',
     name: 'Prancha',
-    aliases: ['Prancha frontal', 'Prancha abdominal', 'Prancha nos antebraços', 'Plank', 'Front plank'],
+    aliases: ['Prancha frontal', 'Prancha abdominal', 'Prancha nos antebraços', 'Plank', 'Front plank', 'Prancha isométrica', 'Prancha de antebraços', 'Prancha ventral', 'Forearm plank'],
     muscles: ['core', 'ombros'],
     lado: 'frente',
     steps: [
@@ -540,7 +540,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'prancha-joelhos',
     name: 'Prancha com joelhos apoiados',
-    aliases: ['Prancha de joelhos', 'Prancha com os joelhos no chão', 'Prancha nos joelhos', 'Knee plank'],
+    aliases: ['Prancha de joelhos', 'Prancha com os joelhos no chão', 'Prancha nos joelhos', 'Knee plank', 'Prancha com apoio de joelhos', 'Prancha apoiada nos joelhos'],
     muscles: ['core', 'ombros'],
     lado: 'frente',
     steps: [
@@ -554,7 +554,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'prancha-lateral',
     name: 'Prancha lateral',
-    aliases: ['Pranchas laterais', 'Side plank'],
+    aliases: ['Pranchas laterais', 'Side plank', 'Prancha lateral isométrica'],
     muscles: ['core', 'ombros'],
     lado: 'frente',
     steps: [
@@ -568,7 +568,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'prancha-toque-ombros',
     name: 'Prancha com toque nos ombros',
-    aliases: ['Prancha com toques nos ombros', 'Toque nos ombros em prancha', 'Shoulder taps', 'Plank shoulder taps'],
+    aliases: ['Prancha com toques nos ombros', 'Toque nos ombros em prancha', 'Shoulder taps', 'Plank shoulder taps', 'Prancha com toque de ombros', 'Prancha alta com toque nos ombros'],
     muscles: ['core', 'ombros'],
     lado: 'frente',
     steps: [
@@ -609,7 +609,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'mountain-climbers',
     name: 'Mountain climbers',
-    aliases: ['Mountain climber', 'Escalador', 'Escaladores'],
+    aliases: ['Mountain climber', 'Escalador', 'Escaladores', 'Alpinista'],
     muscles: ['core', 'ombros', 'coxas'],
     lado: 'frente',
     steps: [
@@ -623,7 +623,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'abdominais',
     name: 'Abdominais',
-    aliases: ['Abdominal', 'Abdominais no chão', 'Crunch', 'Crunches'],
+    aliases: ['Abdominal', 'Abdominais no chão', 'Crunch', 'Crunches', 'Abdominal crunch', 'Crunch abdominal'],
     muscles: ['core'],
     lado: 'frente',
     steps: [
@@ -637,7 +637,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'elevacao-pernas-suspensao',
     name: 'Elevação de pernas em suspensão',
-    aliases: ['Elevação de pernas em suspensão na barra', 'Elevações de pernas em suspensão', 'Elevação de pernas na barra', 'Hanging leg raise'],
+    aliases: ['Elevação de pernas em suspensão na barra', 'Elevações de pernas em suspensão', 'Elevação de pernas na barra', 'Hanging leg raise', 'Elevação de pernas suspenso', 'Elevação de pernas pendurado', 'Elevação de pernas pendurado na barra'],
     muscles: ['core', 'antebracos'],
     lado: 'frente',
     steps: [
@@ -652,7 +652,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'supino-barra',
     name: 'Supino com barra',
-    aliases: ['Supino', 'Supino reto', 'Supino reto com barra', 'Supino plano', 'Supino plano com barra', 'Supino (barra)', 'Bench press', 'Bench press (Barbell)'],
+    aliases: ['Supino', 'Supino reto', 'Supino reto com barra', 'Supino plano', 'Supino plano com barra', 'Supino (barra)', 'Bench press', 'Bench press (Barbell)', 'Supino horizontal', 'Supino horizontal com barra', 'Barbell bench press', 'Flat bench press', 'Flat barbell bench press'],
     muscles: ['peito', 'triceps', 'ombros'],
     lado: 'frente',
     steps: [
@@ -666,7 +666,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'supino-halteres',
     name: 'Supino com halteres',
-    aliases: ['Supino reto com halteres', 'Supino plano com halteres', 'Supino (halteres)', 'Bench press (Dumbbell)', 'Dumbbell bench press'],
+    aliases: ['Supino reto com halteres', 'Supino plano com halteres', 'Supino (halteres)', 'Bench press (Dumbbell)', 'Dumbbell bench press', 'Supino horizontal com halteres', 'Flat dumbbell bench press'],
     muscles: ['peito', 'triceps', 'ombros'],
     lado: 'frente',
     steps: [
@@ -679,7 +679,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'chest-press',
     name: 'Chest press',
-    aliases: ['Chest press na máquina', 'Press de peito na máquina', 'Press de peito', 'Supino na máquina', 'Chest press (Machine)'],
+    aliases: ['Chest press na máquina', 'Press de peito na máquina', 'Press de peito', 'Supino na máquina', 'Chest press (Machine)', 'Chest press sentado', 'Supino sentado na máquina', 'Machine chest press', 'Seated chest press'],
     muscles: ['peito', 'triceps', 'ombros'],
     lado: 'frente',
     steps: [
@@ -693,7 +693,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'flexoes',
     name: 'Flexões',
-    aliases: ['Flexão', 'Flexões de braços', 'Flexão de braços', 'Push-up', 'Push-ups'],
+    aliases: ['Flexão', 'Flexões de braços', 'Flexão de braços', 'Push-up', 'Push-ups', 'Flexões no chão', 'Flexões de peito', 'Press-up'],
     muscles: ['peito', 'triceps', 'ombros', 'core'],
     lado: 'frente',
     steps: [
@@ -707,7 +707,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'flexoes-joelhos',
     name: 'Flexões com joelhos apoiados',
-    aliases: ['Flexões com os joelhos no chão', 'Knee push-up'],
+    aliases: ['Flexões com os joelhos no chão', 'Knee push-up', 'Flexões de braços com os joelhos no chão', 'Flexões com joelhos apoiados no chão', 'Flexões apoiadas nos joelhos', 'Kneeling push-up'],
     muscles: ['peito', 'triceps', 'ombros', 'core'],
     lado: 'frente',
     steps: [
@@ -721,7 +721,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'remada-sentada',
     name: 'Remada sentada',
-    aliases: ['Remada baixa', 'Remada sentada na polia', 'Remada sentada na máquina', 'Remada na polia baixa', 'Seated row', 'Seated cable row'],
+    aliases: ['Remada baixa', 'Remada sentada na polia', 'Remada sentada na máquina', 'Remada na polia baixa', 'Seated row', 'Seated cable row', 'Remada baixa na polia', 'Remo sentado', 'Remo sentado na polia', 'Remo sentado na máquina', 'Remo baixo', 'Remo na polia baixa', 'Seated row (Machine)', 'Cable row'],
     muscles: ['costas', 'biceps'],
     lado: 'costas',
     steps: [
@@ -734,7 +734,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'remada-halter',
     name: 'Remada com halter',
-    aliases: ['Remada com halteres', 'Remada unilateral', 'Remada unilateral com halter', 'Remada com halter a um braço', 'Remada a um braço', 'Dumbbell row', 'Single arm row'],
+    aliases: ['Remada com halteres', 'Remada unilateral', 'Remada unilateral com halter', 'Remada com halter a um braço', 'Remada a um braço', 'Dumbbell row', 'Single arm row', 'Remada com um braço', 'Remada serrote', 'Remo com halter', 'Remo com halteres', 'Remo com halter a um braço', 'Remo unilateral', 'Remo unilateral com halter', 'Remo a um braço', 'Remo com um braço', 'One arm row', 'One arm dumbbell row', 'Single arm dumbbell row'],
     muscles: ['costas', 'biceps'],
     lado: 'costas',
     steps: [
@@ -748,7 +748,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'puxada-frente',
     name: 'Puxada à frente',
-    aliases: ['Puxada', 'Puxada alta', 'Puxada na polia alta', 'Puxada na polia', 'Lat pulldown', 'Lat pulldown (Cable)', 'Lat pulldown (Machine)'],
+    aliases: ['Puxada', 'Puxada alta', 'Puxada na polia alta', 'Puxada na polia', 'Lat pulldown', 'Lat pulldown (Cable)', 'Lat pulldown (Machine)', 'Puxada frontal', 'Puxada alta à frente', 'Puxada à frente na polia', 'Puxada à frente na polia alta', 'Lat pull-down', 'Pulldown'],
     muscles: ['costas', 'biceps'],
     lado: 'costas',
     steps: [
@@ -776,7 +776,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'elevacoes-assistidas',
     name: 'Elevações assistidas',
-    aliases: ['Elevações assistidas na máquina', 'Elevações assistidas com elástico', 'Elevações com elástico', 'Elevações na barra assistidas', 'Assisted pull-up', 'Pull-up (Assisted)'],
+    aliases: ['Elevações assistidas na máquina', 'Elevações assistidas com elástico', 'Elevações com elástico', 'Elevações na barra assistidas', 'Assisted pull-up', 'Pull-up (Assisted)', 'Pull-up assistido', 'Band assisted pull-up'],
     muscles: ['costas', 'biceps', 'antebracos'],
     lado: 'costas',
     steps: [
@@ -790,7 +790,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'pull-over',
     name: 'Pull-over',
-    aliases: ['Pullover', 'Pull-over com halter', 'Pullover com halter', 'Dumbbell pullover', 'Pullover (Dumbbell)'],
+    aliases: ['Pullover', 'Pull-over com halter', 'Pullover com halter', 'Dumbbell pullover', 'Pullover (Dumbbell)', 'Dumbbell pull-over'],
     muscles: ['costas', 'peito'],
     lado: 'costas',
     steps: [
@@ -804,7 +804,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'press-ombros',
     name: 'Press de ombros',
-    aliases: ['Press de ombro', 'Press de ombros com halteres', 'Press de ombros sentado', 'Press de ombros na máquina', 'Desenvolvimento de ombros', 'Shoulder press', 'Shoulder press (Dumbbell)', 'Shoulder press (Machine)'],
+    aliases: ['Press de ombro', 'Press de ombros com halteres', 'Press de ombros sentado', 'Press de ombros na máquina', 'Desenvolvimento de ombros', 'Shoulder press', 'Shoulder press (Dumbbell)', 'Shoulder press (Machine)', 'Press de ombros sentado com halteres', 'Press de ombros com halteres sentado', 'Desenvolvimento com halteres', 'Desenvolvimento de ombros com halteres', 'Shoulder press com halteres', 'Shoulder press na máquina', 'Dumbbell shoulder press', 'Machine shoulder press', 'Seated shoulder press'],
     muscles: ['ombros', 'triceps'],
     lado: 'frente',
     steps: [
@@ -818,7 +818,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'elevacoes-laterais',
     name: 'Elevações laterais',
-    aliases: ['Elevação lateral', 'Elevações laterais com halteres', 'Elevação lateral com halteres', 'Lateral raise', 'Lateral raise (Dumbbell)'],
+    aliases: ['Elevação lateral', 'Elevações laterais com halteres', 'Elevação lateral com halteres', 'Lateral raise', 'Lateral raise (Dumbbell)', 'Elevações laterais de ombros', 'Dumbbell lateral raise', 'Side lateral raise'],
     muscles: ['ombros'],
     lado: 'frente',
     steps: [
@@ -831,7 +831,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'face-pull',
     name: 'Face pull',
-    aliases: ['Face pulls', 'Face pull na polia', 'Face pull com elástico', 'Face pull (Cable)'],
+    aliases: ['Face pulls', 'Face pull na polia', 'Face pull com elástico', 'Face pull (Cable)', 'Face pull com corda', 'Face pull na polia com corda', 'Face pull com banda'],
     muscles: ['ombros', 'costas'],
     lado: 'costas',
     steps: [
@@ -845,7 +845,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'curl-biceps',
     name: 'Curl de bíceps',
-    aliases: ['Curl de bíceps com halteres', 'Curl de bíceps com barra', 'Curl com halteres', 'Curl com barra', 'Biceps curl', 'Bicep curl', 'Bicep curl (Dumbbell)', 'Bicep curl (Barbell)'],
+    aliases: ['Curl de bíceps com halteres', 'Curl de bíceps com barra', 'Curl com halteres', 'Curl com barra', 'Biceps curl', 'Bicep curl', 'Bicep curl (Dumbbell)', 'Bicep curl (Barbell)', 'Curl de bíceps em pé', 'Curl de bíceps alternado', 'Dumbbell curl', 'Barbell curl', 'Dumbbell biceps curl', 'Barbell biceps curl'],
     muscles: ['biceps', 'antebracos'],
     lado: 'frente',
     steps: [
@@ -858,7 +858,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'triceps-polia',
     name: 'Tríceps na polia',
-    aliases: ['Tríceps na polia alta', 'Tríceps na polia com corda', 'Tríceps com corda', 'Extensão de tríceps na polia', 'Triceps pushdown', 'Triceps pressdown', 'Triceps pushdown (Cable)'],
+    aliases: ['Tríceps na polia alta', 'Tríceps na polia com corda', 'Tríceps com corda', 'Extensão de tríceps na polia', 'Triceps pushdown', 'Triceps pressdown', 'Triceps pushdown (Cable)', 'Tríceps na polia com barra', 'Extensão de tríceps na polia alta', 'Triceps push-down', 'Pushdown', 'Pushdown na polia', 'Triceps pushdown com corda', 'Rope pushdown', 'Cable pushdown'],
     muscles: ['triceps'],
     lado: 'costas',
     steps: [
@@ -872,7 +872,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'fundos-paralelas',
     name: 'Fundos nas paralelas',
-    aliases: ['Fundos', 'Fundos em paralelas', 'Dips', 'Triceps dip'],
+    aliases: ['Fundos', 'Fundos em paralelas', 'Dips', 'Triceps dip', 'Dips nas paralelas', 'Fundos de tríceps nas paralelas', 'Parallel bar dips'],
     muscles: ['triceps', 'peito', 'ombros'],
     lado: 'costas',
     steps: [
@@ -886,7 +886,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'farmer-walk',
     name: 'Farmer walk',
-    aliases: ['Farmer’s walk', 'Farmer carry', 'Farmer’s carry', 'Farmers walk', 'Farmers carry', 'Passeio do agricultor', 'Caminhada do agricultor'],
+    aliases: ['Farmer’s walk', 'Farmer carry', 'Farmer’s carry', 'Farmers walk', 'Farmers carry', 'Passeio do agricultor', 'Caminhada do agricultor', 'Farmer walk com halteres', 'Farmer walk com kettlebells'],
     muscles: ['antebracos', 'costas', 'core'],
     lado: 'frente',
     steps: [
@@ -900,7 +900,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'suspensao-barra',
     name: 'Suspensão na barra',
-    aliases: ['Suspensão na barra fixa', 'Suspensão passiva na barra', 'Dead hang', 'Bar hang'],
+    aliases: ['Suspensão na barra fixa', 'Suspensão passiva na barra', 'Dead hang', 'Bar hang', 'Suspensão passiva', 'Dead hang na barra'],
     muscles: ['antebracos', 'costas', 'ombros'],
     lado: 'frente',
     steps: [
@@ -915,7 +915,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'rotacao-externa-elastico',
     name: 'Rotação externa com elástico',
-    aliases: ['Rotação externa do ombro com elástico', 'Rotação externa do ombro', 'Rotação externa de ombro com elástico', 'Rotadores do ombro', 'Rotadores do ombro com elástico'],
+    aliases: ['Rotação externa do ombro com elástico', 'Rotação externa do ombro', 'Rotação externa de ombro com elástico', 'Rotadores do ombro', 'Rotadores do ombro com elástico', 'Rotação externa com banda', 'Rotação externa do ombro com banda'],
     muscles: ['ombros'],
     lado: 'costas',
     steps: [
@@ -929,7 +929,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'ytw',
     name: 'Y-T-W',
-    aliases: ['YTW', 'Y T W', 'Y-T-W no chão', 'Y-T-W deitado'],
+    aliases: ['YTW', 'Y T W', 'Y-T-W no chão', 'Y-T-W deitado', 'YTW no chão', 'YTW deitado'],
     muscles: ['ombros', 'costas'],
     lado: 'costas',
     steps: [
@@ -943,7 +943,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'mobilidade-90-90',
     name: '90/90',
-    aliases: ['90/90 da anca', 'Anca 90/90', 'Mobilidade da anca 90/90', 'Rotação da anca 90/90', '90/90 hip switch'],
+    aliases: ['90/90 da anca', 'Anca 90/90', 'Mobilidade da anca 90/90', 'Rotação da anca 90/90', '90/90 hip switch', 'Mobilidade 90/90'],
     muscles: ['gluteos', 'coxas'],
     lado: 'costas',
     steps: [
@@ -957,7 +957,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'flexores-anca',
     name: 'Alongamento dos flexores da anca',
-    aliases: ['Flexores da anca', 'Mobilidade dos flexores da anca', 'Alongamento de flexores da anca', 'Hip flexor stretch'],
+    aliases: ['Flexores da anca', 'Mobilidade dos flexores da anca', 'Alongamento de flexores da anca', 'Hip flexor stretch', 'Kneeling hip flexor stretch', 'Half kneeling hip flexor stretch'],
     muscles: ['coxas'],
     lado: 'frente',
     trabalha: 'flexores da anca',
@@ -972,7 +972,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'abertura-anca-elastico',
     name: 'Abertura da anca com elástico',
-    aliases: ['Abertura de anca com elástico', 'Abertura das ancas com elástico', 'Abdução da anca sentado com elástico'],
+    aliases: ['Abertura de anca com elástico', 'Abertura das ancas com elástico', 'Abdução da anca sentado com elástico', 'Abertura da anca com banda', 'Abdução da anca sentado com banda', 'Seated banded hip abduction'],
     muscles: ['gluteos'],
     lado: 'costas',
     steps: [
@@ -985,7 +985,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'mobilidade-tornozelo',
     name: 'Mobilidade do tornozelo',
-    aliases: ['Mobilidade de tornozelo', 'Tornozelo', 'Mobilidade do tornozelo na parede', 'Joelho à parede'],
+    aliases: ['Mobilidade de tornozelo', 'Tornozelo', 'Mobilidade do tornozelo na parede', 'Joelho à parede', 'Mobilidade do tornozelo contra a parede', 'Knee to wall', 'Ankle mobility'],
     muscles: ['gemeos'],
     lado: 'costas',
     trabalha: 'tornozelo e gémeos',
@@ -1001,7 +1001,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'bicicleta',
     name: 'Bicicleta',
-    aliases: ['Bicicleta estática', 'Bicicleta estacionária', 'Bicicleta de ginásio'],
+    aliases: ['Bicicleta estática', 'Bicicleta estacionária', 'Bicicleta de ginásio', 'Bicicleta fixa', 'Bicicleta indoor', 'Stationary bike', 'Exercise bike', 'Indoor bike'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -1014,7 +1014,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'remo-ergometro',
     name: 'Remo',
-    aliases: ['Remo ergómetro', 'Remo estático', 'Remo indoor', 'Máquina de remo', 'Rowing', 'Rowing machine'],
+    aliases: ['Remo ergómetro', 'Remo estático', 'Remo indoor', 'Máquina de remo', 'Rowing', 'Rowing machine', 'Remoergómetro', 'Ergómetro de remo', 'Máquina de remar', 'Rower', 'Indoor rowing'],
     muscles: ['cardio', 'coxas', 'gluteos', 'costas', 'biceps'],
     lado: 'frente',
     steps: [
@@ -1028,7 +1028,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'passadeira',
     name: 'Passadeira',
-    aliases: ['Corrida na passadeira', 'Passadeira rolante', 'Treadmill'],
+    aliases: ['Corrida na passadeira', 'Passadeira rolante', 'Treadmill', 'Passadeira elétrica', 'Tapete rolante', 'Caminhada na passadeira', 'Treadmill running'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -1042,7 +1042,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'eliptica',
     name: 'Elíptica',
-    aliases: ['Crosstrainer', 'Cross trainer', 'Bicicleta elíptica', 'Máquina elíptica', 'Elliptical', 'Elliptical trainer'],
+    aliases: ['Crosstrainer', 'Cross trainer', 'Bicicleta elíptica', 'Máquina elíptica', 'Elliptical', 'Elliptical trainer', 'Elliptical machine'],
     muscles: ['cardio', 'coxas', 'gluteos', 'gemeos'],
     lado: 'frente',
     steps: [
@@ -1055,7 +1055,7 @@ export const EXERCISE_GUIDE = [
   {
     id: 'air-bike',
     name: 'Air bike',
-    aliases: ['Airbike', 'Assault bike', 'Bicicleta de ar'],
+    aliases: ['Airbike', 'Assault bike', 'Bicicleta de ar', 'Assault air bike', 'Fan bike', 'Echo bike'],
     muscles: ['cardio', 'coxas', 'gluteos', 'ombros', 'costas'],
     lado: 'frente',
     steps: [
@@ -1095,6 +1095,7 @@ const EQUIPMENT = new Set(['maquina', 'polia', 'corda', 'halter', 'elastico', 'b
 const COUNT_SUFFIX = / (?:cada|por) (lado|perna|braco)$/;
 
 function singular(word) {
+  if (word === 'ups') return 'up'; // step-ups, push-ups, pull-ups
   if (word.length <= 3 || word.endsWith('ss')) return word;
   if (word.endsWith('oes')) return `${word.slice(0, -3)}ao`;
   if (word.endsWith('ais')) return `${word.slice(0, -3)}al`;
@@ -1139,23 +1140,25 @@ export function normalizeExerciseName(name) {
 /* Os nomes que servem a mais de uma versão do exercício: abrem a explicação de
    uma delas, e a app diz qual é (`versao`). */
 const WIDE_NAMES = [
-  'Supino', 'Supino reto', 'Supino plano', 'Bench press', 'Press de peito',
+  'Supino', 'Supino reto', 'Supino plano', 'Supino horizontal', 'Bench press', 'Flat bench press', 'Press de peito',
+  'Leg curl',
   'Fundos', 'Dips', 'Triceps dip',
-  'Remada com halteres', 'Remada unilateral', 'Remada a um braço', 'Dumbbell row', 'Single arm row',
-  'Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta',
+  'Remada com halteres', 'Remada unilateral', 'Remada a um braço', 'Remada com um braço', 'Dumbbell row', 'Single arm row', 'One arm row',
+  'Remo unilateral', 'Remo a um braço', 'Remo com um braço',
+  'Puxada', 'Puxada alta', 'Puxada na polia', 'Puxada na polia alta', 'Pulldown',
   'Elevações', 'Rotação externa do ombro', 'Rotadores do ombro',
-  'Agachamento com halteres', 'Ponte', 'Hip thrust na máquina', 'Hip thrust (Machine)',
-  'Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl',
-  'Swing', 'Pallof', 'Flexores da anca', 'Tornozelo',
+  'Agachamento com halteres', 'Dumbbell squat', 'Ponte', 'Hip thrust na máquina', 'Hip thrust (Machine)',
+  'Nórdico', 'Curl nórdico', 'Nordic curl', 'Nordic hamstring curl', 'Nordic hamstring', 'Flexão nórdica',
+  'Swing', 'Pallof', 'Pallof com elástico', 'Pallof na polia', 'Flexores da anca', 'Tornozelo',
 ];
 const WIDE_KEYS = new Set(WIDE_NAMES.map(normalizeExerciseName));
-/* «Remada com halteres» só difere de «Remada com halter» no plural. */
-const WIDE_WORDS = new Set(WIDE_NAMES.map((n) => parse(n).words.join(' ')));
+/* «Remada com halteres» só difere de «Remada com halter» no plural; o mesmo com «Remo». */
+const WIDE_WORDS = new Set([...WIDE_NAMES, 'Remo com halteres'].map((n) => parse(n).words.join(' ')));
 
 /* Sem a palavra de ligação, este nome tanto é de gémeos como do tibial. */
 const NEEDS_LINKS = new Set(['elevacao ponta pes']);
-/* «Elevações» são as da barra; «Elevação» sozinha pode ser qualquer uma. */
-const TOO_VAGUE = new Set(['elevacao']);
+/* «Elevações» são as da barra; «Elevação», sozinha ou com elástico, pode ser qualquer uma. */
+const TOO_VAGUE = new Set(['elevacao', 'elevacao elastico']);
 
 /* «Rotação externa (cada perna)» não é a do ombro. O core serve aos dois. */
 const LEG = new Set(['coxas', 'gluteos', 'gemeos', 'core']);
