@@ -148,7 +148,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       }
       if (!(await aplicarLeitura(pendingReadingRef.current))) { setAskLeave(false); return; }
       setPendingReading(null);
-      /* Guardar confirma (20.ª crítica, P2): o ecrã fechava sem uma palavra. POR APROVAR: «Diploma guardado.»
+      /* Guardar confirma (20.ª crítica, P2): o ecrã fechava sem uma palavra. Aprovado pelo Rui (2026-12-24): «Diploma guardado.»
          e «Memórias guardadas.». */
       showToast(diplomaOnly ? 'Diploma guardado.' : 'Memórias guardadas.', { haptic: 'success' });
       onClose?.();

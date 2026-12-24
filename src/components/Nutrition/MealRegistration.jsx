@@ -461,7 +461,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
     if (antes && juntadas.length) {
       const seqDepois = readSeqRef.current;
-      // POR APROVAR (20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
+      // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
       avisoComAnular(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
         setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
         /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;

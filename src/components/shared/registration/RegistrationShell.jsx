@@ -28,7 +28,7 @@ import '../../../styles/v2-registo-partilhado.css';
    `overlays`: o que mais flutua por cima do registo (o aviso das métricas em
    falta da Corrida, o diálogo dos dados incompletos). */
 export const REG_ERROR_ID = 'reg-save-error';
-// POR APROVAR (20.ª crítica, P2): o aviso de saída com o limite do dia.
+// Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): o aviso de saída com o limite do dia.
 export const QUOTA_LEAVE_TEXT = 'Hoje já não dá para guardar. Se saíres, o que escreveste fica no rascunho para amanhã.';
 
 export { focusMissingField };

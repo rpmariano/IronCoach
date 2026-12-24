@@ -166,7 +166,7 @@ const RACE_ELEVATION_LIMITS = [0, 30000];
 /* A subida por km (20.ª crítica, P2): 99 999 m em 21,1 km passava, e o hub dava 367:41 /km. Um
    quilómetro vertical sobe 1000 m num km; acima disso, por km, não há prova. */
 const MAX_ELEVATION_PER_KM = 1000;
-// POR APROVAR (20.ª crítica, P2).
+// Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2).
 export const ELEVATION_TOO_HIGH_TEXT = 'É mais de 1000 m de subida por km. Confirma o valor, em metros.';
 /** A subida da prova acima do que cabe na distância, ou null (sem distância ou sem subida, nada). */
 export function raceClimbPerKmProblem(climb, km) {
