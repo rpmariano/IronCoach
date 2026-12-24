@@ -341,3 +341,36 @@ describe('RaceHubView — memórias depois da prova', () => {
     await waitFor(() => expect(sheet.querySelector('img[alt="Medalha da prova"]')).toHaveAttribute('src', 'https://signed/user-1/race-1/medal.jpg'));
   });
 });
+
+// 20.ª crítica, P2: guardar o diploma fechava o ecrã sem confirmar nada.
+describe('RaceMemoriesSheet — guardar confirma', () => {
+  it.each([[true, 'Diploma guardado.'], [false, 'Memórias guardadas.']])('diplomaOnly=%s: «%s»', async (diplomaOnly, frase) => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    const onClose = vi.fn();
+    render(<ToastProvider><RaceMemoriesSheet race={RACE} userId="user-1" diplomaOnly={diplomaOnly} onSaved={vi.fn()} onClose={onClose} /></ToastProvider>);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => {
+      fireEvent.change(inputDaEtiqueta(diplomaOnly ? 'Adicionar o diploma' : 'Adicionar a medalha'), { target: { files: [ficheiroImagem()] } });
+    });
+    fireEvent.click(screen.getByTestId('race-memories-save'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+  });
+
+  it('se falhar, não confirma', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.uploadError = { message: 'rede' };
+    try {
+      render(<ToastProvider><RaceMemoriesSheet race={RACE} userId="user-1" onClose={vi.fn()} /></ToastProvider>);
+      await screen.findByTestId('race-memories-save');
+      await act(async () => {
+        fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem()] } });
+      });
+      fireEvent.click(screen.getByTestId('race-memories-save'));
+      expect(await screen.findByText('Memórias por guardar')).toBeInTheDocument();
+      expect(screen.queryByText('Memórias guardadas.')).toBeNull();
+    } finally {
+      mocks.uploadError = null;
+    }
+  });
+});

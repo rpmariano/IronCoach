@@ -7,6 +7,7 @@ import Warning, { WarningAction } from '../shared/Warning';
 import UnsavedChangesModal from '../shared/UnsavedChangesModal';
 import RaceMemoriesFields from './RaceMemoriesFields';
 import { useAppStore } from '../../store';
+import { useToast } from '../shared/ToastProvider';
 import { pickDiploma, pickMedal, pickPhotos, signRaceMemories, persistRaceMemories, MAX_RACE_PHOTOS } from '../../utils/raceMemories';
 import { applyDiplomaToRun } from '../../utils/diplomaReading';
 import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
@@ -35,6 +36,7 @@ import DiplomaReadingCard, { useDiplomaReading } from './DiplomaReadingCard';
    oficial de chip e a classificação em runs.details, na hora. O diploma em
    si continua a guardar-se com "Guardar as memórias". */
 export default function RaceMemoriesSheet({ race, run = null, userId, onClose, onSaved, diplomaOnly = false }) {
+  const { showToast } = useToast();
   const [diploma, setDiploma] = useState(null);
   const [medal, setMedal] = useState(null);
   const [photos, setPhotos] = useState([]);
@@ -146,6 +148,9 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       }
       if (!(await aplicarLeitura(pendingReadingRef.current))) { setAskLeave(false); return; }
       setPendingReading(null);
+      /* Guardar confirma (20.ª crítica, P2): o ecrã fechava sem uma palavra. POR APROVAR: «Diploma guardado.»
+         e «Memórias guardadas.». */
+      showToast(diplomaOnly ? 'Diploma guardado.' : 'Memórias guardadas.', { haptic: 'success' });
       onClose?.();
     } catch (err) {
       console.error('Falha a guardar as memórias da prova', err);
