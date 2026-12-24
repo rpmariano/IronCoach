@@ -14,6 +14,7 @@ import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 import { dayStatus as estadoDoDia, openPlanItems, raceRegisterable } from '../../utils/raceDayPhase';
 import { dayOfRaceFixLabel, detectPlanDivergence } from '../../utils/planDivergence';
 import usePlanFix from './usePlanFix';
+import { usePlanoScreenStore } from '../../store/planoScreenStore';
 import MealSheet from './MealSheet';
 import { CarolTalkButton } from '../shared/CarolActions';
 import PrescriptionExercises from '../shared/PrescriptionExercises';
@@ -209,8 +210,32 @@ export default function PlanoScreen({ onClose }) {
      ABERTAS — assim uma semana que apareça depois (o plano cresce quando a
      Carol detalha o microciclo seguinte) nasce fechada, sem precisar de
      ser reconciliada aqui. */
-  const [openWeeks, setOpenWeeks] = useState(() => new Set());
-  const initialisedRef = useRef(false);
+  /* De volta de um registo (20.ª crítica, P2): as semanas que estavam abertas e o «Registar» de onde se
+     saiu; o ecrã não rola para hoje. */
+  const [volta] = useState(() => {
+    const s = usePlanoScreenStore.getState().saved;
+    return s?.today === today ? s : null;
+  });
+  const [openWeeks, setOpenWeeks] = useState(() => new Set(volta?.openWeeks || []));
+  const initialisedRef = useRef(!!volta);
+  useEffect(() => {
+    if (initialisedRef.current) usePlanoScreenStore.getState().save({ today, openWeeks: [...openWeeks], back: null });
+  }, [openWeeks, today]);
+  const registarDe = (testId, abrir) => {
+    usePlanoScreenStore.getState().save({ today, openWeeks: [...openWeeks], back: testId });
+    abrir();
+  };
+  // Declarado depois do useFocusTitleOnOpen: o setTimeout dele corre primeiro, este fica com o foco.
+  useEffect(() => {
+    if (!volta?.back) return undefined;
+    const t = setTimeout(() => {
+      const el = document.querySelector(`[data-testid="${CSS.escape(volta.back)}"]`);
+      if (!el) return;
+      el.scrollIntoView?.({ block: 'center' });
+      el.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [volta]);
   useEffect(() => {
     if (initialisedRef.current || weeks.length === 0) return;
     initialisedRef.current = true;
@@ -233,7 +258,7 @@ export default function PlanoScreen({ onClose }) {
      plano (hoje caiu num intervalo sem item), cai na semana atual, com o cabeçalho ao topo. */
   const currentWeekRef = useRef(null);
   const todayRef = useRef(null);
-  const jaRolouRef = useRef(false);
+  const jaRolouRef = useRef(!!volta);
   useEffect(() => {
     // Uma vez só, à entrada: sem esta guarda, abrir ou fechar qualquer
     // semana puxava o ecrã de volta para a de hoje a meio da leitura.
@@ -481,13 +506,13 @@ export default function PlanoScreen({ onClose }) {
                       <p key={it.id} className="v2-plano-note">{it.notes.trim()}</p>
                     ))}
                     {abertos.map((it) => (
-                      <RegisterButton key={`reg-${it.id}`} className="v2-plano-reg" data-testid={`plano-registar-${it.id}`} onClick={() => useAppStore.getState().registerPlanItem(it)} what={planItemTitle(it)}>
+                      <RegisterButton key={`reg-${it.id}`} className="v2-plano-reg" data-testid={`plano-registar-${it.id}`} onClick={() => registarDe(`plano-registar-${it.id}`, () => useAppStore.getState().registerPlanItem(it))} what={planItemTitle(it)}>
                         {abertos.length > 1 ? `Registar ${planItemTitle(it)}` : 'Registar'}
                       </RegisterButton>
                     ))}
                     {/* A prova regista-se aqui com a regra das Provas e do Calendário: da partida em diante. */}
                     {prova && raceRegisterable(prova, { runs, today }) && (
-                      <RegisterButton className="v2-plano-reg" data-testid={`plano-registar-prova-${prova.id}`} onClick={() => useAppStore.getState().openRaceRun(prova.id)} aria-label={`Registar a prova: ${prova.name || 'prova'}`} />
+                      <RegisterButton className="v2-plano-reg" data-testid={`plano-registar-prova-${prova.id}`} onClick={() => registarDe(`plano-registar-prova-${prova.id}`, () => useAppStore.getState().openRaceRun(prova.id))} aria-label={`Registar a prova: ${prova.name || 'prova'}`} />
                     )}
                     {meals && (
                       <button type="button" data-testid={`plano-refeicoes-${d.dateISO}`} onClick={() => setMealDay({ dateISO: d.dateISO, items: d.items })} className="v2-plano-act">
