@@ -31,7 +31,7 @@ vi.mock('../../lib/supabase', () => ({
   // O hub pede o balanço à Carol ao montar (RaceBalanceCard); a persiana
   // pede a leitura do diploma (analyze-diploma).
   invokeEdgeFunctionWithTimeout: (fn) => (fn === 'analyze-diploma'
-    ? Promise.resolve(mocks.diploma || { data: null, error: 'Não consegui ler nada neste diploma.' })
+    ? Promise.resolve(mocks.wait).then(() => mocks.diploma || { data: null, error: 'Não consegui ler nada neste diploma.' })
     : Promise.resolve({ data: { model_message: { id: 'm1', content: 'Balanço de teste.' }, suggestions: [] }, error: null })),
 }));
 vi.mock('../../lib/image', () => ({
@@ -57,6 +57,7 @@ beforeEach(() => {
   mocks.removed.length = 0;
   mocks.uploadError = null;
   mocks.diploma = null;
+  mocks.wait = null;
   useAppStore.setState({ profile: PROFILE, raceEvents: [RACE], runs: [RACE_RUN] });
 });
 
@@ -93,13 +94,65 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     expect(leitura).toHaveTextContent('Fica na corrida, por cima do que estava, quando guardares as memórias.');
 
     await act(async () => { fireEvent.click(screen.getByTestId('race-memories-save')); });
-    await waitFor(() => expect(mocks.updates[0]).toEqual({ table: 'runs', id: 'run-1', payload: { details: {
+    await waitFor(() => expect(mocks.updates.find((u) => u.table === 'runs')).toEqual({ table: 'runs', id: 'run-1', payload: { details: {
       official_time_seconds: 3087, position: 1668, age_group_position: 226, gun_time_seconds: 3111, official_splits: [{ km: 5, seconds: 1515 }],
     } } }));
     // A corrida no store já leva o tempo oficial — o hub redesenha sem recarregar.
     expect(useAppStore.getState().runs[0].details.official_time_seconds).toBe(3087);
-    // E o diploma guarda-se com ela.
-    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'race_events')).toBe(true));
+    // E o diploma guarda-se antes dela: sem ele gravado, a corrida não muda.
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
+  });
+
+  /* Revisão da 20.ª, ponto 1: guardar (ou «Guardar e sair») a meio da leitura perdia-a, e a corrida
+     ficava sem o tempo oficial. O «Guardar» espera por ela, em «A guardar…». */
+  it('guardar a meio da leitura: espera por ela e leva-a para a corrida', async () => {
+    let fim; mocks.wait = new Promise((r) => { fim = r; });
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    const g = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await screen.findByAltText('Diploma da prova');
+    expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'reading');
+    await act(async () => { fireEvent.click(g); });
+    expect(g).toHaveTextContent('A guardar…');
+    expect(g).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => { fim(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
+    expect(mocks.updates[1].payload.details.official_time_seconds).toBe(3087);
+  });
+
+  it('o caminho contrário: a leitura falha a meio do guardar e grava-se só o diploma', async () => {
+    let fim; mocks.wait = new Promise((r) => { fim = r; });
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    const g = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await act(async () => { fireEvent.click(g); });
+    await act(async () => { fim(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events']);
+  });
+
+  it('o diploma que falha a gravar: a corrida não muda sem ele', async () => {
+    mocks.diploma = { data: { reading: TEJO }, error: null };
+    mocks.uploadError = { message: 'rede' };
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} run={RACE_RUN} userId="user-1" onClose={onClose} />);
+    await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('d.jpg')] } }); });
+    await waitFor(() => expect(screen.getByTestId('diploma-reading')).toHaveAttribute('data-status', 'applied'));
+    await act(async () => { fireEvent.click(screen.getByTestId('race-memories-save')); });
+    expect(await screen.findByText('Memórias por guardar')).toBeInTheDocument();
+    expect(mocks.updates.filter((u) => u.table === 'runs')).toEqual([]);
+    expect(useAppStore.getState().runs[0].details).toBeUndefined();
+    // Repetir com o envio de volta: grava o diploma e depois a leitura.
+    mocks.uploadError = null;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.map((u) => u.table)).toEqual(['race_events', 'runs']);
   });
 
   it('sair com alterações pergunta (a seta, o Escape); «Sair sem guardar» não muda a corrida', async () => {

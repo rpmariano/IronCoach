@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Award } from 'lucide-react';
 import { useEscapeClose } from '../shared/Sheet';
 import PfsScreenV2 from '../Perfil/PfsScreenV2';
@@ -48,7 +48,15 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
   const diplomaReading = useDiplomaReading();
   /* A leitura do diploma fica à espera do «Guardar» (20.ª crítica, P1 8): aplicava-se logo à corrida, por
      cima do que estava, e sair sem guardar deixava os números mudados e a corrida sem o diploma. */
-  const [pendingReading, setPendingReading] = useState(null);
+  const [pendingReading, setPendingReadingState] = useState(null);
+  const pendingReadingRef = useRef(null);
+  const setPendingReading = (r) => { pendingReadingRef.current = r; setPendingReadingState(r); };
+  /* Guardar a meio da leitura (revisão da 20.ª, ponto 1): o «Guardar» espera por ela, com o botão em
+     «A guardar…»; lendo, vai para a corrida; falhando, grava-se só o diploma. */
+  const readingPromiseRef = useRef(null);
+  // As memórias já gravadas, quando só falhou a leitura na corrida: repetir não as grava outra vez.
+  const memoriesSavedRef = useRef(false);
+  const mudou = () => { memoriesSavedRef.current = false; setDirty(true); };
 
   // O que já está guardado, com as URLs assinadas na hora (bucket privado).
   useEffect(() => {
@@ -71,19 +79,28 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
     setError(err);
     if (memory) {
       setDiploma(memory);
-      setDirty(true);
+      mudou();
       /* Só há onde aplicar com a corrida registada; um PDF não se lê. A
          leitura aplica-se SOZINHA: o diploma é o documento oficial da prova
          e ganha ao que foi escrito à mão (pedido do utilizador). */
       setPendingReading(null);
       if (run?.id) {
-        const reading = await diplomaReading.ask(memory);
-        if (reading) { setPendingReading(reading); diplomaReading.markApplied(); }
+        const p = diplomaReading.ask(memory).then((reading) => {
+          if (readingPromiseRef.current !== p) return null;
+          readingPromiseRef.current = null;
+          if (reading) { setPendingReading(reading); diplomaReading.markApplied(); }
+          return reading;
+        });
+        readingPromiseRef.current = p;
+        await p;
+      } else {
+        readingPromiseRef.current = null;
       }
     }
   };
 
-  // Ao guardar: a leitura vai para a corrida antes do diploma; falhando, nada se grava e fica para repetir.
+  // Ao guardar: a leitura vai para a corrida depois do diploma (sem ele gravado, a corrida não muda);
+  // falhando, o diploma fica guardado e a leitura fica para repetir.
   const aplicarLeitura = async (reading) => {
     if (!reading || !run?.id) return true;
     diplomaReading.markApplying();
@@ -102,29 +119,33 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
   const onMedalFile = async (file) => {
     const { memory, error: err } = await pickMedal(file);
     setError(err);
-    if (memory) { setMedal(memory); setDirty(true); }
+    if (memory) { setMedal(memory); mudou(); }
   };
   const onPhotoFiles = async (files) => {
     const { added, error: err } = await pickPhotos(files, photos.length);
     setError(err);
     // Teto outra vez no estado: duas seleções seguidas contavam com o mesmo `length`.
-    if (added.length) { setPhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); setDirty(true); }
+    if (added.length) { setPhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); mudou(); }
   };
 
   const save = async () => {
     if (!race?.id || !userId) return;
     setSaving(true);
     setSaveFailed(false);
-    if (!(await aplicarLeitura(pendingReading))) { setSaving(false); setAskLeave(false); return; }
-    setPendingReading(null);
+    if (readingPromiseRef.current) await readingPromiseRef.current;
     try {
-      const patch = await persistRaceMemories({ userId, raceId: race.id, current: race, diploma, medal, photos });
-      if (onSaved) {
-        onSaved(patch);
-      } else {
-        const store = useAppStore.getState();
-        store.setRaceEvents((store.raceEvents || []).map(e => (e.id === race.id ? { ...e, ...patch } : e)));
+      if (!memoriesSavedRef.current) {
+        const patch = await persistRaceMemories({ userId, raceId: race.id, current: race, diploma, medal, photos });
+        memoriesSavedRef.current = true;
+        if (onSaved) {
+          onSaved(patch);
+        } else {
+          const store = useAppStore.getState();
+          store.setRaceEvents((store.raceEvents || []).map(e => (e.id === race.id ? { ...e, ...patch } : e)));
+        }
       }
+      if (!(await aplicarLeitura(pendingReadingRef.current))) { setAskLeave(false); return; }
+      setPendingReading(null);
       onClose?.();
     } catch (err) {
       console.error('Falha a guardar as memórias da prova', err);
@@ -176,9 +197,9 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
             onDiplomaFile={onDiplomaFile}
             onMedalFile={onMedalFile}
             onPhotoFiles={onPhotoFiles}
-            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); setPendingReading(null); setDirty(true); }}
-            onRemoveMedal={() => { setMedal(null); setDirty(true); }}
-            onRemovePhoto={(i) => { setPhotos(prev => prev.filter((_, idx) => idx !== i)); setDirty(true); }}
+            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); readingPromiseRef.current = null; setPendingReading(null); mudou(); }}
+            onRemoveMedal={() => { setMedal(null); mudou(); }}
+            onRemovePhoto={(i) => { setPhotos(prev => prev.filter((_, idx) => idx !== i)); mudou(); }}
             error={error}
             afterDiploma={(
               <DiplomaReadingCard
