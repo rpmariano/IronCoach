@@ -277,7 +277,7 @@ aceite:
   `proposto`. Se o aceite falhar a meio, a recusa não segue: deixava o atleta
   sem os treinos antigos e sem os novos. `answerPlan` devolve `{ ok, reason }`,
   com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
-  `a_meio`, e `already: true` quando o plano já estava aceite por outro pedido;
+  `a_meio`, e `already: true` quando outro pedido já a tinha aceitado ou recusado;
   `respondToPlan` devolve só o `ok`. Com `shared: true`, a resposta é a de outro
   pedido do mesmo aparelho, que já corria: só esse, que não traz a marca, diz à
   Carol o que ele decidiu. O que está a correr lê-se em `planAnswering`

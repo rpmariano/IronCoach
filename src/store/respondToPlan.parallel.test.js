@@ -863,14 +863,37 @@ describe('o motivo da resposta (answerPlan)', () => {
     montar();
     a = await aparelho();
     expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
-    expect(await ate(a.motivo(true))).toEqual([{ ok: false, reason: 'recusada' }]);
-    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
+    expect(await ate(a.motivo(true))).toEqual([{ ok: false, reason: 'recusada', already: true }]);
+    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', already: true }]);
+  });
+
+  it('recusar o que já estava recusado noutro aparelho: leva a marca, também se chegar a meio', async () => {
+    montar();
+    const [a, b] = [await aparelho(), await aparelho()];
+    expect(await ate(b.motivo(false))).toEqual([{ ok: true, reason: 'recusada' }]);
+    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', already: true }]);
+    // Os dois leem-na por responder: só um a recusa.
+    montar();
+    const juntos = await ate(a.motivo(false), b.motivo(false));
+    expect(juntos.every((r) => r.ok && r.reason === 'recusada')).toBe(true);
+    expect(juntos.filter((r) => !r.already)).toHaveLength(1);
+  });
+
+  it('a recusa gravou e a resposta perdeu-se: repetir leva a marca', async () => {
+    montar();
+    const a = await aparelho();
+    db.fail = (c) => (c.data?.status === 'recusado' ? 'depois' : null);
+    expect(await ate(a.motivo(false))).toEqual([{ ok: false, reason: 'falhou' }]);
+    db.fail = null;
+    expect(await ate(a.motivo(false))).toEqual([{ ok: true, reason: 'recusada', already: true }]);
   });
 
   it('a contrária que esperou ouve o que ficou', async () => {
     montar();
     const a = await aparelho();
     expect(await ate(a.motivo(true), a.motivo(false))).toEqual([{ ok: true, reason: 'aceite' }, { ok: false, reason: 'aceite', already: true, shared: true }]);
+    montar();
+    expect(await ate(a.motivo(false), a.motivo(true))).toEqual([{ ok: true, reason: 'recusada' }, { ok: false, reason: 'recusada', already: true, shared: true }]);
   });
 
   it('dois toques seguidos partilham o mesmo aceite: só o segundo sabe que a resposta é de outro pedido', async () => {
@@ -912,7 +935,7 @@ describe('o motivo da resposta (answerPlan)', () => {
     montar();
     const a = await aparelho();
     muda({ status: 'recusado' });
-    expect(await ate(a.motivo(true))).toEqual([{ ok: false, reason: 'recusada' }]);
+    expect(await ate(a.motivo(true))).toEqual([{ ok: false, reason: 'recusada', already: true }]);
   });
 });
 

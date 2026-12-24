@@ -1134,7 +1134,7 @@ export const useAppStore = create((set, get) => ({
 
   /* A mesma resposta, com o motivo: { ok, reason }. `ok` é o booleano da respondToPlan (ficou
      como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. Com
-     `already: true`, o plano já estava aceite: não foi este pedido que o aceitou. Com
+     `already: true`, a proposta já estava aceite, ou recusada: não foi este pedido que o fez. Com
      `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
      traz a marca, a diz à Carol. */
   answerPlan: (planId, accept) => {
@@ -1146,7 +1146,7 @@ export const useAppStore = create((set, get) => ({
       const still = accountGuard(get);
       return running.promise.catch(() => null).then((answer) => {
         if (!still()) return { ok: false, reason: PLAN_ANSWER.FALHOU };
-        if (answer?.ok) return { ok: false, reason: answer.reason, ...(answer.reason === PLAN_ANSWER.ACEITE ? { already: true } : {}), shared: true };
+        if (answer?.ok) return { ok: false, reason: answer.reason, already: true, shared: true };
         return get().answerPlan(planId, accept);
       });
     }
@@ -1216,7 +1216,7 @@ export const useAppStore = create((set, get) => ({
       if (!still()) return failed();
       const accepted = !plan || plan.status === 'aceite';
       if (plan?.status === 'proposto') run.answer = { ok: false, reason: PLAN_ANSWER.A_MEIO };
-      else run.answer = accepted ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true } : { ok: !accept, reason: PLAN_ANSWER.RECUSADA };
+      else run.answer = accepted ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true } : { ok: !accept, reason: PLAN_ANSWER.RECUSADA, already: true };
       await get().reloadCoachPlans();
       return still() ? run.answer : failed();
     };
