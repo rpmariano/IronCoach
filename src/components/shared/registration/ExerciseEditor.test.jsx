@@ -226,6 +226,22 @@ describe('ExerciseEditor', () => {
     expect(screen.queryByText('Cumpriste o objetivo?')).toBeNull();
   });
 
+  // 20.ª crítica, P2: com duas linhas, o editor só mostrava a primeira; a segunda seguia sem se ver.
+  it('cardio com duas linhas: as duas veem-se, corrigem-se e tiram-se', () => {
+    const ex = newExercise({ name: 'Remo', type: 'cardio', fields: ['duration', 'distance'], sets: [{ ...newSet(), durationMin: '10', distance: '5' }, { ...newSet(), durationMin: '20', distance: '10' }] });
+    render(<Harness initial={[ex]} />);
+    abrir('Remo');
+    expect(screen.getByLabelText('Tempo (min), série 1, Remo')).toHaveValue('10');
+    expect(screen.getByLabelText('Tempo (min), série 2, Remo')).toHaveValue('20');
+    fireEvent.change(screen.getByLabelText(/^Distância \((km|m)\), série 2, Remo$/), { target: { value: '9' } });
+    expect(state()[0].sets.map((x) => x.distance)).toEqual(['5', '9']);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover série 1 de Remo' }));
+    expect(state()[0].sets.map((x) => x.durationMin)).toEqual(['20']);
+    // Com uma só linha, como sempre: sem «Série 1» nem «Remover».
+    expect(screen.getByLabelText('Tempo (min), Remo')).toHaveValue('20');
+    expect(screen.queryByRole('button', { name: /^Remover série/ })).toBeNull();
+  });
+
   it('afinação: no cardio não há campo', () => {
     render(<Harness initial={[newExercise({ name: 'Remo', type: 'cardio', sets: [newSet()] })]} />);
     expect(screen.queryByLabelText(/Afinação da máquina/)).toBeNull();

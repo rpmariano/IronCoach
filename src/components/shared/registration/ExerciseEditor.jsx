@@ -280,39 +280,63 @@ const CARDIO_LABEL = { duration: 'Tempo (min)', laps: 'Voltas' };
 function CardioRow({ ex, onExercise, setProblem = null }) {
   const fields = cardioFieldsOf(ex);
   const unit = distanceUnitOf(ex);
-  const s = ex.sets[0] || newSet();
-  const patch = (p) => onExercise({ ...ex, sets: [{ ...s, ...p }, ...ex.sets.slice(1)] });
   const keyOf = { duration: 'durationMin', distance: 'distance', laps: 'laps' };
   const idOf = { duration: 'cardio-min', distance: 'cardio-dist', laps: 'cardio-voltas' };
   const missing = ['distance', 'laps'].filter(f => !fields.includes(f));
-  const exWithRow = ex.sets.length ? ex : { ...ex, sets: [s] };
+  const rows = ex.sets.length ? ex.sets : [newSet()];
+  const exWithRow = ex.sets.length ? ex : { ...ex, sets: rows };
+  /* Com mais de uma linha, cada uma vê-se, corrige-se e tira-se (20.ª crítica, P2): o editor só
+     mostrava a primeira, e as outras seguiam no pedido sem se verem. */
+  const multi = rows.length > 1;
+  const name = label(ex);
+  const patchRow = (s, p) => onExercise({ ...ex, sets: ex.sets.length ? ex.sets.map(x => (x.key === s.key ? { ...x, ...p } : x)) : [{ ...s, ...p }] });
+  const row = (s, idx) => (
+    <div key={s.key} className="flex flex-wrap items-end gap-2">
+      {multi && <span className="w-full text-[12px] font-bold text-[var(--text-2)]">Série {idx + 1}</span>}
+      {fields.map(f => {
+        const text = f === 'distance' ? (unit === 'm' ? 'Distância (m)' : 'Distância (km)') : CARDIO_LABEL[f];
+        const target = s.plan?.[keyOf[f]];
+        return (
+          <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
+            {text}
+            <FieldInput
+              id={`gs-${idOf[f]}-${s.key}`}
+              problem={setProblem ? setProblem(exWithRow, s.key, keyOf[f]) : null}
+              number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
+              aria-label={multi ? `${text}, série ${idx + 1}, ${name}` : `${text}, ${name}`}
+              value={s[keyOf[f]]}
+              onChange={e => patchRow(s, { [keyOf[f]]: e.target.value })}
+              placeholder={target ? String(target) : ''}
+              className="w-24!"
+            />
+          </label>
+        );
+      })}
+      <DoneToggle
+        done={s.done}
+        onToggle={() => onExercise(toggleSetDone(exWithRow, s.key, null))}
+        ariaLabel={multi ? `Série ${idx + 1} de ${name} feita` : `${name} feito`}
+      />
+      {multi && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const grupo = e.currentTarget.closest('.v2-exed-cardio');
+            onExercise({ ...ex, sets: ex.sets.filter(x => x.key !== s.key) });
+            focusAfterRemove({ scope: grupo, prefix: 'Remover série ', index: idx, fallback: () => grupo?.querySelector('input') });
+          }}
+          aria-label={`Remover série ${idx + 1} de ${name}`}
+          className={quietBtn}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
   return (
-    <div>
-      <div className="flex flex-wrap items-end gap-2">
-        {fields.map(f => {
-          const text = f === 'distance' ? (unit === 'm' ? 'Distância (m)' : 'Distância (km)') : CARDIO_LABEL[f];
-          const target = s.plan?.[keyOf[f]];
-          return (
-            <label key={f} className="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
-              {text}
-              <FieldInput
-                id={`gs-${idOf[f]}-${s.key}`}
-                problem={setProblem ? setProblem(exWithRow, s.key, keyOf[f]) : null}
-                number={f === 'distance' && unit === 'm' ? 'metros' : 'decimal'}
-                aria-label={`${text}, ${label(ex)}`}
-                value={s[keyOf[f]]}
-                onChange={e => patch({ [keyOf[f]]: e.target.value })}
-                placeholder={target ? String(target) : ''}
-                className="w-24!"
-              />
-            </label>
-          );
-        })}
-        <DoneToggle
-          done={s.done}
-          onToggle={() => onExercise(toggleSetDone(exWithRow, s.key, null))}
-          ariaLabel={`${label(ex)} feito`}
-        />
+    <div className="v2-exed-cardio">
+      <div className={multi ? 'flex flex-col gap-3' : undefined}>
+        {rows.map(row)}
       </div>
       {missing.length > 0 && (
         <div className="flex gap-1.5 mt-1.5">
