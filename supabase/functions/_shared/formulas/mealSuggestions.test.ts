@@ -6,7 +6,7 @@ import { isMealOnlyItem, mealTextFromItems, mergeDayMeal, mergeSingleMeal } from
 
 Deno.test("mergeSingleMeal — com lista: troca só essa refeição e refaz o texto que a Carol lê", () => {
   const r = mergeSingleMeal({
-    meal_suggestion: "Jantar: Frango. Almoço: Peixe.",
+    meal_suggestion: "Ao jantar, frango; ao almoço, peixe.",
     meal_macros: { items: [{ tipo: "jantar", texto: "Frango." }, { tipo: "almoco", texto: "Peixe." }], kcal: 1500, protein_g: 1, carbs_g: 1, fat_g: 1 },
   }, "jantar", "Omelete.");
   assertEquals(r.meal_macros!.items, [{ tipo: "almoco", texto: "Peixe." }, { tipo: "jantar", texto: "Omelete." }]);

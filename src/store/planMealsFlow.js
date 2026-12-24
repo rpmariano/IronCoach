@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { MEAL_ONLY_CATEGORY } from '@formulas/mealSuggestions.ts';
+import { MEAL_ONLY_CATEGORY, mergeDayMeal } from '@formulas/mealSuggestions.ts';
 import { hasMeal, keepInDay, mealIntoDay, MEALS_PLAN_SUMMARY, mealSeen, placeMeals, splitMeals, withoutKept } from '../utils/planMeals';
 
 /* As escritas de quando refeições e treino se encontram (respondToPlan, no index.js). Cada passo
@@ -39,13 +39,27 @@ const mealOnlyCopy = (item, planId, userId, proposalId) => ({
   categories: [MEAL_ONLY_CATEGORY], meal_suggestion: item.meal_suggestion ?? null, meal_macros: item.meal_macros ?? null, created_at: item.created_at,
 });
 
-/** Um plano só de refeições para `days`, com o que `fill` lá puser. Só fica aceite já com os itens:
- *  um plano aceite vazio não se distinguia de um de treino. */
-async function newMealsPlan(write, id, userId, days, fill) {
-  const row = { id, user_id: userId, status: 'recusado', race_id: null, period_start: days[0], period_end: days.at(-1), summary: MEALS_PLAN_SUMMARY };
-  return await write(() => plans().upsert(row, createOnce), 'creating a meals plan')
-    && await fill()
-    && write(() => plans().update({ status: 'aceite', accepted_at: new Date().toISOString() }).eq('id', id), 'accepting the meals plan');
+/** As refeições `incoming` (uma por dia) vão para um plano só delas, `id`, com as que ele já tiver: um
+ *  aceite que falhou a meio pode tê-lo criado, e outro ter lá posto mais. Um dia que já tem refeições
+ *  recebe-as no mesmo item (mergeDayMeal), e `place` escreve as dos outros dias. Só fica aceite já com
+ *  os itens: um plano aceite vazio não se distinguia de um de treino. */
+async function mealsAfter(write, id, userId, incoming, place) {
+  const read = await plans().select(`id, status, period_start, period_end, coach_plan_items(${DAY_ITEM})`).eq('id', id).maybeSingle();
+  if (!ok(read, 'reading the later meals plan')) return false;
+  const there = read.data?.coach_plan_items || [];
+  const days = [...there, ...incoming].map((i) => day(i.planned_date));
+  if (read.data?.status === 'aceite') days.push(day(read.data.period_start), day(read.data.period_end));
+  days.sort();
+  const period = { period_start: days[0], period_end: days.at(-1) };
+  if (!await write(() => plans().upsert({ id, user_id: userId, status: 'recusado', race_id: null, ...period, summary: MEALS_PLAN_SUMMARY }, createOnce), 'creating a meals plan')) return false;
+  const fresh = [];
+  for (const item of incoming) {
+    const target = mealSeen(there, day(item.planned_date));
+    if (!target) fresh.push(item);
+    else if (!await write(() => items().update(mergeDayMeal(target, item)).eq('id', target.id), 'joining the later meals')) return false;
+  }
+  if (fresh.length && !await place(fresh)) return false;
+  return write(() => plans().update({ status: 'aceite', accepted_at: new Date().toISOString(), ...period }).eq('id', id), 'accepting the meals plan');
 }
 
 const clearMeals = (write, ids) => write(() => items().update({ meal_suggestion: null, meal_macros: null }).in('id', ids), 'clearing older meals of the day');
@@ -112,11 +126,11 @@ export async function acceptMeals(proposal, accepted, begin, still) {
  * antes de esses itens saírem, passam para os dias dela, por tipo de refeição (as que ela traz
  * ganham). Um dia em que ela não tem nada recebe um item só da refeição.
  * @param last o último dia que se substitui (null: até ao fim).
- * @param end o último dia da proposta (null: sem limite), e `reach` até onde o plano dela estica;
- *   as refeições de depois ficam num plano só delas.
+ * @param end o último dia que o plano dela cobre (null: sem limite); as refeições de depois ficam num
+ *   plano só delas.
  * @returns {Promise<boolean>}
  */
-export async function carryMeals({ sources, planId, from, last = null, end = null, reach, userId, still }) {
+export async function carryMeals({ sources, planId, from, last = null, end = null, userId, still }) {
   const write = writer(still);
   const inRange = items().select(DAY_ITEM).in('plan_id', [...sources, planId]).gte('planned_date', from);
   const read = await (last ? inRange.lte('planned_date', last) : inRange);
@@ -126,19 +140,17 @@ export async function carryMeals({ sources, planId, from, last = null, end = nul
   const old = (read.data || []).filter((i) => i.plan_id !== planId || done(i));
   const mine = (read.data || []).filter((i) => i.plan_id === planId && !done(i));
   const days = [...new Set(old.filter(hasMeal).map((i) => day(i.planned_date)))].sort();
-  const until = end && days.at(-1) > end ? await reach(end) : end;
-  if (end && !until) return false;
   const later = [];
   for (const d of days) {
     const at = (i) => day(i.planned_date) === d;
     const seen = mealSeen(old.filter(at), d);
     if (!seen) continue;
-    if (until && d > until) { later.push(seen); continue; }
+    if (end && d > end) { later.push(seen); continue; }
     const own = mine.filter(at);
     const fresh = mealSeen(own, d);
     if (!fresh && done(seen)) continue;
     const stay = old.filter((i) => at(i) && done(i));
-    const into = keepInDay([...own, ...stay], d, seen, planId, fresh);
+    const into = keepInDay([...own, ...stay], d, seen, planId, { target: fresh, fromTraining: true });
     if (!into) continue;
     if (into.target) {
       if (!await writeMeal(write, into)) return false;
@@ -149,21 +161,20 @@ export async function carryMeals({ sources, planId, from, last = null, end = nul
     }
   }
   if (!later.length) return true;
-  const copies = later.map((i) => mealOnlyCopy(i, idFrom(sources[0], planId), userId, planId));
-  return newMealsPlan(write, copies[0].plan_id, userId, copies.map((i) => i.planned_date),
-    () => write(() => items().upsert(copies, createOnce), 'keeping the meals after the new plan'));
+  const laterId = idFrom(sources[0], planId);
+  return mealsAfter(write, laterId, userId, later.map((i) => mealOnlyCopy(i, laterId, userId, planId)),
+    (copies) => write(() => items().upsert(copies, createOnce), 'keeping the meals after the new plan'));
 }
 
-/** O aceite está a acabar: a marca das refeições que a proposta só guardava (planMeals.js) sai dos
- *  itens de `planId`. @returns {Promise<boolean>} */
+/** O aceite acabou: a marca das refeições que a proposta só guardava (planMeals.js) sai dos itens de
+ *  `planId`. Se falhar não faz mal: a marca só vale enquanto o item for da proposta que a pôs. */
 export async function dropKept(planId, still) {
   const write = writer(still);
   const read = await items().select('id, meal_macros').eq('plan_id', planId);
-  if (!ok(read, 'reading the kept meals')) return false;
+  if (!ok(read, 'reading the kept meals')) return;
   for (const i of (read.data || []).filter((x) => x.meal_macros?.kept)) {
-    if (!await write(() => items().update({ meal_macros: withoutKept(i.meal_macros) }).eq('id', i.id), 'cleaning the kept meals')) return false;
+    if (!await write(() => items().update({ meal_macros: withoutKept(i.meal_macros) }).eq('id', i.id), 'cleaning the kept meals')) return;
   }
-  return true;
 }
 
 /**
@@ -194,14 +205,23 @@ export async function absorbMeals(hosts, start, end, mealsPlans, userId, still) 
       const d = day(item.planned_date);
       // Do dia passa o que o atleta lia.
       const unread = mealSeen(inside.filter((i) => day(i.planned_date) === d), d) !== item;
-      const into = unread ? null : keepInDay(there.filter((i) => day(i.planned_date) === d), d, item, hosts[0]);
+      const into = unread ? null : keepInDay(there.filter((i) => day(i.planned_date) === d), d, item, hosts[0], { adjusting: hosts.length > 1 });
       if (!into) { gone.push(item.id); continue; }
       if (!await writeMeal(write, into, item, hosts[0], plan.id)) return false;
       if (into.target) { Object.assign(into.target, into.meal); gone.push(item.id); } else there.push({ ...item, plan_id: hosts[0] });
     }
     const daysOf = (list) => list.map((i) => day(i.planned_date)).sort();
-    if (before.length && after.length && !await newMealsPlan(write, laterId, userId, daysOf(after),
-      () => write(() => items().update({ plan_id: laterId }).in('id', after.map((i) => i.id)).eq('plan_id', plan.id), 'moving the later meals'))) return false;
+    if (before.length && after.length) {
+      // As que já passaram estão em `laterId`, que pode ter ficado por aceitar.
+      const toMove = after.filter((i) => i.plan_id === plan.id);
+      const seen = toMove.filter((i) => mealSeen(toMove, day(i.planned_date)) === i);
+      const moved = [];
+      if (!await mealsAfter(write, laterId, userId, seen, (fresh) => {
+        moved.push(...fresh);
+        return write(() => items().update({ plan_id: laterId }).in('id', fresh.map((i) => i.id)).eq('plan_id', plan.id), 'moving the later meals');
+      })) return false;
+      gone.push(...toMove.filter((i) => !moved.includes(i)).map((i) => i.id));
+    }
 
     const rest = daysOf(before.length ? before : after);
     if (!rest.length) {

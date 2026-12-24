@@ -1125,27 +1125,6 @@ export const useAppStore = create((set, get) => ({
   // é AQUI que a substituição se concretiza — nunca no momento da proposta.
   // Recusar tem de deixar o plano antigo intacto: o atleta pediu para ver uma
   // alternativa, não para deitar fora o microciclo que estava a cumprir.
-  /* Plano vinculado a uma prova acaba no dia dela (decisão (ii) do plano em
-     partes): aceite uma proposta com race_id, o bloco resultante estica o
-     period_end até à data da prova, se ainda não chegar lá — mesmo que o
-     atleta tenha pedido só 14 dias, ou a parte seja de uma semana. Só o
-     período: não cria itens. Uma falha aqui não desfaz o aceite. */
-  stretchPlanToRace: async (resultPlanId, raceId) => {
-    if (!resultPlanId || !raceId) return;
-    try {
-      const [{ data: plan }, { data: race }] = await Promise.all([
-        supabase.from('coach_plans').select('id, period_end').eq('id', resultPlanId).single(),
-        supabase.from('race_events').select('date').eq('id', raceId).maybeSingle(),
-      ]);
-      const raceDay = typeof race?.date === 'string' ? race.date.slice(0, 10) : null;
-      if (!plan || !raceDay || String(plan.period_end).slice(0, 10) >= raceDay) return;
-      const { error } = await supabase.from('coach_plans').update({ period_end: raceDay }).eq('id', resultPlanId);
-      if (error) console.warn('Não consegui esticar o plano até à prova:', error);
-    } catch (e) {
-      console.warn('Não consegui esticar o plano até à prova:', e);
-    }
-  },
-
   /* Uma resposta de cada vez por proposta (2026-12-24): aceitar, fechar a folha a
      meio e aceitar outra vez corria a aceitação duas vezes, e a segunda apagava os
      treinos que a primeira tinha acabado de passar para o plano. A mesma resposta
@@ -1314,8 +1293,8 @@ export const useAppStore = create((set, get) => ({
       return failed();
     }
     if (newPlan?.status !== 'proposto') {
-      // Aceite, mas a resposta perdeu-se antes de o plano esticar até à prova: isso ainda se faz.
-      if (newPlan?.status === 'aceite' && still()) await get().stretchPlanToRace(planId, newPlan.race_id);
+      // Aceite, mas a resposta perdeu-se: só falta limpar a marca das refeições guardadas.
+      if (newPlan?.status === 'aceite') await dropKept(planId, still);
       return answeredElsewhere();
     }
     itemIds = (newPlan.coach_plan_items || []).map((i) => i.id).filter(Boolean);
@@ -1326,12 +1305,14 @@ export const useAppStore = create((set, get) => ({
        porta: entre a pergunta e a escrita passa sempre tempo. */
     const keepingNewItems = (query) => (itemIds.length > 0 ? query.not('id', 'in', `(${itemIds.join(',')})`) : query);
 
-    /** Está aceite na base. O que falta (esticar até à prova, reler) já não muda a resposta. */
+    /** Está aceite na base. O que falta (reler) já não muda a resposta. */
     const markAccepted = () => { run.answer = { ok: true, reason: PLAN_ANSWER.ACEITE }; };
-    /** Tudo feito: relê os planos e pede o resumo do dia com o plano novo. */
-    const finish = async () => {
+    /** Tudo feito: relê os planos e pede o resumo do dia com o plano novo. `trainingId`: o plano onde
+     *  ficaram os treinos da proposta. */
+    const finish = async (trainingId = null) => {
       if (!still()) return failed();
       markAccepted();
+      if (trainingId) await dropKept(trainingId, still);
       await get().reloadCoachPlans();
       if (!still()) return failed();
       get().loadDailySummary({ force: true }).catch(() => {});
@@ -1416,32 +1397,30 @@ export const useAppStore = create((set, get) => ({
       originalPlan = data;
     }
 
+    /* Um plano vinculado a uma prova acaba no dia dela, mesmo que a proposta seja de uma semana: só o
+       período, sem criar itens. Lê-se antes de escrever, e grava-se com o próprio aceite: esticado
+       depois, uma falha deixava de fora do plano as refeições que já tinham entrado nele. */
+    let newEnd = newPlan.period_end;
+    if (newPlan.race_id) {
+      const { data: race, error: raceErr } = await supabase.from('race_events').select('date').eq('id', newPlan.race_id).maybeSingle();
+      if (raceErr) { console.error('Error reading the race of the plan:', raceErr); return failed(); }
+      const raceDay = typeof race?.date === 'string' ? race.date.slice(0, 10) : null;
+      if (raceDay && raceDay > newEnd) newEnd = raceDay;
+    }
+
     const stop = await stopIfAnswered();
     if (stop) return stop;
 
-    /** O último dia do plano novo: `end`, ou a prova dele, se for depois. null: não se conseguiu ler. */
-    const untilRace = async (end) => {
-      if (!newPlan.race_id) return end;
-      const { data: race, error } = await supabase.from('race_events').select('date').eq('id', newPlan.race_id).maybeSingle();
-      if (error) { console.error('Error reading the race of the plan:', error); return null; }
-      const raceDay = typeof race?.date === 'string' ? race.date.slice(0, 10) : null;
-      return raceDay && raceDay > end ? raceDay : end;
-    };
-    /* As refeições já aceites, nos dias que o plano novo passa a cobrir, entram nele (até à prova,
-       se a tiver: é até lá que ele estica no fim). `hosts`: a proposta e, num ajuste, o plano que
-       ela ajusta. Lidas agora, para serem as de agora. */
+    /* As refeições já aceites, nos dias que o plano novo passa a cobrir, entram nele. `hosts`: a
+       proposta e, num ajuste, o plano que ela ajusta. Lidas agora, para serem as de agora. */
     const takeInMeals = async (hosts, start, end) => {
       const { data, error } = await readAccepted();
       if (error) { console.error('Error reading accepted meals plans:', error); return failed(); }
-      const meals = (data || []).filter(isMealsPlan);
-      if (!meals.length) return null;
-      const until = await untilRace(end);
-      if (!until) return failed();
-      const inTheWay = meals.filter((p) => overlaps(p, { period_start: start, period_end: until }));
+      const inTheWay = (data || []).filter((p) => isMealsPlan(p) && overlaps(p, { period_start: start, period_end: end }));
       if (!inTheWay.length) return null;
       const halt = run.started ? null : await markStarted();
       if (halt) return halt;
-      return await absorbMeals(hosts, start, until, inTheWay, userId, still) ? null : failed();
+      return await absorbMeals(hosts, start, end, inTheWay, userId, still) ? null : failed();
     };
     /** As refeições dos treinos que a proposta substitui passam para ela, antes de eles saírem. */
     const keepMeals = async (where) => {
@@ -1507,7 +1486,7 @@ export const useAppStore = create((set, get) => ({
         }
       }
 
-      const haltKeep = await keepMeals({ sources: [originalPlan.id], from: newPlan.period_start, end: newPlan.period_end, reach: untilRace });
+      const haltKeep = await keepMeals({ sources: [originalPlan.id], from: newPlan.period_start, end: newEnd });
       if (haltKeep) return haltKeep;
 
       if (fecho.action === 'reject') {
@@ -1537,15 +1516,15 @@ export const useAppStore = create((set, get) => ({
           .gte('planned_date', fecho.cancelFrom));
         if (cancelErr) { console.error('Error cancelling old block items:', cancelErr); return failed(); }
       }
-      const haltMeals = await takeInMeals([planId], newPlan.period_start, newPlan.period_end);
+      const haltMeals = await takeInMeals([planId], newPlan.period_start, newEnd);
       if (haltMeals) return haltMeals;
-      if (!await dropKept(planId, still)) return failed();
+      if (!still()) return failed();
       /* Sem exigir 'proposto': o bloco antigo já fechou. Se outro aparelho a recusou
          nestes segundos, ficar pela recusa deixava o atleta sem plano nenhum. Nenhuma
          linha é outra coisa: outro aparelho já fundiu a proposta e apagou-a. */
       const { data: accepted, error: acceptErr } = await supabase
         .from('coach_plans')
-        .update({ status: 'aceite', accepted_at: new Date().toISOString() })
+        .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })
         .eq('id', planId)
         .select('id');
       if (acceptErr) {
@@ -1553,10 +1532,7 @@ export const useAppStore = create((set, get) => ({
         return failed();
       }
       if (Array.isArray(accepted) && accepted.length === 0) return answeredElsewhere();
-      if (!still()) return failed();
-      markAccepted();
-      await get().stretchPlanToRace(planId, newPlan.race_id);
-      return finish();
+      return finish(planId);
     }
 
     if (targetPlanId) {
@@ -1565,7 +1541,7 @@ export const useAppStore = create((set, get) => ({
       // original mantém-se, e o fim do bloco também.
       if (originalPlan) {
         const finalStart = newPlan.period_start < originalPlan.period_start ? newPlan.period_start : originalPlan.period_start;
-        const finalEnd = newPlan.period_end > originalPlan.period_end ? newPlan.period_end : originalPlan.period_end;
+        const finalEnd = newEnd > originalPlan.period_end ? newEnd : originalPlan.period_end;
         const finalSummary = newPlan.summary || originalPlan.summary;
 
         // 1. O que se apaga do plano original: os treinos nas datas que a proposta
@@ -1635,9 +1611,10 @@ export const useAppStore = create((set, get) => ({
 
         // 3. Apagar, agora que a proposta está confirmada (ver o intervalo no passo 1).
         if (!still()) return failed();
+        // As refeições primeiro, e também sem nada a apagar: um dia já feito tem as dele.
+        const haltKeep = ultimoDia ? await keepMeals({ sources: [targetPlanId], from: newPlan.period_start, last: ultimoDia }) : null;
+        if (haltKeep) return haltKeep;
         if (velhos.length > 0) {
-          const haltKeep = await keepMeals({ sources: [targetPlanId], from: newPlan.period_start, last: ultimoDia });
-          if (haltKeep) return haltKeep;
           const { error: delErr } = await keepingNewItems(supabase
             .from('coach_plan_items')
             .delete()
@@ -1659,11 +1636,7 @@ export const useAppStore = create((set, get) => ({
           .update({ plan_id: targetPlanId })
           .eq('plan_id', planId);
         if (moveErr) { console.error('Error moving proposal items:', moveErr); return failed(); }
-        if (!await dropKept(targetPlanId, still)) return failed();
-
-        // Antes de apagar a proposta: é por ela que um pedido repetido sabe o que falta.
         if (!still()) return failed();
-        await get().stretchPlanToRace(targetPlanId, newPlan.race_id);
 
         // 6. Apagar o contentor temporário da proposta
         const { error: containerErr } = await supabase
@@ -1703,13 +1676,13 @@ export const useAppStore = create((set, get) => ({
           .gte('planned_date', newPlan.period_start));
         if (lateErr) { console.error('Error cancelling items of the closed block:', lateErr); return failed(); }
       }
-      const haltMeals = isMealsPlan(newPlan) ? null : await takeInMeals([planId], newPlan.period_start, newPlan.period_end);
+      const haltMeals = isMealsPlan(newPlan) ? null : await takeInMeals([planId], newPlan.period_start, newEnd);
       if (haltMeals) return haltMeals;
-      if (!isMealsPlan(newPlan) && !await dropKept(planId, still)) return failed();
+      if (!still()) return failed();
 
       const { data: accepted, error: updateErr } = await supabase
         .from('coach_plans')
-        .update({ status: 'aceite', accepted_at: new Date().toISOString() })
+        .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })
         .eq('id', planId)
         .eq('status', 'proposto')
         .select('id');
@@ -1721,11 +1694,7 @@ export const useAppStore = create((set, get) => ({
       if (Array.isArray(accepted) && accepted.length === 0) return answeredElsewhere();
     }
 
-    // Numa fusão, o plano original já esticou.
-    if (!still()) return failed();
-    markAccepted();
-    if (!originalPlan) await get().stretchPlanToRace(planId, newPlan.race_id);
-    return finish();
+    return finish(originalPlan ? targetPlanId : planId);
   },
 
   // Marca um item como concluído — chamado pelo próprio ecrã de registo

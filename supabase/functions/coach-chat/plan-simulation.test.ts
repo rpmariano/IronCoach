@@ -11,7 +11,7 @@
 // → aceitar → juntar sugestões alimentares → substituir, pela ordem em que
 // isso acontece na app.
 
-import { assertEquals, assert } from "jsr:@std/assert@1";
+import { assertEquals, assert, assertStringIncludes } from "jsr:@std/assert@1";
 import golden from "../_shared/formulas/mealMerge.golden.json" with { type: "json" };
 import { halfAcceptedError, isMealsOnlyPlan, readProposal, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
@@ -409,7 +409,7 @@ Deno.test("PERCURSO E3: repetir sem meal_items preserva os macros já gravados (
 
   const after = db.coach_plan_items.find((i) => i.planned_date === plus(2));
   assertEquals(after!.meal_suggestion, "Só ajusta o tempero, mantém o resto.\nAlmoço: 150g de carne de aves cozida com 100g de vegetais.\nJantar: 150g de peixe grelhado com 100g de arroz.");
-  assertEquals(after!.meal_macros, { ...before!.meal_macros, livre: true }, "meal_macros não pode ser apagado por uma chamada sem meal_items");
+  assertEquals(after!.meal_macros, { ...before!.meal_macros, note: "Só ajusta o tempero, mantém o resto." }, "meal_macros não pode ser apagado por uma chamada sem meal_items");
 });
 
 // ─── PERCURSO F: o contexto que o Coach vê a seguir ──────────────────────
@@ -677,8 +677,11 @@ const DOIS = { meal_suggestion: "Almoço: arroz\nJantar: massa", meal_macros: { 
 for (const c of golden.cases.filter((x) => x.carol)) {
   Deno.test(`PERCURSO J6: a coach-chat grava o mesmo que a app — ${c.name}`, async () => {
     const { grava, vejo } = await comDia(c.current);
-    const uma = c.incoming.meal_macros?.items[0];
-    await grava(uma ? { meal_type: uma.tipo, meal: uma.texto } : { meal: c.incoming.meal_suggestion });
+    const { items, ...totais } = c.incoming.meal_macros ?? { items: [] };
+    await grava(c.carol === "uma" ? { meal_type: items[0].tipo, meal: items[0].texto } : {
+      meal: c.incoming.meal_suggestion,
+      ...(c.carol === "dia" ? { meal_items: items.map((r) => ({ meal_type: r.tipo, description: r.texto })), ...Object.fromEntries(Object.entries(totais).map(([k, v]) => [`meal_estimated_${k}`, v])) } : {}),
+    });
     assertEquals(vejo(), c.expected);
   });
 }
@@ -687,20 +690,22 @@ Deno.test("PERCURSO J7: o resultado diz se as refeições se mantiveram", async 
   const a = await comDia(DOIS);
   const res = await a.grava({ meal: "Reforça hidratos." });
   assert(res.includes(`(${plus(2)}: Almoço, Jantar), que não mudaram. Não digas que o dia foi substituído.`), res);
+  // Ao contrário: as refeições mudam, e o conselho fica.
+  assertStringIncludes(await a.grava({ meal: "Almoço: sopa." }), `o conselho que já lá estava ficou (${plus(2)}).`);
   // Sem refeições por baixo, ou com nomes, não há nada a manter.
   for (const [antes, meal] of [[{ meal_suggestion: "Bebe água.", meal_macros: null }, "Reforça hidratos."], [DOIS, "Almoço: sopa."]] as [Row, string][]) {
     const b = await comDia(antes);
-    assert(!(await b.grava({ meal })).includes("não mudaram"));
+    const r = await b.grava({ meal });
+    assert(!r.includes("não mudaram") && !r.includes("conselho que já"), r);
   }
 });
 
 Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refeição que não traz", async () => {
-  const livre = { meal_suggestion: `Bebe água.\n${DOIS.meal_suggestion}`, meal_macros: { ...DOIS.meal_macros, livre: true } };
-  const a = await comDia(livre);
+  const a = await comDia(DOIS);
   await a.grava({ meal: "Almoço: sopa." });
   assertEquals(a.vejo(), { meal_suggestion: "Almoço: sopa.", meal_macros: null }, "a lista antiga não pode ficar: a app mostrava-a em vez desta");
   // Nomeadas só na lista, com totais que não servem: é na mesma um dia inteiro, e não texto livre.
-  const b = await comDia(livre);
+  const b = await comDia(DOIS);
   await b.grava({ meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
   assertEquals(b.vejo(), { meal_suggestion: "Peixe ao almoço e sopa ao jantar.", meal_macros: null });
 });

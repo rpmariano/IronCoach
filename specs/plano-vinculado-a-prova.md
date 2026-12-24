@@ -226,19 +226,22 @@ aceite:
   - *Por tipo de refeição* (`mergeDayMeal`): só se trocam as que a proposta
     traz, seja um jantar ou o dia inteiro, em lista ou em texto. Os totais
     ficam só quando são os do dia que se vê; numa mistura não há totais.
-  - *Texto livre* («Reforça hidratos ao longo do dia»): nunca apaga refeições,
-    e fica guardado com elas, venha antes ou depois. Só outro texto livre o
-    troca. Fica em `meal_suggestion`, antes da primeira refeição com nome; a
-    lista e os totais de `meal_macros` ficam como estavam, com `livre: true`.
-    `mealsForDay` dá-o em `textoLivre`. Uma refeição de um tipo que a app não
-    conhece segue a mesma regra. Exceção: a frase que apresenta uma lista (sem
-    a marca `livre`) sai com ela, quando um dia novo troca todas as refeições.
+  - *Conselho do dia* («Reforça hidratos ao longo do dia»): o que chega sem
+    lista e sem refeições com nome. Nunca apaga refeições: junta-se a elas,
+    venha antes ou depois, e só outro conselho o troca. Num dia com lista
+    (`meal_macros.items`) fica em `meal_macros.note`, que é a única fonte dele
+    (`textoLivre` em `mealsForDay`); a lista e os totais ficam como estavam.
+    `meal_suggestion` leva as duas coisas, para a Carol ler tudo.
+  - *Com lista não se adivinha pelo texto:* o que veio com ela é a descrição
+    dela, sai com ela, e nunca é conselho. Sem lista, o que um texto com nomes
+    diz antes da primeira refeição pode ser as duas coisas: passa a `note` se
+    sobrar alguma refeição dele e não houver já um conselho. Uma refeição de um
+    tipo que a app não conhece também vai para `note`.
   - *A Carol a gravar num plano aceite* segue a mesma regra, com o mesmo código
     (`_shared/formulas/mealSuggestions.ts`) e os mesmos casos de teste
-    (`mealMerge.golden.json`). Só texto livre junta-se às refeições, e o
-    resultado diz-lhe quais ficaram. Uma refeição nunca apaga o texto livre. Um
-    dia inteiro com refeições com nome, confirmado, substitui o dia todo: é
-    assim que se tira uma refeição.
+    (`mealMerge.golden.json`). Um dia inteiro com refeições com nome,
+    confirmado, substitui as refeições do dia (é assim que se tira uma) e
+    conserva o conselho. O resultado diz-lhe o que ficou do que lá estava.
   - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
     dele, e as refeições já aceites passam para os dias dele, também por tipo;
     no mesmo tipo ganha a que ele traz. Vale para as de um plano só delas e
@@ -249,8 +252,16 @@ aceite:
     enquanto o aceite espera por outra tentativa): fica, no lugar da antiga. A
     proposta marca em `meal_macros.kept` os tipos que só guardou do plano
     anterior, e esses cedem ao que lá estiver na tentativa seguinte. Se o
-    treino novo já traz esse tipo de refeição, ganha a dele. A marca sai
-    antes de o aceite acabar, e um dia sem `meal_macros` volta a não o ter.
+    treino novo já traz esse tipo de refeição, ganha a dele. A marca diz de que
+    proposta é, e só vale para essa. Sai logo a seguir ao aceite; se isso
+    falhar, não muda nada.
+  - *Outra proposta aceite entre uma falha e a repetição:* as refeições dela
+    também ficam. As de depois do bloco novo juntam-se, por dia, às que o plano
+    delas já tiver, e o período dele cobre-as todas. Num ajuste, o plano
+    ajustado continua a ser o de treino, mesmo a meio, já sem os treinos
+    antigos.
+  - *O fim na prova* grava-se com o próprio aceite. Se a data da prova não se
+    conseguir ler, não se aceita, e nada fica escrito.
   - *Limites:* com refeições por cima, um plano sem prova estica só até aos
     dias precisos; com prova, o fim não mexe. Um treino por cima de refeições
     nunca recua o início. As de antes ficam no plano delas, encurtado; as de

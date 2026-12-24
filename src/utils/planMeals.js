@@ -12,10 +12,12 @@ export const MEALS_PLAN_SUMMARY = 'Sugestões alimentares do Coach';
 
 /** Um plano só de refeições: todos os itens com a marca «só refeições». Um plano só de
  *  descansos não é: esse decide o treino desses dias (a Carol a mandar parar uma semana). Um vazio
- *  conhece-se pelo resumo: um aceite que falhou pode ter-lhe tirado os itens e não o ter apagado. */
+ *  conhece-se pelo resumo: um aceite que falhou pode ter-lhe tirado os itens e não o ter apagado.
+ *  Outro resumo, ou nenhum (null), é de um plano de treino: a meio de um ajuste pode só ter refeições por algum tempo. */
 export function isMealsPlan(plan) {
   const items = plan?.coach_plan_items || [];
-  return items.length > 0 ? items.every(isMealOnlyItem) : plan?.summary === MEALS_PLAN_SUMMARY;
+  if (!items.length) return plan?.summary === MEALS_PLAN_SUMMARY;
+  return items.every(isMealOnlyItem) && (plan.summary === undefined || plan.summary === MEALS_PLAN_SUMMARY);
 }
 
 export const overlaps = (a, b) => day(a.period_start) <= day(b.period_end) && day(a.period_end) >= day(b.period_start);
@@ -51,25 +53,28 @@ export function mealIntoDay(dayItems, date, incoming) {
 }
 
 /* Um aceite que falhou a meio pode já ter posto na proposta refeições que o atleta tinha. As que ela
-   só guarda ficam em `meal_macros.kept` (os tipos; 'texto' para o texto livre) e cedem às do
-   plano de onde vieram, que podem ter mudado entretanto. As que ela traz ganham. */
-const typesOf = (meal) => { const { rows, head } = mealRows(meal); return [...rows.map((r) => r.tipo), ...(head ? ['texto'] : [])]; };
-/** Os tipos de refeição que a proposta traz em `target`; um item só de refeições é sempre guardado. */
-const ownTypes = (target) => (isMealOnlyItem(target) ? [] : typesOf(target).filter((t) => !(target.meal_macros?.kept || []).includes(t)));
+   só guarda ficam em `meal_macros.kept.tipos` ('note' para o conselho do dia) e cedem às do plano de
+   onde vieram, que podem ter mudado entretanto. As que ela traz ganham. `treino`: as que vieram do
+   plano de treino que ela substitui. `by` é a proposta: a marca só vale enquanto o item for dela, e
+   uma que ficou de outro aceite não engana ninguém. */
+const typesOf = (meal) => { const { rows, note } = mealRows(meal); return [...rows.map((r) => r.tipo), ...(note ? ['note'] : [])]; };
+/** Um item só de refeições, ou um treino já feito, nunca é da proposta: tudo o que tem é guardado. */
+const allKept = (i) => isMealOnlyItem(i) || i.status === 'concluido';
+const keptOf = (i) => {
+  const mark = i.meal_macros?.kept;
+  if (mark?.by === i.plan_id) return mark;
+  return { tipos: allKept(i) ? typesOf(i) : [], treino: [] };
+};
 
-function overKept(target, old) {
-  const own = ownTypes(target);
-  if (own.length === typesOf(target).length) return mergeDayMeal(old, target);
+/** `target` com `old` por cima, menos os tipos `held`, que ficam. */
+function overKept(target, old, held) {
+  if (held.length === typesOf(target).length) return mergeDayMeal(old, target);
   const now = mergeDayMeal(target, old);
-  if (!own.length) return now;
-  const { rows, head } = mealRows(target);
-  const items = rows.filter((r) => own.includes(r.tipo));
-  const text = own.includes('texto') ? head : '';
-  return mergeDayMeal(now, { meal_suggestion: [text, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: items.length ? { items, livre: !!text } : null });
-}
-function withKept(meal, own) {
-  const kept = typesOf(meal).filter((t) => !own.includes(t));
-  return kept.length ? { ...meal, meal_macros: { ...meal.meal_macros, kept } } : meal;
+  if (!held.length) return now;
+  const { rows, note } = mealRows(target);
+  const items = rows.filter((r) => held.includes(r.tipo));
+  const mine = held.includes('note') ? note : '';
+  return mergeDayMeal(now, { meal_suggestion: [mine, mealTextFromItems(items)].filter(Boolean).join('\n'), meal_macros: items.length ? { items, note: mine } : null });
 }
 /** `meal_macros` sem a marca, que só serve até o aceite acabar: como estava antes de a ter. */
 export function withoutKept({ kept: _kept, ...macros }) {
@@ -77,17 +82,34 @@ export function withoutKept({ kept: _kept, ...macros }) {
 }
 
 /** Ao contrário: `old` são refeições que o atleta já tinha, e o treino novo (`proposalId`) cobre esse
- *  dia. Ficam as que ele traz, com as de outro tipo que o atleta já tinha. `target`: o item que as
- *  tem, se já se sabe qual é. null: não há nada a escrever. */
-export function keepInDay(dayItems, date, old, proposalId, target = mealSeen(dayItems, date)) {
-  if (!target) {
-    const into = mealIntoDay(dayItems, date, old);
-    return into.target?.plan_id === proposalId ? { ...into, meal: withKept(into.meal, []) } : into;
+ *  dia. Ficam as que ele traz, com as de outro tipo que o atleta já tinha. null: não há nada a escrever.
+ *  @param target o item que as tem, se já se sabe qual é.
+ *  @param fromTraining `old` estava no plano de treino que a proposta substitui.
+ *  @param adjusting é um ajuste, e `old` está num plano só de refeições. O plano ajustado continua
+ *    aceite até ao fim, e é a ele que vai o que se aceitar entre uma falha e a repetição: as dele são
+ *    as mais novas. Num bloco novo é ao contrário, porque o antigo já fechou. */
+export function keepInDay(dayItems, date, old, proposalId, { target = mealSeen(dayItems, date), fromTraining = false, adjusting = false } = {}) {
+  const into = target ? { target, clear: null } : mealIntoDay(dayItems, date, old);
+  const item = into.target;
+  let { meal } = into;
+  if (item && item.plan_id !== proposalId) {
+    if (target) meal = mergeDayMeal(old, target);
+  } else {
+    const before = target ? keptOf(target) : { tipos: [], treino: [] };
+    const own = target ? typesOf(target).filter((t) => !before.tipos.includes(t)) : [];
+    const held = adjusting ? [...own, ...before.treino] : own;
+    if (target) meal = overKept(target, old, held);
+    const taken = typesOf(old).filter((t) => !held.includes(t));
+    const types = typesOf(meal);
+    const treino = types.filter((t) => (taken.includes(t) ? fromTraining : before.treino.includes(t)));
+    const tipos = types.filter((t) => !own.includes(t));
+    const implied = !treino.length && (!item || allKept(item));
+    meal = { ...meal, meal_macros: meal.meal_macros && withoutKept(meal.meal_macros) };
+    if (tipos.length && !implied) meal.meal_macros = { ...meal.meal_macros, kept: { by: proposalId, tipos, treino } };
   }
-  const meal = target.plan_id !== proposalId ? mergeDayMeal(old, target)
-    : isMealOnlyItem(target) ? overKept(target, old) : withKept(overKept(target, old), ownTypes(target));
+  if (!target) return { ...into, meal };
   const clear = olderMeals(dayItems.filter((i) => shownDay(i) === date), target, { ...target, ...meal });
-  const flat = (m) => JSON.stringify([m.meal_suggestion ?? null, m.meal_macros ? [m.meal_macros.items, m.meal_macros.kcal ?? null, m.meal_macros.kept || []] : null]);
+  const flat = (m) => JSON.stringify([m.meal_suggestion ?? null, m.meal_macros ? [m.meal_macros.items, m.meal_macros.kcal ?? null, m.meal_macros.note || null, m.meal_macros.kept || null] : null]);
   return flat(meal) === flat(target) && !clear.length ? null : { target, meal, clear };
 }
 

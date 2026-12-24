@@ -85,31 +85,26 @@ function namedMeals(text: string): MealRow[] {
   return rows;
 }
 
-/** O texto livre de uma sugestão («Reforça hidratos ao longo do dia»): o que vem em `meal_suggestion`
- *  antes da primeira refeição com nome, ou o texto todo se não nomeia nenhuma. Um texto que só repete
- *  a lista de refeições não conta. */
-export function freeMealText(item: DayMeal): string {
-  const text = plainText(item);
-  const at = text.search(MEAL_SPLIT);
-  if (at >= 0) return text.slice(0, at).trim();
-  return (item?.meal_macros?.items || []).some((r: MealRow) => r?.texto && text.includes(r.texto)) ? "" : text;
-}
-
-/** As refeições de uma sugestão, por tipo (`rows`), e o texto livre (`head`), onde entram também as
- *  de um tipo que a app não conhece. `intro`: o texto apresenta a lista (veio com ela). */
-export function mealRows(from: DayMeal): { rows: MealRow[]; head: string; listed: boolean; intro: boolean; macros: MealMacros | null } {
-  const list = from?.meal_macros?.items;
-  const listed = Array.isArray(list) && list.length > 0;
-  const named = namedMeals(plainText(from));
-  const all: MealRow[] = listed ? list : named;
+/** O que há numa sugestão:
+ *  - `rows`: as refeições, da lista (`meal_macros.items`) ou, sem ela, do texto com nomes;
+ *  - `note`: o conselho do dia («Reforça hidratos ao longo do dia»). Com lista é só o que estiver em
+ *    `meal_macros.note`: o texto que veio com ela é a descrição dela, e nunca se adivinha a partir
+ *    dele. Sem lista nem nomes, é o texto todo. Uma refeição de um tipo desconhecido vai para aqui;
+ *  - `intro`: o que um texto com nomes, sem lista, diz antes da primeira refeição. Pode ser as duas
+ *    coisas: fica se sobrar alguma refeição dele e não houver conselho. */
+export function mealRows(from: DayMeal): { rows: MealRow[]; note: string; intro: string; macros: MealMacros | null } {
+  const { kept: _kept, note: saved, ...own } = from?.meal_macros || {};
+  const listed = Array.isArray(own.items) && own.items.length > 0;
+  const text = plainText(from);
+  const named = listed ? [] : namedMeals(text);
+  const all: MealRow[] = listed ? own.items : named;
   const rows = all.filter((r) => MEAL_TYPE_ORDER.includes(r?.tipo));
   const unknown = all.filter((r) => r?.texto && !MEAL_TYPE_ORDER.includes(r.tipo));
-  const { kept: _kept, livre, ...own } = from?.meal_macros || {};
+  const note = listed ? [saved, ...unknown.map((r) => mealTextFromItems([r]))].filter(Boolean).join("\n") : named.length ? "" : text;
   return {
-    rows, listed,
-    head: [freeMealText(from), ...unknown.map((r) => mealTextFromItems([r]))].filter(Boolean).join("\n"),
-    intro: listed && named.length > 0 && !unknown.length && !livre,
-    macros: !listed || !rows.length ? null : unknown.length ? { items: rows, ...NO_TOTALS } : own as MealMacros,
+    rows, note,
+    intro: named.length ? text.slice(0, text.search(MEAL_SPLIT)).trim() : "",
+    macros: !rows.length ? null : listed && !unknown.length ? own as MealMacros : { items: rows, ...NO_TOTALS },
   };
 }
 
@@ -117,36 +112,40 @@ const NO_TOTALS = { kcal: null, protein_g: null, carbs_g: null, fat_g: null };
 
 /** As refeições do dia (`current`) com outras por cima (`incoming`): só se trocam as do mesmo tipo.
  *  É a regra da app (aceitar uma proposta) e da coach-chat (gravar num plano aceite).
- *  - O texto livre junta-se às refeições, nunca as apaga, e só outro texto livre o troca. Fica em
- *    `meal_suggestion`, antes das refeições; `meal_macros.livre` diz que não é a apresentação da
- *    lista, que sai com ela quando um dia novo troca todas as refeições.
+ *  - O conselho junta-se às refeições, nunca as apaga, e só outro conselho o troca. Fica em
+ *    `meal_macros.note`, que é a única fonte dele, e também à cabeça de `meal_suggestion`, para a
+ *    Carol ler tudo.
  *  - Os totais ficam enquanto as refeições forem as mesmas; numa mistura não há totais.
  *  Repetir dá o mesmo: um aceite que falhou a meio acaba-se a aceitar outra vez. */
 export function mergeDayMeal(current: DayMeal, incoming: DayMeal): SavedMeal {
   const as = (i: DayMeal): SavedMeal => ({ meal_suggestion: i?.meal_suggestion ?? null, meal_macros: i?.meal_macros ?? null });
   const now = mealRows(current);
   const next = mealRows(incoming);
-  if (!now.rows.length && !now.head) return as(incoming?.meal_suggestion || incoming?.meal_macros ? incoming : current);
-  if (!next.rows.length && !next.head) return as(current);
+  if (!now.rows.length && !now.note) return as(incoming?.meal_suggestion || incoming?.meal_macros ? incoming : current);
+  if (!next.rows.length && !next.note) return as(current);
   const kept = now.rows.filter((r) => !next.rows.some((n) => n.tipo === r.tipo));
-  const oldText = now.intro && !kept.length && next.rows.length > 1 ? "" : now.head;
-  if (!kept.length && (next.head || !oldText)) return as(incoming);
-  const there = (n: MealRow) => (now.listed
+  const old = now.note || (kept.length || next.rows.length === 1 ? now.intro : "");
+  if (!kept.length && (next.note || !old)) return as(incoming);
+  const there = (n: MealRow) => (current?.meal_macros?.items?.length
     ? now.rows.some((r) => r.tipo === n.tipo && r.texto === n.texto)
     : `\n${current?.meal_suggestion}\n`.includes(`\n${mealTextFromItems([n])}\n`));
-  if (next.rows.every(there) && (!next.head || next.head === now.head)) return as(current);
+  if (next.rows.every(there) && (!next.note || next.note === now.note)) return as(current);
   const items = [...kept, ...next.rows].sort((a, b) => MEAL_TYPE_ORDER.indexOf(a.tipo) - MEAL_TYPE_ORDER.indexOf(b.tipo));
-  const head = next.head || oldText;
-  const macros = !next.rows.length ? now.macros : !kept.length ? next.macros : { items, ...NO_TOTALS };
-  const livre = !!head && !(next.head ? next.intro : now.intro);
+  const note = next.note || now.note || next.intro || old;
+  const macros = (!next.rows.length ? now.macros : !kept.length ? next.macros : null) || { items, ...NO_TOTALS };
   return {
-    meal_suggestion: [head, mealTextFromItems(items)].filter(Boolean).join("\n"),
-    meal_macros: macros && livre ? { ...macros, livre } : macros,
+    meal_suggestion: [note, mealTextFromItems(items)].filter(Boolean).join("\n"),
+    meal_macros: note ? { ...macros, note } : macros,
   };
 }
 
+/** Um dia inteiro de refeições, confirmado pelo atleta, no lugar das que lá estavam. O conselho do dia fica. */
+export function replaceDayMeals(current: DayMeal, incoming: DayMeal): SavedMeal {
+  return mergeDayMeal({ meal_suggestion: mealRows(current).note }, incoming);
+}
+
 /** Junta UMA refeição à sugestão que o dia já tem, substituindo só essa: a mesma regra de
- *  mergeDayMeal. O texto livre fica sempre, e sem nada no dia nasce uma lista com essa refeição. */
+ *  mergeDayMeal. O conselho fica sempre, e sem nada no dia nasce uma lista com essa refeição. */
 export function mergeSingleMeal(existing: DayMeal, tipo: string, texto: string): SavedMeal {
   const items = [{ tipo, texto }];
   return mergeDayMeal(existing, { meal_suggestion: mealTextFromItems(items), meal_macros: { items, ...NO_TOTALS } });

@@ -7,7 +7,7 @@ import { muscleGroupLabel } from './exerciseLocker';
 import { mealNutrients } from './nutrition';
 import { lisbonTodayISO } from '../lib/utils';
 import { dayLabel } from './dayLabel';
-import { freeMealText, isMealOnlyItem, MEAL_ONLY_DAY_LABEL, MEAL_SPLIT, tipoOfLabel } from '@formulas/mealSuggestions.ts';
+import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL, MEAL_SPLIT, tipoOfLabel } from '@formulas/mealSuggestions.ts';
 import { isWalkPlanItem, walkIntensity } from '@formulas/runKinds.ts';
 
 // ─── Datas ──────────────────────────────────────────────────────────────────
@@ -293,8 +293,8 @@ export function mealsForDay(items = []) {
   return {
     kcal: item.meal_macros?.kcal ? Math.round(item.meal_macros.kcal) : null,
     meals: structured,
-    // Só num dia que também tem refeições: sozinho, o texto livre já é a «Sugestão» de `meals`.
-    textoLivre: structured.some((m) => m.tipo) ? freeMealText(item) || null : null,
+    // O conselho do dia, à parte das refeições. Sozinho no dia, já é a «Sugestão» de `meals`.
+    textoLivre: item.meal_macros?.items?.length ? item.meal_macros.note || null : null,
     racional,
   };
 }

@@ -40,7 +40,7 @@ import { fetchTrainingWeatherBlock } from "../_shared/trainingWeatherFetch.ts";
 import { CAROL_TONE_RULES, CAROL_LANGUAGE_BY_LEVEL, upstreamErrorText } from "../_shared/carolTone.ts";
 import { GOALS_INTERVENTION_TAG, goalsDeclinedMarker, isGoalsIntervention } from "../_shared/formulas/goalsIntervention.ts";
 import { adaptationReasonText, isAdaptationIntervention } from "../_shared/formulas/planAdaptation.ts";
-import { MEAL_ONLY_CATEGORY, MEAL_ONLY_DAY_LABEL, MEAL_TYPE_LABEL, isMealOnlyItem, mealRows, mergeDayMeal, mergeSingleMeal } from "../_shared/formulas/mealSuggestions.ts";
+import { MEAL_ONLY_CATEGORY, MEAL_ONLY_DAY_LABEL, MEAL_TYPE_LABEL, isMealOnlyItem, mealRows, mergeDayMeal, mergeSingleMeal, replaceDayMeals } from "../_shared/formulas/mealSuggestions.ts";
 import { computeMacroAdherence } from "../_shared/formulas/macroAdherence.ts";
 import { computeEnergyAvailabilityWindow } from "../_shared/formulas/energyAvailabilityWindow.ts";
 import { computeCompositionTrend } from "../_shared/formulas/compositionTrend.ts";
@@ -5597,7 +5597,7 @@ export async function runUpdateGoals(sb: any, userId: string, args: any): Promis
 //   · dia no plano aceite, UMA refeição (meal_type) → grava logo e substitui
 //     só essa refeição;
 //   · dia no plano aceite, dia inteiro → só com athlete_confirmed=true, e
-//     substitui o dia; se for só texto livre, junta-se às refeições que lá estão;
+//     substitui as refeições do dia; se for só um conselho, junta-se às que lá estão;
 //   · sem plano, uma refeição ou um dia → não grava (fica na conversa);
 //   · sem plano, mais de um dia → plano proposto só de refeições.
 // Valida tudo ANTES de escrever: uma recusa nunca deixa metade gravada.
@@ -5651,8 +5651,8 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
     date: string; meal: string; mealType: string | null;
     // deno-lint-ignore no-explicit-any
     mealMacros: Record<string, unknown> | null; match: any;
-    /** Só texto livre: não diz nenhuma refeição pelo nome, nem na lista. */
-    freeText: boolean;
+    /** Só um conselho para o dia: não diz nenhuma refeição pelo nome, nem na lista. */
+    advice: boolean;
   };
   const inside: Entry[] = [];
   const outside: Entry[] = [];
@@ -5666,7 +5666,7 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
     const listsMeals = Array.isArray(s?.meal_items) && s.meal_items.some((i: any) => MEAL_TYPE_KEYS.includes(i?.meal_type));
     const entry: Entry = {
       date, meal, mealType, mealMacros: mealType ? null : buildMealMacros(s), match: await planForDate(date),
-      freeText: !mealType && !listsMeals && mealRows({ meal_suggestion: meal }).rows.length === 0,
+      advice: !mealType && !listsMeals && mealRows({ meal_suggestion: meal }).rows.length === 0,
     };
     (entry.match ? inside : outside).push(entry);
   }
@@ -5686,19 +5686,24 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
   const saved: string[] = [];
   // Uma escrita por dia: dois pedidos para o mesmo dia (o almoço e o jantar) juntam-se antes de gravar.
   const byDay = new Map<string, { e: Entry; payload: ReturnType<typeof mergeDayMeal> }>();
-  // Dias em que o texto livre ficou com as refeições que lá estavam: dia → os nomes delas.
+  // O que já lá estava e ficou: as refeições (os nomes), sob um conselho novo; o conselho, sob um dia novo.
   const keptMeals = new Map<string, string>();
+  const keptNotes = new Set<string>();
   for (const e of inside) {
     const before = byDay.get(e.date)?.payload ?? e.match.existing;
     const whole = { meal_suggestion: e.meal, meal_macros: e.mealMacros };
     const payload = e.mealType ? mergeSingleMeal(before, e.mealType, e.meal)
-      : e.freeText ? mergeDayMeal(before, whole)
-      // Com nomes, substitui o dia. Sem lista nova, a antiga sai: a app mostrava-a em vez deste texto.
-      : whole as ReturnType<typeof mergeDayMeal>;
+      : e.advice ? mergeDayMeal(before, whole)
+      // Sem lista nova, a antiga sai na mesma: a app mostrava-a em vez deste texto.
+      : replaceDayMeals(before, whole);
     byDay.set(e.date, { e, payload });
-    const there = e.freeText ? mealRows(before).rows : [];
-    if (there.length) keptMeals.set(e.date, there.map((r) => MEAL_TYPE_LABEL[r.tipo]).join(", "));
-    else if (!e.mealType) keptMeals.delete(e.date);
+    if (!e.mealType) {
+      const was = mealRows(before);
+      keptMeals.delete(e.date);
+      keptNotes.delete(e.date);
+      if (e.advice && was.rows.length) keptMeals.set(e.date, was.rows.map((r) => MEAL_TYPE_LABEL[r.tipo]).join(", "));
+      if (!e.advice && was.note && mealRows(payload).note === was.note) keptNotes.add(e.date);
+    }
   }
   for (const { e, payload } of byDay.values()) {
     if (e.match.existing) {
@@ -5764,7 +5769,8 @@ export async function runSaveMealSuggestions(sb: any, userId: string, args: any)
     const singles = inside.filter((e) => e.mealType).map((e) => `${MEAL_TYPE_LABEL[e.mealType!] || e.mealType} de ${e.date}`);
     parts.push(`Gravado no plano para: ${[...new Set(saved)].sort().join(", ")}.` +
       (singles.length ? ` Só a refeição pedida (${singles.join(", ")}) — as outras refeições desses dias ficaram como estavam. Diz-lhe isso.` : "") +
-      (keptMeals.size ? ` Só texto livre, sem refeições com nome: ficou junto com as que o dia já tinha (${[...keptMeals].map(([d, m]) => `${d}: ${m}`).join("; ")}), que não mudaram. Não digas que o dia foi substituído.` : ""));
+      (keptMeals.size ? ` Só um conselho, sem refeições com nome: ficou junto com as que o dia já tinha (${[...keptMeals].map(([d, m]) => `${d}: ${m}`).join("; ")}), que não mudaram. Não digas que o dia foi substituído.` : "") +
+      (keptNotes.size ? ` As refeições mudaram, e o conselho que já lá estava ficou (${[...keptNotes].join(", ")}).` : ""));
   }
   if (proposedDays.length) {
     parts.push(`${MEAL_PLAN_PROPOSED_RESULT} para ${proposedDays.join(", ")}: o atleta aceita ou recusa aqui no Coach. ` +
