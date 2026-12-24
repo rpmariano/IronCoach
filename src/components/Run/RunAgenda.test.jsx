@@ -326,6 +326,8 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
     fireEvent.change(screen.getByPlaceholderText('ex.: Meia Maratona de Lisboa'), { target: { value: 'Prova Teste' } });
     if (!document.getElementById('ra-data').value) fireEvent.change(document.getElementById('ra-data'), { target: { value: addDaysISO(todayISO(), 30) } });
     fireEvent.change(screen.getByPlaceholderText('ex.: Lisboa'), { target: { value: 'Porto' } });
+    // A distância começa vazia (20.ª crítica, P2).
+    if (!document.getElementById('ra-distancia').value) fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '10' } });
     const nivelSelect = screen.getAllByRole('combobox').find((s) => s.value === '');
     fireEvent.change(nivelSelect, { target: { value: 'medio' } });
     fireEvent.change(screen.getByPlaceholderText('ex.: 1:45:00'), { target: { value: '1:00:00' } });
@@ -468,19 +470,33 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       return screen.getByLabelText(/Distância \(km\)/i);
     }
 
-    it('prova NOVA: mudar a distância de categoria limpa o nível em silêncio', () => {
+    /* 20.ª crítica, P2: numa prova nova o nível limpava-se em silêncio, a cada tecla (de 21 para 21,1
+       passava por «2»). Agora fica, e ao sair do campo diz «Nível por confirmar», como a editar. */
+    it('prova NOVA: mudar a distância de categoria mantém o nível e, ao sair do campo, pede para o confirmar', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
-
-      // Distância por omissão é '10' (10k) — escolhe o nível para essa categoria.
+      // A distância começa vazia.
+      expect(distanceInput().value).toBe('');
+      fireEvent.change(distanceInput(), { target: { value: '21' } });
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
+
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '2' } });
+      // A meio da escrita: nem limpa nem avisa.
       expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.change(distanceInput(), { target: { value: '21,1' } });
+      fireEvent.blur(distanceInput());
+      // 21 e 21,1 são da mesma categoria: nada a confirmar.
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
 
-      // Muda para meia maratona — categoria diferente (10k → meia).
-      fireEvent.change(distanceInput(), { target: { value: '21.0975' } });
-
-      expect(comboboxes()[1].value).toBe('');
+      fireEvent.focus(distanceInput());
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
+      expect(screen.queryByText('Nível por confirmar')).toBeNull();
+      fireEvent.blur(distanceInput());
+      expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
     });
 
     // Revisão da Fase 0 (2026-09-26): com step="0.001", o atalho da meia
@@ -507,12 +523,13 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       expect(comboboxes()[1].value).toBe('medio');
     });
 
-    it('prova NOVA, trail: mudar o D+ de banda limpa o nível em silêncio', () => {
+    it('prova NOVA, trail: mudar o D+ de banda mantém o nível e pede para o confirmar', () => {
       useAppStore.setState({ editingRaceId: null });
       renderAgenda();
       abrirDetalhes();
 
       fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
+      fireEvent.change(distanceInput(), { target: { value: '10' } });
       // 10 km com 200 m D+ → 20 m/km → banda "rolante".
       fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '200' } });
       fireEvent.change(comboboxes()[1], { target: { value: 'medio' } });
@@ -521,7 +538,26 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
       // 10 km com 600 m D+ → 60 m/km → banda "montanha": categoria mudou.
       fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '600' } });
 
-      expect(comboboxes()[1].value).toBe('');
+      expect(comboboxes()[1].value).toBe('medio');
+      expect(screen.getByText('Nível por confirmar')).toBeInTheDocument();
+    });
+
+    // 20.ª crítica, P2: 99 999 m em 21,1 km passava, e o hub dava 367:41 /km.
+    it('a subida tem limite por km; dentro dele, guarda-se', () => {
+      useAppStore.setState({ editingRaceId: null });
+      renderAgenda();
+      abrirDetalhes();
+      fireEvent.change(comboboxes()[0], { target: { value: 'trail' } });
+      fireEvent.change(distanceInput(), { target: { value: '21,1' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '99999' } });
+      fireEvent.blur(screen.getByPlaceholderText('ex.: 1200'));
+      expect(screen.getByTestId('ra-erro-elevation')).toHaveTextContent('É mais de 1000 m de subida por km. Confirma o valor, em metros.');
+      // O caminho contrário: um quilómetro vertical (1000 m em 1 km) e 2500 m em 21,1 km servem.
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '2500' } });
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
+      fireEvent.change(distanceInput(), { target: { value: '1' } });
+      fireEvent.change(screen.getByPlaceholderText('ex.: 1200'), { target: { value: '1000' } });
+      expect(screen.queryByTestId('ra-erro-elevation')).toBeNull();
     });
 
     it('a EDITAR uma prova gravada: mudar a distância NÃO limpa o nível, só avisa para reconfirmar', () => {
@@ -592,8 +628,9 @@ describe('RunAgenda — "Obter informação do site" & Dual-Page', () => {
         renderAgenda();
         abrirDetalhes();
 
-        // Distância por omissão do rascunho novo já é '10' (10k) — só falta
-        // a data, a 17 dias (bem menos que as semanas mínimas recomendadas).
+        // A distância começa vazia (20.ª crítica, P2): 10k, e a data a 17 dias
+        // (bem menos que as semanas mínimas recomendadas).
+        fireEvent.change(document.getElementById('ra-distancia'), { target: { value: '10' } });
         const dateInput = document.querySelector('input[type="date"]');
         fireEvent.change(dateInput, { target: { value: '2026-09-13' } });
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { clockProblem, goalTimeText, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
+import { clockProblem, goalTimeText, raceClimbPerKmProblem, raceDateProblem, raceDistanceProblem, recordDateProblem, runTimeProblem } from '../../utils/plausibleValues';
 import { scrollBehavior } from '../../utils/scrollBehavior';
 import { useFeature } from '../../utils/features';
 import { useAppStore } from '../../store';
@@ -117,7 +117,8 @@ const EMPTY_DRAFT = {
   location: '',
   name: '',
   race_type: 'estrada',
-  distance_km: '10',
+  // Vazia, como a data (20.ª crítica, P2): com «10», uma meia guardava-se como 10 km sem aviso.
+  distance_km: '',
   elevation_gain_m: '',
   // Autodeclarado pelo atleta para esta prova — não herda de
   // profiles.experience_level. Ver src/utils/experience.js.
@@ -185,6 +186,8 @@ function raceFormErrors(draft, { isCupRound, v2, saved = null }) {
     const elevation = parseMeters(draft.elevation_gain_m);
     if (String(draft.elevation_gain_m ?? '').trim() && Number.isNaN(elevation)) errors.elevation = numberTextProblem('metros', draft.elevation_gain_m);
     else if (!Number.isFinite(elevation) || elevation < 0) errors.elevation = 'Indica a subida total, em metros.';
+    // Com limite por km (20.ª crítica, P2), a mesma regra do arranque (plausibleValues.js).
+    else if (distance > 0 && raceClimbPerKmProblem(elevation, distance)) errors.elevation = raceClimbPerKmProblem(elevation, distance);
   }
   const time = draft.target_time?.trim();
   const pace = draft.target_pace?.trim();
@@ -292,6 +295,10 @@ function RunAgenda({ onClose, onRestart = null }) {
   // a resposta ainda serve (ver applyExperienceLevelInvalidation e
   // experienceLevelStale, abaixo; specs/nivel-por-prova.md).
   const [experienceLevelCategoryKey, setExperienceLevelCategoryKey] = useState(null);
+  /* O nível só se reavalia ao sair do campo da distância ou da subida (20.ª crítica, P2): a meio da
+     escrita, de 21 para 21,1, passava por «2» e outra categoria. */
+  const [writingDims, setWritingDims] = useState(false);
+  const dimsFocus = { onFocus: () => setWritingDims(true), onBlur: () => setWritingDims(false) };
   const [fetchingWebInfo, setFetchingWebInfo] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -507,7 +514,7 @@ function RunAgenda({ onClose, onRestart = null }) {
   }, [draft.distance_km, draft.date, draft.race_type, draft.elevation_gain_m, draft.experience_level, runs, profile]);
 
   const experienceLevelStale = useMemo(() => {
-    if (!editingEventId || !draft.experience_level || !experienceLevelCategoryKey) return false;
+    if (!draft.experience_level || !experienceLevelCategoryKey) return false;
     const currentKey = raceLevelCategoryKey(draft.race_type, parseFormNumber(draft.distance_km), parseMeters(draft.elevation_gain_m));
     return !!currentKey && currentKey !== experienceLevelCategoryKey;
   }, [editingEventId, draft.experience_level, draft.race_type, draft.distance_km, draft.elevation_gain_m, experienceLevelCategoryKey]);
@@ -871,11 +878,9 @@ function RunAgenda({ onClose, onRestart = null }) {
   // DEPOIS de o atleta já ter respondido, a resposta deixou de valer para a
   // pergunta atual.
   //
-  // A CRIAR uma prova nova, limpa em silêncio — é a mesma UX de mudar o
-  // piso já limpar o D+ logo acima (updateTerrain): o atleta ainda não
-  // respondeu à pergunta nova, não há resposta antiga a proteger.
-  //
-  // A EDITAR uma já gravada, NUNCA limpa — apagar uma resposta já gravada
+  // Nunca limpa, nem a criar (20.ª crítica, P2): numa prova nova limpava em
+  // silêncio, a cada tecla — de 21 para 21,1 km passava por «2» e o «Médio»
+  // sumia. Agora, como a editar, NUNCA limpa — apagar uma resposta já gravada
   // seria destrutivo. Em vez disso fica "por reconfirmar"
   // (experienceLevelStale, derivado no render a partir de
   // experienceLevelCategoryKey) até o próprio atleta voltar a escolher um
@@ -884,15 +889,7 @@ function RunAgenda({ onClose, onRestart = null }) {
   // Categoria "desconhecida" (ex.: trail sem D+ preenchido, de um lado ou
   // do outro) nunca invalida por si só — não há evidência de mismatch,
   // só falta de dado; não vale a pena apagar uma resposta por isso.
-  const applyExperienceLevelInvalidation = (prev, next) => {
-    if (editingEventId) return next;
-    if (!prev.experience_level) return next;
-    const prevKey = raceLevelCategoryKey(prev.race_type, parseFormNumber(prev.distance_km), parseMeters(prev.elevation_gain_m));
-    if (!prevKey) return next;
-    const nextKey = raceLevelCategoryKey(next.race_type, parseFormNumber(next.distance_km), parseMeters(next.elevation_gain_m));
-    if (!nextKey || nextKey === prevKey) return next;
-    return { ...next, experience_level: '' };
-  };
+  const applyExperienceLevelInvalidation = (_prev, next) => next;
 
   // Escolha do nível — pelo <select> ou pelo botão "Usar nível" de
   // RaceLevelSuggestion, é sempre a mesma coisa: fixa o valor e confirma a
@@ -1608,6 +1605,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                       arredondavam-no. As pílulas têm 44px de altura mínima,
                       a área de toque que a UI pede. */}
                   <FieldInput id="ra-distancia"
+                    onFocus={dimsFocus.onFocus}
                     type="text"
                     inputMode="decimal"
                     list="ra-distancia-atalhos"
@@ -1615,6 +1613,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                     value={draft.distance_km}
                     readOnly={isCupRound}
                     {...errorProps('distance', isCupRound ? 'ra-jornada-organizador' : undefined)}
+                    onBlur={(e) => { dimsFocus.onBlur(); errorProps('distance').onBlur(e); }}
                     onChange={e => { if (!isCupRound) updateDistance(e.target.value) }}
                     className={isCupRound ? 'opacity-70' : ''}
                   />
@@ -1657,6 +1656,8 @@ function RunAgenda({ onClose, onRestart = null }) {
                     <label htmlFor="ra-d-desnivel-m" className="text-[11px] text-[var(--text-3)] mb-1 block">Subida total (m)</label>
                     <FieldInput id="ra-d-desnivel-m"
                       {...errorProps('elevation')}
+                      onFocus={dimsFocus.onFocus}
+                      onBlur={(e) => { dimsFocus.onBlur(); errorProps('elevation').onBlur(e); }}
                       type="text"
                       inputMode="numeric"
                       placeholder="ex.: 1200"
@@ -1670,7 +1671,7 @@ function RunAgenda({ onClose, onRestart = null }) {
 
               </RegistrationSection>
 
-              <RegistrationSection step={3} title="O teu nível" done={!!draft.experience_level && !experienceLevelStale}>
+              <RegistrationSection step={3} title="O teu nível" done={!!draft.experience_level && !(experienceLevelStale && !writingDims)}>
               <ExperienceLevelHelp
                 label="O teu nível para esta prova"
                 variant="dark"
@@ -1698,7 +1699,7 @@ function RunAgenda({ onClose, onRestart = null }) {
                 </p>
                 {/* Era âmbar dentro do ecrã da prova (que é todo âmbar):
                     um aviso passa a coral, no bloco Warning. */}
-                {experienceLevelStale && (
+                {experienceLevelStale && !writingDims && (
                   <Warning
                     title="Nível por confirmar"
                     icon={<AlertTriangle size={12} />}

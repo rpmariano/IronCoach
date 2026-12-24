@@ -109,6 +109,15 @@ describe('o que se declara no arranque (10.ª crítica)', () => {
     expect(p({ race_type: 'trail', race_elevation_gain_m: '999999' })).toHaveProperty('race_elevation_gain_m');
     expect(p({})).toEqual({});
   });
+  // 20.ª crítica, P2: a subida com limite por km, a mesma regra do formulário da prova.
+  it('a subida da prova: no máximo 1000 m por km', () => {
+    const p = (x) => declaredRaceProblems(x, '2026-12-13');
+    expect(p({ race_type: 'trail', race_distance_km: '21,1', race_elevation_gain_m: '25000' }).race_elevation_gain_m).toBe('É mais de 1000 m de subida por km. Confirma o valor, em metros.');
+    expect(p({ race_type: 'trail', race_distance_km: '21,1', race_elevation_gain_m: '2500' })).toEqual({});
+    expect(p({ race_type: 'trail', race_distance_km: '1', race_elevation_gain_m: '1000' })).toEqual({});
+    // Sem distância, só o máximo de sempre.
+    expect(p({ race_type: 'trail', race_elevation_gain_m: '25000' })).toEqual({});
+  });
   it('o objetivo: «1h45» lê-se, «1:45» numa meia sugere 1:45:00, e o que já estava gravado não trava', () => {
     expect(['1h45', '1 h 45 min', '50 min', '1:45:00', ' 52 ', 'banana'].map(goalTimeText)).toEqual(['1:45:00', '1:45:00', '50:00', '1:45:00', '52', 'banana']);
     const meia = (goal) => ({ race_distance_km: '21.1', race_target_time: goal });
