@@ -86,7 +86,8 @@ vi.mock('../../lib/supabase', () => ({
 // Evita FileReader/Image/canvas do jsdom — a compressão em si já está fora
 // deste ficheiro, em src/lib/image.js.
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  // `mocks.compressWait`: uma compressão que demora (revisão do bloco A, 3).
+  compressImage: () => Promise.resolve(mocks.compressWait).then(() => ({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })),
 }));
 
 const PROFILE = { id: 'user-1' };
@@ -1843,6 +1844,7 @@ describe('RunRegistration — modo prova', () => {
     mocks.insertResult = null;
     mocks.uploads.length = 0;
     mocks.uploadError = null;
+    mocks.compressWait = null;
     onClose.mockClear();
     localStorage.clear();
     useAppStore.setState({ profile: PROFILE, runs: [], raceEvents: [], runRacePrefill: null, shoes: [], coachPlans: [], coachPlanItems: [] });
@@ -2149,6 +2151,30 @@ describe('RunRegistration — modo prova', () => {
     await waitFor(() => expect(mocks.invoke.mock.calls.filter(([fn]) => fn !== 'analyze-diploma')).toHaveLength(1));
     const { body } = mocks.invoke.mock.calls.find(([fn]) => fn !== 'analyze-diploma')[1];
     expect(body.official_time_seconds).toBe(3087);
+  });
+
+  /* Revisão do bloco A, 3: a promessa do diploma só nascia depois de comprimir; guardar antes disso gravava
+     sem o diploma (e sem a leitura). */
+  it('guardar a meio da compressão do diploma: espera por ela e grava o diploma', async () => {
+    entrarPeloPrefill({ distance_km: 10, target_time: '52:00', target_pace_seconds_per_km: 312 });
+    mocks.invoke.mockImplementation((fn) => fn === 'analyze-diploma'
+      ? Promise.resolve({ data: null, error: 'Não consegui ler nada neste diploma.' })
+      : Promise.resolve({ data: { run: { id: 'run-race-1' } }, error: null }));
+    render(<RunRegistration onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Tempo oficial/), { target: { value: '52:00' } });
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '52:10' } });
+    let soltar;
+    mocks.compressWait = new Promise((r) => { soltar = r; });
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Guardar resultado/ })); });
+    expect(mocks.invoke.mock.calls.filter(([fn]) => fn === 'analyze-run')).toHaveLength(0);
+    await act(async () => { soltar(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const prosseguir = screen.queryByRole('button', { name: /Prosseguir sem estas métricas/i });
+    if (prosseguir) fireEvent.click(prosseguir);
+    await waitFor(() => expect(mocks.updates.some((u) => u.table === 'race_events')).toBe(true));
+    expect(mocks.uploads.map((u) => u.path)).toContain('user-1/race-1/diploma.jpg');
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
   });
 
   /* Contrato do reenvio (Backend): `runs.details` é substituído por inteiro. O que a app grava nele depois

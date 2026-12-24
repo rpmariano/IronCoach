@@ -35,7 +35,8 @@ vi.mock('../../lib/supabase', () => ({
     : Promise.resolve({ data: { model_message: { id: 'm1', content: 'Balanço de teste.' }, suggestions: [] }, error: null })),
 }));
 vi.mock('../../lib/image', () => ({
-  compressImage: () => Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' }),
+  // `mocks.compressWait`: uma compressão que demora (revisão do bloco A, 3).
+  compressImage: () => Promise.resolve(mocks.compressWait).then(() => ({ dataUrl: 'data:image/jpeg;base64,AAA', base64: 'AAA' })),
 }));
 
 const pastDateISO = (daysAgo) => {
@@ -58,6 +59,7 @@ beforeEach(() => {
   mocks.uploadError = null;
   mocks.diploma = null;
   mocks.wait = null;
+  mocks.compressWait = null;
   useAppStore.setState({ profile: PROFILE, raceEvents: [RACE], runs: [RACE_RUN] });
 });
 
@@ -372,5 +374,36 @@ describe('RaceMemoriesSheet — guardar confirma', () => {
     } finally {
       mocks.uploadError = null;
     }
+  });
+});
+
+/* Revisão do bloco A, 3: guardar enquanto a imagem do diploma era comprimida gravava diploma_path null e fechava. */
+describe('RaceMemoriesSheet — guardar a meio da compressão', () => {
+  it('o «Guardar» espera pela compressão do diploma e grava-o', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);
+    const guardar = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar a medalha'), { target: { files: [ficheiroImagem('medalha.jpg')] } }); });
+    await screen.findByAltText('Medalha da prova');
+    let soltar;
+    mocks.compressWait = new Promise((r) => { soltar = r; });
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    fireEvent.click(guardar);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mocks.updates.find((u) => u.table === 'race_events')).toBeUndefined();
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
+  });
+
+  it('o caminho contrário: sem nada a comprimir, guarda logo, como antes', async () => {
+    const onClose = vi.fn();
+    render(<RaceMemoriesSheet race={RACE} userId="user-1" onClose={onClose} />);
+    const guardar = await screen.findByTestId('race-memories-save');
+    await act(async () => { fireEvent.change(inputDaEtiqueta('Adicionar o diploma'), { target: { files: [ficheiroImagem('diploma.jpg')] } }); });
+    fireEvent.click(guardar);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mocks.updates.find((u) => u.table === 'race_events').payload.diploma_path).toBe('user-1/race-1/diploma.jpg');
   });
 });

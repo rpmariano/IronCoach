@@ -56,6 +56,14 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
   /* Guardar a meio da leitura (revisão da 20.ª, ponto 1): o «Guardar» espera por ela, com o botão em
      «A guardar…»; lendo, vai para a corrida; falhando, grava-se só o diploma. */
   const readingPromiseRef = useRef(null);
+  /* Revisão do bloco A, 3: guardar enquanto a imagem do diploma era comprimida gravava diploma_path null e
+     fechava (a promessa só nascia depois de comprimir). Agora cada escolha (diploma, medalha, fotografias)
+     fica em `picksRef` desde o primeiro instante; o «Guardar» espera por todas e volta a correr já com
+     elas no estado. `diplomaSeqRef` ignora um diploma ultrapassado (outro, ou removido). */
+  const picksRef = useRef(new Set());
+  const diplomaSeqRef = useRef(0);
+  const trackPick = (p) => { picksRef.current.add(p); p.finally(() => picksRef.current.delete(p)); return p; };
+  const latestSaveRef = useRef(null);
   // As memórias já gravadas, quando só falhou a leitura na corrida: repetir não as grava outra vez.
   const memoriesSavedRef = useRef(false);
   const mudou = () => { memoriesSavedRef.current = false; setDirty(true); };
@@ -76,10 +84,13 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [race?.id]);
 
-  const onDiplomaFile = async (file) => {
-    const { memory, error: err } = await pickDiploma(file);
-    setError(err);
-    if (memory) {
+  const onDiplomaFile = (file) => {
+    const seq = ++diplomaSeqRef.current;
+    return trackPick((async () => {
+      const { memory, error: err } = await pickDiploma(file);
+      if (seq !== diplomaSeqRef.current) return;
+      setError(err);
+      if (!memory) return;
       setDiploma(memory);
       mudou();
       /* Só há onde aplicar com a corrida registada; um PDF não se lê. A
@@ -98,7 +109,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       } else {
         readingPromiseRef.current = null;
       }
-    }
+    })());
   };
 
   // Ao guardar: a leitura vai para a corrida depois do diploma (sem ele gravado, a corrida não muda);
@@ -118,23 +129,30 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       return false;
     }
   };
-  const onMedalFile = async (file) => {
+  const onMedalFile = (file) => trackPick((async () => {
     const { memory, error: err } = await pickMedal(file);
     setError(err);
     if (memory) { setMedal(memory); mudou(); }
-  };
-  const onPhotoFiles = async (files) => {
+  })());
+  const onPhotoFiles = (files) => trackPick((async () => {
     const { added, error: err } = await pickPhotos(files, photos.length);
     setError(err);
     // Teto outra vez no estado: duas seleções seguidas contavam com o mesmo `length`.
     if (added.length) { setPhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); mudou(); }
-  };
+  })());
 
   const save = async () => {
     if (!race?.id || !userId) return;
     setSaving(true);
     setSaveFailed(false);
-    if (readingPromiseRef.current) await readingPromiseRef.current;
+    /* As escolhas a comprimir (e a leitura do diploma, que vem a seguir à compressão): espera por elas e volta
+       a correr com o estado de agora; o `diploma` deste render ainda era o de antes (revisão do bloco A, 3). */
+    if (picksRef.current.size || readingPromiseRef.current) {
+      await Promise.all([...picksRef.current, readingPromiseRef.current].filter(Boolean).map((x) => Promise.resolve(x).catch(() => {})));
+      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 0));
+      return latestSaveRef.current();
+    }
     try {
       if (!memoriesSavedRef.current) {
         const patch = await persistRaceMemories({ userId, raceId: race.id, current: race, diploma, medal, photos });
@@ -161,6 +179,8 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
       setSaving(false);
     }
   };
+
+  latestSaveRef.current = save;
 
   // Esc fecha, como fechava a persiana — pela mesma pilha do Sheet.jsx
   // (useEscapeClose), não um listener à parte: nada empilha por baixo
@@ -202,7 +222,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
             onDiplomaFile={onDiplomaFile}
             onMedalFile={onMedalFile}
             onPhotoFiles={onPhotoFiles}
-            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); readingPromiseRef.current = null; setPendingReading(null); mudou(); }}
+            onRemoveDiploma={() => { diplomaSeqRef.current += 1; setDiploma(null); diplomaReading.clear(); readingPromiseRef.current = null; setPendingReading(null); mudou(); }}
             onRemoveMedal={() => { setMedal(null); mudou(); }}
             onRemovePhoto={(i) => { setPhotos(prev => prev.filter((_, idx) => idx !== i)); mudou(); }}
             error={error}

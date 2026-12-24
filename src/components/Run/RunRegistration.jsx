@@ -571,6 +571,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // "O resultado".
   const diplomaReading = useDiplomaReading();
   const diplomaPromiseRef = useRef(null);
+  /* Revisão do bloco A, 3: a promessa do diploma nasce antes da compressão (guardar enquanto a imagem era
+     comprimida gravava sem ele). `diplomaSeqRef` ignora uma escolha ultrapassada (outro diploma, ou
+     removido); `memoryPicksRef`, as medalhas e fotografias ainda a comprimir, pelas quais o «Guardar» também espera. */
+  const diplomaSeqRef = useRef(0);
+  const memoryPicksRef = useRef(new Set());
   const [completedRaceType, setCompletedRaceType] = useState(
     raceTypeFromRaceEvent(initialRace) || planItem?.race_type || '10k'
   );
@@ -1582,10 +1587,15 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // A leitura dos ficheiros (compressão, limite do PDF, teto de fotos) é a
   // do módulo partilhado; aqui só se guarda o resultado e se marca o
   // formulário como alterado.
-  const handleDiplomaFile = async (file) => {
-    const { memory, error } = await pickDiploma(file);
-    setMemoryError(error);
-    if (memory) {
+  const handleDiplomaFile = (file) => {
+    /* Guardar a meio espera pela compressão e pela leitura (revisão da 20.ª, ponto 1; revisão do bloco A, 3:
+       a promessa nascia só depois de comprimir, e guardar antes disso gravava sem o diploma). */
+    const seq = ++diplomaSeqRef.current;
+    const p = (async () => {
+      const { memory, error } = await pickDiploma(file);
+      if (seq !== diplomaSeqRef.current) return;
+      setMemoryError(error);
+      if (!memory) return;
       setDiploma(memory);
       setIsFormDirty(true);
       /* Em modo prova a Carol lê o diploma logo (analyze-diploma) e o que ele
@@ -1595,16 +1605,19 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
          guardar o registo, por isso continua a poder corrigir qualquer campo
          antes disso. Um PDF não se lê (o hook ignora-o). */
       if (isRaceMode) {
-        // Guardar a meio da leitura espera por ela (revisão da 20.ª, ponto 1).
-        const p = sameAccount(diplomaReading.ask(memory)).then((reading) => {
-          if (diplomaPromiseRef.current !== p) return;
-          diplomaPromiseRef.current = null;
-          if (reading) applyDiplomaReading(reading);
-        }, () => { if (diplomaPromiseRef.current === p) diplomaPromiseRef.current = null; });
-        diplomaPromiseRef.current = p;
-        await p;
+        const reading = await sameAccount(diplomaReading.ask(memory)).catch(() => null);
+        if (seq !== diplomaSeqRef.current) return;
+        if (reading) applyDiplomaReading(reading);
       }
-    }
+    })().finally(() => { if (diplomaPromiseRef.current === p) diplomaPromiseRef.current = null; });
+    diplomaPromiseRef.current = p;
+    return p;
+  };
+  // A medalha e as fotografias a comprimir: o «Guardar» espera por elas (revisão do bloco A, 3).
+  const trackMemoryPick = (p) => {
+    memoryPicksRef.current.add(p);
+    p.finally(() => memoryPicksRef.current.delete(p));
+    return p;
   };
 
   const applyDiplomaReading = (reading) => {
@@ -1622,19 +1635,19 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     diplomaReading.markApplied();
   };
 
-  const handleMedalFile = async (file) => {
+  const handleMedalFile = (file) => trackMemoryPick((async () => {
     const { memory, error } = await pickMedal(file);
     setMemoryError(error);
     if (memory) { setMedal(memory); setIsFormDirty(true); }
-  };
+  })());
 
-  const handleRacePhotoFiles = async (files) => {
+  const handleRacePhotoFiles = (files) => trackMemoryPick((async () => {
     const { added, error } = await pickPhotos(files, racePhotos.length);
     setMemoryError(error);
     // O teto aplica-se outra vez aqui: duas seleções seguidas, antes de a
     // compressão da primeira acabar, contavam ambas com o mesmo `length`.
     if (added.length) { setRacePhotos(prev => [...prev, ...added].slice(0, MAX_RACE_PHOTOS)); setIsFormDirty(true); }
-  };
+  })());
 
   /* A corrida é gravada pela Edge Function analyze-run, que insere a linha em
      `runs` e não sabe nada de provas. Passar-lhe race_id obrigava a mexer numa
@@ -2474,10 +2487,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (savingRef.current) return;
     /* Revisão da 20.ª, ponto 1: guardar a meio da leitura do diploma perdia-a (o tempo oficial ficava de
        fora). Espera por ela, em «A guardar…», e guarda com os campos já preenchidos por ela. */
-    if (diplomaPromiseRef.current) {
+    if (diplomaPromiseRef.current || memoryPicksRef.current.size) {
       savingRef.current = true;
       setIsSubmitting(true);
-      try { await diplomaPromiseRef.current; } catch { /* falhada: guarda-se sem ela */ }
+      // Também a compressão do diploma, da medalha e das fotografias (revisão do bloco A, 3).
+      await Promise.all([diplomaPromiseRef.current, ...memoryPicksRef.current].filter(Boolean).map((x) => x.catch(() => {})));
       // Um render para os campos da leitura chegarem ao guardar de agora.
       await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
@@ -3877,7 +3891,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
             onDiplomaFile={handleDiplomaFile}
             onMedalFile={handleMedalFile}
             onPhotoFiles={handleRacePhotoFiles}
-            onRemoveDiploma={() => { setDiploma(null); diplomaReading.clear(); diplomaPromiseRef.current = null; setIsFormDirty(true); }}
+            onRemoveDiploma={() => { diplomaSeqRef.current += 1; setDiploma(null); diplomaReading.clear(); diplomaPromiseRef.current = null; setIsFormDirty(true); }}
             onRemoveMedal={() => { setMedal(null); setIsFormDirty(true); }}
             onRemovePhoto={(i) => { setRacePhotos(prev => prev.filter((_, idx) => idx !== i)); setIsFormDirty(true); }}
             error={memoryError}
