@@ -1723,6 +1723,29 @@ describe('MealRegistration — #106: ler as fotos antes de gravar', () => {
     expect(screen.getByRole('button', { name: 'Ler e preencher' })).toBeInTheDocument();
   });
 
+  /* Revisão do bloco B, dados e registos, 3: uma releitura que FALHOU contava como outra leitura, e o «Anular»
+     deitava fora a leitura corrigida. Contam só as leituras com êxito. */
+  it.each([
+    ['sem rede', PREVIEW_FAILS],
+    ['o limite do dia', { data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 }],
+  ])('tirar uma foto e a releitura falha (%s): «Anular» repõe a foto e a leitura, com as correções', async (_n, falha) => {
+    mocks.preview.mockResolvedValueOnce(PREVIEW_OK).mockResolvedValue(falha);
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    render(<ToastProvider><MealRegistration onClose={onClose} /></ToastProvider>);
+    await addPhoto();
+    const input = document.querySelector('input[type="file"]');
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByAltText('Foto da refeição 2');
+    await readPhotos();
+    fireEvent.change(screen.getByLabelText('Gramas de Tosta mista'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover foto 2' }));
+    const anular = await screen.findByRole('button', { name: 'Anular' });
+    await readPhotos();
+    fireEvent.click(anular);
+    await screen.findByAltText('Foto da refeição 2');
+    await waitFor(() => expect(screen.getByLabelText('Gramas de Tosta mista')).toHaveValue('250'));
+  });
+
   it('tirar uma foto sem reler: «Anular» repõe a foto e a leitura, com as correções', async () => {
     mocks.preview.mockResolvedValue(PREVIEW_OK);
     const { ToastProvider } = await import('../shared/ToastProvider');

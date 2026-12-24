@@ -175,6 +175,10 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   const [readQs, setReadQs] = useState([]);
   const [readAnswers, setReadAnswers] = useState({});
   const readSeqRef = useRef(0);
+  /* As leituras com êxito (revisão do bloco B, dados e registos, 3): o «Anular» de juntar ou tirar fotos só deixa de
+     repor a leitura de antes se houve outra leitura que valeu. Contava as começadas (readSeqRef), e uma releitura
+     que falhou deitava fora a leitura corrigida. Como o readGenRef da Avaliação. */
+  const readGenRef = useRef(0);
   const { showToast } = useToast();
   /* Os «Anular» que repõem o que está neste registo (fotos, alimentos, a leitura) saem com ele (4.ª revisão):
      fechado o registo, diziam «Anulado.» sem repor nada. */
@@ -465,13 +469,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // Uma foto que não abre (HEIC, por exemplo) não pode deixar o toque sem resposta.
     if (failed) setErrorMsg(failed > 1 ? 'Não consegui abrir estas fotos. Tenta outras.' : 'Não consegui abrir esta foto. Tenta outra.');
     if (antes && juntadas.length) {
-      const seqDepois = readSeqRef.current;
+      const seqDepois = readGenRef.current;
       // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
       avisoComAnular(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
         setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
         /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
            sem a foto, pede-se nova leitura. */
-        if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
+        if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
         setReadState(antes.readState);
         setReadNote(antes.readNote);
         setReadAttempt(antes.readAttempt);
@@ -490,11 +494,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // O foco: o «Remover» da foto vizinha; sem fotos, o campo de juntar (19.ª crítica, como nos prints).
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
-    const seqDepois = readSeqRef.current;
+    const seqDepois = readGenRef.current;
     avisoComAnular('Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
       // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
-      if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
+      if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -509,11 +513,11 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     setPhotos([]);
     forgetRead();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
-    const seqDepois = readSeqRef.current;
+    const seqDepois = readGenRef.current;
     avisoComAnular(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
       // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
-      if (readSeqRef.current !== seqDepois) { forgetRead(); return true; }
+      if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
       setReadState(antes.readState);
       setReadNote(antes.readNote);
       setReadAttempt(antes.readAttempt);
@@ -570,6 +574,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
       const items = previewItems(res.data);
+      readGenRef.current += 1;
       // Reler sem ver nada não deita fora a leitura que havia (revisão da 19.ª, médio 11).
       if (!items.length && antes) {
         setReadNote({ tone: 'warn', text: 'Desta vez não vi alimentos nas fotos. Fica a leitura de antes.' });
