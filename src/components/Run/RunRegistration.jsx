@@ -679,6 +679,10 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     runDuration: planItem?.target_duration ? formatDuration(planItem.target_duration) : '',
     elevationGain: planItem?.elevation_gain_m ? String(planItem.elevation_gain_m) : '',
   } : {});
+  /* Os alvos do plano (ou da agenda da prova), para a leitura (revisão do bloco A, print trocado, 5). Depois de
+     uma leitura o planValuesRef esvazia (o que fica grava-se como está), mas um alvo que ela não trouxe e que
+     ninguém mudou continua aberto à leitura seguinte; e tirar o print que o tinha substituído devolve o alvo. */
+  const planTargetsRef = useRef({ ...planValuesRef.current });
   // De onde veio o aviso das métricas em falta: da corrida que os prints
   // gravaram ('photo') ou do formulário ('form') — decide o "Prosseguir".
   const sheetFromRef = useRef(null);
@@ -1023,8 +1027,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // Os da agenda ficam abertos à leitura dos prints, como os alvos do plano.
     const distancia = !runDistance && ev.distance_km ? String(ev.distance_km) : null;
     const subida = !elevationGain && ev.elevation_gain_m ? String(ev.elevation_gain_m) : null;
-    if (distancia) { setRunDistance(distancia); planValuesRef.current = { ...planValuesRef.current, runDistance: distancia }; }
-    if (subida) { setElevationGain(subida); planValuesRef.current = { ...planValuesRef.current, elevationGain: subida }; }
+    if (distancia) { setRunDistance(distancia); planValuesRef.current = { ...planValuesRef.current, runDistance: distancia }; planTargetsRef.current = { ...planTargetsRef.current, runDistance: distancia }; }
+    if (subida) { setElevationGain(subida); planValuesRef.current = { ...planValuesRef.current, elevationGain: subida }; planTargetsRef.current = { ...planTargetsRef.current, elevationGain: subida }; }
     trazidoDaProvaRef.current = { name: nome, time: horaLivre ? hora : null, distance: distancia, elevation: subida };
   };
 
@@ -1302,6 +1306,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (persisted.readGone) readGoneRef.current = true;
     if (persisted.readExtras && typeof persisted.readExtras === 'object') readExtrasRef.current = persisted.readExtras;
     if (persisted.planValues && typeof persisted.planValues === 'object') planValuesRef.current = persisted.planValues;
+    if (persisted.planTargets && typeof persisted.planTargets === 'object') planTargetsRef.current = persisted.planTargets;
+    else if (persisted.planValues && typeof persisted.planValues === 'object') planTargetsRef.current = { ...persisted.planValues };
     if (persisted.planChoice) {
       setPlanChoice(persisted.planChoice);
       // A escolha do banner volta a ligar o registo ao treino (se ainda estiver pendente).
@@ -1362,6 +1368,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const run = persisted.createdRun;
       createdRunRef.current = { run, photosShown: false, manual: persisted.createdManual === true };
       planValuesRef.current = {}; // gravados com ela (ver adoptCreatedRun)
+      planTargetsRef.current = {};
       // A fotografia das métricas de quando ela foi gravada. Um rascunho sem
       // ela (de antes desta versão) conta como mexido: grava-se pelos campos,
       // que fazem bem a ida-e-volta — perder o que ele escreveu era pior.
@@ -1406,7 +1413,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // reaberto, compara-se com isto e não com o próprio rascunho.
     createdFormSig: pendingCreatedRun ? createdFormSigForDraft : null,
     raceId,
-    readState, planChoice, planValues: planValuesRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
+    readState, planChoice, planValues: planValuesRef.current, planTargets: planTargetsRef.current, runKind, runTrainingType, runDate, runStartTime, runName, shoeId,
     runDistance, runDuration, runEffortRpe, runNotes,
     elevationGain, cadence, maxCadence, calories, vo2Max, avgHeartRate, maxHeartRate,
     sweatLossMl, totalSteps, maxPace, elevationLoss, aerobicThreshold, anaerobicThreshold,
@@ -1534,7 +1541,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (reading) setReading(false);
     if (foiLido && !lidosQueFicam) {
       const agora = liveForm.current;
-      for (const k of lidosIntactos(agora, fromRead)) SETTERS[k]('');
+      for (const k of lidosIntactos(agora, fromRead)) voltaAoAlvo(k);
       if (parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(agora.splits)) { setSplits([]); parciaisLidasRef.current = null; }
       if (zonasLidasRef.current && zonasLidasRef.current === zonasAssinatura(agora.hrZones)) { setHrZones([]); zonasLidasRef.current = null; }
       setFromRead({}); readPhotosRef.current = null; readGoneRef.current = false; setReadNote(null);
@@ -2205,6 +2212,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     // Gravados, os alvos do plano por mexer passam a ser valores dele: sem isto iam como vazios (typed)
     // e a leitura de um print apagava-os (revisão de 2026-12-13; PRD: o que foi escrito ganha).
     planValuesRef.current = {};
+    planTargetsRef.current = {};
     setPendingCreatedRun(run);
   };
 
@@ -2830,6 +2838,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     legStiffness: setLegStiffness, warmupMinutes: setWarmupMinutes, recoverySeconds: setRecoverySeconds,
   };
   const isBlankValue = (v) => v === '' || v === null || v === undefined;
+  // Ainda com o alvo do plano (ou da agenda), mesmo depois de uma leitura que não o trouxe.
+  const aindaNoAlvo = (key, value) => !!planTargetsRef.current[key] && String(value ?? '') === planTargetsRef.current[key];
+  // Um lido que sai: volta ao alvo do plano, se havia um, e o alvo volta a não ir como escrito; senão, vazio.
+  const voltaAoAlvo = (key) => {
+    const alvo = planTargetsRef.current[key];
+    SETTERS[key](alvo || '');
+    if (alvo) planValuesRef.current = { ...planValuesRef.current, [key]: alvo };
+  };
   // Um campo "vazio" para a leitura: em branco, ou ainda com o alvo do plano.
   const isOpenForRead = (key, value) => isBlankValue(value)
     || (planValuesRef.current[key] !== undefined && planValuesRef.current[key] !== '' && String(value) === planValuesRef.current[key]);
@@ -2874,7 +2890,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       const abertos = new Set();
       for (const k of lidosIntactos(now, fromReadRef.current)) {
         if (trazidos.has(k)) abertos.add(k);
-        else if (gone && algumValor) SETTERS[k]('');
+        else if (gone && algumValor) voltaAoAlvo(k);
         else nextFromRead[k] = fromReadRef.current[k];
       }
       const parciaisIntactas = !!parciaisLidasRef.current && parciaisLidasRef.current === parciaisAssinatura(now.splits);
@@ -2886,7 +2902,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       for (const [readKey, formKey, fmt] of PREVIEW_FIELDS) {
         const v = read[readKey];
         if (!lidoValido(v)) continue;
-        if (abertos.has(formKey) || isOpenForRead(formKey, now[formKey])) { SETTERS[formKey](fmt(v)); filled += 1; nextFromRead[formKey] = fmt(v); }
+        if (abertos.has(formKey) || isOpenForRead(formKey, now[formKey]) || aindaNoAlvo(formKey, now[formKey])) { SETTERS[formKey](fmt(v)); filled += 1; nextFromRead[formKey] = fmt(v); }
         else kept += 1;
       }
       if (trazParciais && (!(now.splits || []).length || parciaisIntactas)) {
@@ -3093,6 +3109,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (pre.duration && isBlankValue(now.runDuration)) { setRunDuration(pre.duration); nextPlan.runDuration = pre.duration; }
     if (pre.elevation && isBlankValue(now.elevationGain)) { setElevationGain(pre.elevation); nextPlan.elevationGain = pre.elevation; }
     planValuesRef.current = nextPlan;
+    planTargetsRef.current = { ...nextPlan };
     setPlanChoice({ id: item.id, mode: 'plano' });
     setIsFormDirty(true);
   };
@@ -3112,6 +3129,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         if (value && String(now[key]) === value && SETTERS[key]) SETTERS[key]('');
       }
       planValuesRef.current = {};
+      planTargetsRef.current = {};
     }
     setPlanChoice(null);
   };

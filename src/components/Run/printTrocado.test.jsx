@@ -225,3 +225,51 @@ describe('prova: o diploma e o print com os mesmos valores', () => {
     expect(lugar() ?? '').toBe('');
   });
 });
+
+/* Revisão do bloco A, print trocado, 5 (já existia): a primeira leitura esvaziava os alvos do plano, e o alvo
+   passava por valor escrito. Plano de 15 km em 1:30:00, primeiro print só com a FC, segundo com 14,2 km:
+   ficavam 15 km e «Os 2 que já tinhas escrito ficaram». */
+describe('corrida do plano: os alvos e as leituras', () => {
+  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const item = { id: 'it1', plan_id: 'p1', planned_date: todayISO(), kind: 'corrida', training_type: 'longo', status: 'pendente', title: 'Longo', target_distance_km: 15, target_duration: 5400 };
+  const comPlano = () => useAppStore.setState({ planItemPrefill: item, coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-12-01', period_end: '2027-01-30' }], coachPlanItems: [item] });
+  afterEach(() => { useAppStore.setState({ planItemPrefill: null }); });
+
+  it('um alvo que a primeira leitura não trouxe continua aberto à segunda', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ avg_heart_rate_bpm: 150 })).mockResolvedValueOnce(lido({ distance_km: 14.2, duration_seconds: 5000 }));
+    comPlano();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('15');
+    await juntar(2);
+    await ler(2);
+    expect(dist()).toBe('14,2');
+    expect(screen.queryByText(/já tinhas escrito/)).toBeNull();
+  });
+
+  it('o caminho contrário: o alvo que ele mudou depois da leitura fica como dele', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ avg_heart_rate_bpm: 150 })).mockResolvedValueOnce(lido({ distance_km: 14.2 }));
+    comPlano();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '15.3' } });
+    await juntar(2);
+    await ler(2);
+    expect(dist()).toMatch(/^15[.,]3$/);
+    expect(screen.getByText(/Já tinhas escrito esses valores\. Ficaram os teus\./)).toBeInTheDocument();
+  });
+
+  it('tirar o print errado que tinha substituído o alvo: a distância volta ao alvo, e não fica vazia', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1 }));
+    comPlano();
+    render(<RunRegistration onClose={vi.fn()} />);
+    await juntar(1);
+    await ler(1);
+    expect(dist()).toBe('21,1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(60);
+    expect(dist()).toBe('15');
+  });
+});
