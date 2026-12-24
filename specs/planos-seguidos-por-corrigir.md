@@ -22,6 +22,8 @@ Como se sabe: **provado** é corrido com o código real; **lido** é só leitura
 | 5 | As três `analyze-*` | Só leem um plano | Lido |
 | 6 | Resposta à proposta na base | Fecha de vez as janelas entre pedidos | Proposta à parte |
 | 7 | Uma proposta por cima de dois planos de treino | Ficam dois planos aceites nos mesmos dias | Provado |
+| 8 | A secção «PRIMEIRO PLANO» da coach-chat | Falta a quem só teve refeições aceites | Lido |
+| 9 | O prompt ainda manda para a Home | A Carol pode indicar o ecrã errado | Lido |
 
 ## 1. Os gatilhos recusam uma proposta aceite a meio
 
@@ -157,10 +159,33 @@ dois planos de treino aceites para a frente.
 pela mesma regra de hoje (ajuste ou bloco novo). Os cenários ao acaso de
 `respondToPlan.parallel.test.js` já saltam estes casos (`outroPorBaixo`): basta tirar o salto.
 
+## 8. «PRIMEIRO PLANO» não aparece a quem só teve refeições aceites
+
+**Onde.** `supabase/functions/coach-chat/index.ts`: `buildPlanContext`, na condição de
+`PRIMEIRO PLANO — NUNCA HOUVE NENHUM`, e a contagem `planosAceitesDeSempre` no handler.
+
+**Cenário.** O atleta aceitou um plano só de refeições, e nunca teve um de treino. A contagem conta
+todos os planos aceites, e os itens de refeições por fazer também travam a secção. A Carol lê então as
+regras de quem já teve plano, e pode perguntar-lhe o que não correu bem no anterior.
+
+**Correção proposta.** Contar só os planos aceites que não são só de refeições (`isMealsOnlyPlan`), e
+olhar para os treinos por fazer (`trainingItems`) em vez de todos os itens (`activeItems`).
+
+## 9. O prompt ainda diz que o plano se aceita na Home
+
+**Onde.** `supabase/functions/coach-chat/index.ts`, três frases da doutrina: «para o atleta
+aceitar na Home», «aceita-a no ecrã Home» e «está na Home à espera de aceitação».
+
+**Cenário.** O resultado da `propose_training_plan` diz o contrário: decide-se no Coach. A Carol lê as
+duas coisas.
+
+**Correção proposta.** Trocar só o sítio nas três frases, como já se fez nas das refeições.
+
 ## Ordem sugerida
 
 1. **Ponto 1.** É o único que perde treinos. Precisa de migration, aplicada à mão.
 2. **Pontos 3 e 4**, juntos. Fazem a Carol dizer uma coisa e o ecrã outra.
 3. **Ponto 5.**
 4. **Ponto 2**, depois de decidir onde vive a junção das refeições.
-5. **Pontos 6 e 7.**
+5. **Pontos 8 e 9.** Pequenos, e só na coach-chat.
+6. **Pontos 6 e 7.**
