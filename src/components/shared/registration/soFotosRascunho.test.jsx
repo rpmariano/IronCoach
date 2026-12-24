@@ -58,3 +58,22 @@ it('o caminho contrário: abrir e fechar sem nada não deixa rascunho', async ()
   unmount();
   expect(rascunho('refeicao-rascunho:nova')).toBeNull();
 });
+
+/* Revisão do bloco B, pequenos: um treino de ginásio só com prints por ler fechava sem perguntar. */
+it('ginásio só com um print por ler: fechar pergunta antes de sair', async () => {
+  const onClose = vi.fn();
+  render(<T><Gym onClose={onClose} /></T>);
+  await foto('Print 1');
+  const d = await dialogo();
+  expect(d.manter || d.guardar).toBe(true);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('o caminho contrário: o ginásio sem nada fecha logo', async () => {
+  mem.clear(); // os prints dos testes de cima ficavam no rascunho das fotos
+  const onClose = vi.fn();
+  render(<T><Gym onClose={onClose} /></T>);
+  await sleep(20);
+  const d = await dialogo();
+  expect(d.manter || d.guardar).toBe(false);
+});

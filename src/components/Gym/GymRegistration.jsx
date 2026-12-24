@@ -212,7 +212,9 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // #120: «Preencher à mão» abre o formulário inteiro sem passar pelos prints.
   const [manualOpen, setManualOpen] = useState(false);
   // Sair do registo (aviso, navGuard, beforeunload, destino pendente): RegistrationShell.
-  const exit = useRegistrationExit({ isDirty: isFormDirty, onClose, draftKey: draftStorageKey });
+  /* Os prints contam (revisão do bloco B, pequenos; como na refeição): um treino só com prints por ler fechava sem
+     perguntar. */
+  const exit = useRegistrationExit({ isDirty: isFormDirty || photos.length > 0, onClose, draftKey: draftStorageKey });
   const savedLock = useSavedLock();
 
   // Ao gravar um treino NOVO (foto ou manual), vai sempre para o
