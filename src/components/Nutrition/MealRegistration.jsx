@@ -624,6 +624,21 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   useEffect(() => {
     if (!reading && (errorMsg === MEAL_READ_FIRST_TEXT || errorMsg === MEAL_WAIT_READ_TEXT)) setErrorMsg('');
   }, [reading, errorMsg]);
+  /* A lista como está agora, para a leitura que chega a comparar com a do início (revisão de 985ef58c, 16). */
+  const listaAgoraRef = useRef({ escritos: [], lidos: [] });
+  listaAgoraRef.current = { escritos: manualItems, lidos: readState?.items || [] };
+  const retratoDaLista = ({ escritos, lidos }) => ({
+    escritos: escritos.map((i) => [i.key, i.name, i.grams]),
+    lidos: lidos.map((i) => [i.key, i.name, i.quantity_grams]),
+  });
+  /* Um alimento que já estava na lista quando a leitura começou foi corrigido (nome ou gramas) ou tirado enquanto ela
+     corria. Os juntados entretanto não contam; tirar e anular deixa-o igual (a mesma chave, o mesmo nome, as mesmas
+     gramas). */
+  const listaMexida = (inicio) => {
+    const agora = retratoDaLista(listaAgoraRef.current);
+    const igual = (antes, depois) => antes.every(([k, n, g]) => depois.some(([k2, n2, g2]) => k2 === k && n2 === n && g2 === g));
+    return !igual(inicio.escritos, agora.escritos) || !igual(inicio.lidos, agora.lidos);
+  };
   const handleRead = async () => {
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
@@ -637,6 +652,9 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     // Reler por cima de uma leitura válida (19.ª crítica, P2): as correções e as respostas voltam com «Anular».
     const antes = readValid ? { readState, readQs, readAnswers, readNote } : null;
     const notesAtRead = notes.trim();
+    const listaNoInicio = retratoDaLista(listaAgoraRef.current);
+    // A leitura que chega com a lista mexida não vale (16): não entra nada dela, e não conta como tentativa.
+    let naoVale = false;
     try {
       const writtenItems = writtenItemsPayload(manualItems);
       const res = await sameAccount(invokeEdgeFunctionWithTimeout('analyze-meal', {
@@ -652,6 +670,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       // A quota do dia (429): saveError marca-a — a frase da Carol, sem «Tentar de novo».
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
+      /* Revisão de 985ef58c, 16 (vinha de 4091c36f, items_new; o comportamento de master): um alimento que já estava na
+         lista foi corrigido ou tirado enquanto se lia. A leitura trazia-o como estava no início: o pedido levava o
+         Arroz 100 nos lidos e o Arroz 150 nos novos, ou o Arroz tirado voltava. Não entra nada dela, a lista fica como
+         a pessoa a deixou, e numa 1.ª leitura o guardar volta a pedir «Ler e preencher» (o texto de sempre). Ao reler,
+         fica a leitura de antes, com as mudanças dela: nunca meio de uma e meio de outra. Sem casar alimentos pelo
+         nome. */
+      if (listaMexida(listaNoInicio)) { naoVale = true; return; }
       // Os valores da leitura entram: os «Anular» saem (o «Li as fotos outra vez.» desta nasce a seguir).
       tirarAvisos();
       const items = previewItems(res.data);
@@ -696,7 +721,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       setReadNote({ tone: 'warn', text: isNoRetryError(err) ? err.message : `${err.message || 'Não consegui ler as fotos agora.'} Podes tentar outra vez, ou guardar assim: eu leio as fotos ao guardar.` });
     } finally {
       if (seq === readSeqRef.current) {
-        setReadAttempt({ count, written });
+        // Numa 1.ª leitura que não valeu, também não fica uma tentativa antiga: o guardar pede para ler.
+        if (!naoVale) setReadAttempt({ count, written }); else if (!antes) setReadAttempt(null);
         setReading(false);
       }
     }

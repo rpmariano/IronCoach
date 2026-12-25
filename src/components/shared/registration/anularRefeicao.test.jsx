@@ -134,15 +134,32 @@ describe('refeição: os «Anular» saem quando o guardar começa', () => {
 /* Ao ler, os das fotos ficam (decisão do coordenador: o «Anular» de uma foto sabe repor ou cancelar a leitura; os
    testes dessas regras vivem em Nutrition/MealRegistration.test.jsx). */
 describe('refeição: os «Anular» dos alimentos saem quando os valores de uma leitura entram', () => {
-  it('tirar um alimento escrito durante a leitura: quando ela entra, o «Anular» sai', async () => {
+  /* Com a revisão de 985ef58c, 16, tirar um alimento que já estava na lista quando a leitura começou faz a leitura não
+     valer (não entra nada dela). Este caso usa o Feijão juntado durante a leitura, que não a invalida. */
+  it('tirar um alimento escrito durante a leitura (juntado durante ela): quando ela entra, o «Anular» sai', async () => {
+    let soltar; mocks.preview.mockReturnValue(new Promise((r) => { soltar = r; }));
+    monta(); await foto();
+    juntar('Arroz', 150); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ })); await T(10);
+    juntar('Feijão', 100); await T(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Feijão' })); await T(10);
+    expect(screen.getByText('Feijão saiu da lista.')).toBeInTheDocument();
+    await act(async () => { soltar(LIDO); await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByRole('button', { name: 'Tirar Tosta mista' })).toBeInTheDocument();
+    expect(anular()).toBeNull();
+  });
+
+  // 16: tirar um alimento que já lá estava faz a leitura não valer; a lista fica como estava, e o «Anular» ainda a repõe.
+  it('tirar um alimento que já estava na lista durante a leitura: ela não entra, e o «Anular» fica e repõe-no', async () => {
     let soltar; mocks.preview.mockReturnValue(new Promise((r) => { soltar = r; }));
     monta(); await foto();
     juntar('Arroz', 150); juntar('Feijão', 100); await T(10);
     fireEvent.click(screen.getByRole('button', { name: /Ler e preencher/ })); await T(10);
     fireEvent.click(screen.getByRole('button', { name: 'Remover Feijão' })); await T(10);
-    expect(screen.getByText('Feijão saiu da lista.')).toBeInTheDocument();
     await act(async () => { soltar(LIDO); await new Promise((r) => setTimeout(r, 50)); });
-    expect(anular()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tirar Tosta mista' })).toBeNull();
+    fireEvent.click(anular()); await T(10);
+    expect(screen.getByRole('button', { name: 'Remover Feijão' })).toBeInTheDocument();
   });
 
   it('o contrário: a foto tirada e a leitura que começa e entra: o «Anular» da foto fica', async () => {
