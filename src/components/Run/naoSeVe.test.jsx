@@ -270,6 +270,72 @@ describe('corrida: um alvo novo no D+ abre outra vez a secção fechada à mão 
   });
 });
 
+/* Revisão de 1a2d781f, 8d: o formulário inteiro tem outra secção, «Mais dados (frequência cardíaca, cadência, desnível…)».
+   Aberta e fechada à mão, «Usar o plano» com D+ 123 deixava-a fechada e o valor ia no pedido («1 preenchido» não chega). */
+describe('corrida: um alvo novo no D+ abre também «Mais dados» do formulário inteiro (8d)', () => {
+  afterEach(() => useAppStore.setState({ planItemPrefill: null, coachPlanItems: [], raceEvents: [], coachPlans: [] }));
+  const ITEM = { id: 'it-d', plan_id: 'p1', kind: 'corrida', planned_date: todayISO(), target_distance_km: 10, training_type: 'continuo', status: 'pendente', title: 'Serra', elevation_gain_m: 123 };
+  const PROVA = { id: 'race-d', name: 'Trail', date: todayISO(), distance_km: 10, elevation_gain_m: 123, race_type: 'trail', status: 'agendada' };
+  const secao = () => screen.getByTestId('v2-reg-step5');
+  const abrirEFechar = async () => {
+    const d = secao();
+    d.open = true; fireEvent(d, new Event('toggle')); await T(10);
+    d.open = false; fireEvent(d, new Event('toggle')); await T(10);
+    expect(d).not.toHaveAttribute('open');
+  };
+  const aMao = async () => {
+    montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Preencher à mão' })); await T(10);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '50:00' } }); await T(10);
+  };
+  const releituraFalhada = async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValueOnce({ data: null, error: 'x', status: 500 });
+    montar();
+    await juntar(1);
+    await ler(1);
+    await juntar(2);
+    await ler(2);
+    expect(document.getElementById('rr-distancia')).not.toBeNull();
+  };
+  const escolheAlvo = async (kind) => {
+    if (kind === 'treino') fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano: / })[0]);
+    else fireEvent.change(document.getElementById('rr-qual-prova'), { target: { value: 'race-d' } });
+    await T(20);
+  };
+  it.each([
+    ['treino', '«Preencher à mão»'], ['treino', 'a releitura falhada'], ['prova', '«Preencher à mão»'], ['prova', 'a releitura falhada'],
+  ])('%s, com %s: abrir e fechar «Mais dados», o alvo com D+ 123: a secção abre, e o D+ que vai no pedido está à vista', async (kind, via) => {
+    if (kind === 'treino') useAppStore.setState({ coachPlanItems: [ITEM], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }] });
+    else useAppStore.setState({ raceEvents: [PROVA] });
+    mocks.invoke.mockReset();
+    if (via === 'a releitura falhada') await releituraFalhada(); else await aMao();
+    mocks.invoke.mockResolvedValue(gravada);
+    if (kind === 'prova') { fireEvent.click(screen.getByRole('button', { name: /^Prova$/ })); await T(10); }
+    await abrirEFechar();
+    await escolheAlvo(kind);
+    expect(secao()).toHaveAttribute('open');
+    const dplus = document.getElementById('rr-desnivel-subida-m');
+    expect(secao().contains(dplus)).toBe(true);
+    expect(dplus.value).toBe('123');
+    if (kind === 'prova') fireEvent.change(document.getElementById('rr-tempo-oficial'), { target: { value: '50:00' } });
+    const n = envios().length;
+    fireEvent.click(guardar());
+    await waitFor(() => expect(envios().length).toBe(n + 1));
+    /* Com a releitura falhada, o guardar vai pelos prints, e o alvo não segue em `typed` (já era assim antes): o que
+       vai no pedido nunca é um valor escondido. */
+    if (via === 'a releitura falhada') expect([123, null]).toContain(envios().at(-1).typed.elevation_gain_m);
+    else expect(campo(envios().at(-1), 'elevation_gain_m')).toBe(123);
+  });
+  it('o contrário: fechada outra vez à mão depois do alvo, fica fechada', async () => {
+    useAppStore.setState({ coachPlanItems: [ITEM], coachPlans: [{ id: 'p1', status: 'aceite', period_start: '2026-01-01', period_end: '2028-01-30' }] });
+    await aMao();
+    await escolheAlvo('treino');
+    await abrirEFechar();
+    expect(secao()).not.toHaveAttribute('open');
+  });
+});
+
 /* Revisão de fbad03ca, b: depois de o formulário inteiro abrir, fica aberto até fechar o registo. Apagar o único valor
    para o reescrever voltava ao passo do print, e o que se escrevia a seguir perdia-se. */
 describe('corrida: o formulário inteiro, uma vez aberto, fica aberto (b)', () => {

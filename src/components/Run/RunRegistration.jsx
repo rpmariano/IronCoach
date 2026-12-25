@@ -3425,7 +3425,9 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* Um alvo novo no D+ (o plano ou a prova) abre outra vez «Mais dados do relógio» (revisão de fbad03ca, a; bloqueava):
      aberta e fechada à mão, o D+ que chegava a seguir ia no pedido sem se ver. Se ele a fechar depois, é escolha dele. */
   const alvoDplus = origemDe(origens, 'elevationGain', elevationGain) === 'alvo' ? String(elevationGain ?? '') : null;
-  useEffect(() => { if (alvoDplus) setMoreOpenV2(null); }, [alvoDplus]);
+  /* O formulário inteiro tem a secção dele («Mais dados (frequência cardíaca, cadência, desnível…)», step5OpenV2): um
+     alvo novo abre-a também (revisão de 1a2d781f, 8d). «1 preenchido» não chega: um alvo do plano tem de estar à vista. */
+  useEffect(() => { if (alvoDplus) { setMoreOpenV2(null); setStep5OpenV2(null); } }, [alvoDplus]);
   /* Mudar de ecrã sem o fechar (19.ª crítica, P2): depois de «Ler e preencher», ou ao escolher uma prova
      da agenda, o foco caía no body e o ecrã ficava a meio. Sobe-se ao topo e o foco vai ao título, a
      menos que já esteja num campo. */

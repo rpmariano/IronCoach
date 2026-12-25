@@ -70,7 +70,10 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   // Prints escolhidos com a compressão pendente (revisão de b3283fdb): entram em «entra», ou antes de uma op que não os espera.
   const espera = [];
   // As secções que ele fechou à mão: o que lá está é escolha dele. Um alvo novo esquece-as (o D+ abre outra vez).
-  let fechadasAMao = new WeakSet();
+  /* Pelo data-testid, e não pelo elemento: trocar de treino para prova volta a montar a secção, e o estado dela (fechada
+     por ele) fica. */
+  let fechadasAMao = new Set();
+  const chave = (d) => d.dataset.testid || d.className;
   let pend = null; let modoFalha = false; const envios = [];
   mocks.invoke.mockImplementation((fn, o) => {
     if (fn === 'analyze-diploma') return Promise.resolve({ data: { reading: mocks.diploma }, error: null });
@@ -98,13 +101,17 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
   let m = novo(); let sujo = false; let prints = 0; let anula = null; let desfaz = null;
   const larga = (keys) => { for (const f of keys) { if (m.c[f].o !== 'lido') continue; const a = m.alvos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null }; } };
   const troca = (n) => {
-    fechadasAMao = new WeakSet();
+    // As secções fechadas à mão só se esquecem quando o alvo do D+ muda mesmo (revisão de 1a2d781f, 8e: falsos alarmes
+    // nas sementes 900035, 900092 e 900107); é só aí que o registo as abre outra vez.
+    const dplusAntes = m.c.dplus.o === 'alvo' ? m.c.dplus.v : null;
     const novos = { dist: '', dur: '', dplus: '', hora: '', tipo: '', ...n };
     for (const f of ['dist', 'dur', 'dplus', 'hora', 'tipo']) {
       const o = m.c[f].o; if (o !== 'alvo' && o !== 'vazio') continue;
       const a = novos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null };
     }
     m.alvos = novos;
+    const dplusDepois = m.c.dplus.o === 'alvo' ? m.c.dplus.v : null;
+    if (dplusDepois && dplusDepois !== dplusAntes) fechadasAMao = new Set();
   };
   const visiveis = () => Object.keys(IDS).filter((f) => { if (f === 'tipo') return m.kind === 'treino'; if (f === 'of' || f === 'pos') return m.kind === 'prova'; return true; });
   const nParc = () => { let n = 0; while (document.getElementById(`rr-parcial-km-${n}`)) n += 1; return n; };
@@ -310,7 +317,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
     if (op.t === 'secao') {
       const ds = op.id ? [document.querySelector(`[data-testid="${op.id}"]`)].filter(Boolean) : [...document.querySelectorAll('details.v2-runreg-more')]; if (!ds.length) continue;
       const d = ds[(op.i || 0) % ds.length]; d.open = !d.open; fireEvent(d, new Event('toggle')); await T(5);
-      if (d.open) fechadasAMao.delete(d); else fechadasAMao.add(d);
+      if (d.open) fechadasAMao.delete(chave(d)); else fechadasAMao.add(chave(d));
       continue;
     }
     if (op.t === 'diploma') {
@@ -348,7 +355,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
          o desenho fecha-a por omissão e o resumo diz-o (P2a). Um alvo ali não (revisão de e3847db8, 3). */
       // «N preenchidos» também anuncia o valor (revisão de fbad03ca, c: a semente 700000, «livre», falhava sempre).
       const contado = (f) => m.c[f].o === 'lido' && /lidos? do relógio|preenchidos?\b/.test(el(f)?.closest('details')?.querySelector('summary')?.textContent || '');
-      const aMao = (f) => { const d = el(f)?.closest('details:not([open])'); return !!d && fechadasAMao.has(d); };
+      const aMao = (f) => { const d = el(f)?.closest('details:not([open])'); return !!d && fechadasAMao.has(chave(d)); };
       const vistos = Object.fromEntries(Object.keys(IDS).map((f) => [f, aVista(f) || contado(f) || aMao(f)]));
       const n = envios.length; mocks.updates.length = 0; concluidos.length = 0; fireEvent.click(g); await T(60);
       const segue = btn(/Prosseguir sem estas métricas/); if (segue) { fireEvent.click(segue); await T(60); }
