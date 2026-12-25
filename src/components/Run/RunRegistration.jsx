@@ -372,7 +372,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { resolverLigacaoPendente(); }, [coachPlanItems]);
   /* Uma corrida registada como prova só conclui um dia de prova do plano, nunca um treino (regra fechada pelo
-     coordenador): escolher «Prova» desfaz a ligação a um treino. */
+     coordenador): gravar como prova desfaz a ligação a um treino (o botão «Prova» não, revisão de 8fd41e9c, 1). */
   const desligarTreinoDoPlano = () => {
     if (completingPlanItemRef.current && !isRacePlanItem(completingPlanItemRef.current)) completingPlanItemRef.current = null;
     pendingPlanLinkIdRef.current = null;
@@ -4310,7 +4310,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
                 active={runKind === 'competicao'}
                 aria-pressed={runKind === 'competicao'}
                 variant="run"
-                onClick={() => { setRunKind('competicao'); desligarTreinoDoPlano(); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
+                // Não desliga o treino do plano (revisão de 8fd41e9c, 1): voltar a «Treino» concluía o errado. Desliga-se ao gravar como prova.
+                onClick={() => { setRunKind('competicao'); if (isWalkSelected) chooseTrainingType('continuo'); setIsFormDirty(true); }}
                 className="px-3 py-1.5"
                 type="button"
               >

@@ -189,8 +189,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
         const b = btn(/^Trocar de prova$/); if (!b) return `${nome}: sem «Trocar de prova» com a prova ${m.prova} escolhida`;
         fireEvent.click(b); await T(0); troca({}); m.prova = null; const c = compara('Trocar'); if (c) return c;
       }
-      // Regra fechada: uma corrida registada como prova só conclui um dia de prova do plano; escolher «Prova» desliga o treino.
-      if (m.kind !== 'prova') { const b = btn(/^Prova$/); if (!b) return 'sem chip Prova'; fireEvent.click(b); await T(0); m.kind = 'prova'; m.ligado = null; }
+      /* Regra fechada: uma corrida registada como prova só conclui um dia de prova do plano. O botão «Prova» não desliga o
+         treino (revisão de 8fd41e9c, 1): só gravar como prova; ao voltar a «Treino», conclui-se o treino ligado. */
+      if (m.kind !== 'prova') { const b = btn(/^Prova$/); if (!b) return 'sem chip Prova'; fireEvent.click(b); await T(0); m.kind = 'prova'; }
       if (op.q) {
         const s = document.getElementById('rr-qual-prova'); if (!s) return `${nome}: sem Qual prova`;
         // Regra (3.ª ronda, 5): os alvos da prova substituem todos os do treino; o treino do plano deixa de estar ligado.
@@ -286,8 +287,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       for (let k = 0; k < 12 && !concluidos.length; k++) await T(50);
       // O treino do plano que se conclui: o ligado, com source 'plano'; com uma prova, nenhum treino do plano.
       const doPlano = concluidos.filter(([, src]) => src === 'plano').map(([id]) => id);
-      if (m.ligado && !doPlano.includes(IT[m.ligado].id)) return `guarda: o treino ${IT[m.ligado].id} não ficou concluído (${JSON.stringify(concluidos)})`;
-      if (concluidos.some(([id]) => id !== 'itP' && id !== (m.ligado && IT[m.ligado].id) && (m.ligado || m.kind === 'prova'))) return `guarda: concluiu ${JSON.stringify(concluidos)} em vez de ${m.ligado ? IT[m.ligado].id : 'nenhum treino'}`;
+      const ligado = m.kind === 'prova' ? null : m.ligado;
+      if (ligado && !doPlano.includes(IT[ligado].id)) return `guarda: o treino ${IT[m.ligado].id} não ficou concluído (${JSON.stringify(concluidos)})`;
+      if (concluidos.some(([id]) => id !== 'itP' && id !== (ligado && IT[ligado].id) && (ligado || m.kind === 'prova'))) return `guarda: concluiu ${JSON.stringify(concluidos)} em vez de ${ligado ? IT[ligado].id : 'nenhum treino'}`;
       if (log) log(`GUARDOU ${JSON.stringify(Object.fromEntries(Object.entries(typed).filter(([k, v]) => v !== null && Object.values(RK).includes(k))))} hora ${hr && hr[1].start_time}`);
       return null;
     }

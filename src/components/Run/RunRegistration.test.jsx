@@ -2891,6 +2891,41 @@ describe('RunRegistration — a prova cria-se sozinha quando é "fora da agenda"
       return items;
     };
 
+    /* Revisão de 8fd41e9c, 1: tocar em «Prova» por engano e voltar a «Treino» concluía o treino errado; o botão apagava a
+       ligação. Só se desfaz ao gravar como prova. */
+    const recuperacao = (d) => ({ id: 'item-rec', plan_id: 'plano-1', status: 'pendente', planned_date: d, kind: 'corrida', training_type: 'recuperacao', title: 'Recuperação', target_distance_km: 8 });
+    const provaETreino = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Prova$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Treino$/i }));
+    };
+    it('«Prova» por engano e de volta a «Treino», com dois treinos hoje e «Usar o plano» no segundo: conclui o segundo', async () => {
+      const d = hojeL(); const items = [treino(d), recuperacao(d)];
+      const completePlanItem = preparar(items);
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-pt', kind: 'treino', training_type: 'recuperacao', name: 'Recuperação', distance_km: 8, duration_seconds: 2880, date: d } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      fireEvent.click(screen.getAllByRole('button', { name: /^Usar o plano/ })[1]);
+      provaETreino();
+      expect(screen.getByText(/A usar o plano/)).toHaveTextContent('Recuperação');
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '48:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-rec', expect.objectContaining({ source: 'plano' })), ESPERA);
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+    it('«Prova» por engano e de volta a «Treino», vindo do Início com o treino de ontem: conclui o de ontem', async () => {
+      const d = hojeL();
+      const ontem = new Date(Date.parse(`${d}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+      const deOntem = { ...recuperacao(ontem), id: 'item-ontem' };
+      const items = [deOntem, treino(d)];
+      const completePlanItem = preparar(items, { planItemPrefill: deOntem });
+      mocks.invoke.mockResolvedValue({ data: { run: { id: 'run-po', kind: 'treino', training_type: 'recuperacao', name: 'Recuperação', distance_km: 8, duration_seconds: 2880, date: ontem } }, error: null });
+      render(<RunRegistration onClose={onClose} />);
+      provaETreino();
+      fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '48:00' } });
+      await guardar();
+      await waitFor(() => expect(completePlanItem).toHaveBeenCalledWith('item-ontem', expect.objectContaining({ source: 'plano' })), ESPERA);
+      expect(completePlanItem).not.toHaveBeenCalledWith('item-longo', expect.anything());
+    });
+
     it('1: reaberto antes de o plano carregar, a ligação espera por ele e o treino conclui-se ao gravar', async () => {
       const d = hojeL(); const items = itens(d);
       const completePlanItem = preparar(items);

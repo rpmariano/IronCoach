@@ -66,6 +66,14 @@ describe('registo de corrida: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
+  /* Revisão de 8fd41e9c, 1 e 2: dois treinos hoje, «Usar o plano» no segundo, «Prova» por engano e de volta a «Treino»:
+     conclui-se o segundo, e não o primeiro. */
+  it('dois treinos hoje, «Usar o plano» no segundo, «Prova» e «Treino»: conclui o segundo', async () => {
+    const f = await corre(mocks, 'livre', [
+      { t: 'plano', q: 'B' }, { t: 'prova', q: null }, { t: 'treino' }, { t: 'escreve', f: 'dist', v: '8' }, { t: 'escreve', f: 'dur', v: '48:00' }, { t: 'guarda' },
+    ]);
+    expect(f).toBeNull();
+  });
   /* Achado pela prova ao acaso (semente 5197): uma prova fora da agenda concluía o treino do dia com 'auto'. */
   it('«Prova» sem escolher prova, ler e guardar: nenhum treino do plano se conclui', async () => {
     const f = await corre(mocks, 'provas', [{ t: 'junta', c: { dist: 12.6, of: 4960 } }, { t: 'prova', q: null }, { t: 'ler', ja: true }, { t: 'guarda' }]);
