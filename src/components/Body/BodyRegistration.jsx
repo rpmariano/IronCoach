@@ -185,6 +185,11 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const { bodyAssessments, setBodyAssessments, profile, loadInitialData, setNavGuard } = useAppStore();
   const { showToast } = useToast();
   const mostrarAnular = useUndoToastChain(showToast);
+  /* Todos os «Anular» do registo saem de uma vez (revisão de b6fe3542; bloqueava): quando se começa a guardar («Guardar
+     e sair» também), quando começa uma leitura, quando os valores de uma leitura entram e quando o formulário fecha (o
+     useUndoToastChain tira-os ao desmontar). Por cima do ecrã de análise, o «Anular» dizia «Anulado.» e o registo
+     ficava sem a linha; depois de uma leitura entrar, repunha a linha por cima das lidas. */
+  const tirarAvisos = () => { mostrarAnular.tirarTodos(); };
   // Idempotência (2026-11-01): o mesmo id em todas as tentativas de gravar este registo novo.
 
   const isEditing = !!assessmentIdToEdit;
@@ -485,6 +490,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (isSaving) return;
     if (requireAssessmentTime() || blockImpossibleMetric()) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       let savedAssessment = null;
@@ -632,8 +638,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (!photos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidas = [...photos];
-    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
-    mostrarAnular.tirarTodos();
+    // Começa uma leitura: os «Anular» saem (revisão de 7674f3f8 e de b6fe3542).
+    tirarAvisos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
     const haviaLeitura = !!readState;
     setReading(true);
@@ -648,6 +654,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
+      // Os valores da leitura entram: os «Anular» saem.
+      tirarAvisos();
       const preview = data?.preview || {};
       const merged = mergeBodyPreview(metricsRef.current, preview.metrics, fromReadRef.current, { sourceGone: readGoneRef.current });
       setMetrics(merged.metrics);
@@ -723,6 +731,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const saveFromFields = async () => {
     if (isSaving) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       const saveRes = await sameAccount(saveNewRecord('analyze-body', {
@@ -761,6 +770,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (requireAssessmentTime()) return;
     if (blockImpossibleMetric()) return;
     setErrorMsg('');
+    tirarAvisos();
     if (photos.length) analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
     else saveFromFields();
   };

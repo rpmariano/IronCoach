@@ -85,6 +85,13 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const mostrarAnular = useUndoToastChain(showToast);
   // O «Anular» de uma série tirada (ExerciseEditor): à parte do dos prints; sai ao fechar ou ao começar uma leitura.
   const anularLinha = useUndoToastChain(showToast);
+  // O «Anular» de um exercício eliminado (ExerciseEditor), para sair com os outros.
+  const anularExercicio = useUndoToastChain(showToast);
+  /* Todos os «Anular» do registo saem de uma vez (revisão de b6fe3542; bloqueava): quando se começa a guardar («Guardar
+     e sair» também), quando começa uma leitura, quando os valores de uma leitura entram e quando o formulário fecha (o
+     useUndoToastChain tira-os ao desmontar). Por cima do ecrã de análise, o «Anular» dizia «Anulado.» e o registo
+     ficava sem a linha; depois de uma leitura entrar, repunha a linha por cima das lidas. */
+  const tirarAvisos = () => { mostrarAnular.tirarTodos(); anularLinha.tirarTodos(); anularExercicio.tirarTodos(); };
 
   
   const isEditing = !!sessionIdToEdit;
@@ -674,8 +681,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const fromPhotos = photos.length > 0;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...photos];
-    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8), e o de uma série tirada também.
-    mostrarAnular.tirarTodos(); anularLinha.tirarTodos();
+    // Começa uma leitura: os «Anular» saem (revisão de 7674f3f8 e de b6fe3542).
+    tirarAvisos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
     const haviaLeitura = reviewedPhotos !== null;
     setReading(true);
@@ -697,6 +704,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       // #119: o resto em PT (nunca «Failed to send a request to the Edge Function»), com «Tentar outra vez».
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
+      // Os valores da leitura entram: os «Anular» saem (um tirado agora repunha-se por cima dos lidos).
+      tirarAvisos();
 
       const result = mergePreview(formRef.current, data.preview, planBlocks, { fromRead, readExercises, gone: readGoneRef.current });
       const { patch } = result;
@@ -864,6 +873,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (!photos.length || isAnalyzing) return;
     setErrorMsg('');
+    tirarAvisos();
     analysis.run(savedLock.releaseOnFail(analyzePhotosTask));
   };
 
@@ -945,6 +955,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       const saveRes = await sameAccount(saveNewRecord('analyze-gym', {
@@ -1006,6 +1017,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     if (savedLock.isLocked()) return; // gravado: nenhum guardar volta a enviar (useSavedLock)
     if (isSaving || blockImpossibleValue()) return;
     setIsSaving(true);
+    tirarAvisos();
     setErrorMsg('');
     try {
       const nameParts = kind === 'aula' ? classTypes : categories;
@@ -1430,6 +1442,7 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
           setProblem={setProblem}
           nameProblem={nameProblem}
           anularLinha={anularLinha}
+          anularExercicio={anularExercicio}
         />
       </RegistrationSection>
 

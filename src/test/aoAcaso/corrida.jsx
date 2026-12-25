@@ -206,6 +206,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
         const preview = Object.fromEntries(Object.entries(so).map(([f, x]) => [RK[f], x.v]));
         if (parc) preview.splits = Array.from({ length: parc.n }, () => ({ distance_km: 1, minutes: '5:00' }));
         await act(async () => { res({ data: { preview }, error: null }); await new Promise((q) => setTimeout(q, 5)); });
+        // Os valores da leitura entram: nenhum «Anular» fica à vista (revisão de b6fe3542).
+        anula = null; desfaz = null;
+        if (btn(/^Anular$/)) return 'ler: «Anular» à vista depois de a leitura entrar';
         const efetivos = Object.keys(so).filter((f) => !(f === 'tipo' && (m.kind !== 'treino' || m.plano || m.livre || cenario === 'inicio')));
         if (efetivos.length || parc) {
           if (parc) m.parc = parc;
@@ -350,6 +353,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       const n = envios.length; mocks.updates.length = 0; concluidos.length = 0; fireEvent.click(g); await T(60);
       const segue = btn(/Prosseguir sem estas métricas/); if (segue) { fireEvent.click(segue); await T(60); }
       const e = envios[n]; if (!e) return `guarda: não enviou (${[...document.querySelectorAll('[role=alert]')].map((x) => x.textContent.slice(0, 90))})`;
+      // A guardar, nenhum «Anular» à vista (revisão de b6fe3542).
+      if (btn(/^Anular$/)) return 'guarda: «Anular» à vista a guardar';
+      anula = null; desfaz = null;
       const typed = e.typed || (e.mode === 'manual' ? e : {});
       const seg = (s) => s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0) || null;
       const esp = { dist: Number(ecra.dist) || null, dur: ecra.dur ? seg(ecra.dur) : null, dplus: Number(ecra.dplus) || null, fc: Number(ecra.fc) || null, of: ecra.of ? seg(ecra.of) : null, pos: Number(ecra.pos) || null };

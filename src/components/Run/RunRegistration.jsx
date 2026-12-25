@@ -833,6 +833,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const anularLinha = useUndoToastChain(toast?.showToast);
   const draftTextsRef = useRef(null);
   draftTextsRef.current = draftTexts;
+  /* Todos os «Anular» do registo saem de uma vez (revisão de b6fe3542; bloqueava): quando se começa a guardar («Guardar
+     e sair» também), quando começa uma leitura, quando os valores de uma leitura entram e quando o formulário fecha (o
+     useUndoToastChain tira-os ao desmontar). Por cima do ecrã de análise, o «Anular» dizia «Anulado.» e o registo
+     ficava sem a linha; depois de uma leitura entrar, repunha a linha por cima das lidas. */
+  const tirarAvisos = () => { mostrarAnular.tirarTodos(); anularLinha.tirarTodos(); };
   const linhaTirada = (mensagem, repor) => { anularLinha.tirarTodos(); anularLinha(mensagem, () => { repor(); return true; }, { encadear: false }); };
   /* A mesma regra do missingCoreV2: o tempo oficial (details.official_time_seconds) conta como
      tempo. Uma prova só com o tempo oficial não é uma corrida vazia. */
@@ -2381,6 +2386,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     }
 
     setErrorMsg('');
+    tirarAvisos();
     analysis.run(analyzeRunTask);
   };
 
@@ -2457,6 +2463,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const finishCreatedRun = async (run) => {
     if (savingRef.current) return;
     savingRef.current = true;
+    tirarAvisos();
     setFinishing(true);
     try {
       upsertRunInStore(run);
@@ -2703,6 +2710,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // depois do aviso: vai numa reanálise, que os grava (e não volta a
       // mostrar o aviso). Fechar como estava perdia-os sem aviso.
       if (createdRunRef.current && !formMatchesRun(run)) {
+        tirarAvisos();
         analysis.run(analyzeRunTask);
         return;
       }
@@ -2746,6 +2754,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
        fora). Espera por ela, em «A guardar…», e guarda com os campos já preenchidos por ela. */
     if (diplomaPromiseRef.current || memoryPicksRef.current.size) {
       savingRef.current = true;
+      tirarAvisos();
       setIsSubmitting(true);
       // Também a compressão do diploma, da medalha e das fotografias (revisão do bloco A, 3).
       await Promise.all([diplomaPromiseRef.current, ...memoryPicksRef.current].filter(Boolean).map((x) => x.catch(() => {})));
@@ -2825,6 +2834,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     }
 
     savingRef.current = true;
+    tirarAvisos();
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -3102,8 +3112,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!runPhotos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...runPhotos];
-    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8), e o de uma linha tirada também.
-    mostrarAnular.tirarTodos(); anularLinha.tirarTodos();
+    // Começa uma leitura: os «Anular» saem (revisão de 7674f3f8 e de b6fe3542).
+    tirarAvisos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a leitura, as correções, a pergunta e a resposta ficam.
     const haviaLeitura = !!readState;
     setReading(true);
@@ -3126,6 +3136,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
+      // Os valores da leitura entram: os «Anular» saem (um tirado agora repunha-se por cima dos lidos).
+      tirarAvisos();
       const read = data?.preview || {};
       const now = valoresAgora();
       /* Revisão do bloco A, 2: os lidos que ninguém mudou estão abertos a esta leitura, como os vazios; só os

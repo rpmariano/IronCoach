@@ -38,12 +38,12 @@ export function useUndoToastChain(showToast) {
     aParteRef.current.forEach((tirar) => tirar?.()); aParteRef.current.clear();
   }, []);
   useEffect(() => tirarTodos, [tirarTodos]);
-  const mostrar = useCallback((message, undo, { encadear = true } = {}) => {
+  const mostrar = useCallback((message, undo, { encadear = true, afterUndo } = {}) => {
     if (!showToast) return undefined;
     if (!encadear) {
       let tirar = null;
       const larga = () => aParteRef.current.delete(tirar);
-      tirar = showUndoToast(showToast, message, async () => { larga(); return undo(); }, { onExpire: larga });
+      tirar = showUndoToast(showToast, message, async () => { larga(); return undo(); }, { onExpire: larga, afterUndo });
       if (tirar) aParteRef.current.add(tirar);
       return tirar;
     }

@@ -211,6 +211,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
         const preview = { exercises: ex.map((x) => ({ name: 'Passadeira', type: 'cardio', sets: [{ duration_seconds: x.v * 60 }] })), metrics, categories: [], class_types: [], session_name: so.nome ? so.nome.v : '' };
         const algum = Object.keys(so).length + ex.length > 0;
         await act(async () => { res({ data: { preview, readable: algum, questions: [] }, error: null }); await new Promise((q) => setTimeout(q, 5)); });
+        // Os valores da leitura entram: nenhum «Anular» fica à vista (revisão de b6fe3542).
+        anula = null; desfaz = null;
+        if (btn(/^Anular$/)) return 'ler: «Anular» à vista depois de a leitura entrar';
         if (algum) {
           if (m.gone) largaCampos(F.filter((f) => !so[f]));
           for (const f of Object.keys(so)) if (m.c[f].o !== 'escrito') m.c[f] = { v: so[f].v, o: 'lido', p: so[f].p };
@@ -296,6 +299,9 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       const a = btn(/^Guardar assim$/); if (a) fireEvent.click(a);
       await T(40);
       const e = envios[n]; if (!e) return `guarda: não enviou (${[...document.querySelectorAll('[role=alert]')].map((x) => x.textContent.slice(0, 90))})`;
+      // A guardar, nenhum «Anular» à vista (revisão de b6fe3542).
+      if (btn(/^Anular$/)) return 'guarda: «Anular» à vista a guardar';
+      anula = null; desfaz = null;
       const env = { dur: e.duration_seconds ?? '', cal: e.calories_kcal ?? '', fcm: e.avg_hr ?? '', nome: e.name ?? '' };
       for (const f of F) {
         if (String(env[f]) !== String(m.c[f].v)) return `guarda: ${f} no ecrã ${m.c[f].v}, no pedido ${env[f]}`;

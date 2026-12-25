@@ -363,7 +363,7 @@ function CardioRow({ ex, onExercise, setProblem = null, onSetRemoved = null }) {
   );
 }
 
-export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null }) {
+export default function ExerciseEditor({ exercises, onChange, locker = null, lockerRows = [], onOpenLocker, openStorageKey = null, openRequest = null, setProblem = () => null, nameProblem = () => null, anularLinha = null, anularExercicio = null }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const libBtnRef = useRef(null); // fechar a biblioteca devolve o foco a quem a abriu
   /* O exercício aberto (key) — só UM de cada vez (#95): abrir outro fecha o anterior. Por omissão
@@ -430,9 +430,13 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
   const replace = (key, next) => onChange(exercises.map(e => (e.key === key ? next : e)));
   /* O «Anular» de uma série tirada (textos do bloco C, aprovados a 2026-12-25), com o aviso de quem usa o editor
      (`anularLinha`, useUndoToastChain): repõe a série no lugar dela, com os valores que tinha. Tirar outra substitui o
-     aviso; eliminar o exercício também o tira (o exercício tem o «Anular» dele). */
+     aviso. Eliminar esse exercício, ou mudá-lo de força para cardio (ou o contrário), também o tira; eliminar outro não
+     (revisão de b6fe3542). */
+  const serieDeRef = useRef(null);
+  const tirarSerieDe = (exKey) => { if (anularLinha && serieDeRef.current === exKey) { anularLinha.tirarTodos(); serieDeRef.current = null; } };
   const serieTirada = (exKey) => (anularLinha ? (idx, serie) => {
     anularLinha.tirarTodos();
+    serieDeRef.current = exKey;
     anularLinha('Série removida.', () => {
       const cur = latestRef.current;
       const alvo = cur.find((e) => e.key === exKey);
@@ -455,7 +459,7 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
     const i = exercises.findIndex(e => e.key === key);
     const ex = exercises[i];
     onChange(exercises.filter(e => e.key !== key));
-    anularLinha?.tirarTodos();
+    tirarSerieDe(key);
     /* O foco vai ao exercício vizinho (o que subiu, ou o anterior) e só sem nenhum a «Adicionar exercício»
        (19.ª crítica, igual às séries, parciais, prints e zonas). */
     setTimeout(() => {
@@ -464,13 +468,18 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
       alvo?.focus();
     }, 0);
     if (!ex) return;
-    showUndoToast(showToast, `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`, () => {
+    const mensagem = `${label(ex).replace(/^./, (c) => c.toUpperCase())} eliminado.`;
+    const repor = () => {
       const cur = latestRef.current;
       if (cur.some(e => e.key === key)) return true;
       onChange([...cur.slice(0, i), ex, ...cur.slice(i)]);
       setOpenKey(key);
       return true;
-    }, { afterUndo: (ok) => { if (ok) focusMenu(key); } });
+    };
+    const afterUndo = (ok) => { if (ok) focusMenu(key); };
+    // Com o aviso de quem usa o editor (`anularExercicio`), sai com os outros «Anular» do registo (revisão de b6fe3542).
+    if (anularExercicio) anularExercicio(mensagem, repor, { encadear: false, afterUndo });
+    else showUndoToast(showToast, mensagem, repor, { afterUndo });
   };
   const anyUnconfirmed = exercises.some(hasUnconfirmedPlanSets);
   const toggleOpen = (key) => { openTouchedRef.current = true; setOpenKey((cur) => (cur === key ? null : key)); };
@@ -646,8 +655,8 @@ export default function ExerciseEditor({ exercises, onChange, locker = null, loc
                 {menuOpen && (
                   <div id={menuId} className="v2-exed-menu" data-testid="exercicio-menu">
                     {type === 'forca'
-                      ? menuItem('Mudar para cardio', () => replace(ex.key, switchExerciseType(ex, 'cardio')))
-                      : menuItem('Mudar para força', () => replace(ex.key, switchExerciseType(ex, 'forca')))}
+                      ? menuItem('Mudar para cardio', () => { tirarSerieDe(ex.key); replace(ex.key, switchExerciseType(ex, 'cardio')); })
+                      : menuItem('Mudar para força', () => { tirarSerieDe(ex.key); replace(ex.key, switchExerciseType(ex, 'forca')); })}
                     {hasUnconfirmedPlanSets(ex) && menuItem('Marcar todas as séries como feitas', () => replace(ex.key, markAllDone(ex, last)))}
                     {type === 'forca' && (repUnitOf(ex) === 's'
                       ? menuItem('Contar em repetições', () => replace(ex.key, { ...ex, repUnit: 'reps' }))
