@@ -289,7 +289,7 @@ describe('CoachInsightsDock', () => {
       fireEvent.click(screen.getByTestId('coach-insight-button'));
       const janela = screen.getByTestId('insights-dialog');
       expect(janela).toHaveTextContent('O plano ficou a meio');
-      expect(janela).toHaveTextContent('Já tens a semana de 26 out a 1 nov no calendário, mas faltam as seguintes até à Meia de Lisboa, a 29 nov.');
+      expect(janela).toHaveTextContent('Já tens a semana de 26 out a 1 nov no calendário, mas faltam as seguintes até 8 nov.');
     });
 
     it('sem nada aplicado, não diz que ele já tem nada', () => {
@@ -297,7 +297,7 @@ describe('CoachInsightsDock', () => {
       render(<CoachInsightsDock />);
       fireEvent.click(screen.getByTestId('coach-insight-button'));
       const janela = screen.getByTestId('insights-dialog');
-      expect(janela).toHaveTextContent('O teu plano até à Meia de Lisboa, a 29 nov, ficou a meio e ainda não está no calendário.');
+      expect(janela).toHaveTextContent('O teu plano até 8 nov ficou a meio e ainda não está no calendário.');
       expect(janela).not.toHaveTextContent('Já tens');
     });
 

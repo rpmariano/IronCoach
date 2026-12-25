@@ -88,11 +88,11 @@ async function logReadFailure(sb: any, userId: string, part: "cadeia" | "falha_d
  *  Sem cadeia a meio, a falha de plano antes da prova (planGap.ts), pelo mesmo
  *  canal. */
 // deno-lint-ignore no-explicit-any
-export async function currentPlanResume(sb: any, userId: string, nowMs: number, todayISO: string): Promise<PlanResumeCandidate | null> {
+export async function currentPlanResume(sb: any, userId: string, nowMs: number, todayISO: string, gapMinRaceDays?: number): Promise<PlanResumeCandidate | null> {
   const input = await fetchPlanResumeInput(sb, userId);
   const chain = input ? detectPlanResume(input, nowMs, todayISO) : null;
   if (chain) return chain;
-  const gap = await currentPlanGap(sb, userId, todayISO);
+  const gap = await currentPlanGap(sb, userId, todayISO, gapMinRaceDays);
   return gap ? planGapCandidate(gap, new Date(nowMs).toISOString()) : null;
 }
 
@@ -103,8 +103,8 @@ export async function fetchPlanGapInput(sb: any, userId: string, todayISO: strin
     const recentFrom = addDays(todayISO, -PLAN_GAP_RECENT_PLAN_DAYS);
     const refusedFrom = `${addDays(todayISO, -PLAN_GAP_REFUSED_DAYS)}T00:00:00Z`;
     const [races, accepted, pending, refused, refusedMsgs] = await Promise.all([
-      sb.from("race_events").select("id, name, date, status").eq("user_id", userId).eq("status", "agendada")
-        .gt("date", todayISO).order("date", { ascending: true }).limit(20),
+      sb.from("race_events").select("id, name, date, status, race_priority").eq("user_id", userId).eq("status", "agendada")
+        .gte("date", todayISO).order("date", { ascending: true }).limit(20),
       // Os aceites que ainda contam: a acabar há pouco, ou ainda em vigor (os da prova vão até ela).
       sb.from("coach_plans").select("race_id, period_end, coach_plan_items(planned_date, kind, status, training_type, categories)")
         .eq("user_id", userId).eq("status", "aceite").gte("period_end", recentFrom),
@@ -139,7 +139,7 @@ export async function fetchPlanGapInput(sb: any, userId: string, todayISO: strin
 
 /** A falha de plano antes da prova deste atleta, agora (o balanço semanal também a lê). */
 // deno-lint-ignore no-explicit-any
-export async function currentPlanGap(sb: any, userId: string, todayISO: string): Promise<PlanGap | null> {
+export async function currentPlanGap(sb: any, userId: string, todayISO: string, minRaceDays?: number): Promise<PlanGap | null> {
   const input = await fetchPlanGapInput(sb, userId, todayISO);
-  return input ? detectPlanGap(input, todayISO) : null;
+  return input ? detectPlanGap(input, todayISO, minRaceDays) : null;
 }

@@ -1,0 +1,1200 @@
+{
+  "description": "O que fica num dia quando se junta outra sugestão (mergeDayMeal). Os mesmos casos correm na app (aceitar uma proposta) e na coach-chat (gravar num plano aceite). carol: como a coach-chat o pede (um conselho, uma refeição ou o dia inteiro); null: só na app.",
+  "cases": [
+    {
+      "name": "um conselho sobre um dia com lista: juntam-se, e os totais ficam",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": "Almoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "o mesmo, pela ordem inversa",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Almoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "a descrição corrida de uma lista nunca é conselho: outra lista substitui-a",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Ao almoço, frango com arroz; ao jantar, pescada.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Ao almoço, sopa; ao jantar, peixe.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Ao almoço, sopa; ao jantar, peixe.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      }
+    },
+    {
+      "name": "a descrição corrida sai também quando só troca uma refeição",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Ao almoço, frango com arroz; ao jantar, pescada.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Almoço: arroz\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      }
+    },
+    {
+      "name": "um conselho sobre um dia com descrição corrida fica no lugar dela",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": "Ao almoço, frango com arroz; ao jantar, pescada.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "um dia novo com descrição corrida conserva o conselho",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Ao almoço, sopa; ao jantar, peixe.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: sopa\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "um conselho sobre refeições só em texto",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": "Almoço: arroz. Jantar: massa.",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz.\nJantar: massa.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz."
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa."
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "um conselho novo troca o anterior",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Bebe mais água",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Bebe mais água\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Bebe mais água"
+        }
+      }
+    },
+    {
+      "name": "um conselho sobre outro conselho",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Bebe mais água",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Bebe mais água",
+        "meal_macros": null
+      }
+    },
+    {
+      "name": "um conselho num dia vazio",
+      "carol": "conselho",
+      "current": {
+        "meal_suggestion": null,
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      }
+    },
+    {
+      "name": "uma refeição não apaga o conselho",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "a única refeição do dia troca, e o conselho fica",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "uma refeição sobre um conselho",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "sem lista, o que vem antes da primeira refeição fica",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Dia leve.\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Dia leve.\nAlmoço: arroz\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Dia leve."
+        }
+      }
+    },
+    {
+      "name": "o mesmo, com uma refeição só",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Dia leve.\nJantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Dia leve.\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Dia leve."
+        }
+      }
+    },
+    {
+      "name": "mas sai com as refeições dele, quando um dia novo as troca todas",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Dia leve.\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Ao almoço, sopa; ao jantar, peixe.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Ao almoço, sopa; ao jantar, peixe.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      }
+    },
+    {
+      "name": "e não troca um conselho",
+      "carol": null,
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Dia leve.\nJantar: peixe",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "uma refeição sobre nomes sem acentos",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Almoco: arroz\nJantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Almoço: arroz\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      }
+    },
+    {
+      "name": "um tipo desconhecido em dados antigos conta como conselho",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "brunch: ovos",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "brunch",
+              "texto": "ovos"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "brunch: ovos\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "brunch: ovos"
+        }
+      }
+    },
+    {
+      "name": "a mesma refeição outra vez não muda nada",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: arroz\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "arroz"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": 1900,
+          "protein_g": 120,
+          "carbs_g": 200,
+          "fat_g": 60,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "dois lanches: trocar o jantar deixa os dois",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Lanche: fruta\nLanche: iogurte\nJantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Lanche: fruta\nLanche: iogurte\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "lanche",
+              "texto": "fruta"
+            },
+            {
+              "tipo": "lanche",
+              "texto": "iogurte"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      }
+    },
+    {
+      "name": "dois lanches na lista de um dia novo: ficam os dois",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Jantar: massa",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Fruta a meio da tarde, iogurte depois do treino e peixe ao jantar.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "lanche",
+              "texto": "fruta"
+            },
+            {
+              "tipo": "lanche",
+              "texto": "iogurte"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Fruta a meio da tarde, iogurte depois do treino e peixe ao jantar.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "lanche",
+              "texto": "fruta"
+            },
+            {
+              "tipo": "lanche",
+              "texto": "iogurte"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      }
+    },
+    {
+      "name": "um dia em prosa com totais que não servem: fica a lista sem totais, e o conselho",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia",
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "peixe"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "sopa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: peixe\nJantar: sopa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "peixe"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "sopa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "e trocar depois uma refeição desse dia não deixa a prosa antiga",
+      "carol": "uma",
+      "current": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "peixe"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "sopa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Jantar: bife",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "bife"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Almoço: peixe\nJantar: bife",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "peixe"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "bife"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null
+        }
+      }
+    },
+    {
+      "name": "um conselho e um jantar, com um dia novo que também traz jantar: ficam os totais e o conselho",
+      "carol": "dia",
+      "current": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nJantar: massa",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "jantar",
+              "texto": "massa"
+            }
+          ],
+          "kcal": null,
+          "protein_g": null,
+          "carbs_g": null,
+          "fat_g": null,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      },
+      "incoming": {
+        "meal_suggestion": "Almoço: sopa\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70
+        }
+      },
+      "expected": {
+        "meal_suggestion": "Reforça hidratos ao longo do dia\nAlmoço: sopa\nJantar: peixe",
+        "meal_macros": {
+          "items": [
+            {
+              "tipo": "almoco",
+              "texto": "sopa"
+            },
+            {
+              "tipo": "jantar",
+              "texto": "peixe"
+            }
+          ],
+          "kcal": 2000,
+          "protein_g": 130,
+          "carbs_g": 210,
+          "fat_g": 70,
+          "note": "Reforça hidratos ao longo do dia"
+        }
+      }
+    },
+    {
+      "name": "um dia em prosa com uma lista de uma refeição só: fica o texto todo",
+      "carol": "dia",
+      "meal_items": [
+        {
+          "tipo": "almoco",
+          "texto": "peixe"
+        }
+      ],
+      "current": {
+        "meal_suggestion": null,
+        "meal_macros": null
+      },
+      "incoming": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": null
+      },
+      "expected": {
+        "meal_suggestion": "Peixe ao almoço e sopa ao jantar.",
+        "meal_macros": null
+      }
+    }
+  ]
+}

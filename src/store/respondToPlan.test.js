@@ -32,6 +32,7 @@ function builder(table) {
         if (op === 'gte') return i[c] >= v;
         if (op === 'lte') return i[c] <= v;
         if (op === 'neq') return i[c] !== v;
+        if (op === 'in') return v.includes(i[c]);
         return i[c] === v;
       }));
       return { data: rows, error: null };
@@ -49,6 +50,9 @@ function builder(table) {
     gte: (c, v) => { q.filters.push([c, v, 'gte']); return chain; },
     in: (c, v) => { q.filters.push([c, v, 'in']); return chain; },
     lte: (c, v) => { q.filters.push([c, v, 'lte']); return chain; },
+    order: () => chain,
+    limit: () => chain,
+    is: (c, v) => { q.filters.push([c, v, 'is']); return chain; },
     single: () => Promise.resolve(run()),
     maybeSingle: () => Promise.resolve(run()),
     then: (resolve, reject) => Promise.resolve(run()).then(resolve, reject),
@@ -64,7 +68,9 @@ vi.mock('../lib/supabase', () => ({
 const { useAppStore } = await import('./index');
 
 const treino = [{ kind: 'corrida' }];
-const plano = (over) => ({ status: 'aceite', period_start: '2026-09-01', period_end: '2026-10-04', summary: null, supersedes_plan_id: null, race_id: null, coach_plan_items: treino, ...over });
+// As propostas estão por responder; os outros são planos aceites.
+const PROPOSTAS = ['p-novo', 'p-parte', 'p-parte2', 'p-livre'];
+const plano = (over) => ({ status: PROPOSTAS.includes(over.id) ? 'proposto' : 'aceite', period_start: '2026-09-01', period_end: '2026-10-04', summary: null, supersedes_plan_id: null, race_id: null, coach_plan_items: treino, ...over });
 
 beforeEach(() => {
   writes.length = 0;
@@ -82,7 +88,9 @@ beforeEach(() => {
   });
 });
 
-const updatesTo = (table) => writes.filter((w) => w.table === table);
+// Sem a marca de «aceite começado», que se grava na própria proposta antes de tudo o resto.
+const eMarca = (w) => w.table === 'coach_plans' && Object.keys(w.data).join() === 'accepted_at' && w.filters.some(([c, v]) => c === 'status' && v === 'proposto');
+const updatesTo = (table) => writes.filter((w) => w.table === table && !eMarca(w));
 
 describe('respondToPlan — objetivo novo abre um bloco de raiz', () => {
   beforeEach(() => {
@@ -142,7 +150,7 @@ describe('respondToPlan — um ajuste que falha a meio não conta como aceite', 
     db.plans['p-novo'] = plano({ id: 'p-novo', period_start: '2026-09-18', race_id: 'r1', supersedes_plan_id: 'p-antigo' });
     failOn = (table, data) => table === 'coach_plan_items' && 'plan_id' in data;
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(false);
-    expect(writes.some((w) => 'accepted_at' in (w.data || {}))).toBe(false);
+    expect(updatesTo('coach_plans').some((w) => 'accepted_at' in (w.data || {}))).toBe(false);
   });
 });
 
@@ -150,25 +158,26 @@ describe('respondToPlan — a fusão (caso A) não apaga os treinos já feitos',
   it('apaga só os itens do original que não estão concluídos, no período da proposta', async () => {
     db.plans['p-antigo'] = plano({ id: 'p-antigo', race_id: 'r1' });
     db.plans['p-novo'] = plano({ id: 'p-novo', period_start: '2026-10-26', period_end: '2026-11-01', race_id: 'r1', supersedes_plan_id: 'p-antigo', coach_plan_items: [{ kind: 'corrida', planned_date: '2026-10-28' }, { kind: 'corrida', planned_date: '2026-11-01' }] });
+    db.items = ['pendente', 'concluido'].map((status) => ({ id: `o-${status}`, plan_id: 'p-antigo', planned_date: '2026-10-27', status, kind: 'corrida' }));
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(true);
     const apagados = deletes.filter((d) => d.table === 'coach_plan_items');
     expect(apagados).toHaveLength(1);
     // Um concluído dentro do período (ex.: o treino de hoje, já feito) fica.
     expect(apagados[0].filters).toEqual(expect.arrayContaining([
-      ['plan_id', 'p-antigo'], ['status', 'concluido', 'neq'],
+      ['plan_id', 'p-antigo'], ['status', 'concluido', 'neq'], ['id', ['o-pendente'], 'in'],
       ['planned_date', '2026-10-26', 'gte'], ['planned_date', '2026-11-01', 'lte'],
     ]));
   });
 });
 
 describe('respondToPlan — o plano vinculado a uma prova acaba no dia dela', () => {
-  const periodEnds = () => updatesTo('coach_plans').filter((w) => w.data && 'period_end' in w.data && Object.keys(w.data).length === 1);
+  const periodEnds = () => updatesTo('coach_plans').filter((w) => w.data && 'period_end' in w.data).map((w) => [w.filters.find(([c]) => c === 'id')[1], w.data.period_end]);
 
   it('uma parte de 7 dias de uma prova a 8 semanas, aceite como bloco novo: period_end = dia da prova', async () => {
     db.plans['p-parte'] = plano({ id: 'p-parte', period_start: '2026-10-26', period_end: '2026-11-01', race_id: 'r-prova' });
     db.plans['r-prova'] = { id: 'r-prova', date: '2026-12-20' };
     expect(await useAppStore.getState().respondToPlan('p-parte', true)).toBe(true);
-    expect(periodEnds()).toEqual([expect.objectContaining({ data: { period_end: '2026-12-20' }, filters: [['id', 'p-parte']] })]);
+    expect(periodEnds()).toEqual([['p-parte', '2026-12-20']]);
     // Só o período: nenhum item criado ou apagado.
     expect(updatesTo('coach_plan_items')).toHaveLength(0);
     expect(deletes).toHaveLength(0);
@@ -179,29 +188,28 @@ describe('respondToPlan — o plano vinculado a uma prova acaba no dia dela', ()
     db.plans['p-parte'] = plano({ id: 'p-parte', period_start: '2026-10-26', period_end: '2026-11-01', race_id: 'r-prova', supersedes_plan_id: 'p-antigo' });
     db.plans['r-prova'] = { id: 'r-prova', date: '2026-12-20' };
     expect(await useAppStore.getState().respondToPlan('p-parte', true)).toBe(true);
-    expect(periodEnds()).toEqual([expect.objectContaining({ data: { period_end: '2026-12-20' }, filters: [['id', 'p-antigo']] })]);
+    expect(periodEnds()).toEqual([['p-antigo', '2026-12-20']]);
   });
 
   it('já chega ao dia da prova (ou passa dele): não mexe', async () => {
     db.plans['p-parte'] = plano({ id: 'p-parte', period_start: '2026-10-26', period_end: '2026-12-20', race_id: 'r-prova' });
     db.plans['r-prova'] = { id: 'r-prova', date: '2026-12-20' };
     expect(await useAppStore.getState().respondToPlan('p-parte', true)).toBe(true);
-    expect(periodEnds()).toHaveLength(0);
+    expect(periodEnds()).toEqual([['p-parte', '2026-12-20']]);
   });
 
   it('sem prova (race_id null): nada a esticar', async () => {
     db.plans['p-livre'] = plano({ id: 'p-livre', period_start: '2026-10-26', period_end: '2026-11-01', race_id: null });
     expect(await useAppStore.getState().respondToPlan('p-livre', true)).toBe(true);
-    expect(periodEnds()).toHaveLength(0);
+    expect(periodEnds()).toEqual([['p-livre', '2026-11-01']]);
   });
 
-  it('se esticar falhar, o aceite fica (não se desfaz)', async () => {
+  it('o fim grava-se com o próprio aceite: se falhar, não fica aceite sem ele', async () => {
     db.plans['p-parte'] = plano({ id: 'p-parte', period_start: '2026-10-26', period_end: '2026-11-01', race_id: 'r-prova' });
     db.plans['r-prova'] = { id: 'r-prova', date: '2026-12-20' };
-    failOn = (table, data) => table === 'coach_plans' && data && 'period_end' in data && Object.keys(data).length === 1;
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await useAppStore.getState().respondToPlan('p-parte', true)).toBe(true);
-    expect(writes.some((w) => w.data?.status === 'aceite')).toBe(true);
+    failOn = (table, data) => table === 'coach_plans' && !!data && 'period_end' in data;
+    expect(await useAppStore.getState().respondToPlan('p-parte', true)).toBe(false);
+    expect(updatesTo('coach_plans').filter((w) => w.data.status === 'aceite').every((w) => w.data.period_end === '2026-12-20')).toBe(true);
   });
 });
 
@@ -226,14 +234,19 @@ describe('respondToPlan — a fusão só substitui até onde a proposta chega', 
     expect(apagaria.map((i) => i.planned_date)).toEqual([dia(2), dia(5)]);
   });
 
-  it('o dia da prova só entra no apagar se a proposta trouxer o item da prova', async () => {
+  it('o item da prova troca o do dia dela, e não alarga o que se apaga', async () => {
     db.plans['p-antigo'] = plano({ id: 'p-antigo', period_start: '2026-11-02', period_end: '2026-11-30', race_id: 'r1' });
+    db.items = [
+      { id: 'o1', plan_id: 'p-antigo', planned_date: dia(23), status: 'pendente', kind: 'corrida' },
+      { id: 'o2', plan_id: 'p-antigo', planned_date: dia(25), status: 'pendente', kind: 'corrida' },
+      { id: 'o3', plan_id: 'p-antigo', planned_date: dia(30), status: 'pendente', kind: 'corrida', training_type: 'prova' },
+    ];
     db.plans['p-novo'] = plano({
       id: 'p-novo', period_start: '2026-11-23', period_end: '2026-11-30', race_id: 'r1', supersedes_plan_id: 'p-antigo',
       coach_plan_items: [{ kind: 'corrida', planned_date: dia(24) }, { kind: 'corrida', training_type: 'prova', planned_date: dia(30) }],
     });
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(true);
-    expect(limite(apagadosDe()[0])).toBe(dia(30));
+    expect(apagadosDe()[0].filters.find(([c, , op]) => c === 'id' && op === 'in')?.[1]).toEqual(['o1', 'o3']);
   });
 
   it('proposta sem itens datados: não se apaga nada', async () => {
@@ -396,7 +409,7 @@ describe('respondToPlan — os treinos já feitos passam para o bloco novo', () 
     db.items = [concluidoHoje];
     failOn = (table, data) => table === 'coach_plan_items' && 'plan_id' in data;
     expect(await useAppStore.getState().respondToPlan('p-novo', true)).toBe(false);
-    expect(writes.some((w) => w.table === 'coach_plans')).toBe(false);
+    expect(updatesTo('coach_plans')).toEqual([]);
   });
 });
 

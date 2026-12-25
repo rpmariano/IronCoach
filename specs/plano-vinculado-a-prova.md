@@ -211,8 +211,84 @@ aceite:
   (`closeOldBlock`), os treinos dele a partir desse dia cancelam-se, e o
   novo é aceite como plano próprio. Se o antigo nem chegou a começar antes
   do novo, sai como `recusado`.
-- **Planos só de refeições** (`save_meal_suggestions`, dias de `descanso`)
-  nunca abrem nem fecham um bloco: fundem, como antes.
+- **Aceitar uma coisa nunca apaga outra já aceite, a não ser a que ela
+  substitui** (2026-12-24): um treino substitui os treinos desses dias, e uma
+  refeição a do mesmo tipo no mesmo dia.
+- **Refeições e treino juntam-se, nunca se substituem** (2026-12-24;
+  `src/utils/planMeals.js`). Um plano só de refeições (`save_meal_suggestions`:
+  todos os itens com a marca «só refeições») não abre nem fecha um bloco, e
+  fica sempre um só plano aceite por período:
+  - *Refeições sobre um plano aceite:* nenhum treino se apaga nem se cancela.
+    Em cada dia que a proposta traz, a refeição entra no item que o dia já
+    tem. Um dia sem item recebe o da refeição. Se entretanto apareceu um plano
+    por baixo (aceite noutro aparelho), a aceitação recomeça: uma proposta só
+    de refeições nunca recusa um plano com treino.
+  - *Por tipo de refeição* (`mergeDayMeal`): só se trocam as que a proposta
+    traz, seja um jantar ou o dia inteiro, em lista ou em texto. Os totais
+    ficam só quando são os do dia que se vê; numa mistura não há totais.
+  - *Conselho do dia* («Reforça hidratos ao longo do dia»): o que chega sem
+    lista e sem refeições com nome. Nunca apaga refeições: junta-se a elas,
+    venha antes ou depois, e só outro conselho o troca. Num dia com lista
+    (`meal_macros.items`) fica em `meal_macros.note`, que é a única fonte dele
+    (`textoLivre` em `mealsForDay`); a lista e os totais ficam como estavam.
+    `meal_suggestion` leva as duas coisas, para a Carol ler tudo.
+  - *Com lista não se adivinha pelo texto:* o que veio com ela é a descrição
+    dela, sai com ela, e nunca é conselho. Sem lista, o que um texto com nomes
+    diz antes da primeira refeição pode ser as duas coisas: passa a `note` se
+    sobrar alguma refeição dele e não houver já um conselho. Uma refeição de um
+    tipo que a app não conhece também vai para `note`.
+  - *A Carol a gravar num plano aceite* segue a mesma regra, com o mesmo código
+    (`_shared/formulas/mealSuggestions.ts`) e os mesmos casos de teste
+    (`mealMerge.golden.json`). Um dia inteiro com refeições com nome,
+    confirmado, substitui as refeições do dia (é assim que se tira uma) e
+    conserva o conselho. Se os totais não servirem, grava-se a lista sem eles
+    (com duas refeições, pelo menos; senão, fica só o texto).
+    O resultado diz-lhe o que ficou e o que saiu do que lá estava.
+  - *Treino sobre refeições aceites:* o treino entra com a prova e os limites
+    dele, e as refeições já aceites passam para os dias dele, também por tipo;
+    no mesmo tipo ganha a que ele traz. Vale para as de um plano só delas e
+    para as dos treinos que ele substitui, num ajuste ou num bloco novo. Um dia
+    em que ele não tem nada recebe um item só da refeição. O dia fica igual,
+    aceite ele primeiro o treino ou as refeições.
+  - *Uma refeição gravada a meio de um aceite* (a Carol grava no plano antigo
+    enquanto o aceite espera por outra tentativa): fica, no lugar da antiga. A
+    proposta marca em `meal_macros.kept` os tipos que só guardou do plano
+    anterior, e esses cedem ao que lá estiver na tentativa seguinte. Se o
+    treino novo já traz esse tipo de refeição, ganha a dele. A marca diz de que
+    proposta é, e só vale para essa. Sai logo a seguir ao aceite; se isso
+    falhar, não muda nada.
+  - *Outra proposta aceite entre uma falha e a repetição:* as refeições dela
+    também ficam. As de depois do bloco novo juntam-se, por dia, às que o plano
+    delas já tiver, e o período dele cobre-as todas. Num ajuste, o plano
+    ajustado continua a ser o de treino, mesmo a meio, já sem os treinos
+    antigos.
+  - *O fim na prova* grava-se com o próprio aceite. Se a data da prova não se
+    conseguir ler, não se aceita, e nada fica escrito.
+  - *Limites:* com refeições por cima, um plano sem prova estica só até aos
+    dias precisos; com prova, o fim não mexe. Um treino por cima de refeições
+    nunca recua o início. As de antes ficam no plano delas, encurtado; as de
+    depois ficam num plano só delas, a seguir.
+- **Uma resposta de cada vez** (2026-12-24): no mesmo aparelho, a mesma
+  resposta partilha o pedido que já corre, e a contrária espera por ele. Entre
+  aparelhos, a app confirma na base que a proposta está por responder antes de
+  escrever, e nunca apaga nem cancela os treinos da própria proposta. Se outro
+  aparelho a recusar depois de o bloco antigo começar a fechar, vale o aceite.
+  Duas propostas diferentes no mesmo aparelho respondem-se uma a seguir à outra.
+- **Um aceite começado só se acaba a aceitar** (2026-12-24). Mesmo antes da
+  primeira escrita no plano antigo, a proposta fica com `accepted_at`, ainda
+  `proposto`. Se o aceite falhar a meio, a recusa não segue: deixava o atleta
+  sem os treinos antigos e sem os novos. `answerPlan` devolve `{ ok, reason }`,
+  com `reason` `aceite`, `recusada` (ou já não ativa), `falhou` (nada mudou) ou
+  `a_meio`, e `already: true` quando outro pedido já a tinha aceitado ou recusado.
+  A marca não vem na repetição de um pedido igual que neste aparelho acabou em
+  `falhou` ou `a_meio` já com a resposta enviada: afinal ficou gravada, e é a
+  primeira vez que se sabe.
+  `respondToPlan` devolve só o `ok`. Com `shared: true`, a resposta é a de outro
+  pedido do mesmo aparelho, que já corria: só esse, que não traz a marca, diz à
+  Carol o que ele decidiu. O que está a correr lê-se em `planAnswering`
+  (`{ [planId]: true | false }`, aceitar ou recusar). Um pedido sem resposta
+  acaba aos 60 s, com `falhou` ou `a_meio`, e não escreve mais nada. A proposta para fazer isto numa
+  transação está em `resposta-a-proposta-na-base.md`.
 - **Os treinos já feitos não se perdem.** Antes de fechar (ou recusar) o
   bloco antigo, os itens `concluido` dele a partir do primeiro dia do novo
   passam para o plano novo, que é o que cobre esses dias; um item pendente do

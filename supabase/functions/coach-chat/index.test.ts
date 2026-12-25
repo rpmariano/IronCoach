@@ -329,7 +329,9 @@ function makePlanSb(opts: { planError?: any; itemsError?: any; activePlans?: any
           update: (_data: unknown) => ({
             in: (_col: string, ids: string[]) => {
               calls.supersededIds.push(...ids);
-              return Promise.resolve({ error: null });
+              // deno-lint-ignore no-explicit-any
+              const q: any = { eq: () => q, is: () => q, select: () => Promise.resolve({ data: ids.map((id) => ({ id })), error: null }) };
+              return q;
             },
           }),
         };
@@ -1867,6 +1869,14 @@ Deno.test("esquema: preferência alimentar não desencadeia proposta de objetivo
   assertStringIncludes(sys, "NOTA TRANSVERSAL — preferências alimentares NÃO são objetivos");
   assertStringIncludes(sys, "As calorias e os macros mantêm-se exatamente iguais");
   assertStringIncludes(sys, "NUNCA chames update_goals por causa de uma mudança de preferência alimentar");
+});
+
+Deno.test("nenhuma frase da coach-chat manda aceitar o plano na Home ou no Início", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replaceAll("\r\n", "\n");
+  for (const antes of ["aceitar na Home", "aceita-a no ecrã Home", "está na Home à espera", "recusa no Início", "proposta de plano no Início", "proposta de objetivos no Início"]) {
+    assertEquals(src.includes(antes), false, antes);
+  }
+  for (const agora of ["para o atleta aceitar aqui no Coach", "aceita-a aqui no Coach", "está aqui no Coach à espera de"]) assertStringIncludes(src, agora);
 });
 
 Deno.test("caso A manda rever a proposta no Coach, não no ecrã Home", () => {
@@ -5522,7 +5532,7 @@ Deno.test("handler: o bloco, as ferramentas e o turno do mapa só com inscriçã
   // A guarda do plano relê os papéis se uma ferramenta da competição gravou
   // neste pedido (revisão das correções da Fase 2).
   assertStringIncludes(src, "planSeriesIntentsStale = planSeriesIntentsStale || (cupToolOn && !result.startsWith(\"Erro\"));");
-  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,");
+  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, planArgs, planSeriesIntents, planContinuationIn, planGymRules,");
   assertStringIncludes(src, "      seriesBlock?.text ?? null,\n      planDoctrine,\n    );");
   // cup_updated só aparece quando é true — a resposta de quem não está inscrito fica igual.
   assertEquals(src.includes("cup_updated: cupWasUpdated"), false);
@@ -6301,8 +6311,8 @@ Deno.test("plano partido: a continuação propõe a parte 2 dentro da semana del
   const turn = buildPlanContinuationTurn(c);
   assertStringIncludes(turn, "parte 2 de 2");
   assertStringIncludes(turn, "só os treinos de 2026-11-02 a 2026-11-08");
-  assertStringIncludes(turn, "o plano todo fica em vigor");
-  assertEquals(turn.includes("plan_until"), false);
+  assertStringIncludes(turn, "as semanas propostas ficam todas em vigor");
+  assertStringIncludes(turn, "sem plan_until");
   // Fora da semana da continuação, recusa.
   const fora = await runProposeTrainingPlan(makePlanSbWithRaces([]).sb, "user-1", {
     period_start: "2026-10-26", period_end: "2026-11-08", summary: "x", items: dayItems("2026-10-30", 5),
@@ -6313,14 +6323,8 @@ Deno.test("plano partido: a continuação propõe a parte 2 dentro da semana del
   assertEquals(nextPlanContinuation(args, c), null);
 });
 
-Deno.test("plano partido: 17 dias são três partes, a última mais curta; continuações inválidas não contam", () => {
-  const p1 = { items: dayItems("2026-10-26", 7), plan_until: "2026-11-11" };
-  const c2 = nextPlanContinuation(p1, null)!;
-  assertEquals(c2, { from: "2026-11-02", to: "2026-11-08", part: 2, of: 3, until: "2026-11-11" });
-  assertStringIncludes(buildPlanContinuationTurn(c2), "plan_until=2026-11-11");
-  const c3 = nextPlanContinuation({ items: dayItems("2026-11-02", 7) }, c2)!;
-  assertEquals(c3, { from: "2026-11-09", to: "2026-11-11", part: 3, of: 3, until: "2026-11-11" });
-  assertEquals(nextPlanContinuation({ items: dayItems("2026-11-09", 3) }, c3), null);
+// Os dias pedidos e as cadeias antigas: planChain.test.ts.
+Deno.test("plano partido: continuações inválidas não contam", () => {
   for (const bad of [null, "x", { from: "2026-11-02", to: "2026-11-12", part: 2, of: 2, until: "2026-11-12" }, { from: "2026-11-02", to: "2026-11-08", part: 1, of: 2, until: "2026-11-08" }, { from: "x", to: "2026-11-08", part: 2, of: 2, until: "2026-11-08" }]) {
     assertEquals(parsePlanContinuation(bad), null, JSON.stringify(bad));
   }
@@ -6331,12 +6335,15 @@ Deno.test("handler: plano partido — o pedido de continuação, o guião, a jan
   const parse = src.indexOf("let planContinuationIn = message ? null : parsePlanContinuation(body.plan_continuation);");
   assert(parse > 0 && parse < src.indexOf('return jsonResponse({ error: "Mensagem vazia" }, 400);'));
   assertStringIncludes(src, "planContinuationIn ? buildPlanContinuationTurn(planContinuationIn) : onboardingStartPrompt");
-  assertStringIncludes(src, "if (result.startsWith(\"Plano criado\")) planContinuationOut = nextPlanContinuation(args || {}, planContinuationIn);");
+  assertStringIncludes(src, "if (result.startsWith(\"Plano criado\")) planContinuationOut = nextPlanContinuation(planArgs, planContinuationIn);");
   // Nas três respostas com o plano: a normal, a da mensagem por gravar e a das escritas sem texto.
   assertEquals(src.split("...(planContinuationOut ? { plan_continuation: planContinuationOut } : {}),").length - 1, 3);
   const sys = sysCarol();
   assertStringIncludes(sys, "PLANOS COM MAIS DE 7 DIAS");
   assertStringIncludes(sys, "Faço-te isto em partes, 7 dias de cada vez");
+  assertStringIncludes(sys, "NO MÁXIMO DUAS SEMANAS À FRENTE");
+  assertStringIncludes(sys, "As duas semanas contam com os treinos já marcados");
+  assertStringIncludes(sys, "Mudar dias já marcados é sempre possível");
   assertStringIncludes(JSON.stringify(buildTools(allowedToolsFor("E"))), '"plan_until"');
 });
 
@@ -6376,9 +6383,9 @@ Deno.test("plano partido para uma prova: períodos por semana, e só a parte que
   // Uma parte nunca passa do dia da prova.
   const past = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, period_start: "2026-11-05", period_end: "2026-11-10", plan_until: "2026-11-15", items: dayItems("2026-11-05", 3) });
   assertStringIncludes(past, "passa do dia dela — period_end tem de ser no máximo 2026-11-08");
-  // A primeira parte com o período da prova inteira é recusada (a aceitação apagaria a semana 1).
+  // A primeira parte com o período da prova inteira grava-se com o da semana dela (planPart).
   const wholeBlock = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, period_end: "2026-11-08", plan_until: "2026-11-15" });
-  assertStringIncludes(wholeBlock, "numa parte de um plano partido, o período é o da semana dela");
+  assertStringIncludes(wholeBlock, "Plano criado com 6 treino(s), de 2026-10-26 a 2026-11-01");
   // Sem partes, a regra de sempre: o plano da prova acaba no dia dela.
   const noParts = await runProposeTrainingPlan(planSbWithRacesAndActive(PORTO, []).sb, "user-1", { ...p1, plan_until: undefined });
   assertStringIncludes(noParts, "tem de acabar no dia dela. period_end tem de ser 2026-11-08");
@@ -6485,7 +6492,7 @@ Deno.test("cadeia de partes: o guião da continuação diz que as partes anterio
   const turn = buildPlanContinuationTurn({ from: "2026-11-09", to: "2026-11-11", part: 3, of: 3, until: "2026-11-11" });
   assertStringIncludes(turn, "As partes anteriores (de 2026-10-26 a 2026-11-08) estão ACEITES PROVISORIAMENTE");
   assertStringIncludes(turn, "não as trates como recusadas nem por decidir, não as repitas");
-  assertStringIncludes(turn, "ao aceitar esta, o plano todo fica em vigor");
+  assertStringIncludes(turn, "ao aceitar esta, as semanas propostas ficam todas em vigor");
 });
 
 Deno.test("plan_continuation fica na linha da mensagem (a sondagem lê-a); sem a coluna, grava-se sem ela", async () => {
@@ -6574,7 +6581,7 @@ Deno.test("handler: plan_resume — a regra volta a correr no turno, no «Manda�
   assertStringIncludes(src, "const planResumeLaterAsked = chipText === PLAN_RESUME_LATER.toLowerCase() && await lastModelIsPlanResume(sb, userId);");
   assertStringIncludes(src, "|| targetsUpdateAsked || planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");
   assertStringIncludes(src, 'if (proactiveTrigger === "plan_resume" || (proactiveTrigger === "week_review" && turnPlanGap)) suggestions = [PLAN_RESUME_SEND, PLAN_RESUME_LATER];');
-  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, args || {}, planSeriesIntents, planContinuationIn, planGymRules,");
+  assertStringIncludes(src, "result = await runProposeTrainingPlan(sb, userId, planArgs, planSeriesIntents, planContinuationIn, planGymRules,");
   // O chip «Manda» sem retoma válida: só leitura, não é turno de plano, e ela diz que o plano já não está a meio.
   assertStringIncludes(src, "const planResumeSendStale = chipText === PLAN_RESUME_SEND.toLowerCase() && !planResumeAsked && !planGapAsked;");
   assertStringIncludes(src, "|| planResumeLaterAsked || planResumeSendStale ? new Set(READ_TOOL_NAMES)");

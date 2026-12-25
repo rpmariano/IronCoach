@@ -32,10 +32,14 @@ function world() {
 Deno.test("fetchPlanResumeInput: a última mensagem com continuação, os aceites desde a cadeia, a prova agendada", async () => {
   const input = (await fetchPlanResumeInput(world(), U))!;
   assertEquals(input.lastContinuation?.id, MSG_ID);
-  assertEquals([input.pendingTrainingPlans, input.plansCreatedAfter, input.continuationPlanStatus, input.raceName], [0, 0, "aceite", "Meia de Lisboa"]);
+  assertEquals([input.pendingTrainingPlans, input.plansCreatedAfter, input.continuationPlanStatus, input.raceName], [0, 0, "aceite", null]);
   assertEquals(input.acceptedItems.map((i) => i.planned_date), ["2026-10-28", "2026-10-30"]);
   const c = (await currentPlanResume(world(), U, NOW, TODAY))!;
-  assertEquals([c.key, c.resume.applied, c.resume.raceName], [`plan_resume:${MSG_ID}`, true, "Meia de Lisboa"]);
+  assertEquals([c.key, c.resume.applied, c.resume.raceName], [`plan_resume:${MSG_ID}`, true, null]);
+  // A prova só dá nome quando a semana que falta acaba no dia dela.
+  const near = world();
+  near.tables.race_events[0].date = "2026-11-08";
+  assertEquals((await fetchPlanResumeInput(near, U))!.raceName, "Meia de Lisboa");
 });
 
 Deno.test("fetchPlanResumeInput: a cadeia recusada e um plano criado depois calam a retoma (B1); a prova concluída não dá nome", async () => {
@@ -48,7 +52,7 @@ Deno.test("fetchPlanResumeInput: a cadeia recusada e um plano criado depois cala
   later.tables.coach_plan_items.push({ id: "i9", plan_id: "p9", planned_date: "2026-11-03", kind: "corrida", status: "pendente" });
   assertEquals(await currentPlanResume(later, U, NOW, TODAY), null);
   const done = world();
-  done.tables.race_events[0].status = "concluida";
+  Object.assign(done.tables.race_events[0], { status: "concluida", date: "2026-11-08" });
   assertEquals((await fetchPlanResumeInput(done, U))!.raceName, null);
 });
 

@@ -27,7 +27,8 @@ const ITENS = [
   { id: 'r', plan_id: 'p1', planned_date: MEIA.date, kind: 'corrida', training_type: 'prova', status: 'pendente' },
 ];
 const RUI = { coachPlans: [PLANO], coachPlanItems: ITENS, raceEvents: [MEIA] };
-const KEY = `plan_resume:gap:${MEIA.id}:2026-12-04`;
+// O fim do plano (o último descanso, 6/12), como no servidor (planGap.test.ts, o mesmo caso).
+const KEY = `plan_resume:gap:${MEIA.id}:2026-12-06`;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -41,7 +42,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('a falha de plano, a partir do store', () => {
-  it('no caso do Rui, a 7/12, há falha com a chave do último treino', () => {
+  it('um dia só de refeições não conta para o fim do plano, como no servidor', () => {
+    const refeicoes = { id: 'm', plan_id: 'p1', planned_date: '2026-12-09', kind: 'descanso', categories: ['so-refeicoes'], status: 'pendente' };
+    expect(planGapCandidate({ ...RUI, coachPlanItems: [...ITENS, refeicoes] }, HOJE)?.key).toBe(KEY);
+  });
+
+  it('no caso do Rui, a 7/12, há falha com a chave do fim do plano', () => {
     const c = planGapCandidate(RUI, HOJE);
     expect(c).toMatchObject({ trigger: 'plan_resume', key: KEY });
     expect(c.gap).toMatchObject({ raceId: MEIA.id, from: '2026-12-08', to: '2026-12-14' });
@@ -56,6 +62,18 @@ describe('a falha de plano, a partir do store', () => {
     expect(planGapCandidate({ ...RUI, coachPlans: [PLANO, recusada] }, HOJE)).toBeNull();
     const antiga = { ...recusada, created_at: '2026-12-01T20:00:00Z' };
     expect(planGapCandidate({ ...RUI, coachPlans: [PLANO, antiga] }, HOJE)).not.toBeNull();
+  });
+
+  it('na semana da prova oferece até 3 dias antes, de amanhã à véspera; a 2 dias, na véspera, no dia e depois não', () => {
+    const com = (date, extra = []) => planGapCandidate({
+      ...RUI, coachPlanItems: ITENS.filter((i) => i.id !== 'r'), raceEvents: [{ ...MEIA, date }, ...extra],
+    }, HOJE);
+    for (const [date, to] of [['2026-12-15', '2026-12-14'], ['2026-12-14', '2026-12-13'], ['2026-12-12', '2026-12-11'], ['2026-12-10', '2026-12-09']]) {
+      expect(com(date)).toMatchObject({ key: KEY, gap: { from: '2026-12-08', to } });
+    }
+    for (const date of ['2026-12-09', '2026-12-08', '2026-12-07', '2026-12-06']) expect(com(date)).toBeNull();
+    // Outra prova amanhã: a conversa é a véspera dela.
+    expect(com('2027-02-07', [{ id: 'r2', name: 'Troféu', date: '2026-12-08', status: 'agendada', race_priority: 'c' }])).toBeNull();
   });
 
   it('com treinos para lá de depois de amanhã não há falha', () => {

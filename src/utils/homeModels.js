@@ -7,7 +7,7 @@ import { muscleGroupLabel } from './exerciseLocker';
 import { mealNutrients } from './nutrition';
 import { lisbonTodayISO } from '../lib/utils';
 import { dayLabel } from './dayLabel';
-import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL } from '@formulas/mealSuggestions.ts';
+import { isMealOnlyItem, MEAL_ONLY_DAY_LABEL, MEAL_SPLIT, tipoOfLabel } from '@formulas/mealSuggestions.ts';
 import { isWalkPlanItem, walkIntensity } from '@formulas/runKinds.ts';
 
 // ─── Datas ──────────────────────────────────────────────────────────────────
@@ -252,19 +252,6 @@ export const MEAL_LABEL_BY_TIPO = {
   ceia: 'Ceia',
 };
 
-const TIPO_BY_LABEL = {
-  'pequeno-almoço': 'pequeno-almoco',
-  'lanche da manhã': 'lanche-manha',
-  'lanche pré-treino': 'lanche-manha',
-  almoço: 'almoco',
-  'lanche da tarde': 'lanche',
-  'lanche pós-treino': 'lanche',
-  lanche: 'lanche',
-  jantar: 'jantar',
-  ceia: 'ceia',
-};
-const MEAL_SPLIT = /(Pequeno-almoço|Lanche da manhã|Lanche da tarde|Lanche pré-treino|Lanche pós-treino|Lanche|Almoço|Jantar|Ceia):\s*/gi;
-
 /** Divide o texto corrido de uma sugestão pelos nomes das refeições. */
 export function parseMealSuggestion(text) {
   if (!text || typeof text !== 'string') return [];
@@ -277,7 +264,7 @@ export function parseMealSuggestion(text) {
   if (matches.length === 0) return [{ tipo: null, label: 'Sugestão', texto: clean.trim() }];
   matches.forEach((mt, i) => {
     const texto = clean.slice(mt.end, i + 1 < matches.length ? matches[i + 1].start : undefined).trim().replace(/[\n\r]+/g, ' ');
-    const tipo = TIPO_BY_LABEL[mt.label.toLowerCase()] || null;
+    const tipo = tipoOfLabel(mt.label);
     parts.push({ tipo, label: tipo ? MEAL_LABEL_BY_TIPO[tipo] : mt.label, texto });
   });
   return parts.filter((p) => p.texto);
@@ -306,6 +293,8 @@ export function mealsForDay(items = []) {
   return {
     kcal: item.meal_macros?.kcal ? Math.round(item.meal_macros.kcal) : null,
     meals: structured,
+    // O conselho do dia, à parte das refeições. Sozinho no dia, já é a «Sugestão» de `meals`.
+    textoLivre: item.meal_macros?.items?.length ? item.meal_macros.note || null : null,
     racional,
   };
 }

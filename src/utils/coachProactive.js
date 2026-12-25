@@ -24,7 +24,7 @@ import { achievementsForRace } from './achievements';
 import { findEndingBlock, findMissedWorkout, findUnlinkedRaceDayRun, knowsWhySilent, missedWorkoutInReview, silenceCandidate, weekReviewCandidate, SILENCE_DAYS, RACE_AFTER_DAYS_WITH_RUN, RACE_AFTER_DAYS_WITHOUT_RUN, RACE_EVE_EARLIEST_HOUR, UNLINKED_RUN_DETAILS_PREFIX } from '@formulas/proactiveTriggers.ts';
 import { leaderboardMoment, ownSegmentFor, percentileAvailability, percentileReadyMoment } from '@formulas/vitrina.ts';
 import { pickRaceOfDay } from '@formulas/mainRace.ts';
-import { detectPlanResume, planResumeFacts } from '@formulas/planResume.ts';
+import { detectPlanResume, parseStoredContinuation, planResumeFacts } from '@formulas/planResume.ts';
 import { addDaysISO } from '../lib/utils';
 import { segmentPhrase } from './percentile';
 import { isWalkPlanItem, runsOnly } from '@formulas/runKinds.ts';
@@ -336,8 +336,8 @@ export function pendingPlanResumeAlert({ coachPlans = [], coachPlanItems = [], c
   const userMessagesAfter = messages
     .filter((m) => m?.role === 'user' && messageTime(m) > lastAt)
     .map((m) => ({ content: m.content ?? null, created_at: new Date(messageTime(m)).toISOString() }));
-  // A prova do plano: a do dia do until (como no servidor).
-  const untilDay = typeof last.plan_continuation?.until === 'string' ? last.plan_continuation.until.slice(0, 10) : null;
+  // A prova do plano: a do dia do until, já com o teto das duas semanas (como no servidor).
+  const untilDay = parseStoredContinuation(last.plan_continuation)?.until ?? null;
   // Só conta a prova ainda agendada.
   const race = (raceEvents || []).find((r) => untilDay && typeof r?.date === 'string' && r.date.slice(0, 10) === untilDay && (r.status ?? 'agendada') === 'agendada');
   const found = detectPlanResume({

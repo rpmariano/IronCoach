@@ -6,8 +6,8 @@
 // treinos só iam até 6/12 — a seguir, só o item da prova. O balanço de 7/12
 // disse «cumpriste o plano» e ninguém propôs a semana seguinte.
 //
-// A regra (alinhada com a app, revisão de 93a81625): há uma prova agendada a 8
-// dias ou mais, um plano aceite (o da prova, ou acabado há menos de 14 dias),
+// A regra (alinhada com a app, revisão de 93a81625): há uma prova agendada a 3
+// dias ou mais, nenhuma hoje nem amanhã, um plano aceite (o da prova, ou acabado há menos de 14 dias),
 // nenhuma proposta de treino pendente nem recusada nos últimos 3 dias, e já
 // não há treino (corrida/ginásio) aceite depois de hoje. A semana oferecida
 // começa no dia a seguir ao FIM DO PLANO — o último item planeado, contado como
@@ -35,15 +35,19 @@ import {
   type PlanResumeCandidate,
 } from "./planResume.ts";
 
-/** A prova tem de estar a mais disto: na semana dela mandam a véspera e o polimento. */
-export const PLAN_GAP_MIN_RACE_DAYS = 8;
+/** A prova tem de estar a estes dias ou mais. Eram 8: com o teto das duas
+ *  semanas, quem as acabava a 7 dias ou menos chegava à prova sem plano
+ *  (2026-12-25). A 2 dias ou menos mandam a véspera e a manhã dela. */
+export const PLAN_GAP_MIN_RACE_DAYS = 3;
+/** O chip de uma oferta já feita ainda vale no dia seguinte, a 2 da prova. */
+export const PLAN_GAP_CHIP_MIN_RACE_DAYS = 2;
 /** Um plano aceite conta se ainda não acabou há mais disto, ou se é da prova. */
 export const PLAN_GAP_RECENT_PLAN_DAYS = 14;
 /** Depois de uma proposta de treino recusada, a oferta espera isto. */
 export const PLAN_GAP_REFUSED_DAYS = 3;
 export const PLAN_GAP_KEY_PREFIX = "plan_resume:gap:";
 
-export type PlanGapRace = { id: string; name: string | null; date: string; status?: string | null };
+export type PlanGapRace = { id: string; name: string | null; date: string; status?: string | null; race_priority?: string | null };
 export type PlanGapItem = AcceptedPlanItem & { training_type?: string | null; categories?: string[] | null };
 export type PlanGapPlan = {
   race_id: string | null;
@@ -76,22 +80,27 @@ export const planGapKey = (raceId: string, planEnd: string | null): string =>
   `${PLAN_GAP_KEY_PREFIX}${raceId}:${planEnd ?? "nenhum"}`;
 export const isPlanGapKey = (key: string | null | undefined): boolean => (key || "").startsWith(PLAN_GAP_KEY_PREFIX);
 
+/** A semana oferecida acaba na véspera da prova (a seguir não há outra semana). */
+export const isRaceWeekGap = (g: PlanGap): boolean => g.to === addDays(g.raceDate, -1);
+
 /** A falha de plano antes da prova, ou null. Ver o topo do ficheiro. */
-export function detectPlanGap(input: PlanGapInput, todayISO: string): PlanGap | null {
+export function detectPlanGap(input: PlanGapInput, todayISO: string, minRaceDays = PLAN_GAP_MIN_RACE_DAYS): PlanGap | null {
   if (input.pendingTrainingPlans > 0 || (input.recentlyRefusedTrainingPlans ?? 0) > 0) return null;
-  const minRace = addDays(todayISO, PLAN_GAP_MIN_RACE_DAYS);
   const races = (input.races || [])
-    .filter((r) => r?.id && typeof r.date === "string" && ISO_DATE_RE.test(r.date) && r.date >= minRace && (r.status ?? "agendada") === "agendada")
+    .filter((r) => r?.id && typeof r.date === "string" && ISO_DATE_RE.test(r.date) && r.date >= todayISO && (r.status ?? "agendada") === "agendada")
     .sort((a, b) => a.date.localeCompare(b.date));
-  if (!races.length) return null;
+  // No dia de uma prova e na véspera, a conversa é essa prova.
+  if (!races.length || races[0].date <= addDays(todayISO, 1)) return null;
   const recentFrom = addDays(todayISO, -PLAN_GAP_RECENT_PLAN_DAYS);
   const plans = (input.acceptedPlans || []).filter((p) =>
     (p.race_id && races.some((r) => r.id === p.race_id)) || (typeof p.period_end === "string" && p.period_end >= recentFrom)
   );
   if (!plans.length) return null;
-  // A prova: a do plano aceite, se houver; senão a próxima.
+  // A prova: a do plano aceite, se houver; senão a próxima principal (sem
+  // prioridade conta como principal), e só depois a próxima.
   const linked = races.find((r) => plans.some((p) => p.race_id === r.id));
-  const race = linked ?? races[0];
+  const race = linked ?? races.find((r) => (r.race_priority || "a") === "a") ?? races[0];
+  if (race.date < addDays(todayISO, minRaceDays)) return null;
   const counted = plans.flatMap((p) => p.items || []).filter((i) => countsAsPlan(i) && (i.planned_date as string) < race.date);
   // Ainda há treino à frente: o plano não acabou.
   if (counted.some((i) => isTraining(i) && (i.planned_date as string) > todayISO)) return null;

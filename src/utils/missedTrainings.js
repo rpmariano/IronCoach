@@ -1,5 +1,6 @@
 import { todayISO, addDaysISO } from '../lib/utils';
 import { isRacePlanItem } from './homeModels';
+import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
 
 const dayOf = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
 
@@ -16,11 +17,12 @@ function localDayOf(stamp) {
  *  passados ficam como estavam, "pendente". Sem isto, duas sessões falhadas
  *  antes do ajuste continuavam a chamar pela Carol depois de ela as ter
  *  tido à frente e ajustado o plano por causa delas (relatado 2026-09-13).
+ *  As refeições que se juntam ao plano não contam: aceitá-las não é ajustar o treino.
  *  null quando os itens não trazem created_at (dados antigos, demo). */
 function lastRewriteDay(items) {
   let last = null;
   for (const i of items) {
-    const day = localDayOf(i?.created_at);
+    const day = isMealOnlyItem(i) ? null : localDayOf(i?.created_at);
     if (day && (!last || day > last)) last = day;
   }
   return last;

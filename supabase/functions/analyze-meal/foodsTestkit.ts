@@ -82,6 +82,7 @@ class FakeQuery {
   eq(c: string, v: unknown) { return this.f("eq", c, v); }
   neq(c: string, v: unknown) { return this.f("neq", c, v); }
   in(c: string, v: unknown[]) { return this.f("in", c, v); }
+  is(c: string, _v: null) { return this.f("isnull", c, null); }
   not(c: string, _is: string, _v: unknown) { return this.f("notnull", c, null); }
   gt(c: string, v: unknown) { return this.f("gt", c, v); }
   gte(c: string, v: unknown) { return this.f("gte", c, v); }
@@ -112,6 +113,7 @@ class FakeQuery {
         : op === "neq" ? r[c] !== v
         : op === "in" ? (v as unknown[]).includes(r[c])
         : op === "notnull" ? r[c] != null
+        : op === "isnull" ? r[c] == null
         : op === "gt" ? r[c] != null && String(r[c]) > String(v)
         : op === "gte" ? r[c] != null && String(r[c]) >= String(v)
         : op === "lt" ? r[c] != null && String(r[c]) < String(v)

@@ -11,8 +11,9 @@
 // → aceitar → juntar sugestões alimentares → substituir, pela ordem em que
 // isso acontece na app.
 
-import { assertEquals, assert } from "jsr:@std/assert@1";
-import { runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
+import { assertEquals, assert, assertStringIncludes } from "jsr:@std/assert@1";
+import golden from "../_shared/formulas/mealMerge.golden.json" with { type: "json" };
+import { halfAcceptedError, isMealsOnlyPlan, readProposal, runProposeTrainingPlan, runSaveMealSuggestions, buildPlanContext } from "./index.ts";
 import { isMealOnlyItem } from "../_shared/formulas/mealSuggestions.ts";
 
 // ─── Supabase falso com estado ───────────────────────────────────────────
@@ -98,6 +99,7 @@ function createFakeDb(seed: Record<string, Row[]> = {}) {
       neq(c: string, v: unknown) { filters.push((r) => r[c] !== v); return api; },
       gte(c: string, v: unknown) { filters.push((r) => r[c] >= (v as never)); return api; },
       lte(c: string, v: unknown) { filters.push((r) => r[c] <= (v as never)); return api; },
+      is(c: string, v: unknown) { filters.push((r) => (r[c] ?? null) === v); return api; },
       in(c: string, vals: unknown[]) { filters.push((r) => vals.includes(r[c])); return api; },
       order(c: string, o?: { ascending?: boolean }) { orderCol = c; orderAsc = o?.ascending !== false; return api; },
       limit(n: number) { limitN = n; return api; },
@@ -406,8 +408,8 @@ Deno.test("PERCURSO E3: repetir sem meal_items preserva os macros já gravados (
   });
 
   const after = db.coach_plan_items.find((i) => i.planned_date === plus(2));
-  assertEquals(after!.meal_suggestion, "Só ajusta o tempero, mantém o resto.");
-  assertEquals(after!.meal_macros, before!.meal_macros, "meal_macros não pode ser apagado por uma chamada sem meal_items");
+  assertEquals(after!.meal_suggestion, "Só ajusta o tempero, mantém o resto.\nAlmoço: 150g de carne de aves cozida com 100g de vegetais.\nJantar: 150g de peixe grelhado com 100g de arroz.");
+  assertEquals(after!.meal_macros, { ...before!.meal_macros, note: "Só ajusta o tempero, mantém o resto." }, "meal_macros não pode ser apagado por uma chamada sem meal_items");
 });
 
 // ─── PERCURSO F: o contexto que o Coach vê a seguir ──────────────────────
@@ -659,3 +661,301 @@ Deno.test("PERCURSO J5: sem plano, mais de um dia cria um plano PROPOSTO só de 
   assert(db.coach_plan_items.every((i) => isMealOnlyItem(i)));
 });
 
+/** Um plano aceite em que o dia plus(2) já tem `meal`. */
+async function comDia(meal: Row) {
+  const { sb, db } = createFakeDb();
+  await runProposeTrainingPlan(sb, USER, trainingPlan());
+  accept(db, db.coach_plans[0].id);
+  const dia = db.coach_plan_items.find((i) => i.planned_date === plus(2))!;
+  Object.assign(dia, structuredClone(meal));
+  const grava = (...suggestions: Row[]) => runSaveMealSuggestions(sb, USER, { athlete_confirmed: true, suggestions: suggestions.map((s) => ({ date: plus(2), ...s })) });
+  const vejo = () => { const d = db.coach_plan_items.find((i) => i.planned_date === plus(2))!; return { meal_suggestion: d.meal_suggestion, meal_macros: d.meal_macros }; };
+  return { db, grava, vejo };
+}
+const DOIS = { meal_suggestion: "Almoço: arroz\nJantar: massa", meal_macros: { items: [{ tipo: "almoco", texto: "arroz" }, { tipo: "jantar", texto: "massa" }], kcal: 1900, protein_g: 120, carbs_g: 200, fat_g: 60 } };
+
+for (const c of golden.cases.filter((x) => x.carol)) {
+  Deno.test(`PERCURSO J6: a coach-chat grava o mesmo que a app — ${c.name}`, async () => {
+    const { grava, vejo } = await comDia(c.current);
+    // `meal_items`: a lista que a Carol manda, quando não é a que fica gravada.
+    const { items, ...totais } = c.incoming.meal_macros ?? { items: c.meal_items ?? [] };
+    await grava(c.carol === "uma" ? { meal_type: items[0].tipo, meal: items[0].texto } : {
+      meal: c.incoming.meal_suggestion,
+      ...(c.carol === "dia" ? { meal_items: items.map((r) => ({ meal_type: r.tipo, description: r.texto })), ...Object.fromEntries(Object.entries(totais).map(([k, v]) => [`meal_estimated_${k}`, v])) } : {}),
+    });
+    assertEquals(vejo(), c.expected);
+  });
+}
+
+Deno.test("PERCURSO J7: o resultado diz se as refeições se mantiveram", async () => {
+  const a = await comDia(DOIS);
+  const res = await a.grava({ meal: "Reforça hidratos." });
+  assert(res.includes(`(${plus(2)}: Almoço, Jantar), que não mudaram. Não digas que o dia foi substituído.`), res);
+  // Ao contrário: as refeições mudam, e o conselho fica.
+  assertStringIncludes(await a.grava({ meal: "Almoço: sopa." }), `o conselho que já lá estava ficou (${plus(2)}).`);
+  // Sem refeições por baixo, ou com nomes, não há nada a manter.
+  for (const [antes, meal] of [[{ meal_suggestion: "Bebe água.", meal_macros: null }, "Reforça hidratos."], [DOIS, "Almoço: sopa."]] as [Row, string][]) {
+    const b = await comDia(antes);
+    const r = await b.grava({ meal });
+    assert(!r.includes("não mudaram") && !r.includes("conselho que já"), r);
+  }
+  // Se o conselho sair, diz-se. Um dia em prosa sem lista que sirva fica no lugar dele.
+  const c = await comDia({ meal_suggestion: "Bebe água.", meal_macros: null });
+  assertStringIncludes(await c.grava({ meal: "Peixe e sopa.", meal_items: [{ meal_type: "almoco", description: "" }] }), `O conselho que já lá estava saiu (${plus(2)}).`);
+  // Um conselho e um jantar no mesmo pedido, nas duas ordens: o jantar mudou, e só o almoço ficou.
+  for (const pedido of [[{ meal: "Reforça hidratos." }, { meal_type: "jantar", meal: "peixe" }], [{ meal_type: "jantar", meal: "peixe" }, { meal: "Reforça hidratos." }]]) {
+    const d = await comDia(DOIS);
+    const r = await d.grava(...pedido);
+    assert(r.includes(`Só a refeição pedida (Jantar de ${plus(2)})`) && r.includes(`(${plus(2)}: Almoço), que não mudaram`), r);
+    assertEquals(d.vejo().meal_suggestion, "Reforça hidratos.\nAlmoço: arroz\nJantar: peixe");
+  }
+  // Um dia novo e um conselho: nada do que lá estava ficou.
+  const f = await comDia(DOIS);
+  const r = await f.grava({ meal: "Almoço: sopa. Jantar: peixe." }, { meal: "Reforça hidratos." }, { meal_type: "ceia", meal: "chá" });
+  assert(!r.includes("não mudaram") && !r.includes("ficaram como estavam"), r);
+});
+
+Deno.test("PERCURSO J8: um dia inteiro com nomes substitui o dia, e tira a refeição que não traz", async () => {
+  const a = await comDia(DOIS);
+  await a.grava({ meal: "Almoço: sopa." });
+  assertEquals(a.vejo(), { meal_suggestion: "Almoço: sopa.", meal_macros: null }, "a lista antiga não pode ficar: a app mostrava-a em vez desta");
+  // Nomeadas só na lista, com totais que não servem: fica a lista sem eles. O jantar troca, e a sopa sai.
+  const b = await comDia(DOIS);
+  await b.grava({ meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
+  const lista = { items: [{ tipo: "almoco", texto: "peixe" }, { tipo: "jantar", texto: "sopa" }], kcal: null, protein_g: null, carbs_g: null, fat_g: null };
+  assertEquals(b.vejo(), { meal_suggestion: "Peixe ao almoço e sopa ao jantar.", meal_macros: lista });
+  await b.grava({ meal_type: "jantar", meal: "bife" });
+  assertEquals(b.vejo().meal_suggestion, "Almoço: peixe\nJantar: bife");
+  // Uma refeição sem descrição, ou um texto que nomeia mais do que a lista: a lista escondia-a, e não se grava.
+  for (const s of [
+    { meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "" }] },
+    { meal: "Peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "almoco", description: "peixe" }] },
+    { meal: "Almoço: peixe. Lanche: fruta. Jantar: sopa.", meal_items: [{ meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] },
+  ]) {
+    const c = await comDia(DOIS);
+    await c.grava(s);
+    assertEquals(c.vejo(), { meal_suggestion: s.meal, meal_macros: null });
+  }
+  // Um tipo que a app não conhece passa para o conselho.
+  const e = await comDia(DOIS);
+  await e.grava({ meal: "Ovos a meio da manhã, peixe ao almoço e sopa ao jantar.", meal_items: [{ meal_type: "brunch", description: "ovos" }, { meal_type: "almoco", description: "peixe" }, { meal_type: "jantar", description: "sopa" }] });
+  assertEquals(e.vejo().meal_macros, { ...lista, note: "brunch: ovos" });
+});
+
+Deno.test("PERCURSO J9: dois pedidos para o mesmo dia ficam os dois", async () => {
+  const a = await comDia(DOIS);
+  await a.grava({ meal_type: "almoco", meal: "sopa" }, { meal_type: "jantar", meal: "peixe" }, { meal: "Bebe água." });
+  assertEquals(a.vejo().meal_suggestion, "Bebe água.\nAlmoço: sopa\nJantar: peixe");
+  // Num dia do plano sem nada marcado nasce um item, e não dois.
+  await a.grava({ date: plus(1), meal_type: "almoco", meal: "sopa" }, { date: plus(1), meal_type: "jantar", meal: "peixe" });
+  const novos = a.db.coach_plan_items.filter((i) => i.planned_date === plus(1));
+  assertEquals(novos.map((i) => i.meal_suggestion), ["Almoço: sopa\nJantar: peixe"]);
+  // Fora de um plano também.
+  const { sb, db } = createFakeDb();
+  await runSaveMealSuggestions(sb, USER, { suggestions: [
+    { date: plus(1), meal_type: "almoco", meal: "sopa" }, { date: plus(1), meal_type: "jantar", meal: "peixe" }, { date: plus(2), meal: "Bebe água." }, { date: plus(2), meal_type: "ceia", meal: "chá" },
+  ] });
+  assertEquals(db.coach_plan_items.map((i) => [i.planned_date, i.meal_suggestion]), [[plus(1), "Almoço: sopa\nJantar: peixe"], [plus(2), "Bebe água.\nCeia: chá"]]);
+});
+
+// ─── PERCURSO K: a Carol e uma proposta aceite a meio ────────────────────
+// Um aceite que falha a meio deixa a proposta 'proposto' com accepted_at: o
+// plano antigo já perdeu treinos, e os novos ainda estão nela (answerPlan, em
+// src/store/index.js). Recusá-la deixava o atleta sem uns e sem os outros.
+
+const half = (o: Row = {}): Row => ({
+  id: "meio", user_id: USER, status: "proposto", accepted_at: `${today}T09:00:00Z`,
+  period_start: today, period_end: plus(6), race_id: null, ...o,
+});
+const run = (id: string, plan_id: string, n = 1, o: Row = {}): Row => ({
+  id, plan_id, user_id: USER, planned_date: plus(n), kind: "corrida", status: "pendente", ...o,
+});
+const HALF_ERROR = halfAcceptedError({ period_start: today, period_end: plus(6) });
+
+Deno.test("PERCURSO K1: com uma proposta aceite a meio, a Carol não propõe outra, e nada muda na base", async () => {
+  for (const [nome, seed, args, part] of [
+    ["treino", [run("i1", "meio")], trainingPlan(), null],
+    ["a substituir o plano ativo", [run("i1", "meio")], trainingPlan({ replace_active_plan: true }), null],
+    // Os treinos já passaram para o plano: a proposta está vazia, e falta apagá-la.
+    ["já sem treinos", [], trainingPlan(), null],
+    ["só de refeições", [run("i1", "meio", 1, { kind: "descanso", categories: ["so-refeicoes"] })], trainingPlan(), null],
+    // A parte seguinte de um plano partido também espera.
+    ["numa parte", [run("i1", "meio")], trainingPlan({ period_start: plus(7), period_end: plus(13), items: [
+      { planned_date: plus(8), kind: "corrida", training_type: "continuo", target_distance_km: 8 },
+    ] }), { from: plus(7), to: plus(13), part: 2, of: 2, until: plus(13) }],
+  ] as [string, Row[], Row, Row | null][]) {
+    // Outra por decidir, ao lado: também não se recusa por causa de um plano que não chegou a haver.
+    const outra = half({ id: "outra", accepted_at: null });
+    const { sb, db } = createFakeDb({ coach_plans: [half(), outra], coach_plan_items: [...seed, run("i2", "outra", 2)] });
+    const antes = structuredClone(db);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(await runProposeTrainingPlan(sb, USER, args, null, part as any), HALF_ERROR, nome);
+    assertEquals(db, antes, nome);
+  }
+});
+
+Deno.test("PERCURSO K2: depois de acabar de a aceitar, a Carol já pode propor", async () => {
+  const { sb, db } = createFakeDb({ coach_plans: [half()], coach_plan_items: [run("i1", "meio")] });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  db.coach_plans[0].status = "aceite";
+  assert((await runProposeTrainingPlan(sb, USER, trainingPlan())).startsWith("Plano criado"));
+  assertEquals(db.coach_plans.map((p) => p.status), ["aceite", "proposto"]);
+});
+
+/** O aceite de `id` muda a proposta mesmo antes de a Carol a recusar: depois de ela a ter lido. */
+function changeBeforeRefusal(sb: Row, db: Record<string, Row[]>, id: string, change: Row) {
+  const from = sb.from;
+  sb.from = (table: string) => ({
+    ...from(table),
+    update: (p: Row) => {
+      if (table === "coach_plans" && p.status === "recusado") Object.assign(db.coach_plans.find((x) => x.id === id)!, change);
+      return from(table).update(p);
+    },
+  });
+}
+
+Deno.test("PERCURSO K3: o aceite começa entre a leitura e a recusa — a proposta fica, e as outras voltam a estar por decidir", async () => {
+  const { sb, db } = createFakeDb({
+    coach_plans: [half({ accepted_at: null }), half({ id: "outra", accepted_at: null, period_start: plus(7), period_end: plus(13) })],
+    coach_plan_items: [run("i1", "meio"), run("i2", "outra", 8)],
+  });
+  changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"], ["outra", "proposto"]]);
+  assertEquals(db.coach_plan_items.map((i) => i.id), ["i1", "i2"]);
+});
+
+Deno.test("PERCURSO K4: aceite por inteiro entre a leitura e a recusa — o plano aceite não passa a recusado", async () => {
+  // Sem data também: um plano aceite antigo pode não a ter.
+  for (const accepted_at of [`${today}T10:00:00Z`, null]) {
+    const { sb, db } = createFakeDb({ coach_plans: [half({ accepted_at: null })], coach_plan_items: [run("i1", "meio")] });
+    changeBeforeRefusal(sb, db, "meio", { accepted_at, status: "aceite" });
+    assert((await runProposeTrainingPlan(sb, USER, trainingPlan())).startsWith("Plano criado"));
+    assertEquals(db.coach_plans.map((p) => p.status), ["aceite", "proposto"]);
+  }
+});
+
+Deno.test("PERCURSO K5: sem conseguir ler ou recusar as propostas por decidir, não se propõe outra", async () => {
+  // As leituras das propostas: a primeira, e a que confirma as que ficaram por recusar.
+  for (const falha of ["ler", "recusar", "confirmar"]) {
+    const { sb, db } = createFakeDb({ coach_plans: [half({ accepted_at: null })], coach_plan_items: [run("i1", "meio")] });
+    if (falha === "confirmar") changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+    const from = sb.from;
+    // deno-lint-ignore no-explicit-any
+    const erro: any = { then: (ok: (v: unknown) => void) => ok({ data: null, error: { message: "rede" } }) };
+    for (const m of ["eq", "in", "is", "select"]) erro[m] = () => erro;
+    let recusou = false;
+    // deno-lint-ignore no-explicit-any
+    sb.from = (table: string): any => {
+      const t = from(table);
+      if (table !== "coach_plans") return t;
+      return {
+        ...t,
+        select: (c: string) => (falha === "ler" && c.includes("accepted_at")) || (falha === "confirmar" && recusou) ? erro : t.select(c),
+        update: (p: Row) => { recusou = true; return falha === "recusar" ? erro : t.update(p); },
+      };
+    };
+    const r = await runProposeTrainingPlan(sb, USER, trainingPlan());
+    assert(r.startsWith("Erro") && r.includes("rede"), `${falha}: ${r}`);
+    assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"]], falha);
+  }
+});
+
+Deno.test("PERCURSO K6: ao repor as outras, a Carol só mexe nas que ela própria recusou", async () => {
+  // A «outra» é aceite noutro aparelho entre a recusa e a reposição: não volta a estar por decidir.
+  const { sb, db } = createFakeDb({
+    coach_plans: [half({ accepted_at: null }), half({ id: "outra", accepted_at: null, period_start: plus(7), period_end: plus(13) })],
+    coach_plan_items: [run("i1", "meio"), run("i2", "outra", 8)],
+  });
+  changeBeforeRefusal(sb, db, "meio", { accepted_at: `${today}T10:00:00Z` });
+  const from = sb.from;
+  sb.from = (table: string) => ({
+    ...from(table),
+    update: (p: Row) => {
+      if (table === "coach_plans" && p.status === "proposto") db.coach_plans[1].status = "aceite";
+      return from(table).update(p);
+    },
+  });
+  assertEquals(await runProposeTrainingPlan(sb, USER, trainingPlan()), HALF_ERROR);
+  assertEquals(db.coach_plans.map((p) => [p.id, p.status]), [["meio", "proposto"], ["outra", "aceite"]]);
+});
+
+Deno.test("PERCURSO K7: o contexto diz que a aceitação ficou a meio, mesmo com outra proposta ao lado ou já sem treinos", async () => {
+  const outra = half({ id: "outra", accepted_at: null });
+  const itens = [run("i2", "outra", 2, { training_type: "longo" }), run("i1", "meio", 1, { training_type: "continuo" })];
+  const contexto = async (plans: Row[], items: Row[]) => {
+    const { items: pending, halfAccepted } = await readProposal(createFakeDb({ coach_plans: plans, coach_plan_items: items }).sb, USER);
+    return buildPlanContext(pending, [], today, null, false, [], [], halfAccepted);
+  };
+  const cabeca = `PLANO PROPOSTO, ACEITE A MEIO (de ${today} a ${plus(6)}): o atleta começou a aceitá-lo`;
+  const comTreinos = (await contexto([outra, half()], itens))!;
+  assert(comTreinos.startsWith(cabeca) && comTreinos.endsWith(`\n  - ${plus(1)}: continuo`), comTreinos);
+  assert(comTreinos.includes("aqui no Coach") && comTreinos.includes("recusar já não dá"));
+  const vazia = (await contexto([half()], []))!;
+  assert(vazia.startsWith(cabeca) && !vazia.includes("PRIMEIRO PLANO"), vazia);
+  // Por decidir, sem ninguém ter começado a aceitar: a secção de sempre.
+  assertEquals(await contexto([outra], itens), `PLANO PROPOSTO (aguarda aceitação do atleta — não propões outro sem ele decidir):\n  - ${plus(2)}: longo`);
+  assert((await contexto([], []))!.startsWith("PRIMEIRO PLANO"));
+});
+
+Deno.test("PERCURSO K8: a proposta de refeições decide-se no Coach, e não no Início", async () => {
+  const { sb } = createFakeDb();
+  const r = await runSaveMealSuggestions(sb, USER, { suggestions: [{ date: plus(1), meal: "Sopa" }, { date: plus(2), meal: "Peixe" }] });
+  assert(r.includes("aceita ou recusa aqui no Coach") && !r.includes("Início"), r);
+});
+
+// ─── PERCURSO L: um plano aceite só de refeições não é um plano de treino ──
+// Depois da prova só ficavam as refeições aceites, e a Carol lia «PLANO ACEITE
+// EM CURSO … NÃO propões plano novo».
+
+const mealDay = (id: string, plan_id: string, n: number, meal: string): Row =>
+  run(id, plan_id, n, { kind: "descanso", categories: ["so-refeicoes"], meal_suggestion: meal });
+const accepted = (id: string, a: number, b: number, items: Row[], o: Row = {}): Row => ({
+  id, status: "aceite", period_start: plus(a), period_end: plus(b), race_id: null,
+  coach_plan_items: items.map(({ kind, categories }) => ({ kind, categories })), ...o,
+});
+
+Deno.test("PERCURSO L1: só com refeições aceites, a Carol não lê que há plano em curso, e continua a ver as refeições", () => {
+  const items = [mealDay("m1", "m", 1, "Sopa e peixe"), mealDay("m2", "m", 2, "Massa com atum")];
+  const ctx = buildPlanContext([], items, today, null, true, [accepted("m", 0, 7, items, { summary: "Sugestões alimentares do Coach" })]);
+  assertEquals(
+    ctx,
+    `REFEIÇÕES ACEITES, SEM TREINO (de ${today} a ${plus(7)} — só sugestões alimentares: não contam como plano de treino ` +
+      `e não te impedem de propor treinos para esses dias; para a save_meal_suggestions, os dias deste período estão ` +
+      `DENTRO de um plano aceite):\n  - ${plus(1)}: Sopa e peixe\n  - ${plus(2)}: Massa com atum`,
+  );
+});
+
+Deno.test("PERCURSO L2: treino e refeições seguidos — o treino proíbe como sempre, e as refeições ficam à parte", () => {
+  const treino = [run("t1", "t", 1, { training_type: "longo", target_distance_km: 18 }), mealDay("t2", "t", 2, "Arroz no plano")];
+  const refeicoes = [mealDay("m1", "m", 8, "Sopa e peixe")];
+  const prova = { race_id: "r1", summary: "Bloco da prova" };
+  const plano = accepted("t", 0, 7, treino, prova);
+  const comRefeicoes = buildPlanContext([], [...treino, ...refeicoes], today, plano, true, [accepted("m", 8, 9, refeicoes), plano])!;
+  const soTreino = buildPlanContext([], treino, today, plano, true, [plano])!;
+  // A secção do treino é a de sempre, à letra: as refeições não entram nela.
+  assert(soTreino.startsWith("PLANO ACEITE EM CURSO") && soTreino.includes("Arroz no plano"));
+  const [plan, meals, ...resto] = comRefeicoes.split("\n\n");
+  assertEquals(plan, soTreino);
+  assert(meals.startsWith(`REFEIÇÕES ACEITES, SEM TREINO (de ${plus(8)} a ${plus(9)}`) && meals.includes("Sopa e peixe"));
+  assertEquals(resto, []);
+});
+
+Deno.test("PERCURSO L3: só é de refeições um plano em que nenhum dia tem treino nem descanso marcado", () => {
+  const m = mealDay("m1", "m", 1, "x");
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m])), true);
+  // Um treino já feito ou cancelado também conta: os itens vêm todos, e não só os que faltam.
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m, run("t", "m")])), false);
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [m, run("d", "m", 2, { kind: "descanso", categories: null })])), false);
+  // Sem os itens à mão, ou sem nenhum, não se sabe: fica como sempre foi.
+  assertEquals(isMealsOnlyPlan(accepted("m", 0, 7, [])), false);
+  assertEquals(isMealsOnlyPlan({ id: "m" }), false);
+});
+
+Deno.test("PERCURSO L4: o handler lê os itens dos planos e o plano de cada dia, e o modo não conta as refeições (ligações no código)", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replaceAll("\r\n", "\n");
+  assert(src.includes('.select("id, period_start, period_end, race_id, summary, race_lost_at, trimmed_at, coach_plan_items(kind, categories)")'));
+  assert(src.includes('.select("plan_id, planned_date, kind, training_type, categories, target_distance_km, target_duration_min, notes, meal_suggestion, prescription")\n        .in("plan_id", activePlanIds)'));
+  assert(src.includes("(activePlans || []).some((p: any) => !isMealsOnlyPlan(p)),\n    );"));
+  assert(src.includes("await readProposal(sb, userId);") && src.includes("activePlans || [], recentExecution, halfAccepted, proposedPair);"));
+});

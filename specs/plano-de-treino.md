@@ -160,6 +160,61 @@ planos para a proposta aparecer no Início sem refrescar a página.
 **Enquanto `proposto`, os itens não contam para nada** — não aparecem como
 treinos a fazer nem ajustam objetivos de nutrição. Só depois de `aceite`.
 
+**Um plano em partes aceita-se inteiro ou não se aceita** (2026-12-24: ele
+aceitou o plano todo e a primeira semana não ficou). Quatro regras:
+
+- Uma proposta que promete outra é uma parte, e grava o período da semana dela,
+  peça ela o que pedir. A mesma função (`planPart`, coach-chat) decide as duas
+  coisas.
+- O turno de uma parte nunca recusa as anteriores da mesma cadeia, e fica com a
+  prova delas.
+- Uma proposta nova recusa todas as pendentes de treino. Só a troca da parte 2
+  deixa ficar a primeira (`pendingPair`): há duas partes seguidas por aceitar, e a
+  nova começa no dia da segunda, ou só tem treinos na semana dela. Toma o lugar da
+  segunda, com o período e a prova dela, e não promete outra.
+- Grava-se exatamente o que a folha mostrou. `answerPlan(planId, accept,
+  { partes })` confere na base, antes da primeira escrita, que as pendentes são
+  `partes` e que não há outra prometida por pedir; se não bater certo, aceitar
+  não grava nada (motivo `partes`). Recusar recusa todas as da cadeia que lá
+  estiverem. O ecrã e o store fazem a conta com a mesma função
+  (`rebuildPlanChain`, `src/utils/planContinuation.js`); de duas propostas da
+  mesma semana conta a mais recente.
+
+**Mudar alguns dias não mexe nos que vêm depois:** ao aceitar, substitui-se até
+ao último item que não é a prova. O dia da prova trata-se à parte, só esse dia:
+não se repete nem se perde. Para a app publicada antes disto, que apaga até ao
+último item, o servidor tira o item da prova quando o bloco tem treinos entre o
+último dia proposto e ela.
+
+**No máximo duas semanas de treinos à frente, uma de cada vez** (pedido do Rui,
+2026-12-25: «o objetivo é a meia, mas no máximo deve de apresentar duas semanas
+de treino, uma de cada vez»). A regra está em `_shared/formulas/planResume.ts`
+(`MAX_PLAN_PARTS`, `capPlanContinuation`), que o coach-chat, a retoma e a app
+(`src/utils/planContinuation.js`) usam:
+
+- Um pedido de mais de 7 dias parte-se em duas partes de 7, no máximo. Com 15 ou
+  60 dias pedidos, ou «até à prova», os treinos param no 14.º dia. A prova
+  continua a ser o objetivo (`race_id`, fase, carga).
+- As duas semanas contam com os treinos já marcados: com duas marcadas, a
+  seguinte combina-se quando estas estiverem a acabar. Mudar dias já marcados é
+  sempre possível. Está no prompt da Carol, não é recusa do servidor.
+- Cada parte grava só o período da semana dela, e a segunda começa no dia a
+  seguir ao `period_end` da primeira. Aceitar a segunda aplica as duas.
+- Uma cadeia antiga, que ia até à prova, acaba na parte à vista: a app não pede
+  a terceira em diante, nem a Carol a retoma, e aceitar aplica todas as que há.
+  A uma app antiga, que ainda pede a seguinte, o servidor dá essa semana como a
+  última. Se essa resposta chegar por sondagem (mais de 45 s), a app antiga
+  pede outra, e a cadeia só acaba depois de recarregar.
+- As semanas seguintes vêm da falha de plano (`planGap.ts`): no dia do último
+  treino aceite a Carol oferece a semana a seguir ao fim do plano, uma de cada
+  vez, adaptada ao que ele fez (o cruzamento de 14 dias, a carga, a dor).
+- Na semana da prova também: a oferta vale com ela a 3 dias ou mais
+  (`PLAN_GAP_MIN_RACE_DAYS`), de amanhã à véspera, com as regras dos dias antes
+  da prova (ativação curta ou descanso, sem ginásio). A 2 dias só responde ao
+  chip de uma oferta já feita. Na véspera e no dia de qualquer prova não há oferta.
+
+Casos: `_shared/formulas/planChain.golden.json`.
+
 ### 5.2. Concluir um treino
 
 É este passo que resolve o problema mais difícil — saber se o treino acordado

@@ -27,6 +27,19 @@ export const PLAN_RESUME_MAX_LATE_DAYS = 3;
 
 export type PlanContinuationData = { from: string; to: string; part: number; of: number; until: string };
 
+/* No máximo duas semanas de treinos à frente, uma de cada vez (pedido do Rui, 2026-12-25): «o objetivo
+   é a meia, mas no máximo deve de apresentar duas semanas de treino [...] é muito provavel que tenha de
+   ser adaptado». Uma cadeia tem duas partes de 7 dias; as semanas seguintes vêm da falha de plano
+   (planGap.ts). A mesma regra no coach-chat, na retoma e na app (src/utils/planContinuation.js). */
+export const PLAN_PART_DAYS = 7;
+export const MAX_PLAN_PARTS = 2;
+
+/** Uma continuação dentro do teto, que é sempre a última parte: acaba no fim da semana dela. null se
+ *  passa do teto (a parte 3 em diante de uma cadeia antiga, que ia até à prova). */
+export function capPlanContinuation(c: PlanContinuationData): PlanContinuationData | null {
+  return c.part > MAX_PLAN_PARTS ? null : { ...c, of: MAX_PLAN_PARTS, until: c.to };
+}
+
 /** O que a Carol precisa para escrever (textos dela, carol-plan-resume-textos.md):
  *  a semana anterior (prevFrom/prevTo), se está no calendário (applied: há
  *  itens ACEITES antes do from, desde o início da cadeia), a que falta
@@ -74,7 +87,7 @@ export function isPlanRequest(message: string | null | undefined): boolean {
   return PLAN_VERB_RE.test(m) && PLAN_TARGET_RE.test(m);
 }
 
-/** A continuação guardada numa mensagem, validada; null se não serve. */
+/** A continuação guardada numa mensagem, validada e dentro do teto; null se não serve. */
 export function parseStoredContinuation(raw: unknown): PlanContinuationData | null {
   if (!raw || typeof raw !== "object") return null;
   // deno-lint-ignore no-explicit-any
@@ -82,7 +95,7 @@ export function parseStoredContinuation(raw: unknown): PlanContinuationData | nu
   const part = Number(r.part), of = Number(r.of);
   if (![r.from, r.to, r.until].every((d) => typeof d === "string" && ISO_DATE_RE.test(d))) return null;
   if (!Number.isInteger(part) || !Number.isInteger(of) || part < 2 || part > of || r.from > r.to || r.to > r.until) return null;
-  return { from: r.from, to: r.to, part, of, until: r.until };
+  return capPlanContinuation({ from: r.from, to: r.to, part, of, until: r.until });
 }
 
 export const planResumeKey = (messageId: string): string => `plan_resume:${messageId}`;
@@ -181,6 +194,7 @@ const ddmm = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5,
 
 /** Duas datas como a Carol as diz: «26/10 a 1/11», «2 a 8/11». */
 export function weekText(from: string, to: string): string {
+  if (from === to) return ddmm(to);
   return from.slice(5, 7) === to.slice(5, 7) ? `${Number(from.slice(8, 10))} a ${ddmm(to)}` : `${ddmm(from)} a ${ddmm(to)}`;
 }
 

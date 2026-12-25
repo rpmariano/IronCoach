@@ -51,7 +51,7 @@ export function mealTextFromItems(items: MealRow[]): string {
 }
 
 // "Almoço: …", "Lanche da tarde: …" — o que um texto corrido antigo usa para
-// separar refeições (o mesmo corte que parseMealSuggestion faz na app).
+// separar refeições. A app (parseMealSuggestion) usa este mesmo corte.
 const LABEL_ALIASES: Array<[RegExp, string]> = [
   [/^pequeno-almo[cç]o$/i, "pequeno-almoco"],
   [/^lanche (da manh[ãa]|pr[ée]-treino)$/i, "lanche-manha"],
@@ -60,61 +60,93 @@ const LABEL_ALIASES: Array<[RegExp, string]> = [
   [/^jantar$/i, "jantar"],
   [/^ceia$/i, "ceia"],
 ];
-const LABEL_SPLIT = /(Pequeno-almo[cç]o|Lanche da manh[ãa]|Lanche da tarde|Lanche pr[ée]-treino|Lanche p[óo]s-treino|Lanche|Almo[cç]o|Jantar|Ceia):\s*/gi;
+export const MEAL_SPLIT = /(Pequeno-almo[cç]o|Lanche da manh[ãa]|Lanche da tarde|Lanche pr[ée]-treino|Lanche p[óo]s-treino|Lanche|Almo[cç]o|Jantar|Ceia):\s*/gi;
 
-function tipoOfLabel(label: string): string | null {
+export function tipoOfLabel(label: string): string | null {
   const hit = LABEL_ALIASES.find(([re]) => re.test(label.trim()));
   return hit ? hit[1] : null;
 }
 
-/** Junta UMA refeição à sugestão que o dia já tem, substituindo só essa.
- *  - Com lista (meal_macros.items): troca-se a entrada desse tipo e o texto
- *    refaz-se a partir da lista. Os totais do dia deixam de bater certo e
- *    ficam a null — o cartão mostra o objetivo do perfil.
- *  - Só com texto antigo: troca-se o troço dessa refeição ("Jantar: …") se
- *    lá estiver, senão acrescenta-se — nunca ficam dois "Jantar:".
- *  - Sem nada: nasce uma lista com essa refeição. */
-export function mergeSingleMeal(
-  existing: { meal_suggestion?: string | null; meal_macros?: MealMacros | null } | null,
-  tipo: string,
-  texto: string,
-): { meal_suggestion: string | null; meal_macros: MealMacros | null } {
-  const label = MEAL_TYPE_LABEL[tipo] || tipo;
-  const items = existing?.meal_macros?.items;
-  if (Array.isArray(items) && items.length > 0) {
-    const merged = [...items.filter((r) => r?.tipo !== tipo), { tipo, texto }]
-      .sort((a, b) => MEAL_TYPE_ORDER.indexOf(a.tipo) - MEAL_TYPE_ORDER.indexOf(b.tipo));
-    return {
-      meal_suggestion: mealTextFromItems(merged),
-      meal_macros: { items: merged, kcal: null, protein_g: null, carbs_g: null, fat_g: null },
-    };
+// deno-lint-ignore no-explicit-any
+type DayMeal = { meal_suggestion?: string | null; meal_macros?: any } | null | undefined;
+type SavedMeal = { meal_suggestion: string | null; meal_macros: MealMacros | null };
+
+const plainText = (from: DayMeal) => String(from?.meal_suggestion ?? "").replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").trim();
+
+/** As refeições com nome de um texto corrido ("Almoço: … Jantar: …"). */
+function namedMeals(text: string): MealRow[] {
+  const parts = text.split(MEAL_SPLIT);
+  const rows: MealRow[] = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    const texto = (parts[i + 1] || "").trim().replace(/[\n\r]+/g, " ");
+    const tipo = tipoOfLabel(parts[i]);
+    if (tipo && texto) rows.push({ tipo, texto });
   }
-  // Tira o markdown antigo ("- **Almoço:** arroz") antes de partir nos
-  // rótulos — o mesmo que parseMealSuggestion faz na app; sem isto o texto
-  // que a Carol lê ficava com "**" e traços soltos.
-  const text = typeof existing?.meal_suggestion === "string"
-    ? existing.meal_suggestion.replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "").trim()
-    : "";
-  if (text) {
-    // Parte o texto nos rótulos: [antes, rótulo1, corpo1, rótulo2, corpo2, …].
-    const parts = text.split(LABEL_SPLIT);
-    const head = parts[0].trim();
-    const segs: Array<{ label: string; body: string }> = [];
-    for (let i = 1; i < parts.length; i += 2) segs.push({ label: parts[i], body: (parts[i + 1] || "").trim() });
-    const idx = segs.findIndex((sg) => tipoOfLabel(sg.label) === tipo);
-    if (idx >= 0) {
-      // A primeira ocorrência troca-se; outras com o mesmo tipo (um texto
-      // antigo com "Lanche da tarde" e "Lanche") saem.
-      const kept = segs
-        .map((sg, i) => (i === idx ? { label, body: texto } : sg))
-        .filter((sg, i) => i === idx || tipoOfLabel(sg.label) !== tipo);
-      const rebuilt = [head, ...kept.map((sg) => `${sg.label}: ${sg.body}`)].filter(Boolean).join("\n");
-      return { meal_suggestion: rebuilt, meal_macros: existing?.meal_macros ?? null };
-    }
-    return { meal_suggestion: `${text}\n${label}: ${texto}`, meal_macros: existing?.meal_macros ?? null };
-  }
+  return rows;
+}
+
+/** O que há numa sugestão:
+ *  - `rows`: as refeições, da lista (`meal_macros.items`) ou, sem ela, do texto com nomes;
+ *  - `note`: o conselho do dia («Reforça hidratos ao longo do dia»). Com lista é só o que estiver em
+ *    `meal_macros.note`: o texto que veio com ela é a descrição dela, e nunca se adivinha a partir
+ *    dele. Sem lista nem nomes, é o texto todo. Uma refeição de um tipo desconhecido vai para aqui;
+ *  - `intro`: o que um texto com nomes, sem lista, diz antes da primeira refeição. Pode ser as duas
+ *    coisas: fica se sobrar alguma refeição dele e não houver conselho. */
+export function mealRows(from: DayMeal): { rows: MealRow[]; note: string; intro: string; macros: MealMacros | null } {
+  const { kept: _kept, note: saved, ...own } = from?.meal_macros || {};
+  const listed = Array.isArray(own.items) && own.items.length > 0;
+  const text = plainText(from);
+  const named = listed ? [] : namedMeals(text);
+  const all: MealRow[] = listed ? own.items : named;
+  const rows = all.filter((r) => MEAL_TYPE_ORDER.includes(r?.tipo));
+  const unknown = all.filter((r) => r?.texto && !MEAL_TYPE_ORDER.includes(r.tipo));
+  const note = listed ? [saved, ...unknown.map((r) => mealTextFromItems([r]))].filter(Boolean).join("\n") : named.length ? "" : text;
   return {
-    meal_suggestion: `${label}: ${texto}`,
-    meal_macros: { items: [{ tipo, texto }], kcal: null, protein_g: null, carbs_g: null, fat_g: null },
+    rows, note,
+    intro: named.length ? text.slice(0, text.search(MEAL_SPLIT)).trim() : "",
+    macros: !rows.length ? null : listed && !unknown.length ? own as MealMacros : { items: rows, ...NO_TOTALS },
   };
+}
+
+const NO_TOTALS = { kcal: null, protein_g: null, carbs_g: null, fat_g: null };
+
+/** As refeições do dia (`current`) com outras por cima (`incoming`): só se trocam as do mesmo tipo.
+ *  É a regra da app (aceitar uma proposta) e da coach-chat (gravar num plano aceite).
+ *  - O conselho junta-se às refeições, nunca as apaga, e só outro conselho o troca. Fica em
+ *    `meal_macros.note`, que é a única fonte dele, e também à cabeça de `meal_suggestion`, para a
+ *    Carol ler tudo.
+ *  - Os totais ficam enquanto as refeições forem as mesmas; numa mistura não há totais.
+ *  Repetir dá o mesmo: um aceite que falhou a meio acaba-se a aceitar outra vez. */
+export function mergeDayMeal(current: DayMeal, incoming: DayMeal): SavedMeal {
+  const as = (i: DayMeal): SavedMeal => ({ meal_suggestion: i?.meal_suggestion ?? null, meal_macros: i?.meal_macros ?? null });
+  const now = mealRows(current);
+  const next = mealRows(incoming);
+  if (!now.rows.length && !now.note) return as(incoming?.meal_suggestion || incoming?.meal_macros ? incoming : current);
+  if (!next.rows.length && !next.note) return as(current);
+  const kept = now.rows.filter((r) => !next.rows.some((n) => n.tipo === r.tipo));
+  const old = now.note || (kept.length || next.rows.length === 1 ? now.intro : "");
+  if (!kept.length && (next.note || !old)) return as(incoming);
+  const there = (n: MealRow) => (current?.meal_macros?.items?.length
+    ? now.rows.some((r) => r.tipo === n.tipo && r.texto === n.texto)
+    : `\n${current?.meal_suggestion}\n`.includes(`\n${mealTextFromItems([n])}\n`));
+  if (next.rows.every(there) && (!next.note || next.note === now.note)) return as(current);
+  const items = [...kept, ...next.rows].sort((a, b) => MEAL_TYPE_ORDER.indexOf(a.tipo) - MEAL_TYPE_ORDER.indexOf(b.tipo));
+  const note = next.note || now.note || next.intro || old;
+  const macros = (!next.rows.length ? now.macros : !kept.length ? next.macros : null) || { items, ...NO_TOTALS };
+  return {
+    meal_suggestion: [note, mealTextFromItems(items)].filter(Boolean).join("\n"),
+    meal_macros: note ? { ...macros, note } : macros,
+  };
+}
+
+/** Um dia inteiro de refeições, confirmado pelo atleta, no lugar das que lá estavam. O conselho do dia fica. */
+export function replaceDayMeals(current: DayMeal, incoming: DayMeal): SavedMeal {
+  return mergeDayMeal({ meal_suggestion: mealRows(current).note }, incoming);
+}
+
+/** Junta UMA refeição à sugestão que o dia já tem, substituindo só essa: a mesma regra de
+ *  mergeDayMeal. O conselho fica sempre, e sem nada no dia nasce uma lista com essa refeição. */
+export function mergeSingleMeal(existing: DayMeal, tipo: string, texto: string): SavedMeal {
+  const items = [{ tipo, texto }];
+  return mergeDayMeal(existing, { meal_suggestion: mealTextFromItems(items), meal_macros: { items, ...NO_TOTALS } });
 }

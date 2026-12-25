@@ -39,7 +39,7 @@ Deno.test("o chip na falha de plano: propõe UMA semana com a prova, sem plan_un
   assertStringIncludes(t, "Propõe JÁ, com propose_training_plan, só os treinos de 2026-12-08 a 2026-12-14");
   assertStringIncludes(t, `period_start=2026-12-08, period_end=2026-12-14 e race_id=${RACE}`);
   assertStringIncludes(t, "uma semana só, sem plan_until");
-  assertStringIncludes(t, "o perfil de carga que ele escolheu para a prova, o estado de dor ou lesão e as regras de carga");
+  assertStringIncludes(t, "o perfil de carga que ele escolheu para a prova, o estado de dor ou lesão, as regras de carga e o que ele fez");
   // O candidato não passa por parsePlanContinuation (part 1): o chip segue pelo turno da semana que falta.
   assertEquals(parsePlanContinuation(planGapCandidate(GAP, "2026-12-07T18:00:00.000Z").resume), null);
 });

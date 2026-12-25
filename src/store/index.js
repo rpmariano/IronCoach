@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
+import { planPartsOf } from '../utils/planContinuation';
+import { isRacePlanItem } from '../utils/homeModels';
+import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
+import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
+import { absorbMeals, acceptMeals, carryMeals, dropKept } from './planMealsFlow';
 import { quotaNotice } from '../utils/quotaNotice';
 import { clearAllDrafts, purgeUnscopedDrafts } from '../utils/draftScope';
 import { todayISO, lisbonTodayISO, addDaysISO } from '../lib/utils';
@@ -15,6 +20,30 @@ import { createCupSlice, CUP_EMPTY } from './cupSlice';
 import { createFeatureFlagsSlice } from './featureFlagsSlice';
 import { loadProfileUpdate } from '../utils/loadProfileState';
 import { accountGuard, accountIdOf } from '../utils/accountId';
+
+/* As respostas a propostas de plano em curso: planId → { accept, user, at, promise, expire } (ver
+   answerPlan). O ecrã lê-as em `planAnswering`. */
+const planAnswers = new Map();
+const PLAN_ANSWER_MAX_MS = 60000;
+/* As respostas que aqui acabaram em 'falhou' ou 'a_meio' (`answerKey`) já com a escrita que as grava
+   enviada: podem ter ficado gravadas sem se saber. A repetição que as encontra feitas é a primeira a saber disso, e vem sem `already`. */
+const lostAnswers = new Set();
+const answerKey = (user, planId, accept) => JSON.stringify([user, planId, accept]);
+/** A conta mudou: as respostas das outras contas acabam já, e a trava delas sai. */
+const dropPlanAnswers = (userId) => {
+  [...planAnswers.values()].filter((e) => e.user !== userId).forEach((e) => e.expire());
+  lostAnswers.clear();
+};
+/* O que ficou de uma resposta a uma proposta (answerPlan). */
+const PLAN_ANSWER = Object.freeze({
+  ACEITE: 'aceite', // está no plano, por este pedido ou por outro
+  RECUSADA: 'recusada', // recusada, ou já não está ativa
+  FALHOU: 'falhou', // nada mudou no plano: a proposta continua à espera
+  A_MEIO: 'a_meio', // o aceite começou e não acabou: só aceitar outra vez o acaba
+  PARTES: 'partes', // nada mudou: o plano tem outras partes, que o ecrã ainda não mostrou
+});
+/* Outro aparelho mudou a proposta entre ler e escrever: lê-se tudo outra vez. */
+const PLAN_CHANGED = Object.freeze({ again: true });
 
 const getInitialDashboardTab = () => {
   try {
@@ -288,6 +317,9 @@ export const useAppStore = create((set, get) => ({
   raceEvents: [],
   coachPlans: [],
   coachPlanItems: [],
+  /* As propostas a que se está a responder agora: { [planId]: true (aceitar) | false (recusar) }.
+     Posto e tirado com a trava da answerPlan; a chave não existe quando não há nada a correr. */
+  planAnswering: {},
   coachGoalProposals: [],
   // A despensa do atleta e como ele cozinha (bugs #48/#52, fase C): o
   // Armário no Perfil e as sugestões ao escrever no registo da refeição.
@@ -436,6 +468,7 @@ export const useAppStore = create((set, get) => ({
     /* Sair limpa também os dados de quem saiu (perfil, registos, conversa, plano): ficavam no store até
        outra conta entrar, e um pedido dele ainda a meio escrevia por cima (revisão de 5502beaf). */
     forgetLoadedAccount();
+    dropPlanAnswers(null);
     // O pedido de abrir o ecrã do Troféu (cupSlice.js) também não passa para
     // quem entra a seguir.
     set({ cupScreenRequest: null });
@@ -1102,69 +1135,286 @@ export const useAppStore = create((set, get) => ({
   // é AQUI que a substituição se concretiza — nunca no momento da proposta.
   // Recusar tem de deixar o plano antigo intacto: o atleta pediu para ver uma
   // alternativa, não para deitar fora o microciclo que estava a cumprir.
-  /* Plano vinculado a uma prova acaba no dia dela (decisão (ii) do plano em
-     partes): aceite uma proposta com race_id, o bloco resultante estica o
-     period_end até à data da prova, se ainda não chegar lá — mesmo que o
-     atleta tenha pedido só 14 dias, ou a parte seja de uma semana. Só o
-     período: não cria itens. Uma falha aqui não desfaz o aceite. */
-  stretchPlanToRace: async (resultPlanId, raceId) => {
-    if (!resultPlanId || !raceId) return;
-    try {
-      const [{ data: plan }, { data: race }] = await Promise.all([
-        supabase.from('coach_plans').select('id, period_end').eq('id', resultPlanId).single(),
-        supabase.from('race_events').select('date').eq('id', raceId).maybeSingle(),
-      ]);
-      const raceDay = typeof race?.date === 'string' ? race.date.slice(0, 10) : null;
-      if (!plan || !raceDay || String(plan.period_end).slice(0, 10) >= raceDay) return;
-      const { error } = await supabase.from('coach_plans').update({ period_end: raceDay }).eq('id', resultPlanId);
-      if (error) console.warn('Não consegui esticar o plano até à prova:', error);
-    } catch (e) {
-      console.warn('Não consegui esticar o plano até à prova:', e);
+  /* Uma resposta de cada vez por proposta (2026-12-24): aceitar, fechar a folha a
+     meio e aceitar outra vez corria a aceitação duas vezes, e a segunda apagava os
+     treinos que a primeira tinha acabado de passar para o plano. A mesma resposta
+     partilha a promessa que já corre; a contrária espera por ela, e só segue se
+     ela falhou. A trava vive aqui, e não na folha, que se fecha a meio. */
+  respondToPlan: (planId, accept) => get().answerPlan(planId, accept).then((answer) => answer.ok),
+
+  /* A mesma resposta, com o motivo: { ok, reason }. `ok` é o booleano da respondToPlan (ficou
+     como ele pediu); `reason` é o que ficou: 'aceite', 'recusada', 'falhou' ou 'a_meio'. Com
+     `already: true`, a proposta já estava aceite, ou recusada: não foi este pedido que o fez,
+     nem outro igual deste aparelho cuja resposta se perdeu. Com `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
+     traz a marca, a diz à Carol.
+     `partes`: os ids das partes que o ecrã mostrou, por ordem, a mesma lista em todas as chamadas da
+     mesma resposta. Ao aceitar, se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e
+     mostra-as. Recusar recusa todas as que houver. */
+  answerPlan: (planId, accept, { partes = null } = {}) => {
+    // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
+    [...planAnswers.values()].filter((e) => Date.now() - e.at >= PLAN_ANSWER_MAX_MS).forEach((e) => e.expire());
+    const running = planAnswers.get(planId);
+    if (running) {
+      if (running.accept === accept) return running.promise.then((answer) => ({ ...answer, shared: true }));
+      const still = accountGuard(get);
+      return running.promise.catch(() => null).then((answer) => {
+        if (!still()) return { ok: false, reason: PLAN_ANSWER.FALHOU };
+        if (answer?.ok) return { ok: false, reason: answer.reason, already: true, shared: true };
+        return get().answerPlan(planId, accept, { partes });
+      });
     }
+    /* Outra proposta a ser respondida (treino e refeições, uma a seguir à outra): espera-se por
+       ela. Ao mesmo tempo, nenhuma via o plano da outra, e ficavam dois por cima dos mesmos dias. */
+    const user = get().session?.user?.id;
+    const others = [...planAnswers.values()].filter((e) => e.user === user);
+    /* O que se sabe da resposta enquanto corre: `started`, o aceite já mexeu no plano; `answer`, já
+       está respondida e só falta reler; `sent`, a escrita que aceita ou recusa já foi enviada;
+       `expired`, passou do limite e não escreve mais nada. */
+    const run = { started: false, answer: null, sent: false, expired: false };
+    const entry = { accept, user, at: Date.now() };
+    let timer;
+    const release = () => {
+      clearTimeout(timer);
+      if (planAnswers.get(planId) !== entry) return;
+      planAnswers.delete(planId);
+      set((state) => { const { [planId]: _done, ...rest } = state.planAnswering; return { planAnswering: rest }; });
+    };
+    /* Um pedido pendurado (sem resposta e sem erro) não prende a proposta: ao fim do limite
+       responde-se com o que se sabe, e se a base ainda vier a responder, ele não continua. */
+    const expired = new Promise((resolve) => {
+      entry.expire = () => {
+        run.expired = true;
+        release();
+        resolve(run.answer || { ok: false, reason: run.started ? PLAN_ANSWER.A_MEIO : PLAN_ANSWER.FALHOU });
+      };
+    });
+    const startClock = () => { entry.at = Date.now(); clearTimeout(timer); timer = setTimeout(entry.expire, PLAN_ANSWER_MAX_MS); };
+    const answered = async () => {
+      if (others.length) {
+        const still = accountGuard(get);
+        // Cada uma acaba dentro do limite dela, e o desta só conta a partir daí.
+        await Promise.allSettled(others.map((e) => e.promise));
+        if (!still() || run.expired) return { ok: false, reason: PLAN_ANSWER.FALHOU };
+      }
+      startClock();
+      let answer = PLAN_CHANGED;
+      for (let turn = 0; turn < 3 && answer.again; turn += 1) answer = await get().applyPlanAnswer(planId, accept, run, partes);
+      return answer.again ? { ok: false, reason: PLAN_ANSWER.A_MEIO } : answer;
+    };
+    /** O que se diz: uma resposta igual que se perdeu aqui, e que afinal ficou gravada, é deste aparelho. */
+    const mine = accountGuard(get);
+    const told = (answer) => {
+      if (!mine()) return answer;
+      const key = answerKey(user, planId, accept);
+      if ([PLAN_ANSWER.FALHOU, PLAN_ANSWER.A_MEIO, PLAN_ANSWER.PARTES].includes(answer.reason)) { if (run.sent) lostAnswers.add(key); return answer; }
+      const lost = lostAnswers.delete(key);
+      if (!answer.ok) return answer;
+      lostAnswers.delete(answerKey(user, planId, !accept));
+      const { already: _already, ...rest } = answer;
+      return lost ? rest : answer;
+    };
+    planAnswers.set(planId, entry);
+    set((state) => ({ planAnswering: { ...state.planAnswering, [planId]: accept } }));
+    entry.promise = Promise.race([answered(), expired])
+      .then(told, (e) => { if (mine() && run.sent) lostAnswers.add(answerKey(user, planId, accept)); throw e; })
+      .finally(release);
+    return entry.promise;
   },
 
-  respondToPlan: async (planId, accept) => {
+  /* A resposta em si. Só a answerPlan a chama, com a trava posta. A trava não
+     chega a outro aparelho nem a outra aba: aí conta o que está na base. */
+  applyPlanAnswer: async (planId, accept, run, partes = null) => {
     // Se a conta mudar a meio, acaba sem recarregar nada nem pedir um resumo (pago) na de quem entrou.
-    const still = accountGuard(get);
+    const sameAccount = accountGuard(get);
+    const still = () => sameAccount() && !run.expired;
+    // Os treinos que a proposta tem na base (lidos mais abaixo).
+    let itemIds = [];
+    /* Um aceite desta proposta já mexeu no plano, neste pedido ou noutro que falhou. Fica escrito
+       na própria proposta (accepted_at, ainda 'proposto'): sobrevive a recarregar a página e vê-se
+       noutro aparelho. Aqui é o `run.started`. */
+    const failed = () => ({ ok: false, reason: run.started ? PLAN_ANSWER.A_MEIO : PLAN_ANSWER.FALHOU });
+
+    /* A proposta já não está por responder: não se escreve nada, relê-se o plano, e
+       diz-se o que ficou. Uma proposta que já não existe foi aceite: fundiu-se num
+       plano, e só a aceitação apaga uma proposta que o atleta chegou a ver. */
+    const answeredElsewhere = async () => {
+      if (!still()) return failed();
+      const { data: plan, error } = await supabase.from('coach_plans').select('status').eq('id', planId).maybeSingle();
+      if (error) { console.error('Error reading what the proposal became:', error); return failed(); }
+      if (!still()) return failed();
+      const accepted = !plan || plan.status === 'aceite';
+      if (plan?.status === 'proposto') run.answer = { ok: false, reason: PLAN_ANSWER.A_MEIO };
+      else run.answer = accepted ? { ok: accept, reason: PLAN_ANSWER.ACEITE, already: true } : { ok: !accept, reason: PLAN_ANSWER.RECUSADA, already: true };
+      await get().reloadCoachPlans();
+      return still() ? run.answer : failed();
+    };
+    /* Antes de escrever: a proposta ainda está por responder, e ainda tem os treinos
+       que vão mudar de plano? Devolve null se sim; senão, o que há a responder. */
+    const stopIfAnswered = async () => {
+      if (!still()) return failed();
+      const { data, error } = await supabase
+        .from('coach_plans')
+        .select('id, status, coach_plan_items(id)')
+        .eq('id', planId)
+        .maybeSingle();
+      if (error) { console.error('Error rechecking proposal:', error); return failed(); }
+      if (!still()) return failed();
+      if (data?.status !== 'proposto') return answeredElsewhere();
+      const inside = new Set((data.coach_plan_items || []).map((i) => i.id));
+      return itemIds.every((id) => inside.has(id)) ? null : PLAN_CHANGED;
+    };
+    /* Mesmo antes da primeira escrita que apaga ou fecha: daqui para a frente a recusa já não
+       segue, porque deixava o atleta sem os treinos antigos e sem os novos. */
+    const markStarted = async () => {
+      if (!still()) return failed();
+      const { data, error } = await supabase.from('coach_plans')
+        .update({ accepted_at: new Date().toISOString() }).eq('id', planId).eq('status', 'proposto').select('id');
+      if (error) { console.error('Error marking the acceptance as started:', error); return failed(); }
+      if (Array.isArray(data) && data.length === 0) return answeredElsewhere();
+      run.started = true;
+      return still() ? null : failed();
+    };
+
+    const userId = get().session?.user?.id || get().profile?.id;
+    /* As partes pendentes na base, lidas como o ecrã as refaz (planPartsOf). null sem conseguir ler. */
+    const readParts = async () => {
+      const [plansRes, messagesRes] = await Promise.all([
+        supabase.from('coach_plans').select('id, status, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
+          .eq('user_id', userId).eq('status', 'proposto'),
+        supabase.from('coach_messages').select('plan_continuation')
+          .eq('user_id', userId).eq('role', 'model').not('plan_continuation', 'is', null).order('created_at', { ascending: false }).limit(30),
+      ]);
+      const readErr = plansRes.error || messagesRes.error;
+      if (readErr) { console.error('Error reading the parts of the plan:', readErr); return null; }
+      const plans = plansRes.data || [];
+      const items = plans.flatMap((p) => (p.coach_plan_items || []).map((i) => ({ plan_id: p.id, kind: i.kind })));
+      // As mesmas 30 que o ecrã lê, da mais antiga para a mais recente.
+      const messages = [...(messagesRes.data || [])].reverse();
+      return { pending: plans.map((p) => p.id), ...planPartsOf(planId, plans, messages, items) };
+    };
+
     if (!accept) {
+      const { data: proposal, error: readErr } = await supabase.from('coach_plans').select('status, supersedes_plan_id, accepted_at, coach_plan_items(kind)').eq('id', planId).maybeSingle();
+      if (readErr) { console.error('Error reading proposal to reject:', readErr); return failed(); }
+      // Já aceite noutro aparelho, por exemplo: recusar agora tirava ao atleta o plano que ele tem.
+      if (proposal?.status !== 'proposto') return answeredElsewhere();
+      if (proposal.accepted_at) return { ok: false, reason: PLAN_ANSWER.A_MEIO };
+      if (!still()) return failed();
+      // Com `partes`, recusa-se o plano todo que está na base, também a parte que o ecrã ainda não mostrou.
+      let refused = [planId];
+      if (partes && isTrainingPlan(proposal)) {
+        const parts = await readParts();
+        if (!parts || !still()) return failed();
+        refused = [...new Set([planId, ...parts.sameChain])];
+      }
       /* Se um aceite anterior falhou a meio, os treinos já FEITOS do bloco
          antigo podem já estar nesta proposta (a mudança vem antes do fecho —
          ver mais abaixo). Recusá-la levava-os com ela, e o plano deixava de
          mostrar esses dias como cumpridos. Voltam ao bloco de onde vieram
-         antes de a proposta ser recusada (revisão pré-master de 2026-09-18). */
-      const { data: proposal } = await supabase.from('coach_plans').select('supersedes_plan_id').eq('id', planId).maybeSingle();
-      if (proposal?.supersedes_plan_id) {
+         antes de a proposta ser recusada (revisão pré-master de 2026-09-18).
+         Só acontece a um aceite de antes da marca (accepted_at). */
+      if (proposal.supersedes_plan_id) {
         const { error: backErr } = await supabase
           .from('coach_plan_items')
           .update({ plan_id: proposal.supersedes_plan_id })
           .eq('plan_id', planId)
           .eq('status', 'concluido');
-        if (backErr) { console.error('Error returning done items to old block:', backErr); return false; }
+        if (backErr) { console.error('Error returning done items to old block:', backErr); return failed(); }
       }
-      const { error } = await supabase.from('coach_plans').update({ status: 'recusado' }).eq('id', planId);
-      if (error) { console.error('Error rejecting plan:', error); return false; }
-      if (!still()) return false;
+      run.sent = true;
+      const { data: rejected, error } = await supabase.from('coach_plans')
+        .update({ status: 'recusado' }).in('id', refused).eq('status', 'proposto').is('accepted_at', null).select('id');
+      if (error) { console.error('Error rejecting plan:', error); return failed(); }
+      if (Array.isArray(rejected) && !rejected.some((p) => p.id === planId)) return answeredElsewhere();
+      if (!still()) return failed();
+      run.answer = { ok: true, reason: PLAN_ANSWER.RECUSADA };
       await get().reloadCoachPlans();
-      return true;
+      return run.answer;
     }
 
-    const userId = get().session?.user?.id || get().profile?.id;
-    if (!userId) return false;
+    if (!userId) return failed();
 
     // Obter dados da proposta a aceitar
     const { data: newPlan, error: fetchErr } = await supabase
       .from('coach_plans')
-      .select('id, period_start, period_end, summary, supersedes_plan_id, race_id, coach_plan_items(kind, planned_date)')
+      .select('id, status, period_start, period_end, summary, supersedes_plan_id, race_id, accepted_at, coach_plan_items(id, kind, training_type, status, planned_date, categories, meal_suggestion, meal_macros, created_at)')
       .eq('id', planId)
-      .single();
+      .maybeSingle();
 
-    if (fetchErr || !newPlan) {
+    if (fetchErr) {
       console.error('Error fetching proposal plan:', fetchErr);
-      return false;
+      return failed();
+    }
+    if (newPlan?.status !== 'proposto') {
+      // Aceite, mas a resposta perdeu-se: só falta limpar a marca das refeições guardadas.
+      if (newPlan?.status === 'aceite') await dropKept(planId, still);
+      return answeredElsewhere();
+    }
+    itemIds = (newPlan.coach_plan_items || []).map((i) => i.id).filter(Boolean);
+    run.started = !!newPlan.accepted_at;
+    /* Os treinos da proposta ficam sempre fora do que se apaga ou cancela no plano
+       antigo, estejam já lá ou não: se outro aparelho os mudou entretanto, nenhum
+       pedido atrasado lhes toca. É isto, e não a pergunta feita antes, que fecha a
+       porta: entre a pergunta e a escrita passa sempre tempo. */
+    const keepingNewItems = (query) => (itemIds.length > 0 ? query.not('id', 'in', `(${itemIds.join(',')})`) : query);
+
+    /** Está aceite na base. O que falta (reler) já não muda a resposta. */
+    const markAccepted = () => { run.answer = { ok: true, reason: PLAN_ANSWER.ACEITE }; };
+    /** Tudo feito: relê os planos e pede o resumo do dia com o plano novo. `trainingId`: o plano onde
+     *  ficaram os treinos da proposta. */
+    const finish = async (trainingId = null) => {
+      if (!still()) return failed();
+      markAccepted();
+      if (trainingId) await dropKept(trainingId, still);
+      await get().reloadCoachPlans();
+      if (!still()) return failed();
+      get().loadDailySummary({ force: true }).catch(() => {});
+      return run.answer;
+    };
+    const readAccepted = () => supabase
+      .from('coach_plans')
+      .select('id, period_start, period_end, summary, race_id, coach_plan_items(kind, categories)')
+      .eq('user_id', userId)
+      .eq('status', 'aceite')
+      .neq('id', planId);
+
+    /* Um aceite de refeições falhou só a apagar a proposta, já vazia: é o que falta. Sem os itens
+       conhece-se pelo resumo, que a coach-chat escreve sempre igual; seguir em frente punha esse
+       resumo no plano de treino. */
+    if (run.started && itemIds.length === 0 && newPlan.summary === MEALS_PLAN_SUMMARY) {
+      run.sent = true;
+      const { error: emptyErr } = await supabase.from('coach_plans').delete().eq('id', planId);
+      if (emptyErr) { console.error('Error deleting the emptied proposal:', emptyErr); return failed(); }
+      return finish();
+    }
+
+    /* Refeições e treino nunca se substituem: uma proposta só de refeições entra nos dias do
+       plano que há, sem apagar nem cancelar treinos (utils/planMeals.js). */
+    if (isMealsPlan(newPlan)) {
+      const { data: acceptedPlansNow, error: acceptedReadErr } = await readAccepted();
+      if (acceptedReadErr) { console.error('Error reading active plans:', acceptedReadErr); return failed(); }
+      const outcome = await acceptMeals(newPlan, acceptedPlansNow, async () => await stopIfAnswered() || markStarted(), still, () => { run.sent = true; });
+      if (outcome) {
+        if (!('done' in outcome)) return outcome;
+        return outcome.done ? finish() : failed();
+      }
+    }
+
+    /* Grava-se exatamente o que a folha mostrou: ao aceitar a primeira parte, as da base têm de ser `partes`,
+       sem outra prometida por pedir. Nas seguintes, as anteriores já estão respondidas; parar por uma parte
+       nova é que deixava o plano por metade. */
+    if (partes && !run.started && isTrainingPlan(newPlan)) {
+      const parts = await readParts();
+      if (!parts || !still()) return failed();
+      const at = partes.indexOf(planId);
+      const shown = at === 0
+        ? !parts.promised && parts.ids.length === partes.length && parts.ids.every((id, i) => id === partes[i])
+        : at > 0 && !partes.slice(0, at).some((id) => parts.pending.includes(id));
+      if (!shown) return { ok: false, reason: PLAN_ANSWER.PARTES };
     }
 
     // Identificar se esta proposta adapta um plano ativo existente
-    let targetPlanId = newPlan.supersedes_plan_id;
+    let targetPlanId = isMealsPlan(newPlan) ? null : newPlan.supersedes_plan_id;
     /* Um supersedes que já não está aceite (apagado, ou recusado — por exemplo o
        bloco que a parte 1 recusou por inteiro porque nem tinha começado; um bloco
        que só foi FECHADO continua aceite, com o fim encurtado) não serve de alvo:
@@ -1174,29 +1424,27 @@ export const useAppStore = create((set, get) => ({
        adivinha, devolve-se false (como as escritas do Caso A) e a proposta fica
        pendente. */
     if (targetPlanId) {
-      const { data: sup, error: supErr } = await supabase.from('coach_plans').select('id, status').eq('id', targetPlanId).maybeSingle();
-      if (supErr) { console.error('Error reading superseded plan:', supErr); return false; }
-      if (!sup || sup.status !== 'aceite') targetPlanId = null;
+      const { data: sup, error: supErr } = await supabase.from('coach_plans').select('id, status, period_start, period_end, summary, coach_plan_items(kind, categories)').eq('id', targetPlanId).maybeSingle();
+      if (supErr) { console.error('Error reading superseded plan:', supErr); return failed(); }
+      // Um aceite que falhou já o tinha fechado: voltar a ele esticava-o outra vez.
+      const closedBefore = run.started && sup && !overlaps(sup, newPlan);
+      if (!sup || sup.status !== 'aceite' || isMealsPlan(sup) || closedBefore) targetPlanId = null;
     }
     if (!targetPlanId) {
-      const { data: activePlans } = await supabase
-        .from('coach_plans')
-        .select('id, period_start, period_end, summary, coach_plan_items(kind)')
-        .eq('user_id', userId)
-        .eq('status', 'aceite')
-        .neq('id', planId);
+      const { data: activePlans, error: activeErr } = await readAccepted();
+      // Sem esta lista não se sabe se há um plano por baixo: aceitar à parte deixava dois.
+      if (activeErr) { console.error('Error reading active plans:', activeErr); return failed(); }
 
       // Havendo mais de um plano sobreposto, o de TREINO é o que conta: é
       // ele que tem objetivo. Com um .find() simples, um plano só de
       // refeições que viesse primeiro na lista ganhava, a proposta fundia-se
       // nele e o race_id dela perdia-se — e a mudança de objetivo depende
       // deste caminho (observação da segunda revisão pré-deploy).
-      const overlappingAll = (activePlans || []).filter(p =>
-        (p.period_start <= newPlan.period_end && p.period_end >= newPlan.period_start)
-      );
-      // Do mesmo tipo da proposta: uma proposta de treino vai ter com o plano
-      // de treino, uma só de descanso/refeições com o de refeições — senão
-      // fundi-la no de treino apagava-lhe os treinos nesse intervalo.
+      // Um plano só de refeições nunca é alvo de uma proposta de treino: fundida
+      // nele, a proposta apagava-lhe as refeições e perdia o race_id.
+      const overlappingAll = (activePlans || []).filter((p) => !isMealsPlan(p) && overlaps(p, newPlan));
+      // Do mesmo tipo da proposta: uma de treino vai ter com o plano de treino,
+      // uma só de descansos com um só de descansos, se o houver.
       const overlapping = overlappingAll.find((p) => isTrainingPlan(p) === isTrainingPlan(newPlan)) || overlappingAll[0];
       if (overlapping) {
         targetPlanId = overlapping.id;
@@ -1206,18 +1454,54 @@ export const useAppStore = create((set, get) => ({
     // O plano sobreposto, se houver — é ele que decide entre ajuste e bloco novo.
     let originalPlan = null;
     if (targetPlanId) {
-      const { data } = await supabase
+      const { data, error: originalErr } = await supabase
         .from('coach_plans')
         .select('id, period_start, period_end, summary, race_id, coach_plan_items(kind)')
         .eq('id', targetPlanId)
         .single();
-      originalPlan = data || null;
+      // Sem ele não há onde fundir: seguia até ao fim e dizia «aceite» sem ter aceite nada.
+      if (originalErr || !data) { console.error('Error reading the plan to adjust:', originalErr); return failed(); }
+      originalPlan = data;
     }
+
+    /* Um plano vinculado a uma prova acaba no dia dela, mesmo que a proposta seja de uma semana: só o
+       período, sem criar itens. Lê-se antes de escrever, e grava-se com o próprio aceite: esticado
+       depois, uma falha deixava de fora do plano as refeições que já tinham entrado nele. */
+    let newEnd = newPlan.period_end;
+    if (newPlan.race_id) {
+      const { data: race, error: raceErr } = await supabase.from('race_events').select('date').eq('id', newPlan.race_id).maybeSingle();
+      if (raceErr) { console.error('Error reading the race of the plan:', raceErr); return failed(); }
+      const raceDay = typeof race?.date === 'string' ? race.date.slice(0, 10) : null;
+      if (raceDay && raceDay > newEnd) newEnd = raceDay;
+    }
+
+    const stop = await stopIfAnswered();
+    if (stop) return stop;
+
+    /* As refeições já aceites, nos dias que o plano novo passa a cobrir, entram nele. `hosts`: a
+       proposta e, num ajuste, o plano que ela ajusta. Lidas agora, para serem as de agora. */
+    const takeInMeals = async (hosts, start, end) => {
+      const { data, error } = await readAccepted();
+      if (error) { console.error('Error reading accepted meals plans:', error); return failed(); }
+      const inTheWay = (data || []).filter((p) => isMealsPlan(p) && overlaps(p, { period_start: start, period_end: end }));
+      if (!inTheWay.length) return null;
+      const halt = run.started ? null : await markStarted();
+      if (halt) return halt;
+      return await absorbMeals(hosts, start, end, inTheWay, userId, still) ? null : failed();
+    };
+    /** As refeições dos treinos que a proposta substitui passam para ela, antes de eles saírem. */
+    const keepMeals = async (where) => {
+      if (await carryMeals({ planId, userId, still, ...where })) return still() ? null : failed();
+      // Outro aparelho pode ter acabado entretanto, e já não há proposta onde as pôr.
+      return await stopIfAnswered() || failed();
+    };
 
     // Objetivo novo (a prova-objetivo muda, ou aparece, ou desaparece) não é
     // um ajuste: é um plano novo de raiz, e o bloco antigo fecha na véspera
     // do novo — ver src/utils/planAcceptance.js, e o bug que isto corrige.
     if (originalPlan && planAcceptanceMode(originalPlan, newPlan) === 'new_block') {
+      const halt = await markStarted();
+      if (halt) return halt;
       const fecho = closeOldBlock(originalPlan, newPlan);
       /* Cada escrita verifica o erro e PÁRA antes de aceitar o plano novo:
          sem transação no cliente, aceitar depois de um fecho falhado deixava
@@ -1236,20 +1520,23 @@ export const useAppStore = create((set, get) => ({
 
          Vem ANTES do fecho de propósito: se o fecho falhar a seguir, os
          treinos já estão no plano novo e a segunda tentativa não os perde; ao
-         contrário, ficavam presos num bloco já fechado. */
+         contrário, ficavam presos num bloco já fechado.
+
+         Leem-se também os que já estão na proposta: se falhou logo depois de os
+         passar, à segunda ainda falta cancelar os repetidos. */
       const { data: feitos, error: feitosErr } = await supabase
         .from('coach_plan_items')
-        .select('id, planned_date, actual_date, kind')
-        .eq('plan_id', originalPlan.id)
+        .select('id, plan_id, planned_date, actual_date, kind')
+        .in('plan_id', [originalPlan.id, planId])
         .eq('status', 'concluido')
         .gte('planned_date', newPlan.period_start);
-      if (feitosErr) { console.error('Error reading done items of old block:', feitosErr); return false; }
+      if (feitosErr) { console.error('Error reading done items of old block:', feitosErr); return failed(); }
       if ((feitos || []).length > 0) {
         const { error: moveErr } = await supabase
           .from('coach_plan_items')
           .update({ plan_id: planId })
           .in('id', feitos.map((i) => i.id));
-        if (moveErr) { console.error('Error moving done items to new block:', moveErr); return false; }
+        if (moveErr) { console.error('Error moving done items to new block:', moveErr); return failed(); }
         /* O dia que conta é o em que o treino foi FEITO: uma corrida de
            quarta feita na terça cancela a de terça do bloco novo, não a de
            quarta (revisão pré-master de 2026-09-18). */
@@ -1262,50 +1549,58 @@ export const useAppStore = create((set, get) => ({
             .eq('status', 'pendente')
             .eq('planned_date', planned_date)
             .eq('kind', kind);
-          if (dupErr) { console.error('Error cancelling redundant item:', dupErr); return false; }
+          if (dupErr) { console.error('Error cancelling redundant item:', dupErr); return failed(); }
         }
       }
 
+      const haltKeep = await keepMeals({ sources: [originalPlan.id], from: newPlan.period_start, end: newEnd, moved: (feitos || []).filter((i) => i.plan_id === planId).map((i) => i.id) });
+      if (haltKeep) return haltKeep;
+
       if (fecho.action === 'reject') {
         const { error: rejectErr } = await supabase.from('coach_plans').update({ status: 'recusado' }).eq('id', originalPlan.id);
-        if (rejectErr) { console.error('Error rejecting old block:', rejectErr); return false; }
+        if (rejectErr) { console.error('Error rejecting old block:', rejectErr); return failed(); }
       } else {
         /* O bloco fecha E desvincula-se. Com o race_id lá, ficava vinculado a
            uma prova que já não prepara e a acabar antes dela — e se a data
            dessa prova mudasse depois, o trigger sync_plan_end_to_race_date
            voltava a esticá-lo até ela: dois planos ativos e o conflito de
            volta (B-B da segunda revisão pré-deploy). Primeiro o fecho, depois
-           o cancelamento: se o segundo falhar, o bloco já não está ativo. */
+           o cancelamento: se o segundo falhar, o bloco já não está ativo, e
+           repetir cancela o que faltou (Caso B). */
         const { error: closeErr } = await supabase
           .from('coach_plans')
           .update({ period_end: fecho.period_end, race_id: null })
           .eq('id', originalPlan.id);
-        if (closeErr) { console.error('Error closing old block:', closeErr); return false; }
+        if (closeErr) { console.error('Error closing old block:', closeErr); return failed(); }
         // Os treinos do bloco antigo a partir do dia em que o novo começa
         // cancelam-se — ficariam pendentes fora do período, e o bloco novo
         // tem os seus. O que já passou fica tal como estava.
-        const { error: cancelErr } = await supabase
+        const { error: cancelErr } = await keepingNewItems(supabase
           .from('coach_plan_items')
           .update({ status: 'cancelado' })
           .eq('plan_id', originalPlan.id)
           .eq('status', 'pendente')
-          .gte('planned_date', fecho.cancelFrom);
-        if (cancelErr) { console.error('Error cancelling old block items:', cancelErr); return false; }
+          .gte('planned_date', fecho.cancelFrom));
+        if (cancelErr) { console.error('Error cancelling old block items:', cancelErr); return failed(); }
       }
-      const { error: acceptErr } = await supabase
+      const haltMeals = await takeInMeals([planId], newPlan.period_start, newEnd);
+      if (haltMeals) return haltMeals;
+      if (!still()) return failed();
+      /* Sem exigir 'proposto': o bloco antigo já fechou. Se outro aparelho a recusou
+         nestes segundos, ficar pela recusa deixava o atleta sem plano nenhum. Nenhuma
+         linha é outra coisa: outro aparelho já fundiu a proposta e apagou-a. */
+      run.sent = true;
+      const { data: accepted, error: acceptErr } = await supabase
         .from('coach_plans')
-        .update({ status: 'aceite', accepted_at: new Date().toISOString() })
-        .eq('id', planId);
+        .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })
+        .eq('id', planId)
+        .select('id');
       if (acceptErr) {
         console.error('Error accepting new-objective plan:', acceptErr);
-        return false;
+        return failed();
       }
-      if (!still()) return false;
-      await get().stretchPlanToRace(planId, newPlan.race_id);
-      await get().reloadCoachPlans();
-      if (!still()) return false;
-      get().loadDailySummary({ force: true }).catch(() => {});
-      return true;
+      if (Array.isArray(accepted) && accepted.length === 0) return answeredElsewhere();
+      return finish(planId);
     }
 
     if (targetPlanId) {
@@ -1314,10 +1609,68 @@ export const useAppStore = create((set, get) => ({
       // original mantém-se, e o fim do bloco também.
       if (originalPlan) {
         const finalStart = newPlan.period_start < originalPlan.period_start ? newPlan.period_start : originalPlan.period_start;
-        const finalEnd = newPlan.period_end > originalPlan.period_end ? newPlan.period_end : originalPlan.period_end;
+        const finalEnd = newEnd > originalPlan.period_end ? newEnd : originalPlan.period_end;
         const finalSummary = newPlan.summary || originalPlan.summary;
 
-        // 1. Atualizar limites e resumo do plano original. trimmed_at e
+        // 1. O que se apaga do plano original: os treinos nas datas que a proposta
+        //    SUBSTITUI — menos os já FEITOS: o plano deixava de mostrar esse dia
+        //    como cumprido (o registo da corrida em si nunca se perdia).
+        //    O fim do que se substitui é o último dia com itens da proposta, não
+        //    o period_end dela: com race_id o period_end é o dia da prova, e uma
+        //    proposta de 7 dias levava consigo as semanas seguintes do bloco
+        //    (plano em partes / "plano ajustado"). O item da prova também não o
+        //    alarga: mudar 1 e 3/1 com a prova a 7/2 apagava os de 5 e 7/1. O dia dela
+        //    trata-se à parte, só esse dia. Sem itens datados, não se apaga nada.
+        //    As refeições que uma aceitação falhada já lhe juntou também não contam.
+        const datasDe = (which) => (newPlan.coach_plan_items || []).filter((i) => !isMealOnlyItem(i) && which(i))
+          .map((i) => (typeof i?.planned_date === 'string' ? i.planned_date.slice(0, 10) : null))
+          .filter(Boolean).sort();
+        const propostaDatas = datasDe((i) => !isRacePlanItem(i));
+        const ultimoTreino = propostaDatas.length
+          ? (propostaDatas.at(-1) < newPlan.period_end ? propostaDatas.at(-1) : newPlan.period_end)
+          : null;
+        const substitui = [
+          ...(ultimoTreino ? [[newPlan.period_start, ultimoTreino]] : []),
+          ...[...new Set(datasDe(isRacePlanItem))].filter((d) => d <= newPlan.period_end && !(ultimoTreino && d <= ultimoTreino)).map((d) => [d, d]),
+        ];
+        const ultimoDia = substitui.at(-1)?.[1] ?? null;
+        const substituido = (i) => substitui.some(([de, ate]) => i.planned_date.slice(0, 10) >= de && i.planned_date.slice(0, 10) <= ate);
+        // Um a um, e não só pelo intervalo: um pedido atrasado apagava as refeições que outro já lá tinha posto.
+        let velhos = [];
+        if (ultimoDia) {
+          /* Um treino já feito que fica, e um item novo da proposta no mesmo dia
+             e tipo, apareciam os dois: cancela-se o novo (como no bloco novo,
+             pelo dia em que o treino foi FEITO). Antes de os itens mudarem de
+             plano, enquanto ainda são da proposta. */
+          const { data: ateAoFim, error: feitosReadErr } = await supabase
+            .from('coach_plan_items')
+            .select('id, planned_date, actual_date, kind, status')
+            .eq('plan_id', targetPlanId)
+            .gte('planned_date', newPlan.period_start)
+            .lte('planned_date', ultimoDia);
+          if (feitosReadErr) { console.error('Error reading the items of the plan:', feitosReadErr); return failed(); }
+          const doIntervalo = (ateAoFim || []).filter(substituido);
+          const feitos = doIntervalo.filter((i) => i.status === 'concluido');
+          velhos = doIntervalo.filter((i) => i.status !== 'concluido').map((i) => i.id);
+          const feitosPorDia = feitos.map((i) => ({ ...i, planned_date: i.actual_date || i.planned_date }));
+          for (const { planned_date, kind } of doneItemKeys(feitosPorDia)) {
+            const { error: dupErr } = await supabase
+              .from('coach_plan_items')
+              .update({ status: 'cancelado' })
+              .eq('plan_id', planId)
+              .eq('status', 'pendente')
+              .eq('planned_date', planned_date)
+              .eq('kind', kind);
+            if (dupErr) { console.error('Error cancelling redundant item:', dupErr); return failed(); }
+          }
+        }
+        /* Vários pedidos depois da primeira pergunta: repete-se, mesmo antes de mexer no plano.
+           Os limites também esperam por ela: escritos por quem chegou tarde, sobrepunham-se a um
+           bloco que o outro aparelho já tinha fechado. */
+        const stopNow = await stopIfAnswered() || await markStarted();
+        if (stopNow) return stopNow;
+
+        // 2. Atualizar limites e resumo do plano original. trimmed_at e
         //    race_lost_at limpam-se: se o plano tinha encurtado, ou perdido a
         //    prova, este ajuste é a resposta da Carol a isso — o aviso deixa
         //    de ter razão de ser (M-2 da segunda revisão pré-deploy).
@@ -1331,71 +1684,51 @@ export const useAppStore = create((set, get) => ({
           trimmed_at: null,
           race_lost_at: null,
         }).eq('id', targetPlanId);
-        if (limitsErr) { console.error('Error updating original plan limits:', limitsErr); return false; }
+        if (limitsErr) { console.error('Error updating original plan limits:', limitsErr); return failed(); }
 
-        // 2. Apagar os treinos do plano original nas datas que a proposta
-        //    SUBSTITUI — menos os já FEITOS: o plano deixava de mostrar esse dia
-        //    como cumprido (o registo da corrida em si nunca se perdia).
-        //    O fim do que se substitui é o último dia com itens da proposta, não
-        //    o period_end dela: com race_id o period_end é o dia da prova, e uma
-        //    proposta de 7 dias levava consigo as semanas seguintes do bloco
-        //    (plano em partes / "plano ajustado"). O dia da prova só conta se a
-        //    proposta trouxer o item da prova. Sem itens datados, não se apaga nada.
-        const propostaDatas = (newPlan.coach_plan_items || [])
-          .map((i) => (typeof i?.planned_date === 'string' ? i.planned_date.slice(0, 10) : null))
-          .filter(Boolean).sort();
-        const ultimoDia = propostaDatas.length
-          ? (propostaDatas.at(-1) < newPlan.period_end ? propostaDatas.at(-1) : newPlan.period_end)
-          : null;
-        if (ultimoDia) {
-          /* Um treino já feito que fica, e um item novo da proposta no mesmo dia
-             e tipo, apareciam os dois: cancela-se o novo (como no bloco novo,
-             pelo dia em que o treino foi FEITO). Antes de os itens mudarem de
-             plano, enquanto ainda são da proposta. */
-          const { data: feitos, error: feitosReadErr } = await supabase
-            .from('coach_plan_items')
-            .select('id, planned_date, actual_date, kind')
-            .eq('plan_id', targetPlanId)
-            .eq('status', 'concluido')
-            .gte('planned_date', newPlan.period_start)
-            .lte('planned_date', ultimoDia);
-          if (feitosReadErr) { console.error('Error reading done items of the plan:', feitosReadErr); return false; }
-          const feitosPorDia = (feitos || []).map((i) => ({ ...i, planned_date: i.actual_date || i.planned_date }));
-          for (const { planned_date, kind } of doneItemKeys(feitosPorDia)) {
-            const { error: dupErr } = await supabase
-              .from('coach_plan_items')
-              .update({ status: 'cancelado' })
-              .eq('plan_id', planId)
-              .eq('status', 'pendente')
-              .eq('planned_date', planned_date)
-              .eq('kind', kind);
-            if (dupErr) { console.error('Error cancelling redundant item:', dupErr); return false; }
-          }
-          const { error: delErr } = await supabase
+        // 3. Apagar, agora que a proposta está confirmada (ver o intervalo no passo 1).
+        if (!still()) return failed();
+        // As refeições primeiro, e também sem nada a apagar: um dia já feito tem as dele.
+        // `moved`: os que um bloco novo que falhou a meio já tinha passado para a proposta.
+        const moved = (newPlan.coach_plan_items || []).filter((i) => i.status === 'concluido').map((i) => i.id);
+        for (const [from, last] of substitui) {
+          const haltKeep = await keepMeals({ sources: [targetPlanId], from, last, moved });
+          if (haltKeep) return haltKeep;
+        }
+        if (velhos.length > 0) {
+          const { error: delErr } = await keepingNewItems(supabase
             .from('coach_plan_items')
             .delete()
             .eq('plan_id', targetPlanId)
             .neq('status', 'concluido')
+            .in('id', velhos)
             .gte('planned_date', newPlan.period_start)
-            .lte('planned_date', ultimoDia);
-          if (delErr) { console.error('Error replacing plan items:', delErr); return false; }
+            .lte('planned_date', ultimoDia));
+          if (delErr) { console.error('Error replacing plan items:', delErr); return failed(); }
         }
 
-        // 3. Mover os novos itens da proposta para o plano original
+        // 4. As refeições já aceites que este plano passa a cobrir.
+        const haltMeals = await takeInMeals([planId, targetPlanId], finalStart, finalEnd);
+        if (haltMeals) return haltMeals;
+
+        // 5. Mover os novos itens da proposta para o plano original
         const { error: moveErr } = await supabase
           .from('coach_plan_items')
           .update({ plan_id: targetPlanId })
           .eq('plan_id', planId);
-        if (moveErr) { console.error('Error moving proposal items:', moveErr); return false; }
+        if (moveErr) { console.error('Error moving proposal items:', moveErr); return failed(); }
+        if (!still()) return failed();
 
-        // 4. Apagar o contentor temporário da proposta
+        // 6. Apagar o contentor temporário da proposta
+        run.sent = true;
         const { error: containerErr } = await supabase
           .from('coach_plans')
           .delete()
           .eq('id', planId);
-        if (containerErr) { console.error('Error deleting proposal container:', containerErr); return false; }
+        if (containerErr) { console.error('Error deleting proposal container:', containerErr); return failed(); }
+        if (still()) markAccepted();
 
-        /* 5. Aceitar o ajuste é aceitar o plano outra vez: os treinos da proposta que já tinham passado
+        /* 7. Aceitar o ajuste é aceitar o plano outra vez: os treinos da proposta que já tinham passado
            não são faltas (utils/missedTrainings.js). Só agora, com tudo feito: uma aceitação que falhou
            a meio não muda a data. Se só isto falhar, o ajuste está aceite à mesma. */
         const { error: acceptedErr } = await supabase
@@ -1406,39 +1739,45 @@ export const useAppStore = create((set, get) => ({
       }
     } else {
       // ── CASO B: Novo Plano Independente ────────────────────────────────────
-      const { error: updateErr } = await supabase
+      const { data: oldPlans, error: oldPlansErr } = await readAccepted();
+      if (oldPlansErr) { console.error('Error reading old plans:', oldPlansErr); return failed(); }
+      /* Apareceu um plano por baixo desde a primeira leitura (aceite noutro aparelho): recomeça, e a
+         proposta junta-se a ele ou abre um bloco novo. Recusá-lo aqui tirava ao atleta o que ele
+         acabou de aceitar. Os de refeições entram já a seguir (takeInMeals). */
+      if ((oldPlans || []).some((old) => overlaps(old, newPlan) && (isMealsPlan(newPlan) || !isMealsPlan(old)))) return get().applyPlanAnswer(planId, accept, run);
+
+      /* Um bloco novo que falhou depois de fechar o antigo chega aqui à segunda: os treinos que
+         faltou cancelar ficavam por fazer no Início, ao lado dos novos. */
+      const closed = (oldPlans || []).filter((old) => !isMealsPlan(old) && old.period_end < newPlan.period_start).map((old) => old.id);
+      if (run.started && closed.length && !isMealsPlan(newPlan)) {
+        const { error: lateErr } = await keepingNewItems(supabase
+          .from('coach_plan_items')
+          .update({ status: 'cancelado' })
+          .in('plan_id', closed)
+          .eq('status', 'pendente')
+          .gte('planned_date', newPlan.period_start));
+        if (lateErr) { console.error('Error cancelling items of the closed block:', lateErr); return failed(); }
+      }
+      const haltMeals = isMealsPlan(newPlan) ? null : await takeInMeals([planId], newPlan.period_start, newEnd);
+      if (haltMeals) return haltMeals;
+      if (!still()) return failed();
+
+      run.sent = true;
+      const { data: accepted, error: updateErr } = await supabase
         .from('coach_plans')
-        .update({ status: 'aceite', accepted_at: new Date().toISOString() })
-        .eq('id', planId);
+        .update({ status: 'aceite', accepted_at: new Date().toISOString(), period_end: newEnd })
+        .eq('id', planId)
+        .eq('status', 'proposto')
+        .select('id');
 
       if (updateErr) {
         console.error('Error accepting new plan:', updateErr);
-        return false;
+        return failed();
       }
-
-      // Marcar como recusados planos antigos que tenham ficado completamente sobrepostos
-      const { data: oldPlans } = await supabase
-        .from('coach_plans')
-        .select('id, period_start, period_end')
-        .eq('user_id', userId)
-        .eq('status', 'aceite')
-        .neq('id', planId);
-
-      for (const old of oldPlans || []) {
-        if (old.period_start >= newPlan.period_start && old.period_end <= newPlan.period_end) {
-          const { error: oldErr } = await supabase.from('coach_plans').update({ status: 'recusado' }).eq('id', old.id);
-          if (oldErr) { console.error('Error rejecting overlapped old plan:', oldErr); return false; }
-        }
-      }
+      if (Array.isArray(accepted) && accepted.length === 0) return answeredElsewhere();
     }
 
-    // O bloco que ficou a valer: o original (fusão) ou a própria proposta.
-    if (!still()) return false;
-    await get().stretchPlanToRace(targetPlanId && originalPlan ? targetPlanId : planId, newPlan.race_id);
-    await get().reloadCoachPlans();
-    if (!still()) return false;
-    get().loadDailySummary({ force: true }).catch(() => {});
-    return true;
+    return finish(originalPlan ? targetPlanId : planId);
   },
 
   // Marca um item como concluído — chamado pelo próprio ecrã de registo
@@ -2301,6 +2640,7 @@ async function runInitialLoad(set, get, userId) {
   // Uma troca de conta é sempre um primeiro carregamento, mesmo que essa
   // conta já tenha estado completa antes (A → B → A).
   const firstForUser = completeUserId !== userId || switching;
+  if (switching) dropPlanAnswers(userId);
   if (switching || firstForUser) set({ ...(switching ? EMPTY_DATA : {}), ...(firstForUser ? { dataPending: true } : {}) });
   // Auditoria B2: na troca de conta, os rascunhos da anterior saem; ao entrar, os antigos sem conta na chave também.
   if (switching) clearAllDrafts();

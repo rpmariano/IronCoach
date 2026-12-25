@@ -375,7 +375,7 @@ describe('pendingPlanResumeAlert — plano partido que ficou a meio', () => {
   it('parte 1 aceite, a 2 nunca pedida: devolve o candidato com a chave da mensagem e os factos', () => {
     const a = pendingPlanResumeAlert(base(), AGORA);
     expect(a.candidate).toMatchObject({ trigger: 'plan_resume', key: KEY });
-    expect(a).toMatchObject({ applied: true, acceptedFrom: '2026-10-26', acceptedTo: '2026-11-01', nextFrom: '2026-11-02', nextTo: '2026-11-08', until: '2026-11-29', part: 2, of: 5, raceName: 'Meia de Lisboa' });
+    expect(a).toMatchObject({ applied: true, acceptedFrom: '2026-10-26', acceptedTo: '2026-11-01', nextFrom: '2026-11-02', nextTo: '2026-11-08', until: '2026-11-08', part: 2, of: 2, raceName: null });
   });
 
   it('sem nada aceite antes da quebra: applied false (a semana anterior vem na mesma, para o texto)', () => {
@@ -384,7 +384,14 @@ describe('pendingPlanResumeAlert — plano partido que ficou a meio', () => {
     expect(a.candidate.key).toBe(KEY);
   });
 
-  it('a prova a que o plano vai (o until) dá o nome; sem prova nesse dia, null', () => {
+  it('a parte 3 em diante de uma cadeia antiga não se retoma', () => {
+    const c3 = { from: '2026-11-09', to: '2026-11-15', part: 3, of: 5, until: '2026-11-29' };
+    expect(pendingPlanResumeAlert(base({ coachMessages: [mensagem({ plan_continuation: c3 })] }), AGORA)).toBeNull();
+  });
+
+  it('a prova dá o nome se a semana que falta acaba no dia dela; sem prova nesse dia, null', () => {
+    const perto = [{ id: 'meia', name: 'Meia de Lisboa', date: '2026-11-08', status: 'agendada' }];
+    expect(pendingPlanResumeAlert(base({ raceEvents: perto }), AGORA).raceName).toBe('Meia de Lisboa');
     expect(pendingPlanResumeAlert(base({ raceEvents: [] }), AGORA).raceName).toBeNull();
   });
 
