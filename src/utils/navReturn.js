@@ -63,6 +63,8 @@ export function applyReturn(ret) {
     if (main) main.scrollTop = ret.scroll.main || 0;
   };
   const passo = () => {
+    // Sem janela (um teste que acabou com o temporizador a correr), nada a fazer: parava a publicação.
+    if (typeof window === 'undefined') return;
     if (pedido !== pedidos) { largar(); return; }
     vezes += 1;
     if (vezes < 3) { setTimeout(passo, 40); return; }
@@ -99,6 +101,8 @@ export function restoreTabPlace(tab) {
   markReturning();
   let vezes = 0;
   const passo = () => {
+    // Sem janela (um teste que acabou com o temporizador a correr), nada a fazer: parava a publicação.
+    if (typeof window === 'undefined') return;
     if (pedido !== pedidos) return;
     vezes += 1;
     try { window.scrollTo({ top: lugar.scroll.win, left: 0, behavior: 'instant' }); } catch { /* jsdom */ }
