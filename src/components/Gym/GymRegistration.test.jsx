@@ -420,30 +420,48 @@ describe('GymRegistration — registo manual também passa pelo Coach (analyze-g
     await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
   });
 
-  /* Revisão da ligação ao plano, 4: com os prints juntados entretanto, o «Anular» pode passar de 6; o limite diz-se
-     logo, com a frase de sempre, e não só ao enviar. */
-  it.each([[3, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
+  /* Revisão de 7674f3f8 (bloqueava), 3: o «Anular» do «Seguir sem os prints» vale só enquanto nada mudou nos prints:
+     sai ao juntar um print ou ao começar uma leitura. */
+  it.each(['juntar um print', 'começar uma leitura'])('o aviso do «Seguir sem os prints» sai ao %s', async (como) => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
     render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
     const juntaN = async (n, de) => {
+      const antes = document.querySelectorAll('img[alt^="Print"]').length;
       const files = Array.from({ length: n }, (_, i) => new File([`p${de + i}`], `p${de + i}.jpg`, { type: 'image/jpeg' }));
       fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
-      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(n));
+      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(antes + n));
     };
-    await juntaN(4, 0);
+    await juntaN(2, 0);
     await passarLeitura();
     escreverDuracao();
     fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
     gravarAssimSeHouver();
     fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
-    await juntaN(novos, 10);
-    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
-    // Bloco C, revisão, 1: nunca mais de 6. Se já não cabem, os prints não voltam.
-    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(diz ? novos : 4 + novos));
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    if (diz) expect(screen.getByText('Já tens 6 prints, o máximo. Tira um para juntar outro.')).toBeInTheDocument();
-    else expect(screen.queryByText(/Já tens 6 prints/)).toBeNull();
+    expect(await screen.findByText('Prints retirados.')).toBeInTheDocument();
+    await juntaN(1, 10);
+    if (como === 'começar uma leitura') fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText('Prints retirados.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+  });
+  it('o aviso «Print removido.» sai ao carregar em «Seguir sem os prints»', async () => {
+    const { ToastProvider } = await import('../shared/ToastProvider');
+    mocks.invoke.mockResolvedValue({ data: null, error: 'Amanhã continuo.', isQuota: true, quotaScope: 'day', status: 429 });
+    render(<ToastProvider><GymRegistration onClose={onClose} /></ToastProvider>);
+    const files = [0, 1, 2].map((i) => new File([`p${i}`], `p${i}.jpg`, { type: 'image/jpeg' }));
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
+    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(3));
+    await passarLeitura();
+    escreverDuracao();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar treino/ }));
+    gravarAssimSeHouver();
+    const seguir = await screen.findByRole('button', { name: 'Seguir sem os prints' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    expect(await screen.findByText('Print removido.')).toBeInTheDocument();
+    fireEvent.click(seguir);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText('Print removido.')).toBeNull();
   });
 
   /* #116 (2026-11-07): a falha de rede diz-se numa frase clara, nunca «Edge Function», e o «Tentar
@@ -2055,7 +2073,8 @@ describe('GymRegistration — o print trocado', () => {
     expect(screen.getByRole('button', { name: 'Ler outra vez' })).toBeInTheDocument();
   });
 
-  it('o caminho contrário: com outra leitura entretanto, o print volta por ler e os exercícios ficam como estão', async () => {
+  /* Revisão de 7674f3f8 (bloqueava): começar outra leitura tira o «Anular»; a leitura nova fica. */
+  it('o caminho contrário: com outra leitura entretanto, o «Anular» já não está e ficam os exercícios da nova', async () => {
     const { ToastProvider } = await import('../shared/ToastProvider');
     mocks.invoke.mockResolvedValueOnce(pv([ex('Remada', 8)])).mockResolvedValueOnce(pv([ex('Prensa', 10)]));
     render(<ToastProvider><GymRegistration onClose={vi.fn()} /></ToastProvider>);
@@ -2065,9 +2084,8 @@ describe('GymRegistration — o print trocado', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await ler(2);
     expect(nomes()).toEqual(['Prensa']);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Anular' })[0]);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(2));
-    expect(nomes()).toEqual(['Prensa']);
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(1);
   });
 
   /* Revisão do bloco A, print trocado, extra: «Seguir sem os prints» tirava os prints e deixava o exercício e a
@@ -2234,16 +2252,39 @@ describe('GymRegistration — o «Anular» dos prints tirados', () => {
   };
   beforeEach(() => { mocks.invoke.mockReset(); localStorage.clear(); useAppStore.setState({ profile: PROFILE, gymSessions: [] }); });
 
-  it.each([[6, 6, true], [5, 6, false]])('1) tirar um print, juntar %s e «Anular»: ficam %s prints; diz o limite? %s', async (novos, ficam, diz) => {
+  /* Revisão de 7674f3f8 (bloqueava): o aviso «Print removido.» vale só enquanto nada mudou nos prints. Sai logo que
+     comece uma leitura, se junte um print ou se feche o formulário. */
+  it.each(['juntar um print', 'começar uma leitura'])('1) o aviso «Print removido.» sai ao %s', async (como) => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'x', status: 500 });
     await montar();
-    await selectPhoto({ ler: false });
+    await juntaN(2, 0);
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await T(20);
-    await juntaN(novos, 10);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    if (como === 'juntar um print') await juntaN(1, 10);
+    else fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler outra vez/ }));
+    await T(30);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+  it('1) o contrário: sem mexer nos prints, o aviso fica e o «Anular» repõe o print', async () => {
+    await montar();
+    await juntaN(2, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
     await anular();
-    expect(nPrints()).toBe(ficam);
-    if (diz) expect(screen.getByText(LIMITE)).toBeInTheDocument();
-    else expect(screen.queryByText(LIMITE)).toBeNull();
+    expect(nPrints()).toBe(2);
+  });
+  /* Revisão de 7674f3f8, 4: o limite de 6 conta quando a imagem entra, depois de comprimir. */
+  it('1) dois prints escolhidos ao mesmo tempo com 5 à vista: entra um, e diz o limite', async () => {
+    await montar();
+    await juntaN(5, 0);
+    const input = document.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [new File(['x1'], 'x1.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(input, { target: { files: [new File(['x2'], 'x2.jpg', { type: 'image/jpeg' })] } });
+    await T(60);
+    expect(nPrints()).toBe(6);
+    expect(screen.getByText(LIMITE)).toBeInTheDocument();
   });
 
   it('2) dois prints tirados seguidos: um só aviso, e o «Anular» dele repõe os dois e a duração lida', async () => {
@@ -2275,20 +2316,4 @@ describe('GymRegistration — o «Anular» dos prints tirados', () => {
     expect(screen.queryByText('Print removido.')).toBeNull();
   });
 
-  it.each([
-    ['falha: o «Anular» repõe a duração', { data: null, error: 'x', status: 500 }, '43:00'],
-    ['o contrário, chega: o «Anular» repõe só o print, e fica a da leitura nova', null, '10:00'],
-  ])('4) tirar um print e reler, que %s', async (_n, falha, esperado) => {
-    mocks.invoke.mockResolvedValueOnce(leitura(2580)).mockResolvedValueOnce(falha || leitura(600));
-    await montar();
-    await juntaN(2, 0);
-    await ler(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
-    await T(20);
-    expect(duracao() ?? '').toBe('');
-    await ler(2);
-    await anular();
-    expect(nPrints()).toBe(2);
-    expect(duracao()).toBe(esperado);
-  });
 });

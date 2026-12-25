@@ -176,9 +176,6 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
-  /* `readGenRef` sobe a cada leitura que chega (bloco C, revisão, 4: como na avaliação): o «Anular» de um print
-     tirado repõe os valores, a não ser que tenha entrado uma leitura nova; uma releitura que falha não conta. */
-  const readGenRef = useRef(0);
   // #106: quantos prints havia na última tentativa de leitura (correu bem ou não).
   const [readAttempt, setReadAttempt] = useState(null);
   /* #106: as perguntas da Carol sobre o que leu nos prints (no máximo 3) e as respostas; seguem
@@ -514,6 +511,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
+    // Junta-se um print: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
       setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
@@ -524,7 +523,10 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        // O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4).
+        if (photosRef.current.length >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        photosRef.current = [...photosRef.current, { dataUrl, base64 }];
+        setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReviewedPhotos(null);
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
@@ -589,24 +591,20 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const restantes = photos.filter((_, i) => i !== idx);
     const lida = reviewedPhotos !== null && reviewedPhotos === photos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : lida;
-    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers, gen: readGenRef.current };
+    const antes = { form: formRef.current, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, reviewedPhotos, readAttempt, printQuestions, printAnswers };
     readSeqRef.current += 1;
     if (reading) setReading(false);
     // Os lidos saem logo, mesmo com outros prints lidos a ficar, que passam a estar por ler (3.ª ronda, 3).
     const levados = foiLido ? largarLidos() : null;
     if (!restantes.length) setReadNote(null);
     setPhotos(restantes); setReviewedPhotos(null); setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
-    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele; sem nada a meio
-       (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele. */
+    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação). Vale só enquanto nada mudou nos prints (revisão de
+       7674f3f8): começar uma leitura, juntar um print, «Seguir sem os prints» ou fechar tiram-no. Repõe exatamente o
+       que havia: o print no lugar dele, a leitura, os valores lidos e as perguntas. */
     mostrarAnular('Print removido.', () => {
-      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
       const agoraFotos = photosRef.current;
-      if (!agoraFotos.includes(removido)) {
-        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
-        photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
-        setPhotos(photosRef.current);
-      }
-      if (readGenRef.current !== antes.gen) return true; // leitura nova entretanto: o print volta por ler
+      photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+      setPhotos(photosRef.current);
       setReviewedPhotos(antes.reviewedPhotos); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
       if (levados) reporLidos(antes, levados);
       else { readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); }
@@ -672,6 +670,8 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
     const fromPhotos = photos.length > 0;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...photos];
+    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
     const haviaLeitura = reviewedPhotos !== null;
     setReading(true);
@@ -694,7 +694,6 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true });
       if (data?.error) throw saveRefusal(data.error);
 
-      readGenRef.current += 1;
       const result = mergePreview(formRef.current, data.preview, planBlocks, { fromRead, readExercises, gone: readGoneRef.current });
       const { patch } = result;
       if (result.algumValor) {
@@ -1162,28 +1161,19 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
                    desse print ficavam. O «Anular» devolve tudo. */
                 /* O «Anular» devolve só o que saiu e continua como ficou (revisão do bloco A, print trocado, 2.ª
                    ronda): o que ele escreveu entretanto fica. */
+                // O «Anular» de um print tirado sai: os prints mudam (revisão de 7674f3f8).
+                mostrarAnular.tirarTodos();
                 const f = formRef.current;
-                const antes = { photos, reviewedPhotos, form: f, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote };
+                const antes = { photos, reviewedPhotos, form: f, fromRead, readExercises, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, printQuestions, printAnswers };
                 readSeqRef.current += 1;
                 const levados = largarLidos();
                 setPhotos([]); setReviewedPhotos(null); analysis.reset(); setIsFormDirty(true);
+                /* O «Anular» vale só enquanto nada mudou nos prints (revisão de 7674f3f8): juntar um print ou começar uma
+                   leitura tira-o. Repõe exatamente o que havia; o que ele escreveu entretanto fica. */
                 mostrarAnular(antes.photos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-                  // Os prints juntados entretanto ficam, a seguir aos que voltam (como na corrida; a prova ao acaso).
-                  /* Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabem, os prints não voltam, nem o que veio
-                     deles, e diz-se o limite. */
-                  const agoraFotos = photosRef.current;
-                  const voltam = [...antes.photos, ...agoraFotos.filter((p) => !antes.photos.includes(p))];
-                  if (voltam.length > MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
-                  photosRef.current = voltam; setPhotos(voltam);
-                  /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): o print juntado e lido
-                     entretanto continua lido. */
-                  const lidosAgora = readPhotosRef.current || [];
-                  const lidosAntes = antes.readPhotos || (antes.reviewedPhotos !== null && antes.reviewedPhotos === antes.photos.length ? antes.photos : []);
+                  photosRef.current = antes.photos; setPhotos(antes.photos);
                   reporLidos(antes, levados);
-                  if (lidosAgora.length) {
-                    readPhotosRef.current = [...lidosAntes, ...lidosAgora.filter((p) => !lidosAntes.includes(p))];
-                    setReviewedPhotos((cur) => (cur || 0) + (antes.reviewedPhotos || 0));
-                  } else setReviewedPhotos(antes.reviewedPhotos);
+                  setReviewedPhotos(antes.reviewedPhotos); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
                   return true;
                 }, { encadear: false });
               }

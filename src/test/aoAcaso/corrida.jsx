@@ -9,6 +9,9 @@
    - trocar de treino do plano ou de prova muda os alvos e os vazios, nunca os lidos nem os escritos; os alvos da prova
      substituem todos os do treino (a duração fica vazia) e o treino deixa de estar ligado;
    - «Seguir sem os prints» larga os lidos, e o «Anular» devolve os prints e o que saiu e continua igual;
+   - o «Anular» de um print tirado e o do «Seguir sem os prints» valem só enquanto nada mudou nos prints: juntar um
+     print, começar uma leitura ou «Seguir sem os prints» tiram-nos (revisão de 7674f3f8); dois tirados seguidos dão
+     um só aviso, que repõe os dois;
    - recarregar guarda tudo; o que se guarda é o que está no ecrã, e nunca um valor de um print que já saiu;
    - as parciais lidas são lidas como os outros campos: tirar o print de onde vieram, ou «Seguir sem os prints», tira-as;
    - o treino do plano que se conclui é o ligado (o do «Registar» no Início, ou o escolhido em «Usar o plano»); escolher uma
@@ -81,7 +84,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
     for (const f of Object.keys(IDS)) c[f] = a[f] ? { v: a[f], o: 'alvo', p: null } : { v: '', o: 'vazio', p: null };
     return { alvos: a, c, fotos: [], lidos: null, saiu: false, prova: prova0, kind: prova0 ? 'prova' : 'treino', plano: null, livre: false, leitura: null, tentou: false, lida: false, ligado: cenario === 'inicio' ? 'A' : null, parc: null };
   };
-  let m = novo(); let sujo = false; let prints = 0; let anula = null;
+  let m = novo(); let sujo = false; let prints = 0; let anula = null; let desfaz = null;
   const larga = (keys) => { for (const f of keys) { if (m.c[f].o !== 'lido') continue; const a = m.alvos[f] || (f === 'tipo' ? 'continuo' : ''); m.c[f] = { v: a, o: a ? 'alvo' : 'vazio', p: null }; } };
   const troca = (n) => {
     const novos = { dist: '', dur: '', dplus: '', hora: '', tipo: '', ...n };
@@ -129,20 +132,30 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File([`p${pid}`], `p${pid}.jpg`, { type: 'image/jpeg' })] } });
       await T(5); if (fotosNoEcra() !== n + 1) return `${nome}: print não entrou (${fotosNoEcra()})`;
       m.fotos.push({ pid, c: op.c }); m.lida = false; m.tentou = false; sujo = true;
+      anula = null; desfaz = null; // juntar um print tira os dois «Anular»
     }
     if (op.t === 'tira') {
       if (!m.fotos.length) continue;
       const i = op.i % m.fotos.length; const f = m.fotos[i];
+      const antesTira = JSON.parse(JSON.stringify(m));
       fireEvent.click(screen.getByRole('button', { name: `Remover print ${i + 1}` })); await T(5);
       m.fotos.splice(i, 1); m.lida = false; m.tentou = false; m.leitura = null; pend = null; sujo = true;
       // Regra (print trocado, 3.ª ronda, 3): tirar um print lido larga logo todos os lidos; os que ficam passam a estar por ler.
-      if (m.lidos && m.lidos.includes(f.pid)) { larga(Object.keys(IDS)); m.lidos = null; m.saiu = false; m.parc = null; }
+      const foi = [];
+      if (m.lidos && m.lidos.includes(f.pid)) {
+        const eram = Object.fromEntries(Object.keys(IDS).map((k) => [k, m.c[k].o]));
+        larga(Object.keys(IDS)); m.lidos = null; m.saiu = false; m.parc = null;
+        for (const k of Object.keys(IDS)) if (eram[k] === 'lido') foi.push([k, m.c[k].v]);
+      }
+      // Dois tirados seguidos: um só aviso, que repõe os dois (o de antes do primeiro).
+      desfaz = desfaz ? { antes: desfaz.antes, foi: [...desfaz.foi, ...foi] } : { antes: antesTira, foi };
     }
     if (op.t === 'ler') {
       if (!m.fotos.length || m.leitura) continue;
       const b = btn(/Ler e preencher|Ler os prints|Reler|Ler outra vez|Ler de novo|Tentar outra vez/); if (!b) continue;
       fireEvent.click(b); await T(0); if (!pend) return `${nome}: não pediu a leitura`;
       m.leitura = { fotos: m.fotos.map((x) => ({ ...x })), op };
+      anula = null; desfaz = null; // começar uma leitura tira os dois «Anular»
     }
     if (op.t === 'fim' || (op.t === 'ler' && op.ja)) {
       if (!m.leitura || !pend) continue;
@@ -207,14 +220,14 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
     }
     if (op.t === 'recarrega') {
       if (!sujo) continue;
-      await T(620); window.dispatchEvent(new Event('pagehide')); r.unmount(); m.leitura = null; pend = null; anula = null;
+      await T(620); window.dispatchEvent(new Event('pagehide')); r.unmount(); m.leitura = null; pend = null; anula = null; desfaz = null;
       r = monta(); await T(10); abre(); await T(0);
       if (fotosNoEcra() !== m.fotos.length) return `${nome}: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
       m.tentou = false;
     }
     if (op.t === 'novo') {
       const b = btn(/^Começar de novo$/); if (!b) continue;
-      await T(620); const antes = JSON.parse(JSON.stringify(m)); fireEvent.click(b); await T(15); abre(); m = novo(); pend = null; anula = null;
+      await T(620); const antes = JSON.parse(JSON.stringify(m)); fireEvent.click(b); await T(15); abre(); m = novo(); pend = null; anula = null; desfaz = null;
       const c = compara('Começar de novo'); if (c) return c;
       if (fotosNoEcra()) return 'Começar de novo: ficaram prints';
       if (op.anula) {
@@ -230,6 +243,7 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       const s = btn(/Seguir sem os prints/); if (!s) continue;
       const antes = JSON.parse(JSON.stringify(m));
       fireEvent.click(s); await T(10);
+      desfaz = null; // «Seguir sem os prints» tira o «Anular» do print tirado
       const eram = Object.fromEntries(Object.keys(IDS).map((f) => [f, m.c[f].o]));
       larga(Object.keys(IDS));
       const foi = Object.keys(IDS).filter((f) => eram[f] === 'lido').map((f) => [f, m.c[f].v]);
@@ -240,15 +254,20 @@ export async function corre(mocks, cenario, ops, { log = null } = {}) {
       if (!anula) continue;
       const a = btn(/^Anular$/); if (!a) { anula = null; continue; }
       fireEvent.click(a); await T(10); const A = anula; anula = null;
-      // Nunca mais de 6 (bloco C, revisão, 1): se já não cabem, nada volta.
-      if (A.antes.fotos.length + m.fotos.length > 6) { if (fotosNoEcra() !== m.fotos.length) return `Anular acima de 6: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`; continue; }
-      // Volta só o que saiu e continua como ficou; os prints voltam.
-      for (const [f, v] of A.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito' && m.c[f].o !== 'lido') m.c[f] = { ...A.antes.c[f] };
-      const lidosJa = m.lidos && m.lidos.length ? m.lidos : null; const lidosAntes = A.antes.lidos || (A.antes.lida ? A.antes.fotos.map((x) => x.pid) : []);
-      // Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3).
-      m.lidos = lidosJa ? [...lidosAntes, ...lidosJa.filter((x) => !lidosAntes.includes(x))] : A.antes.lidos; m.lida = lidosJa ? A.antes.lida && m.lida : A.antes.lida;
-      m.fotos = [...A.antes.fotos, ...m.fotos]; m.tentou = lidosJa ? m.lida : A.antes.tentou; m.leitura = null; m.parc = A.antes.parc;
+      // Nada mudou nos prints desde então: volta exatamente o que havia; o que ele escreveu entretanto fica.
+      for (const [f, v] of A.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito') m.c[f] = { ...A.antes.c[f] };
+      m.fotos = A.antes.fotos; m.lidos = A.antes.lidos; m.lida = A.antes.lida; m.tentou = A.antes.tentou; m.saiu = A.antes.saiu; m.leitura = null; m.parc = A.antes.parc;
       if (fotosNoEcra() !== m.fotos.length) return `Anular: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
+    }
+    if (op.t === 'desfaz') {
+      // O «Anular» do print tirado (revisão de 7674f3f8, 6).
+      if (!desfaz) continue;
+      const a = btn(/^Anular$/); if (!a) return `${nome}: sem o «Anular» do print tirado`;
+      fireEvent.click(a); await T(10); const D = desfaz; desfaz = null;
+      for (const [f, v] of D.foi) if (nrm(m.c[f].v) === nrm(v) && m.c[f].o !== 'escrito') m.c[f] = { ...D.antes.c[f] };
+      m.fotos = D.antes.fotos; m.lidos = D.antes.lidos; m.lida = D.antes.lida; m.tentou = D.antes.tentou; m.saiu = D.antes.saiu; m.leitura = null; pend = null; m.parc = D.antes.parc;
+      if (fotosNoEcra() !== m.fotos.length) return `Anular do print: prints ${fotosNoEcra()} em vez de ${m.fotos.length}`;
+      const c = compara('Anular do print'); if (c) return c;
     }
     if (op.t === 'diploma') {
       if (!m.prova) continue;
@@ -312,7 +331,7 @@ export function gera(R, cenario, n, { sem = [] } = {}) {
   const F = ['dist', 'dur', 'dplus', 'fc', 'hora', 'tipo', ...(cenario === 'hub' || cenario === 'provas' ? ['of', 'pos'] : [])];
   const pick = (a) => a[Math.floor(R() * a.length)];
   const cont = () => { const c = {}; for (const f of F) if (R() < 0.55) c[f] = LID[f](R); if (R() < 0.3) c.parc = LID.parc(R); return c; };
-  const pesos = [['escreve', 4], ['apaga', 1], ['mesmo', 1.5], ['junta', 4], ['tira', 3], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 0.8], ['anula', 1],
+  const pesos = [['escreve', 4], ['apaga', 1], ['mesmo', 1.5], ['junta', 4], ['tira', 3], ['ler', 6], ['fim', 5], ['recarrega', 1], ['novo', 0.4], ['segue', 0.8], ['anula', 1], ['desfaz', 1.5],
     ...(cenario === 'planos' ? [['plano', 3]] : cenario === 'provas' ? [['prova', 3]] : cenario === 'livre' ? [['plano', 1.5], ['prova', 1.5], ['treino', 1]] : cenario === 'inicio' ? [['prova', 1]] : []),
     ...(cenario === 'hub' ? [['diploma', 1.5]] : [])].filter(([t]) => !sem.includes(t));
   const tot = pesos.reduce((a, b) => a + b[1], 0); const out = [];

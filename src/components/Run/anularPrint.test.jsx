@@ -84,7 +84,8 @@ describe('corrida: «Anular» ao tirar um print', () => {
     expect(campo('rr-distancia')).toBe('12');
   });
 
-  it('o caminho contrário: com outra leitura entretanto, o print volta por ler e os valores ficam como estão', async () => {
+  /* Revisão de 7674f3f8 (bloqueava): começar outra leitura tira o «Anular»; a leitura nova fica. */
+  it('o caminho contrário: com outra leitura entretanto, o «Anular» já não está e ficam os valores da nova', async () => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1 })).mockResolvedValueOnce(lido({ distance_km: 10 }));
     montar();
     await juntar(1);
@@ -93,8 +94,7 @@ describe('corrida: «Anular» ao tirar um print', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await ler(2);
     expect(campo('rr-distancia')).toBe('10');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Anular' })[0]);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(2));
-    expect(campo('rr-distancia')).toBe('10');
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Remover print \d$/ })).toHaveLength(1);
   });
 });

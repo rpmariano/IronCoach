@@ -161,7 +161,8 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     expect(peso() ?? '').toBe('');
   });
 
-  it('«Anular» sem leitura nova repõe o valor; com leitura nova, só o print, por ler', async () => {
+  /* Revisão de 7674f3f8 (bloqueava): com leitura nova, o «Anular» já não está; fica a leitura nova. */
+  it('«Anular» sem leitura nova repõe o valor; com leitura nova, o «Anular» já não está', async () => {
     mocks.invoke.mockResolvedValueOnce(lido(80.1)).mockResolvedValueOnce(lido(70.4));
     const { ToastProvider } = await import('../shared/ToastProvider');
     render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
@@ -180,11 +181,8 @@ describe('revisão da 20.ª: lido ou escrito, na avaliação', () => {
     await juntarPrint(1);
     await ler(2);
     expect(peso()).toBe('70,4');
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Anular' })).at(-1));
-    expect(await screen.findByAltText('Print 2')).toBeInTheDocument();
-    expect(peso()).toBe('70,4');
-    // Por ler: o «Guardar» espera pela leitura nova.
-    await waitFor(() => expect(guardar()).toBeDisabled());
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    expect(screen.queryByAltText('Print 2')).toBeNull();
   });
 
   /* Revisão da 20.ª, ponto 6 (muda a decisão da 19.ª): com outro print lido que fica, o valor fica à vista
@@ -351,16 +349,38 @@ describe('avaliação: o «Anular» dos prints tirados', () => {
     return render(<ToastProvider><BodyRegistration onClose={vi.fn()} /></ToastProvider>);
   };
 
-  it.each([[6, 6, true], [5, 6, false]])('1) tirar um print, juntar %s e «Anular»: ficam %s prints; diz o limite? %s', async (novos, ficam, diz) => {
+  /* Revisão de 7674f3f8 (bloqueava): o aviso «Print removido.» vale só enquanto nada mudou nos prints. Sai logo que
+     comece uma leitura, se junte um print ou se feche o formulário. */
+  it.each(['juntar um print', 'começar uma leitura'])('1) o aviso «Print removido.» sai ao %s', async (como) => {
+    mocks.invoke.mockResolvedValue({ data: null, error: 'x', status: 500 });
     await montar();
-    await juntaN(1, 0);
+    await juntaN(2, 0);
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await T(20);
-    await juntaN(novos, 10);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    if (como === 'juntar um print') await juntaN(1, 10);
+    else fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints|Ler outra vez/ }));
+    await T(30);
+    expect(screen.queryByText('Print removido.')).toBeNull();
+  });
+  it('1) o contrário: sem mexer nos prints, o aviso fica e o «Anular» repõe o print', async () => {
+    await montar();
+    await juntaN(2, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
     await anular();
-    expect(nPrints()).toBe(ficam);
-    if (diz) expect(screen.getByText(LIMITE)).toBeInTheDocument();
-    else expect(screen.queryByText(LIMITE)).toBeNull();
+    expect(nPrints()).toBe(2);
+  });
+  /* Revisão de 7674f3f8, 4: o limite de 6 conta quando a imagem entra, depois de comprimir. */
+  it('1) dois prints escolhidos ao mesmo tempo com 5 à vista: entra um, e diz o limite', async () => {
+    await montar();
+    await juntaN(5, 0);
+    const input = document.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [new File(['x1'], 'x1.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(input, { target: { files: [new File(['x2'], 'x2.jpg', { type: 'image/jpeg' })] } });
+    await T(60);
+    expect(nPrints()).toBe(6);
+    expect(screen.getByText(LIMITE)).toBeInTheDocument();
   });
 
   it('2) dois prints tirados seguidos: um só aviso, e o «Anular» dele repõe os dois e o peso lido', async () => {

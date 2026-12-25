@@ -528,25 +528,20 @@ describe('corrida: «Seguir sem os prints»', () => {
     expect(dist()).toBe('21,1');
     expect(fc()).toBe('160');
   });
-  /* Revisão da ligação ao plano, 4: com os prints juntados entretanto, o «Anular» pode passar de 6; o limite diz-se logo. */
-  it.each([[3, true], [1, false]])('«Seguir sem os prints» com 4, juntar %s e «Anular»: diz o limite? %s', async (novos, diz) => {
+  /* Revisão de 7674f3f8 (bloqueava), 3: o «Anular» do «Seguir sem os prints» vale só enquanto nada mudou nos prints:
+     sai ao juntar um print ou ao começar uma leitura. */
+  it.each(['juntar um print', 'começar uma leitura'])('o aviso do «Seguir sem os prints» sai ao %s', async (como) => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    const juntaN = async (n, de) => {
-      const files = Array.from({ length: n }, (_, i) => new File([`p${de + i}`], `p${de + i}.jpg`, { type: 'image/jpeg' }));
-      fireEvent.change(document.querySelector('input[type="file"]'), { target: { files } });
-      await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(n));
-    };
-    await juntaN(4, 0);
+    await juntar(1);
     await ler(1);
     await seguir();
-    await juntaN(novos, 10);
-    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
-    // Bloco C, revisão, 1: nunca mais de 6. Se já não cabem, os prints não voltam.
-    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(diz ? novos : 4 + novos));
-    await T(20);
-    if (diz) expect(screen.getByText('Já tens 6 prints, o máximo. Tira um para juntar outro.')).toBeInTheDocument();
-    else expect(screen.queryByText(/Já tens 6 prints/)).toBeNull();
+    expect(screen.getByText('Print retirado.')).toBeInTheDocument();
+    await juntar(1);
+    if (como === 'começar uma leitura') fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints/ }));
+    await T(30);
+    expect(screen.queryByText('Print retirado.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
   });
   it('o caminho contrário: a distância que ele escreveu fica, e o «Anular» não lha tira', async () => {
     mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1, duration_seconds: 6000, avg_heart_rate_bpm: 160 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
@@ -680,54 +675,6 @@ describe('corrida: o alvo do plano no tempo oficial, ao escolher uma prova', () 
   });
 });
 
-/* Bloco C, revisão, D4: o «Anular» do «Seguir sem os prints», com outro print lido entretanto, junta também o que só
-   os prints sabem (read_details) e as perguntas da Carol. A app, a temperatura e a pergunta do 1.º perdiam-se. */
-describe('corrida: o «Anular» do «Seguir sem os prints» junta os detalhes e as perguntas', () => {
-  const T = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
-  const Q = { id: 'r1', kind: 'contexto', topic: 'local', item_name: null, question: 'Foi na passadeira?', options: ['Sim', 'Não'], assumed: 'Não', answer: null, answered_at: null };
-  const Q2 = { ...Q, id: 'r2', question: 'Foi com calor?' };
-  const guardar = async () => {
-    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
-    const p = await screen.findByRole('button', { name: /Prosseguir sem estas métricas/i }, { timeout: 1500 }).catch(() => null);
-    if (p) fireEvent.click(p);
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(4));
-    return mocks.invoke.mock.calls[3][1].body;
-  };
-  const percurso = async (segunda) => {
-    mocks.invoke
-      .mockResolvedValueOnce({ data: { preview: { distance_km: 21.1, duration_seconds: 6000, source_app: 'Garmin', temperature_c: 18, regularity_score: 80 }, questions: [Q] }, error: null })
-      .mockResolvedValueOnce({ data: null, error: 'x', status: 500 }) // guardar falha: oferece «Seguir sem os prints»
-      .mockResolvedValueOnce(segunda)
-      .mockResolvedValue({ data: { run: { id: 'run-d4', kind: 'treino', distance_km: 21.1, duration_seconds: 6000, date: '2026-12-25' } }, error: null });
-    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    await juntar(1);
-    await ler(1);
-    fireEvent.click(within(await screen.findByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
-    await T(30);
-    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [new File(['p9'], 'p9.jpg', { type: 'image/jpeg' })] } });
-    await waitFor(() => expect(document.querySelectorAll('img[alt^="Print"]').length).toBe(1));
-    await ler(3);
-    await T(30);
-    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }));
-    await T(30);
-  };
-  it('a temperatura, a app e a regularidade do 1.º print e a pergunta dele, com a resposta, voltam e seguem ao guardar', async () => {
-    await percurso({ data: { preview: { avg_heart_rate_bpm: 150, temperature_c: 20 }, questions: [Q2] }, error: null });
-    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('carol-question-r2')).toBeInTheDocument();
-    const body = await guardar();
-    // A leitura nova ganha no que as duas trazem (a temperatura); o resto do 1.º fica.
-    expect(body.read_details).toEqual(expect.objectContaining({ source_app: 'Garmin', regularity_score: 80, temperature_c: 20 }));
-  });
-  it('a releitura do print novo falha: volta a pergunta do 1.º, com a resposta, e nenhuma outra', async () => {
-    await percurso({ data: null, error: 'x', status: 500 });
-    expect(within(screen.getByTestId('carol-question-r1')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByTestId('carol-question-r2')).toBeNull();
-  });
-});
-
 /* Revisão da ligação ao plano, 3: reler que falha (429, rede) mantém o que estava lido, a pergunta e a resposta, como
    nas refeições. Os números saíam do ecrã e «Guardar corrida» enviava-os sem se verem. */
 describe('corrida: reler que falha', () => {
@@ -796,30 +743,49 @@ describe('corrida: o «Anular» dos prints tirados', () => {
   const anular = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Anular' })); await T(40); };
   const reler = () => fireEvent.click(screen.getByRole('button', { name: /Ler e preencher|Ler os prints|Ler outra vez/ }));
 
-  it.each([[6, 6, true], [5, 6, false]])('1) tirar um print, juntar %s e «Anular»: ficam %s prints; diz o limite? %s', async (novos, ficam, diz) => {
+  /* Revisão de 7674f3f8 (bloqueava): o aviso «Print removido.» vale só enquanto nada mudou nos prints. Sai logo que
+     comece uma leitura, se junte um print, se carregue em «Seguir sem os prints» ou se feche o formulário. */
+  it.each(['juntar um print', 'começar uma leitura', '«Seguir sem os prints»'])('1) o aviso «Print removido.» sai ao %s', async (como) => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10, duration_seconds: 3000 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    await juntar(1);
+    await juntaN(3, 0);
+    await ler(1);
+    if (como === '«Seguir sem os prints»') {
+      fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
+      await screen.findByRole('button', { name: 'Seguir sem os prints' });
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
     await T(20);
-    await juntaN(novos, 10);
-    await anular();
-    expect(nPrints()).toBe(ficam);
-    if (diz) expect(screen.getByText(LIMITE)).toBeInTheDocument();
-    else expect(screen.queryByText(LIMITE)).toBeNull();
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
+    if (como === 'juntar um print') await juntaN(1, 10);
+    if (como === 'começar uma leitura') reler();
+    if (como === '«Seguir sem os prints»') fireEvent.click(screen.getByRole('button', { name: 'Seguir sem os prints' }));
+    await T(30);
+    expect(screen.queryByText('Print removido.')).toBeNull();
   });
-
-  it('1) «Seguir sem os prints» e «Anular» com os prints já no limite: não voltam, e diz o limite', async () => {
-    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 10 })).mockResolvedValue({ data: null, error: 'x', status: 500 });
+  it('1) o contrário: escrever um valor não tira o aviso, e o «Anular» repõe o print', async () => {
+    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 12, duration_seconds: 3000 }));
     render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
     await juntaN(2, 0);
     await ler(1);
-    fireEvent.click(screen.getByRole('button', { name: /^Guardar corrida$/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Seguir sem os prints' }));
-    await T(30);
-    await juntaN(5, 10);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover print 1' }));
+    await T(20);
+    fireEvent.change(document.getElementById('rr-distancia'), { target: { value: '10' } });
+    await T(20);
+    expect(screen.getByText('Print removido.')).toBeInTheDocument();
     await anular();
-    expect(nPrints()).toBe(5);
-    expect(dist() ?? '').toBe('');
+    expect(nPrints()).toBe(2);
+    expect(dist()).toBe('10');
+  });
+  /* Revisão de 7674f3f8, 4: o limite de 6 conta quando a imagem entra, depois de comprimir. */
+  it('1) dois prints escolhidos ao mesmo tempo com 5 à vista: entra um, e diz o limite', async () => {
+    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
+    await juntaN(5, 0);
+    const input = document.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [new File(['x1'], 'x1.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(input, { target: { files: [new File(['x2'], 'x2.jpg', { type: 'image/jpeg' })] } });
+    await T(60);
+    expect(nPrints()).toBe(6);
     expect(screen.getByText(LIMITE)).toBeInTheDocument();
   });
 
@@ -852,24 +818,6 @@ describe('corrida: o «Anular» dos prints tirados', () => {
     expect(screen.queryByText('Print removido.')).toBeNull();
   });
 
-  it.each([
-    ['falha: o «Anular» repõe os valores', { data: null, error: 'x', status: 500 }, '21,1'],
-    ['o contrário, chega: o «Anular» repõe só o print, e ficam os da leitura nova', lido({ distance_km: 5 }), '5'],
-  ])('4) tirar um print e reler, que %s', async (_n, releitura, esperado) => {
-    mocks.invoke.mockResolvedValueOnce(lido({ distance_km: 21.1 })).mockResolvedValueOnce(releitura);
-    render(<ToastProvider><RunRegistration onClose={vi.fn()} /></ToastProvider>);
-    await juntaN(2, 0);
-    await ler(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Remover print 2' }));
-    await T(20);
-    expect(dist() ?? '').toBe('');
-    reler();
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
-    await T(80);
-    await anular();
-    expect(nPrints()).toBe(2);
-    expect(dist()).toBe(esperado);
-  });
 });
 
 /* Revisão de 27eda745, 1: ler, juntar ou tirar um print e a releitura falhar escondia os campos (voltava ao passo do

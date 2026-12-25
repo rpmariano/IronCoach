@@ -27,14 +27,18 @@ export function showUndoToast(showToast, message, undo, { afterUndo, ...options 
    «Anular» dele desfaz os dois, do último para o primeiro. Fechar o formulário tira o aviso. Se um passo devolver uma
    frase (o limite de prints), para aí e diz-a. `{ encadear: false }`: um aviso à parte, que não tira nem desfaz o
    anterior (o «Seguir sem os prints»), mas sai também ao fechar. */
+/* `mostrar.tirarTodos()` (revisão de 7674f3f8; bloqueava): o «Anular» de um print vale só enquanto nada mudou nos
+   prints. Quem chama tira os avisos logo que comece uma leitura, se junte um print ou se carregue em «Seguir sem os
+   prints»; assim o «Anular» repõe exatamente o que havia, sem cruzamentos com o que veio depois. */
 export function useUndoToastChain(showToast) {
   const pendenteRef = useRef(null);
   const aParteRef = useRef(new Set());
-  useEffect(() => () => {
+  const tirarTodos = useCallback(() => {
     pendenteRef.current?.tirar?.(); pendenteRef.current = null;
     aParteRef.current.forEach((tirar) => tirar?.()); aParteRef.current.clear();
   }, []);
-  return useCallback((message, undo, { encadear = true } = {}) => {
+  useEffect(() => tirarTodos, [tirarTodos]);
+  const mostrar = useCallback((message, undo, { encadear = true } = {}) => {
     if (!showToast) return undefined;
     if (!encadear) {
       let tirar = null;
@@ -58,4 +62,6 @@ export function useUndoToastChain(showToast) {
     });
     return proprio.tirar;
   }, [showToast]);
+  mostrar.tirarTodos = tirarTodos;
+  return mostrar;
 }

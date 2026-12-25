@@ -63,19 +63,18 @@ describe('registo de ginásio: sequências escritas à mão', () => {
     ]);
     expect(f).toBeNull();
   });
-  /* Achado pela prova ao acaso (semente 5085): «Seguir sem os prints», juntar outro print e «Anular» perdia o print
-     juntado entretanto. Os dois ficam. */
-  it('«Seguir sem os prints», juntar outro print e «Anular»: ficam os dois', async () => {
+  /* Revisão de 7674f3f8 (bloqueava): o «Anular» vale só enquanto nada mudou nos prints. Juntar outro print tira-o. */
+  it('«Seguir sem os prints», juntar outro print: o «Anular» já não está', async () => {
     const f = await corre(mocks, 'livre', [
-      { t: 'junta', c: {}, ex: [] }, { t: 'ler', ja: true, vazia: true }, { t: 'segue' }, { t: 'junta', c: {}, ex: [] }, { t: 'anula' },
+      { t: 'junta', c: { cal: 300 }, ex: [10] }, { t: 'ler', ja: true }, { t: 'segue' }, { t: 'junta', c: { fcm: 130 }, ex: [5] }, { t: 'anula' }, { t: 'guarda' },
     ]);
     expect(f).toBeNull();
   });
-  /* Revisão da ligação ao plano, 3: o print juntado e lido entre o «Seguir» e o «Anular» continua lido. */
-  it('«Seguir sem os prints», juntar e ler outro print, «Anular» e tirar esse: o que veio dele sai', async () => {
+  /* Revisão de 7674f3f8, 2 e 6: dois prints lidos tirados seguidos dão um só aviso, que repõe os dois e o que foi lido. */
+  it('ler dois prints, tirar os dois e «Anular»: voltam os prints, os campos e os blocos lidos', async () => {
     const f = await corre(mocks, 'livre', [
-      { t: 'junta', c: { cal: 300 }, ex: [10] }, { t: 'ler', ja: true }, { t: 'segue' }, { t: 'junta', c: { fcm: 130 }, ex: [5] }, { t: 'ler', ja: true },
-      { t: 'anula' }, { t: 'tira', i: 1 }, { t: 'guarda' },
+      { t: 'junta', c: { cal: 300 }, ex: [10] }, { t: 'junta', c: { fcm: 130 }, ex: [5] }, { t: 'ler', ja: true }, { t: 'tira', i: 0 }, { t: 'tira', i: 0 },
+      { t: 'desfaz' }, { t: 'guarda' },
     ]);
     expect(f).toBeNull();
   });

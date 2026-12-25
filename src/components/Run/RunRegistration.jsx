@@ -574,9 +574,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   const pendingReadIdxRef = useRef(null);
   const readGoneRef = useRef(false);
   const readSeqRef = useRef(0);
-  /* `readGenRef` sobe a cada leitura que chega (bloco C, revisão, 4: como na avaliação): o «Anular» de um print
-     tirado repõe os valores, a não ser que tenha entrado uma leitura nova; uma releitura que falha não conta. */
-  const readGenRef = useRef(0);
   
   // Competition specifics (when runKind === 'competicao')
   // Em modo prova o tempo oficial começa VAZIO — é o resultado, e pré-enchê-lo
@@ -1588,6 +1585,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
+    // Junta-se um print: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     // Os prints da corrida já gravada que não estão à vista (rascunho
     // reaberto e ainda por carregar) contam para o limite: a reanálise
     // mantém-nos, e o servidor recusa mais de MAX_PHOTOS no total.
@@ -1607,7 +1606,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setRunPhotos(prev => [...prev, { dataUrl, base64 }]);
+        /* O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4): enquanto comprimia, os
+           prints podiam ter mudado. */
+        if (runPhotosRef.current.length + hiddenKept >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        runPhotosRef.current = [...runPhotosRef.current, { dataUrl, base64 }];
+        setRunPhotos(runPhotosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReadState(null);
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
@@ -1638,24 +1641,20 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
      também, como no ginásio. O «Anular» devolve só o que saiu e continua como ficou: o que ele escreveu
      entretanto fica. */
   const seguirSemOsPrints = () => {
+    // O «Anular» de um print tirado sai: os prints mudam (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     const novos = runPhotos.filter((p) => p.base64);
-    const antes = { fotos: runPhotos, origens: origensRef.current, valores: valoresAgora(), readState, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, printQuestions, printAnswers, sourceApp: runSourceApp };
+    const antes = { fotos: runPhotos, origens: origensRef.current, valores: valoresAgora(), readState, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, printQuestions, printAnswers };
     readSeqRef.current += 1;
     if (reading) setReading(false);
     const levados = largarOsLidos();
     analysis.reset(); setRunPhotos((prev) => prev.filter((p) => !p.base64)); setReadState(null); setManualOpenV2(true); setIsFormDirty(true);
     if (!novos.length || !toast?.showToast) return;
+    /* O «Anular» vale só enquanto nada mudou nos prints (revisão de 7674f3f8): juntar um print ou começar uma leitura
+       tira-o. Repõe exatamente o que havia: os prints, os valores lidos, a leitura e as perguntas; o que ele escreveu
+       entretanto fica. */
     mostrarAnular(novos.length === 1 ? 'Print retirado.' : 'Prints retirados.', () => {
-      /* Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabem, os prints não voltam, nem o que veio deles,
-         e diz-se o limite. */
-      const agoraFotos = runPhotosRef.current;
-      const voltam = antes.fotos.filter((p) => p.base64 || agoraFotos.includes(p)).concat(agoraFotos.filter((p) => !antes.fotos.includes(p)));
-      if (voltam.length > MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
-      runPhotosRef.current = voltam; setRunPhotos(voltam);
-      /* Os lidos de antes juntam-se aos lidos entretanto (revisão da ligação ao plano, 3): repor só os de antes deixava
-         o print juntado e lido entretanto por ler, e se depois saía, o valor dele gravava-se. */
-      const lidosAgora = readPhotosRef.current || [];
-      const lidosAntes = antes.readPhotos || (antes.readState ? antes.fotos : []);
+      runPhotosRef.current = antes.fotos; setRunPhotos(antes.fotos);
       const agora = valoresAgora();
       let marks = origensRef.current;
       for (const [k, ficou] of Object.entries(levados.sets)) {
@@ -1666,18 +1665,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       setOrigens(marks);
       if (levados.parciais && !(agora.splits || []).length) { setSplits(levados.parciais.lista); parciaisLidasRef.current = levados.parciais.sig; }
       if (levados.zonas && !(agora.hrZones || []).length) { setHrZones(levados.zonas.lista); zonasLidasRef.current = levados.zonas.sig; }
-      if (lidosAgora.length) {
-        readPhotosRef.current = [...lidosAntes, ...lidosAgora.filter((p) => !lidosAntes.includes(p))];
-        /* O que só os prints sabem e as perguntas da Carol juntam-se também (bloco C, revisão, D4): a app, a temperatura,
-           a regularidade e a hidratação lidas do 1.º print perdiam-se, e a pergunta dele com a resposta. A leitura
-           nova ganha no que as duas trazem. */
-        setReadState((cur) => (cur ? { ...cur, count: (cur.count || 0) + (antes.readState?.count || 0), details: { ...(antes.readState?.details || {}), ...(cur.details || {}) } } : antes.readState));
-      } else { setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; }
-      // Com ou sem leitura entretanto (uma leitura que falha tira as perguntas).
-      setPrintQuestions((cur) => [...(cur || []), ...(antes.printQuestions || []).filter((q) => !(cur || []).some((c) => c.id === q.id))]);
-      setPrintAnswers((cur) => ({ ...(antes.printAnswers || {}), ...(cur || {}) }));
-      setRunSourceApp((cur) => cur || antes.sourceApp);
-      readGoneRef.current = antes.readGone;
+      setReadState(antes.readState); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone;
+      setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
       setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
       return true;
     }, { encadear: false });
@@ -1693,7 +1682,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     const restantes = runPhotos.filter((_, i) => i !== index);
     const lida = readState && readState.count === runPhotos.length;
     const foiLido = readPhotosRef.current ? readPhotosRef.current.includes(removido) : !!lida;
-    const antes = { origens: origensRef.current, valores: valoresAgora(), readState, readAttempt, printQuestions, printAnswers, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, readOut, gen: readGenRef.current };
+    const antes = { origens: origensRef.current, valores: valoresAgora(), readState, readAttempt, printQuestions, printAnswers, readPhotos: readPhotosRef.current, readGone: readGoneRef.current, readNote, readDateAsk, readOut };
     readSeqRef.current += 1;
     if (reading) setReading(false);
     const levados = foiLido ? largarOsLidos() : null;
@@ -1702,15 +1691,14 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     /* «Anular» (bloco C da 20.ª: também no print, como na avaliação): o print volta ao lugar dele. Sem nada a meio
        (outra leitura, outro print tirado), volta também a leitura e o que saiu com ele e continua igual; o que ele
        escreveu entretanto fica. */
+    /* «Anular» (bloco C da 20.ª: também no print, como na avaliação). Vale só enquanto nada mudou nos prints (revisão de
+       7674f3f8): começar uma leitura, juntar um print, «Seguir sem os prints» ou fechar tiram-no. Repõe exatamente o
+       que havia: o print no lugar dele, os valores lidos, a leitura no ecrã e as perguntas; o que ele escreveu
+       entretanto fica. Dois tirados seguidos dão um só aviso, que repõe os dois. */
     mostrarAnular('Print removido.', () => {
-      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
       const agoraFotos = runPhotosRef.current;
-      if (!agoraFotos.includes(removido)) {
-        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
-        runPhotosRef.current = [...agoraFotos.slice(0, index), removido, ...agoraFotos.slice(index)];
-        setRunPhotos(runPhotosRef.current);
-      }
-      if (readGenRef.current !== antes.gen) return true; // leitura nova entretanto: o print volta por ler
+      runPhotosRef.current = [...agoraFotos.slice(0, index), removido, ...agoraFotos.slice(index)];
+      setRunPhotos(runPhotosRef.current);
       if (levados) {
         const agora = valoresAgora();
         let marks = origensRef.current;
@@ -1725,7 +1713,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       }
       setReadState(antes.readState); setReadAttempt(antes.readAttempt); setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers);
       readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.readGone; setReadNote(antes.readNote); setReadDateAsk(antes.readDateAsk);
-      setReadOut(antes.readOut); // uma releitura que falhou tirava-a (bloco C, revisão, 4)
+      setReadOut(antes.readOut);
       return true;
     });
     /* O foco (14.ª crítica, P3): o «Remover» do print seguinte (ou do anterior, se era o último); sem
@@ -3097,6 +3085,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     if (!runPhotos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidasAgora = [...runPhotos];
+    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a leitura, as correções, a pergunta e a resposta ficam.
     const haviaLeitura = !!readState;
     setReading(true);
@@ -3119,7 +3109,6 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
       // A quota do dia (429): a frase da Carol, sem «Tentar de novo» nem save_failed.
       if (error) throw (isQuota || status === 413) ? saveError({ isQuota, quotaScope, status, serverText: error }) : Object.assign(new Error(readErrorText(res)), { retry: true }); // #119: em PT, com «Tentar outra vez»
       if (data?.error) throw saveRefusal(data.error);
-      readGenRef.current += 1;
       const read = data?.preview || {};
       const now = valoresAgora();
       /* Revisão do bloco A, 2: os lidos que ninguém mudou estão abertos a esta leitura, como os vazios; só os
@@ -3388,7 +3377,7 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
   /* Design v2 (P2a), a criar: 'shot' = só o print (e «Preencher à mão»); 'confirm' = depois da
      leitura, os números grandes para confirmar e o resto fechado em «Mais dados do relógio»;
      'full' = o formulário inteiro (à mão, a editar, ou com o v2 desligado). */
-  /* Com algum valor, lido ou escrito, os campos ficam à vista (revisão do coordenador, bloqueava), como no ginásio e na avaliação:
+  /* Com algum valor, lido ou escrito, os campos ficam à vista (revisão de 27eda745, 1), como no ginásio e na avaliação:
      juntar ou tirar um print e a releitura falhar voltava ao passo do print, e «Guardar corrida» enviava o que não se via. */
   // Só o que foi lido ou escrito: os alvos do plano e da prova não contam (abre-se no passo do print, como antes).
   const temValoresV2 = Object.entries(liveForm.current).some(([k, v]) => (Array.isArray(v)

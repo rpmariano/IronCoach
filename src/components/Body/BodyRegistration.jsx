@@ -244,12 +244,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
   const [printAnswers, setPrintAnswers] = useState({});
   /* Cada campo sabe se veio da leitura (20.ª crítica, P1 7): `{ campo: valor lido }`. Tirar o print larga
      os que ninguém mudou; reler substitui-os. `readPhotosRef`: os prints que a leitura leu; `readSeqRef`
-     sobe a cada leitura começada ou print tirado (uma leitura ultrapassada é ignorada); `readGenRef`, a
-     cada leitura aplicada (o «Anular» de um print tirado sabe se houve leitura nova). */
+     sobe a cada leitura começada ou print tirado (uma leitura ultrapassada é ignorada). */
   const [fromRead, setFromRead] = useState({});
   const readPhotosRef = useRef(null);
   const readSeqRef = useRef(0);
-  const readGenRef = useRef(0);
   /* Revisão da 20.ª, ponto 6: saiu um print da leitura e ficam outros; eles pedem nova leitura, e nessa os
      lidos intactos que ela não trouxer saem (não se sabe de que print vinham). */
   const readGoneRef = useRef(false);
@@ -539,6 +537,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
+    // Junta-se um print: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     const remaining = MAX_PHOTOS - photos.length;
     if (remaining <= 0) {
       setErrorMsg(printsFull(MAX_PHOTOS, 'prints'));
@@ -550,7 +550,10 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     for (const file of files.slice(0, remaining)) {
       try {
         const { dataUrl, base64 } = await compressImage(file);
-        setPhotos(prev => [...prev, { dataUrl, base64 }]);
+        // O limite conta quando a imagem entra, depois de comprimir (revisão de 7674f3f8, 4).
+        if (photosRef.current.length >= MAX_PHOTOS) { setErrorMsg(printsFull(MAX_PHOTOS, 'prints')); break; }
+        photosRef.current = [...photosRef.current, { dataUrl, base64 }];
+        setPhotos(photosRef.current);
         // Prints novos: a leitura anterior (bem ou mal sucedida) deixa de valer (#106).
         setReadState(null);
         setReadAttempt(null); setPrintQuestions([]); setPrintAnswers({});
@@ -584,7 +587,7 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     const largar = ultimoLido ? readUntouched(metrics, fromRead) : [];
     const antes = {
       readState, readAttempt, printQuestions, printAnswers, readNote, fromRead,
-      readPhotos: readPhotosRef.current, gen: readGenRef.current, gone: readGoneRef.current,
+      readPhotos: readPhotosRef.current, gone: readGoneRef.current,
       valores: Object.fromEntries(largar.map((k) => [k, metrics[k]])),
     };
     readSeqRef.current += 1;
@@ -603,17 +606,13 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (ultimoLido) { setFromRead({}); readPhotosRef.current = null; setReadNote(null); readGoneRef.current = false; }
     if (!restantes.length) setReadNote(null);
     setIsFormDirty(true);
-    /* «Anular» repõe só o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9): repunha a
-       lista inteira de antes, a apagar os juntados depois, e respondia «Não consegui anular». */
+    /* «Anular» repõe o print tirado, no lugar dele, e diz que anulou (revisão da 19.ª, médio 9). Vale só enquanto
+       nada mudou nos prints (revisão de 7674f3f8): começar uma leitura, juntar um print ou fechar tiram-no. Repõe
+       exatamente o que havia: o print, a leitura, os valores lidos e as perguntas. */
     mostrarAnular('Print removido.', () => {
-      // Nunca mais de MAX_PHOTOS (bloco C, revisão, 1): se já não cabe, o print não volta, e diz-se o limite.
       const agoraFotos = photosRef.current;
-      if (!agoraFotos.includes(removido)) {
-        if (agoraFotos.length >= MAX_PHOTOS) return printsFull(MAX_PHOTOS, 'prints');
-        photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
-        setPhotos(photosRef.current);
-      }
-      if (readGenRef.current !== antes.gen) return true; // leitura nova: o print volta por ler
+      photosRef.current = [...agoraFotos.slice(0, idx), removido, ...agoraFotos.slice(idx)];
+      setPhotos(photosRef.current);
       setReadState(antes.readState); setReadAttempt(antes.readAttempt);
       setPrintQuestions(antes.printQuestions); setPrintAnswers(antes.printAnswers); setReadNote(antes.readNote);
       setFromRead(antes.fromRead); readPhotosRef.current = antes.readPhotos; readGoneRef.current = antes.gone;
@@ -631,6 +630,8 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
     if (!photos.length || reading) return;
     const seq = ++readSeqRef.current;
     const lidas = [...photos];
+    // Começa uma leitura: o «Anular» dos prints sai (revisão de 7674f3f8).
+    mostrarAnular.tirarTodos();
     // Reler por cima de uma leitura (a regra das refeições): se falhar, a pergunta e a resposta ficam, como os valores.
     const haviaLeitura = !!readState;
     setReading(true);
@@ -651,7 +652,6 @@ function BodyRegistration({ onClose, dateIso = null, assessmentIdToEdit = null, 
       setFromRead(merged.fromRead);
       readPhotosRef.current = lidas;
       readGoneRef.current = false;
-      readGenRef.current += 1;
       /* O texto por ler de um campo que a leitura preencheu sai, e o campo mostra o valor lido (revisão da
          19.ª, médio 10: «abc» ficava no texto e travava o guardar). */
       const preenchidos = Object.keys(merged.metrics).filter((k) => merged.metrics[k] !== metricsRef.current[k]);
