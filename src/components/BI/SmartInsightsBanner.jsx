@@ -186,32 +186,36 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const secaoAntes = idAntes ? secoesRef.current.get(idAntes) : null;
   const focado = secaoAntes && typeof document !== 'undefined' && secaoAntes.contains(document.activeElement)
     && (insights || []).some((i) => i.id === idAntes) ? idAntes : null;
-  /* O aberto com o foco fica na lista (revisão de 7b979e11, c): com três avisos e o foco no último, o grave que chegava
-     empurrava-o para fora e o foco perdia-se. Sai outro, o menos grave. */
-  const topInsights = useMemo(() => {
-    const lista = insights || [];
-    const base = lista.slice(0, limit);
-    if (!focado || base.some((i) => i.id === focado)) return base;
-    const outros = lista.filter((i) => i.id !== focado).slice(0, limit - 1);
-    return lista.filter((i) => i.id === focado || outros.includes(i));
-  }, [insights, limit, focado]);
-  const shownKey = topInsights.map((i) => i.id).join('|');
   // O aviso aberto (v2): o escolhido, enquanto está à vista; senão o primeiro.
   // Um aviso mais grave que chega depois da escolha abre-se e recolhe o escolhido (bloco C, revisão, 7); se ele
   // escolheu com o mais grave já à vista, fica a escolha dele.
   const [escolhaGuardada, setEscolha] = useState(null);
+  /* A lista (revisão de 9d754cd4, c): sempre os mais graves (`limit`), mais o aviso aberto se não for um deles. Pode ter
+     mais um enquanto esse estiver aberto; quando outro abre, volta ao limite. Nenhum grave sai por causa do aberto, e um
+     recolhido à vista em que se toca fica na lista. O candidato a aberto fora dos mais graves: o que tem o foco, quando
+     chega um novo (como abaixo), ou o escolhido; só fica se acabar aberto. O aberto já estava à vista: não conta como
+     novo, por isso a novidade vê-se só nos mais graves. */
+  const lista = insights || [];
+  const maisGraves = lista.slice(0, limit);
+  const chegouNovo = maisGraves.some((i) => !vistosAntesRef.current.includes(i.id));
+  const candidatoId = (focado && chegouNovo ? focado : escolhaGuardada?.id) || null;
+  const extra = candidatoId && !maisGraves.some((i) => i.id === candidatoId) ? lista.find((i) => i.id === candidatoId) : null;
+  const comExtra = extra ? lista.filter((i) => maisGraves.includes(i) || i === extra) : maisGraves;
   /* Com o foco dentro do aviso aberto, os que chegam entram recolhidos, por cima, e não o recolhem (Geral, curtos, 1):
      contam como vistos, com ele escolhido. Só quando chega um novo: tocar noutro aviso abre-o sempre, esteja o foco
      onde estiver (revisão de 7b979e11, a; o Safari não dá o foco aos botões ao tocar). */
-  const idsAgora = topInsights.map((i) => i.id);
-  const chegouNovo = idsAgora.some((id) => !vistosAntesRef.current.includes(id));
-  const comFoco = focado && chegouNovo ? { id: focado, visiveis: idsAgora } : null;
+  const idsComExtra = comExtra.map((i) => i.id);
+  const comFoco = focado && chegouNovo ? { id: focado, visiveis: idsComExtra } : null;
   const escolha = comFoco || escolhaGuardada;
-  const escolhido = escolha ? topInsights.find((i) => i.id === escolha.id) : null;
+  const escolhido = escolha ? comExtra.find((i) => i.id === escolha.id) : null;
   const maisGraveNovo = escolhido
-    ? topInsights.find((i) => !escolha.visiveis.includes(i.id) && severityRank(i) > severityRank(escolhido))
+    ? comExtra.find((i) => !escolha.visiveis.includes(i.id) && severityRank(i) > severityRank(escolhido))
     : null;
-  const aberto = (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? topInsights[0]?.id;
+  const aberto = (escolhido && !maisGraveNovo ? escolhido.id : maisGraveNovo?.id) ?? comExtra[0]?.id;
+  // O de fora dos mais graves só fica enquanto está aberto.
+  const topInsights = extra && aberto !== extra.id ? maisGraves : comExtra;
+  const idsAgora = topInsights.map((i) => i.id);
+  const shownKey = idsAgora.join('|');
   // O que ficou à vista e aberto, para o próximo render; a escolha com o foco fica, para depois de o foco sair.
   useEffect(() => {
     abertoAntesRef.current = aberto;
