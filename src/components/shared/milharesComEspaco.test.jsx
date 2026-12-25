@@ -51,6 +51,18 @@ describe('milhares com espaço', () => {
     expect(screen.getAllByText(/^85 m de subida$/).length).toBeGreaterThan(0);
   });
 
+  /* Bloco C, curtos: a nota da transpiração do cartão v2 também. */
+  it('o cartão da corrida (v2): «Perda por transpiração estimada: 1 800 ml. Repor ~2 700 ml.»', () => {
+    act(() => setDesignV2(true));
+    render(<RunCard run={{ id: 'r4', date: '2026-12-24', kind: 'treino', distance_km: 30, duration_seconds: 10800, details: { sweat_loss_ml: 1800 } }} defaultExpanded hideActions />);
+    expect(screen.getByText(/Perda por transpiração estimada/).textContent.replace(/\u00a0/g, ' ')).toContain('1 800 ml. Repor ~2 700 ml.');
+  });
+  it('o contrário (v2): «400 ml. Repor ~600 ml.»', () => {
+    act(() => setDesignV2(true));
+    render(<RunCard run={{ id: 'r5', date: '2026-12-24', kind: 'treino', distance_km: 8, duration_seconds: 2700, details: { sweat_loss_ml: 400 } }} defaultExpanded hideActions />);
+    expect(screen.getByText(/Perda por transpiração estimada/)).toHaveTextContent('400 ml. Repor ~600 ml.');
+  });
+
   it('o alvo dos anéis do Início: «/ 2 400 kcal»', () => {
     render(<StatusCard gauges={{ macros: [{ key: 'kcal', label: 'Calorias', value: 900, target: 2400, unit: 'kcal', color: 'red' }], water: { label: 'Água', value: 0.8, target: 2, unit: 'L', display: '0,8', targetDisplay: '2,0', color: 'blue' } }} />);
     expect(screen.getByTestId('ring-kcal').textContent).toContain('/ 2\u00a0400 kcal');

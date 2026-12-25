@@ -190,7 +190,7 @@ export default function RunCardV2({
 
           {details.sweat_loss_ml && (
             <p className="v2-card-run-note">
-              Perda por transpiração estimada: {details.sweat_loss_ml} ml. Repor ~{Math.round(details.sweat_loss_ml * 1.5)} ml.
+              Perda por transpiração estimada: {fmtNumber(details.sweat_loss_ml, 0)} ml. Repor ~{fmtNumber(Math.round(details.sweat_loss_ml * 1.5), 0)} ml.
             </p>
           )}
 
