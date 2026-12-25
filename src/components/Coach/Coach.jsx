@@ -1039,7 +1039,10 @@ export default function Coach() {
   /* A base tem outras partes do que a folha mostrou (revisão de 917c1758; bloqueava): a parte 2 chegou depois da procura,
      noutro aparelho ou a meio do turno da Carol. Nada se gravou nem foi à Carol. Diz-se o aviso de sempre, deita-se fora
      o que se sabia e procura-se logo outra vez, para a folha passar a mostrar as partes certas. */
-  const partesMudaram = (planId) => {
+  /* A cadeia refaz-se com os planos do store (revisão de b78501d9, 11): sem os reler, continuavam velhos (a parte 2
+     trocada por outra, ou refeita noutro aparelho) e cada toque voltava a dar 'partes'. Relê-os antes da procura nova;
+     se a releitura falhar, não fica nada guardado, e o toque seguinte volta a reler. */
+  const partesMudaram = async (planId) => {
     showToast(PLAN_ERRO_TEXT, 'error');
     const ids = new Set([planId, ...(planChainRef.current?.parts || []).map((p) => p.planId)]);
     const feitas = { ...procuraFeitaRef.current };
@@ -1047,7 +1050,10 @@ export default function Coach() {
     procuraFeitaRef.current = feitas;
     chainLookupRef.current?.cancel?.(); chainLookupRef.current = null;
     if (planChainRef.current?.parts.some((p) => p.planId === planId)) setPlanChain(null);
-    const plan = sheetPlanRef.current?.id === planId ? sheetPlanRef.current : (useAppStore.getState().coachPlans || []).find((p) => p.id === planId);
+    let planos = null;
+    try { planos = await sameAccount(reloadCoachPlans()); } catch { planos = null; }
+    if (!planos) return;
+    const plan = planos.find((p) => p.id === planId && p.status === 'proposto');
     if (plan && profile?.id) iniciarProcura(plan);
   };
   const handleRespond = async (planId, accept) => {
@@ -1074,7 +1080,7 @@ export default function Coach() {
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
       const r = await applyChain(accept);
       if (r.shared) return;
-      if (!r.ok && r.answer?.reason === 'partes') { partesMudaram(planId); return; }
+      if (!r.ok && r.answer?.reason === 'partes') { await partesMudaram(planId); return; }
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
         const reason = r.answer?.reason;
@@ -1126,7 +1132,7 @@ export default function Coach() {
       return;
     }
     const answer = await sameAccount(answerPlan(planId, accept, [planId]));
-    if (!answer.ok && answer.reason === 'partes') { partesMudaram(planId); return; }
+    if (!answer.ok && answer.reason === 'partes') { await partesMudaram(planId); return; }
     /* A resposta de um pedido que já corria (a folha reaberta, ou outro separador): é esse que diz à Carol e
        mostra o aviso. Aqui não se diz nada; a folha fecha-se quando a proposta deixar de estar por responder. */
     if (answer.shared) return;
