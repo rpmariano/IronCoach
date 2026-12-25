@@ -189,6 +189,43 @@ describe('SmartInsightsBanner v2 — o «Dia da Prova» como secção plana com 
     expect(screen.getByTestId('banner-insight-understood-race_day_x')).toBeInTheDocument();
   });
 
+  /* 20.ª crítica (área 5, P3 14): três avisos empilhados davam 9 ações antes de «As tuas áreas». No máximo um
+     aberto; os outros só com o título, num botão que abre esse e recolhe o anterior. */
+  it('no máximo um aviso aberto: o primeiro; tocar no título de outro abre-o e recolhe o primeiro', async () => {
+    const { detectCoachInsights } = await import('../../utils/biEngine');
+    const TRES = [
+      { id: 'a1', severity: 'critical', title: 'Carga a subir', message: 'Abranda esta semana.', module: 'corrida' },
+      { id: 'a2', severity: 'warning', title: 'Comes pouco', message: 'Come mais nos dias de treino.', module: 'nutricao' },
+      { id: 'a3', severity: 'info', title: 'Sono curto', message: 'Deita-te mais cedo.', module: 'corpo' },
+    ];
+    detectCoachInsights.mockImplementation(() => TRES);
+    try {
+    on();
+    render(<SmartInsightsBanner data={{}} profile={{}} maxItems={3} />);
+    // Os três à vista, pelo título; só o primeiro com a fala e os botões.
+    for (const t of ['Carga a subir', 'Comes pouco', 'Sono curto']) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(screen.getByTestId('banner-insight-say-a1')).toBeInTheDocument();
+    expect(screen.queryByTestId('banner-insight-say-a2')).toBeNull();
+    expect(screen.queryByTestId('banner-insight-talk-a3')).toBeNull();
+    expect(screen.getAllByTestId(/^banner-insight-talk-/)).toHaveLength(1);
+    const abrir = screen.getByRole('button', { name: 'Comes pouco' });
+    expect(abrir).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(abrir);
+    expect(screen.getByTestId('banner-insight-say-a2')).toBeInTheDocument();
+    expect(screen.queryByTestId('banner-insight-say-a1')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Carga a subir' })).toHaveAttribute('aria-expanded', 'false');
+    // O foco vai ao título aberto, e não cai no body.
+    expect(document.activeElement).toHaveTextContent('Comes pouco');
+    } finally { detectCoachInsights.mockImplementation(() => INSIGHTS); }
+  });
+
+  it('o contrário: com um só aviso, fica aberto, sem botão no título', () => {
+    on();
+    render(<SmartInsightsBanner data={{}} profile={{}} maxItems={3} />);
+    expect(screen.getByTestId('banner-insight-say-race_day_x')).toBeInTheDocument();
+    expect(screen.queryByTestId('banner-insight-open-race_day_x')).toBeNull();
+  });
+
   it('com o v2 desligado, o Warning de sempre', () => {
     render(<SmartInsightsBanner data={{}} profile={{}} />);
     expect(screen.queryByTestId('banner-insights-v2')).toBeNull();

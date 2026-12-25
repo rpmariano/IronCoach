@@ -1,5 +1,5 @@
 import { insightTerm } from '../../utils/insightTerms';
-import React, { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { detectCoachInsights } from '../../utils/biEngine';
 import { withoutCoveredAdherence } from '../../utils/planDivergence';
 import { useAppStore } from '../../store';
@@ -66,12 +66,22 @@ function InsightWarning({ insight, actions }) {
 const V2_ICON_COLOR = { critical: 'var(--danger)', warning: 'var(--warn)', info: 'var(--coach)' };
 const V2_ROLE = { critical: 'alert', warning: 'status', info: 'status' };
 
-function InsightV2({ insight, actions }) {
+/* No máximo um aviso aberto (20.ª crítica, área 5, P3 14: três avisos empilhados davam 9 ações antes de «As
+   tuas áreas»). Os outros ficam recolhidos: só o título, num botão que abre esse e recolhe o que estava aberto. */
+function InsightV2({ insight, actions, collapsed = false, onExpand }) {
   const severity = noticeSeverity(insight.severity);
   const { Icon } = noticeTone(severity);
   const titleId = useId();
   const sayId = useId();
   const [open, setOpen] = useState(false);
+  // Aberto com um toque no título, o botão sai: o foco vai ao título aberto, em vez de cair no body.
+  const tituloRef = useRef(null);
+  const pediuAbrir = useRef(false);
+  useEffect(() => {
+    if (collapsed || !pediuAbrir.current) return;
+    pediuAbrir.current = false;
+    tituloRef.current?.focus();
+  }, [collapsed]);
   return (
     <section
       role={V2_ROLE[severity] || 'status'}
@@ -81,8 +91,13 @@ function InsightV2({ insight, actions }) {
     >
       <h3 className="v2-geral-insight-t">
         <span aria-hidden="true" style={{ color: V2_ICON_COLOR[severity] || 'var(--coach)' }}><Icon size={15} /></span>
-        <span id={titleId}>{insight.title}</span>
+        {collapsed ? (
+          <button type="button" id={titleId} className="v2-geral-insight-open" aria-expanded="false" onClick={() => { pediuAbrir.current = true; onExpand?.(); }} data-testid={`banner-insight-open-${insight.id}`}>
+            {insight.title}
+          </button>
+        ) : <span id={titleId} ref={tituloRef} tabIndex={-1} className="outline-none">{insight.title}</span>}
       </h3>
+      {!collapsed && (<>
       {insightTerm(insight.id) && <p className="v2-sub" data-testid="insight-term">{insightTerm(insight.id)}</p>}
       <CarolLineV2
         text={insight.message}
@@ -99,6 +114,7 @@ function InsightV2({ insight, actions }) {
         understood={{ testId: `banner-insight-understood-${insight.id}`, onClick: () => actions.understand(insight) }}
         snooze={{ testId: `banner-insight-snooze-${insight.id}`, onClick: () => actions.snooze(insight) }}
       />
+      </>)}
     </section>
   );
 }
@@ -160,6 +176,9 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   const limit = Number.isFinite(Number(maxItems)) && Number(maxItems) > 0 ? Math.floor(Number(maxItems)) : 2;
   const topInsights = useMemo(() => (insights || []).slice(0, limit), [insights, limit]);
   const shownKey = topInsights.map((i) => i.id).join('|');
+  // O aviso aberto (v2): o escolhido, enquanto está à vista; senão o primeiro.
+  const [abertoId, setAbertoId] = useState(null);
+  const aberto = topInsights.some((i) => i.id === abertoId) ? abertoId : topInsights[0]?.id;
 
   useEffect(() => {
     publishShown(topInsights.length ? { ids: topInsights.map((i) => i.id), page } : NO_SHOWN);
@@ -175,7 +194,9 @@ export default function SmartInsightsBanner({ data, profile, excludeIds = [], ma
   if (v2) {
     return (
       <div className="v2-geral-insights" data-testid="banner-insights-v2">
-        {topInsights.map((insight) => <InsightV2 key={insight.id} insight={insight} actions={actions} />)}
+        {topInsights.map((insight) => (
+          <InsightV2 key={insight.id} insight={insight} actions={actions} collapsed={insight.id !== aberto} onExpand={() => setAbertoId(insight.id)} />
+        ))}
         {/* O que cada resposta faz, à vista (10.ª crítica). */}
         <p className="v2-geral-insights-help" data-testid="banner-insights-help">«Percebi» tira o aviso de vez. «Agora não» guarda-o até amanhã.</p>
       </div>
