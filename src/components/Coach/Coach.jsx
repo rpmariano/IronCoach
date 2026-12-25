@@ -40,6 +40,7 @@ import { useRaceDayVoice, raceDaySuggestions, mergeSuggestions } from '../../uti
 import { V2Message, V2Typing, V2Chip, V2ComposerRow } from './CoachV2Parts';
 import { haptic } from '../../utils/haptics';
 import { sameAccount } from '../../utils/accountScope';
+import { accountIdOf } from '../../utils/accountId';
 
 // Chave única — o chat da Carol é uma conversa só, não um registo por id
 // como os formulários (RunAgenda, MealRegistration, ...), por isso não há
@@ -1182,6 +1183,16 @@ export default function Coach() {
     if (now) sheetPlanSeenRef.current = plan.id;
     if ((now && now.status !== 'proposto') || (!now && sheetPlanSeenRef.current === plan.id)) setActiveProposalSheetPlan(null);
   }, [coachPlans, activeProposalSheetPlan]);
+  /* A conta mudou com um toque à espera (revisão de e0525e9c, 5): o sameAccount nunca acaba, e o finally do respondOnce
+     não corria; a conta nova via «A guardar…» para sempre. */
+  const contaId = useAppStore((st) => accountIdOf(st));
+  const contaRef = useRef(contaId);
+  useEffect(() => {
+    if (contaRef.current === contaId) return;
+    contaRef.current = contaId;
+    respondBusyRef.current = null; toqueEsperaRef.current = null;
+    setRespondBusy(null);
+  }, [contaId]);
   const respondOnce = async (kind, accept, fn) => {
     if (respondBusyRef.current) return;
     respondBusyRef.current = { kind, accept };

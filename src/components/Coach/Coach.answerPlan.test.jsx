@@ -363,6 +363,21 @@ describe('Coach: a folha da proposta, depois de sair e voltar', () => {
     expect(answerPlan).not.toHaveBeenCalled();
   });
 
+  /* Revisão de e0525e9c, 5: a conta nova não fica com «A guardar…» para sempre. */
+  it('trocar de conta com um toque à espera: o «A guardar…» sai', async () => {
+    procuraPendente();
+    await tocarDurante();
+    expect(screen.getByRole('button', { name: 'A guardar…' })).toBeInTheDocument();
+    act(() => { useAppStore.setState({ session: { user: { id: 'user-2' } }, profile: { id: 'user-2', display_name: 'Q' } }); });
+    await espera(30);
+    expect(screen.queryByRole('button', { name: 'A guardar…' })).toBeNull();
+  });
+  it('o contrário: na mesma conta, o «A guardar…» fica enquanto a procura corre', async () => {
+    procuraPendente();
+    await tocarDurante();
+    await espera(30);
+    expect(screen.getByRole('button', { name: 'A guardar…' })).toBeInTheDocument();
+  });
   it('a procura não se repete sozinha e tem prazo: pede retry(false) e abortSignal quando os há', async () => {
     const retry = vi.fn(function () { return this; });
     const abortSignal = vi.fn(function () { return this; });
