@@ -161,7 +161,7 @@ planos para a proposta aparecer no Início sem refrescar a página.
 treinos a fazer nem ajustam objetivos de nutrição. Só depois de `aceite`.
 
 **Um plano em partes aceita-se inteiro ou não se aceita** (2026-12-24: ele
-aceitou o plano todo e a primeira semana não ficou). Cinco regras:
+aceitou o plano todo e a primeira semana não ficou). Quatro regras:
 
 - Uma proposta que promete outra é uma parte, e grava o período da semana dela,
   peça ela o que pedir. A mesma função (`planPart`, coach-chat) decide as duas
@@ -172,13 +172,13 @@ aceitou o plano todo e a primeira semana não ficou). Cinco regras:
   deixa ficar a primeira (`pendingPair`): há duas partes seguidas por aceitar, e a
   nova começa no dia da segunda, ou só tem treinos na semana dela. Toma o lugar da
   segunda, com o período e a prova dela, e não promete outra.
-- Com uma semana em falta (`planChainHasGap`, `src/utils/planContinuation.js`),
-  aceitar não grava nada e a proposta fica por rever. De cada semana conta só a
-  proposta mais recente.
-- Só se responde ao que o ecrã mostrou: `answerPlan(planId, accept, { partes })`
-  confere na base, antes da primeira escrita, que as pendentes da cadeia são
-  exatamente `partes` e, ao aceitar, que não há outra prometida por pedir. Se
-  não bater certo não grava nada, com o motivo `partes`.
+- Grava-se exatamente o que a folha mostrou. `answerPlan(planId, accept,
+  { partes })` confere na base, antes da primeira escrita, que as pendentes são
+  `partes` e que não há outra prometida por pedir; se não bater certo, aceitar
+  não grava nada (motivo `partes`). Recusar recusa todas as da cadeia que lá
+  estiverem. O ecrã e o store fazem a conta com a mesma função
+  (`rebuildPlanChain`, `src/utils/planContinuation.js`); de duas propostas da
+  mesma semana conta a mais recente.
 
 **Mudar alguns dias não mexe nos que vêm depois:** ao aceitar, substitui-se até
 ao último item que não é a prova. O dia da prova trata-se à parte, só esse dia:

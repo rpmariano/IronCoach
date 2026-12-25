@@ -21,11 +21,9 @@ describe('rebuildPlanChain — recarregar com partes pendentes', () => {
     expect(r.parts).toEqual([{ planId: 'p1', part: 1 }, { planId: 'p2', part: 2 }]);
   });
 
-  it('duas semanas seguidas da mesma prova por responder são a mesma cadeia, também sem promessa', () => {
-    // O servidor só deixa ficar uma pendente ao lado de uma proposta nova se ela acabar antes.
-    expect(rebuildPlanChain([p1, p2], [], treino('p1', 'p2'))).toEqual({ of: 2, parts: [{ planId: 'p1', part: 1 }, { planId: 'p2', part: 2 }], latestPlanId: 'p2', continuation: null });
-    expect(rebuildPlanChain([p1, { ...p2, race_id: 'r2' }], [], treino('p1', 'p2'))).toBeNull();
-    expect(rebuildPlanChain([p1], [], treino('p1'))).toBeNull();
+  it('sem mensagem do modelo a ligar as partes, não há cadeia (duas propostas encostadas por acaso)', () => {
+    expect(rebuildPlanChain([p1, p2], [], treino('p1', 'p2'))).toBeNull();
+    expect(rebuildPlanChain([p1, p2], [msg({ ...C2, from: '2026-12-01' })], treino('p1', 'p2'))).toBeNull();
   });
 
   it('uma proposta de refeições encostada a uma de treino não forma cadeia', () => {

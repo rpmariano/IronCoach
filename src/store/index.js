@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { supabase, invokeEdgeFunctionWithTimeout } from '../lib/supabase';
 import { planAcceptanceMode, closeOldBlock, isTrainingPlan, doneItemKeys } from '../utils/planAcceptance';
-import { planChainHasGap, planPartsMatch } from '../utils/planContinuation';
+import { planPartsOf } from '../utils/planContinuation';
 import { isRacePlanItem } from '../utils/homeModels';
 import { isMealsPlan, overlaps, MEALS_PLAN_SUMMARY } from '../utils/planMeals';
 import { isMealOnlyItem } from '@formulas/mealSuggestions.ts';
@@ -1148,8 +1148,8 @@ export const useAppStore = create((set, get) => ({
      nem outro igual deste aparelho cuja resposta se perdeu. Com `shared: true`, a resposta é a de outro pedido deste aparelho, que já corria: só esse, que não
      traz a marca, a diz à Carol.
      `partes`: os ids das partes que o ecrã mostrou, por ordem, a mesma lista em todas as chamadas da
-     mesma resposta. Se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e mostra-as.
-     Confere-se ao responder à primeira; a meio, parar é que deixava o plano por metade. */
+     mesma resposta. Ao aceitar, se a base tiver outras, nada se grava e o motivo é 'partes': o ecrã relê e
+     mostra-as. Recusar recusa todas as que houver. */
   answerPlan: (planId, accept, { partes = null } = {}) => {
     // Os temporizadores param com o telemóvel bloqueado: o que já passou do limite acaba aqui.
     [...planAnswers.values()].filter((e) => Date.now() - e.at >= PLAN_ANSWER_MAX_MS).forEach((e) => e.expire());
@@ -1276,29 +1276,21 @@ export const useAppStore = create((set, get) => ({
     };
 
     const userId = get().session?.user?.id || get().profile?.id;
-    /* Um plano em partes só se responde inteiro: com uma semana em falta, ou com partes que o ecrã não
-       mostrou, não se grava nada e a proposta fica por rever. Sem conseguir ler, também não. Devolve null
-       se se pode seguir. Só para propostas de treino. */
-    const stopIfIncomplete = async () => {
-      if (!accept && !partes) return null;
+    /* As partes pendentes na base, lidas como o ecrã as refaz (planPartsOf). null sem conseguir ler. */
+    const readParts = async () => {
       const [plansRes, messagesRes] = await Promise.all([
-        supabase.from('coach_plans').select('id, status, accepted_at, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
-          .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
-        supabase.from('coach_messages').select('role, content, created_at, plan_continuation')
-          .eq('user_id', userId).order('created_at', { ascending: false }).limit(80),
+        supabase.from('coach_plans').select('id, status, race_id, period_start, period_end, created_at, coach_plan_items(kind)')
+          .eq('user_id', userId).eq('status', 'proposto'),
+        supabase.from('coach_messages').select('plan_continuation')
+          .eq('user_id', userId).eq('role', 'model').not('plan_continuation', 'is', null).order('created_at', { ascending: false }).limit(100),
       ]);
-      const chainErr = plansRes.error || messagesRes.error;
-      if (chainErr) { console.error('Error reading the parts of the plan:', chainErr); return failed(); }
-      if (!still()) return failed();
-      const plans = (plansRes.data || []).filter(isTrainingPlan);
-      // As mensagens vêm da mais recente para a mais antiga; a promessa que conta é a última.
+      const readErr = plansRes.error || messagesRes.error;
+      if (readErr) { console.error('Error reading the parts of the plan:', readErr); return null; }
+      const plans = plansRes.data || [];
+      const items = plans.flatMap((p) => (p.coach_plan_items || []).map((i) => ({ plan_id: p.id, kind: i.kind })));
+      // Da mais antiga para a mais recente, como no ecrã.
       const messages = [...(messagesRes.data || [])].reverse();
-      if (partes && !planPartsMatch(planId, partes, plans, messages, accept)) return { ok: false, reason: PLAN_ANSWER.PARTES };
-      if (accept && planChainHasGap(planId, plans, messages)) {
-        console.error('The plan has a missing week: nothing was accepted.');
-        return failed();
-      }
-      return null;
+      return { pending: plans.map((p) => p.id), ...planPartsOf(planId, plans, messages, items) };
     };
 
     if (!accept) {
@@ -1308,8 +1300,13 @@ export const useAppStore = create((set, get) => ({
       if (proposal?.status !== 'proposto') return answeredElsewhere();
       if (proposal.accepted_at) return { ok: false, reason: PLAN_ANSWER.A_MEIO };
       if (!still()) return failed();
-      const incomplete = isTrainingPlan(proposal) ? await stopIfIncomplete() : null;
-      if (incomplete) return incomplete;
+      // Com `partes`, recusa-se o plano todo que está na base, também a parte que o ecrã ainda não mostrou.
+      let refused = [planId];
+      if (partes && isTrainingPlan(proposal)) {
+        const parts = await readParts();
+        if (!parts || !still()) return failed();
+        refused = [...new Set([planId, ...parts.sameChain])];
+      }
       /* Se um aceite anterior falhou a meio, os treinos já FEITOS do bloco
          antigo podem já estar nesta proposta (a mudança vem antes do fecho —
          ver mais abaixo). Recusá-la levava-os com ela, e o plano deixava de
@@ -1326,9 +1323,9 @@ export const useAppStore = create((set, get) => ({
       }
       run.sent = true;
       const { data: rejected, error } = await supabase.from('coach_plans')
-        .update({ status: 'recusado' }).eq('id', planId).eq('status', 'proposto').is('accepted_at', null).select('id');
+        .update({ status: 'recusado' }).in('id', refused).eq('status', 'proposto').is('accepted_at', null).select('id');
       if (error) { console.error('Error rejecting plan:', error); return failed(); }
-      if (Array.isArray(rejected) && rejected.length === 0) return answeredElsewhere();
+      if (Array.isArray(rejected) && !rejected.some((p) => p.id === planId)) return answeredElsewhere();
       if (!still()) return failed();
       run.answer = { ok: true, reason: PLAN_ANSWER.RECUSADA };
       await get().reloadCoachPlans();
@@ -1403,9 +1400,17 @@ export const useAppStore = create((set, get) => ({
       }
     }
 
-    if (!run.started && isTrainingPlan(newPlan)) {
-      const incomplete = await stopIfIncomplete();
-      if (incomplete) return incomplete;
+    /* Grava-se exatamente o que a folha mostrou: ao aceitar a primeira parte, as da base têm de ser `partes`,
+       sem outra prometida por pedir. Nas seguintes, as anteriores já estão respondidas; parar por uma parte
+       nova é que deixava o plano por metade. */
+    if (partes && !run.started && isTrainingPlan(newPlan)) {
+      const parts = await readParts();
+      if (!parts || !still()) return failed();
+      const at = partes.indexOf(planId);
+      const shown = at === 0
+        ? !parts.promised && parts.ids.length === partes.length && parts.ids.every((id, i) => id === partes[i])
+        : at > 0 && !partes.slice(0, at).some((id) => parts.pending.includes(id));
+      if (!shown) return { ok: false, reason: PLAN_ANSWER.PARTES };
     }
 
     // Identificar se esta proposta adapta um plano ativo existente

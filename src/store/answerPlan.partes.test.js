@@ -39,6 +39,7 @@ vi.mock('../lib/supabase', () => ({
   invokeEdgeFunctionWithTimeout: vi.fn(), logAppEvent: vi.fn(),
 }));
 const { useAppStore } = await import('./index');
+const { rebuildPlanChain, planPartsOf } = await import('../utils/planContinuation');
 
 const PROVA = '2027-02-07';
 const mais = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
@@ -74,12 +75,57 @@ describe('answerPlan — só responde ao plano que o ecrã mostrou inteiro', () 
     useAppStore.setState({ session: { user: { id: 'u1' } }, profile: { id: 'u1' }, planAnswering: {}, loadDailySummary: vi.fn().mockResolvedValue(null) });
   });
 
-  it.each([[true, true], [true, false], [false, true], [false, false]])('a parte 2 chega entre a procura e o toque (aceitar: %s, com a mensagem: %s): nada se grava, e com as duas segue', async (accept, comMensagem) => {
+  it.each([true, false])('a parte 2 chega entre a procura e o toque (com a mensagem: %s): aceitar não grava nada, e com as duas segue', async (comMensagem) => {
     dele('Quero 14 dias'); parte(1); dela(promete(2)); parte(2);
     if (comMensagem) dela();
-    await nadaGravado('p1', accept, ['p1']);
-    for (const id of ['p1', 'p2']) expect(await responder(id, accept, ['p1', 'p2'])).toMatchObject({ ok: true, reason: accept ? 'aceite' : 'recusada' });
-    expect(estado()).toEqual(accept ? {} : { p1: 'recusado', p2: 'recusado' });
+    await nadaGravado('p1', true, ['p1']);
+    for (const id of ['p1', 'p2']) expect(await responder(id, true, ['p1', 'p2'])).toMatchObject({ ok: true, reason: 'aceite' });
+    expect(estado()).toEqual({});
+  });
+
+  it.each([['a primeira, sem ver a segunda', 'p1', ['p1']], ['a segunda, sem ver a primeira', 'p2', ['p2']], ['uma lista antiga', 'p1', ['p1', 'velha']]])('recusar nunca fica travado, e recusa as que houver: %s', async (_nome, id, partes) => {
+    dele('Quero 14 dias'); parte(1); dela(promete(2)); parte(2); dela();
+    expect(await responder(id, false, partes)).toEqual({ ok: true, reason: 'recusada' });
+    expect(estado()).toEqual({ p1: 'recusado', p2: 'recusado' });
+    // O ecrã segue a lista dele: a seguinte já está recusada.
+    expect(await responder('p2', false, ['p1', 'p2'])).toMatchObject({ ok: true, already: true });
+  });
+
+  it('duas partes 2 ao mesmo tempo: conta a mais recente, venham por que ordem vierem, e recusar leva as duas', async () => {
+    dele('Quero 14 dias'); parte(1); dela(promete(2)); parte(2);
+    parte(2, { id: 'p2b' }); base.tabelas.coach_plan_items.at(-1).plan_id = 'p2b'; dela();
+    const inicioDe = structuredClone(base.tabelas);
+    for (const vira of [false, true]) {
+      base.tabelas = structuredClone(inicioDe); base.escritas = 0;
+      if (vira) base.tabelas.coach_plans.reverse();
+      await nadaGravado('p1', true, ['p1', 'p2']);
+      for (const id of ['p1', 'p2b']) expect(await responder(id, true, ['p1', 'p2b'])).toMatchObject({ ok: true });
+      base.tabelas = structuredClone(inicioDe);
+      expect(await responder('p1', false, ['p1', 'p2b'])).toMatchObject({ ok: true });
+      expect(estado()).toEqual({ p1: 'recusado', p2: 'recusado', p2b: 'recusado' });
+    }
+  });
+
+  it('o ecrã e o store dão sempre a mesma conta, em 3000 bases ao acaso', () => {
+    let sem = 7;
+    const rnd = (n) => { sem = (sem * 1103515245 + 12345) % 2147483648; return Math.floor((sem / 2147483648) * n); };
+    for (let v = 0; v < 3000; v += 1) {
+      base.tabelas.coach_plans = []; base.tabelas.coach_plan_items = []; base.tabelas.coach_messages = [];
+      for (let k = 1 + rnd(5); k > 0; k -= 1) {
+        const w = 1 + rnd(4);
+        parte(w, { id: `a${k}`, race_id: rnd(6) ? 'r1' : null }); base.tabelas.coach_plan_items.at(-1).plan_id = `a${k}`;
+        if (rnd(2)) dela(promete(w + 1, 2 + rnd(3)));
+      }
+      const { coach_plans: planos, coach_plan_items: itens, coach_messages: ditas } = base.tabelas;
+      const vira = [...planos].reverse();
+      const cadeia = rebuildPlanChain(planos, ditas, itens);
+      for (const { id } of planos) {
+        const conta = planPartsOf(id, vira, ditas, itens);
+        const naCadeia = cadeia?.parts.some((x) => x.planId === id);
+        expect([conta.ids, conta.promised]).toEqual(naCadeia ? [cadeia.parts.map((x) => x.planId), !!cadeia.continuation] : [[id], false]);
+        expect(conta.sameChain).toContain(id);
+      }
+    }
   });
 
   it('só a promessa chegou: aceitar não grava; recusar a primeira parte é uma resposta normal', async () => {
@@ -88,15 +134,9 @@ describe('answerPlan — só responde ao plano que o ecrã mostrou inteiro', () 
     expect(await responder('p1', false, ['p1'])).toEqual({ ok: true, reason: 'recusada' });
   });
 
-  it('uma promessa de antes desta proposta não conta', async () => {
-    dela(promete(2)); dele('Só esta semana'); parte(1); dela();
-    expect(await responder('p1', true, ['p1'])).toMatchObject({ ok: true });
-  });
-
-  it('aberta na parte 2 com a 1 por rever, ou com uma lista que não é a dela: nada se grava', async () => {
+  it('aberta na parte 2 com a 1 por rever, ou com uma lista que não é a dela: aceitar não grava nada', async () => {
     dele('Quero 14 dias'); parte(1); dela(promete(2)); parte(2); dela();
     await nadaGravado('p2', true, ['p2']);
-    await nadaGravado('p2', false, ['p2']);
     await nadaGravado('p1', true, ['p2', 'p1']);
     await nadaGravado('p1', true, ['p1', 'p2', 'p3']);
     await nadaGravado('p1', true, ['p2']);
@@ -122,7 +162,7 @@ describe('answerPlan — só responde ao plano que o ecrã mostrou inteiro', () 
     dele('Quero até à prova');
     todas.forEach((n) => { parte(n); dela(promete(n + 1, 6)); });
     const ids = todas.map((n) => `p${n}`);
-    await nadaGravado('p1', accept, ids.slice(0, 4));
+    if (accept) await nadaGravado('p1', true, ids.slice(0, 4));
     for (const id of ids) expect(await responder(id, accept, ids)).toMatchObject({ ok: true });
   });
 
@@ -130,13 +170,14 @@ describe('answerPlan — só responde ao plano que o ecrã mostrou inteiro', () 
     dele('Quero 14 dias'); parte(1); dela(promete(2)); parte(2); dela();
     base.falhar = (tabela) => tabela === 'coach_messages';
     await nadaGravado('p1', accept, ['p1', 'p2'], 'falhou');
-    base.falhar = (tabela, q) => tabela === 'coach_plans' && q.max === 40;
+    base.falhar = (tabela, q) => tabela === 'coach_plans' && q.op === 'select' && q.cols.includes('race_id, period_start, period_end, created_at');
     await nadaGravado('p1', accept, ['p1', 'p2'], 'falhou');
   });
 
-  it('uma semana recusada no servidor continua a dar «falhou»: reler não a traz de volta', async () => {
-    dele('Quero 14 dias'); parte(1, { status: 'recusado' }); dela(promete(2)); parte(2); dela();
-    await nadaGravado('p2', true, ['p2'], 'falhou');
+  it('45 planos mais novos já respondidos não escondem a proposta', async () => {
+    parte(1); dela();
+    for (let k = 0; k < 45; k += 1) parte(1, { id: `v${k}`, status: 'recusado' });
+    expect(await responder('p1', true, ['p1'])).toMatchObject({ ok: true });
   });
 
   it.each([true, false])('uma proposta única normal segue, com uma só leitura dos planos e das mensagens (aceitar: %s)', async (accept) => {

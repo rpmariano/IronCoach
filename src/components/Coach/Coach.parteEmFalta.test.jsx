@@ -136,9 +136,9 @@ describe('Coach — a primeira semana nunca se perde sem se dizer', () => {
     expect(planos().map((p) => [p.id, p.status])).toEqual([['bloco', 'aceite']]);
   }, 30000);
 
-  it.each([false, true])('com a parte 1 recusada no servidor, não grava nada e não diz «Aceitei o plano.» (sair e voltar: %s)', async (sair) => {
+  it('com a parte 1 recusada no servidor e as duas no ecrã, não grava nada e não diz «Aceitei o plano.»', async () => {
     recusaAParte1 = true;
-    await percurso({ sair });
+    await percurso({ sair: false });
     expect(await screen.findByText(/Não consegui guardar a tua decisão|já não está ativa/)).toBeInTheDocument();
     expect(treinosAceites()).toEqual(['2026-12-20']);
     expect(planos().filter((p) => p.id !== 'bloco').map((p) => [p.id, p.status])).toEqual([['p1', 'recusado'], ...Array.from({ length: PARTES - 1 }, (_, i) => [`p${i + 2}`, 'proposto'])]);

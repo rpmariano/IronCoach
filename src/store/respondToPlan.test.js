@@ -90,15 +90,6 @@ beforeEach(() => {
 
 // Sem a marca de «aceite começado», que se grava na própria proposta antes de tudo o resto.
 const eMarca = (w) => w.table === 'coach_plans' && Object.keys(w.data).join() === 'accepted_at' && w.filters.some(([c, v]) => c === 'status' && v === 'proposto');
-describe('respondToPlan — as partes de um plano', () => {
-  it('sem conseguir ler se falta uma semana, não grava nada', async () => {
-    db.plans['p-livre'] = plano({ id: 'p-livre' });
-    readFailOn = (table) => table === 'coach_messages';
-    expect(await useAppStore.getState().respondToPlan('p-livre', true)).toBe(false);
-    expect([writes, deletes]).toEqual([[], []]);
-  });
-});
-
 const updatesTo = (table) => writes.filter((w) => w.table === table && !eMarca(w));
 
 describe('respondToPlan — objetivo novo abre um bloco de raiz', () => {
