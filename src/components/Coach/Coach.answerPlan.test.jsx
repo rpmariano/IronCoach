@@ -90,7 +90,7 @@ describe('Coach: a resposta a uma proposta de plano (answerPlan)', () => {
     await f.solta({ ok: false, reason: 'a_meio' });
     expect(await screen.findByText('O plano ficou a meio. Aceita outra vez para o acabar.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
-    expect(f.answerPlan).toHaveBeenCalledWith('p1', accept);
+    expect(f.answerPlan).toHaveBeenCalledWith('p1', accept, { partes: ['p1'] });
     expect(enviadas('Aceitei o plano.') + enviadas('Recusei o plano.')).toBe(0);
   });
 
@@ -459,7 +459,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
     const responde = sabe && partes === 'uma';
     const avisa = !responde && (!sabe || folha !== 'aberta');
     // O que se gravou.
-    if (responde) await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', accept));
+    if (responde) await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', accept, { partes: ['p1'] }));
     else expect(answerPlan).not.toHaveBeenCalled();
     expect(useAppStore.getState().respondToPlan).not.toHaveBeenCalled();
     // Quantas mensagens foram à Carol: uma com a resposta, nenhuma sem ela.
@@ -489,7 +489,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
     expect(await screen.findByText(ERRO)).toBeInTheDocument();
     expect(answerPlan).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true, { partes: ['p1'] }));
     expect(chamadas).toBe(2);
     aviso.mockRestore();
   });
@@ -503,7 +503,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
     await act(async () => { f.rej(new TypeError('Failed to fetch')); });
     await espera(30);
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true, { partes: ['p1'] }));
     expect(chamadas).toBe(2);
     expect(screen.queryByText(ERRO)).toBeNull();
     aviso.mockRestore();
@@ -516,7 +516,7 @@ describe('Coach: a regra única de responder, em tabela', () => {
     await abre();
     await act(async () => { f.res({ data: [], error: null }); });
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Aceitar plano' })); });
-    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
+    await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true, { partes: ['p1'] }));
     expect(chamadas).toBe(1);
   });
   /* Revisão de 4a62157b, 1 (bloqueava): com a rede lenta mas a funcionar, cada toque começava uma procura nova e cancelava
@@ -568,6 +568,95 @@ describe('Coach: a regra única de responder, em tabela', () => {
       expect(procuras).toBe(1);
       aviso.mockRestore();
     }, 30000);
+  });
+
+  /* Revisão de 917c1758 (bloqueava): o «uma só parte» guardado não caducava. A parte 2 que chega à base depois da procura
+     (outro aparelho, ou recarregar a meio do turno da Carol): «Aceitar plano» gravava só a parte 1. Agora a resposta leva
+     as partes que a folha mostrou, e o store (contrato de 501783fa, aqui simulado) não grava nada se a base tiver
+     outras: reason 'partes'. A folha diz o aviso, procura outra vez e mostra as duas. */
+  describe('a parte 2 chega à base depois da procura', () => {
+    let linhas; let planos; let escritas; let pedidos;
+    const montarStore = () => {
+      linhas = []; planos = [PLAN]; escritas = []; pedidos = [];
+      supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+        ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+        : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => { const agora = [...linhas]; pedidos.push(agora); return new Promise((res) => setTimeout(() => res({ data: agora, error: null }), montarStore.ms || 0)); } }) }) }) }) }) }));
+      const answerPlan = vi.fn(async (id, accept, { partes } = {}) => {
+        const base = planos.filter((p) => p.status === 'proposto').map((p) => p.id);
+        if (partes && id === partes[0] && JSON.stringify(partes) !== JSON.stringify(base)) return { ok: false, reason: 'partes' };
+        escritas.push([id, accept]);
+        return { ok: true, reason: accept ? 'aceite' : 'recusada' };
+      });
+      useAppStore.setState({ coachPlans: planos, coachPlanItems: ITENS, answerPlan });
+      return answerPlan;
+    };
+    const chegaParte2 = () => {
+      planos = [PLAN, P2]; linhas = [msg('m1', C2de2)];
+      act(() => useAppStore.setState({ coachPlans: planos, coachPlanItems: [...ITENS, ...I2] }));
+    };
+    const abrir = async () => { await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); }); };
+    const fechar = async () => { await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); }); await espera(400); };
+    const tocar = async (accept) => {
+      const b = screen.queryAllByRole('button', { name: accept ? /^Aceitar (plano|e ver)/ : /^Recusar (plano|todas as partes)$/ }).find((x) => !x.disabled);
+      if (b) await act(async () => { fireEvent.click(b); });
+      await espera(150);
+    };
+    const depois = async (accept) => {
+      // 0 escritas, 0 mensagens, o aviso; e uma procura nova, que mostra as duas partes.
+      expect(escritas).toEqual([]);
+      expect(conversa()).toBe(0);
+      expect(await screen.findByText(ERRO)).toBeInTheDocument();
+      await waitFor(() => expect(pedidos.at(-1)).toHaveLength(1));
+      // A seguir consegue-se responder às duas, com uma só mensagem.
+      if (!screen.queryByRole('dialog')) await abrir();
+      // Ao trocar de parte, a folha ignora toques 700 ms (PART_SWITCH_PAUSE_MS).
+      for (let i = 0; i < 4 && respostas() === 0; i++) { await tocar(accept); await espera(750); }
+      await waitFor(() => expect(respostas()).toBe(1));
+      expect(escritas.map(([id]) => id).sort()).toEqual(['p1', 'p2']);
+    };
+    it.each([true, false])('com a folha fechada e reaberta (aceitar %s)', async (accept) => {
+      const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      montarStore.ms = 0; montarStore();
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await abrir(); await espera(50);
+      await fechar();
+      chegaParte2();
+      await abrir(); await espera(50);
+      await tocar(accept);
+      await depois(accept);
+      aviso.mockRestore();
+    }, 20000);
+    it.each([true, false])('com a folha aberta (aceitar %s)', async (accept) => {
+      const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      montarStore.ms = 0; montarStore();
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await abrir(); await espera(50);
+      chegaParte2();
+      await tocar(accept);
+      await depois(accept);
+      aviso.mockRestore();
+    }, 20000);
+    it('com uma procura lenta que leu a base antes de a parte 2 existir', async () => {
+      const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      montarStore.ms = 600; montarStore();
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await abrir(); await espera(50);
+      chegaParte2();
+      await espera(700);
+      await tocar(true);
+      await depois(true);
+      montarStore.ms = 0;
+      aviso.mockRestore();
+    }, 20000);
+    it('o contrário: com a base igual à folha, responde à primeira, com as partes', async () => {
+      montarStore.ms = 0; const answerPlan = montarStore();
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await abrir(); await espera(50);
+      await tocar(true);
+      await waitFor(() => expect(respostas()).toBe(1));
+      expect(answerPlan).toHaveBeenCalledWith('p1', true, { partes: ['p1'] });
+      expect(screen.queryByText(ERRO)).toBeNull();
+    });
   });
 
   /* Revisão de 3c267d8b, 7: Enter preso não volta a tocar nos botões da folha. */

@@ -2429,7 +2429,8 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     await clicar('Aceitar plano');
     expect(await screen.findByText('Esta proposta já não está ativa.')).toBeInTheDocument();
     await clicar('Aceitar plano');
-    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', true], ['p2', true]]));
+    // Cada resposta leva as partes da folha (revisão de 917c1758): a 1.ª com as duas; a seguinte só com a que falta.
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', true, { partes: ['p1', 'p2'] }], ['p2', true, { partes: ['p2'] }]]));
     await waitFor(() => expect(bodies().filter((b) => b.message === 'Aceitei o plano.')).toHaveLength(1));
   });
 
@@ -2445,7 +2446,8 @@ describe('Coach — plano longo em partes (plan_continuation, tudo-ou-nada)', ()
     await clicar('Recusar todas as partes');
     expect(await screen.findByText('Este plano já estava aceite.')).toBeInTheDocument();
     await clicar('Recusar todas as partes');
-    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', false], ['p2', false]]));
+    // Cada resposta leva as partes da folha (revisão de 917c1758): a 1.ª com as duas; a seguinte só com a que falta.
+    await waitFor(() => expect(answerPlan.mock.calls).toEqual([['p1', false, { partes: ['p1', 'p2'] }], ['p2', false, { partes: ['p2'] }]]));
   });
 
   it('todas as partes já aceites noutro aparelho: «Este plano já estava aceite.», sem mensagem nova à Carol', async () => {

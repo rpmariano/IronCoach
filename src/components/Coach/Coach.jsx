@@ -212,8 +212,11 @@ export default function Coach() {
      answerPlan (um store mais antigo), o booleano da respondToPlan. */
   const planAnswering = useAppStore((st) => st.planAnswering) || NADA_A_RESPONDER;
   const answerPlanFromStore = useAppStore((st) => st.answerPlan);
-  const answerPlan = (planId, accept) => (answerPlanFromStore
-    ? answerPlanFromStore(planId, accept)
+  /* `partes` (revisão de 917c1758; bloqueava): os ids que a folha mostrou, por ordem, a mesma lista em todas as chamadas
+     da mesma resposta. O store confere-as na base antes da primeira escrita; com outras, não grava nada e devolve
+     reason 'partes'. */
+  const answerPlan = (planId, accept, partes) => (answerPlanFromStore
+    ? answerPlanFromStore(planId, accept, { partes })
     : respondToPlan(planId, accept).then((ok) => ({ ok, reason: ok ? (accept ? 'aceite' : 'recusada') : 'falhou' })));
   const { showToast } = useToast();
   // Liga o halo do avatar (ponto 9, animação 7).
@@ -980,13 +983,17 @@ export default function Coach() {
   const applyChain = async (accept) => {
     const chain = planChainRef.current;
     const ordered = [...chain.parts].sort((a, b) => a.part - b.part);
+    // As que faltam, por ordem: depois de uma parte gravada e a seguinte falhada, a nova tentativa leva só estas.
+    const partes = ordered.map((p) => p.planId);
     const done = [];
     // As partes que já estavam assim noutro aparelho (`already`): todas assim, não há nada a dizer à Carol.
     let jaEstavam = 0;
     for (const { planId } of ordered) {
-      const answer = await sameAccount(answerPlan(planId, accept));
+      const answer = await sameAccount(answerPlan(planId, accept, partes));
       // A resposta é a de um pedido que já corria: é esse que trata da cadeia, dos avisos e da Carol.
       if (answer.shared) return { ok: false, done, shared: true };
+      // A base tem outras partes: nada se gravou, e a cadeia fica como estava até a procura nova a refazer.
+      if (!answer.ok && answer.reason === 'partes') return { ok: false, done, answer };
       if (!answer.ok) {
         /* Uma parte já recusada noutro aparelho sai da cadeia (revisão do bloco B, folha da proposta, 2): ficava, e
            cada «Aceitar plano» voltava a tropeçar nela; agora a seguinte pode ser aceite. */
@@ -1029,6 +1036,20 @@ export default function Coach() {
     return nextPlan && nextPlan.status === 'proposto' ? nextPlan : null;
   };
 
+  /* A base tem outras partes do que a folha mostrou (revisão de 917c1758; bloqueava): a parte 2 chegou depois da procura,
+     noutro aparelho ou a meio do turno da Carol. Nada se gravou nem foi à Carol. Diz-se o aviso de sempre, deita-se fora
+     o que se sabia e procura-se logo outra vez, para a folha passar a mostrar as partes certas. */
+  const partesMudaram = (planId) => {
+    showToast(PLAN_ERRO_TEXT, 'error');
+    const ids = new Set([planId, ...(planChainRef.current?.parts || []).map((p) => p.planId)]);
+    const feitas = { ...procuraFeitaRef.current };
+    ids.forEach((id) => { delete feitas[id]; });
+    procuraFeitaRef.current = feitas;
+    chainLookupRef.current?.cancel?.(); chainLookupRef.current = null;
+    if (planChainRef.current?.parts.some((p) => p.planId === planId)) setPlanChain(null);
+    const plan = sheetPlanRef.current?.id === planId ? sheetPlanRef.current : (useAppStore.getState().coachPlans || []).find((p) => p.id === planId);
+    if (plan && profile?.id) iniciarProcura(plan);
+  };
   const handleRespond = async (planId, accept) => {
     // Plano longo em partes — tudo-ou-nada: aceitar uma parte que não é a última
     // NÃO aplica nada, arma o pedido da seguinte; na última, aplica-se a cadeia
@@ -1053,6 +1074,7 @@ export default function Coach() {
       const firstPlan = findPlan([...chain.parts].sort((a, b) => a.part - b.part)[0].planId);
       const r = await applyChain(accept);
       if (r.shared) return;
+      if (!r.ok && r.answer?.reason === 'partes') { partesMudaram(planId); return; }
       if (!r.ok) {
         const gravadas = (accept ? [...before, ...r.done] : before).length;
         const reason = r.answer?.reason;
@@ -1103,7 +1125,8 @@ export default function Coach() {
       if (accept || before.length === 0) handleSend(accept ? 'Aceitei o plano.' : 'Recusei o plano.');
       return;
     }
-    const answer = await sameAccount(answerPlan(planId, accept));
+    const answer = await sameAccount(answerPlan(planId, accept, [planId]));
+    if (!answer.ok && answer.reason === 'partes') { partesMudaram(planId); return; }
     /* A resposta de um pedido que já corria (a folha reaberta, ou outro separador): é esse que diz à Carol e
        mostra o aviso. Aqui não se diz nada; a folha fecha-se quando a proposta deixar de estar por responder. */
     if (answer.shared) return;
