@@ -399,6 +399,13 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   /* Só com fotos também (revisão do bloco B, dados e registos, 4): o rascunho ficava sem data, hora e tipo, e no
      dia seguinte a refeição caía no dia errado. Não marca isFormDirty: o ecrã das fotos fica como está. */
   }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation });
+  /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
+     deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
+  const teveFotosRef = useRef(false);
+  useEffect(() => {
+    if (photos.length) { teveFotosRef.current = true; return; }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey); }
+  }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* Desde 2026-09-28 a hora vai no próprio pedido à analyze-meal, que a
      grava com a refeição — para a Carol a ler na análise (antes gravava-se

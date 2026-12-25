@@ -432,6 +432,13 @@ function GymRegistration({ onClose, dateIso = null, sessionIdToEdit = null, onRe
   // apagado e não volta a guardar-se (revisão pré-deploy de 6e92d67).
   // Só com prints também: sem isto o rascunho ficava sem data e hora (revisão do bloco B, dados e registos, 4).
   }, { isDirty: (isFormDirty || photos.length > 0) && !confirmation && !saved });
+  /* Um rascunho que fica sem nada apaga-se (revisão dos dados e registos, 6): juntar uma foto, tirá-la e sair sem ✕
+     deixava um rascunho vazio, que no dia seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. */
+  const teveFotosRef = useRef(false);
+  useEffect(() => {
+    if (photos.length) { teveFotosRef.current = true; return; }
+    if (teveFotosRef.current && !isFormDirty) { teveFotosRef.current = false; clearPersistedFormDraft(draftStorageKey); }
+  }, [photos.length, isFormDirty, draftStorageKey]);
 
   /* As fotos do rascunho guardam-se à parte, em IndexedDB
      (draftMediaPersistence.js), para sobreviverem a sair da app e voltar

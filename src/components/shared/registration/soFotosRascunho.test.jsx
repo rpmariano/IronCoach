@@ -93,3 +93,41 @@ it('avaliação só com um print: o rascunho guarda a data e a hora', async () =
   expect(r.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(r).toHaveProperty('assessmentTime');
 });
+
+/* Revisão dos dados e registos, 6: juntar uma foto, tirá-la e sair sem ✕ deixava um rascunho vazio, que no dia
+   seguinte abria com «Retomei o que tinhas escrito» e a data da véspera. Um rascunho que fica sem nada apaga-se. */
+it('refeição: juntar uma foto e tirá-la não deixa rascunho', async () => {
+  mem.clear();
+  const { unmount } = render(<T><Meal onClose={vi.fn()} /></T>);
+  await foto('Foto da refeição 1');
+  await sleep(700);
+  expect(rascunho('refeicao-rascunho:nova')).not.toBeNull();
+  fireEvent.click(btn('Remover foto 1'));
+  await sleep(700);
+  unmount();
+  expect(rascunho('refeicao-rascunho:nova')).toBeNull();
+});
+
+it('ginásio: juntar um print e tirá-lo não deixa rascunho', async () => {
+  mem.clear();
+  const tem = () => Object.keys(localStorage).filter((k) => /rascunho/.test(k) && !/:scroll$/.test(k)).map((k) => JSON.parse(localStorage.getItem(k))).some((v) => v && typeof v === 'object' && 'date' in v);
+  const { unmount } = render(<T><Gym onClose={vi.fn()} /></T>);
+  await foto('Print 1');
+  await sleep(700);
+  expect(tem()).toBe(true);
+  fireEvent.click(btn('Remover print 1'));
+  await sleep(700);
+  unmount();
+  expect(tem()).toBe(false);
+});
+
+it('o caminho contrário: com duas fotos, tirar uma deixa o rascunho', async () => {
+  mem.clear();
+  const { unmount } = render(<T><Meal onClose={vi.fn()} /></T>);
+  await foto('Foto da refeição 1');
+  await foto('Foto da refeição 2');
+  fireEvent.click(btn('Remover foto 1'));
+  await sleep(700);
+  unmount();
+  expect(rascunho('refeicao-rascunho:nova')).not.toBeNull();
+});
