@@ -199,6 +199,63 @@ describe('Sheet · o toque que começa a meio do texto', () => {
   });
 });
 
+/* Revisão de 9f4d4b8b, 5 e 6, no Sheet e no PremiumModal: a pega e o cabeçalho arrastam sempre, mesmo com o texto
+   rolado; uma zona que rola por dentro e não está no topo não deixa arrastar; um segundo dedo não volta a armar. */
+describe.each([
+  ['Sheet', async (onClose) => {
+    const { Sheet } = await import('./Sheet');
+    monta(<Sheet title="Calculadora" onClose={onClose} testId="folha"><div data-testid="zona" style={{ overflowY: 'auto', height: 100 }}><div data-testid="dentro" style={{ height: 2000 }}>conteúdo</div></div></Sheet>);
+    const painel = screen.getByTestId('folha');
+    return { corpo: painel.querySelector('.v2-sh-body'), cabeca: screen.getByText('Calculadora') };
+  }],
+  ['PremiumModal', async (onClose) => {
+    const { default: PremiumModal } = await import('./PremiumModal');
+    monta(<PremiumModal isOpen onClose={onClose} title="Análise"><div data-testid="zona" style={{ overflowY: 'auto', height: 100 }}><div data-testid="dentro" style={{ height: 2000 }}>conteúdo</div></div></PremiumModal>);
+    const dialogo = screen.getByRole('dialog');
+    return { corpo: dialogo.querySelector('.data-form'), cabeca: screen.getByRole('heading', { name: 'Análise' }) };
+  }],
+])('%s · a pega, as zonas por dentro e o segundo dedo', (_n, monte) => {
+  const toque = (alvo, type, ys) => fireEvent[type](alvo, { touches: ys.map((clientY) => ({ clientY })) });
+  const fechou = async (onClose, sim) => {
+    if (sim) await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 1500 });
+    else { await new Promise((r) => setTimeout(r, 450)); expect(onClose).not.toHaveBeenCalled(); }
+  };
+  it('com o texto rolado, um toque que nasce no cabeçalho arrasta e fecha', async () => {
+    const onClose = vi.fn();
+    const { corpo, cabeca } = await monte(onClose);
+    corpo.scrollTop = 300;
+    toque(cabeca, 'touchStart', [100]);
+    toque(cabeca, 'touchMove', [180]);
+    toque(cabeca, 'touchMove', [260]);
+    toque(cabeca, 'touchEnd', [260]);
+    await fechou(onClose, true);
+  });
+  it('com o texto no topo, uma zona por dentro que não está no topo não deixa arrastar', async () => {
+    const onClose = vi.fn();
+    await monte(onClose);
+    screen.getByTestId('zona').scrollTop = 50;
+    const dentro = screen.getByTestId('dentro');
+    toque(dentro, 'touchStart', [100]);
+    toque(dentro, 'touchMove', [180]);
+    toque(dentro, 'touchMove', [260]);
+    toque(dentro, 'touchEnd', [260]);
+    await fechou(onClose, false);
+  });
+  it('um segundo dedo não arma o arrasto de um toque que começou a meio do texto', async () => {
+    const onClose = vi.fn();
+    const { corpo } = await monte(onClose);
+    const dentro = screen.getByTestId('dentro');
+    corpo.scrollTop = 300;
+    toque(dentro, 'touchStart', [100]);
+    corpo.scrollTop = 0;
+    toque(dentro, 'touchStart', [100, 300]);
+    toque(dentro, 'touchMove', [180, 380]);
+    toque(dentro, 'touchMove', [260, 460]);
+    toque(dentro, 'touchEnd', [260]);
+    await fechou(onClose, false);
+  });
+});
+
 describe('A2-7 · A3-5 · o cabeçalho do PremiumModal', () => {
   it('o título quebra em linhas e o grupo dele encolhe; o ✕ fica', async () => {
     const { default: PremiumModal } = await import('./PremiumModal');

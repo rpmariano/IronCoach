@@ -215,14 +215,19 @@ export function Sheet({ title, eyebrow, eyebrowTone = 'gym', onClose, children, 
     if (!el) return;
     /* Só arrasta o toque que começa com o corpo no topo, ou fora dele (a pega e o cabeçalho): o que começa a meio do
        texto e passa o topo não fecha a folha (revisão da análise ao guardar, bloqueava). */
+    /* Revisão de 9f4d4b8b, 5 e 6: a pega e o cabeçalho arrastam sempre, mesmo com o corpo rolado (o toque guarda se
+       nasceu fora do corpo); uma zona que rola por dentro e não está no topo não deixa arrastar (sobe do alvo até ao
+       painel); e um segundo dedo não volta a armar o arrasto. */
     const start = (e) => {
+      if (e.touches.length > 1) return;
       const b = bodyRef.current;
-      const aMeio = !!b && b.contains(e.target) && b.scrollTop > 0;
-      dragRef.current = { startY: e.touches[0].clientY, y: 0, active: !aMeio };
+      let aMeio = false;
+      for (let n = e.target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) { aMeio = true; break; }
+      dragRef.current = { startY: e.touches[0].clientY, y: 0, active: !aMeio, fora: !!b && !b.contains(e.target) && e.target !== el };
     };
     const move = (e) => {
       if (!dragRef.current.active) return;
-      const atTop = !bodyRef.current || bodyRef.current.scrollTop <= 0;
+      const atTop = dragRef.current.fora || !bodyRef.current || bodyRef.current.scrollTop <= 0;
       /* A distância conta desde que o conteúdo chega ao topo (19.ª crítica, P2): contava desde o início do
          toque, e voltar ao topo do conteúdo com o dedo a descer fazia a folha saltar e fechar. */
       if (!atTop || e.touches[0].clientY < dragRef.current.startY) {

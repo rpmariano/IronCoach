@@ -36,6 +36,7 @@ export default function PremiumModal({
   const touchStartY = useRef(0);
   const dragYRef = useRef(0);
   const isDraggingRef = useRef(false);
+  const foraDoCorpoRef = useRef(false); // o toque nasceu na pega ou no cabeçalho
   const scrollRef = useRef(null);
   const dragAreaRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -123,9 +124,16 @@ export default function PremiumModal({
     /* Um toque que começa a meio do texto nunca arrasta a folha (revisão da análise ao guardar, bloqueava): o dedo
        que desce para reler passava o topo e, 60 px depois, a folha ia-se. Só arrasta o toque que começa com o texto
        já no topo, ou fora dele (a pega e o cabeçalho arrastam sempre). */
+    /* Revisão de 9f4d4b8b, 5 e 6: a pega e o cabeçalho arrastam sempre, mesmo com o texto rolado (o toque guarda se
+       nasceu fora do corpo); uma zona que rola por dentro e não está no topo não deixa arrastar (sobe do alvo até ao
+       painel); e um segundo dedo não volta a armar o arrasto. */
     const handleTouchStart = (e) => {
+      if (e.touches.length > 1) return;
       const s = scrollRef.current;
-      if (s && s.contains(e.target) && s.scrollTop > 0) { isDraggingRef.current = false; return; }
+      foraDoCorpoRef.current = !!s && !s.contains(e.target) && e.target !== el; // o próprio painel não é a pega
+      for (let n = e.target; n && n !== el; n = n.parentElement) {
+        if (n.scrollTop > 0) { isDraggingRef.current = false; return; }
+      }
       touchStartY.current = e.touches[0].clientY;
       isDraggingRef.current = true;
       setIsDragging(true);
@@ -136,12 +144,12 @@ export default function PremiumModal({
       const currentY = e.touches[0].clientY;
       /* A distância conta desde que o conteúdo chega ao topo, como no Sheet (revisão da análise ao guardar, 1): contava
          desde o início do toque, e voltar a subir no texto com o dedo a descer fechava a folha a quem lia. */
-      if (dragYRef.current === 0 && scrollRef.current && (scrollRef.current.scrollTop > 0 || currentY < touchStartY.current)) {
+      if (dragYRef.current === 0 && scrollRef.current && ((!foraDoCorpoRef.current && scrollRef.current.scrollTop > 0) || currentY < touchStartY.current)) {
         touchStartY.current = currentY;
         return;
       }
       const deltaY = currentY - touchStartY.current;
-      const isAtTop = !scrollRef.current || scrollRef.current.scrollTop <= 0;
+      const isAtTop = foraDoCorpoRef.current || !scrollRef.current || scrollRef.current.scrollTop <= 0;
 
       if (deltaY > 0 && isAtTop) {
         if (e.cancelable) e.preventDefault(); // CANCELA PULL-TO-REFRESH
