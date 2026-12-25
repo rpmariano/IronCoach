@@ -210,6 +210,24 @@ describe('DurationInput — o ritmo escrito tecla a tecla', () => {
     expect(input.value).toBe(fica);
     expect(input).not.toHaveAttribute('data-problem');
   });
+  /* Bloco C, curtos: «4´15», «0:04:15», «00:04:15» e «4::15» também são 4:15, escritos tecla a tecla ou colados. */
+  it.each(['4´15', '0:04:15', '00:04:15', '4::15'])('«%s» lê-se, tecla a tecla e colado; ao sair fica 4:15', (escrito) => {
+    render(<><Ritmo /><Ritmo /></>);
+    const [a, b] = screen.getAllByLabelText('Ritmo');
+    teclar(a, escrito);
+    fireEvent.change(b, { target: { value: escrito } });
+    for (const input of [a, b]) {
+      expect(input).not.toHaveAttribute('data-problem');
+      fireEvent.blur(input);
+      expect(input.value).toBe('4:15');
+    }
+  });
+  it.each(['4.5', '4:5'])('o contrário: «%s» continua a dar erro', (escrito) => {
+    render(<Ritmo />);
+    const input = screen.getByLabelText('Ritmo');
+    fireEvent.change(input, { target: { value: escrito } });
+    expect(input).toHaveAttribute('data-problem');
+  });
   it('o contrário: «4:5» não vira 0:45', () => {
     render(<Ritmo />);
     const input = screen.getByLabelText('Ritmo');

@@ -37,6 +37,17 @@ describe('parsePaceToSeconds', () => {
   it('o contrário: «4-5», «4 5», «4-75» e «4 15 30» não se leem', () => {
     for (const s of ['4-5', '4 5', '4-75', '4 15 30']) expect(parsePaceStrict(s)).toBeNull();
   });
+  // Bloco C, curtos (com o «4 15»): «4´15» (acento agudo), «0:04:15», «00:04:15» e «4::15» também são 4:15.
+  it('«4´15», «0:04:15», «00:04:15» e «4::15» leem-se 4:15, também no ritmo estrito e com «/km»', () => {
+    for (const s of ['4´15', '4´15"', '0:04:15', '00:04:15', '4::15', '0:04:15 /km']) {
+      expect(parsePaceToSeconds(s)).toBe(255);
+      expect(parsePaceStrict(s)).toBe(255);
+      expect(paceProblem(s)).toBeNull();
+    }
+  });
+  it('o contrário: «4.5», «4:5», «1:04:15», «0:4:5» e «4:::15» não se leem no ritmo estrito', () => {
+    for (const s of ['4.5', '4:5', '1:04:15', '0:4:5', '4:::15', '4´5']) expect(parsePaceStrict(s)).toBeNull();
+  });
 
   it('aceita ponto, vírgula e dois-pontos como separador', () => {
     expect(parsePaceToSeconds('5.20')).toBe(320);
