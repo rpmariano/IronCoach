@@ -62,6 +62,9 @@ const COACH_CHAT_DRAFT_KEY = 'ironcoach:carol-chat-rascunho';
 const POLL_INTERVAL_MS = 4000;
 /* O prazo da procura da cadeia de uma proposta (revisão de c7be6244): um toque durante a procura espera no máximo isto. */
 export const CHAIN_LOOKUP_MS = 3000;
+/* A procura continua depois do prazo do toque (revisão de 4a62157b, 1; bloqueava): com a rede lenta, cada toque
+   cancelava a que ia chegar e nunca se respondia. Só desiste ao fim deste limite, com a rede pendurada. */
+export const CHAIN_LOOKUP_MAX_MS = 20000;
 // Quantas mensagens antigas se mostram de cada vez (no mínimo, as últimas destas).
 export const MSGS_PAGE = 20;
 
@@ -1207,6 +1210,8 @@ export default function Coach() {
     contaRef.current = contaId;
     respondBusyRef.current = null; toqueEsperaRef.current = null;
     setRespondBusy(null);
+    // A procura da outra conta não serve: o toque seguinte começa outra.
+    chainLookupRef.current?.cancel?.(); chainLookupRef.current = null; procuraFeitaRef.current = {};
   }, [contaId]);
   const respondOnce = async (kind, accept, fn) => {
     if (respondBusyRef.current) return;
@@ -1224,8 +1229,10 @@ export default function Coach() {
      · A procura acabou em «uma só parte» e o botão era de uma parte: responde.
      · Acabou com mais partes, ou com uma continuação prometida que ainda não está na base: não responde. Com a folha
        aberta, ela mostra as partes, sem aviso; a fechar ou fechada, sai o aviso.
-     · Erro, sem rede ou fim do prazo: não responde, sai o aviso, e a folha aberta fica aberta. O toque seguinte começa
-       uma procura nova: nunca fica presa num erro antigo.
+     · Erro, sem rede ou fim do prazo: não responde, sai o aviso, e a folha aberta fica aberta. Ao fim do prazo do toque
+       a procura continua (revisão de 4a62157b, 1): um toque com ela em curso espera por essa, e quando ela chega o
+       resultado fica; o toque seguinte responde se o botão disser o que ela confirmou. Só uma procura que falhou (erro,
+       sem rede, o limite) obriga a começar outra; nunca fica presa num erro antigo.
      `vista` é o que o botão dizia: 'uma' ou «partes/de» da cadeia (vistaDaCadeia). */
   const respondAfterLookup = async (planId, accept, vista) => {
     const conhecida = () => (planChainRef.current?.parts || []).some((p) => p.planId === planId);
@@ -1238,12 +1245,18 @@ export default function Coach() {
     let achou = null;
     if (busca) {
       toqueEsperaRef.current = planId;
+      // O prazo é do toque: solta o botão e diz o aviso, mas a procura continua.
+      let prazo;
+      const fimDoPrazo = new Promise((res) => { prazo = setTimeout(() => res('prazo'), CHAIN_LOOKUP_MS); });
       // Não passa para outra conta (revisão de bc039036, 4): com a conta trocada, nunca acaba.
-      try { achou = await sameAccount(busca.promise); } finally { if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null; }
+      try { achou = await sameAccount(Promise.race([busca.promise, fimDoPrazo])); } finally {
+        clearTimeout(prazo);
+        if (toqueEsperaRef.current === planId) toqueEsperaRef.current = null;
+      }
     } else if (!conhecida() && !sabeQueEUma()) achou = 'falhou';
     // A folha conta como fechada desde o início do fecho, não no fim da animação.
     const aberta = mountedRef.current && sheetPlanRef.current?.id === planId && !fechandoRef.current;
-    if (achou === 'falhou') { showToast(PLAN_ERRO_TEXT, 'error'); return; }
+    if (achou === 'falhou' || achou === 'prazo') { showToast(PLAN_ERRO_TEXT, 'error'); return; }
     if (vistaDaCadeia(planId) !== vista) { if (!aberta) showToast(PLAN_ERRO_TEXT, 'error'); return; }
     await handleRespond(planId, accept);
   };
@@ -1613,25 +1626,26 @@ export default function Coach() {
     const plan = activeProposalSheetPlan;
     if (!plan || !profile?.id) return undefined;
     if (planChainRef.current?.parts.some((p) => p.planId === plan.id)) return undefined;
-    const busca = iniciarProcura(plan);
-    /* Fechar a folha ou sair da Carol com um toque à espera não acaba a procura (revisão de e0525e9c, 2): vai até ao
-       prazo, e o toque só responde se ela souber que é uma só parte. */
-    return () => { if (toqueEsperaRef.current !== busca.planId) busca.cancel(); };
+    // Já sabida, ou com uma procura desta proposta em curso (a folha reaberta): não começa outra.
+    if (procuraFeitaRef.current[plan.id] === 'uma' || chainLookupRef.current?.planId === plan.id) return undefined;
+    /* Fechar a folha não acaba a procura (revisão de 4a62157b, 1): o resultado fica para quando a reabrir ou tocar. */
+    iniciarProcura(plan);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProposalSheetPlan?.id, profile?.id]);
   /* A procura da cadeia de uma proposta. Corre ao abrir a folha e, depois de uma que falhou, outra vez no toque
      seguinte (revisão de 3c267d8b, 3). */
   function iniciarProcura(plan) {
     let cancelled = false;
-    /* Prazo de 3 s e sem repetições (o postgrest-js tenta até 4 vezes): ao fim do prazo, ou com erro, responde-se só à
-       parte à vista, como antes. Fechar a folha também acaba a espera. */
+    /* Sem repetições (o postgrest-js tenta até 4 vezes). O prazo de 3 s é de cada toque (respondAfterLookup); a procura
+       só desiste ao fim de CHAIN_LOOKUP_MAX_MS. */
     const ctrl = new AbortController();
     let resolver;
     const fim = new Promise((res) => { resolver = res; });
     let acabou = false;
     const acabar = (r) => { if (acabou) return; acabou = true; procuraFeitaRef.current = { ...procuraFeitaRef.current, [plan.id]: r }; resolver(r); };
-    // Diz como acabou (revisão de e0525e9c, 2): 'uma' (sem cadeia), 'partes' ou 'falhou' (erro, prazo ou cancelada).
-    const prazo = setTimeout(() => { ctrl.abort(); acabar('falhou'); }, CHAIN_LOOKUP_MS);
+    // Diz como acabou (revisão de e0525e9c, 2): 'uma' (sem cadeia), 'partes' ou 'falhou' (erro, limite ou cancelada).
+    const prazo = setTimeout(() => { ctrl.abort(); acabar('falhou'); }, CHAIN_LOOKUP_MAX_MS);
     const busca = { planId: plan.id, promise: fim };
     chainLookupRef.current = busca;
     busca.cancel = () => { cancelled = true; clearTimeout(prazo); ctrl.abort(); acabar('falhou'); if (chainLookupRef.current === busca) chainLookupRef.current = null; };

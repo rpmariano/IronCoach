@@ -519,6 +519,57 @@ describe('Coach: a regra única de responder, em tabela', () => {
     await waitFor(() => expect(answerPlan).toHaveBeenCalledWith('p1', true));
     expect(chamadas).toBe(1);
   });
+  /* Revisão de 4a62157b, 1 (bloqueava): com a rede lenta mas a funcionar, cada toque começava uma procura nova e cancelava
+     a que ia chegar; nunca se respondia. Agora a procura continua depois do prazo do toque, um toque com ela em curso
+     espera por essa, e quando chega o resultado fica. Procuras de 4, 6 e 12 s: responde-se sempre, com uma só mensagem
+     e uma só procura. */
+  describe('com a rede lenta', () => {
+    const LENTAS = [];
+    for (const ms of [4000, 6000, 12000]) {
+      for (const partes of ['uma', 'duas', 'tres']) {
+        for (const folha of ['aberta', 'fechada', 'reaberta']) {
+          for (const accept of [true, false]) LENTAS.push([ms, partes, folha, accept]);
+        }
+      }
+    }
+    afterEach(() => vi.useRealTimers());
+    it.each(LENTAS)('procura de %i ms, %s parte(s), folha %s, aceitar %s: responde, com uma só mensagem', async (ms, partes, folha, accept) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      const P = PARTES[partes];
+      let procuras = 0;
+      supabase.from.mockImplementation((table) => (table !== 'coach_messages'
+        ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
+        : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => { procuras += 1; return new Promise((res) => setTimeout(() => res({ data: P.linhas, error: null }), ms)); } }) }) }) }) }) }));
+      const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const answerPlan = vi.fn().mockResolvedValue({ ok: true, reason: accept ? 'aceite' : 'recusada' });
+      useAppStore.setState({ coachPlans: P.plans, coachPlanItems: P.itens, answerPlan });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      const abrir = async () => { await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); }); };
+      const fechar = async () => {
+        await act(async () => { fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' }); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      };
+      const tocar = async () => {
+        const b = screen.queryAllByRole('button', { name: accept ? /^Aceitar (plano|e ver)/ : /^Recusar (plano|todas as partes)$/ }).find((x) => !x.disabled);
+        if (b) await act(async () => { fireEvent.click(b); });
+      };
+      await abrir();
+      await tocar();
+      if (folha === 'fechada') { await fechar(); await act(async () => { await vi.advanceTimersByTimeAsync(ms + 200); }); await abrir(); }
+      if (folha === 'reaberta') { await fechar(); await abrir(); }
+      for (let i = 0; i < 12 && respostas() === 0; i++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(3200); });
+        await tocar();
+        await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      }
+      await waitFor(() => expect(respostas()).toBe(1));
+      expect(answerPlan.mock.calls.map((c) => c[1])).toEqual(P.plans.map(() => accept));
+      expect(new Set(answerPlan.mock.calls.map((c) => c[0]))).toEqual(new Set(P.plans.map((p) => p.id)));
+      expect(procuras).toBe(1);
+      aviso.mockRestore();
+    }, 30000);
+  });
+
   /* Revisão de 3c267d8b, 7: Enter preso não volta a tocar nos botões da folha. */
   it.each(['Aceitar plano', 'Recusar plano'])('Enter preso em «%s»: a repetição da tecla não conta; a primeira, sim', async (nome) => {
     procura();
