@@ -447,6 +447,11 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
     : runKind === 'competicao' ? raceTimeProblem(officialTime, runDistance) : null);
   const durationProblem = () => raceTimeProblem(runDuration, runDistance);
   // A primeira das duas, para o diálogo de gravar.
+  // Os outros campos d'«O resultado» com erro (as posições e os participantes), para o ✓ do passo.
+  const resultadoComErro = () => !!(positionProblem(position, isRaceMode ? participants : null, savedForm)
+    || positionProblem(ageGroupPosition, participants, { position: savedForm?.ageGroupPosition, participants: savedForm?.participants })
+    || positionProblem(genderPosition, participants, { position: savedForm?.genderPosition, participants: savedForm?.participants })
+    || valueProblem('position', participants, savedForm?.participants));
   const raceTimeBlock = () => {
     const off = officialTimeProblem();
     if (off) return `Tempo oficial: ${off.message}`;
@@ -4082,7 +4087,8 @@ function RunRegistration({ onClose, dateIso = null, runIdToEdit = null, onRestar
         )}
 
         {/* ── 2. O RESULTADO ─────────────────────────────────────────────── */}
-        {secao(1, 'O resultado', { done: parseDurationToSeconds(officialTime) > 0 && !officialTimeProblem() }, <>
+        {/* O ✓ só com o passo todo sem erros (bloco C, revisão): o tempo pessoal e as posições também, como no guardar. */}
+        {secao(1, 'O resultado', { done: parseDurationToSeconds(officialTime) > 0 && !raceTimeBlock() && !resultadoComErro() }, <>
           {renderAnalysisStates()}
           <div
             aria-busy={showAnalysis || undefined}

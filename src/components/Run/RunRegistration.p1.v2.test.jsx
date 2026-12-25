@@ -113,6 +113,25 @@ describe('Registar a prova · Design v2 (P1)', () => {
     expect(passo).toHaveTextContent('1');
   });
 
+  /* Bloco C, revisão: o ✓ d'«O resultado» só com o passo todo sem erros, como no guardar (raceTimeBlock): o tempo
+     pessoal e as posições também. */
+  it.each([
+    ['o tempo pessoal impossível', () => fireEvent.change(document.getElementById('rr-duracao'), { target: { value: '0:10:00' } })],
+    ['a posição no escalão acima dos participantes', () => {
+      fireEvent.change(document.getElementById('rr-participantes'), { target: { value: '100' } });
+      fireEvent.change(document.getElementById('rr-pos-escalao'), { target: { value: '500' } });
+    }],
+  ])('com o tempo oficial certo e %s, o resultado fica sem ✓', (_n, erra) => {
+    entrarPeloPrefill();
+    render(<RunRegistration onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('v2-reg-manual'));
+    fireEvent.change(screen.getByLabelText('Tempo oficial'), { target: { value: '1:50:00' } });
+    const passo = () => screen.getByRole('heading', { level: 2, name: 'O resultado' }).closest('section').querySelector('.v2-regsh-step');
+    expect(passo()).toHaveAttribute('aria-label', 'Passo 1, preenchido');
+    erra();
+    expect(passo()).not.toHaveAttribute('aria-label');
+  });
+
   it('o resultado não tem caixas dentro: os grupos do relógio só com o título', () => {
     entrarPeloPrefill();
     render(<RunRegistration onClose={vi.fn()} />);
