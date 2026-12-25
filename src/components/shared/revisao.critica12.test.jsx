@@ -260,13 +260,14 @@ describe('a calculadora de ritmo', () => {
   it('a meio da escrita não dá erro; ao sair do campo dá, e cala-se ao corrigir', () => {
     render(<PaceCalculatorSheet onClose={() => {}} />);
     const ritmo = screen.getByLabelText('Ritmo');
-    fireEvent.change(ritmo, { target: { value: '5' } });
+    // «45» são 45 minutos (revisão da ligação ao plano, 4: um ou dois algarismos são minutos), fora do limite.
+    fireEvent.change(ritmo, { target: { value: '45' } });
     expect(screen.queryByTestId('pace-problema')).toBeNull();
     expect(ritmo).not.toHaveAttribute('aria-invalid');
     fireEvent.blur(ritmo);
     expect(screen.getByTestId('pace-problema')).toHaveTextContent('Escreve um ritmo entre 1:30 e 30:00 por km.');
     expect(ritmo).toHaveAttribute('aria-invalid', 'true');
-    fireEvent.change(ritmo, { target: { value: '53' } });
+    fireEvent.change(ritmo, { target: { value: '453' } });
     expect(screen.queryByTestId('pace-problema')).toBeNull();
   });
   it('um tempo já escrito não acusa erro enquanto se escreve a distância', () => {

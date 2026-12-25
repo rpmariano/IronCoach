@@ -254,6 +254,16 @@ export function parsePaceToSeconds(paceStr) {
   return min ? parseInt(min[1], 10) * 60 : null;
 }
 
+/* Revisão da ligação ao plano, 4: nos dois campos de ritmo que se escrevem (o ritmo máximo da corrida e o da
+   calculadora), «4.5» e «4:5» não se leem: não se sabe se é 4:05, 4:30 ou 4:50. O parsePaceToSeconds continua a
+   lê-los como 4:50 nos outros sítios (o objetivo da prova). «4» é 4:00. */
+export function parsePaceStrict(paceStr) {
+  const str = String(paceStr ?? '').trim().toLowerCase();
+  const ms = str.match(PACE_MS_RE);
+  if (ms && ms[2] !== undefined && ms[2].length === 1) return null;
+  return parsePaceToSeconds(paceStr);
+}
+
 // Delega em @formulas/paceFormat.ts (T1.5) — única implementação, partilhada
 // com a Carol (specs/formulas-checklist.md Fase F). O formato de DOIS PONTOS
 // ("5:20") é o canónico da app desde 2026-11-26.

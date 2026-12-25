@@ -1,5 +1,5 @@
 import { checkRaceTime, parseClock, WORLD_RECORD_PACE_FLOOR_S_PER_KM } from '@formulas/raceTimeSanity.ts';
-import { formatDuration, formatPaceKm, parseDurationToSeconds, parsePaceToSeconds } from './run';
+import { formatDuration, formatPaceKm, parseDurationToSeconds, parsePaceStrict, parsePaceToSeconds } from './run';
 import { todayISO } from '../lib/utils';
 import { distanceUnitOf, formatDurationInput, parseDurationInput, repUnitOf } from './gymSets';
 
@@ -555,7 +555,8 @@ export function heartRateOrderProblem(avg, max) {
 export function paceProblem(text, savedSeconds = null) {
   const clean = String(text ?? '').trim();
   if (!clean) return null;
-  const secs = parsePaceToSeconds(clean);
+  // «4.5» e «4:5» não se leem: 4:05, 4:30 ou 4:50? (revisão da ligação ao plano, 4)
+  const secs = parsePaceStrict(clean);
   if (secs && savedSeconds && secs === Math.round(savedSeconds)) return null;
   return secs && secs >= 60 && secs <= 1800 ? null : 'Escreve o ritmo em minutos e segundos, por exemplo 4:15.';
 }

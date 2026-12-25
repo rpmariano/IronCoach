@@ -3,7 +3,7 @@ import { Calculator } from 'lucide-react';
 import { Sheet } from './Sheet';
 import Chip from './Chip';
 import DurationInput from './DurationInput';
-import { parseDurationToSeconds, parsePaceToSeconds, formatDuration, formatPaceKm } from '../../utils/run';
+import { parseDurationToSeconds, parsePaceStrict, formatDuration, formatPaceKm } from '../../utils/run';
 import {
   paceFromTotal, totalFromPace, parseDistanceKm, formatDistanceKm, DISTANCIAS_RAPIDAS,
 } from '../../utils/paceMath';
@@ -39,7 +39,7 @@ export default function PaceCalculatorSheet({ onClose }) {
 
   const km = parseDistanceKm(distancia);
   // O ritmo lê-se como nos outros campos de ritmo (bloco C, formatos): «4.15» é 4:15, não 4,15 minutos.
-  const ritmoSeg = parsePaceToSeconds(ritmo);
+  const ritmoSeg = parsePaceStrict(ritmo);
   const tempoSeg = parseDurationToSeconds(tempo);
 
   // Fora dos limites não há conta: diz-se o que escrever, em vez de um número impossível ou cortado

@@ -77,3 +77,13 @@ describe('paceProblem: as formas do ritmo', () => {
     for (const t of ['banana', '5:99', '0:20']) expect(paceProblem(t)).toMatch(/4:15/);
   });
 });
+
+/* Revisão da ligação ao plano, 4: no ritmo máximo da corrida, «4.5» e «4:5» não se leem (4:05, 4:30 ou 4:50?). */
+describe('paceProblem: o que não se sabe ler', () => {
+  it.each(['4.5', '4:5', '4,5', '4:5 /km'])('«%s» diz como escrever', (t) => {
+    expect(paceProblem(t)).toBe('Escreve o ritmo em minutos e segundos, por exemplo 4:15.');
+  });
+  it.each(['4', '4:50', '4.15', '4:05'])('o contrário: «%s» lê-se', (t) => {
+    expect(paceProblem(t)).toBeNull();
+  });
+});
