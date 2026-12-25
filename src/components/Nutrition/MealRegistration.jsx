@@ -185,12 +185,34 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
   /* Os «Anular» que repõem o que está neste registo (fotos, alimentos, a leitura) saem com ele (4.ª revisão):
      fechado o registo, diziam «Anulado.» sem repor nada. */
   const avisosDoRegisto = useRef(new Set());
+  // Os das fotos à parte (ver tirarAvisos): só o guardar os tira.
+  const avisosDasFotos = useRef(new Set());
   const avisoComAnular = (...args) => {
     const tirar = showUndoToast(showToast, ...args);
     if (typeof tirar === 'function') avisosDoRegisto.current.add(tirar);
     return tirar;
   };
+  const avisoDeFoto = (...args) => {
+    const tirar = avisoComAnular(...args);
+    if (typeof tirar === 'function') avisosDasFotos.current.add(tirar);
+    return tirar;
+  };
   const relerAvisoRef = useRef(null);
+  /* Os «Anular» que saem de uma vez (revisão final do lote, 12, a regra de b6fe3542). Enquanto se analisava, «Anular»
+     dizia «Anulado.» e o pedido já tinha ido sem o alimento.
+     - Quando o guardar começa mesmo (um guardar travado pelo formulário não tira nada): saem TODOS, fotos incluídas
+       (`{ fotos: true }`).
+     - Quando começa uma leitura e quando os valores dela entram: saem os dos alimentos e o «Li as fotos outra vez.»
+       anterior; os das FOTOS FICAM.
+     A diferença é de propósito, e não se uniformiza com a corrida, o ginásio e a avaliação (que tiram também os dos
+     prints ao ler): aqui o «Anular» de uma foto sabe repor ou cancelar a leitura (cancelarLeitura, readGenRef) sem
+     duplicar nada, como as revisões aprovaram (20.ª crítica, ponto 7; bloco B, dados e registos, 3). Decisão do
+     coordenador, 2026-12-25. */
+  const tirarAvisos = ({ fotos = false } = {}) => {
+    avisosDoRegisto.current.forEach((tirar) => { if (fotos || !avisosDasFotos.current.has(tirar)) { tirar?.(); avisosDoRegisto.current.delete(tirar); } });
+    if (fotos) avisosDasFotos.current.clear();
+    relerAvisoRef.current = null;
+  };
   useEffect(() => () => { avisosDoRegisto.current.forEach((tirar) => tirar()); avisosDoRegisto.current.clear(); }, []);
   const photosInputRef = useRef(null);
   /* O «Anular» que repõe a leitura de antes cancela a que está a meio (revisão dos dados e registos): as correções
@@ -488,7 +510,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (antes && juntadas.length) {
       const seqDepois = readGenRef.current;
       // Aprovado pelo Rui (2026-12-24, 20.ª crítica, P2): «Foto juntada.» / «Fotos juntadas.».
-      avisoComAnular(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
+      avisoDeFoto(juntadas.length === 1 ? 'Foto juntada.' : 'Fotos juntadas.', () => {
         setPhotos((agora) => agora.filter((p) => !juntadas.includes(p)));
         /* Já houve outra leitura, com esta foto (a regra do ponto 7 da 20.ª): a de antes não volta por cima;
            sem a foto, pede-se nova leitura. */
@@ -513,7 +535,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     focusAfterRemove({ scope: () => document.querySelector('[data-testid="meal-photos"]'), prefix: 'Remover foto ', index: idx, fallback: () => photosInputRef.current });
     if (!antes.photo) return;
     const seqDepois = readGenRef.current;
-    avisoComAnular('Foto removida.', () => {
+    avisoDeFoto('Foto removida.', () => {
       setPhotos((agora) => [...agora.slice(0, idx), antes.photo, ...agora.slice(idx)].slice(0, MAX_PHOTOS));
       // Já houve outra leitura (a regra do ponto 7 da 20.ª): a foto volta por ler, sem a leitura de antes.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
@@ -533,7 +555,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     forgetRead();
     setTimeout(() => rescueFocus(photosInputRef.current), 0);
     const seqDepois = readGenRef.current;
-    avisoComAnular(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
+    avisoDeFoto(antes.photos.length === 1 ? 'Foto removida.' : 'Fotos removidas.', () => {
       setPhotos((agora) => [...antes.photos, ...agora].slice(0, MAX_PHOTOS));
       // Já houve outra leitura, ou juntaram-se fotos (a regra do ponto 7 da 20.ª): voltam por ler.
       if (readGenRef.current !== seqDepois) { forgetRead(); return true; }
@@ -571,6 +593,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     if (!photos.length || reading || analysis.isAnalyzing) return;
     setErrorMsg('');
     setReadQuota(false);
+    // Começa uma leitura: os «Anular» saem.
+    tirarAvisos();
     setReading(true);
     const seq = ++readSeqRef.current;
     const count = photos.length;
@@ -593,6 +617,8 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       // A quota do dia (429): saveError marca-a — a frase da Carol, sem «Tentar de novo».
       if (res.error) throw (res.isQuota || res.status === 413) ? saveError(res) : new Error(readErrorText(res, 'Não consegui ler as fotos agora.'));
       if (res.data?.error) throw new Error(res.data.error);
+      // Os valores da leitura entram: os «Anular» saem (o «Li as fotos outra vez.» desta nasce a seguir).
+      tirarAvisos();
       const items = previewItems(res.data);
       readGenRef.current += 1;
       // Reler sem ver nada não deita fora a leitura que havia (revisão da 19.ª, médio 11).
@@ -1082,6 +1108,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
       }
     } else if (blockBadGrams()) return;
     setErrorMsg('');
+    tirarAvisos({ fotos: true });
     analysis.run(savedLock.releaseOnFail(photos.length ? analyzePhotosTask : finalizeManualTask));
   };
 
@@ -1149,6 +1176,7 @@ function MealRegistration({ onClose, dateIso = null, mealIdToEdit = null, onRest
     }
     if (blockBadGrams()) return;
     setErrorMsg('');
+    tirarAvisos({ fotos: true });
     analysis.run(savedLock.releaseOnFail(saveEditTask));
   };
 

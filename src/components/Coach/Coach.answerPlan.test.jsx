@@ -575,9 +575,9 @@ describe('Coach: a regra única de responder, em tabela', () => {
      as partes que a folha mostrou, e o store (contrato de 501783fa, aqui simulado) não grava nada se a base tiver
      outras: reason 'partes'. A folha diz o aviso, procura outra vez e mostra as duas. */
   describe('a parte 2 chega à base depois da procura', () => {
-    let linhas; let planos; let escritas; let pedidos;
+    let linhas; let planos; let escritas; let pedidos; let itensBase; let falhasReload;
     const montarStore = () => {
-      linhas = []; planos = [PLAN]; escritas = []; pedidos = [];
+      linhas = []; planos = [PLAN]; escritas = []; pedidos = []; itensBase = ITENS; falhasReload = 0;
       supabase.from.mockImplementation((table) => (table !== 'coach_messages'
         ? { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }
         : { select: () => ({ eq: () => ({ eq: () => ({ not: () => ({ order: () => ({ limit: () => { const agora = [...linhas]; pedidos.push(agora); return new Promise((res) => setTimeout(() => res({ data: agora, error: null }), montarStore.ms || 0)); } }) }) }) }) }) }));
@@ -587,11 +587,17 @@ describe('Coach: a regra única de responder, em tabela', () => {
         escritas.push([id, accept]);
         return { ok: true, reason: accept ? 'aceite' : 'recusada' };
       });
-      useAppStore.setState({ coachPlans: planos, coachPlanItems: ITENS, answerPlan });
+      // A releitura dos planos traz a base para o store (falha `falhasReload` vezes, devolvendo null como o store).
+      const reloadCoachPlans = vi.fn(async () => {
+        if (falhasReload > 0) { falhasReload -= 1; return null; }
+        useAppStore.setState({ coachPlans: planos, coachPlanItems: itensBase });
+        return planos;
+      });
+      useAppStore.setState({ coachPlans: planos, coachPlanItems: ITENS, answerPlan, reloadCoachPlans });
       return answerPlan;
     };
     const chegaParte2 = () => {
-      planos = [PLAN, P2]; linhas = [msg('m1', C2de2)];
+      planos = [PLAN, P2]; itensBase = [...ITENS, ...I2]; linhas = [msg('m1', C2de2)];
       act(() => useAppStore.setState({ coachPlans: planos, coachPlanItems: [...ITENS, ...I2] }));
     };
     const abrir = async () => { await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Proposta de plano por rever/ })); }); };
@@ -648,6 +654,46 @@ describe('Coach: a regra única de responder, em tabela', () => {
       montarStore.ms = 0;
       aviso.mockRestore();
     }, 20000);
+    /* Revisão de b78501d9, 11: depois de 'partes', a cadeia refazia-se com os planos do store, ainda velhos, e cada toque
+       voltava a dar 'partes'. Agora relê os planos antes da procura nova; se a releitura falhar, o toque seguinte relê. */
+    const P2B = { ...P2, id: 'p2b', created_at: '2026-10-30T10:00:00Z' };
+    const I2B = I2.map((i) => ({ ...i, id: `b${i.id}`, plan_id: 'p2b' }));
+    // `soNaBase`: a mensagem com a continuação também só existe na base, depois da primeira procura (que acha uma só parte).
+    const caso = async ({ store, itensStore, base, itens, falhas = 0, soNaBase = false }, esperadas, accept = true) => {
+      const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      montarStore.ms = 0; montarStore();
+      planos = base; itensBase = itens; falhasReload = falhas; linhas = soNaBase ? [] : [msg('m1', C2de2)];
+      useAppStore.setState({ coachPlans: store, coachPlanItems: itensStore });
+      render(<ToastProvider><Coach /></ToastProvider>);
+      await abrir(); await espera(50);
+      if (soNaBase) linhas = [msg('m1', C2de2)];
+      // Até dar 'partes' (uma vez, ou duas com a releitura falhada): nada gravado, nada à Carol.
+      for (let i = 0; i < 3 && !screen.queryByText(ERRO); i++) { if (!screen.queryByRole('dialog')) await abrir(); await tocar(accept); await espera(750); }
+      expect(await screen.findByText(ERRO)).toBeInTheDocument();
+      expect(escritas).toEqual([]);
+      expect(conversa()).toBe(0);
+      // O toque a seguir responde às partes certas, com uma só mensagem.
+      for (let i = 0; i < 8 && respostas() === 0; i++) { if (!screen.queryByRole('dialog')) await abrir(); await tocar(accept); await espera(750); }
+      await waitFor(() => expect(respostas()).toBe(1));
+      expect(escritas.map(([id]) => id)).toEqual(esperadas);
+      expect(useAppStore.getState().answerPlan.mock.calls.every(([, , o]) => Array.isArray(o.partes))).toBe(true);
+      aviso.mockRestore();
+    };
+    it.each([true, false])('o store com [p1, p2] e a base com [p1, p2b]: o toque a seguir responde a p1 e p2b (aceitar %s)', async (accept) => {
+      await caso({ store: [PLAN, P2], itensStore: [...ITENS, ...I2], base: [PLAN, P2B], itens: [...ITENS, ...I2B] }, ['p1', 'p2b'], accept);
+    }, 30000);
+    /* Ao recusar. Ao aceitar, p1 fica sozinha com a continuação prometida, e a folha pede a seguinte à Carol (a regra de
+       sempre para uma continuação que ainda não chegou). */
+    it('p2 deixou de estar pendente na base: recusar a seguir responde só a p1', async () => {
+      await caso({ store: [PLAN, P2], itensStore: [...ITENS, ...I2], base: [PLAN, { ...P2, status: 'recusado' }], itens: [...ITENS, ...I2] }, ['p1'], false);
+    }, 30000);
+    it('a releitura dos planos falha uma vez: o toque seguinte volta a reler, e responde a p1 e p2b', async () => {
+      await caso({ store: [PLAN, P2], itensStore: [...ITENS, ...I2], base: [PLAN, P2B], itens: [...ITENS, ...I2B], falhas: 1 }, ['p1', 'p2b']);
+      expect(useAppStore.getState().reloadCoachPlans.mock.calls.length).toBeGreaterThanOrEqual(2);
+    }, 30000);
+    it('a parte 2 só na base: o toque não pede outra à Carol, e responde a p1 e p2', async () => {
+      await caso({ store: [PLAN], itensStore: ITENS, base: [PLAN, P2], itens: [...ITENS, ...I2], soNaBase: true }, ['p1', 'p2']);
+    }, 30000);
     it('o contrário: com a base igual à folha, responde à primeira, com as partes', async () => {
       montarStore.ms = 0; const answerPlan = montarStore();
       render(<ToastProvider><Coach /></ToastProvider>);
