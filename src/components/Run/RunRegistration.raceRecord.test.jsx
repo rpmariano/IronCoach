@@ -140,7 +140,7 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     renderReg({ runIdToEdit: 'run-1', onClose });
     fireEvent.click(screen.getByTestId('race-record-remove-button'));
     const popup = await screen.findByTestId('race-remove-record');
-    expect(within(popup).getByLabelText(/Apagar a corrida/)).toBeChecked();
+    expect(within(popup).getByLabelText(/Eliminar a corrida/)).toBeChecked();
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -155,11 +155,11 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
     expect(useAppStore.getState().runs).toEqual([]);
   });
 
-  it('«Apagar só o resultado»: a corrida fica como treino, sem os campos do resultado', async () => {
+  it('«Eliminar só o resultado»: a corrida fica como treino, sem os campos do resultado', async () => {
     renderReg({ runIdToEdit: 'run-1' });
     fireEvent.click(screen.getByTestId('race-record-remove-button'));
     const popup = await screen.findByTestId('race-remove-record');
-    fireEvent.click(within(popup).getByLabelText(/Apagar só o resultado/));
+    fireEvent.click(within(popup).getByLabelText(/Eliminar só o resultado/));
     fireEvent.click(within(popup).getByRole('button', { name: 'Eliminar registo' }));
 
     await waitFor(() => expect(useAppStore.getState().raceEvents[0].status).toBe('agendada'));
@@ -169,6 +169,8 @@ describe('Registo da prova — «Eliminar registo» dentro do editar', () => {
       filters: { id: 'run-1', user_id: 'user-1' },
     });
     expect(useAppStore.getState().runs[0]).toMatchObject({ id: 'run-1', race_id: null, details: { race_type: '10k', avg_hr: 160 } });
+    // Um termo por coisa (textos do bloco C, aprovados a 2026-12-25): «Eliminar», como o botão.
+    expect(await screen.findByText('Resultado eliminado. A corrida ficou como treino.')).toBeInTheDocument();
   });
 
   it('a registar uma prova nova não há «Eliminar registo»', () => {

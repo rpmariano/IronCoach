@@ -206,7 +206,7 @@ describe('RaceMemoriesSheet — a Carol lê o diploma que chega depois', () => {
     });
     const leitura = await screen.findByTestId('diploma-reading');
     await waitFor(() => expect(leitura).toHaveAttribute('data-status', 'failed'));
-    expect(leitura).toHaveTextContent('Não consegui ler nada neste diploma. Podes acrescentar à mão');
+    expect(leitura).toHaveTextContent('Não consegui ler nada neste diploma. Podes acrescentar à mão em «Editar o registo».');
     expect(mocks.updates).toEqual([]);
   });
 });

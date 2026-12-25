@@ -54,14 +54,14 @@ export default function RaceRemoveDialog({ mode = 'prova', isOpen, race, runId =
       const res = await clearRaceResult({ race, userId, deleteRuns, runId });
       setBusy(false);
       if (!res.ok) { showToast(res.message, 'error'); return; }
-      showToast(deleteRuns ? 'Registo eliminado. A prova voltou a agendada.' : 'Resultado apagado. A corrida ficou como treino.', 'success');
+      showToast(deleteRuns ? 'Registo eliminado. A prova voltou a agendada.' : 'Resultado eliminado. A corrida ficou como treino.', 'success');
       onCleared?.({ deletedRuns: deleteRuns });
       onClose?.();
     };
     const label = resultRuns.length === 1 && runLabel(resultRuns[0]) ? ` (${runLabel(resultRuns[0])})` : '';
     const options = [
-      { key: 'delete', title: `Apagar a corrida${label}`, help: 'Sai do histórico e dos totais. Não se desfaz.' },
-      { key: 'keep', title: 'Apagar só o resultado', help: 'A corrida fica no histórico, como treino, sem o tempo oficial nem a classificação.' },
+      { key: 'delete', title: `Eliminar a corrida${label}`, help: 'Sai do histórico e dos totais. Não se desfaz.' },
+      { key: 'keep', title: 'Eliminar só o resultado', help: 'A corrida fica no histórico, como treino, sem o tempo oficial nem a classificação.' },
     ];
     return (
       <PremiumModal isOpen onClose={close} title="Eliminar registo" icon={Trash2} theme="danger" variant="dialog" maxWidth="max-w-sm" keepScrollOnBack={keepScrollOnBack}>

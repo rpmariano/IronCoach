@@ -75,11 +75,11 @@ describe('RaceRemoveDialog — Design v2', () => {
     render(<RaceRemoveDialog mode="registo" runId="run1" isOpen race={{ id: 'r1', name: 'Meia de Lisboa', date: '2026-12-01', status: 'concluida' }} onClose={vi.fn()} />);
     const corpo = screen.getByTestId('race-remove-record');
     expect(corpo).toHaveClass('v2-fol');
-    const apagar = screen.getByRole('radio', { name: /Apagar a corrida/ });
+    const apagar = screen.getByRole('radio', { name: /Eliminar a corrida/ });
     expect(apagar).toBeChecked();
     expect(apagar.closest('label')).toHaveClass('v2-pvf-opt', 'is-on');
-    fireEvent.click(screen.getByRole('radio', { name: /Apagar só o resultado/ }));
-    expect(screen.getByRole('radio', { name: /Apagar só o resultado/ }).closest('label')).toHaveClass('is-on');
+    fireEvent.click(screen.getByRole('radio', { name: /Eliminar só o resultado/ }));
+    expect(screen.getByRole('radio', { name: /Eliminar só o resultado/ }).closest('label')).toHaveClass('is-on');
     expect(apagar.closest('label')).not.toHaveClass('is-on');
     expect(screen.getByRole('button', { name: 'Eliminar registo' })).toHaveClass('v2-fol-btn', 'is-danger');
     expect(corpo.innerHTML).not.toMatch(/uppercase|rgba\(|gradient/);

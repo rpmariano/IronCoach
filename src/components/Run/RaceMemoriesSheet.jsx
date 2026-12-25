@@ -234,7 +234,7 @@ export default function RaceMemoriesSheet({ race, run = null, userId, onClose, o
                 appliedHint={pendingReading
                   ? `Fica na corrida, por cima do que estava, quando guardares ${diplomaOnly ? 'o diploma' : 'as memórias'}.`
                   : 'O que o diploma diz ficou na corrida, por cima do que estava.'}
-                manualHint="Podes acrescentar à mão em «Editar a corrida»."
+                manualHint="Podes acrescentar à mão em «Editar o registo»."
               />
             )}
           />
